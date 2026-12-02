@@ -21,8 +21,9 @@ Keep each entry short. A new session should know where to start within one minut
 - **Update:** Ali fixed the input problem himself (mouse and keyboard work now). The cause wasn't recorded.
 - **Update 2:** Windows updates are done (Ali confirmed).
 - **Update 3:** Security is done (Ali confirmed): Windows Security is green, encryption is on, the recovery key is saved, and Hello/PIN sign-in is set up.
-- **Waiting on Ali:** Claude, Chrome and WhatsApp were already installed. Still to install: Git, VS Code, 7-Zip, VLC, Microsoft 365. He was given the winget command.
-- **Next step:** Guide Ali step by step: everyday apps → LM Studio → a first model. Only then tick PLAN.md item 1.
+- **Update 4:** Everyday apps are done (Ali confirmed): Claude, Chrome, WhatsApp, Git, VS Code, 7-Zip, VLC, Microsoft 365.
+- **Waiting on Ali:** The LM Studio install, and what Settings → Hardware / Runtime shows (GPU detected? Vulkan or ROCm?).
+- **Next step:** Guide Ali step by step: LM Studio → a first model. Only then tick PLAN.md item 1.
 - **Lesson:** none yet. Add one once the setup steps are done.
 
 ### 2026-12-02 — Handoff file added; PX13 setup status unknown
