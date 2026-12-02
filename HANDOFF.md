@@ -15,6 +15,18 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 — Model research v2
+- **Done:**
+  - Ali confirmed that **security and apps are done** (this chat is right; the project handoff was older).
+  - Redid the model research in `docs/MODELS.md`:
+    - New big-brain pick: **Qwen3.8-Flash-Next**. Its licence is the Qwen Community License, so check it before company use.
+    - Best Arabic: **Gemma 4 31B**.
+    - Ling-3.2-air is on the watch list (no GGUF / LM Studio support yet).
+- **Not done / blocked:** Step 5 (first model) isn't started yet.
+- **Waiting on Ali:** Download Qwen3.6-35B-A3B in LM Studio with the current GPU memory setting, and report its tok/s and whether it handles Arabic + English.
+- **Next step:** Install order in `docs/MODELS.md` §5. Then build the ~50-prompt Egyptian Arabic test.
+- **Lesson:** Lesson 2 still covers it (MoE vs dense).
+
 ### 2026-12-03 — Context from the claude.ai project handoff (pasted by Ali)
 - **Laptop:** ASUS ProArt PX13 HN7306EAC, **128 GB RAM confirmed** (124 GB usable), 1 TB SSD, **Windows 11 Home** (so "Device encryption", not BitLocker Pro). Device name `Alydibiky-px13`.
 - **GPU memory:** MyASUS → "Memory Allocated to Integrated GPU". Currently 4 GB dedicated, shared up to 124 GB. **Agreed: test with LM Studio before changing it.**
