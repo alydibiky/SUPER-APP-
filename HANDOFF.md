@@ -15,6 +15,13 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-02 — Ali answered: PX13 setup not done; laptop input problem
+- **Done:** Ali answered the four setup questions. Security: **no**. Everyday apps: **unknown**. LM Studio: **no**. First model: **no**.
+- **Not done / blocked:** On the PX13 the cursor shows, but mouse clicks and the keyboard do nothing. Ali was sent troubleshooting steps in chat: open the hinge to normal laptop position, try the touchscreen, try a USB keyboard or mouse, Ctrl+Alt+Del → restart Windows Explorer, force restart, check whether the keyboard works in BIOS (F2).
+- **Waiting on Ali:** Which step fixed the input, or what he sees on screen (black screen with only a cursor, or the normal desktop).
+- **Next step:** Fix the input problem first. Then guide Ali step by step: Windows updates → BitLocker / Windows Security → everyday apps → LM Studio → a first model. Only then tick PLAN.md item 1.
+- **Lesson:** none yet. Add one once the setup steps are done.
+
 ### 2026-12-02 — Handoff file added; PX13 setup status unknown
 - **Done:** Added `HANDOFF.md`, and added the rule to `CLAUDE.md` that every session reads it first and updates it at the end. Added a lesson on handoff notes to `docs/LESSONS.md`.
 - **Not done / blocked:** `PLAN.md` item 1, "Finish the PX13 setup", stays **unticked**. The real status is kept in the claude.ai project "Asus Px 13 Laptop And PC Setup" (`claude/PX13_Setup_Status.md`), and cloud coding sessions can't open it.
