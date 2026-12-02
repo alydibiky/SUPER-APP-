@@ -15,6 +15,12 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 — Gemini cross-check
+- **Done:** Compared Ali's Gemini Deep Research report with ours and checked the new claims on HF. Results are in `docs/MODELS.md` → "Gemini cross-check".
+- **Key change:** LM Studio bug #1790 is still open, and the cap may be ~48 GB (an AMD Vulkan driver limit), so gpt-oss-120b (63.4 GB) may fail on Vulkan. New candidate: Nemotron 3.5 Bolt 74B-A9B (24 GB at 2-bit, OpenMDW, no Arabic).
+- **Next step:** Ali runs install steps 1–3. At step 7, test whether gpt-oss-120b loads on Vulkan; if not, try the ROCm runtime.
+- **Lesson:** none (research only).
+
 ### 2026-12-03 — Licence and size re-check done
 - **Done:**
   - Ali approved a new environment, **"SUPER-APP- research"**, that allows Hugging Face, arXiv, LM Studio, AMD and other research sites.

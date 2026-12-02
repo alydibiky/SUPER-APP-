@@ -39,6 +39,35 @@ Licences come from each model page's licence field. Sizes are the real file size
 - **Internal use is free** if no third party gets the model or its outputs.
 - So: fine for Ali's personal use; a licence from Qwen is needed if the Super App is ever sold as a coding/office assistant. It's also too big for the Windows cap anyway.
 
+## Gemini cross-check (Ali's Gemini Deep Research, 3 Dec 2026), checked against Hugging Face
+**Agrees with us:**
+- Apache/MIT picks are commercial-safe.
+- Qwen3.8-Flash-Next is blocked for a paid AI work-assistant (same licence text we read).
+- Vulkan runtime, flash attention on, KV q8_0, 1 parallel slot.
+
+**New and confirmed:**
+- **LM Studio bug #1790 is still OPEN.** Testers hit the same ~**48 GB** cap in llama.cpp and in raw Vulkan, so it's an AMD Windows Vulkan driver limit, not just LM Studio. ⚠️ This means **gpt-oss-120b (63.4 GB) may not load on Vulkan**. Test it (install step 7). If it fails, try LM Studio's ROCm runtime.
+- **Nemotron 3.5 Bolt 74B-A9B** (NVIDIA, Oct 2026, OpenMDW-1.1, vision, made for local agents). Native 2-bit build ~24 GB; unsloth UD-Q4_K_XL 50.2 GB. **But its model card does not list Arabic.** Good as an English agent/tool-use model, not for Arabic.
+- Fanar-2-27B is fine-tuned from `google/gemma-3-27b-pt` (confirmed on its card). The Gemma 3 terms may carry over, so re-read them before selling.
+- AA Intelligence Index v5.0.2 (Gemini's figures, not re-checked):
+  - Cloud: Claude Fable 5.2 = 65, Claude Opus 5.5 = 59.
+  - Local options: Qwen3.8-Flash-Next = 28, Ling-3.2-air = 23, Nemotron 3.5 Super VL = 14, gpt-oss-120b below 14.
+- PX13 power: 85 W short burst, 70 W sustained when plugged in. **On battery it drops to ~15–22 W**, so run long AI jobs plugged in.
+
+**Where Gemini is wrong (real HF sizes win):**
+- Ling-3.2-air Q4 is 71–80 GB, not 65–75.
+- Nemotron 3.5 Super VL Q4 is 86.9 GB, not 64–70.
+- Both are above the Windows cap, so "replace gpt-oss-120b with Ling" isn't possible on Windows today.
+- QARI-OCR, Qwen3-Reranker and Qwen-Image-Edit-2511 licences, which Gemini marked "unverified", are confirmed **Apache-2.0** on HF.
+- Qwen3.8-27B speed: Gemini's ~8 tok/s is a bandwidth estimate. Community measurements show ~13–14 plain and 18–25 with MTP.
+
+**If the Windows cap really is ~48 GB, the "deep mode" options under it are:**
+- Qwen3.8-27B (22 GB)
+- Nemotron Bolt 2-bit (24 GB, English)
+- Qwen3-Coder-Next IQ4_XS (38–43 GB)
+
+The bigger models need the ROCm runtime to work, or Linux.
+
 **Couldn't check:**
 - LM Studio bug #1790 (the ~64 GB Windows cap) and `bailingmoe3` support in LM Studio: github.com refused automated reads (403).
 - amd.com timed out.
