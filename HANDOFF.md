@@ -20,8 +20,9 @@ Keep each entry short. A new session should know where to start within one minut
 - **Not done / blocked:** On the PX13 the cursor shows, but mouse clicks and the keyboard do nothing. Ali was sent troubleshooting steps in chat: open the hinge to normal laptop position, try the touchscreen, try a USB keyboard or mouse, Ctrl+Alt+Del → restart Windows Explorer, force restart, check whether the keyboard works in BIOS (F2).
 - **Update:** Ali fixed the input problem himself (mouse and keyboard work now). The cause wasn't recorded.
 - **Update 2:** Windows updates are done (Ali confirmed).
-- **Waiting on Ali:** Results of the security step: Windows Security all green, encryption on, recovery key saved somewhere safe (never in chat or the repo).
-- **Next step:** Guide Ali step by step: BitLocker / Windows Security → everyday apps → LM Studio → a first model. Only then tick PLAN.md item 1.
+- **Update 3:** Security is done (Ali confirmed): Windows Security is green, encryption is on, the recovery key is saved, and Hello/PIN sign-in is set up.
+- **Waiting on Ali:** Which everyday apps he picked, and whether the winget install worked.
+- **Next step:** Guide Ali step by step: everyday apps → LM Studio → a first model. Only then tick PLAN.md item 1.
 - **Lesson:** none yet. Add one once the setup steps are done.
 
 ### 2026-12-02 — Handoff file added; PX13 setup status unknown
