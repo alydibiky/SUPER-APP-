@@ -15,6 +15,19 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 — Context from the claude.ai project handoff (pasted by Ali)
+- **Laptop:** ASUS ProArt PX13 HN7306EAC, **128 GB RAM confirmed** (124 GB usable), 1 TB SSD, **Windows 11 Home** (so "Device encryption", not BitLocker Pro). Device name `Alydibiky-px13`.
+- **GPU memory:** MyASUS → "Memory Allocated to Integrated GPU". Currently 4 GB dedicated, shared up to 124 GB. **Agreed: test with LM Studio before changing it.**
+- **Hibernation:** `hiberfil.sys` is ~50 GB. Turning it off frees the space; check with Ali first.
+- **Input bug cause (solved):** an admin window was in front, and Windows blocks normal apps from controlling it (UIPI). The permanent fix (PowerToys run as admin + Mouse Without Borders "Use Service") is still to finish on both machines.
+- **Still open from that handoff** (not covered in this repo's chat): Node.js, Python, Claude Code; Recall snapshots off, privacy toggles, Find my device, remove the MaxAI Chrome extension; AOC monitor settings; Wi-Fi set to Private; backups to the PC's 2 TB HDD.
+- **Another model to test:** Ling-3.2-air (124B total / 5.5B active). The project chat rated it the strongest model that fits.
+- **How Ali works:**
+  - He sends photos of each screen; reply with exactly what to click.
+  - Never ask for passwords, OTPs, recovery or security keys in chat.
+  - Check with him before installing, paying, or changing security.
+  - Admin (UAC) windows: Ali clicks them himself.
+
 ### 2026-12-02 — Laptop setup steps 1–4 done; model research written
 - **Done:** PX13 Windows updates, security (encryption + recovery key saved), everyday apps and LM Studio are all installed (Ali confirmed). Model research is in `docs/MODELS.md`, and PLAN item 2 is ticked.
 - **Not done / blocked:** PLAN item 1 needs step 5, a first model working. Not started yet.

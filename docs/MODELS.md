@@ -3,10 +3,10 @@
 *PLAN.md Phase 0, item 2. The research comes from web sources dated up to Dec 2026, listed at the bottom. Speeds are community numbers, not our own tests yet. Re-check on the laptop.*
 
 ## 0. Check the hardware first
-- **RAM:** Task Manager → Performance → Memory. The 128 GB PX13 is mainly sold as the GoPro edition, and the normal one has 64 GB. The model picks below depend on this.
-- **GPU memory (VGM / ذاكرة كارت الشاشة):** Right-click the desktop → AMD Software: Adrenalin → Performance → Tuning → Variable Graphics Memory, then restart. Needs Adrenalin 25.8.1 or newer.
-  - **128 GB laptop:** start with **96 GB GPU / 32 GB Windows**. If Windows feels short of memory, use 64 / 64.
-  - **64 GB laptop:** the maximum is 48 GB GPU.
+- **RAM:** ✅ Ali's PX13 (HN7306EAC) has **128 GB** (124 GB usable).
+- **GPU memory (VGM / ذاكرة كارت الشاشة):** Set in MyASUS → "Memory Allocated to Integrated GPU" (or AMD Adrenalin → Performance → Tuning → Variable Graphics Memory). It's now 4 GB dedicated, shared up to 124 GB.
+  - **Agreed: test in LM Studio first, before changing it.**
+  - If big models fail to load or run slowly, try **96 GB GPU / 32 GB Windows**. If Windows then feels short of memory, use 64 / 64.
 - **LM Studio runtime (المحرك):** **Vulkan** for normal chats (faster replies). **ROCm** for very long documents (faster at reading long input). Both are under Settings → Runtime.
 
 ## 1. Why "MoE" models win on this laptop
@@ -19,6 +19,7 @@ The PX13 has a lot of memory, but that memory is slower than a desktop graphics 
 | **Fast daily chat** (always loaded) | Qwen3.6-35B-A3B (Q4_K_M–Q6) | ~22–28 GB | ~60–75 tok/s | Apache-2.0 |
 | **Smart / deep thinking** | gpt-oss-120b (MXFP4) | ~63–72 GB | ~35–55 tok/s | Apache-2.0 |
 | ↳ alternative to test | Qwen3.5-122B-A10B (Q4) | ~77 GB | ~18–23 tok/s | Apache-2.0 |
+| ↳ alternative to test | Ling-3.2-air (124B / 5.5B active) | check | fast (MoE) | check card |
 | **Coding** | Qwen3.8-27B (Q6_K) | ~22 GB | ~13–26 tok/s | Apache-2.0 |
 | ↳ for coding agents | Qwen3-Coder-Next (80B-A3B, Q4) | ~46 GB | fast (MoE) | check card |
 | **Egyptian Arabic** (to test) | Fanar-2-27B-Instruct | ~17 GB at Q4 | dense, ~15 tok/s | Apache-2.0 |
