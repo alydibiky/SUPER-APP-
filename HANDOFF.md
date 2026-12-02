@@ -21,7 +21,7 @@ Keep each entry short. A new session should know where to start within one minut
 - **Update:** Ali fixed the input problem himself (mouse and keyboard work now). The cause wasn't recorded.
 - **Update 2:** Windows updates are done (Ali confirmed).
 - **Update 3:** Security is done (Ali confirmed): Windows Security is green, encryption is on, the recovery key is saved, and Hello/PIN sign-in is set up.
-- **Waiting on Ali:** Which everyday apps he picked, and whether the winget install worked.
+- **Waiting on Ali:** Claude, Chrome and WhatsApp were already installed. Still to install: Git, VS Code, 7-Zip, VLC, Microsoft 365. He was given the winget command.
 - **Next step:** Guide Ali step by step: everyday apps → LM Studio → a first model. Only then tick PLAN.md item 1.
 - **Lesson:** none yet. Add one once the setup steps are done.
 
