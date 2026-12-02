@@ -15,6 +15,18 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 — Deep model research (v3)
+- **Done:** Five-part deep research. The notes are in `research_notes/PX13 local AI model setup/`, and the final report is in `reports/PX13 local AI model setup.md`. `docs/MODELS.md` is marked as superseded.
+- **Key decisions (to confirm on the laptop):**
+  - Daily mode at VGM 64 GB: Qwen3.6-35B-A3B + Gemma 4 + Qwen3-Embedding/Reranker, with Whisper.
+  - Deep mode: gpt-oss-120b, or Qwen3.8-27B for coding.
+  - Image mode: ComfyUI ROCm with Apache-only models.
+  - Vulkan runtime.
+- **Not done / blocked:** The research session couldn't open huggingface.co, amd.com or lmstudio.ai, so licences and sizes came from search summaries. Re-check the list at the end of the report.
+- **Waiting on Ali:** Install order step 1–3 from the report (Adrenalin/LM Studio update, VGM 64 GB, then Qwen3.6-35B-A3B). Report tok/s and Arabic quality.
+- **Next step:** Help Ali through the report's install order. Then build the ~50-prompt Egyptian Arabic test.
+- **Lesson:** Lesson 2 still covers it.
+
 ### 2026-12-03 — Model research v2
 - **Done:**
   - Ali confirmed that **security and apps are done** (this chat is right; the project handoff was older).

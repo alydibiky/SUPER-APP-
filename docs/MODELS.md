@@ -1,5 +1,13 @@
 # AI models for the PX13 — research and setup (v2, 3 Dec 2026)
 
+> **⚠️ Superseded by the deep research (v3):** `reports/PX13 local AI model setup.md`. Where they conflict, v3 wins. The main changes:
+> - **gpt-oss-120b** is the big brain. Qwen3.8-Flash-Next is dropped: ~97–115 GB, and its licence blocks AI-assistant businesses.
+> - GPU memory is set to **64 GB daily**, because of a Windows bug (LM Studio #1790) that caps loads at ~48–64 GB.
+> - Ling-3.2-air now has GGUFs, so it moves to "test".
+> - Gemma 4 handles Arabic + vision.
+> - Qwen3-Embedding + Reranker are used for RAG.
+> - Images: Apache-only models (Qwen-Image-2512, Qwen-Image-Edit-2511, Z-Image Turbo).
+
 *PLAN.md Phase 0, item 2. This is the second, deeper research round. Sources are at the bottom. All speeds are community numbers from other Strix Halo machines, not our own tests yet. Model names and licences change fast, so re-check each model card before downloading.*
 
 ## 0. The hardware (confirmed)
