@@ -1,0 +1,18 @@
+# Super App
+
+Ali's personal local-AI app for the **ASUS ProArt PX13** (Ryzen AI Max+ 395, 128 GB), with a phone link.
+
+- **Everything runs on the laptop.** The AI models run offline, and the hard parts stay hidden behind a clean, simple app.
+- **One installer**, a 3-screen first-run wizard, and one button to connect the phone.
+- **Same look as Attune.** Arabic and English, right-to-left ready.
+
+## Where things are
+| File | What it is |
+|---|---|
+| `CLAUDE.md` | Rules for every coding session. Read it first. |
+| `PLAN.md` | The build phases with ticks. Work on the first unticked item. |
+| `docs/PRINCIPLES.md` | The experience principles and saved ideas: SignuDoc and the interior-design studio. |
+| `docs/LESSONS.md` | One short lesson for every feature or fix, so Ali learns while we build. |
+
+## Status
+Planning. Nothing is built yet. See `PLAN.md`.

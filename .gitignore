@@ -1,0 +1,6 @@
+.env
+*.key
+*private-key*.json
+node_modules/
+target/
+models/
