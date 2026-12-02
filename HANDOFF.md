@@ -15,6 +15,15 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 — Licence and size re-check done
+- **Done:**
+  - Ali approved a new environment, **"SUPER-APP- research"**, that allows Hugging Face, arXiv, LM Studio, AMD and other research sites.
+  - Licences and real file sizes were checked on Hugging Face; results are in `docs/MODELS.md` → "Re-check results".
+  - Changes: Gemma 4 is Apache-2.0 ✅; Fanar-2 has a GGUF ✅; Baseer is non-commercial ❌ (use QARI-OCR); Ling-3.2-air Q4 is 71–80 GB (over the Windows cap).
+- **Not done / blocked:** LM Studio bug #1790 status. github.com returns 403 to automated reads; Ali can open it in a browser.
+- **Next step:** Ali runs install steps 1–3 from the report.
+- **Lesson:** none (research only).
+
 ### 2026-12-03 — Deep model research (v3)
 - **Done:** Five-part deep research. The notes are in `research_notes/PX13 local AI model setup/`, and the final report is in `reports/PX13 local AI model setup.md`. `docs/MODELS.md` is marked as superseded.
 - **Key decisions (to confirm on the laptop):**

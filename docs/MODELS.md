@@ -8,6 +8,41 @@
 > - Qwen3-Embedding + Reranker are used for RAG.
 > - Images: Apache-only models (Qwen-Image-2512, Qwen-Image-Edit-2511, Z-Image Turbo).
 
+## ✅ Re-check results (read from Hugging Face, 3 Dec 2026)
+Licences come from each model page's licence field. Sizes are the real file sizes (GB).
+
+| Model | Licence | Commercial? | Real file sizes |
+|---|---|---|---|
+| Qwen3.6-35B-A3B (unsloth MTP GGUF) | Apache-2.0 | ✅ | UD-Q4_K_M 22.7 · Q6_K 30.0 |
+| gpt-oss-120b (ggml-org GGUF) | Apache-2.0 | ✅ | MXFP4 63.4 |
+| Gemma 4 31B-it (unsloth GGUF) | **Apache-2.0** | ✅ | Q4_K_M 18.3 · Q6_K 25.2 |
+| Gemma 4 26B-A4B-it (unsloth GGUF) | **Apache-2.0** | ✅ | UD-Q4_K_M 16.9 · Q6_K 23.2 |
+| Qwen3.8-27B (unsloth GGUF) | Apache-2.0 | ✅ | UD-Q4_K_M 16.6 · UD-Q6_K 22.0 |
+| Qwen3-Coder-Next (unsloth GGUF) | Apache-2.0 | ✅ | Q4_K_M 48.5 |
+| **Fanar-2-27B-Instruct** (mradermacher GGUF) | Apache-2.0 | ✅ | Q4_K_M 16.5 · Q6_K 22.2 (**a GGUF exists now**) |
+| Ling-3.2-air (bartowski GGUF) | MIT | ✅ | IQ4_XS 71.1 · Q4_K_M 80.4 (**above the ~64 GB Windows cap**) |
+| Qwen3.8-Flash-Next (unsloth GGUF) | Qwen Community 1.0 | ⚠️ see below | UD-IQ4_XS 93.7 · UD-Q4_K_XL 111.3 |
+| Nemotron 3.5 Super VL (unsloth GGUF) | OpenMDW-1.1 | check | UD-Q4_K_XL 86.9 |
+| Cohere Transcribe Arabic 07-2026 | Apache-2.0 (gated: auto-accept) | ✅ | 4.1 · community GGUF Q4_K_M 1.6 |
+| Qwen3-Embedding-4B (official GGUF) | Apache-2.0 | ✅ | Q8_0 4.3 |
+| Qwen3-Reranker 0.6B / 4B | Apache-2.0 | ✅ | 1.2 / 8.0 |
+| BGE-M3 | MIT | ✅ | — |
+| QARI-OCR v0.3 (2B) | Apache-2.0 | ✅ | 4.4 |
+| **Baseer (Misraj)** | **CC-BY-NC-SA-4.0** | ❌ **non-commercial** | 7.5 |
+| NAMAA-Egyptian-TTS | MIT | ✅ (data provenance unclear) | 5.4 |
+| VoiceTut-TTS | Apache-2.0 | ✅ | 2.5 (GGUF exists) |
+| Qwen-Image-2512 / Qwen-Image-Edit-2511 | Apache-2.0 | ✅ | 57.7 BF16 (unsloth GGUFs exist) |
+| Z-Image-Turbo | Apache-2.0 | ✅ | 32.8 |
+
+**Qwen Community License 1.0, from the LICENSE file:**
+- A **separate licence** is needed only if you run a "Model as a Service" or an **"AI Work Assistant"** business. That means a product *primarily for AI coding or office productivity*.
+- **Internal use is free** if no third party gets the model or its outputs.
+- So: fine for Ali's personal use; a licence from Qwen is needed if the Super App is ever sold as a coding/office assistant. It's also too big for the Windows cap anyway.
+
+**Couldn't check:**
+- LM Studio bug #1790 (the ~64 GB Windows cap) and `bailingmoe3` support in LM Studio: github.com refused automated reads (403).
+- amd.com timed out.
+
 *PLAN.md Phase 0, item 2. This is the second, deeper research round. Sources are at the bottom. All speeds are community numbers from other Strix Halo machines, not our own tests yet. Model names and licences change fast, so re-check each model card before downloading.*
 
 ## 0. The hardware (confirmed)
