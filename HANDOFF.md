@@ -1,0 +1,27 @@
+# Handoff — the note each session leaves for the next
+
+**Every session:** read this file first. Before you finish, put a new entry at the **top** of the log below and commit it with your work.
+Keep each entry short. A new session should know where to start within one minute.
+
+## Entry template
+```
+### YYYY-MM-DD — <one-line title>
+- **Done:** what was finished, with file paths and commit.
+- **Not done / blocked:** what is left, and why.
+- **Waiting on Ali:** questions or choices only he can answer.
+- **Next step:** the exact first thing the next session should do.
+- **Lesson:** the heading of the matching entry in docs/LESSONS.md (or "none, no code changed").
+```
+
+## Log (newest first)
+
+### 2026-12-02 — Handoff file added; PX13 setup status unknown
+- **Done:** Added `HANDOFF.md`, and added the rule to `CLAUDE.md` that every session reads it first and updates it at the end. Added a lesson on handoff notes to `docs/LESSONS.md`.
+- **Not done / blocked:** `PLAN.md` item 1, "Finish the PX13 setup", stays **unticked**. The real status is kept in the claude.ai project "Asus Px 13 Laptop And PC Setup" (`claude/PX13_Setup_Status.md`), and cloud coding sessions can't open it.
+- **Waiting on Ali:** Paste `PX13_Setup_Status.md` here, or answer these four:
+  1. Is security done (Windows updates, BitLocker, antivirus)?
+  2. Are your everyday apps installed?
+  3. Is LM Studio installed?
+  4. Has a first model loaded and answered a question?
+- **Next step:** If all four are yes, tick the item in `PLAN.md` and start item 2 (research local models for 128 GB). Otherwise, guide Ali step by step through the missing parts.
+- **Lesson:** "Lesson 1 — Handoff notes between sessions".
