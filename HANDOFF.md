@@ -15,6 +15,14 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-02 — Laptop setup steps 1–4 done; model research written
+- **Done:** PX13 Windows updates, security (encryption + recovery key saved), everyday apps and LM Studio are all installed (Ali confirmed). Model research is in `docs/MODELS.md`, and PLAN item 2 is ticked.
+- **Not done / blocked:** PLAN item 1 needs step 5, a first model working. Not started yet.
+- **Waiting on Ali:** (1) Is the RAM 128 GB or 64 GB (Task Manager → Performance → Memory)? (2) What GPU and runtime does LM Studio show?
+- **Next step:** Set VGM (96 GB if 128 GB RAM), then download Qwen3.6-35B-A3B in LM Studio and test Arabic + English. Then tick PLAN item 1 and start item 3 (GitHub search).
+- **Lesson:** "Lesson 2 — Why MoE models fit this laptop".
+- **Process note:** Ali asked about usage. Update this file once per finished step or at session end, not after every message.
+
 ### 2026-12-02 — Ali answered: PX13 setup not done; laptop input problem
 - **Done:** Ali answered the four setup questions. Security: **no**. Everyday apps: **unknown**. LM Studio: **no**. First model: **no**.
 - **Not done / blocked:** On the PX13 the cursor shows, but mouse clicks and the keyboard do nothing. Ali was sent troubleshooting steps in chat: open the hinge to normal laptop position, try the touchscreen, try a USB keyboard or mouse, Ctrl+Alt+Del → restart Windows Explorer, force restart, check whether the keyboard works in BIOS (F2).

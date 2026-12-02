@@ -4,7 +4,7 @@ Tick items as they're done (`- [x]`). Work on the first unticked item.
 
 ## Phase 0 — Foundations (no visible app yet)
 - [ ] Finish the PX13 setup (security, apps, LM Studio, a first model working).
-- [ ] Research the best local models that fit 128 GB today: chat, coding, vision, Arabic.
+- [x] Research the best local models that fit 128 GB today: chat, coding, vision, Arabic. → `docs/MODELS.md` (still to do: our own Egyptian-Arabic test on the laptop).
 - [ ] Search GitHub for open-source starting points: Tauri + llama.cpp desktop chat apps, model managers, QR phone pairing. Compare their licences.
 - [ ] Choose the stack. Write the decision and its reasons here.
 - [ ] Mock-ups: 3–4 options for the main screen (chat + command bar + sidebar). Ali picks one.

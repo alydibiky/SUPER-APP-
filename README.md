@@ -13,6 +13,7 @@ Ali's personal local-AI app for the **ASUS ProArt PX13** (Ryzen AI Max+ 395, 128
 | `HANDOFF.md` | The note each session leaves for the next: done, blocked, next step. |
 | `PLAN.md` | The build phases with ticks. Work on the first unticked item. |
 | `docs/PRINCIPLES.md` | The experience principles and saved ideas: SignuDoc and the interior-design studio. |
+| `docs/MODELS.md` | Which AI models run on the PX13, for which job, and how to set them up. |
 | `docs/LESSONS.md` | One short lesson for every feature or fix, so Ali learns while we build. |
 
 ## Status

@@ -20,4 +20,24 @@ The rule in `CLAUDE.md` makes each session read it first and update it last.
 
 **3. Safety.** A handoff note is committed to Git (جيت), so **never** write secrets in it: no passwords, API keys or tokens. Write "the key is saved in LM Studio settings", never the key itself. Be honest too: if something isn't confirmed (like the PX13 setup), write "unknown", not "done". A false "done" makes the next session build on something broken.
 
-**4. Practice.** Open `HANDOFF.md` and read the newest entry. Answer its four "Waiting on Ali" questions in your next message, then watch the next session use your answers.
+**4. Practice (Lesson 1).** Open `HANDOFF.md` and read the newest entry. Answer its four "Waiting on Ali" questions in your next message, then watch the next session use your answers.
+
+## Lesson 2 — Why MoE models fit this laptop (ليه موديلات الـ MoE مناسبة للابتوب)
+
+**1. What and why.** Picture a big crane company with 120 workers. For each job you don't send all 120: a dispatcher (الموزّع) sends the 10 specialists that job needs. The company is big and knows a lot, but each job is fast and cheap.
+A **MoE model (خليط خبراء)** works the same way. gpt-oss-120b has ~120B weights, but each word only uses a small part of them. The PX13 has **a lot of memory, but not very fast memory**, so a big MoE model fits and still answers fast. A **dense model (موديل كثيف)** uses *all* its weights for every word, so a dense 70B crawls at ~5 words/s.
+
+**2. The key "code".** This is how to read a model's file name (اسم الملف):
+```
+Qwen3.6-35B-A3B-Q4_K_M.gguf
+Qwen3.6     ← family and version
+35B         ← total size: 35 billion weights (بالمليار)
+A3B         ← Active 3B: only 3B are used per word → fast
+Q4_K_M      ← quantization (ضغط): 4 bits per weight → ~4× smaller
+.gguf       ← the file format LM Studio / llama.cpp reads
+```
+Rule of thumb: file size ≈ total B × bits ÷ 8. So 35 × 4.5 ÷ 8 ≈ 20 GB.
+
+**3. Safety.** Only download models from known publishers on Hugging Face (Qwen, Google, OpenAI, lmstudio-community, unsloth), and check the **licence** before using a model for the company. Apache-2.0 and MIT are safe; "non-commercial" is not. Don't load a model bigger than your GPU memory: Windows will start swapping and freeze. That's why the Super App will add up model sizes **in code** before loading.
+
+**4. Practice.** In LM Studio's search, find `gpt-oss-120b`. Read its name, and use the rule of thumb to guess its size before you look. Then check the real size it shows. How close were you?
