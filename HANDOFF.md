@@ -15,6 +15,23 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 — K2 prototype v4: Assistants (like Gems) with voice and follow-ups
+- **Ali asked:** something like Gemini's Gems that he can also speak with, and that has follow-ups.
+- **Done** (same link https://claude.ai/artifact/Jq24oavkUXVSojJ7mSDxkq): ✧ Assistants on the rail.
+  - Each assistant has Talk / Setup / Follow-ups tabs.
+  - **Setup:** name, instructions, knowledge files, voice, model team, allowed actions.
+  - **Talk:** a mic button — listening → it transcribes → it answers aloud. Demo: a Turkish tense correction.
+  - **Follow-ups:** set by the assistant or by Ali, toggles, "notify only, never act without asking"; also listed in "Follow-ups today".
+  - Examples: Turkish tutor, Crane engineer, Quote checker, Attune support writer. Reachable from Ctrl+K and the order box.
+  - Checklist lines U12–U14.
+- **To research in Phase 1:**
+  - A local text-to-speech engine with good Egyptian Arabic and Turkish voices; the licence matters less (personal use) but check it.
+  - whisper.cpp for speech-to-text.
+  - A scheduler for follow-ups (code, not the model).
+- **Waiting on Ali:** T pick + U6, U10–U14 + OK. "Assistants" is a working name — he picks the final name.
+- **Next step:** after OK, tick PLAN item 5 → Phase 1 item 1.
+- **Lesson:** none yet.
+
 ### 2026-12-03 — K2 prototype v3: looks, order-anything box, Organizer chat
 - **Ali answered:** U1–U5, U7, U8, U9 ✓. On U6: "use other colours/fonts/design, suggest". On U8: chat and sessions must redirect him to anything or do anything he orders, plus an Organizer chat that commands the other chats.
 - **Done** (same link https://claude.ai/artifact/Jq24oavkUXVSojJ7mSDxkq):
