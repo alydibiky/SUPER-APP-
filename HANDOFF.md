@@ -15,6 +15,18 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 — K2 prototype v2: All view, Chat, images
+- **Ali asked:** something that combines everything, a chat place like Claude, and how to choose image generation.
+- **Done:** same artifact updated (https://claude.ai/artifact/Jq24oavkUXVSojJ7mSDxkq, `mockups/workspace_k2_combined.html`):
+  - An **All** icon at the top of the rail: needs-you, working and done across all projects, today's counts and recent files.
+  - A **Chat** icon: a Claude-like chat with its own history, one centred column, no project needed.
+  - **Images:** 3 ways — just ask (the manager routes to the image model, ~10 s swap), + Tools → Create an image (size/style/4 results on the type box), or /image.
+  - New checklist lines U7–U9.
+- **Open technical point:** the image model is not chosen yet. Earlier research says ComfyUI ROCm; memory must fit next to Flash-Next (82.2 GB) or swap. Test in Phase 1.
+- **Waiting on Ali:** U1–U9 + OK; Attune's colours and fonts.
+- **Next step:** after OK, tick PLAN item 5 → Phase 1 item 1.
+- **Lesson:** none yet.
+
 ### 2026-12-03 — Ali picked K2; combined clickable prototype published
 - **Ali said:** "K2 — make each thing smooth and each feature with its footprint and opens in a good way in the app".
 - **Done:** `mockups/workspace_k2_combined.html` (https://claude.ai/artifact/Jq24oavkUXVSojJ7mSDxkq) is a clickable K2:
