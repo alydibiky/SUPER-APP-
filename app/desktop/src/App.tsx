@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { getStatus, tryAgain, type EngineEvent, type EngineStatus } from "./engine";
 import { gb, percent } from "./format";
+import { ModelsScreen } from "./ModelsScreen";
 import { localDigits, plural, t, times, type Key, type Lang } from "./i18n";
 
 type Theme = "system" | "light" | "dark";
+type Feature = "engine" | "models";
 type Place = "all" | "chat" | "assistants" | "adrighem" | "attune" | "study" | "life" | "ai";
 
 const PROJECTS: { id: Place; key: Key; ini: Key; color: string }[] = [
@@ -53,6 +55,8 @@ export function App() {
   const [theme, setTheme] = useState<Theme>(() => load("sa_theme", ["system", "light", "dark"] as const, "system"));
   const [place, setPlace] = useState<Place>("all");
   const [status, setStatus] = useState<EngineStatus | null>(null);
+  const [feature, setFeature] = useState<Feature>("engine");
+  const [manual, setManual] = useState<string | null>(null);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -106,16 +110,18 @@ export function App() {
         <button className="gold wide">{t(lang, "side.newSession")}</button>
         <input className="search" placeholder={t(lang, "side.search")} aria-label={t(lang, "side.search")} />
         <h3>{t(lang, "side.features")}</h3>
-        <button className="feat on"><Icon d={I.engine} />{t(lang, "feat.engine")}</button>
-        <button className="feat"><Icon d={I.models} />{t(lang, "feat.models")}</button>
+        <button className={"feat" + (feature === "engine" ? " on" : "")} aria-current={feature === "engine"} onClick={() => { setFeature("engine"); setPlace("all"); }}><Icon d={I.engine} />{t(lang, "feat.engine")}</button>
+        <button className={"feat" + (feature === "models" ? " on" : "")} aria-current={feature === "models"} onClick={() => { setFeature("models"); setPlace("all"); }} data-testid="feat-models"><Icon d={I.models} />{t(lang, "feat.models")}</button>
         <button className="feat"><Icon d={I.activity} />{t(lang, "feat.activity")}</button>
         <h3>{t(lang, "side.sessions")}</h3>
         <p className="mute small">{t(lang, "side.noSessions")}</p>
       </aside>
 
       <main className="main">
-        <div className="page" key={place}>
-          {place === "all" ? (
+        <div className="page" key={place + feature}>
+          {place === "all" && feature === "models" ? (
+            <ModelsScreen lang={lang} status={status} onManual={setManual} />
+          ) : place === "all" ? (
             <>
               <header>
                 <h1>{t(lang, "home.title")}</h1>
@@ -171,6 +177,7 @@ export function App() {
         <span><span className={"dot " + state} />{engineLine(lang, status)}</span>
         <span>{t(lang, "mem.used", { used, budget })}</span>
         <span>{plural(lang, "models", status?.models.length ?? 0)}</span>
+        <span data-testid="status-mode">{manual ? t(lang, "mdl.manualStatus", { model: manual }) : t(lang, "mdl.auto")}</span>
         {status?.preview && <span className="tag">{t(lang, "ui.demo")}</span>}
         <span className="grow" />
         <span>{n(0)}.{n(1)}.{n(0)}</span>

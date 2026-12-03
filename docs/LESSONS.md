@@ -611,3 +611,50 @@ downloads/jais/   jais.gguf.part (9.0 / 22.4 GB) → stays in downloads, engine 
 - shard (part) / جزء من الملف
 - vision projector (mmproj) / ملف الرؤية (الصور)
 - folder rename / نقل الفولدر مرة واحدة
+
+## Lesson 16 — The Models screen: the app decides, the screen explains (الشاشة بتشرح، التطبيق بيقرّر)
+
+**1. What we built and why.** Think of a football coach and the scoreboard. The coach (Rust code / كود Rust) picks who plays, and the scoreboard (the screen / الشاشة) only shows the score and the line-up in plain words. The scoreboard never picks a player. The Models screen works the same way. The Rust **desk** (`src-tauri/src/models.rs`) joins the model list, the downloader and the chooser, and writes every choice into a log. The React screen (`src/ModelsScreen.tsx`) only draws what it is told. Every sentence comes from one file, `src/modelsText.ts`, so a test can check every word and number without opening a window.
+
+**2. The key code** (`src/i18n.ts`, the shared translator; the bug the generator found):
+```ts
+const isNumber = (v: string | number) =>            // is this value a plain number like 12 or 62.7?
+  typeof v === "number" || /^-?\d+(\.\d+)?$/.test(v);
+// in t(): only numbers get Arabic digits; names like "Qwen3.8" stay exactly as written
+(name in vars ? (isNumber(vars[name]) ? localDigits(lang, String(vars[name])) : String(vars[name])) : m)
+// in localDigits(): a dot becomes "٫" only BETWEEN two digits, so "١٢٫٥" yes, but a full stop stays "."
+.replace(/(?<=[٠-٩])\.(?=[٠-٩])/g, "٫")
+```
+Before this fix, an Arabic screen showed "Qwen٣٫٨" instead of "Qwen3.8", and some sentences ended with "٫". The fix went into the **one shared place** (`t()`), so every screen is fixed at once. A test now guards it.
+
+**3. Safety.**
+- **Downloads ask first.** The Download button only opens a box that shows the size and the licence. The download starts only after Ali presses Download in that box (موافقة الأول / ask first).
+- **Free space is checked before the first byte** (Windows' own number + 2 GB spare). If there isn't enough, nothing is written.
+- **A damaged file is never used.** The SHA-256 is checked before the model moves into the models folder. After a model moves in, the engine restarts to see it, and the log says so.
+- **Pause keeps the `.part` file**, so Continue resumes and doesn't start from zero.
+- **Ali's own pick is never swapped silently.** If it doesn't fit, the screen says so.
+- **Privacy:** nothing is sent anywhere except the file requests to Hugging Face, and only after Ali says yes.
+
+**4. How it looks:** `docs/img/models_en_light.png`, `models_ar_dark.png` (also `en_dark`, `ar_light`). From top to bottom:
+```
+[Models ............................. (●) Automatic]
+[Use a model yourself ........ (Automatic ▾)]
+[██████ Brain 62.7 GB ██|Search|........ free]   66.7 of 96 GB
+[Right now in memory … / Next, for each job …]
+[Ask first: For Coding … 20.5 GB. Download? [Download] [Not now]]
+[Your team: one card per model + status + Pause/Continue]
+[What the app decided: 00:04 Started downloading Jais …]
+[▸ Advanced (manual load and unload)]
+```
+
+**5. Practice for Ali.** In `src/i18n.ts`, find `"st.installed"`. Change the Arabic text to your own wording. Run `npm test` in `app/desktop` (Claude can run it for you) and see that the tests still pass. Then try deleting the Arabic line completely and run the tests again: one test fails and names the missing key. That test is the guard that stops a half-translated screen from ever shipping.
+
+**6. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| desk (back-end) | المكتب / الجزء اللي ورا | Rust code that decides and remembers |
+| command (Tauri) | أمر | a function the screen can call in Rust |
+| poll | يسأل كل شوية | ask for fresh data every second |
+| placeholder | خانة فاضية | `{model}` in a sentence, filled in later |
+| decision log | سجل القرارات | the list of what the app chose, and when |
+| helper model | موديل مساعد | a small model that helps another (reranker) |

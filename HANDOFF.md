@@ -15,6 +15,31 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 (late night) — Models screen built and wired
+- **Done:**
+  - Rust desk `app/desktop/src-tauri/src/models.rs` with Tauri commands `catalog_view`, `model_download`, `model_download_pause` and `model_pick`. It covers: downloads in a background thread, the free-space check (Windows `GetDiskFreeSpaceExW`), move-in followed by an engine restart, the Brain pinned from the model list, and a decision log capped at 200. 7 tests with a stand-in web (`tests/models_desk.rs`). Commit 99848e1.
+  - React screen `src/ModelsScreen.tsx` + `src/modelsText.ts` + `src/models.ts`, opened from the sidebar's "Models" button. The status bar shows Automatic or the pick. 62 new EN/AR strings.
+  - Generator `tests/modelsText.test.ts`: 10k + 10k held-out + 2.5k sample, all 100 %.
+- **Bugs found and fixed:**
+  - Arabic digits leaked into model names ("Qwen٣٫٨") and full stops became "٫". Fixed in the shared `t()`/`localDigits`, with a test.
+  - A model with no job showed a blank or id label. Fixed.
+  - The memory bar label had Western digits on Arabic screens. Fixed.
+  - The preview showed "0 GB in use" next to loaded models. Fixed.
+  - Screenshot check `npm run shot` now covers the Models screen (EN/AR × light/dark, no sideways scroll, no Western digits in Arabic outside names). Its first version wrongly flagged "Gemma 4 31B"; that was my check's mistake and is fixed openly.
+- **Not done:**
+  - Real download + load on the PX13 (60 GB Brain; needs Ali's laptop and his OK to download).
+  - Hardware check.
+  - "Not now" is remembered only until the screen is closed.
+  - The time column in the Arabic log shows `٠٠:٠٤` inside left-to-right text; check it looks right on the PX13.
+- **Waiting on Ali:**
+  - Install the next build, open Models, and say whether to download the Brain first (62.7 GB, licence: free for personal use, not for a paid assistant product).
+  - U6 is still kept unless he says no.
+- **Next step:**
+  - Check CI for the latest pushes (runs 47219652815, 47220047090, 47222115332 were still running).
+  - Give Ali the installer link and guide the first download on the PX13. Measure download speed and load time.
+  - Then the router/manager model (job classification) feeding `choose::decide`.
+- **Lesson:** Lesson 16 (the Models screen).
+
 ### 2026-12-03 (night) — Models screen agreed; safe downloader
 - **Done:** Ali approved the automatic Models screen (U1–U5; U1 note "but the option to do so also" → "Use a model yourself" added, v2). Spec `docs/MODELS_SCREEN.md`. Downloader `app/engine/src/download.rs` (ureq 3.5.2 + sha2 0.11.3): resume, size check, SHA-256, cancel/resume; 22,500 cases 100 % + real web server; 4/5 mutations caught (5th has no effect, explained in ENGINE.md). Lesson 13.
 - **Also done:** auto chooser `app/engine/src/choose.rs` (manual pick wins or says why; job list → Brain fallback; fit via memory planner; download hint): 22,500 cases 100 %, 5/5 mutations. Lesson 14.

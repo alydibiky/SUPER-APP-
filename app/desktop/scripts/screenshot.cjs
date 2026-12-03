@@ -28,6 +28,32 @@ for (const lang of ["en", "ar"]) {
     }
   }
 }
+// The Models screen (preview: real model list, example states).
+for (const lang of ["en", "ar"]) {
+  for (const scheme of ["light", "dark"]) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2, colorScheme: scheme });
+    page.on("pageerror", (e) => { problems++; console.error("page error:", e.message); });
+    await page.addInitScript((l) => { try { localStorage.setItem("sa_lang", l); } catch {} }, lang);
+    await page.goto(base);
+    await page.getByTestId("feat-models").click();
+    await page.getByTestId("models-screen").waitFor();
+    await page.waitForTimeout(400);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    if (wide) { problems++; console.error(`models ${lang}/${scheme}: page scrolls sideways`); }
+    // Arabic screens: no Western digit outside model names, licences and SHA-256.
+    if (lang === "ar") {
+      const txt = await page.getByTestId("models-screen").innerText();
+      // model names (from the real list) keep their own digits, so they are taken out first
+      const names = require("../../engine/catalog/team_p.json").models.flatMap((m) => [m.name, m.licence]);
+      let rest = txt;
+      for (const n of names.sort((a, b) => b.length - a.length)) rest = rest.split(n).join("");
+      rest = rest.replace(/SHA-256/g, "");
+      if (/[0-9]/.test(rest)) { problems++; console.error(`models ar: Western digit in: ${rest.match(/.{0,20}[0-9].{0,20}/)[0]}`); }
+    }
+    await page.screenshot({ path: `${out}/models_${lang}_${scheme}.png`, fullPage: true });
+    await page.close();
+  }
+}
 await browser.close();
 console.log(problems === 0 ? "screens OK" : `${problems} problem(s)`);
 process.exit(problems === 0 ? 0 : 1);

@@ -59,3 +59,15 @@ describe("model counts (Ali-visible bug: \"1 models loaded\")", () => {
     expect([0, 1, 2, 3, 11].map((n) => plural("ar", "models", n))).toEqual(["مفيش موديلات متحمّلة", "موديل واحد متحمّل", "موديلين متحمّلين", "٣ موديلات متحمّلة", "١١ موديل متحمّل"]);
   });
 });
+
+describe("names keep their own digits (generator found \"Qwen٣٫٨\")", () => {
+  it("a name inside a sentence is never changed", () => {
+    expect(t("ar", "log.picked", { model: "Qwen3.8-27B" })).toBe("اخترت Qwen3.8-27B.");
+    expect(t("ar", "mdl.size", { size: "62.7" })).toBe("٦٢٫٧ جيجا");
+    expect(t("ar", "mdl.size", { size: 7 })).toBe("٧ جيجا");
+  });
+  it("a sentence's full stop stays a full stop", () => {
+    expect(localDigits("ar", "خلص.")).toBe("خلص.");
+    expect(localDigits("ar", "3.5")).toBe("٣٫٥");
+  });
+});
