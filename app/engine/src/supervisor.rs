@@ -188,9 +188,11 @@ impl Supervisor {
         };
         #[cfg(windows)]
         {
-            // CREATE_NO_WINDOW: run quietly, with no black console window popping up.
+            // CREATE_NO_WINDOW (run quietly, no black window) + CREATE_NEW_PROCESS_GROUP (console Ctrl+C /
+            // close signals aimed at others don't reach it). The same flags Jan uses to start llama.cpp
+            // on Windows (janhq/jan, Apache-2.0, utils/src/system.rs; idea only, no code copied).
             use std::os::windows::process::CommandExt;
-            cmd.creation_flags(0x0800_0000);
+            cmd.creation_flags(0x0800_0000 | 0x0000_0200);
         }
         match cmd.spawn() {
             Ok(c) => {

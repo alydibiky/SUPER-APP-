@@ -23,6 +23,7 @@ Keep each entry short. A new session should know where to start within one minut
   - Memory planner: saturating sum could approve a plan that did not fit; exact u128 now; 2,500,000 sample seeds 100 % (75aef6d).
   - Tools: exact calculator with units, `app/tools/` (fend-core MIT + num-bigint; our safety rules + own rounding). 1,000,000 sample seeds 100 %. Bugs found in fend: "1,5" = 16, wrong rounding (32739.00000000009 → 32740), complex answers slipping through; all blocked and tested. `docs/TOOLS.md`.
 - **Start-up ladder built** (lesson 9): normal → without job object → CPU engine (shipped). Tests green. Still unknown: the real cause on the PX13 (read `engine.log` once Ali installs).
+- **Matched Jan's proven start-up settings** (current folder = engine folder, `CREATE_NEW_PROCESS_GROUP`). Strongest suspect: the current folder.
 - **Not done / blocked:** confirming on the PX13.
 - **Waiting on Ali:** nothing now. Ali does NOT want to run commands; later only "install the update and say if it shows Engine ready". The new log is in the installer of run 47193840300.
 - **Next step:** Ali installs the new build. If it says Engine ready: ask for one screenshot; then read why rung 0 failed (engine.log) and fix the real cause so the fast graphics engine works.
