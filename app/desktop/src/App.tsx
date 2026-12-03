@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { getStatus, tryAgain, type EngineEvent, type EngineStatus } from "./engine";
 import { gb, percent } from "./format";
-import { localDigits, t, times, type Key, type Lang } from "./i18n";
+import { localDigits, plural, t, times, type Key, type Lang } from "./i18n";
 
 type Theme = "system" | "light" | "dark";
 type Place = "all" | "chat" | "assistants" | "adrighem" | "attune" | "study" | "life" | "ai";
@@ -170,7 +170,7 @@ export function App() {
       <footer className="status" data-testid="status-bar">
         <span><span className={"dot " + state} />{engineLine(lang, status)}</span>
         <span>{t(lang, "mem.used", { used, budget })}</span>
-        <span>{status && status.models.length > 0 ? t(lang, "status.models", { n: status.models.length }) : t(lang, "status.noModels")}</span>
+        <span>{plural(lang, "models", status?.models.length ?? 0)}</span>
         {status?.preview && <span className="tag">{t(lang, "ui.demo")}</span>}
         <span className="grow" />
         <span>{n(0)}.{n(1)}.{n(0)}</span>

@@ -109,3 +109,50 @@ fn status_rules_match_the_shared_engine_rules() {
     assert_eq!(status_from(true, &after_try_again, 0, 1).state, "gave_up", "without the run start it would be stuck");
     assert_eq!(status_from(true, &after_try_again, 99, 1).state, "starting", "a bad index can't crash the app");
 }
+
+/// Real llama-server in router mode (skipped with a clear message when not available, see the engine's router_real.rs).
+#[test]
+fn real_router_through_the_app_host() {
+    let (Ok(server), Ok(src)) = (std::env::var("SUPERAPP_REAL_LLAMA"), std::env::var("SUPERAPP_REAL_MODELS")) else {
+        println!("SKIPPED: set SUPERAPP_REAL_LLAMA and SUPERAPP_REAL_MODELS");
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("sa_host_real_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for f in ["SmolLM2-135M-Instruct-Q4_K_M.gguf", "SmolLM2-360M-Instruct-Q4_K_M.gguf"] {
+        std::fs::copy(PathBuf::from(&src).join(f), dir.join(f)).unwrap();
+    }
+    let mut host = EngineHost::new(Some(PathBuf::from(server)), vec![], 300);
+    host.reserve_mb = 0;
+    host.models_dir = Some(dir.clone());
+    host.check_every = Duration::from_millis(200);
+    host.start();
+    assert!(wait_for(&host, "ready", Duration::from_secs(30)), "{:?}", host.status());
+    assert_eq!(host.status().used_mb, 0);
+    assert_eq!(host.models().len(), 2);
+
+    let r = host.load("SmolLM2-135M-Instruct-Q4_K_M");
+    assert!(r.ok, "{r:?}");
+    let s = host.status();
+    assert_eq!((s.used_mb, s.models.clone()), (101, vec!["SmolLM2-135M-Instruct-Q4_K_M".to_string()]));
+
+    let r = host.load("SmolLM2-360M-Instruct-Q4_K_M");
+    assert!(r.ok && r.unloaded == vec!["SmolLM2-135M-Instruct-Q4_K_M".to_string()], "{r:?}");
+    println!("swap through the app host: {} ms", r.took_ms);
+    assert_eq!(host.status().used_mb, 259);
+
+    let r = host.load("nope");
+    assert_eq!(r.error, "unknown");
+    host.shutdown();
+    std::thread::sleep(Duration::from_millis(500));
+    let left = Command::new("pgrep").args(["-f", &format!("--models-dir {}", dir.display())]).output().unwrap();
+    assert!(left.stdout.is_empty(), "router left running: {}", String::from_utf8_lossy(&left.stdout));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn not_running_load_is_an_honest_no() {
+    let host = EngineHost::new(None, vec![], DEFAULT_BUDGET_MB);
+    assert_eq!(host.load("x").error, "not_running");
+    assert!(host.models().is_empty());
+}

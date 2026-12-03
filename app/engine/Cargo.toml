@@ -6,9 +6,10 @@ description = "Keeps the local llama.cpp server alive, plans model memory and pi
 license = "MIT"
 publish = false
 
-# No outside libraries on purpose: the engine's core logic uses only Rust's standard library,
-# so it builds offline and has nothing to keep updated.
+# Almost no outside libraries on purpose. The one exception: serde_json (MIT OR Apache-2.0, exact version)
+# to read the JSON that llama-server's router answers with; hand-written JSON parsing would be a bug risk.
 [dependencies]
+serde_json = "=1.0.154"
 
 # Windows only: a "job object" so Windows itself closes the AI server if the app dies or is killed.
 # Microsoft's official bindings (MIT OR Apache-2.0), exact version.

@@ -27,7 +27,7 @@ export const STRINGS = {
     "feat.models": "Models",
     "feat.activity": "What happened",
     "home.title": "Everything at a glance",
-    "home.sub": "Step 1 of the engine: the app starts it quietly and keeps it alive.",
+    "home.sub": "The engine starts quietly, repairs itself, and loads models.",
     "engine.not_installed": "Engine not installed yet",
     "engine.starting": "Engine starting…",
     "engine.ready": "Engine ready",
@@ -63,8 +63,12 @@ export const STRINGS = {
     "soon.title": "Coming in a later step",
     "soon.body": "This screen is part of the approved design. It is built after the engine is finished.",
     "box.placeholder": "Order anything… (chat arrives in a later step)",
-    "status.models": "{n} models loaded",
-    "status.noModels": "No models loaded",
+    "models.zero": "No models loaded",
+    "models.one": "1 model loaded",
+    "models.two": "2 models loaded",
+    "models.few": "{n} models loaded",
+    "models.many": "{n} models loaded",
+    "models.other": "{n} models loaded",
     "ui.lang": "عربي",
     "ui.theme.system": "Theme: Windows",
     "ui.theme.light": "Theme: light",
@@ -95,7 +99,7 @@ export const STRINGS = {
     "feat.models": "الموديلات",
     "feat.activity": "اللي حصل",
     "home.title": "كل حاجة في نظرة واحدة",
-    "home.sub": "أول خطوة في المحرك: البرنامج بيشغّله في الخلفية بهدوء ويفضل مخليه شغال.",
+    "home.sub": "المحرك بيشتغل في الخلفية بهدوء، بيصلّح نفسه، وبيحمّل الموديلات.",
     "engine.not_installed": "المحرك لسه مش متسطّب",
     "engine.starting": "المحرك بيشتغل…",
     "engine.ready": "المحرك جاهز",
@@ -131,8 +135,12 @@ export const STRINGS = {
     "soon.title": "جاي في خطوة بعدين",
     "soon.body": "الشاشة دي جزء من التصميم اللي وافقت عليه. هتتعمل بعد ما المحرك يخلص.",
     "box.placeholder": "اطلب أي حاجة… (الشات جاي في خطوة بعدين)",
-    "status.models": "{n} موديل متحمّل",
-    "status.noModels": "مفيش موديلات متحمّلة",
+    "models.zero": "مفيش موديلات متحمّلة",
+    "models.one": "موديل واحد متحمّل",
+    "models.two": "موديلين متحمّلين",
+    "models.few": "{n} موديلات متحمّلة",
+    "models.many": "{n} موديل متحمّل",
+    "models.other": "{n} موديل متحمّل",
     "ui.lang": "English",
     "ui.theme.system": "الشكل: زي ويندوز",
     "ui.theme.light": "الشكل: فاتح",
@@ -157,10 +165,13 @@ export function t(lang: Lang, key: Key, vars: Record<string, string | number> = 
   return base.replace(/\{(\w+)\}/g, (m, name: string) => (name in vars ? localDigits(lang, String(vars[name])) : m));
 }
 
-/** "once / twice / 3 times" and "مرة واحدة / مرتين / ٣ مرات / ١١ مرة": the language's own plural rules decide. */
-export function times(lang: Lang, n: number): string {
+/** Counting words in one shared place: the language's own plural rules decide the form.
+ *  "once / twice / 3 times", "مرة واحدة / مرتين / ٣ مرات / ١١ مرة". */
+export function plural(lang: Lang, base: "times" | "models", n: number): string {
   const safe = Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
   const cat = safe === 0 ? "zero" : safe === 1 ? "one" : safe === 2 ? "two" : new Intl.PluralRules(lang === "ar" ? "ar-EG" : "en").select(safe);
-  const key = (["zero", "one", "two", "few", "many"].includes(cat) ? `times.${cat}` : "times.other") as Key;
+  const key = (["zero", "one", "two", "few", "many"].includes(cat) ? `${base}.${cat}` : `${base}.other`) as Key;
   return t(lang, key, { n: safe });
 }
+
+export const times = (lang: Lang, n: number) => plural(lang, "times", n);

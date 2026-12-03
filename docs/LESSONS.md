@@ -149,3 +149,50 @@ let only = &events[run_from.min(events.len())..];    // .min() → a bad index c
 - capability / permission / صلاحية
 - plural rules / قواعد الجمع
 - right-to-left (RTL) / من اليمين للشمال
+
+## Lesson 5 — Loading and swapping models (تحميل الموديلات وتبديلها)
+
+**1. What and why.** Think of the crane yard (ساحة الونش) with a fixed amount of space. Before a new crane comes in, the yard manager checks the space in exact metres. If it doesn't fit, he moves out the crane that was used longest ago, never the main crane that is booked all month (pinned / مثبّت). If even that isn't enough, he says "no" honestly instead of squeezing it in.
+llama-server's **router mode (وضع الموزّع)** can load and unload models while it runs. Our app is the yard manager: it decides **what** to unload, and the router only does **how**. We switched the router's own unloading off, so there is exactly one decider.
+
+**2. The key code** (`app/engine/src/router.rs`, shortened):
+```rust
+let plan = plan_load(budget, reserve, &loaded, &want)   // the tested planner decides
+    .map_err(LoadError::WontFit)?;                      // honest "no": nothing is touched
+for u in &plan {
+    backend.unload(u)?;                                 // POST /models/unload
+    wait_for(u, |s| s == Unloaded)?;                    // really gone before loading
+}
+backend.load(id)?;                                      // POST /models/load answers at once…
+match wait_for(id, |s| s == Loaded || s == Failed)? {   // …so wait until it is really ready
+    Loaded => Ok(report),                               // with the time it took
+    _ => Err(LoadError::Broken(id)),                    // a broken file is said plainly
+}
+```
+
+**3. Safety.**
+- **Memory:** the app never loads more than fits in 96 GB minus 4 GB kept for Windows. 10,000 generated cases check this after every step. A model that is still loading counts as using memory.
+- **The brain is protected:** a pinned model is never unloaded. The generator checks this in every case.
+- **Honesty:** unknown size → error, not "0 MB". Broken file → "broken", not "ready".
+- **Privacy:** all talk with the engine stays on `127.0.0.1`. Model files live in the app's own folder.
+- **Tests that were wrong, fixed openly:** twice the *test* was unfair, not the app. Once it blamed the app for a model that finished loading by itself. Once it judged an unload by what happened later instead of what was known when the app decided. Both are explained in comments in `tests/generators.rs`.
+- **A screen bug found:** "1 models loaded". Counting words now come from one shared place for both languages.
+
+**4. How it looks.** `docs/img/step2_real_models.png`: the real app with the real engine shows "0.3 GB of 96 GB" and the loaded model.
+```
+want "big" ─▶ list models ─▶ plan: unload "small" (oldest, not pinned) ─▶ unload ─▶ wait
+          ─▶ load "big" ─▶ "loading"… ─▶ "loaded" ✓ (713 ms here; target on the PX13 ≤ ~10 s)
+pinned in the way ─▶ honest "no", nothing changed
+```
+
+**5. Practice.** In `app/engine/tests/router_real.rs`, the budget is 300 MB with models of 101 MB and 259 MB. Guess: if the budget were 400 MB, would loading the big model still unload the small one? (101 + 259 = 360.) Change `300` to `400` in the `Manager::new` line and ask Claude to run the real test. It will fail where it expects an unload. That shows the planner only unloads when it must.
+
+**6. Terms.**
+- router mode / وضع الموزّع
+- load / unload / تحميل / تفريغ
+- swap / تبديل
+- asynchronous (answers now, finishes later) / غير متزامن
+- checksum (SHA-256) / بصمة الملف
+- model file (GGUF) / ملف الموديل
+- worker thread / خيط شغل جانبي
+- graphics memory / ذاكرة الجرافيكس

@@ -9,10 +9,13 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 use superapp_engine::backoff::RestartPolicy;
+use superapp_engine::router::{Backend, HttpRouter, LoadError, Manager, ModelState};
 use superapp_engine::status::{summarize, State};
 use superapp_engine::supervisor::{Config, Event, Supervisor};
 
 pub const DEFAULT_BUDGET_MB: u64 = 96 * 1024;
+/// Kept free for Windows and the app itself (Team P plan: 4 GB).
+pub const DEFAULT_RESERVE_MB: u64 = 4 * 1024;
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct EventOut {
@@ -20,6 +23,44 @@ pub struct EventOut {
     pub kind: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub after_ms: Option<u64>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct ModelOut {
+    pub id: String,
+    /// "unloaded" | "loading" | "loaded" | "failed"
+    pub state: &'static str,
+    pub size_mb: Option<u64>,
+    pub pinned: bool,
+}
+
+/// Turn a load error into a short code + the facts the screen needs to explain it in both languages.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct LoadOut {
+    pub ok: bool,
+    /// "" | "unknown" | "size_unknown" | "too_big" | "pinned_in_the_way" | "broken" | "timed_out" | "engine" | "not_running"
+    pub error: &'static str,
+    pub unloaded: Vec<String>,
+    pub took_ms: u64,
+    pub need_mb: u64,
+    pub usable_mb: u64,
+    pub detail: String,
+}
+
+pub fn load_out(r: Result<superapp_engine::router::LoadReport, LoadError>) -> LoadOut {
+    use superapp_engine::memory::PlanError;
+    let mut o = LoadOut { ok: false, error: "", unloaded: vec![], took_ms: 0, need_mb: 0, usable_mb: 0, detail: String::new() };
+    match r {
+        Ok(rep) => { o.ok = true; o.unloaded = rep.unloaded; o.took_ms = rep.took_ms; }
+        Err(LoadError::UnknownModel(id)) => { o.error = "unknown"; o.detail = id; }
+        Err(LoadError::SizeUnknown(id)) => { o.error = "size_unknown"; o.detail = id; }
+        Err(LoadError::WontFit(PlanError::TooBig { need_mb, usable_mb })) => { o.error = "too_big"; o.need_mb = need_mb; o.usable_mb = usable_mb; }
+        Err(LoadError::WontFit(PlanError::PinnedInTheWay { need_mb, free_after_unpinned_mb })) => { o.error = "pinned_in_the_way"; o.need_mb = need_mb; o.usable_mb = free_after_unpinned_mb; }
+        Err(LoadError::Broken(id)) => { o.error = "broken"; o.detail = id; }
+        Err(LoadError::TimedOut(id)) => { o.error = "timed_out"; o.detail = id; }
+        Err(LoadError::Engine(e)) => { o.error = "engine"; o.detail = e; }
+    }
+    o
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -105,6 +146,12 @@ pub struct EngineHost {
     program: Option<PathBuf>,
     extra_args: Vec<String>,
     budget_mb: u64,
+    pub reserve_mb: u64,
+    /// Folder with the GGUF model files (router mode). None = plain single-server mode (tests).
+    pub models_dir: Option<PathBuf>,
+    pub pinned: Vec<String>,
+    port: Mutex<Option<u16>>,
+    manager: Mutex<Option<Manager<HttpRouter>>>,
     born: Instant,
     inner: Arc<Mutex<Inner>>,
     stop: Mutex<Option<Arc<AtomicBool>>>,
@@ -120,6 +167,11 @@ impl EngineHost {
             program,
             extra_args,
             budget_mb,
+            reserve_mb: DEFAULT_RESERVE_MB,
+            models_dir: None,
+            pinned: Vec::new(),
+            port: Mutex::new(None),
+            manager: Mutex::new(None),
             born: Instant::now(),
             inner: Arc::new(Mutex::new(Inner::default())),
             stop: Mutex::new(None),
@@ -138,6 +190,17 @@ impl EngineHost {
         }
         let port = free_port();
         let mut args = vec!["--host".to_string(), "127.0.0.1".to_string(), "--port".to_string(), port.to_string()];
+        if let Some(dir) = &self.models_dir {
+            let _ = std::fs::create_dir_all(dir);
+            // Router mode. The router's own unloading is off: the app's planner is the one decider.
+            for a in ["--models-dir", &dir.to_string_lossy(), "--models-max", "0", "--no-models-autoload"] {
+                args.push(a.to_string());
+            }
+            let mut m = Manager::new(HttpRouter { port, timeout: Duration::from_secs(10), base_dir: dir.clone() }, self.budget_mb, self.reserve_mb);
+            m.pinned = self.pinned.iter().cloned().collect();
+            *self.manager.lock().unwrap() = Some(m);
+        }
+        *self.port.lock().unwrap() = Some(port);
         args.extend(self.extra_args.iter().cloned());
         let cfg = Config {
             program: program.to_string_lossy().into_owned(),
@@ -180,8 +243,58 @@ impl EngineHost {
     }
 
     pub fn status(&self) -> StatusOut {
-        let inner = self.inner.lock().unwrap();
-        status_from(self.program.is_some(), &inner.events, inner.run_from, self.budget_mb)
+        let mut out = {
+            let inner = self.inner.lock().unwrap();
+            status_from(self.program.is_some(), &inner.events, inner.run_from, self.budget_mb)
+        };
+        if out.state == "ready" {
+            if let Some(list) = self.list_quick() {
+                let (used, ids) = Manager::<HttpRouter>::in_use(&list);
+                out.used_mb = used;
+                out.models = ids;
+            }
+        }
+        out
+    }
+
+    /// Ask the router for its model list with a short timeout (the screen asks every 2 s).
+    fn list_quick(&self) -> Option<Vec<superapp_engine::router::ModelInfo>> {
+        let port = (*self.port.lock().unwrap())?;
+        let dir = self.models_dir.clone()?;
+        HttpRouter { port, timeout: Duration::from_millis(800), base_dir: dir }.list().ok()
+    }
+
+    /// Every model in the models folder, with its state and size.
+    pub fn models(&self) -> Vec<ModelOut> {
+        let list = self.list_quick().unwrap_or_default();
+        list.into_iter()
+            .map(|m| ModelOut {
+                pinned: self.pinned.contains(&m.id),
+                state: match m.state { ModelState::Unloaded => "unloaded", ModelState::Loading => "loading", ModelState::Loaded => "loaded", ModelState::Failed => "failed" },
+                size_mb: m.size_mb,
+                id: m.id,
+            })
+            .collect()
+    }
+
+    /// Load a model, unloading others first if the plan says so. Can take a while: call off the UI thread.
+    pub fn load(&self, id: &str) -> LoadOut {
+        if self.status().state != "ready" {
+            return LoadOut { ok: false, error: "not_running", unloaded: vec![], took_ms: 0, need_mb: 0, usable_mb: 0, detail: String::new() };
+        }
+        let mut g = self.manager.lock().unwrap();
+        match g.as_mut() {
+            Some(m) => load_out(m.ensure_loaded(id)),
+            None => LoadOut { ok: false, error: "not_running", unloaded: vec![], took_ms: 0, need_mb: 0, usable_mb: 0, detail: String::new() },
+        }
+    }
+
+    pub fn unload(&self, id: &str) -> LoadOut {
+        let mut g = self.manager.lock().unwrap();
+        match g.as_mut() {
+            Some(m) => load_out(m.unload(id).map(|_| superapp_engine::router::LoadReport { unloaded: vec![id.to_string()], took_ms: 0 })),
+            None => LoadOut { ok: false, error: "not_running", unloaded: vec![], took_ms: 0, need_mb: 0, usable_mb: 0, detail: String::new() },
+        }
     }
 }
 

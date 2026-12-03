@@ -15,6 +15,29 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 — Step 2: load and unload models (router mode)
+- **Ali's new top rules** (in `CLAUDE.md` + `docs/PRINCIPLES.md` §0): finish fast and accurately with no mistakes; **everything inside the app, no external apps**. Also added to the plan: the PDF reader saves typed and written notes into an app folder or library (FULL_PLAN §9.2).
+- **Environment:** a setup script was saved (Tauri libraries, mingw, Windows Rust target, `npm ci`), and `us.aws.cdn.hf.co` was allowed, so Hugging Face files can download. Both approved by Ali.
+- **Done:**
+  - `app/engine/src/router.rs` + `http.rs`: the Manager plans with `memory.rs`, unloads, loads, waits, and gives honest errors (unknown, size unknown, won't fit, pinned in the way, broken, timed out).
+  - App commands `models_list`, `model_load`, `model_unload`. The status bar and memory card show real MB and model names.
+  - llama-server starts in router mode with its own unloading switched off.
+- **Tests:**
+  - router generator: 10,000 + held-out + 2,500 → 100 % (shapes 90–96 %);
+  - real llama-server (built from source here, commit 75d911f) + SmolLM2 135M/360M: load 409 ms, swap 713 ms, through the app 721 ms; pinned → honest no; broken file → "broken"; nothing left running after close;
+  - front end 16; host 8; engine 8 + 8 + 3; clippy clean on Linux and Windows.
+- **Tests fixed openly (the test was wrong, not the app):** "something changed" in a pretend router where time passes; "unloaded for nothing" judged with hindsight (held-out seed 909622). App bug fixed: "1 models loaded".
+- **Not done:**
+  - step 3: Windows build, start with Windows, Mica, job-object test, PX13 speed;
+  - the Models screen with buttons (mock-ups first);
+  - our own copy of llama.cpp and the licences screen;
+  - a setting for which model is pinned.
+- **Waiting on Ali:**
+  - "add option A" (optional permission rules);
+  - at step 3: install the test build (he presses Yes himself) and set MyASUS to 96 GB.
+- **Next step:** step 3. Build the Windows installer, preferably with a GitHub Actions Windows runner (MSVC + NSIS) since this container is Linux. Bundle llama-server (Vulkan build) and add start-with-Windows. Then give Ali the download link and a short test list.
+- **Lesson:** "Lesson 5 — Loading and swapping models".
+
 ### 2026-12-03 — Step 1: the app window runs the engine
 - **Done:** `app/desktop/` (Tauri 2.13 + React 19 + TypeScript, exact versions, fonts bundled):
   - it starts llama-server quietly in a background thread (no console window);

@@ -25,7 +25,7 @@ Ideas from llama-swap (MIT: unload least-recently-used models) and Jan's tauri-p
 | Windows job object (`winjob.rs`): server dies with the app | ✅ | type-checked for Windows only | must test: end the app in Task Manager → server gone |
 | App window (`app/desktop/`, Tauri 2.13) | ✅ | ✅ real window on Linux: ready, self-repair after `kill -9`, not installed, clean close (109 ms, 0 left) | Windows test build (step 3) |
 | Start with Windows | ❌ | — | Tauri autostart / Task Scheduler at log-on |
-| Load / unload through llama-server router mode | ❌ | — | API to be checked against the real llama-server build |
+| Load / unload through llama-server router mode (`router.rs`, `http.rs`) | ✅ | ✅ generator 10,000 + held-out + 2,500 → 100 %; real llama-server (CPU) + 2 tiny models: load 409 ms, swap 713 ms (721 ms through the app), pinned protected, broken file reported | real sizes and the ~10 s swap with the big models |
 | Run the probe (start each backend, measure tok/s) | ❌ | — | needs the PX13 |
 
 ## Findings so far
@@ -45,3 +45,24 @@ Ideas from llama-swap (MIT: unload least-recently-used models) and Jan's tauri-p
   - The status bar shows model memory as 0 until router load/unload exists (step 2).
   - Windows Mica glass is not switched on yet; it needs to be seen on the real PX13.
   - The app icon is a placeholder until Ali picks the name and icon.
+
+## Models: load and unload (step 2, 2026-12-03)
+- llama-server runs in **router mode**: `--models-dir <app data>/models --models-max 0 --no-models-autoload`.
+  - The router's own unloading is switched off. The app's planner (`memory.rs`) is the only decider, because it knows which models are pinned and says an honest "no".
+  - Without this, the router loads a model "anyway" when nothing is left to unload.
+- `Manager::ensure_loaded(id)`:
+  1. list the models (`GET /models`);
+  2. plan;
+  3. unload the planned models (`POST /models/unload`) and wait until each is unloaded;
+  4. load (`POST /models/load`; it answers at once) and wait until the model is "loaded" or "failed".
+- Size of a model: the router's own measurement (`memory.min`, graphics memory only) when it has one (GPU builds); otherwise the file size on disk. On the PX13 the measurement will be used. Unknown size → honest error, never "0".
+- A model that is still loading counts as using memory and can't be unloaded halfway.
+- Unknown status words from a future llama-server count as "using memory" (the safe guess).
+- When the router is killed, its model processes close too: checked on Linux. On Windows they are in the same job object.
+- llama.cpp used for tests: commit `75d911fff3e880fda4d5eadb3bba22bcebbb7293` (MIT), built for CPU. Test models: SmolLM2-135M/360M-Instruct Q4_K_M (Apache-2.0); SHA-256 checked against Hugging Face.
+- Real-engine tests run when `SUPERAPP_REAL_LLAMA` and `SUPERAPP_REAL_MODELS` are set; otherwise they print SKIPPED.
+- App commands: `models_list`, `model_load`, `model_unload` (they run off the screen thread). The status bar and the memory card show real loaded models and MB.
+- Still open:
+  - the Models screen with buttons (needs mock-ups first);
+  - keeping our own copy of llama.cpp and shipping its licence with the installer;
+  - who pins the brain model (a setting; for now `SUPERAPP_PINNED`).

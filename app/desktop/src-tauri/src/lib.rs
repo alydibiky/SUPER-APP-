@@ -3,7 +3,7 @@
 
 pub mod host;
 
-use host::{find_server, EngineHost, StatusOut, DEFAULT_BUDGET_MB};
+use host::{find_server, EngineHost, LoadOut, ModelOut, StatusOut, DEFAULT_BUDGET_MB};
 use tauri::Manager;
 
 #[tauri::command]
@@ -16,6 +16,22 @@ fn engine_try_again(host: tauri::State<'_, EngineHost>) {
     host.try_again();
 }
 
+#[tauri::command]
+fn models_list(host: tauri::State<'_, EngineHost>) -> Vec<ModelOut> {
+    host.models()
+}
+
+/// Loading can take many seconds, so it runs on a worker thread and the window stays smooth.
+#[tauri::command]
+async fn model_load(app: tauri::AppHandle, id: String) -> LoadOut {
+    tauri::async_runtime::spawn_blocking(move || app.state::<EngineHost>().load(&id)).await.unwrap_or_else(|e| host::load_out(Err(superapp_engine::router::LoadError::Engine(e.to_string()))))
+}
+
+#[tauri::command]
+async fn model_unload(app: tauri::AppHandle, id: String) -> LoadOut {
+    tauri::async_runtime::spawn_blocking(move || app.state::<EngineHost>().unload(&id)).await.unwrap_or_else(|e| host::load_out(Err(superapp_engine::router::LoadError::Engine(e.to_string()))))
+}
+
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
@@ -24,12 +40,16 @@ pub fn run() {
             let program = find_server(std::env::var("SUPERAPP_LLAMA_SERVER").ok(), data.as_deref(), exe_dir.as_deref());
             let extra: Vec<String> = std::env::var("SUPERAPP_LLAMA_ARGS").unwrap_or_default().split_whitespace().map(String::from).collect();
             let budget = std::env::var("SUPERAPP_BUDGET_GB").ok().and_then(|v| v.trim().parse::<u64>().ok()).map_or(DEFAULT_BUDGET_MB, |g| g * 1024);
-            let host = EngineHost::new(program, extra, budget);
+            let mut host = EngineHost::new(program, extra, budget);
+            // Models live in the app's own folder (everything inside the app). SUPERAPP_MODELS_DIR is for development.
+            host.models_dir = std::env::var("SUPERAPP_MODELS_DIR").ok().filter(|v| !v.trim().is_empty()).map(std::path::PathBuf::from)
+                .or_else(|| data.as_ref().map(|d| d.join("models")));
+            host.pinned = std::env::var("SUPERAPP_PINNED").unwrap_or_default().split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
             host.start();
             app.manage(host);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![engine_status, engine_try_again])
+        .invoke_handler(tauri::generate_handler![engine_status, engine_try_again, models_list, model_load, model_unload])
         .build(tauri::generate_context!())
         .expect("error while building the app")
         .run(|app, event| {

@@ -4,6 +4,8 @@
 //! - `memory`: which loaded models to unload so a new one fits in graphics memory.
 //! - `probe`: which way of running the models (Vulkan, ROCm, split) is fastest and stable.
 //! - `health`: asks the server "are you OK?" over HTTP.
+//! - `http`: a tiny HTTP client for 127.0.0.1.
+//! - `router`: loads and unloads models through llama-server's router mode, following `memory`'s plan.
 //! - `supervisor`: starts the server, watches it, restarts it, and records what happened.
 //! - `status`: turns what happened into the one line the app shows ("Engine ready").
 //!
@@ -11,9 +13,11 @@
 
 pub mod backoff;
 pub mod health;
+pub mod http;
 pub mod memory;
 pub mod probe;
 pub mod rng;
+pub mod router;
 pub mod status;
 pub mod supervisor;
 pub mod winjob;

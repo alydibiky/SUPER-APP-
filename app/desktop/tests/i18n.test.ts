@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { STRINGS, localDigits, t, times, type Key } from "../src/i18n";
+import { STRINGS, localDigits, plural, t, times, type Key } from "../src/i18n";
 
 const holes = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
@@ -50,5 +50,12 @@ describe("project initials (Ali-visible bug: three Arabic projects all showed \"
     const ini = ["adrighem", "attune", "study", "life", "ai"].map((p) => t(lang, `ini.${p}` as Key));
     expect(new Set(ini).size).toBe(ini.length);
     for (const i of ini) expect(i.length).toBeLessThanOrEqual(2);
+  });
+});
+
+describe("model counts (Ali-visible bug: \"1 models loaded\")", () => {
+  it("English and Arabic", () => {
+    expect([0, 1, 2, 3].map((n) => plural("en", "models", n))).toEqual(["No models loaded", "1 model loaded", "2 models loaded", "3 models loaded"]);
+    expect([0, 1, 2, 3, 11].map((n) => plural("ar", "models", n))).toEqual(["مفيش موديلات متحمّلة", "موديل واحد متحمّل", "موديلين متحمّلين", "٣ موديلات متحمّلة", "١١ موديل متحمّل"]);
   });
 });
