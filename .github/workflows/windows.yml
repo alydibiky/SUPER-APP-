@@ -71,13 +71,6 @@ jobs:
           npm ci --no-audit --no-fund
           npm test
 
-      - name: App host tests (Windows, with the real llama-server)
-        working-directory: app/desktop/src-tauri
-        run: |
-          $env:SUPERAPP_REAL_LLAMA = (Get-ChildItem -Recurse ../../../third_party/cpu -Filter llama-server.exe | Select-Object -First 1).FullName
-          $env:SUPERAPP_REAL_MODELS = (Resolve-Path ../../../third_party/models).Path
-          cargo test -- --nocapture
-
       - name: Put the Vulkan engine inside the app
         run: |
           $exe = Get-ChildItem -Recurse third_party/vulkan -Filter llama-server.exe | Select-Object -First 1
@@ -86,6 +79,13 @@ jobs:
           Copy-Item "$($exe.DirectoryName)/*" app/desktop/src-tauri/engine/ -Recurse -Force
           Copy-Item third_party/checksums.txt app/desktop/src-tauri/engine/ -Force
           Get-ChildItem app/desktop/src-tauri/engine | Select-Object Name, Length
+
+      - name: App host tests (Windows, with the real llama-server)
+        working-directory: app/desktop/src-tauri
+        run: |
+          $env:SUPERAPP_REAL_LLAMA = (Get-ChildItem -Recurse ../../../third_party/cpu -Filter llama-server.exe | Select-Object -First 1).FullName
+          $env:SUPERAPP_REAL_MODELS = (Resolve-Path ../../../third_party/models).Path
+          cargo test -- --nocapture
 
       - name: Build the installer
         working-directory: app/desktop
