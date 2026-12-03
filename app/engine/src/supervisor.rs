@@ -4,8 +4,14 @@
 
 use crate::backoff::{CrashGuard, Decision, RestartPolicy};
 use crate::health::is_healthy;
+use crate::winjob::KillOnClose;
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
+
+/// Called for every event the moment it happens, so the app window can show it live.
+pub type EventHook = Box<dyn FnMut(&Event) + Send>;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Event {
@@ -37,12 +43,49 @@ pub struct Supervisor {
     child: Option<Child>,
     start: Instant,
     pub events: Vec<Event>,
+    hook: Option<EventHook>,
+    stop: Arc<AtomicBool>,
+    job: Option<KillOnClose>,
 }
 
 impl Supervisor {
     pub fn new(cfg: Config) -> Self {
         let guard = CrashGuard::new(cfg.policy);
-        Supervisor { cfg, guard, child: None, start: Instant::now(), events: Vec::new() }
+        Supervisor { cfg, guard, child: None, start: Instant::now(), events: Vec::new(), hook: None, stop: Arc::new(AtomicBool::new(false)), job: KillOnClose::new() }
+    }
+
+    /// Get told about every event as it happens (the app uses this for its status bar).
+    pub fn with_hook(mut self, hook: EventHook) -> Self {
+        self.hook = Some(hook);
+        self
+    }
+
+    /// A switch another thread can flip to stop the supervisor (and the server) cleanly.
+    pub fn stop_switch(&self) -> Arc<AtomicBool> {
+        self.stop.clone()
+    }
+
+    fn emit(&mut self, e: Event) {
+        if let Some(h) = self.hook.as_mut() {
+            h(&e);
+        }
+        self.events.push(e);
+    }
+
+    fn stopping(&self) -> bool {
+        self.stop.load(Ordering::SeqCst)
+    }
+
+    /// Sleep in small steps so a stop request is noticed within ~50 ms, even during a 30 s wait.
+    fn nap(&self, d: Duration) {
+        let end = Instant::now() + d;
+        while !self.stopping() {
+            let now = Instant::now();
+            if now >= end {
+                break;
+            }
+            std::thread::sleep((end - now).min(Duration::from_millis(50)));
+        }
     }
 
     fn now_ms(&self) -> u64 {
@@ -50,14 +93,25 @@ impl Supervisor {
     }
 
     fn spawn(&mut self) -> bool {
-        match Command::new(&self.cfg.program).args(&self.cfg.args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() {
+        let mut cmd = Command::new(&self.cfg.program);
+        cmd.args(&self.cfg.args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        #[cfg(windows)]
+        {
+            // CREATE_NO_WINDOW: run quietly, with no black console window popping up.
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000);
+        }
+        match cmd.spawn() {
             Ok(c) => {
+                if let Some(j) = &self.job {
+                    j.add(&c);
+                }
                 self.child = Some(c);
-                self.events.push(Event::Started);
+                self.emit(Event::Started);
                 true
             }
             Err(_) => {
-                self.events.push(Event::Exited(None));
+                self.emit(Event::Exited(None));
                 false
             }
         }
@@ -82,7 +136,7 @@ impl Supervisor {
             if is_healthy(self.cfg.port, Duration::from_millis(300)) {
                 return Ok(());
             }
-            if Instant::now() >= deadline {
+            if Instant::now() >= deadline || self.stopping() {
                 return Err(Event::NeverHealthy);
             }
             std::thread::sleep(Duration::from_millis(25));
@@ -92,7 +146,17 @@ impl Supervisor {
     /// Run for at most `limit`, then stop the server. Returns early if it gives up.
     pub fn run_for(&mut self, limit: Duration) {
         let end = Instant::now() + limit;
-        'outer: while Instant::now() < end {
+        self.run_while(&|| Instant::now() < end);
+    }
+
+    /// Run until the stop switch is flipped (the app does this when it closes).
+    pub fn run_until_stopped(&mut self) {
+        self.run_while(&|| true);
+    }
+
+    fn run_while(&mut self, more: &dyn Fn() -> bool) {
+        let go = |s: &Self| more() && !s.stopping();
+        'outer: while go(self) {
             if !self.spawn() {
                 if !self.after_problem() {
                     break;
@@ -100,10 +164,13 @@ impl Supervisor {
                 continue;
             }
             match self.wait_healthy() {
-                Ok(()) => self.events.push(Event::Healthy),
+                Ok(()) => self.emit(Event::Healthy),
                 Err(e) => {
                     self.kill();
-                    self.events.push(e);
+                    if self.stopping() {
+                        break;
+                    }
+                    self.emit(e);
                     if !self.after_problem() {
                         break;
                     }
@@ -111,12 +178,15 @@ impl Supervisor {
                 }
             }
             let mut fails = 0;
-            while Instant::now() < end {
-                std::thread::sleep(self.cfg.check_every);
+            while go(self) {
+                self.nap(self.cfg.check_every);
+                if !go(self) {
+                    break;
+                }
                 if let Some(c) = self.child.as_mut() {
                     if let Ok(Some(st)) = c.try_wait() {
                         self.child = None;
-                        self.events.push(Event::Exited(st.code()));
+                        self.emit(Event::Exited(st.code()));
                         if !self.after_problem() {
                             break 'outer;
                         }
@@ -129,7 +199,7 @@ impl Supervisor {
                     fails += 1;
                     if fails >= self.cfg.fails_allowed {
                         self.kill();
-                        self.events.push(Event::StoppedAnswering);
+                        self.emit(Event::StoppedAnswering);
                         if !self.after_problem() {
                             break 'outer;
                         }
@@ -140,7 +210,7 @@ impl Supervisor {
         }
         if self.child.is_some() {
             self.kill();
-            self.events.push(Event::Stopped);
+            self.emit(Event::Stopped);
         }
     }
 
@@ -148,12 +218,12 @@ impl Supervisor {
     fn after_problem(&mut self) -> bool {
         match self.guard.on_crash(self.now_ms()) {
             Decision::RestartAfter(ms) => {
-                self.events.push(Event::Restarting { after_ms: ms });
-                std::thread::sleep(Duration::from_millis(ms));
+                self.emit(Event::Restarting { after_ms: ms });
+                self.nap(Duration::from_millis(ms));
                 true
             }
             Decision::GiveUp => {
-                self.events.push(Event::GaveUp);
+                self.emit(Event::GaveUp);
                 false
             }
         }

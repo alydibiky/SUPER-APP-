@@ -15,6 +15,24 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 — Step 1: the app window runs the engine
+- **Done:** `app/desktop/` (Tauri 2.13 + React 19 + TypeScript, exact versions, fonts bundled):
+  - it starts llama-server quietly in a background thread (no console window);
+  - it shows "Engine ready / restarting / stopped / not installed" in a card and the status bar, plus model memory "0 GB of 96 GB" and "What happened";
+  - "Try again" after a give-up; it stops the server when the window closes;
+  - N5 look in English + Arabic RTL, light + dark.
+  - Engine additions: live event hook, stop switch, `status.rs`, Windows job object (`winjob.rs`, the server dies with the app).
+- **Tests:**
+  - engine 7 generator tests (+ status 10,000 / held-out / 2,500 → 100 %) and 8 process tests;
+  - app host 6 process tests; front end 15 tests (both languages, placeholders, plurals, GB numbers 10,000 + held-out + 2,500 → 100 %, shapes 77–86 %);
+  - Windows type-check (mingw) clean; clippy clean on Linux and Windows.
+  - Real window on Linux/Xvfb: ready ✓, `kill -9` the server → back to ready in ~1 s ✓, not installed ✓, close → 0 servers left in 109 ms ✓.
+- **Bugs found and fixed:** "Try again" would have stayed stuck on "gave up"; all three Arabic project letters were "ا"; "Restarted 1 times". Each now has a test.
+- **Not done:** router load/unload (step 2); start with Windows, Windows build, Mica glass, job-object test in Task Manager (step 3); the auto-generated "Open-source licences" screen and kept copies of Tauri/React (before the first installer). PLAN item 1 stays unticked.
+- **Waiting on Ali:** look at the screenshots (`docs/img/step1_*`). App name and icon are still open (the icon is a placeholder).
+- **Next step:** step 2: get a llama-server build in this container (CPU, tiny GGUF model), check its router-mode API (`/models`, load/unload), and add load/unload + real memory numbers to the engine and the status bar.
+- **Lesson:** "Lesson 4 — The app window that watches the engine".
+
 ### 2026-12-03 — Phase 1 started: engine core built and tested
 - **Ali confirmed** the combined look N5 ✓ (with N1, N3 and N4). `CLAUDE.md` now names N5 as the look, not Attune.
 - **Done:** `app/engine/` (Rust, standard library only):

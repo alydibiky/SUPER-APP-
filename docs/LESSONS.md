@@ -92,3 +92,60 @@ check ─ok─ check ─ok─ check ─✗ crash
 - overflow / تعدّي الحد
 - oracle (in tests) / الإجابة المرجعية
 - held-out set / مجموعة اختبار محجوزة
+
+## Lesson 4 — The app window that watches the engine (شاشة البرنامج اللي بتراقب المحرك)
+
+**1. What and why.** Think of the crane cab's dashboard (تابلوه الكابينة). The engine runs under the cab, out of sight. The dashboard doesn't run the engine; it only shows one honest light ("ready", "restarting", "stopped") and the load on the gauge. And when the operator gets out and locks the cab, the engine must switch off too, so it doesn't burn fuel all night.
+Our app has two halves:
+- the **Rust side (الجزء الخلفي)** starts the AI server in a **background thread (خيط في الخلفية)**, with no black console window;
+- the **screen (الواجهة)**, made with React, asks every 2 seconds "how is the engine?" through a **command (أمر)** called `engine_status`.
+
+Which light to show is decided by code in one shared place (`status.rs`), so every screen shows the same truth. When the window closes, the app flips a **stop switch (مفتاح إيقاف)** and the server stops with it. On Windows a **job object (مجموعة عمليات)** makes Windows itself close the server if the app crashes, so the ~76 GB of model memory always comes back.
+
+**2. The key code** (`app/desktop/src-tauri/src/lib.rs` and `host.rs`, shortened):
+```rust
+#[tauri::command]                                   // the screen can call this by name
+fn engine_status(host: State<'_, EngineHost>) -> StatusOut {
+    host.status()                                    // just reads numbers: cheap every 2 s
+}
+// at start-up:
+let program = find_server(env, data_dir, exe_dir);   // look in 3 places, in a fixed order
+let host = EngineHost::new(program, extra, budget);
+host.start();                                        // supervisor in a background thread
+app.manage(host);                                    // share it with the commands
+// when the app closes:
+if let RunEvent::Exit = event { app.state::<EngineHost>().shutdown(); } // flip stop switch, wait
+// status counts only the current run, so "Try again" really starts fresh:
+let only = &events[run_from.min(events.len())..];    // .min() → a bad index can't crash the app
+```
+
+**3. Safety.**
+- **Permissions:** the screen gets Tauri's basic features only (`capabilities/default.json`). It can't read files, run programs or use the internet. It can only ask for the engine's status and press "Try again".
+- **Privacy:** the server listens only on `127.0.0.1`, and the fonts are inside the app, so nothing is loaded from the internet.
+- **Memory (money for this laptop):** closing the app stops the server (tested: 109 ms, 0 servers left over). A hard crash on Windows is covered by the job object.
+- **Honesty:** with no server installed, the screen says "Engine not installed yet", never a fake "ready". In a normal browser the screen shows a gold "Preview (no engine)" tag.
+- **Bugs the tests caught:**
+  - **"Try again" stuck on "stopped":** the old "gave up" stayed in the history and kept deciding the state, so the button would have done nothing visible. Fixed with `run_from`.
+  - **Arabic project letters:** Study, Life and AI all showed "ا" (the first letter of "ال…"). Each project now has its own initial.
+  - **"Restarted 1 times":** wrong grammar. It now says once / twice / ٣ مرات / ١١ مرة.
+
+**4. How it looks.** The real app window, with the stand-in server: `docs/img/step1_real_window.png`. Self-repair after I killed the server by hand: `docs/img/step1_real_self_repair.png`. Arabic, light and dark: `docs/img/step1_ar_dark_ready.png` and the other `step1_*` files.
+```
+ window opens ─▶ Rust: find llama-server ─found─▶ start quietly ─▶ /health ok ─▶ "Engine ready" (teal)
+                                  └─missing─▶ "Engine not installed yet" (orange)
+ server dies ─▶ "restarting" (gold, pulsing) ─▶ ready again     window closes ─▶ server stopped
+```
+
+**5. Practice.** In `app/desktop/src/i18n.ts`, find `"engine.ready"` in both lists. Change the English to "Engine ready ✓" but leave the Arabic alone. Ask Claude to run `npm test`. It still passes, because only the *keys* must match. Now delete the Arabic line completely and run it again: the "same keys" test fails. That is the guard that stops a screen from showing up half in English.
+
+**6. Terms.**
+- background thread / خيط في الخلفية
+- command (Tauri) / أمر
+- front end / الواجهة
+- back end / الجزء الخلفي
+- poll / يسأل كل شوية
+- stop switch / مفتاح إيقاف
+- job object (Windows) / مجموعة عمليات
+- capability / permission / صلاحية
+- plural rules / قواعد الجمع
+- right-to-left (RTL) / من اليمين للشمال

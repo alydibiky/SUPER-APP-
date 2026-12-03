@@ -1,0 +1,180 @@
+import { useEffect, useState } from "react";
+import { getStatus, tryAgain, type EngineEvent, type EngineStatus } from "./engine";
+import { gb, percent } from "./format";
+import { localDigits, t, times, type Key, type Lang } from "./i18n";
+
+type Theme = "system" | "light" | "dark";
+type Place = "all" | "chat" | "assistants" | "adrighem" | "attune" | "study" | "life" | "ai";
+
+const PROJECTS: { id: Place; key: Key; ini: Key; color: string }[] = [
+  { id: "adrighem", key: "proj.adrighem", ini: "ini.adrighem", color: "#14837b" },
+  { id: "attune", key: "proj.attune", ini: "ini.attune", color: "#d4a23a" },
+  { id: "study", key: "proj.study", ini: "ini.study", color: "#3b82f6" },
+  { id: "life", key: "proj.life", ini: "ini.life", color: "#e0604f" },
+  { id: "ai", key: "proj.ai", ini: "ini.ai", color: "#8b5cf6" },
+];
+
+// Small helpers to remember choices in this browser only; failures are ignored on purpose.
+function load<T extends string>(k: string, ok: readonly T[], d: T): T {
+  try { const v = localStorage.getItem(k); return v && (ok as readonly string[]).includes(v) ? (v as T) : d; } catch { return d; }
+}
+function save(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* private mode */ } }
+
+const I = {
+  all: <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />,
+  chat: <path d="M4 5h16v11H9l-5 4z" />,
+  star: <path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z" />,
+  engine: <path d="M5 12h3l2-5 4 10 2-5h3" />,
+  models: <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5" />,
+  activity: <path d="M5 6h14M5 12h14M5 18h9" />,
+};
+const Icon = ({ d }: { d: React.ReactNode }) => (
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">{d}</svg>
+);
+
+function engineLine(lang: Lang, s: EngineStatus | null): string {
+  if (!s) return t(lang, "engine.starting");
+  if (s.state === "restarting") return s.after_ms > 0 ? t(lang, "engine.restarting", { s: Math.ceil(s.after_ms / 1000) }) : t(lang, "engine.restartingNow");
+  return t(lang, `engine.${s.state}` as Key);
+}
+
+function eventLine(lang: Lang, e: EngineEvent): string {
+  if (e.kind === "restarting") return t(lang, "ev.restarting", { s: Math.ceil((e.after_ms ?? 0) / 1000) });
+  return t(lang, `ev.${e.kind}` as Key);
+}
+
+function clock(lang: Lang, ms: number): string {
+  const s = Math.floor(ms / 1000);
+  return localDigits(lang, `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`);
+}
+
+export function App() {
+  const [lang, setLang] = useState<Lang>(() => load("sa_lang", ["en", "ar"] as const, "en"));
+  const [theme, setTheme] = useState<Theme>(() => load("sa_theme", ["system", "light", "dark"] as const, "system"));
+  const [place, setPlace] = useState<Place>("all");
+  const [status, setStatus] = useState<EngineStatus | null>(null);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    document.title = t(lang, "app.name");
+    save("sa_lang", lang);
+  }, [lang]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    save("sa_theme", theme);
+  }, [theme]);
+
+  // Ask the engine how it is every 2 seconds. Cheap: it only reads a few numbers.
+  useEffect(() => {
+    let alive = true;
+    const tick = () => getStatus().then((s) => alive && setStatus(s)).catch(() => {});
+    tick();
+    const id = window.setInterval(tick, 2000);
+    return () => { alive = false; window.clearInterval(id); };
+  }, []);
+
+  const state = status?.state ?? "starting";
+  const n = (x: number) => localDigits(lang, String(x));
+  const used = gb(status?.used_mb ?? 0);
+  const budget = gb(status?.budget_mb ?? 96 * 1024);
+  const nextTheme: Record<Theme, Theme> = { system: "light", light: "dark", dark: "system" };
+
+  const railBtn = (id: Place, label: string, icon: React.ReactNode, color?: string, initial?: string) => (
+    <button key={id} className={"railbtn" + (place === id ? " on" : "")} onClick={() => setPlace(id)} title={label} aria-label={label} aria-current={place === id}>
+      {color ? <span className="proj" style={{ background: color }}>{initial}</span> : <Icon d={icon} />}
+      <small>{label}</small>
+    </button>
+  );
+
+  return (
+    <div className="win">
+      <nav className="rail">
+        <div className="logo" aria-hidden="true">S</div>
+        {railBtn("all", t(lang, "rail.all"), I.all)}
+        {railBtn("chat", t(lang, "rail.chat"), I.chat)}
+        {railBtn("assistants", t(lang, "rail.assistants"), I.star)}
+        <hr />
+        {PROJECTS.map((p) => railBtn(p.id, t(lang, p.key), null, p.color, t(lang, p.ini)))}
+        <div className="grow" />
+        <button className="railbtn mini" onClick={() => setLang(lang === "en" ? "ar" : "en")}>{t(lang, "ui.lang")}</button>
+        <button className="railbtn mini" onClick={() => setTheme(nextTheme[theme])}>{t(lang, `ui.theme.${theme}` as Key)}</button>
+      </nav>
+
+      <aside className="side">
+        <button className="gold wide">{t(lang, "side.newSession")}</button>
+        <input className="search" placeholder={t(lang, "side.search")} aria-label={t(lang, "side.search")} />
+        <h3>{t(lang, "side.features")}</h3>
+        <button className="feat on"><Icon d={I.engine} />{t(lang, "feat.engine")}</button>
+        <button className="feat"><Icon d={I.models} />{t(lang, "feat.models")}</button>
+        <button className="feat"><Icon d={I.activity} />{t(lang, "feat.activity")}</button>
+        <h3>{t(lang, "side.sessions")}</h3>
+        <p className="mute small">{t(lang, "side.noSessions")}</p>
+      </aside>
+
+      <main className="main">
+        <div className="page" key={place}>
+          {place === "all" ? (
+            <>
+              <header>
+                <h1>{t(lang, "home.title")}</h1>
+                <p className="mute">{t(lang, "home.sub")}</p>
+              </header>
+
+              <section className={"card engine " + state} data-testid="engine-card">
+                <div className="row">
+                  <span className={"dot " + state} />
+                  <h2>{engineLine(lang, status)}</h2>
+                  {state === "gave_up" && <button className="gold" onClick={() => tryAgain()}>{t(lang, "engine.tryAgain")}</button>}
+                </div>
+                <p className="mute">
+                  {state === "not_installed" ? t(lang, "engine.detail.not_installed")
+                    : state === "gave_up" ? t(lang, "engine.detail.gave_up")
+                    : t(lang, "engine.detail.running", { times: times(lang, status?.restarts ?? 0) })}
+                </p>
+              </section>
+
+              <div className="grid">
+                <section className="card">
+                  <h3>{t(lang, "mem.title")}</h3>
+                  <div className="big">{t(lang, "mem.used", { used, budget })}</div>
+                  <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent(status?.used_mb ?? 0, status?.budget_mb ?? 1))}>
+                    <i style={{ inlineSize: percent(status?.used_mb ?? 0, status?.budget_mb ?? 1) + "%" }} />
+                  </div>
+                  <p className="mute small">{status && status.models.length > 0 ? t(lang, "mem.models", { list: status.models.join(", ") }) : t(lang, "mem.none")}</p>
+                </section>
+
+                <section className="card">
+                  <h3>{t(lang, "act.title")}</h3>
+                  {status && status.events.length > 0 ? (
+                    <ol className="events">
+                      {status.events.slice(-6).reverse().map((e, i) => (
+                        <li key={i}><time dir="ltr">{clock(lang, e.at_ms)}</time>{eventLine(lang, e)}</li>
+                      ))}
+                    </ol>
+                  ) : <p className="mute small">{t(lang, "act.empty")}</p>}
+                </section>
+              </div>
+            </>
+          ) : (
+            <div className="soon">
+              <h1>{t(lang, "soon.title")}</h1>
+              <p className="mute">{t(lang, "soon.body")}</p>
+            </div>
+          )}
+        </div>
+        <div className="box"><input placeholder={t(lang, "box.placeholder")} aria-label={t(lang, "box.placeholder")} disabled /></div>
+      </main>
+
+      <footer className="status" data-testid="status-bar">
+        <span><span className={"dot " + state} />{engineLine(lang, status)}</span>
+        <span>{t(lang, "mem.used", { used, budget })}</span>
+        <span>{status && status.models.length > 0 ? t(lang, "status.models", { n: status.models.length }) : t(lang, "status.noModels")}</span>
+        {status?.preview && <span className="tag">{t(lang, "ui.demo")}</span>}
+        <span className="grow" />
+        <span>{n(0)}.{n(1)}.{n(0)}</span>
+      </footer>
+    </div>
+  );
+}

@@ -26,7 +26,7 @@ Tick items as they're done (`- [x]`). Work on the first unticked item.
 
 ## Phase 1 — Core ⭐ (~4–6 weeks → usable app)
 - [ ] Hidden engine service: starts with Windows, self-repair, loads and unloads models.
-  Progress: core built and tested in `app/engine/` (`docs/ENGINE.md`): supervisor, restart rules, memory planner, probe chooser; 30,000+ generated cases at 100 %, 5 real-process tests. Still to do: start with Windows, router load/unload, test on the PX13.
+  Progress: core built and tested in `app/engine/` (`docs/ENGINE.md`): supervisor, restart rules, memory planner, probe chooser, status line; 40,000+ generated cases at 100 %, 8 real-process tests. App window (`app/desktop/`, step 1) starts it quietly, shows its status, stops it on close. Still to do: router load/unload (step 2), start with Windows + Windows build + PX13 test (step 3).
 - [ ] **Memory probe:** test the ways to use all 96 GB on Windows (`docs/MODELS.md` "Using all 96 GB"); code picks the first that works. Then test teams A/B/C and keep the strongest.
 - [ ] **Models screen inside the app:** hardware check → recommended models → download with resume, checksum, licence shown, ask first. No LM Studio needed.
 - [ ] One installer + 3-screen first-run wizard.
@@ -43,7 +43,7 @@ Tick items as they're done (`- [x]`). Work on the first unticked item.
 ## Phase 2 — Knowledge (~4–6 weeks)
 - [ ] Libraries with book + page citations.
 - [ ] Transcriber + WhatsApp/Telegram chat processing.
-- [ ] PDF app, converters, smart PDF → Word.
+- [ ] PDF app (read, edit, write and type on pages, notes saved into an app folder or a library; FULL_PLAN §9.2), converters, smart PDF → Word.
 
 ## Phase 3 — Phone + Attune link (~4–6 weeks)
 - [ ] "Connect phone" → QR → paired and encrypted; tunnel for use away from home.

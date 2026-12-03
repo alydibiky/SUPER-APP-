@@ -1,0 +1,34 @@
+// Screenshots of the screens in a normal browser (preview status, no engine) for docs and checks:
+// English + Arabic, light + dark, desktop size. Usage: npm run dev (port 1420), then npm run shot.
+// Uses the Playwright that is already installed on the machine (not added to the app).
+const { chromium } = require("playwright");
+
+(async () => {
+
+const base = process.env.SHOT_URL ?? "http://localhost:1420/";
+const out = process.env.SHOT_DIR ?? "../../docs/img";
+const browser = await chromium.launch();
+let problems = 0;
+for (const lang of ["en", "ar"]) {
+  for (const scheme of ["light", "dark"]) {
+    for (const engine of ["ready", "gave_up"]) {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2, colorScheme: scheme });
+      page.on("pageerror", (e) => { problems++; console.error("page error:", e.message); });
+      await page.addInitScript((l) => { try { localStorage.setItem("sa_lang", l); } catch {} }, lang);
+      await page.goto(`${base}?engine=${engine}`);
+      await page.getByTestId("engine-card").waitFor();
+      await page.waitForTimeout(400);
+      // Nothing may stick out sideways (a common right-to-left bug).
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+      if (wide) { problems++; console.error(`${lang}/${scheme}: page scrolls sideways`); }
+      const dir = await page.evaluate(() => document.documentElement.dir);
+      if (dir !== (lang === "ar" ? "rtl" : "ltr")) { problems++; console.error(`${lang}: dir is ${dir}`); }
+      await page.screenshot({ path: `${out}/step1_${lang}_${scheme}_${engine}.png` });
+      await page.close();
+    }
+  }
+}
+await browser.close();
+console.log(problems === 0 ? "screens OK" : `${problems} problem(s)`);
+process.exit(problems === 0 ? 0 : 1);
+})();

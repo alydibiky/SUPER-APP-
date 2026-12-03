@@ -10,6 +10,11 @@ publish = false
 # so it builds offline and has nothing to keep updated.
 [dependencies]
 
+# Windows only: a "job object" so Windows itself closes the AI server if the app dies or is killed.
+# Microsoft's official bindings (MIT OR Apache-2.0), exact version.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading"] }
+
 [[bin]]
 name = "fake_llama"
 path = "src/bin/fake_llama.rs"

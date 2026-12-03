@@ -71,3 +71,48 @@ fn missing_program_gives_up_cleanly() {
     s.run_for(Duration::from_secs(5));
     assert_eq!(s.events.last(), Some(&Event::GaveUp), "{:?}", s.events);
 }
+
+#[test]
+fn hook_sees_every_event_live() {
+    use std::sync::{Arc, Mutex};
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let s2 = seen.clone();
+    let mut s = Supervisor::new(cfg(&[], quick())).with_hook(Box::new(move |e| s2.lock().unwrap().push(e.clone())));
+    s.run_for(Duration::from_millis(500));
+    assert_eq!(*seen.lock().unwrap(), s.events);
+}
+
+#[test]
+fn stop_switch_ends_quickly_even_during_a_long_wait() {
+    use std::sync::atomic::Ordering;
+    use std::time::Instant;
+    // A crashing server with a 30 s wait between restarts: stop must still end it fast.
+    let slow = RestartPolicy { base_ms: 30_000, max_ms: 30_000, window_ms: 60_000, max_crashes: 5 };
+    let mut s = Supervisor::new(cfg(&["--die-after-ms", "100"], slow));
+    let stop = s.stop_switch();
+    let t = std::thread::spawn(move || {
+        s.run_until_stopped();
+        s.events
+    });
+    std::thread::sleep(Duration::from_millis(600));
+    let asked = Instant::now();
+    stop.store(true, Ordering::SeqCst);
+    let events = t.join().unwrap();
+    assert!(asked.elapsed() < Duration::from_millis(500), "took {:?}", asked.elapsed());
+    assert!(events.contains(&Event::Restarting { after_ms: 30_000 }), "{events:?}");
+}
+
+#[test]
+fn stop_switch_stops_a_healthy_server() {
+    use std::sync::atomic::Ordering;
+    let mut s = Supervisor::new(cfg(&[], quick()));
+    let stop = s.stop_switch();
+    let t = std::thread::spawn(move || {
+        s.run_until_stopped();
+        s.events
+    });
+    std::thread::sleep(Duration::from_millis(400));
+    stop.store(true, Ordering::SeqCst);
+    let events = t.join().unwrap();
+    assert_eq!(events, vec![Event::Started, Event::Healthy, Event::Stopped]);
+}

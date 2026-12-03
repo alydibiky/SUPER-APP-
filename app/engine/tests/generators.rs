@@ -6,6 +6,8 @@ use superapp_engine::backoff::{CrashGuard, Decision, RestartPolicy};
 use superapp_engine::memory::{plan_load, Loaded, PlanError, Want};
 use superapp_engine::probe::{choose, ProbeResult, Strategy};
 use superapp_engine::rng::Rng;
+use superapp_engine::status::{summarize, State};
+use superapp_engine::supervisor::Event;
 use std::collections::HashSet;
 
 // ---------- backoff ----------
@@ -172,6 +174,64 @@ fn probe_case(seed: u64, hard: bool) -> Result<String, String> {
     if got == want { Ok(sig) } else { Err(format!("seed {seed}: got {got:?}, want {want:?}")) }
 }
 
+// ---------- status ----------
+fn random_event(r: &mut Rng) -> Event {
+    match r.range(0, 7) {
+        0 => Event::Started,
+        1 => Event::Healthy,
+        2 => Event::Exited(if r.chance(30) { None } else { Some(r.range(0, 255) as i32 - 127) }),
+        3 => Event::StoppedAnswering,
+        4 => Event::NeverHealthy,
+        5 => Event::Restarting { after_ms: r.range(0, 30_000) },
+        _ => if r.chance(50) { Event::GaveUp } else { Event::Stopped },
+    }
+}
+
+fn status_case(seed: u64, hard: bool) -> Result<String, String> {
+    let mut r = Rng::new(seed);
+    let mut ev = Vec::new();
+    // Realistic lives of the engine: start -> healthy or a problem -> wait -> start again ... -> end.
+    let lives = r.range(0, 8);
+    for _ in 0..lives {
+        ev.push(Event::Started);
+        if r.chance(60) {
+            ev.push(Event::Healthy);
+            if r.chance(40) { continue; }
+        }
+        ev.push(match r.range(0, 2) { 0 => Event::Exited(Some(r.range(0, 9) as i32)), 1 => Event::StoppedAnswering, _ => Event::NeverHealthy });
+        ev.push(Event::Restarting { after_ms: r.range(1, 30_000) });
+    }
+    match r.range(0, 3) { 0 => ev.push(Event::GaveUp), 1 => ev.push(Event::Stopped), _ => {} }
+    if hard {
+        // Odd orders the supervisor should never send: random events anywhere, extras after the end.
+        for _ in 0..r.range(0, 6) {
+            let at = r.range(0, ev.len() as u64) as usize;
+            ev.insert(at, random_event(&mut r));
+        }
+    }
+    let got = summarize(&ev);
+    // Oracle: cut at the first ending event, then count and look at the last one.
+    let cut = ev.iter().position(|e| matches!(e, Event::GaveUp | Event::Stopped)).map_or(ev.len(), |i| i + 1);
+    let seen = &ev[..cut];
+    let restarts = seen.iter().filter(|e| matches!(e, Event::Restarting { .. })).count() as u32;
+    let ready = seen.iter().filter(|e| **e == Event::Healthy).count() as u32;
+    let state = match seen.last() {
+        None | Some(Event::Started) => State::Starting,
+        Some(Event::Healthy) => State::Ready,
+        Some(Event::Restarting { after_ms }) => State::Restarting { after_ms: *after_ms },
+        Some(Event::GaveUp) => State::GaveUp,
+        Some(Event::Stopped) => State::Stopped,
+        Some(_) => State::Restarting { after_ms: 0 },
+    };
+    if got.state != state || got.restarts != restarts || got.times_ready != ready {
+        return Err(format!("seed {seed}: {ev:?} -> got {got:?}, want {state:?} r{restarts} h{ready}"));
+    }
+    if got.state == State::NotInstalled {
+        return Err(format!("seed {seed}: NotInstalled can never come from events"));
+    }
+    Ok(format!("{ev:?}"))
+}
+
 // ---------- runner ----------
 fn run(name: &str, f: fn(u64, bool) -> Result<String, String>, seeds: std::ops::RangeInclusive<u64>) -> (usize, usize, f64) {
     let mut pass = 0;
@@ -214,7 +274,10 @@ fn memory_10k() { check("memory main", memory_case, 1..=10_000); }
 #[test]
 fn probe_10k() { check("probe main", probe_case, 1..=10_000); }
 #[test]
+fn status_10k() { check("status main", status_case, 1..=10_000); }
+#[test]
 fn held_out() {
+    check("status held-out", status_case, 900_001..=910_000);
     check("backoff held-out", backoff_case, 900_001..=910_000);
     check("memory held-out", memory_case, 900_001..=910_000);
     check("probe held-out", probe_case, 900_001..=910_000);
@@ -224,6 +287,7 @@ fn sample_2500_every_run() {
     let seed = 7_000_000 + (std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() % 1_000) * 2_500;
     check("memory sample", memory_case, seed..=seed + 2_499);
     check("backoff sample", backoff_case, seed..=seed + 2_499);
+    check("status sample", status_case, seed..=seed + 2_499);
 }
 
 /// Real numbers from Team P on the PX13 (docs/MODELS.md): brain pinned, 96 GB, 4 GB kept free.

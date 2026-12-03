@@ -210,6 +210,8 @@ One document with **everything decided so far** for Ali's Super App: what it is,
 
 ### 9.2 PDF and files
 - **PDF reader/editor:** large PDFs, pen handwriting, typed Arabic/English, highlights and shapes, signatures, add/delete/reorder/merge pages. Local AI to summarize, translate, explain crane specs, and search.
+  - **Notes and saving (Ali, 2026-12-03):** type or write notes on the page or beside it. **Save** them into a folder inside the app or into a library. The notes stay linked to the PDF and page, can be found in search, and can be opened again.
+  - Edits are saved as a new version, so the original file is never overwritten without asking.
 - **Smart PDF → Word:**
   - Runs several converters (pdf2docx, LibreOffice, Docling) and keeps the best result.
   - A vision model compares the pages and auto-fixes, then reports which pages to check.
