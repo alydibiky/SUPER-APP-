@@ -15,6 +15,15 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 — New looks (Ali not impressed with T1–T5)
+- **Done** (same link https://claude.ai/artifact/Jq24oavkUXVSojJ7mSDxkq): T1–T5 replaced by 6 full looks.
+  - Each colours everything: a gradient side column, pages, lines, the "needs you" colour, the "working" colour and all 5 project colours, in light and dark (button contrast fixed for dark).
+  - Each card has a mini app preview. "Preview on the app" re-colours the live prototype.
+  - **C2 Nile at night is recommended:** deep teal + Egyptian gold, IBM Plex in matching Arabic and English.
+- **Waiting on Ali:** a C pick + U6, U10–U14 + OK.
+- **Next step:** after OK, tick PLAN item 5 → Phase 1 item 1.
+- **Lesson:** none yet.
+
 ### 2026-12-03 — K2 prototype v4: Assistants (like Gems) with voice and follow-ups
 - **Ali asked:** something like Gemini's Gems that he can also speak with, and that has follow-ups.
 - **Done** (same link https://claude.ai/artifact/Jq24oavkUXVSojJ7mSDxkq): ✧ Assistants on the rail.
