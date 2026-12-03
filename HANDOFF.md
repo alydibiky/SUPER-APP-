@@ -20,8 +20,9 @@ Keep each entry short. A new session should know where to start within one minut
   - **PX13: "Engine ready" in 6 s, restarted 0 times** (Ali's screenshot, installer of run 47206005163). Zero restarts = the first rung (Vulkan, normal start) worked, so the real cause was the start-up settings now copied from Jan (engine folder as current folder + `CREATE_NEW_PROCESS_GROUP`). The ladder stays as a safety net.
   - Units (`app/tools/src/calc.rs`): feddan/qirat/sahm, short/long ton, Arabic unit words, "ton" and "كيلو" refused when ambiguous. Sweep 500,000 at 100 %, 4 mutations caught. `docs/TOOLS.md`, lesson 12.
 - **Not done:** confirm the rung from engine.log (optional; 0 restarts already says rung 0). Ardeb left out (sources disagree).
-- **Waiting on Ali:** is a feddan 4,200 m² for him (vs 4,200.83)?
-- **Next step:** next PLAN item after the engine step (loading a model on the PX13), then money with Ali's exchange rates, Hijri dates + holidays, maths solver.
+- **Waiting on Ali:** nothing (feddan: he left it to us → 4,200 m²).
+- **Models screen mock-ups:** https://claude.ai/artifact/SbhzB97Ufx9h4eeXNTLztu (M1–M5, M2 recommended); waiting for Ali's pick. Meanwhile build the non-visible part (downloads with resume + SHA-256, fit check) which every option needs.
+- **Next step:** Ali's Models pick → combined mock-up → build; then money with Ali's exchange rates, Hijri dates + holidays, maths solver.
 - **Lesson:** Lesson 12 (units).
 
 ### 2026-12-03 (later) — Jan's start-up settings, CPU fallback, dates tool, Excel/CSV reader

@@ -54,7 +54,7 @@ pub fn calculate(input: &str) -> CalcResult {
 }
 
 /// Units we add to fend, in ONE place. Feddan = 4200 m² (24 qirat × 175 m², as Egyptian land sales use
-/// today; some older texts give 4200.83 m² or 4083 m²: Ali to confirm). Short/long ton are the exact
+/// today; some older texts give 4200.83 m² or 4083 m²; Ali left the choice to us, 2026-12-03). Short/long ton are the exact
 /// international definitions. The ardeb is left out: sources disagree and we never invent data.
 pub const CUSTOM_UNITS: &[(&str, &str, &str)] = &[
     ("feddan", "feddans", "4200 m^2"),

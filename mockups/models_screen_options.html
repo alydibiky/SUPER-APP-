@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Models screen options</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a product mock-up page in the app's own agreed look
+   IDEA the Super App window itself (N5 "Nile · your mix"), five ways its Models screen could look
+   PICTURE each option is a full app window: rail, sidebar, Models screen with Ali's real models and memory
+   COLOUR N5: white glass + gold buttons by day, Nile teal-black by night, coral for "needs you"
+   TYPE IBM Plex Sans + IBM Plex Sans Arabic
+   LAYOUT one column of options, each = header + window + note; sticky picks bar at the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.12));--blue:light-dark(#2563eb,#7aa7ff);--violet:light-dark(#7c3aed,#a78bfa);--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:120px}
+[dir=rtl] body,[dir=rtl] .w{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",system-ui,sans-serif}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+.lead{max-width:70ch;color:var(--mute);margin:0}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+.lang{display:flex;gap:6px}
+button{font:inherit;cursor:pointer}
+.lang button,.chip{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px}
+.lang button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:transparent}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.fact b{display:block;font-size:20px;white-space:nowrap}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:12px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:22px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold)}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 12px;max-width:80ch}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.lang button:focus-visible,.oh input:focus-visible,.w button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* the app window */
+.w{display:grid;grid-template-columns:56px 190px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{grid-row:1/3;background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff}
+.sd{background:var(--side);color:#dcecea;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.sd .nb{background:#e9b949;color:#1a1406;border-radius:9px;text-align:center;padding:7px;font-weight:600}
+.sd small{color:#8fb3b0;margin-top:8px;font-size:12px}
+.sd span{padding:6px 8px;border-radius:7px}
+.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:18px;display:flex;flex-direction:column;gap:14px;min-height:430px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}
+.st b{color:var(--teal)}
+.mt{font-size:22px;font-weight:600;margin:0;line-height:1.2}
+.ms{color:var(--mute);margin:-8px 0 0}
+.card{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.grow{flex:1 1 12em}
+.name{font-weight:600}
+.sub{color:var(--mute);font-size:13px}
+.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;white-space:nowrap}
+.t-ok{background:var(--teal2);color:var(--teal)}.t-dl{background:var(--gold2);color:var(--gold)}.t-av{background:var(--soft);color:var(--mute);border:1px solid var(--line)}.t-warn{background:var(--coral2);color:var(--coral)}
+.btn{border:0;border-radius:9px;padding:8px 14px;min-height:38px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--gold)}
+.mem{display:flex;height:46px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--soft)}
+.mem>i{display:flex;align-items:center;padding:0 8px;font-style:normal;font-size:12px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden}
+.ghost{background:repeating-linear-gradient(135deg,var(--gold2) 0 8px,transparent 8px 16px)!important;color:var(--gold)!important;border-inline-start:2px dashed var(--gold)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-inline-end:6px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.seat{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--soft);display:flex;flex-direction:column;gap:6px}
+.seat .tag{align-self:flex-start}
+.seat h4{margin:0;font-size:13px;color:var(--mute);font-weight:500}
+.check{font-size:13px;padding:8px 10px;border-radius:9px;background:var(--teal2);color:var(--teal)}
+.check.bad{background:var(--coral2);color:var(--coral)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12px;color:var(--mute);font-weight:500}
+td.r,th.r{text-align:end}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.step{border-radius:10px;padding:8px 10px;border:1px solid var(--line);font-size:13px}
+.step.done{background:var(--teal2);color:var(--teal)}.step.now{background:var(--gold2);border-color:var(--gold);font-weight:600}
+.ask{border:1px solid var(--gold);background:var(--gold2);border-radius:12px;padding:12px}
+.scroll{overflow-x:auto}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:14px}
+@media(max-width:860px){.w{grid-template-columns:48px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(max-width:600px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.mn{padding:12px}.hide-s{display:none}table{font-size:13px}}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1 id="h1"></h1>
+      <p class="lead" id="lead"></p>
+    </div>
+    <div class="lang" role="group" aria-label="Language">
+      <button id="en" aria-pressed="true">English</button>
+      <button id="ar" aria-pressed="false">عربي</button>
+    </div>
+  </div>
+  <div class="facts" id="facts"></div>
+  <div id="opts"></div>
+  <p class="sample" id="sample"></p>
+</div></div>
+<div class="pickbar">
+  <div class="txt" id="picked"></div>
+  <button class="btn" id="copy"></button>
+  <textarea id="fallback" readonly aria-label="Picks"></textarea>
+</div>
+<script>
+{
+let L="en";try{L=localStorage.getItem("models_lang")||"en"}catch(e){}
+const x=(en,ar)=>L==="ar"?ar:en;
+const gb=n=>(L==="ar"?n.toLocaleString("ar-EG",{maximumFractionDigits:1}):n.toFixed(1))+x(" GB"," جيجا");
+const n=v=>L==="ar"?Number(v).toLocaleString("ar-EG"):String(v);
+// Ali's real models (docs/MODELS.md, Team P, sizes read from Hugging Face). GPU memory 96 GB.
+const TOTAL=96;
+const M=[
+ {id:"brain",name:"Qwen3.8-Flash-Next",q:"Q2_0 + vision",gb:67.3,c:"#c99a1d",job:["Brain: thinks, plans, sees photos","العقل: بيفكر ويخطط ويشوف الصور"],lic:["Qwen Community 1.0 · free for your own use","Qwen Community 1.0 · مجاني لاستخدامك الشخصي"],st:"loaded",role:["Brain","العقل"],res:true},
+ {id:"emb",name:"Qwen3-Embedding-4B",q:"Q8_0",gb:4.3,c:"#14837b",job:["Searches your books and files","بيدوّر في كتبك وملفاتك"],lic:["Apache-2.0","Apache-2.0"],st:"loaded",role:["Search","البحث"],res:true},
+ {id:"rr",name:"Qwen3-Reranker-0.6B",q:"Q8_0",gb:1.2,c:"#3b82f6",job:["Puts the best search results first","بيرتب أحسن نتايج البحث الأول"],lic:["Apache-2.0","Apache-2.0"],st:"loaded",role:["Search","البحث"],res:true},
+ {id:"jais",name:"Jais-3-MoVA-36B-A4B",q:"Q4_K_M",gb:22.4,c:"#e0604f",job:["Egyptian Arabic","العربي المصري"],lic:["Apache-2.0","Apache-2.0"],st:"dl",done:9.0,role:["Egyptian Arabic","العربي المصري"],res:true},
+ {id:"coder",name:"Qwen3.8-27B",q:"UD-Q6_K",gb:22.0,c:"#8b5cf6",job:["Coding","البرمجة"],lic:["Apache-2.0","Apache-2.0"],st:"av",role:["Coding","البرمجة"],res:false},
+ {id:"gemma",name:"Gemma 4 31B",q:"Q4_K_M",gb:18.3,c:"#2563eb",job:["Photos + a second opinion in Arabic","الصور + رأي تاني في العربي"],lic:["Apache-2.0","Apache-2.0"],st:"av",role:["Second opinion","رأي تاني"],res:false}];
+const loaded=M.filter(m=>m.st==="loaded").reduce((a,m)=>a+Math.round(m.gb*10),0)/10; // 72.8
+const J=M.find(m=>m.id==="jais"),left=Math.round((J.gb-J.done)*10)/10,pct=Math.round(J.done/J.gb*100);
+const SPEED=48,secs=Math.round(left*1000/SPEED),eta=`${n(Math.floor(secs/60))} ${x("min","دقيقة")} ${n(secs%60)} ${x("s","ثانية")}`;
+const after=Math.round((loaded+J.gb)*10)/10; // 95.2
+const tag=m=>m.st==="loaded"?`<span class="tag t-ok">${x("Loaded","شغّال")}</span>`:m.st==="dl"?`<span class="tag t-dl">${x("Downloading","بيتحمّل")} ${n(pct)}%</span>`:`<span class="tag t-av">${x("Not downloaded","مش متحمّل")}</span>`;
+const act=m=>m.st==="loaded"?`<button class="btn g">${x("Unload","وقّفه")}</button>`:m.st==="dl"?`<button class="btn g">${x("Pause","إيقاف مؤقت")}</button>`:`<button class="btn">${x("Download","تحميل")} ${gb(m.gb)}</button>`;
+const memBar=(ghost)=>`<div class="mem" role="img" aria-label="${x("Model memory","ذاكرة الموديلات")}">${M.filter(m=>m.st==="loaded").map(m=>`<i style="width:${m.gb/TOTAL*100}%;background:${m.c}" title="${m.name}">${m.gb>10?m.name+" · "+gb(m.gb):""}</i>`).join("")}${ghost?`<i class="ghost" style="width:${J.gb/TOTAL*100}%">${x("Jais arriving","Jais جاي")} · ${gb(J.gb)}</i>`:""}</div>`;
+const dlRow=()=>`<div class="card"><div class="row"><div class="grow"><div class="name">${J.name} <span class="sub">${J.q}</span></div><div class="sub">${x(J.job[0],J.job[1])} · ${x("resumes if the internet drops; SHA-256 checked at the end","بيكمّل لو النت قطع، وبيتأكد من الملف (SHA-256) في الآخر")}</div></div><span class="num">${gb(J.done)} / ${gb(J.gb)}</span><span class="num sub">${n(SPEED)} ${x("MB/s","ميجا/ث")} · ${eta} ${x("left","فاضل")}</span>${act(J)}</div><div class="bar" style="margin-top:8px"><i style="width:${pct}%"></i></div></div>`;
+const fit=`<div class="check">${x("Code check","فحص الكود")}: ${M.filter(m=>m.st==="loaded").map(m=>n(m.gb)).join(" + ")} + ${n(J.gb)} = ${gb(after)} ≤ ${gb(TOTAL)} ✓ ${x("Jais will fit when it finishes.","Jais هيدخل لما يخلص.")}</div>`;
+const swapNote=m=>x(`Needs ${gb(m.gb)}: will swap with Jais when asked (~5 s, est.)`,`محتاج ${gb(m.gb)}: هيتبدّل مع Jais لما تطلبه (~٥ ثواني، تقدير)`);
+const askCard=m=>`<div class="ask"><div class="name">${x(`Download ${m.name}? (${gb(m.gb)})`,`أحمّل ${m.name}؟ (${gb(m.gb)})`)}</div><div class="sub">${x("Licence","الرخصة")}: ${x(m.lic[0],m.lic[1])} · ${x("from Hugging Face, checked by SHA-256","من Hugging Face، ومتأكد منه بـ SHA-256")}</div><div class="row" style="margin-top:8px"><button class="btn">${x("Download","تحميل")}</button><button class="btn g">${x("Not now","مش دلوقتي")}</button></div></div>`;
+const frame=(body)=>`<div class="w" dir="${L==="ar"?"rtl":"ltr"}"><div class="rl"><i style="background:#c99a1d">S</i><i style="background:#14837b">A</i><i style="background:#d4a23a">At</i><i style="background:#3b82f6">S</i><i style="background:#e0604f">L</i><i style="background:#8b5cf6">AI</i></div><div class="sd"><div class="nb">+ ${x("New session","جلسة جديدة")}</div><small>${x("Features","المزايا")}</small><span>${x("Engine","المحرك")}</span><span class="on">${x("Models","الموديلات")}</span><span>${x("What happened","اللي حصل")}</span></div><div class="mn">${body}</div><div class="st"><span><b>●</b> ${x("Engine ready","المحرك جاهز")}</span><span>${gb(loaded)} ${x("of","من")} ${gb(TOTAL)}</span><span>${x("3 models loaded","٣ موديلات شغّالة")}</span><span>${x("Downloading 1","بيتحمّل ١")}</span></div></div>`;
+const head=(t,s)=>`<h3 class="mt">${t}</h3><p class="ms">${s}</p>`;
+const O=[
+ {c:"M1",t:["Shelf by job","رف حسب الشغلانة"],d:["One card per job (brain, Arabic, search, coding, photos). Each card shows its model, size, licence and one button. Easy to scan, like an app store shelf.","كارت لكل شغلانة (العقل، العربي، البحث، البرمجة، الصور). كل كارت فيه الموديل وحجمه ورخصته وزرار واحد. سهل تلمحه، زي رف متجر التطبيقات."],
+  r:()=>head(x("Models","الموديلات"),x(`${gb(loaded)} of ${gb(TOTAL)} in use`,`${gb(loaded)} مستخدمة من ${gb(TOTAL)}`))+`<div class="bar"><i style="width:${loaded/TOTAL*100}%"></i></div><div class="grid3">${M.map(m=>`<div class="seat"><h4>${x(m.job[0],m.job[1])}</h4><div class="name">${m.name}</div><div class="sub">${m.q} · <span class="num">${gb(m.gb)}</span> · ${x(m.lic[0],m.lic[1])}</div>${tag(m)}${m.st==="dl"?`<div class="bar"><i style="width:${pct}%"></i></div><div class="sub num">${eta} ${x("left","فاضل")}</div>`:""}<div>${act(m)}</div></div>`).join("")}</div>`},
+ {c:"M2",rec:1,t:["Memory map","خريطة الذاكرة"],d:["The 96 GB bar is the picture: each loaded model is a coloured block, the one downloading is a dashed block, so you see at once what fits. Below: loaded, downloading, ready to download. Code checks every sum.","شريط الـ٩٦ جيجا هو الصورة: كل موديل شغّال مربع ملوّن، واللي بيتحمّل مربع متقطّع، فتشوف على طول إيه اللي هيدخل. وتحت: الشغّال، اللي بيتحمّل، واللي جاهز للتحميل. الكود بيراجع كل حسبة."],
+  r:()=>head(x("Models","الموديلات"),x(`${gb(loaded)} of ${gb(TOTAL)} in use · ${gb(Math.round((TOTAL-loaded)*10)/10)} free`,`${gb(loaded)} مستخدمة من ${gb(TOTAL)} · ${gb(Math.round((TOTAL-loaded)*10)/10)} فاضية`))+memBar(true)+`<div class="legend">${M.filter(m=>m.st==="loaded").map(m=>`<span style="--c:${m.c}">${m.name} ${gb(m.gb)}</span>`).join("")}</div>${fit}<div class="sub">${x("Loaded now","شغّال دلوقتي")}</div>${M.filter(m=>m.st==="loaded").map(m=>`<div class="card row"><div class="grow"><div class="name">${m.name} <span class="sub">${m.q}</span></div><div class="sub">${x(m.job[0],m.job[1])} · ${x(m.lic[0],m.lic[1])}</div></div><span class="num">${gb(m.gb)}</span>${act(m)}</div>`).join("")}<div class="sub">${x("Downloading","بيتحمّل")}</div>${dlRow()}<div class="sub">${x("Ready to download","جاهز للتحميل")}</div>${M.filter(m=>m.st==="av").map(m=>`<div class="card row"><div class="grow"><div class="name">${m.name} <span class="sub">${m.q}</span></div><div class="sub">${x(m.job[0],m.job[1])} · ${swapNote(m)}</div></div>${act(m)}</div>`).join("")}`},
+ {c:"M3",t:["Team seats","كراسي الفريق"],d:["The models as a team: one seat per role. Gold seats stay loaded, grey seats swap in when needed. Tap a seat to choose another size, and code says if it fits.","الموديلات كفريق: كرسي لكل دور. الكراسي الدهبي فاضلة شغّالة، والرمادي بتتبدّل لما تحتاجها. دوس على كرسي تختار حجم تاني، والكود يقولك يدخل ولا لأ."],
+  r:()=>{const alt=[["Q2_0",66.4],["IQ3_XXS",75.8],["IQ3_S",83.6]];const others=loaded-67.3+J.gb;return head(x("Your model team","فريق الموديلات بتاعك"),x("Gold = always loaded · grey = swaps in","دهبي = شغّال على طول · رمادي = بيتبدّل"))+`<div class="grid3">${[["brain"],["jais"],["emb","rr"],["coder"],["gemma"]].map(ids=>{const ms=ids.map(i=>M.find(m=>m.id===i));const m=ms[0];return `<div class="seat" style="${m.res?"border-color:var(--gold);background:var(--gold2)":""}"><h4>${x(m.role[0],m.role[1])} · ${m.res?x("always loaded","شغّال على طول"):x("swaps in","بيتبدّل")}</h4>${ms.map(k=>`<div class="name">${k.name}</div><div class="sub num">${k.q} · ${gb(k.gb)}</div>`).join("")}${tag(m)}</div>`}).join("")}</div><div class="card"><div class="name">${x("Brain size: pick one","حجم العقل: اختار واحد")}</div>${alt.map(([q,s],i)=>{const tot=Math.round((s+0.9+others)*10)/10;const ok=tot<=TOTAL;return `<div class="row" style="margin-top:6px"><input type="radio" name="bs" ${i===0?"checked":""} aria-label="${q}"><span class="grow">${q} · <span class="num">${gb(s)}</span></span><span class="check ${ok?"":"bad"}">${n(s)} + ${n(0.9)} + ${n(Math.round(others*10)/10)} = ${gb(tot)} ${ok?"✓":x("✗ over 96 GB: only with split mode (slower)","✗ أكتر من ٩٦: بس بوضع التقسيم (أبطأ)")}</span></div>`}).join("")}</div>`}},
+ {c:"M4",t:["One simple list","قايمة واحدة بسيطة"],d:["Everything in one table with filters (All, Loaded, Downloads, Available) and a search box. The most compact; best once you have many models.","كل حاجة في جدول واحد بفلاتر (الكل، الشغّال، التحميلات، المتاح) وخانة بحث. أصغر شكل، وأحسن لما يبقى عندك موديلات كتير."],
+  r:()=>head(x("Models","الموديلات"),x(`${n(M.length)} models · ${gb(loaded)} of ${gb(TOTAL)} in use`,`${n(M.length)} موديلات · ${gb(loaded)} مستخدمة من ${gb(TOTAL)}`))+`<div class="row">${[x("All","الكل"),x("Loaded","الشغّال"),x("Downloads","التحميلات"),x("Available","المتاح")].map((f,i)=>`<button class="chip" style="${i===0?"background:var(--gold);color:var(--ongold);border-color:transparent":""}">${f}</button>`).join("")}<input class="note" style="min-height:40px;margin:0;flex:1 1 10em;width:auto" placeholder="${x("Search models","دوّر على موديل")}" aria-label="${x("Search models","دوّر على موديل")}"></div><div class="scroll"><table><thead><tr><th>${x("Model","الموديل")}</th><th class="hide-s">${x("Job","الشغلانة")}</th><th class="r">${x("Size","الحجم")}</th><th>${x("Status","الحالة")}</th><th></th></tr></thead><tbody>${M.map(m=>`<tr><td><div class="name">${m.name}</div><div class="sub">${m.q} · ${x(m.lic[0],m.lic[1]).split(" · ")[0]}</div></td><td class="hide-s">${x(m.job[0],m.job[1])}</td><td class="r num">${gb(m.gb)}</td><td>${tag(m)}</td><td class="r">${act(m)}</td></tr>`).join("")}</tbody></table></div>`},
+ {c:"M5",t:["Guided steps","خطوات بالترتيب"],d:["A short path: check the laptop, pick the recommended team, download and check, then a speed test. Good for the first time; later it opens straight on your team.","طريق قصير: افحص اللابتوب، اختار الفريق المقترح، حمّل واتأكد، وبعدين اختبار سرعة. كويس لأول مرة؛ بعد كده بيفتح على فريقك على طول."],
+  r:()=>head(x("Set up your models","جهّز الموديلات بتاعتك"),x("Step 3 of 4","الخطوة ٣ من ٤"))+`<div class="steps">${[[x("1 · Check the laptop","١ · فحص اللابتوب"),"done"],[x("2 · Pick the team","٢ · اختيار الفريق"),"done"],[x("3 · Download + check","٣ · تحميل + تأكيد"),"now"],[x("4 · Speed test","٤ · اختبار السرعة"),""]].map(([t,c])=>`<div class="step ${c}">${c==="done"?"✓ ":""}${t}</div>`).join("")}</div><div class="card sub">${x("Laptop","اللابتوب")}: Ryzen AI Max+ 395 · Radeon 8060S · ${x("128 GB RAM","رامات ١٢٨ جيجا")} · ${x("96 GB for the graphics chip","٩٦ جيجا لكارت الشاشة")} · ${x("Vulkan engine ready","محرك Vulkan جاهز")} ✓</div>${M.filter(m=>m.res).map(m=>m.st==="dl"?dlRow():`<div class="card row"><div class="grow"><div class="name">${m.name}</div><div class="sub">${x(m.job[0],m.job[1])}</div></div><span class="num">${gb(m.gb)}</span><span class="tag t-ok">${x("Downloaded · SHA-256 ✓","اتحمّل · SHA-256 ✓")}</span></div>`).join("")}${askCard(M.find(m=>m.id==="coder"))}<div class="sub">${x("Step 4 measures your real speed (first word, words per second) after the downloads.","الخطوة ٤ بتقيس سرعتك الحقيقية (أول كلمة، وكلمات في الثانية) بعد التحميل.")}</div>`}];
+let ans={};try{ans=JSON.parse(localStorage.getItem("models_picks")||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem("models_picks",JSON.stringify(ans))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function pickText(){const p=O.filter(o=>ans[o.c]?.on).map(o=>o.c+(ans[o.c].note?` (${ans[o.c].note.trim()})`:""));return p.length?x("Models screen picks: ","اختياراتي لشاشة الموديلات: ")+p.join("; "):""}
+function bar(){const t=pickText();document.getElementById("picked").textContent=t||x("Tick one or more options (you can combine them), add a note, then press Copy.","علّم على اختيار أو أكتر (ممكن تجمع)، اكتب ملاحظة، وبعدين دوس نسخ.");document.getElementById("copy").textContent=x("Copy my picks","انسخ اختياراتي")}
+function draw(){
+ document.documentElement.lang=L;document.documentElement.dir=L==="ar"?"rtl":"ltr";
+ document.getElementById("en").setAttribute("aria-pressed",L==="en");document.getElementById("ar").setAttribute("aria-pressed",L==="ar");
+ document.getElementById("h1").textContent=x("Models screen: 5 ways it could look","شاشة الموديلات: ٥ أشكال ممكنة");
+ document.getElementById("lead").textContent=x("This is where the app downloads, checks, loads and unloads your AI models, with no LM Studio. All five use the same real numbers: your 96 GB, your Team P models and their real sizes. Tick the ones you like (you can combine), write a note, and press Copy my picks.","هنا التطبيق بيحمّل ويتأكد ويشغّل ويوقّف موديلات الذكاء الاصطناعي، من غير LM Studio. الخمسة بنفس الأرقام الحقيقية: الـ٩٦ جيجا بتوعك، وموديلات فريق P وأحجامها الحقيقية. علّم على اللي عاجبك (ممكن تجمع)، اكتب ملاحظة، ودوس انسخ اختياراتي.");
+ document.getElementById("facts").innerHTML=[[gb(loaded),x("loaded now (3 models)","شغّال دلوقتي (٣ موديلات)")],[gb(after)+" / "+gb(TOTAL),x("after Jais finishes: fits","بعد ما Jais يخلص: داخل")],[n(pct)+"%",x(`Jais download, ${eta} left`,`تحميل Jais، فاضل ${eta}`)],[gb(TOTAL),x("for models (MyASUS setting)","للموديلات (إعداد MyASUS)")]].map(([b,s])=>`<div class="fact"><b>${b}</b>${s}</div>`).join("");
+ document.getElementById("opts").innerHTML=O.map(o=>`<section class="opt" aria-labelledby="l-${o.c}"><div class="oh"><label id="l-${o.c}"><input type="checkbox" id="pick-${o.c}" data-c="${o.c}" ${ans[o.c]?.on?"checked":""}><span class="code">${o.c}</span> ${x(o.t[0],o.t[1])}</label>${o.rec?`<span class="rec">${x("Recommended","المقترح")}</span>`:""}</div><p class="od">${x(o.d[0],o.d[1])}</p>${frame(o.r())}<textarea class="note" id="note-${o.c}" data-c="${o.c}" placeholder="${x("Your note on "+o.c,"ملاحظتك على "+o.c)}">${esc(ans[o.c]?.note||"")}</textarea></section>`).join("");
+ document.getElementById("sample").textContent=x("Model names, sizes and licences are real (Hugging Face, 3 Dec 2026). The download speed (48 MB/s) and the ~5 s swap time are examples; the real app measures them.","أسماء الموديلات وأحجامها ورخصها حقيقية (Hugging Face، ٣ ديسمبر ٢٠٢٦). سرعة التحميل (٤٨ ميجا/ث) ووقت التبديل (~٥ ثواني) أمثلة؛ التطبيق الحقيقي بيقيسهم.");
+ bar()}
+document.getElementById("opts").addEventListener("change",e=>{const c=e.target.dataset.c;if(!c||e.target.type!=="checkbox")return;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()});
+document.getElementById("opts").addEventListener("input",e=>{const c=e.target.dataset.c;if(!c||e.target.tagName!=="TEXTAREA")return;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()});
+document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||x("No picks yet","لسه مفيش اختيارات");const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{const b=document.getElementById("copy");b.textContent=x("Copied ✓","اتنسخ ✓");setTimeout(bar,1500)},show)}catch(e){show()}});
+const setL=l=>{L=l;try{localStorage.setItem("models_lang",l)}catch(e){}draw()};
+document.getElementById("en").addEventListener("click",()=>setL("en"));
+document.getElementById("ar").addEventListener("click",()=>setL("ar"));
+draw();
+}
+</script>
+</body>
+</html>
