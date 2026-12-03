@@ -22,9 +22,9 @@ Ideas from llama-swap (MIT: unload least-recently-used models) and Jan's tauri-p
 | Health check (`health.rs`) | ✅ | ✅ with the fake server | — |
 | Supervisor (`supervisor.rs`) | ✅ | ✅ 8 real-process tests: healthy, crash loop, never healthy, hung, missing program, live hook, stop switch (also during a 30 s wait) | — |
 | Status line (`status.rs`) | ✅ | ✅ 10,000 + held-out + 2,500, 100 % (shapes 91 %) | — |
-| Windows job object (`winjob.rs`): server dies with the app | ✅ | type-checked for Windows only | must test: end the app in Task Manager → server gone |
+| Windows job object (`winjob.rs`): server dies with the app | ✅ | ✅ real Windows test on GitHub's Windows machine | Ali: end the app in Task Manager → engine gone |
 | App window (`app/desktop/`, Tauri 2.13) | ✅ | ✅ real window on Linux: ready, self-repair after `kill -9`, not installed, clean close (109 ms, 0 left) | Windows test build (step 3) |
-| Start with Windows | ❌ | — | Tauri autostart / Task Scheduler at log-on |
+| Start with Windows (`tauri-plugin-autostart` 2.7.0, flag `--background`, window hidden) + one copy only (`tauri-plugin-single-instance` 2.5.5) | ✅ | builds on Windows | Ali: restart the laptop → engine running, no window |
 | Load / unload through llama-server router mode (`router.rs`, `http.rs`) | ✅ | ✅ generator 10,000 + held-out + 2,500 → 100 %; real llama-server (CPU) + 2 tiny models: load 409 ms, swap 713 ms (721 ms through the app), pinned protected, broken file reported | real sizes and the ~10 s swap with the big models |
 | Run the probe (start each backend, measure tok/s) | ❌ | — | needs the PX13 |
 
@@ -66,3 +66,19 @@ Ideas from llama-swap (MIT: unload least-recently-used models) and Jan's tauri-p
   - the Models screen with buttons (needs mock-ups first);
   - keeping our own copy of llama.cpp and shipping its licence with the installer;
   - who pins the brain model (a setting; for now `SUPERAPP_PINNED`).
+
+## Windows build (step 3, 2026-12-03)
+- `.github/workflows/windows.yml` runs on GitHub's Windows machine for every push to `claude/**` and `main`:
+  1. downloads llama.cpp `b12966` (CPU zip for tests, Vulkan zip for the app), with SHA-256 locked;
+  2. downloads the two test models, SHA-256 checked;
+  3. runs every test **on real Windows**, including the real engine;
+  4. puts the Vulkan engine inside the app (`src-tauri/engine/`, via `tauri.windows.conf.json`);
+  5. builds the NSIS installer `Super App_0.1.0_x64-setup.exe` (20.8 MB) and uploads it.
+- Windows results (run 47165015075): engine 8 + 3 + 9 tests, app host 8 tests, screens 16 → all pass. Real engine on Windows: load 413 ms, swap 1,708 ms (925 ms through the app). The job object test passed.
+- Windows-only problems found by this build (all in test tools, fixed openly):
+  1. the fake server's "hang" timer started before Windows had even started it;
+  2. a stand-in crash time shorter than Windows' ~0.33 s start-up;
+  3. a Linux-only `pgrep`;
+  4. the engine folder was copied after the app tests that need it.
+- The installer is **not signed** yet, so Windows SmartScreen warns ("Windows protected your PC"). Code signing is a later decision; it costs money.
+- The local Windows check (`cargo clippy --target x86_64-pc-windows-gnu`) needs an `engine/` folder in `src-tauri` (create an empty one); the real build makes it.

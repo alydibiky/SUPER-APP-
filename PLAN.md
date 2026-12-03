@@ -26,7 +26,7 @@ Tick items as they're done (`- [x]`). Work on the first unticked item.
 
 ## Phase 1 — Core ⭐ (~4–6 weeks → usable app)
 - [ ] Hidden engine service: starts with Windows, self-repair, loads and unloads models.
-  Progress: core built and tested in `app/engine/` (`docs/ENGINE.md`): supervisor, restart rules, memory planner, probe chooser, status line; 40,000+ generated cases at 100 %, 8 real-process tests. App window (`app/desktop/`, step 1) starts it quietly, shows its status, stops it on close. Load/unload through router mode (step 2) done and tested with the real llama-server (swap 713 ms with tiny models). Still to do: start with Windows + Windows build + PX13 test (step 3).
+  Progress: core built and tested in `app/engine/` (`docs/ENGINE.md`): supervisor, restart rules, memory planner, probe chooser, status line; 40,000+ generated cases at 100 %, 8 real-process tests. App window (`app/desktop/`, step 1) starts it quietly, shows its status, stops it on close. Load/unload through router mode (step 2) done and tested with the real llama-server (swap 713 ms with tiny models). Step 3: start with Windows + Windows installer built and every test passing on real Windows (GitHub). Still to do: Ali's test on the PX13 (install, engine ready, restart, Task Manager), then models on the PX13 (needs the Models screen) for the memory probe and ~10 s swap.
 - [ ] **Memory probe:** test the ways to use all 96 GB on Windows (`docs/MODELS.md` "Using all 96 GB"); code picks the first that works. Then test teams A/B/C and keep the strongest.
 - [ ] **Models screen inside the app:** hardware check → recommended models → download with resume, checksum, licence shown, ask first. No LM Studio needed.
 - [ ] One installer + 3-screen first-run wizard.

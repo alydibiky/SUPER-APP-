@@ -15,6 +15,24 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 — Step 3: Windows installer, every test green on real Windows
+- **Done:**
+  - start with Windows (`--background`, window hidden) and one copy only (official Tauri plugins, exact versions);
+  - `.github/workflows/windows.yml`: Windows tests with the real engine, the Vulkan engine b12966 inside the app (SHA-256 locked), NSIS installer `Super App_0.1.0_x64-setup.exe` (20.8 MB);
+  - option A permissions (`.claude/settings.json`), Ali's OK.
+- **Windows results** (run 47165015075): every test passes. Real engine: load 413 ms, swap 1,708 ms (925 ms through the app). The job-object test (server dies with the app) passed on real Windows.
+- **Found by the Windows build, fixed openly:** 4 test-tool problems (slower Windows start-up ×2, Linux-only `pgrep`, step order). No app bug.
+- **Not done:**
+  - Ali's PX13 test (`docs/TEST_STEP3_PX13.md`);
+  - installer not signed (SmartScreen warns);
+  - Models screen (download inside the app), then the memory probe and the ~10 s swap with the real big models on the PX13;
+  - our own copy of llama.cpp + the licences screen.
+- **Waiting on Ali:**
+  - run the 8-step test and send ✓/✗ + screenshots;
+  - optional: add the 7 download hosts in Edit environment (needs signing in again on the phone).
+- **Next step:** the Models screen. Mock-ups first (4–6 options with real model names and sizes from `docs/MODELS.md`, sizes must add up to 96 GB), then build: hardware check → recommended models → download with resume + SHA-256 + licence → load/unload buttons using `model_load`.
+- **Lesson:** "Lesson 6 — Building for Windows on GitHub's computers".
+
 ### 2026-12-03 — Step 2: load and unload models (router mode)
 - **Ali's new top rules** (in `CLAUDE.md` + `docs/PRINCIPLES.md` §0): finish fast and accurately with no mistakes; **everything inside the app, no external apps**. Also added to the plan: the PDF reader saves typed and written notes into an app folder or library (FULL_PLAN §9.2).
 - **Environment:** a setup script was saved (Tauri libraries, mingw, Windows Rust target, `npm ci`), and `us.aws.cdn.hf.co` was allowed, so Hugging Face files can download. Both approved by Ali.

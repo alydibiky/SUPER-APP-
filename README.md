@@ -19,9 +19,11 @@ Ali's personal local-AI app for the **ASUS ProArt PX13** (Ryzen AI Max+ 395, 128
 | `docs/MAIN_SCREEN.md` | The agreed main-screen design to build. |
 | `MOCKUPS.md` | Every mock-up page shown to Ali and what he picked. |
 | `docs/ENGINE.md` | The hidden engine: what it does, what's built and tested. |
+| `docs/TEST_STEP3_PX13.md` | Ali's 8-step test of the first Windows installer. |
+| `.github/workflows/windows.yml` | Builds and tests the Windows installer on GitHub. |
 | `app/engine/` | The engine's code and tests (Rust). |
 | `app/desktop/` | The app window: React screens + Tauri (Rust) side that runs the engine. |
 | `docs/LESSONS.md` | One short lesson for every feature or fix, so Ali learns while we build. |
 
 ## Status
-Phase 0 done. Phase 1 started: the engine core and the app window are built and tested (`docs/ENGINE.md`). See `PLAN.md`.
+Phase 0 done. Phase 1: engine, app window, model load/unload and the Windows installer are built and tested (`docs/ENGINE.md`). See `PLAN.md`.

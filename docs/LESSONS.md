@@ -196,3 +196,41 @@ pinned in the way ─▶ honest "no", nothing changed
 - model file (GGUF) / ملف الموديل
 - worker thread / خيط شغل جانبي
 - graphics memory / ذاكرة الجرافيكس
+
+## Lesson 6 — Building for Windows on GitHub's computers (بناء نسخة ويندوز على أجهزة GitHub)
+
+**1. What and why.** Think of sending a new crane part to a test yard before it goes to your site. Our container is Linux, but your laptop is Windows. **GitHub Actions** (أجهزة GitHub الأوتوماتيك) lends us a real Windows computer for every change. It runs every test there, puts the engine inside the app, and packs it all into one installer (برنامج التسطيب).
+
+**2. The key code** (`.github/workflows/windows.yml`, shortened):
+```yaml
+runs-on: windows-latest                 # a real Windows computer
+- run: Invoke-WebRequest $url ...       # download llama.cpp b12966
+  # stop if the file's fingerprint (SHA-256) is not exactly the locked one
+- run: cargo test --release             # engine tests on Windows, with the real engine
+- run: npm test                         # screens in both languages
+- run: Copy-Item ... src-tauri/engine/  # the Vulkan engine goes inside the app
+- run: npx tauri build                  # → Super App_0.1.0_x64-setup.exe
+- uses: actions/upload-artifact@v4      # so Ali can download it
+```
+
+**3. Safety.**
+- **Supply chain (سلسلة التوريد):** every downloaded file is checked against a locked fingerprint. A changed file stops the build instead of reaching your laptop.
+- **Windows found real differences:** programs start slower on Windows (antivirus scan), and some Linux commands don't exist. Four test tools were wrong for Windows and were fixed openly. The app itself needed no fix.
+- **The memory guard works on Windows:** a test proves that ending the app also ends the engine.
+- **Not signed yet:** Windows will warn. That's honest: signing needs a paid certificate, which is a later decision.
+
+**4. How it looks.**
+```
+push ─▶ GitHub Windows PC: download (checked) ─▶ tests ✓ ─▶ engine inside ─▶ installer ─▶ Ali downloads
+```
+
+**5. Practice.** Open the run link in `docs/TEST_STEP3_PX13.md`, click the step "Engine tests", and find the line `swap small -> big`. Compare it with this container's number (713 ms). Why could Windows be slower here? (Hint: GitHub's machine is a small, shared computer.)
+
+**6. Terms.**
+- workflow / خطوات البناء الأوتوماتيك
+- installer / برنامج التسطيب
+- artifact (build output to download) / ناتج البناء
+- code signing / توقيع البرنامج
+- SmartScreen warning / تحذير ويندوز
+- supply chain / سلسلة التوريد
+- start with Windows (autostart) / يشتغل مع ويندوز

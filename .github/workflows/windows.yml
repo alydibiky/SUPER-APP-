@@ -34,11 +34,17 @@ jobs:
       - name: Download llama.cpp ${{ env.LLAMA_TAG }} (CPU for tests, Vulkan for the app)
         run: |
           New-Item -ItemType Directory -Force third_party | Out-Null
+          # SHA-256 locked after the first download (2026-12-03): a changed file stops the build.
+          $expected = @{
+            "cpu" = "390FC07ED16DDD62346089800F36216B3E0284CD8436339522DE740D160CB932"
+            "vulkan" = "5803FBD79B68DE51B2AD75FA86002807C1D2112C43BBA9FE3D4460A0AFCBE5FF"
+          }
           foreach ($kind in @("cpu", "vulkan")) {
             $name = "llama-$env:LLAMA_TAG-bin-win-$kind-x64.zip"
             $url = "https://github.com/ggml-org/llama.cpp/releases/download/$env:LLAMA_TAG/$name"
             Invoke-WebRequest $url -OutFile "third_party/$name"
             $hash = (Get-FileHash "third_party/$name" -Algorithm SHA256).Hash
+            if ($hash -ne $expected[$kind]) { throw "checksum mismatch for $name : $hash" }
             "$name SHA256 $hash" | Tee-Object -Append third_party/checksums.txt
             Expand-Archive "third_party/$name" -DestinationPath "third_party/$kind" -Force
           }
