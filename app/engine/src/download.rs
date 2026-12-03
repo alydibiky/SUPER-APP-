@@ -226,3 +226,25 @@ impl Fetch for Web {
         Ok(Opened { total, resumed, body: Box::new(resp.into_body().into_reader()) })
     }
 }
+
+/// Free bytes on the disk that holds `path` (or its nearest existing parent). Windows: the system's
+/// own number for this user (quotas included). Elsewhere: unknown (None), so no check is made.
+#[cfg(windows)]
+pub fn free_space(path: &Path) -> Option<u64> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+    let mut p = path;
+    while !p.exists() {
+        p = p.parent()?;
+    }
+    let wide: Vec<u16> = p.as_os_str().encode_wide().chain(Some(0)).collect();
+    let mut free: u64 = 0;
+    // SAFETY: `wide` is a NUL-terminated UTF-16 path that lives for the call; the out pointer is valid.
+    let ok = unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut free, std::ptr::null_mut(), std::ptr::null_mut()) };
+    if ok != 0 { Some(free) } else { None }
+}
+
+#[cfg(not(windows))]
+pub fn free_space(_path: &Path) -> Option<u64> {
+    None
+}

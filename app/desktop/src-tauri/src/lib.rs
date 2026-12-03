@@ -2,8 +2,11 @@
 //! "how is the engine?" question, and stops the engine cleanly when the app closes.
 
 pub mod host;
+pub mod models;
 
 use host::{find_server, EngineHost, LoadOut, ModelOut, StatusOut, DEFAULT_BUDGET_MB};
+use models::{ModelsDesk, ViewOut};
+use std::sync::Arc;
 use tauri::Manager;
 
 #[tauri::command]
@@ -30,6 +33,32 @@ async fn model_load(app: tauri::AppHandle, id: String) -> LoadOut {
 #[tauri::command]
 async fn model_unload(app: tauri::AppHandle, id: String) -> LoadOut {
     tauri::async_runtime::spawn_blocking(move || app.state::<EngineHost>().unload(&id)).await.unwrap_or_else(|e| host::load_out(Err(superapp_engine::router::LoadError::Engine(e.to_string()))))
+}
+
+/// The Models screen in one answer: the list, what the app would use for each job, and its log.
+#[tauri::command]
+fn catalog_view(host: tauri::State<'_, EngineHost>, desk: tauri::State<'_, ModelsDesk>) -> ViewOut {
+    let engine = host.models();
+    let loaded: Vec<(String, &str, Option<u64>)> = engine.iter().map(|m| (m.id.clone(), m.state, m.size_mb)).collect();
+    desk.view(&loaded, host.budget_mb(), host.reserve_mb)
+}
+
+/// Ali said yes (size + licence shown first). When every file is checked, the engine restarts to see it.
+#[tauri::command]
+fn model_download(app: tauri::AppHandle, desk: tauri::State<'_, ModelsDesk>, id: String) -> Result<(), String> {
+    let arrived: models::Arrived = Arc::new(move |_id: &str| app.state::<EngineHost>().try_again());
+    desk.start_download(&id, arrived).map_err(String::from)
+}
+
+#[tauri::command]
+fn model_download_pause(desk: tauri::State<'_, ModelsDesk>, id: String) -> bool {
+    desk.pause_download(&id)
+}
+
+/// "Use a model yourself": an id, or null for Automatic.
+#[tauri::command]
+fn model_pick(desk: tauri::State<'_, ModelsDesk>, id: Option<String>) -> Result<(), String> {
+    desk.pick(id).map_err(String::from)
 }
 
 /// Flag the app gets when Windows starts it at log-on: run the engine, keep the window hidden.
@@ -74,12 +103,21 @@ pub fn run() {
             host.models_dir = std::env::var("SUPERAPP_MODELS_DIR").ok().filter(|v| !v.trim().is_empty()).map(std::path::PathBuf::from)
                 .or_else(|| data.as_ref().map(|d| d.join("models")));
             host.pinned = std::env::var("SUPERAPP_PINNED").unwrap_or_default().split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+            // The model list is built into the app and checked by tests; if it ever failed to read, the screen shows an empty list.
+            let catalog = superapp_engine::catalog::parse(superapp_engine::catalog::TEAM_P).unwrap_or_default();
+            if host.pinned.is_empty() {
+                host.pinned = catalog.iter().filter(|m| m.pinned).map(|m| m.id.clone()).collect();
+            }
+            // Downloads sit next to the models folder (same disk), so moving a finished model in is one rename.
+            let models_dir = host.models_dir.clone().unwrap_or_else(|| std::path::PathBuf::from("models"));
+            let downloads_dir = models_dir.with_file_name("downloads");
+            app.manage(ModelsDesk::new(catalog, downloads_dir, models_dir, Arc::new(superapp_engine::download::Web::default())));
             host.log_path = data.as_ref().map(|d| d.join("logs").join("engine.log"));
             host.start();
             app.manage(host);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![engine_status, engine_try_again, models_list, model_load, model_unload])
+        .invoke_handler(tauri::generate_handler![engine_status, engine_try_again, models_list, model_load, model_unload, catalog_view, model_download, model_download_pause, model_pick])
         .build(tauri::generate_context!())
         .expect("error while building the app")
         .run(|app, event| {

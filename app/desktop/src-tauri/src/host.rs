@@ -247,6 +247,10 @@ impl EngineHost {
     }
 
     /// "Try again" after the engine gave up: forget the old crashes and start fresh.
+    pub fn budget_mb(&self) -> u64 {
+        self.budget_mb
+    }
+
     pub fn try_again(&self) {
         self.shutdown();
         self.start();
