@@ -15,6 +15,17 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 — Personal-use decision; Team P; 96 GB plan simplified
+- **Decided by Ali:** personal use only, so he wants the strongest models.
+- **Done:**
+  - Team P is now recommended (`docs/MODELS.md`): Qwen3.8-Flash-Next GSQ-RCO IQ3_XXS (75.8 GB) + Jais-3-MoVA + embeddings.
+  - Ling-3.2-air dropped (lower score, high hallucination).
+  - The 96 GB plan is now one manual MyASUS step + automatic engine tries (ROCm → split mode), with code measuring speed.
+- **Licence note:** Attune-facing features must use Apache/MIT models, not Flash-Next.
+- **Waiting on Ali:** the FULL_PLAN §15 decisions; OK to start the GitHub search.
+- **Next step:** PLAN Phase 0 item 3 (GitHub search).
+- **Lesson:** none (planning).
+
 ### 2026-12-03 — Option B + 96 GB plan + model teams
 - **Decided by Ali:**
   - **Option B:** no LM Studio testing; models install and are tested via the Super App only. PLAN Phase 0 item 1 is ticked.

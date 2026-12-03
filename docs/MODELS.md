@@ -196,3 +196,32 @@ If even 64 GB fails: Qwen3.8-27B as thinker (22 GB) + Nemotron 3.5 Bolt 2-bit (2
 5. **Planner + worker:** the thinker plans and the fast model writes. Test-and-fix loops for code.
 6. **"Ask Claude"** for the hardest ~10–20%, only with Ali's approval.
 **Honest ceiling:** on brand-new hard reasoning, the best local thinker scores ~23–28 vs Claude ~59–65 (AA index). Teams and tools close the gap on *Ali's own repeated work*, not on raw intelligence.
+
+## Decision: personal use → strongest models (3 Dec 2026)
+Ali won't sell the Super App, so licence limits for *selling* don't apply. The Qwen Community License allows internal/personal use.
+**Exception:** anything that serves **other people** (Attune users, Gmail auto-replies to users, the Attune-agents link in FULL_PLAN §10–11) must use Apache/MIT models. Giving a third party the model's outputs ends the "internal use" exemption.
+
+### Team P: "Personal max" ⭐ new recommendation
+| Role | Model | Size | Notes |
+|---|---|---|---|
+| Brain + manager + vision (resident) | **Qwen3.8-Flash-Next, GSQ-RCO IQ3_XXS** (ISTA-DASLab) + mmproj | 75.8 + 0.9 GB | Strongest local model (AA ~28). This 3-bit "smart" quant gives each tensor its own precision. The card reports it **matches the full model on AIME25** and is ~1.5 pts lower on GPQA. Standard GGUF, runs in llama.cpp |
+| ↳ if memory is tight | same, **Q2_0** | 66.4 GB | Fastest variant, ~3.5 pts lower than IQ3_XXS |
+| ↳ if memory allows | same, **IQ3_S** | 83.6 GB | Card: "matches or exceeds the base model on every task" |
+| Egyptian Arabic (resident) | Jais-3-MoVA-36B-A4B Q4_K_M | 22.4 GB | |
+| Book search (resident) | Qwen3-Embedding-4B + Reranker-0.6B | ~5.5 GB | |
+| Coding (swap) | **Qwen3.8-Flash-Next-GSQ-RCO-Coder** | 58.4 GB | Code-specialised, keeps 256 of 512 experts. Or Qwen3.8-27B (22 GB) for a fast swap |
+| Arabic/photo second opinion (swap) | Gemma 4 31B | 18.3 GB | |
+| **Resident total** | | **~105 GB + ~6 GB context** (IQ3_XXS) / ~96 GB (Q2_0) | Fits only with the 96 GB plan below |
+
+**Why not Ling-3.2-air:**
+- Its intelligence score (~23) is lower than Flash-Next (~28).
+- One source reports it **makes up an answer ~49% of the time when it doesn't know** (a "hallucination rate" is separate from intelligence).
+- It was only picked because of the selling licence, which no longer matters.
+
+## The 96 GB plan — best, lowest-risk path (3 Dec 2026)
+**Risk to the laptop: none for the hardware.** Every step is a reversible software or MyASUS setting. Nothing is flashed, partitioned or overclocked.
+1. **One manual step (Ali):** MyASUS → Memory Allocated to GPU → **96 GB**, then restart. If Windows feels slow, set it back.
+2. **Automatic (engine):** load the brain fully on the GPU with the **ROCm/HIP** engine build for gfx1151. If it loads → full speed, done.
+3. **Automatic fallback:** **split mode**. The GPU holds what the driver allows; the rest of the model stays on the CPU side of the same RAM (`--n-cpu-moe`). It **always loads**, at an est. 20–40% speed cost. The engine also tests whether a 64 GB setting gives more room for split mode, and tells Ali if he should change it once.
+4. **Code measures** tokens/sec for each path and keeps the fastest stable one. It re-tests after every AMD driver update, since the update-watcher may find the fix.
+5. **Not recommended:** Linux dual-boot. It's higher risk (device encryption + partitioning + two systems to maintain). Only if 2–3 both fail and Ali asks.
