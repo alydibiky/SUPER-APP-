@@ -1,0 +1,38 @@
+# GitHub search — open-source starting points
+
+Full report: `reports/Super App open source starting points.md`. Notes: `research_notes/Super App open source starting points/`.
+Checked 2026-12-03. Licences were read from each project's LICENSE file. Activity is judged by the latest release date (the GitHub API was blocked, so there are no star counts).
+
+**Rule:** we only ship code under MIT, Apache-2.0 or BSD. Projects with other licences are used for ideas only.
+
+## One pick per area (recommendation)
+| Area | Pick | Licence | What we reuse |
+|---|---|---|---|
+| 1. Desktop app + engine (محرك) | Jan's `tauri-plugin-llamacpp` + `tauri-plugin-hardware`, plus llama.cpp `llama-server` in router mode (Vulkan build) | Apache-2.0 / MIT | Start, stop and swap models from Tauri; hardware check |
+| 1b. Fallbacks | llama-swap (unloads idle models); Lemonade's `llamacpp-rocm` gfx1151 builds (speed test) | MIT | Hot-swap; the ROCm path of the 96 GB plan |
+| 2. Models screen (download manager) | `hf-hub` 1.0 (Rust) + HF API (`size`, `lfs.sha256`, licence) + gguf-parser-go (will it fit?) + llama.cpp `--fit` | Apache-2.0 / MIT | Download, checksum, fit estimate, licence shown |
+| 3. Agent, router, memory, skills | Pydantic AI + semantic-router + our own SQLite memory + our own SKILL.md loader + official `mcp` SDK | MIT | Agent loop with checked tool calls; skill/tool picking |
+| 3b. Design references only | Hermes Agent, Letta Code, goose, OpenHands, mem0 | MIT / Apache | Ideas: self-made skills, editable memory |
+| 4a. Books with page citations | Docling + SQLite FTS5 + sqlite-vec + BGE-M3 (+ bge-reranker-v2-m3) | MIT / Apache | Page-cited answers, Arabic + English |
+| 4b. OCR (reading scans) | PaddleOCR PP-OCRv5 Arabic via RapidOCR; QARI-OCR for hard pages | Apache | Text from photos and scans |
+| 4c. Transcription | whisper.cpp (Vulkan) + sherpa-onnx (who spoke) | MIT / Apache | Voice notes → text + subtitles |
+| 4d. Office files | python-docx, XlsxWriter, python-pptx, WeasyPrint (PDF), pypdf | MIT / BSD | Word/Excel/PowerPoint/PDF with Arabic right-to-left |
+| 5. Phone link | iroh (QR holds the laptop's key + one-time secret); SQLite outbox on the phone for offline | MIT / Apache | Encrypted pairing and tunnel |
+| 5b. Phone fallback | Tailscale `tsnet` + self-hosted Headscale | BSD-3 | If iroh struggles on Egyptian mobile networks |
+
+## Avoid (licence problems)
+- **AGPL:** PyMuPDF, pdf2docx (needs PyMuPDF), Cherry Studio, koboldcpp, text-generation-webui, NetBird servers.
+- **Revenue caps / extra terms:** Marker and Surya model weights, MinerU, Open WebUI (branding clause).
+- **Copyleft (EUPL / LGPL / MPL):** magic-wormhole.rs, `formulas`, docxtpl, python-bidi, fpdf2, pikepdf, OCRmyPDF, Syncthing.
+- **Other:** AMD ADLX SDK (proprietary), pyannote model (CC-BY, gated), QARI-OCR until its base model's licence is confirmed.
+
+## Must test on the real PX13 (Phase 1)
+1. How much memory Vulkan really gets with VGM at 96 GB (the memory probe).
+2. Vulkan vs ROCm speed on gfx1151.
+3. Router mode: does it keep to `--models-max` and unload idle models?
+4. Tool-call pass rate per model (Qwen, Gemma 4, Jais), with our test generator.
+5. OCR and Docling quality on Ali's own Arabic books; Whisper accuracy on Egyptian Arabic.
+6. Packaging: Python sidecar vs Windows Defender, WeasyPrint install size, download resume in `hf-hub`.
+7. Phone: how often iroh needs its relay on Egyptian mobile data; Honor battery saver.
+
+No reliable open-source way was found to read AMD's VGM setting on Windows. The app will measure it instead (compare Vulkan heap, DXGI and Task Manager numbers).

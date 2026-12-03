@@ -7,7 +7,7 @@ Tick items as they're done (`- [x]`). Work on the first unticked item.
 ## Phase 0 — Foundations (~1 week)
 - [x] Finish the PX13 setup (security ✅, apps ✅). Ali chose **option B**: no model testing in LM Studio; models are tested and installed through the Super App's own engine in Phase 1.
 - [x] Research the best local models for the laptop → `docs/MODELS.md` + `reports/PX13 local AI model setup.md`. Still to do: test them on the PX13, and the Egyptian-Arabic test set.
-- [ ] Search GitHub for open-source starting points (Tauri + llama.cpp chat apps, model managers, QR pairing, skills/memory systems). Compare their licences.
+- [x] Search GitHub for open-source starting points (Tauri + llama.cpp chat apps, model managers, QR pairing, skills/memory systems). Compare their licences. → `docs/GITHUB_SEARCH.md` + `reports/Super App open source starting points.md`.
 - [ ] Confirm the stack: Tauri + React/TypeScript + Python sidecar + llama.cpp + SQLite (FULL_PLAN §3). Write the decision here.
 - [ ] Mock-ups: 3–4 options for the main screen (chat + command bar + sidebar). Ali picks one.
 

@@ -15,6 +15,14 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 — GitHub search done (PLAN Phase 0 item 3)
+- **Done:** Five-part search for open-source starting points. Summary + one pick per area: `docs/GITHUB_SEARCH.md`. Full report: `reports/Super App open source starting points.md`. Notes: `research_notes/Super App open source starting points/`. PLAN item 3 ticked.
+- **Key picks:** Jan's Tauri llama.cpp plugins + llama-server router (Vulkan); hf-hub downloads; Pydantic AI + semantic-router + own SQLite memory + own SKILL.md loader; Docling + SQLite FTS5/sqlite-vec + BGE-M3; PaddleOCR/QARI; whisper.cpp + sherpa-onnx; python-docx/XlsxWriter/python-pptx/WeasyPrint/pypdf; iroh for the phone.
+- **Not done / blocked:** GitHub API was blocked, so no star counts. No open-source way to read AMD VGM on Windows; the app will measure it.
+- **Waiting on Ali:** FULL_PLAN §15 decisions; confirm the stack (PLAN item 4).
+- **Next step:** PLAN Phase 0 item 4 — confirm the stack and write the decision in PLAN.md; then item 5 (3–4 main-screen mock-ups).
+- **Lesson:** none (research only).
+
 ### 2026-12-03 — Personal-use decision; Team P; 96 GB plan simplified
 - **Decided by Ali:** personal use only, so he wants the strongest models.
 - **Done:**
