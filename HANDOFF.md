@@ -15,6 +15,13 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 — Ali's Attune rules merged into CLAUDE.md
+- **Done:** Ali shared his rules from Attune. The ones that fit are now in `CLAUDE.md`: a 10,000-case generator plus a held-out set; 4–6 mock-ups with checkboxes, notes and "Copy my picks"; "What I understood"; `MOCKUPS.md`; Arabic + English + light/dark in every change; archive instead of delete; lessons now include a picture and terms. New rule for reused open source: lock exact versions, keep a copy, auto-generate the licences screen.
+- **Adapted:** the handoff file stays `HANDOFF.md` (not `NEXT_CHAT.md`). "Phone AND computer in every change" starts in Phase 3. "Real device at real speed" means the PX13 with real models.
+- **Waiting on Ali:** confirm the stack (PLAN item 4).
+- **Next step:** PLAN Phase 0 item 4.
+- **Lesson:** none (rules only).
+
 ### 2026-12-03 — GitHub search done (PLAN Phase 0 item 3)
 - **Done:** Five-part search for open-source starting points. Summary + one pick per area: `docs/GITHUB_SEARCH.md`. Full report: `reports/Super App open source starting points.md`. Notes: `research_notes/Super App open source starting points/`. PLAN item 3 ticked.
 - **Key picks:** Jan's Tauri llama.cpp plugins + llama-server router (Vulkan); hf-hub downloads; Pydantic AI + semantic-router + own SQLite memory + own SKILL.md loader; Docling + SQLite FTS5/sqlite-vec + BGE-M3; PaddleOCR/QARI; whisper.cpp + sherpa-onnx; python-docx/XlsxWriter/python-pptx/WeasyPrint/pypdf; iroh for the phone.
