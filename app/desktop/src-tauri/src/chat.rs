@@ -4,6 +4,7 @@
 //! 3. load it, unloading others only as the memory plan says (pinned Brain is never unloaded)
 //! 4. stream the answer word by word (`stream::chat`), with Stop
 //! 5. write the choice and its timing in "What the app decided".
+//!
 //! Everything stays on this computer: the engine listens on 127.0.0.1 only.
 
 use crate::host::EngineHost;

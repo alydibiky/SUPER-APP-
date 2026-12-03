@@ -135,3 +135,14 @@ fn empty_and_history_trim() {
     assert_eq!(trim_history(&h, 1), vec![m("cc")], "the newest message is always kept");
     assert_eq!(trim_history(&h, 100).len(), 3);
 }
+
+/// The screen (src/chat.ts) reads these exact shapes: a change here must change there too.
+#[test]
+fn event_shapes_match_the_screen() {
+    let j = |e: ChatEvent| serde_json::to_string(&e).unwrap();
+    assert_eq!(j(ChatEvent::Token { text: "عا".into() }), r#"{"kind":"token","text":"عا"}"#);
+    assert_eq!(j(ChatEvent::Loading { model: "jais".into() }), r#"{"kind":"loading","model":"jais"}"#);
+    assert_eq!(j(ChatEvent::Done { model: "b".into(), finish: "stop".into(), first_ms: Some(5), total_ms: 9, load_ms: 0 }), r#"{"kind":"done","model":"b","finish":"stop","first_ms":5,"total_ms":9,"load_ms":0}"#);
+    assert_eq!(j(ChatEvent::Error { code: "busy".into(), detail: String::new() }), r#"{"kind":"error","code":"busy","detail":""}"#);
+    assert_eq!(j(ChatEvent::Plan { job: "General".into(), sure: true, model: "b".into(), why: "best".into(), unload: vec![] }), r#"{"kind":"plan","job":"General","sure":true,"model":"b","why":"best","unload":[]}"#);
+}

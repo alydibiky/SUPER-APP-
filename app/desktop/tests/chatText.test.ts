@@ -1,0 +1,72 @@
+// The chat's state and lines: 10,000 random event sequences (+ held-out + 2,500 sample). The answer
+// must be exactly the words in order; meta lines must name the model and give exact seconds.
+import { describe, expect, it } from "vitest";
+import type { ChatEvent } from "../src/chat";
+import { apply, busy, errorLine, loadingLine, metaLine, newTurn, secs } from "../src/chatText";
+import type { Lang } from "../src/i18n";
+
+function rng(seed: number) {
+  let a = seed >>> 0;
+  const next = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  return { next, int: (lo: number, hi: number) => lo + Math.floor(next() * (hi - lo + 1)), pick: <T,>(xs: readonly T[]) => xs[Math.floor(next() * xs.length)] };
+}
+const WORDS = ["Hi", " there", "مرحبا", " يا علي", "\n", "😀", " 100", " طن", "{n}", " كده", "", "Qwen3.8"];
+const NAMES: Record<string, string> = { brain: "Qwen3.8-Flash-Next GSQ-RCO Q2_0 + vision", jais: "Jais-3-MoVA-36B-A4B Q4_K_M" };
+const CODES = ["engine_not_ready", "busy", "empty", "nothing_downloaded", "nothing_fits", "manual_too_big", "load", "engine", "in_stream", "brand_new"];
+
+function check(seed: number): string[] {
+  const r = rng(seed);
+  const lang: Lang = r.next() < 0.5 ? "en" : "ar";
+  const model = r.pick(["brain", "jais", "unknown-id"]);
+  const evs: ChatEvent[] = [{ kind: "plan", job: r.pick(["General", "EgyptianArabic", "Coding", "Weird"]), sure: r.next() < 0.5, model, why: r.pick(["best", "fallback", "manual"]), unload: r.next() < 0.3 ? ["brain"] : [] }];
+  if (r.next() < 0.5) evs.push({ kind: "loading", model });
+  let want = "";
+  for (let i = r.int(0, 30); i > 0; i--) {
+    if (r.next() < 0.1) evs.push({ kind: "thinking", text: "hmm" });
+    const w = r.pick(WORDS); want += w; evs.push({ kind: "token", text: w });
+  }
+  const end = r.next();
+  const first = r.next() < 0.8 ? r.int(0, 90_000) : null;
+  const load = r.pick([0, r.int(1, 60_000)]);
+  if (end < 0.8) evs.push({ kind: "done", model, finish: r.pick(["stop", "length", "stopped_by_you", "cut_off"]), first_ms: first, total_ms: r.int(0, 200_000), load_ms: load });
+  else evs.push({ kind: "error", code: r.pick(CODES), detail: "x" });
+  let turn = newTurn("سؤال");
+  const out: string[] = [];
+  for (const e of evs) {
+    turn = apply(turn, e);
+    if (e.kind === "loading" && !loadingLine(lang, turn, NAMES)) out.push("empty loading line");
+  }
+  if (turn.answer !== want) out.push(`answer ${JSON.stringify(turn.answer)} != ${JSON.stringify(want)}`);
+  if (busy(turn)) out.push("still busy after the end");
+  if (turn.user !== "سؤال") out.push("user words changed");
+  const meta = metaLine(lang, turn, NAMES);
+  if (/undefined|NaN|null/.test(meta) || /\{(job|model|s)\}/.test(meta)) out.push("broken meta: " + meta);
+  if (!meta.includes(NAMES[model] ?? model)) out.push("meta lacks model: " + meta);
+  if (turn.done?.first_ms != null) {
+    const s = secs(turn.done.first_ms);
+    const shown = lang === "ar" ? s.replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩"[Number(d)]).replace(".", "٫") : s;
+    if (!meta.includes(shown)) out.push(`meta lacks ${shown}: ${meta}`);
+  }
+  if (turn.error && /undefined|\{/.test(errorLine(lang, turn.error.code))) out.push("broken error line");
+  return out.map((x) => `seed ${seed} ${lang}: ${x}`);
+}
+const run = (from: number, n: number) => { const f: string[] = []; for (let s = from; s < from + n && f.length < 5; s++) f.push(...check(s)); return f; };
+
+describe("chat turns: generator", () => {
+  it("10,000 random answers", () => expect(run(1, 10_000)).toEqual([]));
+  it("held-out 10,000", () => expect(run(5_000_001, 10_000)).toEqual([]));
+  it("2,500 sample", () => expect(run(777, 2_500)).toEqual([]));
+});
+
+describe("exact rules", () => {
+  it("seconds: one decimal, rounded", () => {
+    expect([0, 49, 50, 245, 1250, 59_999, -5, NaN].map(secs)).toEqual(["0.0", "0.0", "0.1", "0.2", "1.3", "60.0", "0", "0"]);
+  });
+  it("a stopped answer says so; an unknown error still reads well", () => {
+    let tn = apply(newTurn("x"), { kind: "plan", job: "General", sure: true, model: "brain", why: "manual", unload: [] });
+    tn = apply(tn, { kind: "done", model: "brain", finish: "stopped_by_you", first_ms: 245, total_ms: 300, load_ms: 420 });
+    expect(metaLine("en", tn, NAMES)).toBe("Everyday questions (the Brain) · Qwen3.8-Flash-Next GSQ-RCO Q2_0 + vision · your pick · first word in 0.2 s · loaded in 0.4 s · stopped by you");
+    expect(metaLine("ar", tn, NAMES)).toContain("Qwen3.8-Flash-Next");
+    expect(errorLine("en", "brand_new")).toBe("The engine stopped answering. It repairs itself; try again.");
+  });
+});

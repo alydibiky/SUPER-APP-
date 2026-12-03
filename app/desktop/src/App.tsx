@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getStatus, tryAgain, type EngineEvent, type EngineStatus } from "./engine";
 import { gb, percent } from "./format";
 import { ModelsScreen } from "./ModelsScreen";
+import { ChatScreen } from "./ChatScreen";
 import { localDigits, plural, t, times, type Key, type Lang } from "./i18n";
 
 type Theme = "system" | "light" | "dark";
@@ -57,6 +58,10 @@ export function App() {
   const [status, setStatus] = useState<EngineStatus | null>(null);
   const [feature, setFeature] = useState<Feature>("engine");
   const [manual, setManual] = useState<string | null>(null);
+  const [boxText, setBoxText] = useState("");
+  const [toChat, setToChat] = useState<{ text: string; n: number } | null>(null);
+  // The type box on every screen: Enter sends the message to the Chat and opens it.
+  const fromBox = () => { if (boxText.trim()) { setToChat({ text: boxText, n: (toChat?.n ?? 0) + 1 }); setBoxText(""); setPlace("chat"); } };
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -110,15 +115,19 @@ export function App() {
         <button className="gold wide">{t(lang, "side.newSession")}</button>
         <input className="search" placeholder={t(lang, "side.search")} aria-label={t(lang, "side.search")} />
         <h3>{t(lang, "side.features")}</h3>
-        <button className={"feat" + (feature === "engine" ? " on" : "")} aria-current={feature === "engine"} onClick={() => { setFeature("engine"); setPlace("all"); }}><Icon d={I.engine} />{t(lang, "feat.engine")}</button>
-        <button className={"feat" + (feature === "models" ? " on" : "")} aria-current={feature === "models"} onClick={() => { setFeature("models"); setPlace("all"); }} data-testid="feat-models"><Icon d={I.models} />{t(lang, "feat.models")}</button>
+        <button className={"feat" + (place === "all" && feature === "engine" ? " on" : "")} aria-current={place === "all" && feature === "engine"} onClick={() => { setFeature("engine"); setPlace("all"); }}><Icon d={I.engine} />{t(lang, "feat.engine")}</button>
+        <button className={"feat" + (place === "all" && feature === "models" ? " on" : "")} aria-current={place === "all" && feature === "models"} onClick={() => { setFeature("models"); setPlace("all"); }} data-testid="feat-models"><Icon d={I.models} />{t(lang, "feat.models")}</button>
         <button className="feat"><Icon d={I.activity} />{t(lang, "feat.activity")}</button>
         <h3>{t(lang, "side.sessions")}</h3>
         <p className="mute small">{t(lang, "side.noSessions")}</p>
       </aside>
 
       <main className="main">
-        <div className="page" key={place + feature}>
+        {/* The chat stays alive while other screens are open, so an answer keeps going. */}
+        <div className="page" hidden={place !== "chat"}>
+          <ChatScreen lang={lang} first={toChat} onOpenModels={() => { setFeature("models"); setPlace("all"); }} />
+        </div>
+        <div className="page" key={place + feature} hidden={place === "chat"}>
           {place === "all" && feature === "models" ? (
             <ModelsScreen lang={lang} status={status} onManual={setManual} />
           ) : place === "all" ? (
@@ -170,7 +179,11 @@ export function App() {
             </div>
           )}
         </div>
-        <div className="box"><input placeholder={t(lang, "box.placeholder")} aria-label={t(lang, "box.placeholder")} disabled /></div>
+        {place !== "chat" && (
+          <form className="box" onSubmit={(e) => { e.preventDefault(); fromBox(); }}>
+            <input value={boxText} onChange={(e) => setBoxText(e.target.value)} dir="auto" placeholder={t(lang, "box.placeholder")} aria-label={t(lang, "box.placeholder")} data-testid="type-box" />
+          </form>
+        )}
       </main>
 
       <footer className="status" data-testid="status-bar">

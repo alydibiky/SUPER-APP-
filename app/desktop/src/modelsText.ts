@@ -101,6 +101,9 @@ export function logLine(lang: Lang, d: Decision, items: Item[]): string {
     case "engine_restarted": return t(lang, "log.restarted", { model });
     case "picked": return t(lang, "log.picked", { model });
     case "automatic": return t(lang, "log.automatic");
+    case "answered": return t(lang, "log.answered", { model });
+    case "unloaded": return t(lang, "log.unloaded", { model: d.model.split(", ").map((m) => nameOf(items, m)).join(lang === "ar" ? "، " : ", ") });
+    case "answer_failed": return t(lang, "log.answerFailed", { model: model || "—" });
     default: return d.kind;
   }
 }

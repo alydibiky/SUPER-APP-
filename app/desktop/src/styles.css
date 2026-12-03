@@ -137,3 +137,18 @@ header h1 { font-size: 22px; }
 .adv .row { padding: 4px 0; }
 :focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
 .card.row { flex-direction: row; }
+
+/* Chat (docs/MAIN_SCREEN.md: one centred column, like Claude) */
+.page[hidden] { display: none; }
+.chat { display: flex; flex-direction: column; gap: 12px; max-inline-size: 820px; inline-size: 100%; margin: 0 auto; min-block-size: 100%; }
+.chat h1 { font-size: 22px; }
+.turns { flex: 1; display: flex; flex-direction: column; gap: 18px; }
+.center { text-align: center; margin-block-start: 18vh; }
+.turn { display: flex; flex-direction: column; gap: 6px; }
+.you { align-self: flex-end; max-inline-size: 80%; background: var(--acc2); border: 1px solid color-mix(in srgb, var(--acc) 30%, transparent); border-radius: 14px; padding: 8px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ans { display: flex; flex-direction: column; gap: 4px; }
+.pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; line-height: 1.65; }
+.caret { display: inline-block; inline-size: 8px; block-size: 1em; background: var(--acc); margin-inline-start: 2px; vertical-align: text-bottom; animation: pulse 1s infinite; }
+.composer { position: sticky; inset-block-end: 0; display: flex; gap: 8px; align-items: flex-end; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px; backdrop-filter: var(--blur); }
+.composer textarea { flex: 1; resize: none; border: 0; background: transparent; font: inherit; color: inherit; padding: 6px 8px; outline: none; max-block-size: 200px; }
+.gold:disabled { opacity: .5; cursor: not-allowed; }
