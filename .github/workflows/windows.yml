@@ -71,6 +71,10 @@ jobs:
           $env:SUPERAPP_REAL_MODELS = (Resolve-Path ../../third_party/models).Path
           cargo test --release -- --nocapture
 
+      - name: Tools tests (calculator, Windows)
+        working-directory: app/tools
+        run: cargo test --release -- --nocapture
+
       - name: Screen tests
         working-directory: app/desktop
         run: |

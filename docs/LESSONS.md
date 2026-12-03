@@ -280,3 +280,52 @@ The test's own answer-checker (oracle / المصحّح) had the same stuck-count
 - overflow (a number too big for its box) / تجاوز السعة
 - saturating (stops at the limit) / بيقف عند الحد الأقصى
 - oracle (the test's answer-checker) / المصحّح
+
+## Lesson 8 — A calculator you can trust with money (آلة حاسبة تأمنها على الفلوس)
+
+**1. What and why.** A good site engineer doesn't trust a load chart they half-remember: they look it up. The AI is the same. It's good with words but can slip with numbers. So when a price, a weight or a length matters, the AI hands the sum to a **tool** (أداة): plain code that is always exact.
+
+We didn't write the maths from scratch. We searched first and picked **fend-core** (MIT licence, safe for business). It counts with exact fractions, so 0.1 + 0.2 is exactly 0.3, and it knows units (tonnes, feet, bar…). Then we tried it on hard cases and found **traps**, and our code guards against each one:
+- `1,5 + 1` → fend says **16**. In Egypt "1,5" often means one and a half. **We refuse and ask.**
+- `2400 + 14%` → fend says 2400.14. You probably meant 2,736. **We refuse and ask.**
+- Its rounding can be wrong: it showed 32739.00000000009 as **32740**. **Our own code does the rounding.**
+
+**2. The key code** (`app/tools/src/calc.rs`, shortened):
+```rust
+pub fn calculate(input: &str) -> CalcResult {
+    let clean = prepare(input)?;       // Arabic digits → 0-9; check commas, %, brackets
+    let out = fend(&clean, 500ms)?;    // exact maths, stopped after half a second
+    if out.starts_with("approx. ") {   // the answer had to be rounded
+        let frac = fend(&format!("({clean}) to fraction"))?; // e.g. "98218/3", exact
+        out = round_fraction(frac, 15); // WE round it: 32739.3333333333
+    }
+    CalcResult { ok: true, value: out, exact, .. }
+}
+```
+- `prepare` is the guard at the gate: it refuses doubtful input instead of guessing.
+- `exact: false` tells the AI (and you) that the answer was rounded.
+
+**3. Safety.**
+- **Money:** ambiguous commas and percents are refused, never guessed. Rounded answers are marked.
+- **Frozen laptop:** a 500 ms limit stops sums like 10^10^10. Input longer than 1,000 characters is refused.
+- **Licences:** fend-core (MIT) and num-bigint (MIT/Apache) are safe for business. evalexpr was rejected (AGPL).
+- **Testing honestly:** the right answers come from our own exact fractions, not from fend. One million random cases: 100 %. About 1 % were too big for our checker. They are counted as "skipped", never as "passed".
+
+**4. How it looks.**
+```
+"٢٬٤٠٠ × 15% of 3"  ─▶ prepare ─▶ "2400 * (15/100) * 3" ─▶ fend (exact) ─▶ 1080 ✓ exact
+"1,5 + 1"           ─▶ prepare ─▶ refused: "did you mean 1.5 or 15?"
+"100/7"             ─▶ fend: approx ─▶ fraction 100/7 ─▶ we round ─▶ 14.2857142857143 (rounded)
+```
+
+**5. Practice.** In `app/tools/tests/calc_generators.rs`, find the list in `rounding_known_cases`. Work out by hand what `2/3` should be with 15 significant digits. Then check your answer against the list. (Hint: the 16th digit decides whether the last one goes up.)
+
+**6. Terms.**
+- tool / أداة
+- exact fraction / كسر مضبوط
+- rounding / تقريب
+- significant digits / أرقام معنوية
+- thousands separator / فاصل الآلاف
+- percent / نسبة مئوية
+- unit conversion / تحويل الوحدات
+- licence / رخصة

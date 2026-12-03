@@ -1,0 +1,3 @@
+//! Exact tools the AI calls instead of guessing (FULL_PLAN §7: "code decides exact things").
+
+pub mod calc;
