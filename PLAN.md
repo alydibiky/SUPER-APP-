@@ -24,6 +24,9 @@ Tick items as they're done (`- [x]`). Work on the first unticked item.
   **Still to prove on the PX13 (Phase 1):** Python sidecar vs Windows Defender, WeasyPrint install size, Vulkan vs ROCm speed.
 - [x] Mock-ups: 3–4 options for the main screen (chat + command bar + sidebar). Ali picks one. → **K2 + All + Chat/Organizer + Assistants, look N5** (Ali's OK 2026-12-03). Spec: `docs/MAIN_SCREEN.md`.
 
+**Strength goal (Ali, 2026-12-03): "as strong as possible in everything."** Every feature is built to get as close to the cloud models as the laptop allows, and is **measured**, never just claimed. How:
+1. code does exact work (tools); 2. hard jobs are split into small checked steps (planner + worker, FULL_PLAN §5.1 #6, §5.3); 3. self-check and second opinion; 4. Claude only with Ali's approval for the hardest cases. Honest limit: a laptop model can't fully match the biggest cloud models on the hardest reasoning; the strength tests show where.
+
 ## Phase 1 — Core ⭐ (~4–6 weeks → usable app)
 - [ ] Hidden engine service: starts with Windows, self-repair, loads and unloads models.
   Progress: core built and tested in `app/engine/` (`docs/ENGINE.md`): supervisor, restart rules, memory planner, probe chooser, status line; 40,000+ generated cases at 100 %, 8 real-process tests. App window (`app/desktop/`, step 1) starts it quietly, shows its status, stops it on close. Load/unload through router mode (step 2) done and tested with the real llama-server (swap 713 ms with tiny models). Step 3: start with Windows + Windows installer built and every test passing on real Windows (GitHub). Still to do: Ali's test on the PX13 (install, engine ready, restart, Task Manager), then models on the PX13 (needs the Models screen) for the memory probe and ~10 s swap.
@@ -40,6 +43,8 @@ Tick items as they're done (`- [x]`). Work on the first unticked item.
 - [ ] Word / Excel (tested formulas) / PDF / PowerPoint creation with company templates.
 - [ ] "What happened" activity log + automatic backups.
 - [ ] Optional "Ask Claude" escalation, only with Ali's approval (strengthener #8).
+- [ ] **Maths solver:** SymPy (BSD) in the Python sidecar: equations, systems, algebra, derivatives, integrals, limits, matrices; exact when possible, "approximate" or "can't solve" otherwise. Hard problems: split → solve each step with code → check each step (put the answer back) → explain. The model shows the equation it understood before solving.
+- [ ] **Strength tests (one per area):** maths (easy → very hard), Egyptian/formal Arabic, documents, coding, Ali's crane work. Each runs the local models with and without tools/splitting, reports the honest pass rate per level, and shows where to ask Claude. Re-run when models change.
 
 ## Phase 2 — Knowledge (~4–6 weeks)
 - [ ] Libraries with book + page citations.
