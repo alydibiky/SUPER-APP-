@@ -140,3 +140,59 @@ Benchmarks disagree. Stanford HELM Arabic ranks **Gemma 4 31B** as the best open
 - Embeddings: [GGUF embedding ranking](https://local-ai-zone.github.io/guides/best-ai-embedding-models-ultimate-ranking-2026.html)
 - VRAM: [AMD LM Studio guide](https://www.amd.com/en/blogs/2025/amd-ryzen-ai-max-upgraded-run-up-to-128-billion-parameter-llms-lm-studio.html), [jdhodges](https://www.jdhodges.com/blog/amd-strix-halo-vram-allocation-ryzen-ai-max-395/)
 - Images: [AMD ComfyUI on Windows](https://rocm.blogs.amd.com/artificial-intelligence/comfyui-windows/README.html)
+
+---
+
+## Using all 96 GB on Windows (3 Dec 2026)
+**The problem:** on Windows, AMD's Vulkan driver stops a single program at about **48–64 GB**, even with 96 GB set (LM Studio #1790 is still open; testers see the same in plain llama.cpp). That is a **driver limit, not a hardware one**. Linux doesn't have it.
+**The ways around it, in the order the app's engine will try them** (each one is tested on the PX13 in Phase 1; code picks the first that works):
+
+| # | Way | How | Expected result | Confidence |
+|---|---|---|---|---|
+| 1 | **ROCm/HIP engine instead of Vulkan** | Use llama.cpp's Windows ROCm build for gfx1151 (Lemonade SDK nightly zips, open source) | Different memory path; may load 70–95 GB models. ~15% slower than Vulkan on small models | Medium; no confirmed 80 GB Windows load yet |
+| 2 | **Smaller "dedicated" split** | Set dedicated VGM lower (e.g. 16–48 GB) and let the driver use shared memory (same physical RAM, same speed on this chip) | Some users report fewer load crashes than with a maxed split | Medium-low (community reports) |
+| 3 | **Split one model between GPU and CPU** | llama.cpp `--n-gpu-layers` / `--n-cpu-moe`: up to ~48–64 GB on the GPU, the rest on the CPU side. It's the same 128 GB of RAM | **Always loads.** Slower on the CPU part (est. 20–40% slower overall for MoE models) | High that it loads; speed unknown |
+| 4 | **One process per model** | Run each model in its own engine process. If the cap is per process, 2–3 models can together fill ~96 GB | Use all memory for the team, not one giant model | Unknown: test whether the cap is per process or system-wide |
+| 5 | **Linux engine** (dual boot) | The engine runs on Linux, where 96–112 GB works today | Full memory, fastest | High, but breaks "one Windows app" |
+| 6 | **Wait for the AMD fix** | The update-watcher tells Ali when a driver fixes it | — | — |
+
+## Model teams: closest to Claude (3 Dec 2026)
+Budget: ~110 GB for AI (128 GB minus ~15–18 GB for Windows and apps), using ways 1–4 above. "Resident" = always loaded (no wait). "Swap" = loaded when needed (~3–5 s for 20 GB from the SSD; ~15–20 s for 70–90 GB).
+
+### Team A: "Max strength, sellable" ⭐ recommended to test first
+| Role | Model | Size | Licence |
+|---|---|---|---|
+| Manager + thinker + vision (resident) | **Ling-3.2-air** IQ4_XS | 71.1 GB | MIT |
+| Egyptian Arabic (resident) | **Jais-3-MoVA-36B-A4B** Q4_K_M | 22.4 GB | Apache-2.0 |
+| Book search (resident) | Qwen3-Embedding-4B Q8 + Qwen3-Reranker-0.6B | ~5.5 GB | Apache-2.0 |
+| Coding (swap, replaces Jais) | Qwen3.8-27B Q6_K | 22 GB | Apache-2.0 |
+| Photos / Arabic second opinion (swap) | Gemma 4 31B Q4_K_M | 18.3 GB | Apache-2.0 |
+| **Total resident** | | **~99 GB + ~8 GB context** | ✅ everything commercial-safe |
+
+Notes: Ling-3.2-air is the strongest MIT model that fits (AA index ~23 vs gpt-oss-120b <14), but one source reports a **49% hallucination rate**, so the **self-check + second opinion + citations** strengtheners are a must. It needs ways 1–4 to load above ~64 GB.
+
+### Team B: "Absolute max, personal use only"
+| Role | Model | Size | Licence |
+|---|---|---|---|
+| Manager + thinker + vision (resident) | **Qwen3.8-Flash-Next** UD-IQ4_XS | 93.7 GB | Qwen Community 1.0 (**not** for a sold AI work-assistant) |
+| Book search (resident) | Qwen3-Embedding-4B + Reranker | ~5.5 GB | Apache-2.0 |
+| Egyptian Arabic / coding (swap) | Jais-3-MoVA or Qwen3.8-27B | ~22 GB | Apache-2.0 |
+Strongest local model (AA ~28). Little room left, so specialists swap in, and swapping back to the thinker takes ~15–20 s (over Ali's 10 s target).
+
+### Team C: "Proven and safe" (fallback if ways 1–4 fail and the cap stays ~64 GB)
+| Role | Model | Size | Licence |
+|---|---|---|---|
+| Thinker (process 1) | gpt-oss-120b MXFP4 | 63.4 GB | Apache-2.0 |
+| Manager (process 2) | Qwen3.6-35B-A3B | 22.7 GB | Apache-2.0 |
+| Egyptian Arabic (swap with manager) | Jais-3-MoVA | 22.4 GB | Apache-2.0 |
+| Book search | Qwen3-Embedding + Reranker | ~5.5 GB | Apache-2.0 |
+If even 64 GB fails: Qwen3.8-27B as thinker (22 GB) + Nemotron 3.5 Bolt 2-bit (24 GB, English agent).
+
+### What brings each team closer to Claude (FULL_PLAN §5)
+1. **Tools for exact things** (math, money, dates, measurements): these become *as good as or better than* Claude.
+2. **Memory + skills + learning from corrections:** repeated jobs get close to Claude over weeks.
+3. **Book search with citations:** better than Claude on Ali's own files.
+4. **Self-check, then a second opinion** (two different models compare important answers, e.g. Ling vs Jais/Gemma).
+5. **Planner + worker:** the thinker plans and the fast model writes. Test-and-fix loops for code.
+6. **"Ask Claude"** for the hardest ~10–20%, only with Ali's approval.
+**Honest ceiling:** on brand-new hard reasoning, the best local thinker scores ~23–28 vs Claude ~59–65 (AA index). Teams and tools close the gap on *Ali's own repeated work*, not on raw intelligence.

@@ -15,6 +15,15 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 — Option B + 96 GB plan + model teams
+- **Decided by Ali:**
+  - **Option B:** no LM Studio testing; models install and are tested via the Super App only. PLAN Phase 0 item 1 is ticked.
+  - Ali wants **the best models and all 96 GB used**, and teams as close to Claude as possible.
+- **Done:** `docs/MODELS.md` has new sections: "Using all 96 GB" (6 ways around the Windows driver cap) and "Model teams" (A sellable max, B personal max, C safe fallback). PLAN Phase 1 has a new "memory probe" item.
+- **Waiting on Ali:** The 6 open decisions in FULL_PLAN §15 (listed to him in chat).
+- **Next step:** PLAN Phase 0 item 3 (GitHub search for starting points).
+- **Lesson:** none (planning).
+
 ### 2026-12-03 — Full plan added to the repo
 - **Done:**
   - Ali uploaded the complete plan → `docs/FULL_PLAN.md`; it is now the source of truth.

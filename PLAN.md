@@ -5,7 +5,7 @@ Tick items as they're done (`- [x]`). Work on the first unticked item.
 **Order rule:** Attune's launch comes first. The Super App starts after it, or runs slowly in parallel without touching Attune (FULL_PLAN §1).
 
 ## Phase 0 — Foundations (~1 week)
-- [ ] Finish the PX13 setup (security ✅, apps ✅, LM Studio ✅; left: GPU memory test + a first model working).
+- [x] Finish the PX13 setup (security ✅, apps ✅). Ali chose **option B**: no model testing in LM Studio; models are tested and installed through the Super App's own engine in Phase 1.
 - [x] Research the best local models for the laptop → `docs/MODELS.md` + `reports/PX13 local AI model setup.md`. Still to do: test them on the PX13, and the Egyptian-Arabic test set.
 - [ ] Search GitHub for open-source starting points (Tauri + llama.cpp chat apps, model managers, QR pairing, skills/memory systems). Compare their licences.
 - [ ] Confirm the stack: Tauri + React/TypeScript + Python sidecar + llama.cpp + SQLite (FULL_PLAN §3). Write the decision here.
@@ -13,6 +13,7 @@ Tick items as they're done (`- [x]`). Work on the first unticked item.
 
 ## Phase 1 — Core ⭐ (~4–6 weeks → usable app)
 - [ ] Hidden engine service: starts with Windows, self-repair, loads and unloads models.
+- [ ] **Memory probe:** test the ways to use all 96 GB on Windows (`docs/MODELS.md` "Using all 96 GB"); code picks the first that works. Then test teams A/B/C and keep the strongest.
 - [ ] **Models screen inside the app:** hardware check → recommended models → download with resume, checksum, licence shown, ask first. No LM Studio needed.
 - [ ] One installer + 3-screen first-run wizard.
 - [ ] Main chat + command bar, Arabic/English RTL, Attune look.
