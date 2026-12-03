@@ -116,3 +116,20 @@ fn stop_switch_stops_a_healthy_server() {
     let events = t.join().unwrap();
     assert_eq!(events, vec![Event::Started, Event::Healthy, Event::Stopped]);
 }
+
+/// Windows only: closing the job (what happens when the app dies, even in Task Manager)
+/// must close the server with it, so its memory always comes back.
+#[cfg(windows)]
+#[test]
+fn windows_job_closes_the_server_with_the_app() {
+    use superapp_engine::winjob::KillOnClose;
+    let port = free_port();
+    let job = KillOnClose::new().expect("job object");
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_fake_llama")).args(["--port", &port.to_string()]).spawn().unwrap();
+    assert!(job.add(&child), "Windows refused to add the server to the job");
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(child.try_wait().unwrap().is_none(), "server should be running");
+    drop(job); // the app's last handle goes away
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(child.try_wait().unwrap().is_some(), "server still running after the job closed");
+}

@@ -32,9 +32,38 @@ async fn model_unload(app: tauri::AppHandle, id: String) -> LoadOut {
     tauri::async_runtime::spawn_blocking(move || app.state::<EngineHost>().unload(&id)).await.unwrap_or_else(|e| host::load_out(Err(superapp_engine::router::LoadError::Engine(e.to_string()))))
 }
 
+/// Flag the app gets when Windows starts it at log-on: run the engine, keep the window hidden.
+pub const BACKGROUND_FLAG: &str = "--background";
+
+fn show_main(app: &tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.show();
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+    }
+}
+
 pub fn run() {
     tauri::Builder::default()
+        // Opening the app again (Start menu, shortcut) just brings the running window forward.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec![BACKGROUND_FLAG])))
         .setup(|app| {
+            // Start with Windows: switched on once, on the first run. After that the user's choice is kept
+            // (a later Settings screen; until then Windows' own Startup apps list).
+            if let Some(dir) = app.path().app_data_dir().ok() {
+                let marker = dir.join("autostart_set_once");
+                if !marker.exists() {
+                    use tauri_plugin_autostart::ManagerExt;
+                    if app.autolaunch().enable().is_ok() {
+                        let _ = std::fs::create_dir_all(&dir);
+                        let _ = std::fs::write(&marker, b"1");
+                    }
+                }
+            }
+            if !std::env::args().any(|a| a == BACKGROUND_FLAG) {
+                show_main(app.handle());
+            }
             let data = app.path().app_data_dir().ok();
             let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf()));
             let program = find_server(std::env::var("SUPERAPP_LLAMA_SERVER").ok(), data.as_deref(), exe_dir.as_deref());

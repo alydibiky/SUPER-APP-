@@ -1,0 +1,99 @@
+# Windows test build for Ali's PX13: run every test on real Windows, then make the installer.
+# Everything is pinned: llama.cpp release, test models (SHA-256), npm (package-lock), Rust crates (Cargo.lock).
+name: Windows build
+
+on:
+  push:
+    branches: ["claude/**", "main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  LLAMA_TAG: b12966
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Rust (stable, Windows MSVC)
+        run: rustup toolchain install stable --profile minimal; rustup default stable
+
+      - name: Download llama.cpp ${{ env.LLAMA_TAG }} (CPU for tests, Vulkan for the app)
+        run: |
+          New-Item -ItemType Directory -Force third_party | Out-Null
+          foreach ($kind in @("cpu", "vulkan")) {
+            $name = "llama-$env:LLAMA_TAG-bin-win-$kind-x64.zip"
+            $url = "https://github.com/ggml-org/llama.cpp/releases/download/$env:LLAMA_TAG/$name"
+            Invoke-WebRequest $url -OutFile "third_party/$name"
+            $hash = (Get-FileHash "third_party/$name" -Algorithm SHA256).Hash
+            "$name SHA256 $hash" | Tee-Object -Append third_party/checksums.txt
+            Expand-Archive "third_party/$name" -DestinationPath "third_party/$kind" -Force
+          }
+          Get-ChildItem -Recurse third_party/vulkan -Filter llama-server.exe | Select-Object -First 1 | ForEach-Object { "vulkan server: $($_.FullName)" }
+
+      - name: Download test models (checked by SHA-256)
+        run: |
+          New-Item -ItemType Directory -Force third_party/models | Out-Null
+          $models = @{
+            "SmolLM2-135M-Instruct-Q4_K_M.gguf" = "2e8040ceae7815abe0dcb3540b9995eaa1fa0d2ca9e797d0a635ae4433c68c2d"
+            "SmolLM2-360M-Instruct-Q4_K_M.gguf" = "2fa3f013dcdd7b99f9b237717fa0b12d75bbb89984cc1274be1471a465bac9c2"
+          }
+          foreach ($f in $models.Keys) {
+            $size = $f.Split("-")[1]
+            Invoke-WebRequest "https://huggingface.co/bartowski/SmolLM2-$size-Instruct-GGUF/resolve/main/$f" -OutFile "third_party/models/$f"
+            $got = (Get-FileHash "third_party/models/$f" -Algorithm SHA256).Hash.ToLower()
+            if ($got -ne $models[$f]) { throw "checksum mismatch for $f : $got" }
+          }
+
+      - name: Engine tests (Windows, with the real llama-server)
+        working-directory: app/engine
+        run: |
+          $env:SUPERAPP_REAL_LLAMA = (Get-ChildItem -Recurse ../../third_party/cpu -Filter llama-server.exe | Select-Object -First 1).FullName
+          $env:SUPERAPP_REAL_MODELS = (Resolve-Path ../../third_party/models).Path
+          cargo test --release -- --nocapture
+
+      - name: Screen tests
+        working-directory: app/desktop
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+
+      - name: App host tests (Windows, with the real llama-server)
+        working-directory: app/desktop/src-tauri
+        run: |
+          $env:SUPERAPP_REAL_LLAMA = (Get-ChildItem -Recurse ../../../third_party/cpu -Filter llama-server.exe | Select-Object -First 1).FullName
+          $env:SUPERAPP_REAL_MODELS = (Resolve-Path ../../../third_party/models).Path
+          cargo test -- --nocapture
+
+      - name: Put the Vulkan engine inside the app
+        run: |
+          $exe = Get-ChildItem -Recurse third_party/vulkan -Filter llama-server.exe | Select-Object -First 1
+          if (-not $exe) { throw "llama-server.exe not found in the Vulkan release" }
+          New-Item -ItemType Directory -Force app/desktop/src-tauri/engine | Out-Null
+          Copy-Item "$($exe.DirectoryName)/*" app/desktop/src-tauri/engine/ -Recurse -Force
+          Copy-Item third_party/checksums.txt app/desktop/src-tauri/engine/ -Force
+          Get-ChildItem app/desktop/src-tauri/engine | Select-Object Name, Length
+
+      - name: Build the installer
+        working-directory: app/desktop
+        run: npx tauri build
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: SuperApp-Windows-installer
+          path: app/desktop/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
