@@ -19,12 +19,15 @@ fn main() {
             std::process::exit(3);
         });
     }
-    let start = Instant::now();
+    // --hang-after-ms counts from the FIRST answer, not from program start: on Windows a new program
+    // can take longer than that to start (antivirus scan), and then it would "hang" before ever
+    // answering, which tests a different case (never healthy). Found on the Windows build, fixed openly.
+    let mut first_answer: Option<Instant> = None;
     let l = TcpListener::bind(("127.0.0.1", port)).expect("bind");
     for s in l.incoming() {
         let Ok(mut s) = s else { continue };
-        if let Some(ms) = hang {
-            if start.elapsed() >= Duration::from_millis(ms) {
+        if let (Some(ms), Some(t)) = (hang, first_answer) {
+            if t.elapsed() >= Duration::from_millis(ms) {
                 std::thread::sleep(Duration::from_secs(5)); // accept but never answer
                 continue;
             }
@@ -33,5 +36,6 @@ fn main() {
         let _ = s.read(&mut buf);
         let reply: &[u8] = if never { b"HTTP/1.1 503 Service Unavailable\r\nContent-Length: 0\r\n\r\n" } else { b"HTTP/1.1 200 OK\r\nContent-Length: 15\r\n\r\n{\"status\":\"ok\"}" };
         let _ = s.write_all(reply);
+        first_answer.get_or_insert_with(Instant::now);
     }
 }
