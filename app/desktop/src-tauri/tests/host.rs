@@ -43,12 +43,14 @@ fn starts_quietly_and_says_ready() {
 
 #[test]
 fn crash_shows_restarting_then_ready_again() {
-    let mut host = EngineHost::new(Some(fake()), vec!["--die-after-ms".into(), "300".into()], DEFAULT_BUDGET_MB);
+    // 1.5 s, not 0.3 s: on Windows a new program needs ~0.33 s just to start, so with 0.3 s the
+    // stand-in died before it was ever ready (Windows build, fixed openly in the test).
+    let mut host = EngineHost::new(Some(fake()), vec!["--die-after-ms".into(), "1500".into()], DEFAULT_BUDGET_MB);
     host.policy = RestartPolicy { base_ms: 400, max_ms: 400, window_ms: 60_000, max_crashes: 50 };
     host.check_every = Duration::from_millis(25);
     host.start();
-    assert!(wait_for(&host, "restarting", Duration::from_secs(5)), "{:?}", host.status());
-    assert!(wait_for(&host, "ready", Duration::from_secs(5)), "{:?}", host.status());
+    assert!(wait_for(&host, "restarting", Duration::from_secs(10)), "{:?}", host.status());
+    assert!(wait_for(&host, "ready", Duration::from_secs(10)), "{:?}", host.status());
     assert!(host.status().restarts >= 1);
     host.shutdown();
 }
@@ -143,10 +145,11 @@ fn real_router_through_the_app_host() {
 
     let r = host.load("nope");
     assert_eq!(r.error, "unknown");
+    let port = host.port().unwrap();
     host.shutdown();
     std::thread::sleep(Duration::from_millis(500));
-    let left = Command::new("pgrep").args(["-f", &format!("--models-dir {}", dir.display())]).output().unwrap();
-    assert!(left.stdout.is_empty(), "router left running: {}", String::from_utf8_lossy(&left.stdout));
+    // Works on Windows and Linux: the engine no longer answers on its port after the app stops it.
+    assert!(!superapp_engine::health::is_healthy(port, Duration::from_millis(300)), "engine still answering after shutdown");
     std::fs::remove_dir_all(&dir).unwrap();
 }
 

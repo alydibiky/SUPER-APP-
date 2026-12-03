@@ -264,6 +264,11 @@ impl EngineHost {
         HttpRouter { port, timeout: Duration::from_millis(800), base_dir: dir }.list().ok()
     }
 
+    /// The port the engine listens on (127.0.0.1 only), once started.
+    pub fn port(&self) -> Option<u16> {
+        *self.port.lock().unwrap()
+    }
+
     /// Every model in the models folder, with its state and size.
     pub fn models(&self) -> Vec<ModelOut> {
         let list = self.list_quick().unwrap_or_default();
