@@ -1,6 +1,6 @@
 # Test on the PX13 — step 3 (first Windows build)
 
-**Download:** https://github.com/alydibiky/SUPER-APP-/actions/runs/47165015075. Scroll down to **Artifacts** → **SuperApp-Windows-installer** (a zip, sign in to GitHub). Inside: `Super App_0.1.0_x64-setup.exe` (20.8 MB).
+**Download:** https://github.com/alydibiky/SUPER-APP-/actions/runs/47168429218. Scroll down to **Artifacts** → **SuperApp-Windows-installer** (a zip, sign in to GitHub). Inside: `Super App_0.1.0_x64-setup.exe` (20.8 MB).
 
 **Safety first:** this is a test build. It is not signed yet, so Windows shows "Windows protected your PC". Install only if you're OK with that: press **More info → Run anyway**. It installs only the app (no drivers, no system changes). It can be removed any time from Settings → Apps.
 
