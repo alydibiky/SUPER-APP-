@@ -15,6 +15,13 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 — Main screen approved (PLAN Phase 0 done)
+- **Ali said OK** to U1–U14. Looks: he ticked N1, N3 and N4, combined into **N5 "Nile · your mix"**: light = N4 white glass + gold buttons, dark = N1, glass from N3. U12 note: "most important, they can answer follow-ups, not like Gemini" → follow-ups are two-way conversations (demo added to the Turkish tutor).
+- **Done:** `docs/MAIN_SCREEN.md` (the spec to build), PLAN item 5 ticked, so **Phase 0 is complete**. Prototype v7 published at the same link. MOCKUPS.md updated.
+- **Waiting on Ali:** a final name for "Assistants" (optional); FULL_PLAN §15 decisions (module order, app name/icon, when to start vs Attune).
+- **Next step:** PLAN Phase 1 item 1: the hidden engine service. First a short design note (llama-server supervisor in Rust/Tauri: start with Windows, health check, restart, load/unload, router mode, memory probe), then code + tests that can run in this Linux container, then testing on the PX13.
+- **Lesson:** none yet. Phase 1 adds lessons with each feature.
+
 ### 2026-12-03 — C2 picked as "least bad"; 4 deeper C2 versions
 - **Ali said:** "C2 — all shit but this is the best one". His paste had U1–U9 only (U6/U8 notes were his old saved ones); **U10–U14 and OK are not answered yet.**
 - **Done** (same link): the looks are now C2 + 4 versions that change structure as well as colour:

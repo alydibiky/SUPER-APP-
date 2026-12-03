@@ -22,7 +22,7 @@ Tick items as they're done (`- [x]`). Work on the first unticked item.
   | Phone link | iroh (MIT/Apache); Tailscale `tsnet` + Headscale fallback | Encrypted QR pairing, works away from home |
   **Rules for reused code:** lock exact versions, keep our own copy, auto-generate the licences screen (`CLAUDE.md` → Building).
   **Still to prove on the PX13 (Phase 1):** Python sidecar vs Windows Defender, WeasyPrint install size, Vulkan vs ROCm speed.
-- [ ] Mock-ups: 3–4 options for the main screen (chat + command bar + sidebar). Ali picks one.
+- [x] Mock-ups: 3–4 options for the main screen (chat + command bar + sidebar). Ali picks one. → **K2 + All + Chat/Organizer + Assistants, look N5** (Ali's OK 2026-12-03). Spec: `docs/MAIN_SCREEN.md`.
 
 ## Phase 1 — Core ⭐ (~4–6 weeks → usable app)
 - [ ] Hidden engine service: starts with Windows, self-repair, loads and unloads models.
