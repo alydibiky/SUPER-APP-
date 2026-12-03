@@ -51,7 +51,7 @@ pub fn run() {
         .setup(|app| {
             // Start with Windows: switched on once, on the first run. After that the user's choice is kept
             // (a later Settings screen; until then Windows' own Startup apps list).
-            if let Some(dir) = app.path().app_data_dir().ok() {
+            if let Ok(dir) = app.path().app_data_dir() {
                 let marker = dir.join("autostart_set_once");
                 if !marker.exists() {
                     use tauri_plugin_autostart::ManagerExt;
