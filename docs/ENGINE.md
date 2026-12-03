@@ -82,3 +82,12 @@ Ideas from llama-swap (MIT: unload least-recently-used models) and Jan's tauri-p
   4. the engine folder was copied after the app tests that need it.
 - The installer is **not signed** yet, so Windows SmartScreen warns ("Windows protected your PC"). Code signing is a later decision; it costs money.
 - The local Windows check (`cargo clippy --target x86_64-pc-windows-gnu`) needs an `engine/` folder in `src-tauri` (create an empty one); the real build makes it.
+
+## PX13 test of step 3 (2026-12-03)
+- Installer, window, Arabic/English and themes: OK (Ali's photos).
+- **Engine never ready:** in the app it closes ~3 s after every start (restarts 2 s, 4 s, 8 s …).
+- Started **by hand** from a console with the app's exact arguments, the same engine runs fine: `listening on http://127.0.0.1:8799`. It took ~21 s before its second log line (Vulkan / backend loading).
+- Started the app's way (no console, `CREATE_NO_WINDOW`) on GitHub's Windows machine (**no graphics chip**): healthy and stays up (test `shipped_engine_starts_like_in_the_app`).
+- So the crash needs the PX13: likely graphics chip + no console. Not proven yet.
+- Added: `engine.log` in `<app data>/logs/` (engine output + exit code, 2 MB rotation).
+- Fixed on the way: the memory planner's saturating sum (see Lesson 7).

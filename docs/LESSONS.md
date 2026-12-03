@@ -234,3 +234,49 @@ push ─▶ GitHub Windows PC: download (checked) ─▶ tests ✓ ─▶ engine
 - SmartScreen warning / تحذير ويندوز
 - supply chain / سلسلة التوريد
 - start with Windows (autostart) / يشتغل مع ويندوز
+
+## Lesson 7 — The engine's black box, and a counter that got stuck (الصندوق الأسود للمحرك، والعدّاد اللي علّق)
+
+**1. What and why.** A plane has a **black box** (الصندوق الأسود). When something goes wrong, you read it instead of guessing. On the PX13 the engine closed about 3 seconds after every start, but the app was throwing away everything the engine said. So we couldn't know why. Now the app saves the engine's words and its **exit code** (كود الخروج: the number a program leaves behind when it closes) to a **log file** (ملف السجل): `%APPDATA%\app.superapp.desktop\logs\engine.log`.
+
+The test you ran by hand gave a key clue: started from a console window, the engine **works** (it took ~21 s to get ready). So the engine is fine, and the problem is in *how the app starts it*.
+
+**2. The key code** (`app/engine/src/supervisor.rs`, shortened):
+```rust
+fn spawn(&mut self) -> bool {
+    let mut cmd = Command::new(&self.cfg.program);
+    cmd.args(&self.cfg.args).stdin(Stdio::null());
+    match self.open_log().and_then(|f| f.try_clone().ok().map(|g| (f, g))) {
+        // the engine's normal output and its errors both go into the log
+        Some((out, err)) => cmd.stdout(Stdio::from(out)).stderr(Stdio::from(err)),
+        None => cmd.stdout(Stdio::null()).stderr(Stdio::null()), // no log (tests)
+    };
+    ...
+}
+// when it closes:
+self.note(&format!("exited, code {:?}", st.code())); // e.g. "exited, code Some(-1073741819)"
+```
+- `open_log` writes a header line for each start (`=== start ...`), so every attempt is easy to find.
+- `LOG_MAX_BYTES` (2 MB): a bigger log is renamed to `engine.old.log` and a new one starts, so it can never fill the disk.
+
+**3. The second bug: a counter that got stuck.** Think of a car's old 6-digit odometer: at 999,999 km it can't go higher, so it stays stuck. If you then subtract a trip, you get a wrong answer. The memory planner added model sizes with `saturating_add`, which also stops at the biggest possible number. With absurdly huge sizes (only the random tests make those), "stuck total − unloaded model" was too small. So it approved a plan that **did not fit**. Fix: count in `u128`, a number type so big that these sums can't reach its limit:
+```rust
+let mut used: u128 = loaded.iter().map(|m| m.size_mb as u128).sum(); // exact, never stuck
+let fits = |used: u128| used + want.size_mb as u128 <= usable as u128;
+```
+The test's own answer-checker (oracle / المصحّح) had the same stuck-counter mistake. It was fixed openly, with a note in `tests/generators.rs`. Result: all **2,500,000** possible random sample cases pass (before: 99.2 %).
+
+**4. Safety.**
+- **Privacy:** the log stays on your laptop, in the app's own folder. Nothing is sent anywhere. It holds the engine's start-up messages, not your chats.
+- **Disk:** capped at 2 MB plus one old copy.
+- **Money/memory:** the planner can no longer approve loading a model that doesn't fit. That would have meant a crash or a frozen laptop.
+
+**5. Practice.** Open the latest Windows build on GitHub, click the step **"Shipped engine starts like in the app"**, and find the line `---- healthy after:`. How many seconds did the engine need on GitHub's computer? Compare it with the ~21 s on your PX13.
+
+**6. Terms.**
+- log file / ملف السجل
+- exit code / كود الخروج
+- console window / نافذة الأوامر
+- overflow (a number too big for its box) / تجاوز السعة
+- saturating (stops at the limit) / بيقف عند الحد الأقصى
+- oracle (the test's answer-checker) / المصحّح
