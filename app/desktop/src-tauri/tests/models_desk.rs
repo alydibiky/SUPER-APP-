@@ -32,7 +32,10 @@ impl Fetch for FakeWeb {
 }
 
 fn tmp(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("desk-{name}-{}-{:?}", std::process::id(), Instant::now()));
+    // Plain letters and digits only: Windows refuses some characters in folder names (the CI caught
+    // an earlier version that used the clock's debug text here).
+    static N: AtomicUsize = AtomicUsize::new(0);
+    let d = std::env::temp_dir().join(format!("desk-{name}-{}-{}", std::process::id(), N.fetch_add(1, Ordering::SeqCst)));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
