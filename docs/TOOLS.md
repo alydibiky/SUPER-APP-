@@ -31,7 +31,19 @@ Rule 7 is a real bug in fend's rounding, found by sweeping one million random ca
 - Oracle bugs found and fixed: a 39-digit answer was read as 0; two hand-written expected values in `rounding_known_cases` were rounded wrongly by me (the code was right).
 - "Shapes" are coarse categories here (~4 %). The ≥ 60 % shape rule of the engine generators does not apply.
 
+## Date maths (`src/dates.rs`), 2026-12-03
+- **Calendar:** `jiff` 1.1.0 (Unlicense OR MIT, github.com/BurntSushi/jiff). Pinned exactly. Also considered: chrono, time (both MIT/Apache); jiff picked for its careful calendar rules.
+- **Functions:** `parse_date`, `days_between`, `add_days`, `add_months`, `working_days_between`, `add_working_days`, `weekday_names` (English + Egyptian Arabic).
+- **Rules:**
+  - read ISO (2026-12-03) or the Egyptian order day/month/year (3/12/2026), with `-` `/` `.`, Arabic digits and invisible direction marks;
+  - two-digit years (3/12/26) refused, since the century is unknown; impossible dates (29/2/2026) refused, never "corrected";
+  - adding months keeps the day, or uses the month's last day (31 Jan + 1 month = 28/29 Feb);
+  - working days: weekend Friday + Saturday by default; holidays skipped (a holiday listed twice or falling on the weekend counts once / not at all); both end days counted (Sunday → Thursday = 5).
+- **Tests** (`tests/dates_generators.rs`): the oracle is our own calendar maths (Hinnant's public-domain days_from_civil) and day-by-day counting. Main 10,000/10,000, held-out 10,000/10,000, sample 2,500 every run, **all 2,500,000 sample seeds 100 %**.
+- **Mutation check:** 4 deliberate bugs (month-end, off-by-one in working days, day/month swapped, last-day holiday) were each caught (68 to 2,397 failing cases).
+- Shapes are coarse categories (~85); the ≥ 60 % shape rule is not met by this signature and is reported openly.
+
 ### Still to do
-- Unit converter extras (tons vs tonnes, Egyptian units like فدان and قيراط), money with exchange rates that Ali enters, date math, Excel/CSV reader, code runner.
+- Unit converter extras (tons vs tonnes, Egyptian units like فدان and قيراط), money with exchange rates that Ali enters, Hijri dates and Egypt's official holiday list, Excel/CSV reader, code runner.
 - Connect the calculator to the chat as a tool (needs the chat, Phase 1).
 - A screen for it, if Ali wants one (mock-ups first).

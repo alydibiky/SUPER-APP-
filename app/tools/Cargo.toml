@@ -10,3 +10,5 @@ publish = false
 fend-core = "=1.5.9"
 # Big whole numbers for our own rounding of exact fractions (MIT OR Apache-2.0).
 num-bigint = "=0.5.1"
+# Calendar dates (Unlicense OR MIT), used for date maths; see docs/TOOLS.md.
+jiff = { version = "=1.1.0", default-features = false, features = ["std"] }

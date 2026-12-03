@@ -370,3 +370,41 @@ start ─▶ rung 0 ✗ ✗ ─▶ rung 1 ✗ ✗ ─▶ rung 2 ✓ Engine ready
 - job object (Windows box that ties processes together) / صندوق المهام في ويندوز
 - current folder / المجلد الحالي
 - environment variable / متغير بيئة
+
+## Lesson 10 — Dates the code counts, not the AI (التواريخ بيحسبها الكود مش الذكاء الاصطناعي)
+
+**1. What and why.** A crane rental from Sunday to Thursday is 5 working days in Egypt, but a quick guess could say 4 or 7. Dates have traps: leap years, months of 28–31 days, the Friday–Saturday weekend, holidays, and "3/12/2026" meaning 3 December here but March 12 in America. So dates are a **tool** too: the AI asks, the code answers exactly. The calendar comes from **jiff** (MIT licence); our code adds the Egyptian rules.
+
+**2. The key code** (`app/tools/src/dates.rs`, shortened):
+```rust
+let (y, m, d) = if parts[0].len() == 4 {
+    (n[0], n[1], n[2])                   // 2026-12-03: year first
+} else if parts[2].len() == 4 {
+    (n[2], n[1], n[0])                   // 3/12/2026: Egyptian order, day first
+} else if parts[2].len() <= 2 {
+    return Err(TwoDigitYear);            // 3/12/26: 1926 or 2026? ask, don't guess
+} ...
+Date::new(y, m, d).map_err(|_| Impossible)  // 29/2/2026 is refused, never "fixed"
+pub const EGYPT_WEEKEND: [Weekday; 2] = [Weekday::Friday, Weekday::Saturday];
+```
+
+**3. Safety.**
+- **Money:** a wrong number of rental days is a wrong invoice. Every count is exact and tested against separate maths.
+- **No silent fixes:** an impossible date is refused, because "fixing" 31/2 to 3/3 could hide a typo.
+- **Testing the tests:** we broke the code on purpose 4 ways (a *mutation test* / اختبار التخريب); the tests caught every one.
+
+**4. How it looks.**
+```
+"من ٦/١٢/٢٠٢٦ لحد ١٠/١٢/٢٠٢٦ كام يوم شغل؟" → AI → working_days_between(6 Dec, 10 Dec, Fri+Sat) → 5
+"Thursday + 1 working day"                → add_working_days → Sunday 13 Dec (Fri, Sat skipped)
+```
+
+**5. Practice.** Using a calendar, count the Egyptian working days from 1 to 31 January 2027. Then find the line in `dates_known_cases` that checks a similar sum and add your own case.
+
+**6. Terms.**
+- working day / يوم شغل
+- weekend / الإجازة الأسبوعية
+- leap year / سنة كبيسة
+- holiday / إجازة رسمية
+- mutation test / اختبار التخريب
+- ISO date format / صيغة التاريخ الدولية
