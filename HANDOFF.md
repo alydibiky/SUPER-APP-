@@ -15,6 +15,19 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 — C2 picked as "least bad"; 4 deeper C2 versions
+- **Ali said:** "C2 — all shit but this is the best one". His paste had U1–U9 only (U6/U8 notes were his old saved ones); **U10–U14 and OK are not answered yet.**
+- **Done** (same link): the looks are now C2 + 4 versions that change structure as well as colour:
+  - **N1 Nile night · dark** (recommended): the whole app is dark, gold for "needs you".
+  - **N2 Nile sand:** a deep-teal sidebar next to warm sand pages.
+  - **N3 Nile glass:** frosted panels over a teal-to-gold glow, like Windows 11 Mica.
+  - **N4 Nile gold:** a solid teal side, white pages, gold buttons.
+  - Fixed: the window text colour now follows the theme.
+- **Asked Ali:** screenshots of 1–3 apps or sites he finds beautiful, so the next round matches his taste.
+- **Waiting on Ali:** an N pick or references; U10–U14 + OK.
+- **Next step:** after OK, tick PLAN item 5 → Phase 1 item 1.
+- **Lesson:** none yet.
+
 ### 2026-12-03 — New looks (Ali not impressed with T1–T5)
 - **Done** (same link https://claude.ai/artifact/Jq24oavkUXVSojJ7mSDxkq): T1–T5 replaced by 6 full looks.
   - Each colours everything: a gradient side column, pages, lines, the "needs you" colour, the "working" colour and all 5 project colours, in light and dark (button contrast fixed for dark).
