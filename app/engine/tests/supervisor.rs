@@ -1,0 +1,73 @@
+//! Real-process tests: the supervisor runs the fake server and must react correctly.
+
+use superapp_engine::backoff::RestartPolicy;
+use superapp_engine::supervisor::{Config, Event, Supervisor};
+use std::time::Duration;
+
+fn free_port() -> u16 {
+    std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port()
+}
+
+fn cfg(extra: &[&str], policy: RestartPolicy) -> Config {
+    let port = free_port();
+    let mut args = vec!["--port".to_string(), port.to_string()];
+    args.extend(extra.iter().map(|s| s.to_string()));
+    Config {
+        program: env!("CARGO_BIN_EXE_fake_llama").into(),
+        args,
+        port,
+        startup_timeout: Duration::from_millis(1_500),
+        check_every: Duration::from_millis(50),
+        fails_allowed: 3,
+        policy,
+    }
+}
+
+fn quick() -> RestartPolicy {
+    RestartPolicy { base_ms: 20, max_ms: 80, window_ms: 60_000, max_crashes: 3 }
+}
+
+#[test]
+fn healthy_server_stays_up() {
+    let mut s = Supervisor::new(cfg(&[], quick()));
+    s.run_for(Duration::from_millis(700));
+    assert_eq!(s.events, vec![Event::Started, Event::Healthy, Event::Stopped], "{:?}", s.events);
+}
+
+#[test]
+fn crashing_server_restarts_then_gives_up() {
+    let mut s = Supervisor::new(cfg(&["--die-after-ms", "150"], quick()));
+    s.run_for(Duration::from_secs(10));
+    let exits = s.events.iter().filter(|e| matches!(e, Event::Exited(_))).count();
+    let restarts: Vec<u64> = s.events.iter().filter_map(|e| if let Event::Restarting { after_ms } = e { Some(*after_ms) } else { None }).collect();
+    assert_eq!(exits, 4, "{:?}", s.events);
+    assert_eq!(restarts, vec![20, 40, 80], "waits double, capped at 80");
+    assert_eq!(s.events.last(), Some(&Event::GaveUp));
+}
+
+#[test]
+fn never_healthy_counts_as_a_crash() {
+    let mut c = cfg(&["--never-healthy"], quick());
+    c.startup_timeout = Duration::from_millis(300);
+    let mut s = Supervisor::new(c);
+    s.run_for(Duration::from_secs(10));
+    assert!(s.events.iter().filter(|e| **e == Event::NeverHealthy).count() == 4, "{:?}", s.events);
+    assert_eq!(s.events.last(), Some(&Event::GaveUp));
+}
+
+#[test]
+fn hung_server_is_killed_and_restarted() {
+    let mut s = Supervisor::new(cfg(&["--hang-after-ms", "200"], quick()));
+    s.run_for(Duration::from_secs(10));
+    assert!(s.events.contains(&Event::StoppedAnswering), "{:?}", s.events);
+    assert!(s.events.contains(&Event::Restarting { after_ms: 20 }), "{:?}", s.events);
+}
+
+#[test]
+fn missing_program_gives_up_cleanly() {
+    let mut c = cfg(&[], quick());
+    c.program = "/nonexistent/llama-server".into();
+    let mut s = Supervisor::new(c);
+    s.run_for(Duration::from_secs(5));
+    assert_eq!(s.events.last(), Some(&Event::GaveUp), "{:?}", s.events);
+}

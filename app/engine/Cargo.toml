@@ -1,0 +1,15 @@
+[package]
+name = "superapp-engine"
+version = "0.1.0"
+edition = "2021"
+description = "Keeps the local llama.cpp server alive, plans model memory and picks the fastest stable way to run models."
+license = "MIT"
+publish = false
+
+# No outside libraries on purpose: the engine's core logic uses only Rust's standard library,
+# so it builds offline and has nothing to keep updated.
+[dependencies]
+
+[[bin]]
+name = "fake_llama"
+path = "src/bin/fake_llama.rs"

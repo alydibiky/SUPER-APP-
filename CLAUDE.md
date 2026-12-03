@@ -78,4 +78,4 @@ Ali (Egyptian, Arabic and English). He is not a developer yet. He is learning to
 - **Desktop app:** Tauri (Rust + web UI). Small installer and native Windows feel.
 - **AI engine:** llama.cpp server running as a quiet background service.
 - **Phone link:** QR pairing, encrypted, with a built-in tunnel for use away from home (iroh; Tailscale-style fallback).
-- **Look:** shared with Attune.
+- **Look:** "Nile · your mix" (N5): light = white glass + gold buttons, dark = Nile teal-black, frosted glass; IBM Plex Sans + IBM Plex Sans Arabic. Spec: `docs/MAIN_SCREEN.md`.

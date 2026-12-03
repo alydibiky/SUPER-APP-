@@ -15,6 +15,22 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 — Phase 1 started: engine core built and tested
+- **Ali confirmed** the combined look N5 ✓ (with N1, N3 and N4). `CLAUDE.md` now names N5 as the look, not Attune.
+- **Done:** `app/engine/` (Rust, standard library only):
+  - supervisor: start, health check, restart with doubling waits, give up after 5 crashes in 10 min, kill hung servers;
+  - memory planner: unload LRU unpinned models in exact MB, honest errors;
+  - probe chooser: fastest stable strategy, the safer one wins ties;
+  - a fake llama-server for tests.
+- **Tests:**
+  - backoff, memory and probe: 10,000 main + 10,000 held-out + 2,500 per run → **100 %**; different shapes 79–100 %.
+  - 5 real-process supervisor tests: all pass, repeated 3×; clippy has 0 warnings.
+  - The generator found **1 real bug** (over-budget memory, fixed in `memory.rs`) and **1 oracle mistake** (fixed openly in the test).
+- **Finding:** with the Flash-Next brain pinned, Jais and Gemma 4 can't fit beside it on 96 GB; they need a swap. Measure in the memory probe.
+- **Not done:** start with Windows; router load/unload (check llama-server's real API); PX13 tests. PLAN item 1 stays unticked.
+- **Next step:** wrap the engine in a small Tauri app shell (window + engine started in the background), add router-mode load/unload against a real llama-server build in this container (CPU, tiny model), then a Windows test build for Ali.
+- **Lesson:** "Lesson 3 — The engine that never sleeps".
+
 ### 2026-12-03 — Main screen approved (PLAN Phase 0 done)
 - **Ali said OK** to U1–U14. Looks: he ticked N1, N3 and N4, combined into **N5 "Nile · your mix"**: light = N4 white glass + gold buttons, dark = N1, glass from N3. U12 note: "most important, they can answer follow-ups, not like Gemini" → follow-ups are two-way conversations (demo added to the Turkish tutor).
 - **Done:** `docs/MAIN_SCREEN.md` (the spec to build), PLAN item 5 ticked, so **Phase 0 is complete**. Prototype v7 published at the same link. MOCKUPS.md updated.

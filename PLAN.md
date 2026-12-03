@@ -26,6 +26,7 @@ Tick items as they're done (`- [x]`). Work on the first unticked item.
 
 ## Phase 1 — Core ⭐ (~4–6 weeks → usable app)
 - [ ] Hidden engine service: starts with Windows, self-repair, loads and unloads models.
+  Progress: core built and tested in `app/engine/` (`docs/ENGINE.md`): supervisor, restart rules, memory planner, probe chooser; 30,000+ generated cases at 100 %, 5 real-process tests. Still to do: start with Windows, router load/unload, test on the PX13.
 - [ ] **Memory probe:** test the ways to use all 96 GB on Windows (`docs/MODELS.md` "Using all 96 GB"); code picks the first that works. Then test teams A/B/C and keep the strongest.
 - [ ] **Models screen inside the app:** hardware check → recommended models → download with resume, checksum, licence shown, ask first. No LM Studio needed.
 - [ ] One installer + 3-screen first-run wizard.

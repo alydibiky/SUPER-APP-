@@ -1,0 +1,16 @@
+//! Super App engine core.
+//!
+//! - `backoff`: when the AI server crashes, how long to wait before restarting, and when to give up.
+//! - `memory`: which loaded models to unload so a new one fits in graphics memory.
+//! - `probe`: which way of running the models (Vulkan, ROCm, split) is fastest and stable.
+//! - `health`: asks the server "are you OK?" over HTTP.
+//! - `supervisor`: starts the server, watches it, restarts it, and records what happened.
+//!
+//! Ideas from llama-swap (MIT, LRU unloading with TTL) and Jan's tauri-plugin-llamacpp (Apache-2.0, process lifecycle).
+
+pub mod backoff;
+pub mod health;
+pub mod memory;
+pub mod probe;
+pub mod rng;
+pub mod supervisor;
