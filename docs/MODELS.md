@@ -225,3 +225,24 @@ Ali won't sell the Super App, so licence limits for *selling* don't apply. The Q
 3. **Automatic fallback:** **split mode**. The GPU holds what the driver allows; the rest of the model stays on the CPU side of the same RAM (`--n-cpu-moe`). It **always loads**, at an est. 20–40% speed cost. The engine also tests whether a 64 GB setting gives more room for split mode, and tells Ali if he should change it once.
 4. **Code measures** tokens/sec for each path and keeps the fastest stable one. It re-tests after every AMD driver update, since the update-watcher may find the fix.
 5. **Not recommended:** Linux dual-boot. It's higher risk (device encryption + partitioning + two systems to maintain). Only if 2–3 both fail and Ali asks.
+
+### Qwen3.8-Flash-Next vs Claude (from its official model card, read 3 Dec 2026)
+**Vendor numbers. Claude column = Claude Opus 4.6 (Max), an early-2026 Claude.**
+
+| Area | Flash-Next | Claude Opus 4.6 |
+|---|---|---|
+| SWE-bench Pro | 62.5 | 53.4 |
+| GPQA Diamond | 91.7 | 91.3 |
+| **HLE** | **35.9** | **40.0** |
+| IFBench | 81.3 | 62.5 |
+| CoWorkBench | 73.9 | 68.2 |
+| RealWorldQA (photos) | 88.5 | 73.9 |
+| MathVision | 90.6 | 65.5 |
+| CharXiv (charts) | 84.6 | 66.0 |
+| LVBench (video) | 76.6 | 63.0 |
+
+**Independent:** the Artificial Analysis index (Gemini's figures, not re-checked) gives Flash-Next ~28 vs Claude Opus 5.5 ~59 and Claude Fable 5.2 ~65.
+
+**Reading:** on the vendor's own tests it is near or above early-2026 Claude; on independent tests it is far behind today's Claude. The truth for real messy work is likely in between. Our 3-bit quant loses a little more.
+
+**Photos:** strong (well above Opus 4.6 on the vendor's vision tests). Vision in llama.cpp needs the mmproj file and a recent build. Its Arabic handwriting/OCR is not tested; QARI-OCR covers that. Measurements always come from code.
