@@ -292,3 +292,18 @@ fn rounding_known_cases() {
         assert_eq!(r(bad, 15), None, "{bad}");
     }
 }
+
+/// Mistakes found by hand get a test, so they can never come back.
+#[test]
+fn found_by_hand() {
+    use superapp_tools::calc::calculate;
+    // 2026-12-03: e^(i*pi) came out as "-1 - 4708i/6148914691236517205" instead of being refused.
+    for t in ["e^(i*pi)", "sqrt(-4)", "i", "2i + 1", "(-8)^(1/3)"] {
+        let r = calculate(t);
+        assert!(!r.ok, "{t} should be refused, got {:?}", r.value);
+    }
+    // Units with digits and real answers must still work.
+    for (t, want) in [("3 m * 2 m", "6 m^2"), ("1 mi to km", "1.609344 km"), ("sin(30 degrees)", "0.5"), ("100 choose 3", "161700"), ("10!", "3628800")] {
+        assert_eq!(calculate(t).value, want, "{t}");
+    }
+}

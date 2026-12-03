@@ -88,6 +88,10 @@ pub fn calculate_with_limit(input: &str, limit: Duration) -> CalcResult {
     if out.is_empty() {
         return fail("empty", "");
     }
+    // Checked BEFORE rounding: the rounding step once mistook "- 4708i/…" for a unit (e^(i*pi)).
+    if is_complex(&out) {
+        return fail("complex", out);
+    }
     // Rule 7: fend's own rounding can be wrong (found by the generator: "32739.00000000009 to 15 sf"
     // gives 32740, and the default display showed "approx. 1" for -0.0000000000738). So for a rounded
     // answer we ask fend for the EXACT fraction and round it ourselves, with big whole numbers.
@@ -101,6 +105,10 @@ pub fn calculate_with_limit(input: &str, limit: Duration) -> CalcResult {
         // "N/D unit" (exact) or "approx. N/D" (irrational, like sqrt(2): fend's best fraction).
         let body = frac.strip_prefix("approx. ").unwrap_or(&frac);
         let (num, unit) = body.split_once(' ').map_or((body, ""), |(n, u)| (n, u));
+        // A unit is a word like "ft" or "m^2", never more maths ("+ 3/4", "- 2i").
+        if is_complex(&frac) || unit.starts_with(['+', '-', '*', '/', '(']) {
+            return fail("unsure_display", frac);
+        }
         match round_fraction(num, SIG_DIGITS) {
             Some(v) if unit.is_empty() => out = format!("approx. {v}"),
             Some(v) => out = format!("approx. {v} {unit}"),
@@ -117,9 +125,13 @@ pub fn calculate_with_limit(input: &str, limit: Duration) -> CalcResult {
     CalcResult { ok: true, value, exact, error: "", detail: String::new() }
 }
 
-/// An answer with an imaginary part, like "0 + i" or "3i".
+/// An answer with an imaginary part: "0 + i", "-i", "3i", "4708i/6148914691236517205".
 fn is_complex(v: &str) -> bool {
-    v.split_whitespace().any(|t| t == "i" || t.strip_suffix('i').is_some_and(|n| !n.is_empty() && n.parse::<f64>().is_ok()))
+    v.split_whitespace().any(|t| {
+        let t = t.trim_start_matches(['+', '-']);
+        let after_digits = t.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.');
+        t == "i" || (after_digits.len() < t.len() && (after_digits == "i" || after_digits.starts_with("i/")))
+    })
 }
 
 /// Arabic and typographic characters → the plain ones fend knows.
