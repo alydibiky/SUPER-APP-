@@ -8,6 +8,10 @@
 
 **Before you finish every session:** add a new entry at the top of `HANDOFF.md` (done, blocked, waiting on Ali, next step, lesson) and commit it with the work. Work isn't handed off until it is written there.
 
+## Ali's top rules (2026-12-03)
+- **Finish quickly and accurately, with no mistakes.** Speed never beats correctness; tests decide "done".
+- **Everything happens inside the Super App. No external apps.** Models, downloads, PDFs, notes, files and settings are all done in the app. If something truly can't be done in the app (a one-time Windows, driver or BIOS setting), say so plainly, and have the app guide Ali step by step from inside the app.
+
 ## Who this is for
 Ali (Egyptian, Arabic and English). He is not a developer yet. He is learning to build with AI, so:
 - Explain every step simply: what you are about to change and why, in 1–2 lines.
