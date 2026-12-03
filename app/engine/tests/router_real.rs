@@ -80,6 +80,8 @@ fn real_router_load_swap_pin_and_broken() {
         fails_allowed: 3,
         policy: RestartPolicy::default(),
         log_path: None,
+        cwd: None,
+        fallbacks: Vec::new(),
     };
     let sup = Supervisor::new(cfg);
     let stop = sup.stop_switch();
@@ -163,6 +165,8 @@ fn shipped_engine_starts_like_in_the_app() {
         fails_allowed: 3,
         policy: RestartPolicy { base_ms: 500, max_ms: 1_000, window_ms: 600_000, max_crashes: 2 },
         log_path: Some(log.clone()),
+        cwd: None,
+        fallbacks: Vec::new(),
     };
     let t0 = Instant::now();
     let mut sup = Supervisor::new(cfg);

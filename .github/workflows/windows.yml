@@ -89,6 +89,11 @@ jobs:
           Copy-Item "$($exe.DirectoryName)/*" app/desktop/src-tauri/engine/ -Recurse -Force
           Copy-Item third_party/checksums.txt app/desktop/src-tauri/engine/ -Force
           Get-ChildItem app/desktop/src-tauri/engine | Select-Object Name, Length
+          # Last rung of the start-up ladder: the CPU-only build (no graphics chip needed).
+          $cpu = Get-ChildItem -Recurse third_party/cpu -Filter llama-server.exe | Select-Object -First 1
+          New-Item -ItemType Directory -Force app/desktop/src-tauri/engine-cpu | Out-Null
+          Copy-Item "$($cpu.DirectoryName)/*" app/desktop/src-tauri/engine-cpu/ -Recurse -Force
+          Copy-Item third_party/checksums.txt app/desktop/src-tauri/engine-cpu/ -Force
 
       # The shipped (Vulkan) engine, started exactly like the app starts it, with its log printed.
       # Not fatal: the log is what we need; the installer is still built either way.
@@ -97,6 +102,8 @@ jobs:
         working-directory: app/engine
         run: |
           $env:SUPERAPP_APP_ENGINE = (Resolve-Path ../desktop/src-tauri/engine/llama-server.exe).Path
+          cargo test --release --test router_real shipped_engine -- --nocapture
+          $env:SUPERAPP_APP_ENGINE = (Resolve-Path ../desktop/src-tauri/engine-cpu/llama-server.exe).Path
           cargo test --release --test router_real shipped_engine -- --nocapture
 
       - name: App host tests (Windows, with the real llama-server)

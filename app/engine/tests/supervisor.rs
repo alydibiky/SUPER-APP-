@@ -21,6 +21,8 @@ fn cfg(extra: &[&str], policy: RestartPolicy) -> Config {
         fails_allowed: 3,
         policy,
         log_path: None,
+        cwd: None,
+        fallbacks: Vec::new(),
     }
 }
 
@@ -164,4 +166,81 @@ fn windows_job_closes_the_server_with_the_app() {
     drop(job); // the app's last handle goes away
     std::thread::sleep(Duration::from_millis(500));
     assert!(child.try_wait().unwrap().is_some(), "server still running after the job closed");
+}
+
+// ---------- start-up ladder ----------
+use superapp_engine::supervisor::Variant;
+
+fn rung(label: &str, env: &[(&str, &str)], use_job: bool) -> Variant {
+    Variant { label: label.into(), program: None, extra_args: vec![], env: env.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect(), use_job }
+}
+
+fn exits(s: &Supervisor) -> usize {
+    s.events.iter().filter(|e| matches!(e, Event::Exited(_))).count()
+}
+
+#[test]
+fn ladder_climbs_to_the_rung_that_works() {
+    let dir = std::env::temp_dir().join(format!("sa_ladder_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let log = dir.join("engine.log");
+    let mut c = cfg(&["--die-unless-env", "SA_RUNG_OK"], quick());
+    c.log_path = Some(log.clone());
+    c.fallbacks = vec![rung("no job object", &[], false), rung("cpu engine", &[("SA_RUNG_OK", "1")], true)];
+    let mut s = Supervisor::new(c);
+    s.run_for(Duration::from_secs(10));
+    assert_eq!(s.rung(), 2, "{:?}", s.events);
+    assert_eq!(exits(&s), 4, "2 failures on rung 0, 2 on rung 1: {:?}", s.events);
+    assert!(s.events.contains(&Event::Healthy));
+    assert!(!s.events.contains(&Event::GaveUp), "the ladder is not cut short by the crash limit (3 here)");
+    let text = std::fs::read_to_string(&log).unwrap();
+    for want in ["trying rung 1 (no job object)", "trying rung 2 (cpu engine)", "ready on rung 2", "SA_RUNG_OK not set"] {
+        assert!(text.contains(want), "log should say '{want}':\n{text}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn ladder_reaches_another_program() {
+    // Rung 0's program does not exist at all (spawn fails); rung 1 is a different, working program.
+    let mut c = cfg(&[], quick());
+    let real = c.program.clone();
+    c.program = "/no/such/llama-server".into();
+    c.fallbacks = vec![Variant { label: "other build".into(), program: Some(real), extra_args: vec![], env: vec![], use_job: true }];
+    let mut s = Supervisor::new(c);
+    s.run_for(Duration::from_secs(10));
+    assert_eq!(s.rung(), 1, "{:?}", s.events);
+    assert!(s.events.contains(&Event::Healthy), "{:?}", s.events);
+}
+
+#[test]
+fn ladder_stays_on_a_rung_that_was_ready_once() {
+    // Ready first, then crashes: that is a crash, not a start-up problem. No switching; normal give-up.
+    let mut c = cfg(&["--die-after-ms", "400"], quick());
+    c.fallbacks = vec![rung("never needed", &[], true)];
+    let mut s = Supervisor::new(c);
+    s.run_for(Duration::from_secs(15));
+    assert_eq!(s.rung(), 0, "{:?}", s.events);
+    assert_eq!(s.events.last(), Some(&Event::GaveUp));
+}
+
+#[test]
+fn ladder_without_fallbacks_behaves_as_before() {
+    let mut s = Supervisor::new(cfg(&["--die-unless-env", "SA_NEVER_SET"], quick()));
+    s.run_for(Duration::from_secs(10));
+    assert_eq!((s.rung(), exits(&s)), (0, 4), "{:?}", s.events);
+    assert_eq!(s.events.last(), Some(&Event::GaveUp));
+}
+
+#[test]
+fn server_starts_in_the_chosen_folder() {
+    let dir = std::env::temp_dir().join(format!("sa_cwd_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("marker.txt"), b"1").unwrap();
+    let mut c = cfg(&["--die-unless-cwd-has", "marker.txt"], quick());
+    c.cwd = Some(dir.clone());
+    let mut s = Supervisor::new(c);
+    s.run_for(Duration::from_millis(700));
+    assert_eq!(s.events, vec![Event::Started, Event::Healthy, Event::Stopped]);
+    let _ = std::fs::remove_dir_all(&dir);
 }

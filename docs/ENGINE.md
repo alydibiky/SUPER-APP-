@@ -91,3 +91,5 @@ Ideas from llama-swap (MIT: unload least-recently-used models) and Jan's tauri-p
 - So the crash needs the PX13: likely graphics chip + no console. Not proven yet.
 - Added: `engine.log` in `<app data>/logs/` (engine output + exit code, 2 MB rotation).
 - Fixed on the way: the memory planner's saturating sum (see Lesson 7).
+- **Start-up ladder (2026-12-03):** rung 0 normal → rung 1 without the job object → rung 2 CPU build (`engine-cpu/`, shipped in the installer). 2 start-up failures per rung; stays on a rung once ready; every rung starts in the engine's folder. Tests: 5 new supervisor tests + 1 host test. The build also starts the shipped CPU engine the app's way.
+- `GGML_DISABLE_VULKAN` only works in static builds; the Windows release loads `ggml-vulkan.dll` dynamically, so the CPU fallback is a separate CPU build.

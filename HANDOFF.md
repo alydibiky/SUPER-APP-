@@ -22,9 +22,10 @@ Keep each entry short. A new session should know where to start within one minut
   - Engine log: `<app data>/logs/engine.log` (output + exit code, 2 MB rotation), commit e20d371. GitHub Windows test `shipped_engine_starts_like_in_the_app`: healthy in 0.2 s (no graphics chip there). So the crash needs the PX13's graphics chip + the app's way of starting (no console, job object).
   - Memory planner: saturating sum could approve a plan that did not fit; exact u128 now; 2,500,000 sample seeds 100 % (75aef6d).
   - Tools: exact calculator with units, `app/tools/` (fend-core MIT + num-bigint; our safety rules + own rounding). 1,000,000 sample seeds 100 %. Bugs found in fend: "1,5" = 16, wrong rounding (32739.00000000009 → 32740), complex answers slipping through; all blocked and tested. `docs/TOOLS.md`.
-- **Not done / blocked:** the engine fix on the PX13. Planned: start-up ladder (normal → hidden console → without job object → CPU only), logging which one works. Not built yet.
+- **Start-up ladder built** (lesson 9): normal → without job object → CPU engine (shipped). Tests green. Still unknown: the real cause on the PX13 (read `engine.log` once Ali installs).
+- **Not done / blocked:** confirming on the PX13.
 - **Waiting on Ali:** nothing now. Ali does NOT want to run commands; later only "install the update and say if it shows Engine ready". The new log is in the installer of run 47193840300.
-- **Next step:** build the start-up ladder in `app/engine/src/supervisor.rs` + host, test it, push, give Ali the installer link.
+- **Next step:** Ali installs the new build. If it says Engine ready: ask for one screenshot; then read why rung 0 failed (engine.log) and fix the real cause so the fast graphics engine works.
 - **Lesson:** Lesson 7 (engine log, stuck counter), Lesson 8 (calculator).
 
 ### 2026-12-03 — Step 3: Windows installer, every test green on real Windows

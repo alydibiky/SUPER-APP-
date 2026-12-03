@@ -1,6 +1,7 @@
 //! A stand-in for llama-server, used only by tests. It answers GET /health and can be told to
 //! crash after some time (--die-after-ms), never be healthy (--never-healthy), or stop answering
-//! while still running (--hang-after-ms).
+//! while still running (--hang-after-ms), or close at once unless a setting is present
+//! (--die-unless-env NAME) or unless it was started in the right folder (--die-unless-cwd-has FILE).
 
 use std::io::{Read, Write};
 use std::net::TcpListener;
@@ -13,6 +14,20 @@ fn main() {
     let die = get("--die-after-ms");
     let hang = get("--hang-after-ms");
     let never = args.iter().any(|a| a == "--never-healthy");
+    let word = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
+    // Start-up ladder tests: close at once unless a setting is present / unless started in the right folder.
+    if let Some(name) = word("--die-unless-env") {
+        if std::env::var(&name).is_err() {
+            eprintln!("fake_llama: error: {name} not set");
+            std::process::exit(5);
+        }
+    }
+    if let Some(file) = word("--die-unless-cwd-has") {
+        if !std::path::Path::new(&file).exists() {
+            eprintln!("fake_llama: error: started in the wrong folder");
+            std::process::exit(6);
+        }
+    }
     if let Some(ms) = die {
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(ms));

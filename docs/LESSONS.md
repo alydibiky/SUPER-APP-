@@ -329,3 +329,44 @@ pub fn calculate(input: &str) -> CalcResult {
 - percent / نسبة مئوية
 - unit conversion / تحويل الوحدات
 - licence / رخصة
+
+## Lesson 9 — The start-up ladder (سلّم التشغيل)
+
+**1. What and why.** When a crane won't start in the normal mode, the operator doesn't give up: they try the next safe procedure, one step at a time, and note which one worked. The app does the same with the engine. On your PX13 the engine closed ~3 s after every start inside the app, while it ran fine started by hand. Now, if it keeps closing **before it was ever ready**, the app climbs a ladder:
+- rung 0: normal (graphics chip, fastest);
+- rung 1: without the Windows job object (the "die with the app" box);
+- rung 2: the CPU-only engine (slower, but it doesn't use the graphics chip at all).
+
+Every rung starts in the engine's own folder, because llama.cpp also looks for its parts in the "current folder". Each switch is written to `engine.log`.
+
+**2. The key code** (`app/engine/src/supervisor.rs`, shortened):
+```rust
+fn startup_failed(&mut self) {
+    if self.ever_ready || self.rung >= self.cfg.fallbacks.len() { return; } // was ready once? not a start-up problem
+    self.rung_fails += 1;
+    if self.rung_fails >= SWITCH_AFTER {           // 2 failures on this rung
+        self.rung += 1;                            // climb one rung
+        self.rung_fails = 0;
+        self.guard = CrashGuard::new(self.cfg.policy); // fresh crash count, so the ladder isn't cut short
+        self.note(&format!("start-up ladder: trying rung {}", self.rung));
+    }
+}
+```
+
+**3. Safety.**
+- **Speed:** rung 2 is much slower for big models. It's a way to keep the app working while the log shows the real cause; it's not the final answer.
+- **Memory:** on rung 1 the engine isn't in the job object, so if the app is killed in Task Manager the engine can stay running. A normal close still stops it. This is why rung 1 is only tried after rung 0 fails twice.
+- **No guessing:** a crash *after* the engine was ready is a different problem; the ladder doesn't move then (tested).
+
+**4. How it looks.**
+```
+start ─▶ rung 0 ✗ ✗ ─▶ rung 1 ✗ ✗ ─▶ rung 2 ✓ Engine ready   (engine.log: "ready on rung 2")
+```
+
+**5. Practice.** In `app/engine/tests/supervisor.rs`, read `ladder_climbs_to_the_rung_that_works`. How many times does the engine close before it is ready, and why exactly that number?
+
+**6. Terms.**
+- fallback / خطة بديلة
+- job object (Windows box that ties processes together) / صندوق المهام في ويندوز
+- current folder / المجلد الحالي
+- environment variable / متغير بيئة

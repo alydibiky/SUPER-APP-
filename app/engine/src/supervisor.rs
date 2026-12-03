@@ -40,7 +40,29 @@ pub struct Config {
     pub policy: RestartPolicy,
     /// Where the server's own messages (stdout + stderr) are saved. None = thrown away (tests).
     pub log_path: Option<PathBuf>,
+    /// Folder the server starts in. llama.cpp also looks for its parts in this folder, so it is set
+    /// on purpose (the engine's own folder) instead of whatever folder the app was started from.
+    pub cwd: Option<PathBuf>,
+    /// The start-up ladder: safer ways to start, tried in order when the server keeps closing
+    /// BEFORE it was ever ready (rung 0 is `program` + `args` above). Empty = no ladder.
+    pub fallbacks: Vec<Variant>,
 }
+
+/// One safer way to start the server (a rung of the start-up ladder).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Variant {
+    /// Short name for the log, e.g. "cpu engine".
+    pub label: String,
+    /// Another program (e.g. the CPU build); None = the same program.
+    pub program: Option<String>,
+    pub extra_args: Vec<String>,
+    pub env: Vec<(String, String)>,
+    /// Put the server in the Windows job object (it then dies with the app).
+    pub use_job: bool,
+}
+
+/// Start-up failures in a row on one rung (before it was ever ready) before the next rung is tried.
+pub const SWITCH_AFTER: u32 = 2;
 
 /// The log is started afresh (old one kept as `.old`) once it passes this size, so it never fills the disk.
 pub const LOG_MAX_BYTES: u64 = 2 * 1024 * 1024;
@@ -54,12 +76,38 @@ pub struct Supervisor {
     hook: Option<EventHook>,
     stop: Arc<AtomicBool>,
     job: Option<KillOnClose>,
+    /// Current rung of the start-up ladder (0 = the normal way).
+    rung: usize,
+    rung_fails: u32,
+    /// Once the server was ready on a rung, the app stays on that rung.
+    ever_ready: bool,
 }
 
 impl Supervisor {
     pub fn new(cfg: Config) -> Self {
         let guard = CrashGuard::new(cfg.policy);
-        Supervisor { cfg, guard, child: None, start: Instant::now(), events: Vec::new(), hook: None, stop: Arc::new(AtomicBool::new(false)), job: KillOnClose::new() }
+        Supervisor { cfg, guard, child: None, start: Instant::now(), events: Vec::new(), hook: None, stop: Arc::new(AtomicBool::new(false)), job: KillOnClose::new(), rung: 0, rung_fails: 0, ever_ready: false }
+    }
+
+    /// The rung in use: 0 = normal, 1 = the first fallback, …
+    pub fn rung(&self) -> usize {
+        self.rung
+    }
+
+    /// A start-up failed. After SWITCH_AFTER failures on one rung, move to the next one (if any)
+    /// with a fresh crash count, so the ladder is never cut short by "too many crashes".
+    fn startup_failed(&mut self) {
+        if self.ever_ready || self.rung >= self.cfg.fallbacks.len() {
+            return;
+        }
+        self.rung_fails += 1;
+        if self.rung_fails >= SWITCH_AFTER {
+            self.rung += 1;
+            self.rung_fails = 0;
+            self.guard = CrashGuard::new(self.cfg.policy);
+            let label = self.cfg.fallbacks[self.rung - 1].label.clone();
+            self.note(&format!("start-up ladder: trying rung {} ({label})", self.rung));
+        }
     }
 
     /// Get told about every event as it happens (the app uses this for its status bar).
@@ -111,7 +159,7 @@ impl Supervisor {
         }
         let mut f = OpenOptions::new().create(true).append(true).open(path).ok()?;
         let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-        let _ = writeln!(f, "\n=== start (unix {secs}): {} {}", self.cfg.program, self.cfg.args.join(" "));
+        let _ = writeln!(f, "\n=== start (unix {secs}, rung {}): {} {}", self.rung, self.cfg.program, self.cfg.args.join(" "));
         Some(f)
     }
 
@@ -125,8 +173,15 @@ impl Supervisor {
     }
 
     fn spawn(&mut self) -> bool {
-        let mut cmd = Command::new(&self.cfg.program);
-        cmd.args(&self.cfg.args).stdin(Stdio::null());
+        let (program, extra, env, use_job) = match self.rung.checked_sub(1).and_then(|i| self.cfg.fallbacks.get(i)) {
+            Some(v) => (v.program.clone().unwrap_or_else(|| self.cfg.program.clone()), v.extra_args.clone(), v.env.clone(), v.use_job),
+            None => (self.cfg.program.clone(), Vec::new(), Vec::new(), true),
+        };
+        let mut cmd = Command::new(&program);
+        cmd.args(&self.cfg.args).args(&extra).envs(env).stdin(Stdio::null());
+        if let Some(dir) = &self.cfg.cwd {
+            cmd.current_dir(dir);
+        }
         match self.open_log().and_then(|f| f.try_clone().ok().map(|g| (f, g))) {
             Some((out, err)) => cmd.stdout(Stdio::from(out)).stderr(Stdio::from(err)),
             None => cmd.stdout(Stdio::null()).stderr(Stdio::null()),
@@ -139,8 +194,10 @@ impl Supervisor {
         }
         match cmd.spawn() {
             Ok(c) => {
-                if let Some(j) = &self.job {
-                    j.add(&c);
+                if use_job {
+                    if let Some(j) = &self.job {
+                        j.add(&c);
+                    }
                 }
                 self.child = Some(c);
                 self.emit(Event::Started);
@@ -196,18 +253,26 @@ impl Supervisor {
         let go = |s: &Self| more() && !s.stopping();
         'outer: while go(self) {
             if !self.spawn() {
+                self.startup_failed();
                 if !self.after_problem() {
                     break;
                 }
                 continue;
             }
             match self.wait_healthy() {
-                Ok(()) => self.emit(Event::Healthy),
+                Ok(()) => {
+                    if !self.ever_ready && self.rung > 0 {
+                        self.note(&format!("ready on rung {}", self.rung));
+                    }
+                    self.ever_ready = true;
+                    self.emit(Event::Healthy)
+                }
                 Err(e) => {
                     self.kill();
                     if self.stopping() {
                         break;
                     }
+                    self.startup_failed();
                     self.emit(e);
                     if !self.after_problem() {
                         break;

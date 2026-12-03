@@ -159,3 +159,24 @@ fn not_running_load_is_an_honest_no() {
     assert_eq!(host.load("x").error, "not_running");
     assert!(host.models().is_empty());
 }
+
+#[test]
+fn ladder_uses_the_cpu_engine_only_when_shipped() {
+    use superapp_desktop_lib::host::ladder_for;
+    let root = std::env::temp_dir().join(format!("sa_ladder_host_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let name = if cfg!(windows) { "llama-server.exe" } else { "llama-server" };
+    std::fs::create_dir_all(root.join("engine")).unwrap();
+    let main = root.join("engine").join(name);
+    std::fs::write(&main, b"x").unwrap();
+    let (cwd, rungs) = ladder_for(&main);
+    assert_eq!(cwd, Some(root.join("engine")), "starts in the engine's own folder");
+    assert_eq!(rungs.len(), 1, "no CPU build shipped: only the no-job rung");
+    assert!(!rungs[0].use_job && rungs[0].program.is_none());
+    std::fs::create_dir_all(root.join("engine-cpu")).unwrap();
+    std::fs::write(root.join("engine-cpu").join(name), b"x").unwrap();
+    let (_, rungs) = ladder_for(&main);
+    assert_eq!(rungs.len(), 2);
+    assert_eq!(rungs[1].program.as_deref(), Some(root.join("engine-cpu").join(name).to_string_lossy().as_ref()));
+    let _ = std::fs::remove_dir_all(&root);
+}

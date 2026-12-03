@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use superapp_engine::backoff::RestartPolicy;
 use superapp_engine::router::{Backend, HttpRouter, LoadError, Manager, ModelState};
 use superapp_engine::status::{summarize, State};
-use superapp_engine::supervisor::{Config, Event, Supervisor};
+use superapp_engine::supervisor::{Config, Event, Supervisor, Variant};
 
 pub const DEFAULT_BUDGET_MB: u64 = 96 * 1024;
 /// Kept free for Windows and the app itself (Team P plan: 4 GB).
@@ -132,6 +132,20 @@ pub fn find_server(env_path: Option<String>, data_dir: Option<&Path>, exe_dir: O
     tries.into_iter().find(|p| p.is_file())
 }
 
+/// The start-up ladder for a server at `program` (PX13, 2026-12-03: the Vulkan engine closed ~3 s after
+/// every start inside the app, but ran fine started by hand). Rung 0 = normal (Vulkan, job object);
+/// 1 = without the job object; 2 = the CPU-only build in `engine-cpu/` next to `engine/`, if shipped.
+/// Every rung starts in the engine's own folder (llama.cpp also loads its parts from the current folder).
+pub fn ladder_for(program: &Path) -> (Option<PathBuf>, Vec<Variant>) {
+    let cwd = program.parent().map(Path::to_path_buf);
+    let mut rungs = vec![Variant { label: "without the job object".into(), program: None, extra_args: vec![], env: vec![], use_job: false }];
+    let cpu = program.parent().and_then(Path::parent).map(|d| d.join("engine-cpu").join(program.file_name().unwrap_or_default()));
+    if let Some(cpu) = cpu.filter(|p| p.is_file()) {
+        rungs.push(Variant { label: "cpu engine (slower, no graphics chip)".into(), program: Some(cpu.to_string_lossy().into_owned()), extra_args: vec![], env: vec![], use_job: true });
+    }
+    (cwd, rungs)
+}
+
 fn free_port() -> u16 {
     std::net::TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).map(|a| a.port()).unwrap_or(8790)
 }
@@ -215,6 +229,8 @@ impl EngineHost {
             fails_allowed: 3,
             policy: self.policy,
             log_path: self.log_path.clone(),
+            cwd: ladder_for(&program).0,
+            fallbacks: ladder_for(&program).1,
         };
         {
             let mut i = self.inner.lock().unwrap();
