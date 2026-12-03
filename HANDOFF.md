@@ -15,6 +15,15 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 — Design decision: team of models + manager
+- **Decided by Ali:**
+  - A **manager model** (always loaded) routes each question to specialists: Arabic/vision, book search, and code tools for exact math, measurements and dates. It then combines the parts into one answer.
+  - Ali also wants to install models **from the Super App itself** (hidden llama.cpp engine + a Models screen), not from LM Studio.
+  - Model switching up to **~10 s** is acceptable.
+- **Waiting on Ali:** A) test models in LM Studio now and reuse the files later, or B) wait for the Super App's Models screen.
+- **Next step:** Record the design in PLAN.md Phase 1–2 once A/B is chosen.
+- **Lesson:** none yet.
+
 ### 2026-12-03 — Gemini cross-check
 - **Done:** Compared Ali's Gemini Deep Research report with ours and checked the new claims on HF. Results are in `docs/MODELS.md` → "Gemini cross-check".
 - **Key change:** LM Studio bug #1790 is still open, and the cap may be ~48 GB (an AMD Vulkan driver limit), so gpt-oss-120b (63.4 GB) may fail on Vulkan. New candidate: Nemotron 3.5 Bolt 74B-A9B (24 GB at 2-bit, OpenMDW, no Arabic).
