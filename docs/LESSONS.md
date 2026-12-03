@@ -573,3 +573,41 @@ You pick Gemma       → needs room → unload Search (idle longest) → Gemma
 - least recently used / اللي بقاله أطول وقت مش مستعمل
 - preference order / ترتيب الأفضلية
 - override / اختيارك بيغلب
+
+## Lesson 15 — A model list you can trust (قايمة موديلات تقدر تثق فيها)
+
+**1. What and why.** Before a crane leaves the yard, the dispatcher checks the job sheet: which crane, which serial number, which parts. Our model list is that sheet: each model's exact files, sizes and fingerprints, locked to one fixed version on Hugging Face (a **commit** / نسخة ثابتة), so nobody can swap a file under us. And a model only "arrives" in the engine's garage (`models/`) when every part is there and checked.
+
+**2. The key code** (`app/engine/src/catalog.rs`, shortened):
+```rust
+pub fn url(&self, f: &FileEntry) -> String {        // pinned link: repo + fixed commit + file
+    format!("https://huggingface.co/{}/resolve/{}/{}", self.repo, self.commit, f.path)
+}
+if !hex(&sha256, 64) { return Err(..) }              // a fingerprint must look like one
+if main.len() > 1 || main.iter().any(|n| is_part(n)) { /* all parts 1..n present */ }
+pub fn move_in(..) {                                 // downloads/<id> → models/<id>
+    if !is_installed(model, downloads_dir) { return Err(..) } // every file, exact size
+    /* refuse stray files like "x.gguf.part" */
+    std::fs::rename(&from, &to)                      // one step: never half a model
+}
+```
+
+**3. Safety.**
+- **Data:** a wrong or half model is never loaded; the list itself is checked by rules, and online against Hugging Face (9 of 9 files match).
+- **Licences:** each model shows its licence in both languages; the stricter licence wins when two disagree.
+- **No surprise:** the list only describes models; downloading still asks first.
+
+**4. How it looks.**
+```
+downloads/brain/  part1 ✓  part2 ✓  mmproj ✓   → all checked → move → models/brain/
+downloads/jais/   jais.gguf.part (9.0 / 22.4 GB) → stays in downloads, engine can't see it
+```
+
+**5. Practice.** Open `app/engine/catalog/team_p.json` and add up the brain's three file sizes. Is it 67.3 GB? (1 GB = 1,000,000,000 bytes here.) Then find the test that checks the same sum.
+
+**6. Terms.**
+- catalog / قايمة (كتالوج)
+- commit / نسخة ثابتة من الملفات
+- shard (part) / جزء من الملف
+- vision projector (mmproj) / ملف الرؤية (الصور)
+- folder rename / نقل الفولدر مرة واحدة

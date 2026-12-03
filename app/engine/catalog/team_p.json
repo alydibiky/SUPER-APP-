@@ -1,0 +1,63 @@
+{
+  "note": "Team P (docs/MODELS.md). Read from the Hugging Face API on 2026-12-03: every file pinned to a commit, with its exact size and SHA-256. Re-read with app/engine/catalog/README.md before changing.",
+  "models": [
+    {
+      "id": "brain", "name": "Qwen3.8-Flash-Next GSQ-RCO Q2_0 + vision",
+      "jobs": ["General", "Photos"], "pinned": true,
+      "repo": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF", "commit": "ed59f92082b1e93c0e96d60a8b11aab089b52f09",
+      "licence": "Qwen Community 1.0 (base model; the quant repo says Apache-2.0)",
+      "licence_note": ["Free for your own use. Not for a paid AI work-assistant product.", "مجاني لاستخدامك الشخصي. مش لمنتج مساعد شغل مدفوع."],
+      "files": [
+        {"path": "Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf", "size": 37623740192, "sha256": "69820c02ec7d0b45ef2ebb19d6620299db749fe2aded7f39f93c6b88b199b720"},
+        {"path": "Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf", "size": 28800138432, "sha256": "316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113"},
+        {"path": "mmproj-Qwen3.8-Flash-Next-BF16.gguf", "size": 907543008, "sha256": "b1a82259702816a5330d7bd7607cd9676b11780e79ff7348c21103ff3ce49bd0"}
+      ]
+    },
+    {
+      "id": "jais", "name": "Jais-3-MoVA-36B-A4B Q4_K_M",
+      "jobs": ["EgyptianArabic"], "pinned": false,
+      "repo": "IFM/Jais-3-MoVA-36B-A4B-GGUF", "commit": "f5ffccb08843a350c26de9b6431ac1eabce00329",
+      "licence": "Apache-2.0", "licence_note": ["Free, also for business use.", "مجاني، وكمان للشغل التجاري."],
+      "files": [
+        {"path": "Jais-3-MoVA-36B-A4B-Q4_K_M.gguf", "size": 22368019936, "sha256": "ba9df171ff9e39b52cdd684d4e518163d686bc52a2f49195e9af576621abb2dc"}
+      ]
+    },
+    {
+      "id": "search", "name": "Qwen3-Embedding-4B Q8_0",
+      "jobs": ["Search"], "pinned": false,
+      "repo": "Qwen/Qwen3-Embedding-4B-GGUF", "commit": "f4602530db1d980e16da9d7d3a70294cf5c190be",
+      "licence": "Apache-2.0", "licence_note": ["Free, also for business use.", "مجاني، وكمان للشغل التجاري."],
+      "files": [
+        {"path": "Qwen3-Embedding-4B-Q8_0.gguf", "size": 4279660224, "sha256": "b60ae5ce2dd6a0b77f82cadf21def1f310a3e10cde380ad0081b07a9d416949d"}
+      ]
+    },
+    {
+      "id": "rerank", "name": "Qwen3-Reranker-0.6B Q8_0",
+      "jobs": [], "helper_of": "search", "pinned": false,
+      "repo": "ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF", "commit": "a02f48bb4f057028298c21fa033da2b30d7742d5",
+      "licence": "Apache-2.0", "licence_note": ["Free, also for business use.", "مجاني، وكمان للشغل التجاري."],
+      "files": [
+        {"path": "qwen3-reranker-0.6b-q8_0.gguf", "size": 639153184, "sha256": "22c9979ce4fbcdc5acdc310c6641c32797eff1aa980b8f7a2db8a8ea23429a48"}
+      ]
+    },
+    {
+      "id": "coder", "name": "Qwen3.8-27B UD-Q6_K",
+      "jobs": ["Coding"], "pinned": false,
+      "repo": "unsloth/Qwen3.8-27B-GGUF", "commit": "4af51b3542f775b0a8e4b310bfb3f17e01c306c9",
+      "licence": "Apache-2.0", "licence_note": ["Free, also for business use.", "مجاني، وكمان للشغل التجاري."],
+      "files": [
+        {"path": "Qwen3.8-27B-UD-Q6_K.gguf", "size": 21980441504, "sha256": "6cac55f876015d6d4b94b1656d23f79f424ac9b583652aedf0633dba116576a8"}
+      ]
+    },
+    {
+      "id": "gemma", "name": "Gemma 4 31B Q4_K_M + vision",
+      "jobs": ["SecondOpinion", "Photos"], "pinned": false,
+      "repo": "unsloth/gemma-4-31B-it-GGUF", "commit": "c1ac76e99d5513b141e8adde7288b85c3f9c32ec",
+      "licence": "Apache-2.0", "licence_note": ["Free, also for business use.", "مجاني، وكمان للشغل التجاري."],
+      "files": [
+        {"path": "gemma-4-31B-it-Q4_K_M.gguf", "size": 18323733440, "sha256": "38bd64c852c4b460434cc7162fa9bdcf242faf86502581a754cb72956bb17f84"},
+        {"path": "mmproj-F16.gguf", "size": 1198957024, "sha256": "6edcca228213c28d3567a35d22f849eea52d8360875093851959adf5d2f270eb"}
+      ]
+    }
+  ]
+}
