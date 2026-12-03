@@ -15,6 +15,18 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 (late) — Dates answered in the chat by the calendar
+- **Done:**
+  - `app/tools/src/quick.rs` `quick_date`: answers days between, working days between (Fri+Sat weekend, both days counted), add/subtract days, weeks, months, years and working days, and "what day is…". It answers in the language Ali wrote in, and asks about 2-digit years and impossible days.
+  - `chat.rs` runs it first (before the calculator, before any model). The screen says "Calendar · computed exactly by code" in English and Arabic.
+  - Tests `app/tools/tests/quick_dates.rs`: 10,000 + 10,000 held-out + 2,500, all 100 %, across 8 question shapes; 16 date mentions are never caught; whole-word rule checked by mutation (3 tests fail without it). Plus `calendar_answers_without_any_model_in_alis_language` and front-end tests (37 pass).
+  - Generator fix, said openly: "0 working days after a Saturday" is not a real question; the generator now starts at 1.
+  - Small lint fixes in old tests (`calc_generators.rs`).
+- **Not done:** official holidays (needs Ali's holiday list), Hijri dates.
+- **Waiting on Ali:** nothing. CI for 963c9ee was still running at the end of this session.
+- **Next step:** check the CI runs (47228490819 and the next one); then saved chats (keep the history on disk), then photos in chat.
+- **Lesson:** Lesson 19.
+
 ### 2026-12-04 (night) — Calculator answers in the chat
 - **Done:**
   - `app/tools/src/quick.rs` + `ChatEvent::Ask`: pure calculations are answered exactly by code, with no model and even with no engine. Ambiguous units are asked about instead of guessed.

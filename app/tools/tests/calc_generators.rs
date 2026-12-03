@@ -81,7 +81,7 @@ fn number(r: &mut Rng, hard: bool) -> E {
         let d: Vec<char> = int_text.chars().collect();
         let mut s = String::new();
         for (k, c) in d.iter().enumerate() {
-            if k > 0 && (d.len() - k) % 3 == 0 { s.push(','); }
+            if k > 0 && (d.len() - k).is_multiple_of(3) { s.push(','); }
             s.push(*c);
         }
         int_text = s;
@@ -161,7 +161,7 @@ fn case(seed: u64, hard: bool) -> Result<String, String> {
     let tag = |s: &str| format!("seed {seed}: {s}");
     match kind {
         // plain arithmetic (also Arabic digits and odd spacing in hard mode)
-        0 | 1 | 2 => {
+        0..=2 => {
             let e = expr(&mut r, if hard { 4 } else { 3 }, hard);
             let sp = *r.pick(&[" ", "", "  "]);
             let mut text = show(&e, sp);

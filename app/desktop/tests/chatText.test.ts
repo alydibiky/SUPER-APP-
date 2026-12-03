@@ -2,7 +2,7 @@
 // must be exactly the words in order; meta lines must name the model and give exact seconds.
 import { describe, expect, it } from "vitest";
 import type { ChatEvent } from "../src/chat";
-import { apply, busy, errorLine, loadingLine, metaLine, newTurn, secs, shownAnswer } from "../src/chatText";
+import { apply, askLine, busy, errorLine, loadingLine, metaLine, newTurn, secs, shownAnswer } from "../src/chatText";
 import type { Lang } from "../src/i18n";
 
 function rng(seed: number) {
@@ -85,5 +85,21 @@ describe("calculator answers", () => {
     const tn = apply(newTurn("5 tons"), { kind: "ask", code: "ambiguous_ton", detail: "tonne (1000 kg) / short ton (907.18474 kg)" });
     expect(tn.ask?.code).toBe("ambiguous_ton");
     expect(busy(tn)).toBe(true); // done arrives next
+  });
+});
+
+describe("calendar answers", () => {
+  it("say the calendar computed it, in both languages", () => {
+    let tn = apply(newTurn("كام يوم شغل بين ٦/١٢/٢٠٢٦ و ١٠/١٢/٢٠٢٦"), { kind: "plan", job: "Tool", sure: true, model: "calendar", why: "tool_date", unload: [] });
+    tn = apply(tn, { kind: "token", text: "5 يوم شغل من 2026-12-06 لـ 2026-12-10" });
+    tn = apply(tn, { kind: "done", model: "calendar", finish: "stop", first_ms: 1, total_ms: 1, load_ms: 0 });
+    expect(metaLine("en", tn, {})).toBe("Calendar · computed exactly by code (weekend Friday + Saturday) · first word in 0.0 s");
+    expect(metaLine("ar", tn, {})).toContain("التقويم");
+    expect(shownAnswer("ar", tn)).toBe("٥ يوم شغل من ٢٠٢٦-١٢-٠٦ لـ ٢٠٢٦-١٢-١٠");
+  });
+  it("explain a date it cannot be sure of, keeping what Ali wrote", () => {
+    expect(askLine("en", "two_digit_year", "3/12/26")).toBe("“3/12/26” has a 2-digit year, so the century isn't clear. Write the full year, like 2026.");
+    expect(askLine("ar", "impossible_date", "31/2/2026")).toContain("31/2/2026");
+    expect(askLine("en", "ambiguous_ton", "x")).toContain("more than one thing");
   });
 });

@@ -1,4 +1,5 @@
 //! One chat turn, from Ali's message to the last word:
+//! 0. a date question or a calculation? Code answers it exactly, with no model.
 //! 1. which job is it? (`jobs::detect`, code, < 1 ms)
 //! 2. which model does that job right now? (`choose::decide` through the Models desk: Ali's own pick wins)
 //! 3. load it, unloading others only as the memory plan says (pinned Brain is never unloaded)
@@ -86,11 +87,42 @@ impl ChatDesk {
         self.busy.store(false, Ordering::SeqCst);
     }
 
+    /// A turn answered by code (calculator or calendar): keep it in the history, log it, say done.
+    #[allow(clippy::too_many_arguments)]
+    fn finish_tool(&self, desk: &ModelsDesk, text: &str, answer: String, tool: &str, why: &str, t0: std::time::Instant, emit: &mut dyn FnMut(ChatEvent)) {
+        let ms = t0.elapsed().as_millis() as u64;
+        let mut h = self.history.lock().unwrap();
+        h.push(Msg { role: "user".into(), content: text.to_string() });
+        h.push(Msg { role: "assistant".into(), content: answer });
+        drop(h);
+        desk.log("answered", tool, format!("job:Tool why:{why} first_ms:{ms}"));
+        emit(ChatEvent::Done { model: tool.into(), finish: "stop".into(), first_ms: Some(ms), total_ms: ms, load_ms: 0 })
+    }
+
     fn turn(&self, host: &EngineHost, desk: &ModelsDesk, text: &str, has_image: bool, max_tokens: Option<u32>, emit: &mut dyn FnMut(ChatEvent)) {
         let cancel = Arc::new(AtomicBool::new(false));
         *self.cancel.lock().unwrap() = Some(cancel.clone());
         // 0: only a calculation? The calculator answers exactly, at once, with no model (code decides exact things).
         let t0 = std::time::Instant::now();
+        // 0a: a date question ("how many days between…", "add 30 days to…", working days with Egypt's
+        // Friday + Saturday weekend): the calendar answers exactly, in the language Ali wrote in.
+        if let Some(r) = superapp_tools::quick::quick_date(text) {
+            let arabic = text.chars().any(|c| ('\u{0600}'..='\u{06FF}').contains(&c) && !('\u{0660}'..='\u{0669}').contains(&c));
+            let (answer, why) = match r {
+                Ok(a) => {
+                    let shown = if arabic { a.ar } else { a.en };
+                    emit(ChatEvent::Plan { job: "Tool".into(), sure: true, model: "calendar".into(), why: "tool_date".into(), unload: vec![] });
+                    emit(ChatEvent::Token { text: shown.clone() });
+                    (shown, "tool_date")
+                }
+                Err((code, detail)) => {
+                    emit(ChatEvent::Plan { job: "Tool".into(), sure: true, model: "calendar".into(), why: "tool_ask".into(), unload: vec![] });
+                    emit(ChatEvent::Ask { code: code.into(), detail: detail.clone() });
+                    (detail, "tool_ask")
+                }
+            };
+            return self.finish_tool(desk, text, answer, "calendar", why, t0, emit);
+        }
         if let Some(q) = superapp_tools::quick::quick(text) {
             let (answer, why) = match q {
                 superapp_tools::quick::Quick::Answer { value, exact, .. } => {
@@ -104,13 +136,7 @@ impl ChatDesk {
                     (detail, "tool_ask")
                 }
             };
-            let ms = t0.elapsed().as_millis() as u64;
-            let mut h = self.history.lock().unwrap();
-            h.push(Msg { role: "user".into(), content: text.to_string() });
-            h.push(Msg { role: "assistant".into(), content: answer });
-            drop(h);
-            desk.log("answered", "calculator", format!("job:Tool why:{why} first_ms:{ms}"));
-            return emit(ChatEvent::Done { model: "calculator".into(), finish: "stop".into(), first_ms: Some(ms), total_ms: ms, load_ms: 0 });
+            return self.finish_tool(desk, text, answer, "calculator", why, t0, emit);
         }
         let (Some(port), "ready") = (host.port(), host.status().state) else {
             return emit(ChatEvent::Error { code: "engine_not_ready".into(), detail: host.status().state.into() });

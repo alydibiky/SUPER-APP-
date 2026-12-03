@@ -728,3 +728,44 @@ The guard `looks_like_date_or_phone` stops "2026-12-03" from being "calculated" 
 | instant answer | رد فوري | answered by code with no model |
 | ambiguous | ليه أكتر من معنى | can be read in two ways |
 | guard | حماية / شرط | a check that blocks a known wrong case |
+
+## Lesson 19 — Dates answered by a calendar, not guessed (التواريخ بالتقويم، مش تخمين)
+
+**1. What we built and why.** Ask a busy office worker "how many working days between 6/12 and 10/12?" and a careful one opens the calendar (التقويم) and counts; a hurried one guesses. AI models are the hurried kind: they often miss leap years or forget that Egypt's weekend is Friday + Saturday. So now, when a message is a date question, the app's own calendar code answers it exactly, in the language you wrote in, before any model is asked. It works with no model downloaded.
+
+It understands: days between two dates, working days between two dates (Friday + Saturday off, both days counted), adding or going back N days / weeks / months / years / working days, and "what day is …". Dates can be written `2026-12-03`, `3/12/2026`, `03-12-2026`, `3.12.2026` or `٣/١٢/٢٠٢٦`.
+
+**2. The key code** (`app/tools/src/quick.rs`, `quick_date`):
+```rust
+let dates = date_tokens(text);                 // every "a/b/c"-shaped word, read by parse_date
+let span_q = has_any(&low, &["between", "كام", "بين", …]);   // WHOLE words only
+let sum_q  = (days || months) && has_any(&low, &["add", "after", "ضيف", "بعد", …]);
+let asked = match dates.len() { 2 => span_q, 1 => sum_q || weekday_q, _ => false };
+if !asked { return None; }                      // only mentions a date → the model reads it
+// "3/12/26" → asks for the full year; "31/2/2026" → says it is not a real day
+let (n, unit) = count_in(text, &dates)?;        // the number AND the word right after it: "30 days"
+```
+- `has_any` matches whole words. Without that, "قبل" (before) was found inside "المقبل" (next). A mutation test proved the rule is needed: with it removed, 3 tests fail.
+- `count_in` reads the unit **right after** the number, so "what day is it 2 months after …" adds 2 months, not 2 days.
+
+**3. Safety.**
+- A sentence that only mentions a date ("the meeting is on 3/12/2026", "version 1.2.3", a phone number) is never caught; 16 such sentences are checked on every run.
+- A 2-digit year or an impossible day is **asked about**, never guessed.
+- The answer always shows the weekday, so you can check it at a glance, and says that the weekend is Friday + Saturday and that official holidays are not included yet.
+
+**4. How it looks:**
+```
+ You:  كام يوم شغل بين ٦/١٢/٢٠٢٦ و ١٠/١٢/٢٠٢٦؟
+ App:  ٥ يوم شغل من ٢٠٢٦-١٢-٠٦ لـ ٢٠٢٦-١٢-١٠، اليومين محسوبين (الإجازة جمعة وسبت…)
+       التقويم · محسوب بالظبط بالكود (الإجازة جمعة وسبت) · أول كلمة في ٠٫٠ ث
+```
+
+**5. Practice for Ali.** In the Chat, type `ضيف 30 يوم على 3/12/2026` and check that the answer is 2027-01-02 (Saturday). Then type `كام يوم بين 3/12/26 و 1/1/27` and see it ask for the full year.
+
+**6. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| calendar | التقويم | the code that knows every month's days and every weekday |
+| working day | يوم شغل | a day that is not Friday or Saturday (or a holiday) |
+| whole-word match | مطابقة الكلمة كاملة | "قبل" counts only as its own word, not inside "المقبل" |
+| unit | وحدة | days, weeks, months, years |

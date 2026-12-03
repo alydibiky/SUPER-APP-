@@ -167,3 +167,25 @@ fn calculator_answers_without_any_model() {
     assert!(matches!(&evs[0], ChatEvent::Error { code, .. } if code == "engine_not_ready"), "{evs:?}");
     assert_eq!(chat.history().len(), 4, "both calculator turns are remembered for the model");
 }
+
+#[test]
+fn calendar_answers_without_any_model_in_alis_language() {
+    let chat = ChatDesk::default();
+    let host = EngineHost::new(None, vec![], 1024); // no engine installed
+    let desk = ModelsDesk::new(vec![], std::env::temp_dir(), std::env::temp_dir(), Arc::new(NoWeb));
+    let mut evs = Vec::new();
+    chat.send(&host, &desk, "كام يوم شغل بين ٦/١٢/٢٠٢٦ و ١٠/١٢/٢٠٢٦؟", false, None, &mut |e| evs.push(e));
+    assert!(matches!(&evs[0], ChatEvent::Plan { model, why, .. } if model == "calendar" && why == "tool_date"), "{evs:?}");
+    assert!(matches!(&evs[1], ChatEvent::Token { text } if text.starts_with("5 يوم شغل")), "{evs:?}");
+    let mut evs = Vec::new();
+    chat.send(&host, &desk, "add 30 days to 2026-12-03", false, None, &mut |e| evs.push(e));
+    assert_eq!(evs[1], ChatEvent::Token { text: "2027-01-02 (Saturday) = 2026-12-03 + 30 days".into() });
+    // a 2-digit year is asked about, never guessed
+    let mut evs = Vec::new();
+    chat.send(&host, &desk, "how many days between 3/12/26 and 1/1/27", false, None, &mut |e| evs.push(e));
+    assert!(matches!(&evs[1], ChatEvent::Ask { code, .. } if code == "two_digit_year"), "{evs:?}");
+    // a sentence that only mentions a date goes to the model
+    let mut evs = Vec::new();
+    chat.send(&host, &desk, "the meeting is on 3/12/2026", false, None, &mut |e| evs.push(e));
+    assert!(matches!(&evs[0], ChatEvent::Error { code, .. } if code == "engine_not_ready"), "{evs:?}");
+}

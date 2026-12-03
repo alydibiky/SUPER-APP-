@@ -49,8 +49,9 @@ const JOBS = ["General", "EgyptianArabic", "Coding", "Search", "Photos", "Second
 export function metaLine(lang: Lang, turn: Turn, names: Record<string, string>): string {
   if (!turn.model) return "";
   // Answered by code, not a model: say so plainly.
-  if (turn.why === "tool_exact" || turn.why === "tool_rounded" || turn.why === "tool_ask") {
-    const parts = [t(lang, turn.why === "tool_rounded" ? "chat.tool.rounded" : "chat.tool.exact")];
+  if (turn.why?.startsWith("tool_")) {
+    const key: Key = turn.model === "calendar" ? "chat.tool.date" : turn.why === "tool_rounded" ? "chat.tool.rounded" : "chat.tool.exact";
+    const parts = [t(lang, key)];
     if (turn.done?.first_ms != null) parts.push(t(lang, "chat.first", { s: secs(turn.done.first_ms) }));
     return parts.join(" · ");
   }
@@ -78,10 +79,13 @@ const ERR: Record<string, Key> = {
 
 export const errorLine = (lang: Lang, code: string) => t(lang, ERR[code] ?? "chat.err.engine");
 
-export const askLine = (lang: Lang, detail: string) => t(lang, "chat.ask", { detail });
+const DATE_ASK: Record<string, Key> = { two_digit_year: "chat.date.two_digit_year", impossible_date: "chat.date.impossible_date", out_of_range: "chat.date.out_of_range" };
+
+/** Why code could not answer exactly: a date it can't be sure of, or a calculation with two meanings. */
+export const askLine = (lang: Lang, code: string, detail: string) => t(lang, DATE_ASK[code] ?? "chat.ask", { detail });
 
 /** A calculator answer in Arabic shows Arabic digits; the value itself is never changed. */
 export function shownAnswer(lang: Lang, turn: Turn): string {
-  if (lang === "ar" && (turn.why === "tool_exact" || turn.why === "tool_rounded")) return localDigits(lang, turn.answer);
+  if (lang === "ar" && (turn.why === "tool_exact" || turn.why === "tool_rounded" || turn.why === "tool_date")) return localDigits(lang, turn.answer);
   return turn.answer;
 }
