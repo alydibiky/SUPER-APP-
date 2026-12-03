@@ -450,3 +450,44 @@ prices.csv:  Crane;Tons;Price          ← ";" picked (tidy, no broken quotes)
 - encoding (UTF-8) / ترميز الحروف
 - BOM (byte order mark) / علامة خفية أول الملف
 - blank line / سطر فاضي
+
+## Lesson 12 — Units that speak Egyptian (وحدات بتتكلم مصري)
+
+**1. What and why.** If a customer says "50 ton crane", which ton? In Egypt a طن is 1,000 kg, but an American "ton" is 907 kg and a British one is 1,016 kg. That's up to 5 tonnes of difference on a 50-ton job, which is dangerous on a crane. So the app **asks instead of guessing** when the English word "ton" is alone. It also now understands Arabic units (فدان، قيراط، طن، متر مربع) the way people write them: "٥٠طن بالكيلوجرام", "٣ قيراط بالمتر المربع".
+
+**2. The key code** (`app/tools/src/calc.rs`, shortened):
+```rust
+pub const CUSTOM_UNITS: &[(&str, &str, &str)] = &[
+    ("feddan", "feddans", "4200 m^2"),   // one place: change here only
+    ("qirat", "qirats", "175 m^2"),      // feddan / 24
+    ("short_ton", "short_tons", "2000 lb"),
+];
+let key = arabic_key(word);              // أطنان = اطنان, ساعة = ساعه, no short vowels
+if key == "كيلو" { return Err(fail("ambiguous_kilo", "kg / km")) } // ask, don't guess
+match prev_word { Some("metric") => "tonne", Some("short") => "short_ton",
+                  Some("long") => "long_ton", _ => return Err(ambiguous_ton) }
+```
+
+**3. Safety.**
+- **Crane loads:** a wrong ton is a safety problem, not only a money problem, so a plain "ton" is refused with the three choices.
+- **No invented data:** the feddan has 3 different values in the sources; we picked the common 4,200 m² and asked Ali. The ardeb (91.7 L to 198 L) is left out.
+- **Tested:** 500,000 random questions, all correct. 4 deliberate bugs were all caught.
+
+**4. How it looks.**
+```
+"٥٠ طن بالكيلوجرام"      → 50000 kg
+"٣ قيراط بالمتر المربع"   → 525 m^2
+"٤ فدادين الى قراريط"     → 96 qirats
+"1 ton to kg"            → which ton? tonne (1000 kg) / short ton (907.18 kg) / long ton (1016.05 kg)
+"٥ كيلو"                 → كيلوجرام ولا كيلومتر؟
+```
+
+**5. Practice.** Work out by hand how many m² are in 2 feddan + 5 qirat, then check it in `units_known_cases` by adding a line like `assert_eq!(v("2 feddan + 5 qirat to m^2"), "9275 m^2");`.
+
+**6. Terms.**
+- unit / وحدة قياس
+- conversion / تحويل
+- feddan / فدان
+- qirat / قيراط
+- metric ton (tonne) / طن متري
+- ambiguous / ملتبس (له أكتر من معنى)

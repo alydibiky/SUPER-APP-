@@ -53,11 +53,154 @@ pub fn calculate(input: &str) -> CalcResult {
     calculate_with_limit(input, TIME_LIMIT)
 }
 
+/// Units we add to fend, in ONE place. Feddan = 4200 m² (24 qirat × 175 m², as Egyptian land sales use
+/// today; some older texts give 4200.83 m² or 4083 m²: Ali to confirm). Short/long ton are the exact
+/// international definitions. The ardeb is left out: sources disagree and we never invent data.
+pub const CUSTOM_UNITS: &[(&str, &str, &str)] = &[
+    ("feddan", "feddans", "4200 m^2"),
+    ("qirat", "qirats", "175 m^2"),
+    ("sahm", "sahms", "175/24 m^2"),
+    ("short_ton", "short_tons", "2000 lb"),
+    ("long_ton", "long_tons", "2240 lb"),
+];
+
+fn new_context() -> fend_core::Context {
+    let mut ctx = fend_core::Context::new();
+    for (one, many, def) in CUSTOM_UNITS {
+        ctx.define_custom_unit_v1(one, many, def, &fend_core::CustomUnitAttribute::None);
+    }
+    ctx
+}
+
+/// Arabic unit words (after `arabic_key`) → fend's unit names.
+const ARABIC_UNITS: &[(&str, &str)] = &[
+    ("طن", "tonne"), ("اطنان", "tonne"),
+    ("كيلوجرام", "kg"), ("كيلوغرام", "kg"), ("كيلوجرامات", "kg"), ("كجم", "kg"), ("كغ", "kg"),
+    ("جرام", "g"), ("غرام", "g"), ("جرامات", "g"), ("جم", "g"), ("ملليجرام", "mg"), ("مجم", "mg"),
+    ("متر", "m"), ("م", "m"), ("امتار", "m"), ("مترات", "m"),
+    ("سم", "cm"), ("سنتيمتر", "cm"), ("سنتي", "cm"), ("سنتيمترات", "cm"),
+    ("مم", "mm"), ("ملليمتر", "mm"), ("ملليمترات", "mm"),
+    ("كيلومتر", "km"), ("كيلومترات", "km"),
+    ("لتر", "L"), ("لترات", "L"), ("مل", "mL"), ("ملليلتر", "mL"),
+    ("فدان", "feddan"), ("فدادين", "feddan"), ("افدنه", "feddan"),
+    ("قيراط", "qirat"), ("قراريط", "qirat"), ("سهم", "sahm"), ("اسهم", "sahm"),
+    ("هكتار", "hectare"),
+    ("ساعه", "hours"), ("ساعات", "hours"), ("دقيقه", "minutes"), ("دقايق", "minutes"), ("دقائق", "minutes"),
+    ("ثانيه", "seconds"), ("ثواني", "seconds"), ("يوم", "days"), ("ايام", "days"), ("اسبوع", "weeks"), ("اسابيع", "weeks"),
+    ("مربع", "^2"), ("مربعه", "^2"), ("مكعب", "^3"), ("مكعبه", "^3"), // "أمتار مربعة" (found by the generator)
+];
+
+fn is_invisible(c: char) -> bool {
+    matches!(c, '\u{200B}'..='\u{200F}' | '\u{061C}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{FEFF}' | '\u{0640}')
+}
+fn is_arabic_letter(c: char) -> bool {
+    matches!(c, '\u{0621}'..='\u{064A}' | '\u{064B}'..='\u{0652}' | '\u{0670}'..='\u{06D3}')
+}
+/// Spelling variants become one form: no short vowels, أ إ آ ٱ → ا, ى → ي, ة → ه.
+fn arabic_key(word: &str) -> String {
+    word.chars()
+        .filter(|c| !matches!(c, '\u{064B}'..='\u{0652}' | '\u{0670}'))
+        .map(|c| match c { 'أ' | 'إ' | 'آ' | 'ٱ' => 'ا', 'ى' => 'ي', 'ة' => 'ه', _ => c })
+        .collect()
+}
+fn arabic_unit(key: &str) -> Option<&'static str> {
+    ARABIC_UNITS.iter().find(|(k, _)| *k == key).map(|(_, v)| *v)
+}
+/// One Arabic word → fend text. "بالكيلوجرام" = "to kg", "الى" = "to", "الطن" = "tonne".
+fn arabic_word(word: &str) -> Result<String, CalcResult> {
+    let key = arabic_key(word);
+    if key == "كيلو" || key == "بالكيلو" || key == "الكيلو" {
+        // Egyptians say "كيلو" for both kilograms and kilometres: ask, don't guess.
+        return Err(fail("ambiguous_kilo", "كيلوجرام (kg) / كيلومتر (km)"));
+    }
+    if key == "الي" || key == "لي" {
+        return Ok("to".into());
+    }
+    if let Some(u) = arabic_unit(&key) {
+        return Ok(u.into());
+    }
+    for (prefix, to) in [("بال", true), ("لل", true), ("ال", false), ("ب", true), ("ل", true)] {
+        if let Some(u) = key.strip_prefix(prefix).and_then(arabic_unit) {
+            return Ok(if to { format!("to {u}") } else { u.into() });
+        }
+    }
+    Err(fail("unknown_word", word))
+}
+
+/// Before the maths: Arabic unit words → fend units, invisible direction marks out, and the English
+/// word "ton" refused unless it says which ton (US 907 kg, UK 1016 kg and metric 1000 kg all exist).
+fn translate_words(input: &str) -> Result<String, CalcResult> {
+    let chars: Vec<char> = input.chars().filter(|c| !is_invisible(*c)).collect();
+    let mut out = String::with_capacity(chars.len() + 16);
+    let mut i = 0;
+    while i < chars.len() {
+        if is_arabic_letter(chars[i]) {
+            let start = i;
+            while i < chars.len() && is_arabic_letter(chars[i]) {
+                i += 1;
+            }
+            let word: String = chars[start..i].iter().collect();
+            let text = arabic_word(&word)?;
+            out.push(' ');
+            out.push_str(&text);
+            // "م٢" / "م2" written together = square metres (only one digit, so "م٢٠" is not touched).
+            let power = chars.get(i).and_then(|c| match c { '٢' | '2' => Some('2'), '٣' | '3' => Some('3'), _ => None });
+            let next_is_digit = chars.get(i + 1).is_some_and(|c| c.is_ascii_digit() || matches!(c, '\u{0660}'..='\u{0669}'));
+            if let (Some(p), false, false) = (power, next_is_digit, text.starts_with('^')) {
+                out.push('^');
+                out.push(p);
+                i += 1;
+            }
+            out.push(' ');
+        } else if chars[i] == '²' || chars[i] == '³' {
+            out.push_str(if chars[i] == '²' { "^2" } else { "^3" });
+            i += 1;
+        } else {
+            out.push(chars[i]);
+            i += 1;
+        }
+    }
+    // English tons: split into words and separators, then look at each word and the one before it.
+    let mut parts: Vec<String> = Vec::new();
+    // A word starts with a letter, so "55688.0long ton" is "55688.0" + "long" (found by the generator).
+    for c in out.chars() {
+        let w = c.is_ascii_alphanumeric() || c == '_';
+        match parts.last_mut() {
+            Some(p) if w && p.chars().next().is_some_and(|f| f.is_ascii_alphabetic() || f == '_') => p.push(c),
+            _ => parts.push(c.to_string()),
+        }
+    }
+    let mut result: Vec<String> = Vec::new();
+    for p in parts {
+        let lower = p.to_ascii_lowercase();
+        if lower == "ton" || lower == "tons" {
+            // the word before, skipping spaces
+            let prev = result.iter().rposition(|x| !x.trim().is_empty());
+            let prev_word = prev.map(|k| result[k].to_ascii_lowercase());
+            let unit = match prev_word.as_deref() {
+                Some("metric") => "tonne",
+                Some("short") => "short_ton",
+                Some("long") => "long_ton",
+                _ => return Err(fail("ambiguous_ton", "tonne (1000 kg) / short ton (907.18474 kg) / long ton (1016.0469088 kg)")),
+            };
+            result.truncate(prev.unwrap());
+            result.push(unit.to_string());
+            continue;
+        }
+        result.push(p);
+    }
+    Ok(result.concat())
+}
+
 pub fn calculate_with_limit(input: &str, limit: Duration) -> CalcResult {
     if input.chars().count() > MAX_INPUT_CHARS {
         return fail("too_long_input", format!("{} characters (max {MAX_INPUT_CHARS})", input.chars().count()));
     }
-    let clean = match prepare(input) {
+    let words = match translate_words(input) {
+        Ok(s) => s,
+        Err(e) => return e,
+    };
+    let clean = match prepare(&words) {
         Ok(s) => s,
         Err(e) => return e,
     };
@@ -65,7 +208,7 @@ pub fn calculate_with_limit(input: &str, limit: Duration) -> CalcResult {
         return fail("empty", "");
     }
     let deadline = Deadline(Instant::now() + limit);
-    let mut ctx = fend_core::Context::new();
+    let mut ctx = new_context();
     let mut out = match fend_core::evaluate_with_interrupt(&clean, &mut ctx, &deadline) {
         Ok(r) => r.get_main_result().trim().to_string(),
         Err(msg) => {
@@ -97,7 +240,7 @@ pub fn calculate_with_limit(input: &str, limit: Duration) -> CalcResult {
     // answer we ask fend for the EXACT fraction and round it ourselves, with big whole numbers.
     // If that is not possible, refuse rather than show a doubtful number.
     if out.starts_with("approx. ") {
-        let mut ctx = fend_core::Context::new();
+        let mut ctx = new_context();
         let frac = match fend_core::evaluate_with_interrupt(&format!("({clean}) to fraction"), &mut ctx, &deadline) {
             Ok(r) => r.get_main_result().trim().to_string(),
             Err(msg) => return fail(if msg == "interrupted" { "too_slow" } else { "unsure_display" }, msg),

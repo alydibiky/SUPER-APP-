@@ -54,7 +54,19 @@ Rule 7 is a real bug in fend's rounding, found by sweeping one million random ca
 - **Generator fixed openly:** a one-column CSV whose text contains an unquoted comma is byte-for-byte the same as a two-column comma file, so no reader can tell them apart. Excel and LibreOffice quote such text, so the generator now does too (177 of 10,000 cases had this shape).
 - **Mutation check:** 4 deliberate bugs (stray-quote rule off, separator order flipped, BOM not removed, blank lines skipped) were each caught (1 to 1,057 failing cases).
 
+## Units: Egyptian units, Arabic unit words, "which ton?" (`src/calc.rs`), 2026-12-03
+- **Added to fend in one place** (`CUSTOM_UNITS`): feddan = 4,200 m², qirat = 175 m² (feddan/24), sahm = 175/24 m² (qirat/24), short ton = 2,000 lb, long ton = 2,240 lb.
+- **Sources disagree on the feddan:** 4,200 m² ([Wikipedia: Feddan](https://en.wikipedia.org/wiki/Feddan), Egyptian land sales today), 4,200.83 m² (older qasaba definition), 4,083.33 m² (a 1973 paper). We use 4,200; **Ali to confirm**. The **ardeb is left out**: sources give 91.7 L to 198 L ([Egyptian units of measurement](https://en.wikipedia.org/wiki/Egyptian_units_of_measurement)); we never invent data.
+- **Arabic unit words:** طن/أطنان, كيلوجرام/كجم, جرام, متر/م/أمتار, سم, مم, كيلومتر, لتر, مل, فدان/فدادين/أفدنة, قيراط/قراريط, سهم, هكتار, ساعة, دقيقة, ثانية, يوم, أسبوع; "مربع/مربعة" = ², "مكعب/مكعبة" = ³; "م٢" = m². Joined forms: "بالطن", "للمتر", "الطن", "لـ", "إلى/الى" = "to". Spelling variants (أ/ا, ة/ه), short vowels and invisible direction marks are ignored.
+- **Refused, never guessed:**
+  - English "ton" alone, because three tons exist (metric 1,000 kg, US 907.18 kg, UK 1,016.05 kg). "metric ton", "short ton" and "long ton" are fine. Arabic "طن" is metric.
+  - "كيلو" alone, because Egyptians say it for both kg and km.
+  - An unknown Arabic word (`unknown_word`).
+- **Tests** (`tests/units_generators.rs`): 5 kinds (area, mass, length, volume, time), sums of two amounts, English/Arabic on either side, HARD mode (Arabic digits, no space or extra spaces, short vowels, spelling variants, direction marks) and refusals. Main 10,000/10,000, held-out 10,000/10,000, sample 2,500, **sweep 500,000/500,000 (100 %)**. Shapes 67–80 % (sweep 29 %: a large run repeats the same spellings).
+- **Found by the generator and fixed:** "أمتار مربعة" (feminine) unknown; "55688.0long ton" (no space) refused as plain "ton". **Test fixed openly:** asking for "t" correctly answers in "t".
+- **Mutation check:** 4 deliberate bugs (feddan 4,200.83, "ton" not refused, "بال" ignored, short vowels kept) were each caught (137 to 891 failing cases).
+
 ### Still to do
-- Unit converter extras (tons vs tonnes, Egyptian units like فدان and قيراط), money with exchange rates that Ali enters, Hijri dates and Egypt's official holiday list, code runner. Excel extras: formulas are read as their saved results only; writing Excel files comes with the documents work.
+- Money with exchange rates that Ali enters, Hijri dates and Egypt's official holiday list, code runner. Excel extras: formulas are read as their saved results only; writing Excel files comes with the documents work.
 - Connect the calculator to the chat as a tool (needs the chat, Phase 1).
 - A screen for it, if Ali wants one (mock-ups first).
