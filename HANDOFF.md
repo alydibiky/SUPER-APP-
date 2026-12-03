@@ -15,6 +15,17 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 — Ali picked K2; combined clickable prototype published
+- **Ali said:** "K2 — make each thing smooth and each feature with its footprint and opens in a good way in the app".
+- **Done:** `mockups/workspace_k2_combined.html` (https://claude.ai/artifact/Jq24oavkUXVSojJ7mSDxkq) is a clickable K2:
+  - The project rail switches projects; each feature has its own icon, colour and screen (fleet table, models memory bar 82.2/96 GB, Turkish tense corrections, manuals with page sources, Attune support inbox).
+  - Sessions have status dots, folded steps, a to-do list and an Allow/Don't card that writes to Activity.
+  - Panel tabs slide; Ctrl+K search; 0.2 s transitions (off with reduce-motion); Arabic RTL toggle.
+  - A "What I understood" checklist (U1–U6 + OK). Interpretation of "footprint" is U2 and of "smooth" is U3 — confirm with Ali.
+- **Waiting on Ali:** his U1–U6 + OK answer; Attune's colours and fonts.
+- **Next step:** once he ticks OK, tick PLAN item 5 and start Phase 1 item 1 (hidden engine service).
+- **Lesson:** none yet (nothing built).
+
 ### 2026-12-03 — Ali rejected M1–M5; Claude Code–style workspace options
 - **Ali said:** none of M1–M5. He wants it like Claude Code, but more organised, with no feature lost.
 - **Done:** `mockups/main_screen_claude_code.html`, published at https://claude.ai/artifact/MvXaFkYLyVhedohe8YGK4e. It has 8 organising rules (projects, status dots + "Needs you" filter, folded steps, pinned to-do, one side panel with Preview/Files/Sources/Activity, ask-first cards, one type box with team/mode/attach and "/" skills, Ctrl+K search + status bar) and 5 layouts K1–K5. K2 (project rail + sessions + panel) is recommended. Logged in `MOCKUPS.md`.
