@@ -15,6 +15,18 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 — K2 prototype v3: looks, order-anything box, Organizer chat
+- **Ali answered:** U1–U5, U7, U8, U9 ✓. On U6: "use other colours/fonts/design, suggest". On U8: chat and sessions must redirect him to anything or do anything he orders, plus an Organizer chat that commands the other chats.
+- **Done** (same link https://claude.ai/artifact/Jq24oavkUXVSojJ7mSDxkq):
+  - "Pick a look": 5 themes with a live preview on the prototype — T1 Nile green, T2 Site yellow, T3 Graphite, **T4 Turquoise office (recommended; navy + turquoise, Rubik for both languages)**, T5 Midnight mint (dark only).
+  - Every screen has a type box that takes orders. "open fleet", "افتح الموديلات" and "take me to the quote" were tested and open the right screen.
+  - The Organizer chat is pinned in Chat. It moves chats into projects, starts sessions, summarises what's waiting and opens anything; delete asks first.
+  - New checklist lines U10–U11; U6 changed.
+- **Note for the build:** the command matcher in the mock-up is a demo (word match). In the app, the manager model understands orders; code does the actual navigation/actions.
+- **Waiting on Ali:** the T pick, U6/U10/U11 and OK.
+- **Next step:** after OK, tick PLAN item 5 → Phase 1 item 1.
+- **Lesson:** none yet.
+
 ### 2026-12-03 — K2 prototype v2: All view, Chat, images
 - **Ali asked:** something that combines everything, a chat place like Claude, and how to choose image generation.
 - **Done:** same artifact updated (https://claude.ai/artifact/Jq24oavkUXVSojJ7mSDxkq, `mockups/workspace_k2_combined.html`):

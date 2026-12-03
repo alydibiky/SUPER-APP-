@@ -1,7 +1,7 @@
 <title>Super App K2 prototype</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Rubik:wght@400;500;600;700&family=Cairo:wght@400;600;700&family=Archivo:wght@400;600;700&family=Geist:wght@400;500;600;700&family=Manrope:wght@400;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE work: the combined mock-up Ali confirms before building
    IDEA the real app, clickable: project rail, features with their own screens, smooth in-place transitions
@@ -19,7 +19,7 @@ h1{font-size:clamp(32px,5vw,44px);line-height:1.05;letter-spacing:-.02em;margin:
 .lead{max-width:72ch;color:var(--mute);margin:0 0 16px}
 .toggle{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:16px}
 .toggle button{font:inherit;font-size:15px;padding:10px 16px;border:0;background:transparent;color:var(--ink);cursor:pointer;min-height:44px}
-.toggle button[aria-pressed=true]{background:var(--acc);color:#fff}
+.toggle button[aria-pressed=true]{background:var(--acc);color:var(--onacc,#fff)}
 .stage{position:relative;overflow:hidden;border-radius:12px;border:1px solid var(--line)}
 .win{position:absolute;top:0;left:0;width:1120px;height:680px;transform-origin:0 0;background:var(--win);display:flex;flex-direction:column;font-size:13.5px;overflow:hidden}
 .bar{height:34px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 4px 0 14px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--mute);direction:ltr}
@@ -33,7 +33,7 @@ h1{font-size:clamp(32px,5vw,44px);line-height:1.05;letter-spacing:-.02em;margin:
 .pj sup{position:absolute;top:-5px;inset-inline-end:-6px;background:var(--amb);color:#fff;border-radius:999px;font-size:10px;padding:0 5px;line-height:16px}
 .side{width:250px;flex:none;background:var(--side);border-inline-end:1px solid var(--line);padding:10px;display:flex;flex-direction:column;gap:2px;overflow:hidden}
 .ptitle{font-weight:700;font-size:15px;padding:2px 6px 8px}
-.nb{background:var(--acc);color:#fff;border-radius:8px;padding:8px 10px;font-weight:600;text-align:center;margin-bottom:6px;width:100%}
+.nb{background:var(--acc);color:var(--onacc,#fff);border-radius:8px;padding:8px 10px;font-weight:600;text-align:center;margin-bottom:6px;width:100%}
 .srch{border:1px solid var(--line);border-radius:8px;padding:6px 9px;color:var(--mute);background:var(--win);margin-bottom:4px;display:flex;justify-content:space-between;width:100%}
 .grp{font-size:11.5px;color:var(--mute);margin:10px 6px 2px;font-weight:600;display:flex;justify-content:space-between}
 .row{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:7px;width:100%;transition:background .15s}
@@ -67,11 +67,11 @@ h1{font-size:clamp(32px,5vw,44px);line-height:1.05;letter-spacing:-.02em;margin:
 .ask span{flex:1}
 .ask.sent{border-color:var(--acc);background:var(--acc2)}
 .b{border:1px solid var(--line);border-radius:7px;padding:5px 11px;background:var(--win);font-size:12.5px;white-space:nowrap;cursor:pointer;font:inherit;font-size:12.5px;color:var(--ink)}
-.b.p{background:var(--acc);color:#fff;border-color:var(--acc)}
+.b.p{background:var(--acc);color:var(--onacc,#fff);border-color:var(--acc)}
 .comp{margin:0 22px 10px;border:1px solid var(--line);border-radius:12px;padding:9px 12px;background:var(--win);flex:none}
 .comp .ph{color:var(--mute);margin-bottom:8px}
 .comp .r{display:flex;gap:6px;align-items:center}.comp .sp{flex:1}
-.send{width:28px;height:28px;border-radius:8px;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700}
+.send{width:28px;height:28px;border-radius:8px;background:var(--acc);color:var(--onacc,#fff);display:grid;place-items:center;font-weight:700}
 .status{height:26px;flex:none;border-top:1px solid var(--line);display:flex;gap:16px;align-items:center;padding:0 14px;font-size:11.5px;color:var(--mute);background:var(--side)}
 .ok{width:7px;height:7px;border-radius:50%;background:#22a06b;display:inline-block;margin-inline-end:5px}
 .panel{width:300px;flex:none;border-inline-start:1px solid var(--line);background:var(--side);display:flex;flex-direction:column;overflow:hidden;transition:width .25s var(--ease),opacity .2s}
@@ -122,12 +122,25 @@ table.t td.n{text-align:end;font-variant-numeric:tabular-nums}
 .menu{position:absolute;bottom:52px;inset-inline-start:10px;width:250px;background:var(--win);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 36px rgba(0,0,0,.18);padding:6px;animation:in .16s var(--ease);z-index:3}
 .comp{position:relative}
 .opts{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;animation:in .18s var(--ease)}
-.pill.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.pill.on{background:var(--acc);color:var(--onacc,#fff);border-color:var(--acc)}
 .imgs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .imgs svg{width:100%;aspect-ratio:1;border-radius:9px;display:block}
 .hgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .hcol{display:flex;flex-direction:column;gap:8px}
 .hcol h4{margin:0;font-size:12.5px;color:var(--mute)}
+.themes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;margin-top:12px}
+.th{border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.th.cur{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.sw{display:flex;gap:6px}.sw i{width:30px;height:30px;border-radius:8px;border:1px solid var(--line)}
+.aa{font-size:28px;line-height:1.1}
+.th label{display:flex;gap:10px;align-items:center;cursor:pointer;font-weight:700}
+.th input[type=checkbox]{width:24px;height:24px;accent-color:var(--acc)}
+.th textarea{width:100%;font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--win);color:var(--ink)}
+.th .pv{font:inherit;font-size:15px;font-weight:600;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--soft);color:var(--ink);cursor:pointer}
+.cmdin{width:100%;border:0;background:transparent;font:inherit;color:var(--ink);outline:0;margin-bottom:8px;padding:0}
+.act{border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:flex;align-items:center;gap:10px;font-size:13px}
+.act span.t{flex:1}
+.toast{align-self:center;background:var(--ink);color:var(--bg);border-radius:999px;padding:4px 12px;font-size:12px;animation:in .2s var(--ease)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .u{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-direction:column;gap:2px}
 .u li{border-top:1px solid var(--line);padding:14px 0}
@@ -138,7 +151,7 @@ table.t td.n{text-align:end;font-variant-numeric:tabular-nums}
 h2{font-size:26px;letter-spacing:-.01em;margin:30px 0 0}
 .picks{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding-block:12px calc(12px + env(safe-area-inset-bottom,0px));padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .picks output{flex:1 1 240px;font-size:15px;color:var(--mute);overflow-wrap:anywhere}
-.picks button{font:inherit;font-weight:600;padding:10px 18px;min-height:44px;border:0;border-radius:10px;background:var(--acc);color:#fff;cursor:pointer}
+.picks button{font:inherit;font-weight:600;padding:10px 18px;min-height:44px;border:0;border-radius:10px;background:var(--acc);color:var(--onacc,#fff);cursor:pointer}
 #fallback{width:100%;min-height:48px;margin:0}
 .note{font-size:13px;color:var(--mute);margin-top:14px}
 </style>
@@ -150,6 +163,9 @@ h2{font-size:26px;letter-spacing:-.01em;margin:30px 0 0}
   <div class="stage" id="stage"><div class="win" id="win"></div></div>
   <p class="note">Sample data (crane list, emails, manual answer). Colours and fonts are placeholders until Attune's are applied. Light and dark follow your device. Quote: 3 × 18,000 + 6,000 = 60,000; VAT 14% = 8,400; total 68,400 EGP. Memory: 75.8 + 0.9 + 5.5 = 82.2 of 96 GB.</p>
 
+  <h2>Pick a look</h2>
+  <p class="lead" style="margin-top:6px">You said any colours, fonts and design are fine, so here are 5. Press <b>Preview on the app</b> to see one on the prototype above, then tick the ones you like and add a note.</p>
+  <div class="themes" id="themes"></div>
   <h2>What I understood</h2>
   <p class="lead" style="margin-top:6px">Tick each line that is right. If one is wrong or missing something, write it in its box. Tick <b>OK</b> at the end when you want me to build it.</p>
   <ul class="u" id="u"></ul>
@@ -166,14 +182,14 @@ const MODELS=[["Qwen3.8-Flash-Next (IQ3_XXS)",75.8,1,"#0b5d4b"],["Vision part (m
 const used=Math.round(MODELS.filter(m=>m[2]).reduce((s,m)=>s+m[1],0)*10)/10;
 const FLEET=[["Liebherr LTM 1200",200,"site","New Capital"],["Demag AC 300",300,"free","Yard"],["Grove GMK 5100",100,"booked","6th of October"],["Terex AC 160",160,"fix","Yard"],["XCMG QY50",50,"site","Sokhna"],["Sany STC750",75,"free","Yard"]];
 const P={
- adr:{c:"#0b5d4b",a:"AA",n:()=>x("Adrighem","أدريجم"),f:["quotes","fleet","docs"],s:["s1","s2","s7"]},
+ adr:{c:"#0b5d4b",a:"AA",n:()=>x("Adrighem","أدريجم"),f:["quotes","fleet","docs"],s:["s1","s8","s2","s7"]},
  att:{c:"#c4552d",a:"At",n:()=>"Attune",f:["support","tasks"],s:["s3"]},
  stu:{c:"#2f5bd3",a:"St",n:()=>x("Study","الدراسة"),f:["manuals","turkish"],s:["s4","s5"]},
  life:{c:"#a2731c",a:"Li",n:()=>x("Life","الحياة"),f:["food"],s:[]},
  ai:{c:"#7a5bc4",a:"AI",n:()=>x("AI","الذكاء الاصطناعي"),f:["models","skills","memory"],s:["s6"]}};
 const F={quotes:["Q",()=>x("Quotes","عروض الأسعار")],fleet:["F",()=>x("Crane fleet","أسطول الأوناش")],docs:["D",()=>x("Documents","المستندات")],support:["S",()=>x("Support inbox","صندوق الدعم")],tasks:["T",()=>x("Tasks","المهام")],manuals:["M",()=>x("Manuals & books","الكتيبات والكتب")],turkish:["Tr",()=>x("Turkish","التركي")],food:["Fo",()=>x("Food","الأكل")],models:["Mo",()=>x("Models","الموديلات")],skills:["Sk",()=>x("Skills","المهارات")],memory:["Me",()=>x("Memory","الذاكرة")]};
-const S={s1:["need",()=>x("Quote · 100 t crane, 6th of October","عرض سعر · ونش ١٠٠ طن، ٦ أكتوبر"),()=>x("2 min","دقيقتين")],s2:["run",()=>x("Liebherr 200 t service report","تقرير صيانة ليبهر ٢٠٠ طن"),()=>x("2 min","دقيقتين")],s7:["done",()=>x("Invoice · 50 t crane","فاتورة ونش ٥٠ طن"),()=>x("yesterday","امبارح")],s3:["need",()=>x("Support replies (5)","ردود الدعم (٥)"),()=>x("1 h","ساعة")],s4:["done",()=>x("Manual question · wind limit","سؤال من الكتيب · حد الرياح"),()=>x("yesterday","امبارح")],s5:["done",()=>x("Turkish lesson 12","درس التركي ١٢"),()=>x("yesterday","امبارح")],s6:["run",()=>x("Test models: Team P","تجربة الموديلات: فريق P"),()=>x("1 h","ساعة")]};
-const CH={c1:[()=>x("Crane image for the website","صورة ونش للموقع"),"img"],c2:[()=>x("Ideas for the couch area","أفكار لركنة الكنبة"),""],c3:[()=>x("Explain hydraulic cylinders","اشرحلي السلندرات الهيدروليك"),""],c4:[()=>x("Plan my Turkish week","نظّم أسبوع التركي"),""]};
+const S={s1:["need",()=>x("Quote · 100 t crane, 6th of October","عرض سعر · ونش ١٠٠ طن، ٦ أكتوبر"),()=>x("2 min","دقيقتين")],s2:["run",()=>x("Liebherr 200 t service report","تقرير صيانة ليبهر ٢٠٠ طن"),()=>x("2 min","دقيقتين")],s7:["done",()=>x("Invoice · 50 t crane","فاتورة ونش ٥٠ طن"),()=>x("yesterday","امبارح")],s3:["need",()=>x("Support replies (5)","ردود الدعم (٥)"),()=>x("1 h","ساعة")],s4:["done",()=>x("Manual question · wind limit","سؤال من الكتيب · حد الرياح"),()=>x("yesterday","امبارح")],s5:["done",()=>x("Turkish lesson 12","درس التركي ١٢"),()=>x("yesterday","امبارح")],s6:["run",()=>x("Test models: Team P","تجربة الموديلات: فريق P"),()=>x("1 h","ساعة")],s8:["run",()=>x("Invoice · Grove 100 t","فاتورة · جروف ١٠٠ طن"),()=>x("now","دلوقتي")]};
+const CH={c0:[()=>x("Organizer","المنظّم"),"org"],c1:[()=>x("Crane image for the website","صورة ونش للموقع"),"img"],c2:[()=>x("Ideas for the couch area","أفكار لركنة الكنبة"),"","life"],c3:[()=>x("Explain hydraulic cylinders","اشرحلي السلندرات الهيدروليك"),"","stu"],c4:[()=>x("Plan my Turkish week","نظّم أسبوع التركي"),""]};
 const SIZES=[["sq",()=>x("Square","مربع")],["wide",()=>x("Wide","عريض")],["tall",()=>x("Tall","طولي")]],STYLES=[["photo",()=>x("Photo","صورة حقيقية")],["ill",()=>x("Illustration","رسم")],["sk",()=>x("Sketch","اسكتش")]];
 const st0={menu:false,img:false,size:"wide",style:"photo"};
 const st={...st0,p:"adr",v:"s:s1",tab:"preview",open:false,sent:null,panel:true,pal:false,q:"",log:[[x("Made Quote_6October.docx","عمل Quote_6October.docx"),"10:42"],[x("Calculator checked the sums","الآلة الحاسبة راجعت الأرقام"),"10:42"],[x("Loaded Flash-Next","حمّل Flash-Next"),"08:15"]]};
@@ -184,7 +200,7 @@ const needCount=k=>P[k].s.filter(s=>S[s][0]==="need"&&!(s==="s1"&&st.sent)).leng
 const allNeed=()=>Object.keys(P).reduce((a,k)=>a+needCount(k),0);
 const rail=()=>`<div class="rail"><button class="x pj sp ${st.p==="home"?"on":""}" data-p="home" title="${x("All","الكل")}">${x("All","الكل")}${allNeed()?`<sup>${n(allNeed())}</sup>`:""}</button><button class="x pj sp ${st.p==="chat"?"on":""}" data-p="chat" title="${x("Chat","شات")}">${x("Chat","شات")}</button><div class="sep"></div>${Object.keys(P).map(k=>{const c=needCount(k);return `<button class="x pj ${k===st.p?"on":""}" data-p="${k}" style="background:${P[k].c}" title="${P[k].n()}">${P[k].a}${c?`<sup>${n(c)}</sup>`:""}</button>`}).join("")}</div>`;
 const sideHome=()=>`<nav class="side"><div class="ptitle">${x("Everything","كل حاجة")}</div><button class="x nb">${x("+ New session","+ جلسة جديدة")}</button><button class="x srch" data-pal="1"><span>${x("Search everything","دوّر في كل حاجة")}</span><span>Ctrl K</span></button><div class="list">${["need","run","done"].map(g=>{const l=Object.keys(P).flatMap(k=>P[k].s.filter(s=>(s==="s1"&&st.sent?"done":S[s][0])===g).map(s=>[k,s]));return `<div class="grp"><span>${{need:x("Needs you","محتاجك"),run:x("Working","شغّال"),done:x("Done","خلص")}[g]}</span><span>${n(l.length)}</span></div>${l.map(([k,s])=>`<button class="x row ${st.v==="s:"+s?"on":""}" data-go="${k}|s:${s}"><span class="st ${g}"></span><span class="t">${S[s][1]()}</span><small style="color:${P[k].c}">${P[k].a}</small></button>`).join("")}`}).join("")}</div></nav>`;
-const sideChat=()=>`<nav class="side"><div class="ptitle">${x("Chat","شات")}</div><button class="x nb" data-v="c:new">${x("+ New chat","+ شات جديد")}</button><button class="x srch" data-pal="1"><span>${x("Search chats","دوّر في الشاتات")}</span><span>Ctrl K</span></button><div class="list"><div class="grp"><span>${x("Recent","الأخيرة")}</span></div>${Object.keys(CH).map(c=>`<button class="x row ${st.v==="c:"+c?"on":""}" data-v="c:${c}">${CH[c][1]?`<span class="fi" style="background:#a2731c">Im</span>`:""}<span class="t">${CH[c][0]()}</span></button>`).join("")}</div></nav>`;
+const sideChat=()=>`<nav class="side"><div class="ptitle">${x("Chat","شات")}</div><button class="x nb" data-v="c:new">${x("+ New chat","+ شات جديد")}</button><button class="x srch" data-pal="1"><span>${x("Search chats","دوّر في الشاتات")}</span><span>Ctrl K</span></button><div class="list"><div class="grp"><span>${x("Pinned","مثبّت")}</span></div>${Object.keys(CH).map((c,i)=>`${i===1?`<div class="grp"><span>${x("Recent","الأخيرة")}</span></div>`:""}<button class="x row ${st.v==="c:"+c?"on":""}" data-v="c:${c}">${CH[c][1]==="img"?`<span class="fi" style="background:#a2731c">Im</span>`:CH[c][1]==="org"?`<span class="fi" style="background:var(--ink);color:var(--bg)">✦</span>`:""}<span class="t">${CH[c][0]()}</span>${CH[c][2]?`<small style="color:${P[CH[c][2]].c}">→ ${P[CH[c][2]].a}</small>`:""}</button>`).join("")}</div></nav>`;
 const side=()=>{if(st.p==="home")return sideHome();if(st.p==="chat")return sideChat();const p=P[st.p];return `<nav class="side"><div class="ptitle">${p.n()}</div><button class="x nb">${x("+ New session","+ جلسة جديدة")}</button><button class="x srch" data-pal="1"><span>${x("Search everything","دوّر في كل حاجة")}</span><span>Ctrl K</span></button><div class="list"><div class="grp"><span>${x("Features","الأقسام")}</span></div>${p.f.map(f=>`<button class="x row ${st.v==="f:"+f?"on":""}" data-v="f:${f}"><span class="fi" style="background:${p.c}">${F[f][0]}</span><span class="t">${F[f][1]()}</span></button>`).join("")}<div class="grp"><span>${x("Sessions","الجلسات")}</span><span>${n(p.s.length)}</span></div>${p.s.length?p.s.map(s=>{const stt=s==="s1"&&st.sent?"done":S[s][0];return `<button class="x row ${st.v==="s:"+s?"on":""}" data-v="s:${s}"><span class="st ${stt}"></span><span class="t">${S[s][1]()}</span><small>${S[s][2]()}</small></button>`}).join(""):`<div class="row" style="color:var(--mute)">${x("No sessions yet","لسه مفيش جلسات")}</div>`}</div></nav>`};
 const quoteRows=()=>[[x("Crane hire, 3 days × 18,000","إيجار الونش ٣ أيام × ١٨٬٠٠٠"),days*rate],[x("Transport and setup","النقل والتركيب"),transport],[x("Subtotal","الإجمالي قبل الضريبة"),sub],[x("VAT 14%","ضريبة ١٤٪"),vat],[x("Total","الإجمالي"),total]];
 const top=(title,badge)=>`<div class="top"><span class="crumb">${P[st.p].n()} /</span><b>${title}</b>${badge||""}<button class="x pill" data-panel="1">${st.panel?x("Hide panel","اخفي اللوحة"):x("Show panel","اظهر اللوحة")}</button></div>`;
@@ -194,7 +210,7 @@ function vQuote(){
  const ask=st.sent===null?`<div class="ask"><span>${x("Send Quote_6October.docx to the client by email?","أبعت Quote_6October.docx للعميل بالإيميل؟")}</span><button class="b p" data-send="1">${x("Allow","موافق")}</button><button class="b" data-send="0">${x("Don't","لأ")}</button></div>`:`<div class="ask sent"><span>${st.sent?x("Sent to the client ✓ (logged in Activity)","اتبعت للعميل ✓ (متسجل في السجل)"):x("Not sent. The file is saved in Documents.","ما اتبعتش. الملف محفوظ في المستندات.")}</span></div>`;
  return top(S.s1[1](),st.sent===null?`<span class="pill need">${x("Needs you","محتاجك")}</span>`:"")+`<div class="view"><div class="me">${ASK}</div><div class="todo"><b>${x("To-do","المهام")} · ${n(st.sent===null?3:4)}/${n(4)}</b>${[x("Read the price list","اقرا قائمة الأسعار"),x("Work out the sums","احسب الأرقام"),x("Make the Word file","اعمل ملف الوورد")].map(t=>`<div><span class="ck">✓</span>${t}</div>`).join("")}<div>${st.sent===null?`<span style="color:var(--amb)">●</span>`:`<span class="ck">✓</span>`}${x("Send to client (asks you)","ابعته للعميل (هيسألك)")}</div></div><div class="steps ${st.open?"open":""}"><div><div class="step"><i>✓</i>${x("Calculator","الآلة الحاسبة")}: ${n(days)} × ${n(rate)} + ${n(transport)} = ${n(sub)} · ${x("VAT","ضريبة")} ${n(vat)} ✓</div><button class="x fold" data-fold="1">${st.open?"▾ "+x("Hide steps","اخفي الخطوات"):"▸ "+x("Show all 4 steps","اعرض الـ٤ خطوات")}</button></div><div>${steps.map(s=>`<div class="step"><i>✓</i>${s}</div>`).join("")}</div></div><p style="margin:0">${x("The quote is ready. Total","عرض السعر جاهز. الإجمالي")} <b>${n(total)} ${x("EGP","ج.م")}</b> ${x("including VAT. Preview is in the panel.","شامل الضريبة. المعاينة في اللوحة.")}</p>${ask}</div>`+comp();
 }
-const comp=()=>`<div class="comp">${st.menu?`<div class="menu">${[["file",x("Attach a file","إرفاق ملف"),"#5b6469","F"],["image",x("Create an image","اعمل صورة"),"#a2731c","Im"],["books",x("Search my books","دوّر في كتبي"),"#2f5bd3","M"],["doc",x("Make a document","اعمل مستند"),"#0b5d4b","D"],["claude",x("Ask Claude (asks first)","اسأل Claude (بيسألك الأول)"),"#7a5bc4","C"]].map(m=>`<button class="x row" data-tool="${m[0]}"><span class="fi" style="background:${m[2]}">${m[3]}</span><span class="t">${m[1]}</span></button>`).join("")}</div>`:""}${st.img?`<div class="opts"><button class="x pill on" data-tool="image">${x("Image","صورة")} ✕</button>${SIZES.map(z=>`<button class="x pill ${st.size===z[0]?"on":""}" data-size="${z[0]}">${z[1]()}</button>`).join("")}<span class="pill" style="border:0"></span>${STYLES.map(z=>`<button class="x pill ${st.style===z[0]?"on":""}" data-style="${z[0]}">${z[1]()}</button>`).join("")}<span class="pill">${x("4 images","٤ صور")}</span></div>`:""}<div class="ph">${st.img?x("Describe the image… (Arabic or English)","اوصف الصورة… (عربي أو إنجليزي)"):x("Reply, or type / for skills…","اكتب ردك، أو / للمهارات…")}</div><div class="r"><button class="x pill" data-menu="1">${st.menu?"✕":"+"} ${x("Tools","الأدوات")}</button><span class="pill">${x("Team: Brain","الفريق: العقل")}</span><span class="pill">${x("Mode: ask before acting","الوضع: اسأل قبل ما تعمل")}</span><span class="sp"></span><span class="send">↑</span></div></div>`;
+const comp=()=>`<div class="comp">${st.menu?`<div class="menu">${[["file",x("Attach a file","إرفاق ملف"),"#5b6469","F"],["image",x("Create an image","اعمل صورة"),"#a2731c","Im"],["books",x("Search my books","دوّر في كتبي"),"#2f5bd3","M"],["doc",x("Make a document","اعمل مستند"),"#0b5d4b","D"],["claude",x("Ask Claude (asks first)","اسأل Claude (بيسألك الأول)"),"#7a5bc4","C"]].map(m=>`<button class="x row" data-tool="${m[0]}"><span class="fi" style="background:${m[2]}">${m[3]}</span><span class="t">${m[1]}</span></button>`).join("")}</div>`:""}${st.img?`<div class="opts"><button class="x pill on" data-tool="image">${x("Image","صورة")} ✕</button>${SIZES.map(z=>`<button class="x pill ${st.size===z[0]?"on":""}" data-size="${z[0]}">${z[1]()}</button>`).join("")}<span class="pill" style="border:0"></span>${STYLES.map(z=>`<button class="x pill ${st.style===z[0]?"on":""}" data-style="${z[0]}">${z[1]()}</button>`).join("")}<span class="pill">${x("4 images","٤ صور")}</span></div>`:""}<input class="cmdin" id="cmd" autocomplete="off" placeholder="${st.img?x("Describe the image… (Arabic or English)","اوصف الصورة… (عربي أو إنجليزي)"):x("Reply, or order anything: try ‘open fleet’ or ‘افتح الموديلات’","اكتب، أو اطلب أي حاجة: جرّب ‘افتح الأسطول’ أو ‘open models’")}">${st.toast?`<div class="toast">${st.toast}</div>`:""}<div class="r"><button class="x pill" data-menu="1">${st.menu?"✕":"+"} ${x("Tools","الأدوات")}</button><span class="pill">${x("Team: Brain","الفريق: العقل")}</span><span class="pill">${x("Mode: ask before acting","الوضع: اسأل قبل ما تعمل")}</span><span class="sp"></span><span class="send">↑</span></div></div>`;
 function vFleet(){
  const lab={site:[x("On site","في موقع"),"g"],free:[x("Available","متاح"),"b"],booked:[x("Booked","محجوز"),"a"],fix:[x("Maintenance","صيانة"),"r"]};
  const cnt=k=>FLEET.filter(f=>f[2]===k).length;
@@ -224,12 +240,18 @@ function vChat(id){
  const head=`<div class="top"><b>${id==="new"?x("New chat","شات جديد"):CH[id][0]()}</b><span class="pill">${x("Team: Brain","الفريق: العقل")}</span></div>`;
  let body;
  if(id==="new")body=`<div class="hello">${x("What can I help with, Ali?","أساعدك في إيه يا علي؟")}</div><p style="text-align:center;color:var(--mute);margin:0">${x("Ask anything. Press + Tools to attach, create an image, or search your books.","اسأل أي حاجة. دوس + الأدوات عشان ترفق، تعمل صورة، أو تدوّر في كتبك.")}</p>`;
+ else if(id==="c0"){const A=(txt,go,btn)=>`<div class="act"><span class="ck">✓</span><span class="t">${txt}</span>${go?`<button class="b" data-go="${go}">${btn||x("Open","افتح")}</button>`:""}</div>`;
+  body=`<p style="margin:0;color:var(--mute);text-align:center">${x("The Organizer runs your other chats and sessions: it moves, starts, renames, summarises and opens them for you. Delete and send always ask first.","المنظّم بيدير باقي الشاتات والجلسات: بينقلها، يبدأها، يغيّر أسماءها، يلخّصها ويفتحهالك. المسح والإرسال دايمًا بيسألك الأول.")}</p>
+  <div class="me">رتّبلي الشاتات وقولي إيه اللي مستنيني</div>${A(x("Moved \"Ideas for the couch area\" → Life","نقلت \"أفكار لركنة الكنبة\" ← الحياة"),"life|f:food")}${A(x("Moved \"Explain hydraulic cylinders\" → Study","نقلت \"اشرحلي السلندرات الهيدروليك\" ← الدراسة"),"stu|f:manuals")}${A(x("2 things need you: the 100 t quote and Attune support replies","حاجتين محتاجينك: عرض سعر الـ١٠٠ طن وردود دعم Attune"),"home|home",x("Show","اعرض"))}
+  <div class="me">ابدأ جلسة في أدريجم تعمل فاتورة للونش الـ Grove</div>${A(x("Started session \"Invoice · Grove 100 t\" in Adrighem. It is working now.","بدأت جلسة \"فاتورة · جروف ١٠٠ طن\" في أدريجم. شغّالة دلوقتي."),"adr|s:s8")}
+  <div class="me">امسح شات الكنبة</div><div class="ask"><span>${x("Delete the chat \"Ideas for the couch area\"? This can't be undone.","أمسح شات \"أفكار لركنة الكنبة\"؟ مش هينفع يرجع.")}</span><button class="b p">${x("Allow","موافق")}</button><button class="b">${x("Don't","لأ")}</button></div>`}
  else if(id==="c1")body=`<div class="me">${x("Make a photo of a yellow mobile crane at sunset, wide, for the website header","اعملي صورة لونش متحرك أصفر وقت الغروب، عريضة، لهيدر الموقع")}</div><div class="steps"><div><div class="step"><i>✓</i>${x("Image model swapped in (~10 s) · 4 images","اتبدّل لموديل الصور (~١٠ ث) · ٤ صور")+" · "+SIZES.find(z=>z[0]===st.size)[1]()+" · "+STYLES.find(z=>z[0]===st.style)[1]()}</div></div><div></div></div><div class="imgs">${[0,1,2,3].map(i=>art(i,st.style)).join("")}</div><p style="margin:0">${x("Pick one to make it bigger, change it, or save it to Documents. Saved images also appear in the panel under Files.","اختار واحدة عشان تكبرها، تعدّلها، أو تحفظها في المستندات. الصور المحفوظة بتظهر في اللوحة تحت الملفات.")}</p><div class="chips" style="display:flex;gap:6px;flex-wrap:wrap">${[x("Make #2 bigger","كبّر رقم ٢"),x("More like #3","زي رقم ٣ تاني"),x("Save to Documents","احفظ في المستندات")].map(c=>`<span class="pill">${c}</span>`).join("")}</div>`;
  else body=`<div class="me">${CH[id][0]()}</div><p style="margin:0;color:var(--mute)">${x("The full chat opens here, like Claude: one clean column, no project needed.","الشات كله بيفتح هنا زي Claude: عمود واحد نضيف، من غير مشروع.")}</p>`;
  return head+`<div class="view"><div class="chatcol">${body}</div></div><div class="chatcol" style="padding:0">${comp()}</div>`;
 }
 const VIEWS={"s:s1":vQuote,"f:fleet":vFleet,"f:models":vModels,"f:turkish":vTurkish,"f:manuals":vManuals,"f:support":vSupport};
-const mainView=()=>st.p==="chat"?vChat(st.v.slice(2)):st.p==="home"&&st.v==="home"?vHome():VIEWS[st.v]?VIEWS[st.v]():st.v[0]==="s"?vSession(st.v.slice(2)):vGeneric(st.v.slice(2));
+const mainView=()=>{const h=mainView0();return h.includes('class="comp"')?h:h+comp()};
+const mainView0=()=>st.p==="chat"?vChat(st.v.slice(2)):st.p==="home"&&st.v==="home"?vHome():VIEWS[st.v]?VIEWS[st.v]():st.v[0]==="s"?vSession(st.v.slice(2)):vGeneric(st.v.slice(2));
 function panel(){
  const tabs=[["preview",x("Preview","معاينة")],["files",x("Files","الملفات")],["sources",x("Sources","المصادر")],["activity",x("Activity","السجل")]];
  let b="";
@@ -246,14 +268,30 @@ function pal(){
  const q=st.q.trim().toLowerCase(),res=items.filter(i=>!q||(i[2]+" "+i[3]).toLowerCase().includes(q));
  return `<div class="pal" data-close="1"><div><input id="palq" placeholder="${x("Search sessions, features, files…","دوّر على جلسات، أقسام، ملفات…")}" value=""><div class="res">${res.length?res.map(i=>`<button class="x row" data-go="${i[0]}|${i[1]}">${i[4]?`<span class="fi" style="background:${i[5]}">${i[4]}</span>`:`<span class="st ${S[i[1].slice(2)][0]}"></span>`}<span class="t">${i[2]}</span><small>${i[3]}</small></button>`).join(""):`<div class="row" style="color:var(--mute)">${x("Nothing found","مفيش نتايج")}</div>`}</div></div></div>`;
 }
+const both=f=>{const o=L;L="en";const a=f();L="ar";const b=f();L=o;return (a+" "+b).toLowerCase()};
+const norm=q=>q.toLowerCase().replace(/[؟?!.,]/g," ").replace(/\b(open|go to|show|take me to|the|my)\b/g," ").replace(/(^|\s)(افتحلي|افتح|وديني|روح|اعرض|ل|على)(?=\s|$)/g," ").replace(/(^|\s)ال/g,"$1").trim();
+function command(q){const w=norm(q).split(/\s+/).filter(Boolean);if(!w.length)return false;const items=[];
+ Object.keys(P).forEach(k=>P[k].s.forEach(si=>items.push([k,"s:"+si,both(S[si][1])])));Object.keys(P).forEach(k=>P[k].f.forEach(f=>items.push([k,"f:"+f,both(F[f][1])])));
+ Object.keys(CH).forEach(c=>items.push(["chat","c:"+c,both(CH[c][0])]));items.push(["home","home",both(()=>x("All everything home","الكل كل حاجة الرئيسية"))]);
+ let best=null,bs=0;items.forEach(it=>{const nm=it[2].replace(/(^|\s)ال/g,"$1"),tk=nm.split(/[^\p{L}\p{N}]+/u);const sc=w.reduce((a,t)=>a+(tk.includes(t)?1:nm.includes(t)?.5:0),0)-nm.length/1000;if(sc>bs&&sc>.2){bs=sc;best=it}});
+ if(!best)return false;go(best[0],best[1]);return true}
 const win=document.getElementById("win");
+const THEMES=[
+ ["T1","Nile green",()=>x("Calm deep green, clean white. Close to now, refined.","أخضر غامق هادي وأبيض نضيف. قريب من الحالي بس متظبّط."),"Inter","IBM Plex Sans Arabic",{acc:"light-dark(#0b5d4b,#4fd1ad)",acc2:"light-dark(#e2f2ec,#12312a)",rail:"light-dark(#e9edef,#0c0f11)",side:"light-dark(#f6f7f8,#14181b)",win:"light-dark(#ffffff,#1a1f22)",ink:"light-dark(#15181a,#e9ecee)",onacc:"#fff"}],
+ ["T2","Site yellow",()=>x("Crane safety yellow on charcoal: strong, industrial, made for Adrighem.","أصفر أمان الأوناش على رمادي فحمي: قوي وصناعي، شبه أدريجم."),"Archivo","Cairo",{acc:"#f2b233",acc2:"light-dark(#fff4d6,#2e2508)",rail:"#1d1f21",side:"light-dark(#f7f7f5,#151617)",win:"light-dark(#ffffff,#1b1c1e)",ink:"light-dark(#1a1a1a,#eeeeee)",onacc:"#1a1a1a"}],
+ ["T3","Graphite",()=>x("Neutral greys with one indigo accent. Closest to Claude Code and Linear.","رمادي محايد مع لون نيلي واحد. أقرب حاجة لـ Claude Code وLinear."),"Geist","IBM Plex Sans Arabic",{acc:"light-dark(#4f46e5,#8b85ff)",acc2:"light-dark(#eef0ff,#1f1d3d)",rail:"light-dark(#f1f1f3,#101012)",side:"light-dark(#fafafa,#131315)",win:"light-dark(#ffffff,#18181b)",ink:"light-dark(#18181b,#ececf0)",onacc:"#fff"}],
+ ["T4","Turquoise office",()=>x("Navy rail with turquoise, like the modern office look you liked. Rubik covers Arabic and English in one family.","عمود كحلي مع تركواز، زي ستايل المكتب المودرن اللي عجبك. خط Rubik واحد للعربي والإنجليزي."),"Rubik","Rubik",{acc:"light-dark(#0f9e94,#3fd3c6)",acc2:"light-dark(#dff6f3,#0f2f2c)",rail:"light-dark(#12355b,#0a1a2c)",side:"light-dark(#f3f8f9,#11202a)",win:"light-dark(#ffffff,#152430)",ink:"light-dark(#0f2133,#e6eef3)",onacc:"#fff"},1],
+ ["T5","Midnight mint",()=>x("Dark only, mint accent. Easy on the eyes at night; no light version.","غامق بس، مع نعناعي. مريح للعين بالليل؛ مفيش نسخة فاتحة."),"Manrope","Tajawal",{acc:"#3ddc97",acc2:"#143326",rail:"#0a0c10",side:"#0e1116",win:"#12161c",ink:"#e8edf2",onacc:"#0b1a12",soft:"#1a2028",line:"#252c36",mute:"#93a0ad"}]];
+let TH="T4";try{TH=localStorage.getItem("k2_theme")||"T4"}catch(e){}
+function applyTheme(){const t=THEMES.find(z=>z[0]===TH);["acc","acc2","rail","side","win","ink","onacc","soft","line","mute"].forEach(k=>win.style.removeProperty("--"+k));Object.entries(t[5]).forEach(([k,v])=>win.style.setProperty("--"+k,v));win.style.fontFamily=`"${t[3]}","${t[4]}",system-ui,sans-serif`;win.style.colorScheme=TH==="T5"?"dark":"";document.querySelectorAll(".th").forEach(el=>el.classList.toggle("cur",el.dataset.t===TH))}
 function draw(keepPal){
  const q=st.q;
  win.dir=L==="ar"?"rtl":"ltr";win.lang=L;
  win.innerHTML=`<div class="bar"><span>Super App</span><span class="ctl"><i>—</i><i>▢</i><i>✕</i></span></div><div class="body">${rail()}${side()}<div class="main">${mainView()}</div>${panel()}${pal()}</div><div class="status"><span><span class="ok"></span>${x("Engine ready","المحرك جاهز")}</span><span>${n(used)} / ${n(96)} GB</span><span>${x("Loaded: Flash-Next + embeddings","محمّل: Flash-Next + التضمين")}</span><span>${x("Context 18%","السياق ١٨٪")}</span></div>`;
+ applyTheme();
  if(st.pal){const i=document.getElementById("palq");i.value=q;i.focus();i.setSelectionRange(q.length,q.length)}
 }
-function go(p,v){Object.assign(st,{menu:false,img:false});st.p=p;st.v=v;st.pal=false;st.q="";if(v==="s:s1")st.tab="preview";draw()}
+function go(p,v){Object.assign(st,{menu:false,img:false});st.p=p;st.v=v;if(p==="chat")st.panel=false;st.pal=false;st.q="";if(v==="s:s1")st.tab="preview";draw()}
 win.addEventListener("click",e=>{
  const t=e.target.closest("[data-menu],[data-tool],[data-size],[data-style],[data-p],[data-v],[data-tab],[data-fold],[data-send],[data-panel],[data-pal],[data-go],[data-cite],[data-close]");if(!t)return;
  const d=t.dataset;
@@ -274,6 +312,7 @@ win.addEventListener("click",e=>{
  if(d.cite){st.tab="sources";st.panel=true;draw();return}
  if(d.close&&e.target===t){st.pal=false;draw()}
 });
+win.addEventListener("keydown",e=>{if(e.target.id==="cmd"&&e.key==="Enter"){const v=e.target.value;if(!command(v)){st.toast=x("I'd do that in a real chat. Try \"open fleet\".","ده هيتعمل في الشات الحقيقي. جرّب \"افتح الأسطول\".");draw();st.toast=""}}});
 win.addEventListener("input",e=>{if(e.target.id==="palq"){st.q=e.target.value;draw()}});
 document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();st.pal=!st.pal;st.q="";draw()}else if(e.key==="Escape"&&st.pal){st.pal=false;draw()}else if(e.key==="Enter"&&st.pal){const b=win.querySelector(".pal [data-go]");if(b)b.click()}});
 const stage=document.getElementById("stage");
@@ -285,17 +324,24 @@ const U=[
  ["U3","\"Smooth\" = everything opens in place inside the same window, with a short slide or fade (about 0.2 s): no pop-up windows, nothing jumps. Steps unfold, the panel slides in and out, Ctrl + K fades in. If Windows \"reduce motion\" is on, the animations turn off."],
  ["U4","Nothing from Claude Code is lost: sessions with status, folded steps, pinned to-do, Allow / Don't before send/delete/pay/install, the type box (attach, model team, mode, / skills), Ctrl + K search, and the panel tabs Preview · Files · Sources · Activity."],
  ["U5","Sessions and features live together: a feature (like Quotes) is the place; a session (like \"Quote · 100 t crane\") is one job inside it. A source chip opens the exact page in the panel."],
- ["U6","Colours and fonts here are placeholders; the final app uses Attune's. Every screen comes in Arabic (right to left) and English, light and dark."],
+ ["U6","CHANGED · The look is not tied to Attune: you pick one from \"Pick a look\" above. Every screen comes in Arabic (right to left) and English, light and dark."],
  ["U7","NEW · \"Combines all\" = the All icon at the top of the rail: one place that shows what needs you, what is working and recent files across every project, with counts for today."],
  ["U8","NEW · \"Chat like Claude\" = the Chat icon: a plain chat with its own history, one clean centred column, no project needed. A chat can later be moved into a project."],
  ["U9","NEW · Images: 3 ways to choose. (1) Just ask (\"اعملي صورة…\"): the manager sees it is an image and switches to the image model (~10 s). (2) + Tools → Create an image: size, style and 4 results appear on the type box. (3) Type /image. Results show in the chat; saved ones go to Documents and the panel's Files tab."],
+ ["U10","NEW · Order anything from any chat or session: \"open fleet\", \"افتح الموديلات\", \"take me to the quote\" takes you there; other orders (make, move, start, search) are done for you. Try the type box in the prototype. Risky ones (delete, send, pay, install) still ask first."],
+ ["U11","NEW · The Organizer chat (pinned at the top of Chat): you talk to it to organise and command your other chats and sessions: move them into projects, start new sessions, rename, summarise what is waiting, open anything. Each thing it does shows as a line with an Open button."],
  ["OK","OK: build the main screen like this."]];
 const ans={};try{Object.assign(ans,JSON.parse(localStorage.getItem("k2_ans")||"{}"))}catch(e){}
 const save=()=>{try{localStorage.setItem("k2_ans",JSON.stringify(ans))}catch(e){}};
+const tbox=document.getElementById("themes");
+tbox.innerHTML=THEMES.map(t=>`<div class="th" data-t="${t[0]}"><label><input type="checkbox" id="cb-${t[0]}" data-c="${t[0]}">${t[0]} · ${t[1]}${t[6]?' <span class="badge" style="background:var(--rec,#e0482b);color:#fff;border-radius:999px;padding:2px 9px;font-size:12px">Recommended</span>':""}</label><div class="sw">${["acc","rail","acc2","side"].map(k=>`<i style="background:${t[5][k]}"></i>`).join("")}</div><div class="aa" style="font-family:'${t[3]}','${t[4]}',sans-serif">Aa أب ٦٨٬٤٠٠</div><small style="color:var(--mute)">${t[3]}${t[3]!==t[4]?" + "+t[4]:""}</small><p style="margin:0">${t[2]()}</p><button class="pv" data-th="${t[0]}">Preview on the app</button><textarea id="nt-${t[0]}" data-c="${t[0]}" placeholder="Your note on ${t[0]} (optional)"></textarea></div>`).join("");
+tbox.addEventListener("click",e=>{const b=e.target.closest("[data-th]");if(!b)return;TH=b.dataset.th;try{localStorage.setItem("k2_theme",TH)}catch(err){}applyTheme();document.getElementById("stage").scrollIntoView({behavior:"smooth",block:"start"})});
+tbox.addEventListener("input",e=>{const c=e.target.dataset.c;if(!c)return;ans[c]=ans[c]||{};if(e.target.type==="checkbox")ans[c].on=e.target.checked;else ans[c].note=e.target.value;save();summary()});
+THEMES.forEach(t=>{const a=ans[t[0]]||{};document.getElementById("cb-"+t[0]).checked=!!a.on;document.getElementById("nt-"+t[0]).value=a.note||""});
 const ul=document.getElementById("u");
 ul.innerHTML=U.map(u=>`<li><label><input type="checkbox" id="cb-${u[0]}" data-c="${u[0]}"><span><b class="code">${u[0]}</b> ${u[1]}</span></label><textarea id="nt-${u[0]}" data-c="${u[0]}" placeholder="${u[0]==="OK"?"Anything to add before I build? (optional)":"What's wrong or missing? (optional)"}"></textarea></li>`).join("");
 U.forEach(u=>{const a=ans[u[0]]||{};document.getElementById("cb-"+u[0]).checked=!!a.on;document.getElementById("nt-"+u[0]).value=a.note||""});
-function summary(){const p=U.filter(u=>ans[u[0]]&&(ans[u[0]].on||ans[u[0]].note)).map(u=>`${u[0]} ${ans[u[0]].on?"✓":"✗"}${ans[u[0]].note?` — ${ans[u[0]].note.trim()}`:""}`);document.getElementById("out").textContent=p.length?p.join(" · "):"Nothing ticked yet.";return p.join("\n")}
+function summary(){const p=[...THEMES,...U].filter(u=>ans[u[0]]&&(ans[u[0]].on||ans[u[0]].note)).map(u=>`${u[0]} ${ans[u[0]].on?"✓":"✗"}${ans[u[0]].note?` — ${ans[u[0]].note.trim()}`:""}`);document.getElementById("out").textContent=p.length?p.join(" · "):"Nothing ticked yet.";return p.join("\n")}
 ul.addEventListener("input",e=>{const c=e.target.dataset.c;if(!c)return;ans[c]=ans[c]||{};if(e.target.type==="checkbox")ans[c].on=e.target.checked;else ans[c].note=e.target.value;save();summary()});
 document.getElementById("copy").addEventListener("click",async()=>{const txt="K2 combined — my answer:\n"+(summary()||"(nothing ticked)"),fb=document.getElementById("fallback"),btn=document.getElementById("copy");
  try{await navigator.clipboard.writeText(txt);btn.textContent="Copied ✓";setTimeout(()=>btn.textContent="Copy my answer",1600);fb.hidden=true}catch(err){fb.value=txt;fb.hidden=false;fb.focus();fb.select()}});
