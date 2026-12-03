@@ -35,7 +35,9 @@ Tick items as they're done (`- [x]`). Work on the first unticked item.
   Progress: design agreed: automatic + "use a model yourself" (`docs/MODELS_SCREEN.md`). Safe downloader built and tested (resume, size check, SHA-256; 22,500 cases 100 %). Auto chooser built and tested (22,500 cases 100 %, 5/5 mutations). Model list built (`app/engine/catalog/team_p.json`): 6 models, pinned commits, real sizes and SHA-256, online-checked against Hugging Face (9/9). **Screen built and wired** (Rust desk `src-tauri/src/models.rs` + `src/ModelsScreen.tsx`): ask-first download with progress/ETA, pause/continue, free-space check, engine restart after a model arrives, "Use a model yourself", decision log (U6), Advanced load/unload; EN/AR, light/dark; 22,500 sentence cases 100 % + 7 desk tests. Still to do before ticking: the hardware check, and a real download + load on the PX13.
 - [ ] One installer + 3-screen first-run wizard.
 - [ ] Main chat + command bar, Arabic/English RTL, Attune look.
+  Progress: chat built (`ChatScreen.tsx`, `src-tauri/src/chat.rs`): job → model → load/swap → word-by-word answer, Stop, history; the type box on every screen sends to the Chat. Tested end to end with the real engine + tiny real models (first word 245 ms, swap 413 ms on the build server). Still to do: real models on the PX13, saved chats, Organizer chat, command-bar actions.
 - [ ] **Router + model team:** a manager model routes to specialists; switching takes ≤ ~10 s.
+  Progress: fast job finder by code (`app/engine/src/jobs.rs`): 20,000 generated + held-out 100 %, 0 wrong while sure; fresh sentences 37/40 → 39/40. Still to do: the manager model for the not-sure cases, and the ≤ 10 s swap measured on the PX13.
 - [ ] **Skills** (Claude-format skill files, auto-picked, "Add skill" button).
 - [ ] **Memory** (view / edit / delete everything).
 - [ ] **Tools:** calculator, unit converter, Excel/CSV reader, code runner, date and money math.

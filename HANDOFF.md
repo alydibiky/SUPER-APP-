@@ -15,6 +15,33 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 (after midnight) — Chat works end to end (ready for the real models)
+- **Done:** Ali was busy, so I prepared everything the models need once they are downloaded:
+  - **Job finder** `app/engine/src/jobs.rs`. Generator results: 93.8 % on the first run, 100 % after the fixes it found:
+    - Franco digit words (far2, yesht8al);
+    - the Arabic article ("الكود");
+    - a line break inside a phrase;
+    - mixed Arabic and Franco.
+    Fresh sentences: 37/40 → 39/40.
+  - **Stream reader** `app/engine/src/stream.rs`: 22,500 random streams 100 %, including Arabic letters cut across network pieces.
+  - **Chat desk** `src-tauri/src/chat.rs`: commands `chat_send`, `chat_stop`, `chat_clear`, sent as events "chat". **Real test** `tests/chat_real.rs` with the real llama-server b12966 and SmolLM2 135M/360M:
+    - load 420 ms, first word 245 ms;
+    - Egyptian question → swap to Jais 413 ms;
+    - manual pick, Stop and engine-stopped error all work.
+  - **Chat screen** `src/ChatScreen.tsx` + `chatText.ts` + `chat.ts`. The type box on every screen sends to the Chat. 22,500 generated turns 100 %. Screenshots `docs/img/chat_*`.
+  - New log kinds: answered, unloaded, answer_failed.
+  - Commits d26e800, 9d6c309, 5a1ed81.
+- **Not done:**
+  - The manager model for not-sure jobs.
+  - Saved chats (they are lost when the app closes).
+  - Photos in chat (has_image is always false for now).
+  - Tools inside chat.
+- **Waiting on Ali:** the first real download on the PX13 (the Brain, 62.7 GB) when he has time.
+- **Next step:**
+  - Tools in chat: code answers exact maths, units and dates directly, with the source shown.
+  - Then saved chats.
+- **Lesson:** Lesson 17 (from your message to the first word).
+
 ### 2026-12-03 (late night) — Models screen built and wired
 - **Done:**
   - Rust desk `app/desktop/src-tauri/src/models.rs` with Tauri commands `catalog_view`, `model_download`, `model_download_pause` and `model_pick`. It covers: downloads in a background thread, the free-space check (Windows `GetDiskFreeSpaceExW`), move-in followed by an engine restart, the Brain pinned from the model list, and a decision log capped at 200. 7 tests with a stand-in web (`tests/models_desk.rs`). Commit 99848e1.

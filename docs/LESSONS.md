@@ -658,3 +658,42 @@ Before this fix, an Arabic screen showed "Qwen٣٫٨" instead of "Qwen3.8", and 
 | placeholder | خانة فاضية | `{model}` in a sentence, filled in later |
 | decision log | سجل القرارات | the list of what the app chose, and when |
 | helper model | موديل مساعد | a small model that helps another (reranker) |
+
+## Lesson 17 — From your message to the first word (من رسالتك لأول كلمة)
+
+**1. What we built and why.** Think of a restaurant. The **waiter** (job finder / بيحدد نوع الطلب) hears your order and knows if it's grills or desserts. The **manager** (chooser / اللي بيختار) picks the cook who is free and good at it, and if the kitchen is full, sends one cook home first (unload / يفضّي مكان). The **cook** (the model / الموديل) cooks, and the **runner** (stream reader / قارئ البث) brings each plate the moment it's ready instead of waiting for the whole meal. Last, the **notebook** (decision log / سجل القرارات) records who cooked what, and how fast.
+In the app: `jobs.rs` (waiter), `choose.rs` + Models desk (manager), `host.load` (kitchen space), `stream.rs` (runner), `chat.rs` joins them, `ChatScreen.tsx` shows it.
+
+**2. The key code** (`src-tauri/src/chat.rs`, one turn):
+```rust
+let d = detect(text, has_image);                  // 1. which job? (code, < 1 ms)
+let plan = view.plans.into_iter().find(|p| p.job == job);   // 2. which model? (Ali's pick wins)
+let l = host.load(&model);                        // 3. load; unload others only if the memory plan says so
+let r = stream::chat(port, &model, &msgs, max_tokens, &cancel, &mut |p| match p {
+    Piece::Text(t) => emit(ChatEvent::Token { text: t.clone() }), // 4. each word to the screen at once
+    _ => {}
+});
+desk.log("answered", &model, detail);             // 5. written down
+```
+
+**3. Safety.**
+- The engine listens on 127.0.0.1 only, so nothing leaves the laptop.
+- Your words are stored exactly as you typed them.
+- Stop works at once and keeps what was already written.
+- If nothing is downloaded or nothing fits, it says so and offers "Open Models". It never silently uses something else.
+- Only one message is answered at a time ("busy"), so two answers can't get mixed.
+- The history is trimmed (the newest messages are kept), so a long chat can't overflow the model.
+
+**4. How it looks:** `docs/img/chat_en_light.png` and `chat_ar_dark.png`. Under each answer: *job · model · first word in 0.2 s · loaded in 0.4 s*.
+
+**5. Practice for Ali.** In `app/engine/src/jobs.rs`, find the `EGY` list. Add a word you use a lot (for example "طب"). Ask Claude to run `cargo test --test jobs` and see whether the pass rate stays at 100 %.
+
+**6. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| job / task type | نوع المهمة | what kind of help a message needs |
+| stream | بث / حتة حتة | the answer sent word by word |
+| first-token time | وقت أول كلمة | question sent → first word shown |
+| swap | تبديل | unload one model, load another |
+| event | حدث | a small message from Rust to the screen |
+| history | سجل المحادثة | earlier messages sent with the new one |
