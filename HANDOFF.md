@@ -17,9 +17,10 @@ Keep each entry short. A new session should know where to start within one minut
 
 ### 2026-12-03 (night) — Models screen agreed; safe downloader
 - **Done:** Ali approved the automatic Models screen (U1–U5; U1 note "but the option to do so also" → "Use a model yourself" added, v2). Spec `docs/MODELS_SCREEN.md`. Downloader `app/engine/src/download.rs` (ureq 3.5.2 + sha2 0.11.3): resume, size check, SHA-256, cancel/resume; 22,500 cases 100 % + real web server; 4/5 mutations caught (5th has no effect, explained in ENGINE.md). Lesson 13.
-- **Not done:** model list with real SHA-256s, auto chooser (task #7), the screen itself, wiring into the app.
+- **Also done:** auto chooser `app/engine/src/choose.rs` (manual pick wins or says why; job list → Brain fallback; fit via memory planner; download hint): 22,500 cases 100 %, 5/5 mutations. Lesson 14.
+- **Not done:** model list with real SHA-256s, the screen itself, wiring into the app.
 - **Waiting on Ali:** U6 (decision log in "What happened") was not ticked; kept unless he says no.
-- **Next step:** build the auto chooser (which model per task, what to unload so it fits; 10k generator), then the model list from Hugging Face, then the screen.
+- **Next step:** the model list (Team P files, sizes + SHA-256 read from Hugging Face's API), then the Models screen in the app (spec `docs/MODELS_SCREEN.md`), wired to download.rs + choose.rs + router.rs.
 - **Lesson:** Lesson 13 (downloads).
 
 ### 2026-12-03 (evening) — ENGINE READY on the PX13; Egyptian units

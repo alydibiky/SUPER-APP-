@@ -108,3 +108,14 @@ For the agreed Models screen (`docs/MODELS_SCREEN.md`, U4).
   - an old wrong file under the real name is never trusted and never deleted early: it is replaced only by a checked file.
 - **Tests** (`tests/download.rs`): a fake unreliable server (random failed connects, cuts mid-file, ignored Range, random read sizes, lies about the size, corrupt bytes; leftover half files, too-long half files, old wrong files; cancel then resume). Oracle: the file equals the source byte for byte, or the right error with no broken file under the real name. Main 10,000/10,000, held-out 10,000/10,000, sample 2,500 every run; shapes 91 %. Plus a real local web server that cuts the first answer: resumed and correct.
 - **Mutation check:** 4 of 5 deliberate bugs caught (no restart when Range is ignored, no checksum, broken `.part` kept, size not checked: 233 to 586 failing cases). The 5th (not trimming the `.part` after a restart) changed no result, because the bytes are overwritten anyway; it stays as an extra safety line.
+
+
+## Automatic model chooser (`app/engine/src/choose.rs`), 2026-12-03
+For the agreed Models screen (U1 automatic + "use a model yourself", U2 fit check).
+- **Split of work:** the manager model decides WHICH JOB a message is (fuzzy, later with the router). This code decides WHICH MODEL and WHAT TO UNLOAD (exact).
+- **Rules:**
+  1. Ali's own pick wins if downloaded; if it can't fit, the answer says why (never swapped for another silently). A pick that isn't downloaded falls back to automatic and says so (`manual_missing`).
+  2. Otherwise the job's list in order, then the Brain's (general) list. The first model that is downloaded **and** fits (via the memory planner, which may unload least-recently-used, never pinned) is used.
+  3. If the job's first choice is not downloaded, it is offered for download (asked first).
+- **Tests** (`tests/choose.rs`): random teams (empty lists, duplicates), downloads, loaded and pinned models, memory sizes (HARD: near-overflow sizes), manual picks (including unknown ids). The oracle checks the rules on its own: feasibility, preference order, unload only unpinned, least recently used first, minimal, fits after. Main 10,000/10,000, held-out 10,000/10,000, sample 2,500; shapes 77 %; all 6 outcomes reached. Plus Ali's real Team P example (Jais fits: 72.8 + 22.4 = 95.2 of 96 GB).
+- **Mutation check:** 5 of 5 deliberate bugs caught (manual swapped silently, fit not checked, no Brain fallback, always "Best", no download hint: 155 to 2,860 failing cases).

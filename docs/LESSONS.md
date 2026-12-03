@@ -531,3 +531,45 @@ model.gguf.part  [████████████████████] 
 - partial file (.part) / ملف ناقص
 - HTTP Range / طلب جزء من الملف
 - rename / تغيير الاسم
+
+## Lesson 14 — The app picks the model, you can still pick (التطبيق بيختار، وانت كمان تقدر)
+
+**1. What and why.** Think of a site manager with a team of operators. For each lift, the manager picks the right operator. If the best one is off today, a good second one does it. If the boss names an operator, the boss's choice wins, and if that operator can't come, the manager says so instead of quietly sending someone else. Our chooser does exactly that with models, and the memory planner makes room (it sends home whoever was idle longest, never the "pinned" Brain).
+
+**2. The key code** (`app/engine/src/choose.rs`, shortened):
+```rust
+if let Some(m) = manual {                         // Ali's own pick
+    if let Some(size) = size_of(m) {
+        return match plan_load(budget, reserve, loaded, &want(m, size)) {
+            Ok(unload) => Ok(Decision { model: m, why: Manual, unload, .. }),
+            Err(why) => Err(ManualDoesNotFit { model: m, why }), // say it, don't swap
+        };
+    }
+}
+for id in job_list.chain(brain_list) {            // best first, Brain as the fallback
+    if let Some(size) = size_of(id) {             // downloaded?
+        if let Ok(unload) = plan_load(..) { return Ok(..) } // fits (after unloading)?
+    }
+}
+```
+
+**3. Safety.**
+- **Your choice is respected:** the app never silently replaces the model you picked.
+- **Memory:** nothing loads unless code proved it fits in the 96 GB; the Brain is pinned so it is never unloaded.
+- **No surprise downloads:** a missing model is only *suggested*; the download asks first.
+
+**4. How it looks.**
+```
+Job: Egyptian Arabic → Jais downloaded? yes → fits? 72.8 + 22.4 = 95.2 ≤ 96 ✓ → Jais
+Job: Coding          → Coder downloaded? no → Brain answers + "Download Coder (22 GB)?"
+You pick Gemma       → needs room → unload Search (idle longest) → Gemma
+```
+
+**5. Practice.** In `tests/choose.rs`, `team_p_example`, change the budget from `96_000` to `94_000` in the first case. What does the app do now for Egyptian Arabic, and why? Run `cargo test --release --test choose team_p` to check your answer.
+
+**6. Terms.**
+- fallback / بديل احتياطي
+- pinned / مثبّت (مش بيتشال)
+- least recently used / اللي بقاله أطول وقت مش مستعمل
+- preference order / ترتيب الأفضلية
+- override / اختيارك بيغلب
