@@ -15,6 +15,21 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 — Full plan added to the repo
+- **Done:**
+  - Ali uploaded the complete plan → `docs/FULL_PLAN.md`; it is now the source of truth.
+  - `PLAN.md` was rewritten to match its phases 0–6.
+  - `CLAUDE.md` now says to read FULL_PLAN; README links it.
+  - Added Jais-3-MoVA-36B-A4B (Apache-2.0, 22.4 GB, strong dialect score) to `docs/MODELS.md`.
+- **Answered by the plan:**
+  - The "Ask Claude" button = strengthener #8 (only with approval).
+  - Models install from the app, no LM Studio (§2.1).
+  - Tools, skills and learning (§5–6).
+  - Attune's launch comes first (§1).
+- **Waiting on Ali:** Test models in LM Studio now (option A) or wait for the app's Models screen (option B)? Also the 6 open decisions in FULL_PLAN §15.
+- **Next step:** Finish Phase 0 item 1 (GPU memory test + first model), then the GitHub search.
+- **Lesson:** none (planning).
+
 ### 2026-12-03 — Design decision: team of models + manager
 - **Decided by Ali:**
   - A **manager model** (always loaded) routes each question to specialists: Arabic/vision, book search, and code tools for exact math, measurements and dates. It then combines the parts into one answer.

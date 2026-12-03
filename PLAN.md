@@ -1,32 +1,45 @@
 # Super App — build plan
 
 Tick items as they're done (`- [x]`). Work on the first unticked item.
+**The full plan is in `docs/FULL_PLAN.md`; it wins if anything here differs.** This file is the checklist.
+**Order rule:** Attune's launch comes first. The Super App starts after it, or runs slowly in parallel without touching Attune (FULL_PLAN §1).
 
-## Phase 0 — Foundations (no visible app yet)
-- [ ] Finish the PX13 setup (security, apps, LM Studio, a first model working).
-- [x] Research the best local models that fit 128 GB today: chat, coding, vision, Arabic. → `docs/MODELS.md` (still to do: our own Egyptian-Arabic test on the laptop).
-- [ ] Search GitHub for open-source starting points: Tauri + llama.cpp desktop chat apps, model managers, QR phone pairing. Compare their licences.
-- [ ] Choose the stack. Write the decision and its reasons here.
+## Phase 0 — Foundations (~1 week)
+- [ ] Finish the PX13 setup (security ✅, apps ✅, LM Studio ✅; left: GPU memory test + a first model working).
+- [x] Research the best local models for the laptop → `docs/MODELS.md` + `reports/PX13 local AI model setup.md`. Still to do: test them on the PX13, and the Egyptian-Arabic test set.
+- [ ] Search GitHub for open-source starting points (Tauri + llama.cpp chat apps, model managers, QR pairing, skills/memory systems). Compare their licences.
+- [ ] Confirm the stack: Tauri + React/TypeScript + Python sidecar + llama.cpp + SQLite (FULL_PLAN §3). Write the decision here.
 - [ ] Mock-ups: 3–4 options for the main screen (chat + command bar + sidebar). Ali picks one.
 
-## Phase 1 — The engine behind the scenes
-- [ ] The engine runs as a background service: starts with Windows and restarts itself if it crashes.
-- [ ] Models load and unload automatically, and the right ones stay in memory.
-- [ ] Hardware check (RAM / GPU memory) → picks and downloads the right models, with a progress bar that can resume.
-- [ ] "What happened" activity log.
-- [ ] Automatic backups to the PC's HDD or an external SSD.
+## Phase 1 — Core ⭐ (~4–6 weeks → usable app)
+- [ ] Hidden engine service: starts with Windows, self-repair, loads and unloads models.
+- [ ] **Models screen inside the app:** hardware check → recommended models → download with resume, checksum, licence shown, ask first. No LM Studio needed.
+- [ ] One installer + 3-screen first-run wizard.
+- [ ] Main chat + command bar, Arabic/English RTL, Attune look.
+- [ ] **Router + model team:** a manager model routes to specialists; switching takes ≤ ~10 s.
+- [ ] **Skills** (Claude-format skill files, auto-picked, "Add skill" button).
+- [ ] **Memory** (view / edit / delete everything).
+- [ ] **Tools:** calculator, unit converter, Excel/CSV reader, code runner, date and money math.
+- [ ] **Learning from corrections** (saved examples, approved templates).
+- [ ] Word / Excel (tested formulas) / PDF / PowerPoint creation with company templates.
+- [ ] "What happened" activity log + automatic backups.
+- [ ] Optional "Ask Claude" escalation, only with Ali's approval (strengthener #8).
 
-## Phase 2 — The app Ali sees
-- [ ] One installer (.exe / .msi) and a 3-screen first-run wizard (language → what it's for → "Get ready").
-- [ ] Main chat and command bar (shortcut key), in Arabic and English, right-to-left ready, with Attune's look.
-- [ ] Auto-router: picks the model, skill and module for each request. Everything technical goes under "Advanced".
-- [ ] Asks before risky actions: delete, send, pay, install.
+## Phase 2 — Knowledge (~4–6 weeks)
+- [ ] Libraries with book + page citations.
+- [ ] Transcriber + WhatsApp/Telegram chat processing.
+- [ ] PDF app, converters, smart PDF → Word.
 
-## Phase 3 — Phone link
-- [ ] "Connect phone" → QR code → paired and encrypted.
-- [ ] Works at home over Wi-Fi and away through a built-in secure tunnel.
-- [ ] Phone: chat, voice notes, photos, files. Requests wait in a queue while offline.
+## Phase 3 — Phone + Attune link (~4–6 weeks)
+- [ ] "Connect phone" → QR → paired and encrypted; tunnel for use away from home.
+- [ ] Phone app: chat, voice notes, site photos, files; offline queue.
+- [ ] Attune agents use the laptop's models; Gmail support agent; Attune auto-testing.
 
-## Phase 4 — Modules (one at a time, mock-ups first)
-- [ ] Sign documents (ideas from SignuDoc, MIT licence).
-- [ ] Interior-design studio: kitchen builder → photo placement → photo/video to 3D → house drawings to 3D → smart designer → guided 12-step workflow. Details are in `docs/PRINCIPLES.md` §6.
+## Phase 4 — Business (~6–10 weeks)
+- [ ] Boards, CRM, crane fleet manager, invoices, quotes, dashboards.
+
+## Phase 5 — Power (~6–8 weeks)
+- [ ] MCP connections, PC control, personal agent, automation builder, self-improving app.
+
+## Phase 6 — Extras (one module at a time, mock-ups first)
+- [ ] Interior-design studio (`docs/PRINCIPLES.md` §6), sign documents, video editing, tutor/flashcards, food assistant, and more (FULL_PLAN §9).

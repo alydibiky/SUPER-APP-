@@ -39,6 +39,13 @@ Licences come from each model page's licence field. Sizes are the real file size
 - **Internal use is free** if no third party gets the model or its outputs.
 - So: fine for Ali's personal use; a licence from Qwen is needed if the Super App is ever sold as a coding/office assistant. It's also too big for the Windows cap anyway.
 
+## From the full plan: Jais-3-MoVA-36B-A4B (checked on HF, 3 Dec 2026)
+- `IFM/Jais-3-MoVA-36B-A4B-GGUF`: **Apache-2.0**, MoE (4B active → fast), **Q4_K_M 22.4 GB**, Q6_K 30.8 GB. Its architecture is merged into llama.cpp.
+- It was **missed by our research rounds**, but it's in the full plan as the Egyptian Arabic model.
+- Its card reports **Dialectal Arabic MMLU 87.3**, much higher than the ~60 we found for other open models. That's a vendor number, so verify it with our own test.
+- **Add it to the Egyptian-Arabic test** next to Gemma 4 31B and Fanar-2. It's text only.
+- **Settings conflict:** the full plan says "never `--no-mmap`", but the Windows research says "mmap off". Test both on the PX13 and keep what loads faster and doesn't crash.
+
 ## Gemini cross-check (Ali's Gemini Deep Research, 3 Dec 2026), checked against Hugging Face
 **Agrees with us:**
 - Apache/MIT picks are commercial-safe.

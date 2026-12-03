@@ -1,6 +1,6 @@
 # Super App — read this first (every session)
 
-1. Read `HANDOFF.md` (the note the last session left), then `PLAN.md`, and continue its **first unticked item**.
+1. Read `HANDOFF.md` (the note the last session left), then `docs/FULL_PLAN.md` (the complete plan), then `PLAN.md`, and continue its **first unticked item**.
 2. Read `docs/PRINCIPLES.md` for what the app must feel like.
 3. The laptop's setup status lives in the claude.ai project **"Asus Px 13 Laptop And PC Setup"** (`claude/PX13_Setup_Status.md`).
 
