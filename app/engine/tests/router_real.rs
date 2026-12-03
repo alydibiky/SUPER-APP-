@@ -79,6 +79,7 @@ fn real_router_load_swap_pin_and_broken() {
         check_every: Duration::from_millis(200),
         fails_allowed: 3,
         policy: RestartPolicy::default(),
+        log_path: None,
     };
     let sup = Supervisor::new(cfg);
     let stop = sup.stop_switch();

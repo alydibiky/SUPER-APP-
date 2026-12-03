@@ -20,6 +20,7 @@ fn cfg(extra: &[&str], policy: RestartPolicy) -> Config {
         check_every: Duration::from_millis(50),
         fails_allowed: 3,
         policy,
+        log_path: None,
     }
 }
 
@@ -43,6 +44,37 @@ fn crashing_server_restarts_then_gives_up() {
     assert_eq!(exits, 4, "{:?}", s.events);
     assert_eq!(restarts, vec![20, 40, 80], "waits double, capped at 80");
     assert_eq!(s.events.last(), Some(&Event::GaveUp));
+}
+
+#[test]
+fn log_keeps_the_servers_last_words_and_exit_code() {
+    let dir = std::env::temp_dir().join(format!("superapp_log_test_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let path = dir.join("logs").join("engine.log"); // the folder does not exist yet: the supervisor makes it
+    let mut c = cfg(&["--die-after-ms", "150"], quick());
+    c.log_path = Some(path.clone());
+    let mut s = Supervisor::new(c);
+    s.run_for(Duration::from_secs(10));
+    let log = std::fs::read_to_string(&path).expect("log written");
+    assert_eq!(log.matches("=== start").count(), 4, "one header per start:\n{log}");
+    assert_eq!(log.matches("fake_llama: error: pretend crash").count(), 4, "server's own words kept:\n{log}");
+    assert_eq!(log.matches("code Some(3)").count(), 4, "exit code kept:\n{log}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn log_is_rotated_when_too_big() {
+    let dir = std::env::temp_dir().join(format!("superapp_log_rot_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("engine.log");
+    std::fs::write(&path, vec![b'x'; (superapp_engine::supervisor::LOG_MAX_BYTES + 1) as usize]).unwrap();
+    let mut c = cfg(&[], quick());
+    c.log_path = Some(path.clone());
+    Supervisor::new(c).run_for(Duration::from_millis(400));
+    assert!(std::fs::metadata(&path).unwrap().len() < 10_000, "new log starts small");
+    assert!(dir.join("engine.old.log").exists(), "old log kept once");
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]

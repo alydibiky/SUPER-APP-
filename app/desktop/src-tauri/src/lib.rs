@@ -74,6 +74,7 @@ pub fn run() {
             host.models_dir = std::env::var("SUPERAPP_MODELS_DIR").ok().filter(|v| !v.trim().is_empty()).map(std::path::PathBuf::from)
                 .or_else(|| data.as_ref().map(|d| d.join("models")));
             host.pinned = std::env::var("SUPERAPP_PINNED").unwrap_or_default().split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+            host.log_path = data.as_ref().map(|d| d.join("logs").join("engine.log"));
             host.start();
             app.manage(host);
             Ok(())

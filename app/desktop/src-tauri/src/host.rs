@@ -150,6 +150,8 @@ pub struct EngineHost {
     /// Folder with the GGUF model files (router mode). None = plain single-server mode (tests).
     pub models_dir: Option<PathBuf>,
     pub pinned: Vec<String>,
+    /// The engine's own messages are saved here (`<app data>/logs/engine.log`), so a crash can be explained.
+    pub log_path: Option<PathBuf>,
     port: Mutex<Option<u16>>,
     manager: Mutex<Option<Manager<HttpRouter>>>,
     born: Instant,
@@ -170,6 +172,7 @@ impl EngineHost {
             reserve_mb: DEFAULT_RESERVE_MB,
             models_dir: None,
             pinned: Vec::new(),
+            log_path: None,
             port: Mutex::new(None),
             manager: Mutex::new(None),
             born: Instant::now(),
@@ -211,6 +214,7 @@ impl EngineHost {
             check_every: self.check_every,
             fails_allowed: 3,
             policy: self.policy,
+            log_path: self.log_path.clone(),
         };
         {
             let mut i = self.inner.lock().unwrap();

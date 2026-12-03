@@ -5,6 +5,9 @@
 use crate::backoff::{CrashGuard, Decision, RestartPolicy};
 use crate::health::is_healthy;
 use crate::winjob::KillOnClose;
+use std::fs::{File, OpenOptions};
+use std::io::Write;
+use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -35,7 +38,12 @@ pub struct Config {
     /// Failed health checks in a row before the server counts as "stopped answering".
     pub fails_allowed: u32,
     pub policy: RestartPolicy,
+    /// Where the server's own messages (stdout + stderr) are saved. None = thrown away (tests).
+    pub log_path: Option<PathBuf>,
 }
+
+/// The log is started afresh (old one kept as `.old`) once it passes this size, so it never fills the disk.
+pub const LOG_MAX_BYTES: u64 = 2 * 1024 * 1024;
 
 pub struct Supervisor {
     cfg: Config,
@@ -92,9 +100,37 @@ impl Supervisor {
         self.start.elapsed().as_millis() as u64
     }
 
+    /// Open the log for appending (rotating it when too big) and write a header for this start.
+    fn open_log(&self) -> Option<File> {
+        let path = self.cfg.log_path.as_ref()?;
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        if std::fs::metadata(path).map(|m| m.len() > LOG_MAX_BYTES).unwrap_or(false) {
+            let _ = std::fs::rename(path, path.with_extension("old.log"));
+        }
+        let mut f = OpenOptions::new().create(true).append(true).open(path).ok()?;
+        let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        let _ = writeln!(f, "\n=== start (unix {secs}): {} {}", self.cfg.program, self.cfg.args.join(" "));
+        Some(f)
+    }
+
+    /// Add one line to the log (exit codes etc.). Quietly does nothing without a log.
+    fn note(&self, line: &str) {
+        if let Some(path) = &self.cfg.log_path {
+            if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(path) {
+                let _ = writeln!(f, "=== {line}");
+            }
+        }
+    }
+
     fn spawn(&mut self) -> bool {
         let mut cmd = Command::new(&self.cfg.program);
-        cmd.args(&self.cfg.args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        cmd.args(&self.cfg.args).stdin(Stdio::null());
+        match self.open_log().and_then(|f| f.try_clone().ok().map(|g| (f, g))) {
+            Some((out, err)) => cmd.stdout(Stdio::from(out)).stderr(Stdio::from(err)),
+            None => cmd.stdout(Stdio::null()).stderr(Stdio::null()),
+        };
         #[cfg(windows)]
         {
             // CREATE_NO_WINDOW: run quietly, with no black console window popping up.
@@ -110,7 +146,8 @@ impl Supervisor {
                 self.emit(Event::Started);
                 true
             }
-            Err(_) => {
+            Err(e) => {
+                self.note(&format!("could not start: {e}"));
                 self.emit(Event::Exited(None));
                 false
             }
@@ -130,6 +167,7 @@ impl Supervisor {
         loop {
             if let Some(c) = self.child.as_mut() {
                 if let Ok(Some(st)) = c.try_wait() {
+                    self.note(&format!("exited while starting, code {:?}", st.code()));
                     return Err(Event::Exited(st.code()));
                 }
             }
@@ -186,6 +224,7 @@ impl Supervisor {
                 if let Some(c) = self.child.as_mut() {
                     if let Ok(Some(st)) = c.try_wait() {
                         self.child = None;
+                        self.note(&format!("exited, code {:?}", st.code()));
                         self.emit(Event::Exited(st.code()));
                         if !self.after_problem() {
                             break 'outer;

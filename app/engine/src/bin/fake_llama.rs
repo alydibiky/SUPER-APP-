@@ -16,6 +16,7 @@ fn main() {
     if let Some(ms) = die {
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(ms));
+            eprintln!("fake_llama: error: pretend crash"); // like a real server's last words, for the log test
             std::process::exit(3);
         });
     }
