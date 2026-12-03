@@ -8,7 +8,20 @@ Tick items as they're done (`- [x]`). Work on the first unticked item.
 - [x] Finish the PX13 setup (security ✅, apps ✅). Ali chose **option B**: no model testing in LM Studio; models are tested and installed through the Super App's own engine in Phase 1.
 - [x] Research the best local models for the laptop → `docs/MODELS.md` + `reports/PX13 local AI model setup.md`. Still to do: test them on the PX13, and the Egyptian-Arabic test set.
 - [x] Search GitHub for open-source starting points (Tauri + llama.cpp chat apps, model managers, QR pairing, skills/memory systems). Compare their licences. → `docs/GITHUB_SEARCH.md` + `reports/Super App open source starting points.md`.
-- [ ] Confirm the stack: Tauri + React/TypeScript + Python sidecar + llama.cpp + SQLite (FULL_PLAN §3). Write the decision here.
+- [x] Confirm the stack: Tauri + React/TypeScript + Python sidecar + llama.cpp + SQLite (FULL_PLAN §3). Write the decision here.
+  **Decision (2026-12-03, Ali: "do what you see best"):** the stack is confirmed. Every part has a tested open-source base (`docs/GITHUB_SEARCH.md`).
+  | Layer | Choice | Why |
+  |---|---|---|
+  | Desktop shell | Tauri 2 (Rust) + Jan's `tauri-plugin-llamacpp` / `tauri-plugin-hardware` (Apache-2.0) | Small installer; Jan already solved starting and stopping llama.cpp from Tauri |
+  | Screens | React + TypeScript | Same as Attune → shared look and code |
+  | AI engine | llama.cpp `llama-server` (Vulkan build; ROCm build tried by the memory probe), router mode; llama-swap as fallback | Fastest on Strix Halo; loads and swaps models |
+  | Python sidecar | Python + PyInstaller: Pydantic AI, semantic-router, `mcp`, Docling, RapidOCR, python-docx, XlsxWriter, python-pptx, WeasyPrint, pypdf | The AI, document and file libraries live in Python |
+  | Data | SQLite (+ FTS5 + sqlite-vec) | One file, works offline, easy to back up |
+  | Downloads | `hf-hub` (Rust) + HF API checksums | Resume, SHA256 check, licence shown |
+  | Speech | whisper.cpp (Vulkan) + sherpa-onnx | Offline transcription and speaker labels |
+  | Phone link | iroh (MIT/Apache); Tailscale `tsnet` + Headscale fallback | Encrypted QR pairing, works away from home |
+  **Rules for reused code:** lock exact versions, keep our own copy, auto-generate the licences screen (`CLAUDE.md` → Building).
+  **Still to prove on the PX13 (Phase 1):** Python sidecar vs Windows Defender, WeasyPrint install size, Vulkan vs ROCm speed.
 - [ ] Mock-ups: 3–4 options for the main screen (chat + command bar + sidebar). Ali picks one.
 
 ## Phase 1 — Core ⭐ (~4–6 weeks → usable app)

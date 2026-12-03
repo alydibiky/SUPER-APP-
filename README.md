@@ -16,6 +16,7 @@ Ali's personal local-AI app for the **ASUS ProArt PX13** (Ryzen AI Max+ 395, 128
 | `docs/PRINCIPLES.md` | The experience principles and saved ideas: SignuDoc and the interior-design studio. |
 | `docs/GITHUB_SEARCH.md` | Which open-source projects we reuse for each part, and their licences. |
 | `docs/MODELS.md` | Which AI models run on the PX13, for which job, and how to set them up. |
+| `MOCKUPS.md` | Every mock-up page shown to Ali and what he picked. |
 | `docs/LESSONS.md` | One short lesson for every feature or fix, so Ali learns while we build. |
 
 ## Status

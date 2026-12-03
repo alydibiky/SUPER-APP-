@@ -15,6 +15,13 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 — Stack confirmed; main-screen mock-ups published
+- **Decided:** Ali said "do what you see best", so the stack is confirmed. The table is in `PLAN.md` Phase 0 item 4 (ticked).
+- **Done:** 5 main-screen layouts in `mockups/main_screen_options.html`, published at https://claude.ai/artifact/WgRqJFcoqK2Q7vBKEZh6pf. Each has a checkbox, a note box, "Copy my picks", and an Arabic RTL toggle. One crane-quote example runs through all of them: 3 × 18,000 + 6,000 = 60,000; VAT 8,400; total 68,400 EGP. Logged in `MOCKUPS.md`. M2 is recommended.
+- **Waiting on Ali:** his picks from the page; Attune's colours and fonts (to apply to the chosen layout).
+- **Next step:** after his pick, make one combined mock-up with a "What I understood" list, get his OK, then tick PLAN item 5.
+- **Lesson:** none yet (nothing built).
+
 ### 2026-12-03 — Ali's Attune rules merged into CLAUDE.md
 - **Done:** Ali shared his rules from Attune. The ones that fit are now in `CLAUDE.md`: a 10,000-case generator plus a held-out set; 4–6 mock-ups with checkboxes, notes and "Copy my picks"; "What I understood"; `MOCKUPS.md`; Arabic + English + light/dark in every change; archive instead of delete; lessons now include a picture and terms. New rule for reused open source: lock exact versions, keep a copy, auto-generate the licences screen.
 - **Adapted:** the handoff file stays `HANDOFF.md` (not `NEXT_CHAT.md`). "Phone AND computer in every change" starts in Phase 3. "Real device at real speed" means the PX13 with real models.

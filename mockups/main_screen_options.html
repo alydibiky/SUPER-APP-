@@ -1,0 +1,159 @@
+<title>Super App main screen</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a pick sheet for Ali
+   IDEA a product catalogue of five finished Windows app screens, one example run through each
+   PICTURE each option's full desktop window, scaled to fit, showing the same crane quote
+   COLOUR white page, near-black ink, deep green app accent, coral for "Recommended"
+   TYPE Inter + IBM Plex Sans Arabic
+   LAYOUT stacked options, each: title row, window, note; sticky picks bar at the foot */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1214);--ink:light-dark(#15181a,#e9ecee);--mute:light-dark(#5b6469,#9aa4aa);--line:light-dark(#e2e6e8,#2a3034);--soft:light-dark(#f4f6f7,#171b1e);--acc:light-dark(#0b5d4b,#4fd1ad);--acc2:light-dark(#e2f2ec,#12312a);--rec:light-dark(#e0482b,#ff7a5c);--win:light-dark(#ffffff,#1a1f22);--side:light-dark(#f3f5f6,#14181b);--bub:light-dark(#0b5d4b,#2b8f75);--bubink:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px}
+.lead{max-width:68ch;color:var(--mute);margin:0 0 18px}
+.toggle{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.toggle button{font:inherit;font-size:15px;padding:10px 16px;border:0;background:transparent;color:var(--ink);cursor:pointer;min-height:44px}
+.toggle button[aria-pressed=true]{background:var(--acc);color:#fff}
+.opt{border-top:1px solid var(--line);padding-block:28px}
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:6px}
+.head label{display:flex;align-items:center;gap:10px;cursor:pointer}
+.head input{width:24px;height:24px;accent-color:var(--acc)}
+.code{font-weight:700;color:var(--acc)}
+h2{font-size:24px;line-height:1.15;margin:0;letter-spacing:-.01em}
+.badge{background:var(--rec);color:#fff;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:600}
+.desc{margin:0 0 6px;max-width:75ch}
+.pc{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:4px 24px;font-size:15px;color:var(--mute);margin:0 0 14px}
+.pc b{color:var(--ink);font-weight:600}
+.stage{position:relative;overflow:hidden;border-radius:12px}
+.win{position:absolute;top:0;left:0;width:980px;height:600px;transform-origin:0 0;background:var(--win);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.08);display:flex;flex-direction:column;font-size:14px;overflow:hidden}
+.bar{height:34px;display:flex;align-items:center;justify-content:space-between;padding:0 4px 0 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--mute);direction:ltr}
+.bar span.ctl{display:flex}.bar span.ctl i{width:44px;text-align:center;font-style:normal}
+.body{flex:1;display:flex;min-height:0}
+.side{width:210px;background:var(--side);border-inline-end:1px solid var(--line);padding:12px 10px;display:flex;flex-direction:column;gap:2px}
+.side.icons{width:58px;align-items:center}
+.nb{background:var(--acc);color:#fff;border-radius:8px;padding:8px 10px;font-weight:600;margin-bottom:10px;text-align:center}
+.grp{font-size:12px;color:var(--mute);margin:10px 8px 2px;font-weight:600}
+.it{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:7px}
+.it.on{background:var(--acc2);color:var(--acc);font-weight:600}
+.dot{width:9px;height:9px;border-radius:3px;flex:none}
+.ic{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;font-weight:700;font-size:13px;color:#fff;margin:3px 0}
+.foot{margin-top:auto;font-size:12px;color:var(--mute);display:flex;align-items:center;gap:6px;padding:6px 8px}
+.ok{width:8px;height:8px;border-radius:50%;background:#22a06b;flex:none}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.thread{flex:1;padding:18px 22px;display:flex;flex-direction:column;gap:12px;overflow:hidden}
+.me{align-self:flex-end;background:var(--bub);color:var(--bubink);padding:9px 13px;border-radius:14px;max-width:70%;direction:rtl;font-family:"IBM Plex Sans Arabic",Inter,sans-serif}
+.ai{align-self:flex-start;max-width:88%}
+.route{font-size:12px;color:var(--mute);margin-bottom:6px}
+.qt{border:1px solid var(--line);border-radius:10px;overflow:hidden;width:430px;max-width:100%}
+.qt h4{margin:0;padding:9px 12px;font-size:14px;background:var(--soft)}
+.qt table{width:100%;border-collapse:collapse;font-size:13px}
+.qt td{padding:6px 12px;border-top:1px solid var(--line)}
+.qt td:last-child{text-align:end;white-space:nowrap;font-variant-numeric:tabular-nums}
+.qt tr.t td{font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12px;background:var(--win)}
+.chip.g{border-color:var(--acc);color:var(--acc)}
+.comp{margin:0 22px 18px;border:1px solid var(--line);border-radius:12px;padding:11px 14px;display:flex;justify-content:space-between;color:var(--mute);background:var(--win)}
+.kbd{border:1px solid var(--line);border-radius:5px;padding:0 6px;font-size:12px}
+.panel{width:330px;border-inline-start:1px solid var(--line);background:var(--soft);padding:14px;display:flex;flex-direction:column;gap:10px}
+.doc{background:#fff;color:#15181a;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.12);padding:16px;font-size:11px;flex:1}
+.doc .lg{font-weight:700;color:#0b5d4b;font-size:13px}
+.doc table{width:100%;border-collapse:collapse;margin-top:10px}
+.doc td{padding:4px 0;border-bottom:1px solid #e2e6e8}
+.doc td:last-child{text-align:end;white-space:nowrap}
+.btns{display:flex;gap:8px}.btn{flex:1;text-align:center;border:1px solid var(--line);border-radius:8px;padding:7px;background:var(--win);font-size:13px}.btn.p{background:var(--acc);color:#fff;border-color:var(--acc)}
+.home{flex:1;display:flex;flex-direction:column;align-items:center;padding:60px 40px 20px;gap:18px}
+.big{width:620px;border:2px solid var(--acc);border-radius:16px;padding:16px 18px;font-size:17px;display:flex;justify-content:space-between;color:var(--mute);background:var(--win)}
+.recent{width:620px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--win)}
+.card b{display:block;margin-bottom:3px}.card small{color:var(--mute)}
+.tabs{display:flex;gap:4px;padding:8px 14px;border-bottom:1px solid var(--line)}
+.tab{padding:7px 14px;border-radius:8px}.tab.on{background:var(--acc2);color:var(--acc);font-weight:600}
+.grid{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:18px;align-content:start}
+.float{position:absolute;bottom:16px;inset-inline-end:16px;width:400px;background:var(--win);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.18);padding:12px}
+.today{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:16px 22px 0}
+.today .card b{font-size:22px}
+textarea{width:100%;font:inherit;font-size:16px;min-height:64px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--win);color:var(--ink);margin-top:12px}
+.picks{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding-block:12px calc(12px + env(safe-area-inset-bottom,0px));padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.picks output{flex:1 1 240px;font-size:15px;color:var(--mute);overflow-wrap:anywhere}
+.picks button{font:inherit;font-weight:600;padding:10px 18px;min-height:44px;border:0;border-radius:10px;background:var(--acc);color:#fff;cursor:pointer}
+#fallback{width:100%;min-height:48px;margin:0}
+.note{font-size:13px;color:var(--mute);margin-top:22px}
+</style>
+
+<section class="band"><div class="wrap">
+  <h1>Pick the main screen</h1>
+  <p class="lead">Five layouts for the Super App's home. Each one shows the same real job: you ask in Egyptian Arabic for a crane quote, and the app makes it, with the sums worked out by code. Tick the ones you like, write a note on any of them, then press <b>Copy my picks</b> and paste the result in our chat.</p>
+  <div class="toggle" role="group" aria-label="Interface language">
+    <button id="en" aria-pressed="true">English interface</button>
+    <button id="ar" aria-pressed="false">واجهة عربية (يمين لشمال)</button>
+  </div>
+  <div id="opts"></div>
+  <p class="note">Sample data. Colours and fonts are placeholders: once you pick a layout, it gets Attune's colours and fonts. Every screen will have light and dark versions; this page follows your device's setting.</p>
+</div></section>
+<div class="picks"><output id="out">Nothing ticked yet.</output><button id="copy">Copy my picks</button><textarea id="fallback" hidden readonly aria-label="Your picks"></textarea></div>
+
+<script>
+{
+const T={
+en:{work:"Work",study:"Study",life:"Life",ai:"AI",cranes:"Crane fleet",quotes:"Quotes",docs:"Documents",library:"Library",turkish:"Turkish",attune:"Attune",models:"Models",skills:"Skills",memory:"Memory",newchat:"+ New chat",ask:"Ask anything…",anywhere:"from anywhere",engine:"Engine ready · on this laptop",route:"Manager → quote skill → calculator",qtitle:"Quote · 100-ton crane · 3 days",r1:"Crane hire, 3 days × 18,000",r2:"Transport and setup",r3:"Subtotal",r4:"VAT 14%",r5:"Total",cur:"EGP",checked:"✓ Sums checked by code",file:"Word file · company template",send:"Send… (asks first)",open:"Open in Word",intro:"Here's the quote. Want me to send it?",preview:"Preview",today:"Today",bk:"crane bookings",em:"emails to answer",tk:"Attune tasks",s1:"Make a quote",s2:"Summarise a PDF",s3:"Translate to Turkish",rc1:"Liebherr 200 t service report",rc2:"Fiqh book · page 214",ago1:"Yesterday",ago2:"2 days ago",chat:"Chat",docTo:"To: client · 6th of October site"},
+ar:{work:"الشغل",study:"الدراسة",life:"الحياة",ai:"الذكاء الاصطناعي",cranes:"أسطول الأوناش",quotes:"عروض الأسعار",docs:"المستندات",library:"المكتبة",turkish:"التركي",attune:"Attune",models:"الموديلات",skills:"المهارات",memory:"الذاكرة",newchat:"+ محادثة جديدة",ask:"اسأل أي حاجة…",anywhere:"من أي مكان",engine:"المحرك جاهز · على اللابتوب",route:"المدير ← مهارة عروض الأسعار ← الآلة الحاسبة",qtitle:"عرض سعر · ونش ١٠٠ طن · ٣ أيام",r1:"إيجار الونش ٣ أيام × ١٨٬٠٠٠",r2:"النقل والتركيب",r3:"الإجمالي قبل الضريبة",r4:"ضريبة القيمة المضافة ١٤٪",r5:"الإجمالي",cur:"ج.م",checked:"✓ الحسابات اتراجعت بالكود",file:"ملف وورد · قالب الشركة",send:"ابعت… (هيسألك الأول)",open:"افتح في وورد",intro:"ده عرض السعر. أبعته؟",preview:"معاينة",today:"النهارده",bk:"حجوزات أوناش",em:"إيميلات محتاجة رد",tk:"مهام Attune",s1:"اعمل عرض سعر",s2:"لخّص PDF",s3:"ترجم للتركي",rc1:"تقرير صيانة ليبهر ٢٠٠ طن",rc2:"كتاب الفقه · صفحة ٢١٤",ago1:"امبارح",ago2:"من يومين",chat:"المحادثة",docTo:"إلى: العميل · موقع ٦ أكتوبر"}};
+const ASK="اعملي عرض سعر لونش ١٠٠ طن ٣ أيام في ٦ أكتوبر، شامل النقل";
+const days=3,rate=18000,transport=6000,vatRate=.14;
+const sub=days*rate+transport,vat=Math.round(sub*vatRate),total=sub+vat;
+let L="en";
+try{L=localStorage.getItem("ms_lang")||"en"}catch(e){}
+const t=k=>T[L][k];
+const n=v=>v.toLocaleString(L==="ar"?"ar-EG":"en-US");
+const rows=()=>[[t("r1"),days*rate],[t("r2"),transport],[t("r3"),sub],[t("r4"),vat],[t("r5"),total]];
+const quote=()=>`<div class="qt"><h4>${t("qtitle")}</h4><table>${rows().map((r,i)=>`<tr class="${i===4?"t":""}"><td>${r[0]}</td><td>${n(r[1])} ${t("cur")}</td></tr>`).join("")}</table></div>`;
+const chips=()=>`<div class="chips"><span class="chip g">${t("checked")}</span><span class="chip">${t("file")}</span><span class="chip">${t("send")}</span></div>`;
+const groups=[["work","#0b5d4b",["cranes","quotes","docs"]],["study","#2f5bd3",["library","turkish"]],["life","#c4552d",["attune"]],["ai","#7a5bc4",["models","skills","memory"]]];
+const side=()=>`<nav class="side"><div class="nb">${t("newchat")}</div>${groups.map(g=>`<div class="grp">${t(g[0])}</div>${g[2].map(k=>`<div class="it ${k==="quotes"?"on":""}"><span class="dot" style="background:${g[1]}"></span>${t(k)}</div>`).join("")}`).join("")}<div class="foot"><span class="ok"></span>${t("engine")}</div></nav>`;
+const sideIcons=()=>`<nav class="side icons"><div class="ic" style="background:var(--acc)">+</div>${groups.map(g=>`<div class="ic" style="background:${g[1]}" title="${t(g[0])}">${t(g[0]).slice(0,1)}</div>`).join("")}<div class="foot"><span class="ok"></span></div></nav>`;
+const comp=()=>`<div class="comp"><span>${t("ask")}</span><span><span class="kbd">Ctrl</span> + <span class="kbd">Space</span> ${t("anywhere")}</span></div>`;
+const thread=(full=true)=>`<div class="thread"><div class="me">${ASK}</div><div class="ai"><div class="route">${t("route")}</div><p style="margin:0 0 8px">${t("intro")}</p>${full?quote():""}${chips()}</div></div>`;
+const docPanel=()=>`<aside class="panel"><b>${t("preview")}</b><div class="doc"><div class="lg">Adrighem &amp; Aldibiki</div><div>${t("docTo")}</div><table>${rows().map(r=>`<tr><td>${r[0]}</td><td>${n(r[1])}</td></tr>`).join("")}</table></div><div class="btns"><span class="btn">${t("open")}</span><span class="btn p">${t("send")}</span></div></aside>`;
+const win=inner=>`<div class="win" dir="${L==="ar"?"rtl":"ltr"}" lang="${L}"><div class="bar"><span>Super App</span><span class="ctl"><i>—</i><i>▢</i><i>✕</i></span></div><div class="body">${inner}</div></div>`;
+const OPTS=[
+{c:"M1",n:"Classic chat",d:"Sidebar on the side, one chat in the middle, the box to type at the bottom. Like Claude and ChatGPT.",p:"Familiar; nothing new to learn.",x:"Files and quotes sit inside the chat, so long ones push the conversation up.",m:()=>win(side()+`<div class="main">${thread()}${comp()}</div>`)},
+{c:"M2",n:"Chat + result panel",rec:1,d:"Same as M1, but anything the app makes (a quote, Word file, Excel sheet, book page with its citation) opens in a panel beside the chat. The panel hides when there's nothing to show.",p:"Most of your requests produce a file or a source page; you see it and the chat at once. Send always asks first.",x:"Needs a wide screen; on the phone the panel becomes a full screen you swipe to.",m:()=>win(side()+`<div class="main">${thread(false)}${comp()}</div>`+docPanel())},
+{c:"M3",n:"Command first",d:"Home is one big box, like Spotlight or Raycast, with quick actions and recent work. The chat opens after you ask. The sidebar is only icons.",p:"Fastest start; the same box also pops up anywhere in Windows with Ctrl + Space.",x:"Less visible what modules exist; the chat history is one click away.",m:()=>win(sideIcons()+`<div class="main"><div class="home"><div class="big"><span>${t("ask")}</span><span class="kbd">Ctrl + Space</span></div><div class="chips">${["s1","s2","s3"].map(k=>`<span class="chip g">${t(k)}</span>`).join("")}</div><div class="recent"><div class="card"><b>${t("qtitle")}</b><small>${n(total)} ${t("cur")} · ${t("ago1")}</small></div><div class="card"><b>${t("rc1")}</b><small>${t("ago1")}</small></div><div class="card"><b>${t("rc2")}</b><small>${t("ago2")}</small></div><div class="card"><b>${t("turkish")}</b><small>${t("ago2")}</small></div></div></div></div>`)},
+{c:"M4",n:"Modules on top, chat floats",d:"The four groups are tabs across the top; each opens its modules as tiles. The chat is a floating window in the corner, always there.",p:"Feels like a full business app; good once there are many modules (fleet, invoices, CRM).",x:"The chat is smaller; long answers need the window enlarged.",m:()=>win(`<div class="main" style="position:relative"><div class="tabs">${groups.map((g,i)=>`<span class="tab ${i===0?"on":""}">${t(g[0])}</span>`).join("")}</div><div class="grid">${["cranes","quotes","docs","library","models","memory"].map(k=>`<div class="card"><b>${t(k)}</b><small>${k==="quotes"?`${n(total)} ${t("cur")} · ${t("ago1")}`:"&nbsp;"}</small></div>`).join("")}</div><div class="float"><div class="me" style="max-width:100%;margin-bottom:8px">${ASK}</div><div class="route">${t("route")}</div>${t("intro")} <b>${n(total)} ${t("cur")}</b>${chips()}</div></div>`)},
+{c:"M5",n:"Today board + chat",d:"Like M1, but the top of the chat area shows today at a glance: crane bookings, emails to answer, Attune tasks. Click any number to ask about it.",p:"Morning brief built in; good for running the company from one screen.",x:"Takes some space from the chat; can be folded away.",m:()=>win(side()+`<div class="main"><div class="today"><div class="card"><b>${n(3)}</b><small>${t("bk")}</small></div><div class="card"><b>${n(5)}</b><small>${t("em")}</small></div><div class="card"><b>${n(4)}</b><small>${t("tk")}</small></div></div>${thread(false)}${comp()}</div>`)}];
+const store={};
+try{Object.assign(store,JSON.parse(localStorage.getItem("ms_picks")||"{}"))}catch(e){}
+const save=()=>{try{localStorage.setItem("ms_picks",JSON.stringify(store))}catch(e){}};
+const box=document.getElementById("opts");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function render(){
+  box.innerHTML=OPTS.map(o=>`<article class="opt" id="${o.c}"><div class="head"><label><input type="checkbox" id="cb-${o.c}" data-c="${o.c}"><span class="code">${o.c}</span><h2>${o.n}</h2></label>${o.rec?'<span class="badge">Recommended</span>':""}</div><p class="desc">${o.d}</p><div class="pc"><div><b>Good:</b> ${o.p}</div><div><b>Watch:</b> ${o.x}</div></div><div class="stage">${o.m()}</div><textarea id="nt-${o.c}" data-c="${o.c}" placeholder="Your note on ${o.c} (optional)"></textarea></article>`).join("");
+  OPTS.forEach(o=>{const s=store[o.c]||{};document.getElementById("cb-"+o.c).checked=!!s.on;document.getElementById("nt-"+o.c).value=s.note||""});
+  fit();summary();
+}
+const stages=()=>[...document.querySelectorAll(".stage")];
+function fit(){stages().forEach(s=>{const w=s.firstElementChild,k=Math.min(1,s.clientWidth/980);w.style.transform=`scale(${k})`;s.style.height=600*k+"px"})}
+const ro=new ResizeObserver(fit);ro.observe(box);
+function summary(){
+  const p=OPTS.filter(o=>store[o.c]&&store[o.c].on).map(o=>o.c+(store[o.c].note?` — ${store[o.c].note.trim()}`:""));
+  document.getElementById("out").textContent=p.length?p.join(" · "):"Nothing ticked yet.";
+  return p.join("\n");
+}
+box.addEventListener("input",e=>{const c=e.target.dataset.c;if(!c)return;store[c]=store[c]||{};if(e.target.type==="checkbox")store[c].on=e.target.checked;else store[c].note=e.target.value;save();summary()});
+document.getElementById("copy").addEventListener("click",async()=>{
+  const txt="Main screen picks:\n"+(summary()||"(none)");const fb=document.getElementById("fallback");
+  try{await navigator.clipboard.writeText(txt);document.getElementById("copy").textContent="Copied ✓";setTimeout(()=>document.getElementById("copy").textContent="Copy my picks",1600);fb.hidden=true}
+  catch(e){fb.value=txt;fb.hidden=false;fb.focus();fb.select()}
+});
+function setLang(l){L=l;try{localStorage.setItem("ms_lang",l)}catch(e){}document.getElementById("en").setAttribute("aria-pressed",l==="en");document.getElementById("ar").setAttribute("aria-pressed",l==="ar");render()}
+document.getElementById("en").onclick=()=>setLang("en");
+document.getElementById("ar").onclick=()=>setLang("ar");
+setLang(L);
+}
+</script>
