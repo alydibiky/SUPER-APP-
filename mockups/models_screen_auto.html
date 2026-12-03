@@ -136,21 +136,22 @@ const inMem=Math.round(M.filter(m=>m.st==="mem").reduce((a,m)=>a+m.gb*10,0))/10;
 const J=M[2],pct=Math.round(J.done/J.gb*100),secs=Math.round((J.gb-J.done)*1000/48),eta=`${n(Math.floor(secs/60))} ${x("min","دقيقة")} ${n(secs%60)} ${x("s","ثانية")}`;
 const C=M[4];
 const chip=m=>({mem:`<span class="tag t-ok">${x("In memory, ready","في الذاكرة، جاهز")}</span>`,dl:`<span class="tag t-dl">${x("Downloading","بيتحمّل")} ${n(pct)}% · ${eta} ${x("left","فاضل")}</span>`,disk:`<span class="tag t-av">${x("On the laptop, loads by itself when needed","على اللابتوب، بيشتغل لوحده وقت الحاجة")}</span>`,none:`<span class="tag t-warn">${x("Not downloaded yet","لسه ما اتحمّلش")}</span>`})[m.st];
-const U=[["U1","The app picks the right model for every task by itself. You never have to choose.","التطبيق بيختار الموديل الصح لكل مهمة لوحده. عمرك ما هتحتاج تختار."],
+const U=[["U1","The app picks the right model for every task by itself. You never have to choose, but you can: \"Use a model yourself\" picks one for this chat, and Automatic brings it back.","التطبيق بيختار الموديل الصح لكل مهمة لوحده. مش لازم تختار، بس تقدر: \"اختار موديل بنفسك\" بيثبّت موديل للمحادثة دي، وتلقائي بيرجّعه."],
  ["U2","It loads and unloads models by itself when memory is needed. Code checks every time that they fit in your 96 GB.","بيشغّل ويوقّف الموديلات لوحده لما الذاكرة تحتاج. والكود بيتأكد كل مرة إنهم داخلين في الـ٩٦ جيجا."],
  ["U3","This screen is mainly to look at: what is working now and what comes next, in plain words.","الشاشة دي أساساً للمتابعة: إيه اللي شغّال دلوقتي وإيه اللي جاي، بكلام بسيط."],
  ["U4","Downloads always ask you first (size + licence), continue if the internet drops, and are checked (SHA-256) before use.","التحميل دايماً بيستأذنك الأول (الحجم + الرخصة)، وبيكمّل لو النت قطع، وبيتأكد من الملف (SHA-256) قبل ما يستعمله."],
  ["U5","Manual controls (load, unload, other sizes) exist, but are hidden under \"Advanced\". You don't need them.","التحكم اليدوي (تشغيل، إيقاف، أحجام تانية) موجود، بس مستخبي تحت \"متقدم\". مش محتاجه."],
  ["U6","Every choice the app makes is written in \"What happened\", with the reason.","كل قرار التطبيق بياخده مكتوب في \"اللي حصل\"، ومعاه السبب."],
  ["OK","OK: build exactly this.","تمام: ابني ده بالظبط."]];
-let ans={};try{ans=JSON.parse(localStorage.getItem("models_auto")||"{}")}catch(e){}
-const save=()=>{try{localStorage.setItem("models_auto",JSON.stringify(ans))}catch(e){}};
+let ans={};try{ans=JSON.parse(localStorage.getItem("models_auto2")||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem("models_auto2",JSON.stringify(ans))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function pickText(){const p=U.filter(u=>ans[u[0]]?.on||ans[u[0]]?.note).map(u=>u[0]+(ans[u[0]].on?" ✓":"")+(ans[u[0]].note?` (${ans[u[0]].note.trim()})`:""));return p.length?x("Models screen (automatic): ","شاشة الموديلات (تلقائي): ")+p.join("; "):""}
 function bar(){document.getElementById("picked").textContent=pickText()||x("Tick what is right, write a note on what is wrong, then press Copy.","علّم على الصح، واكتب ملاحظة على الغلط، وبعدين دوس نسخ.");document.getElementById("copy").textContent=x("Copy my picks","انسخ اختياراتي")}
 function win(){
  const memBar=`<div class="mem" role="img" aria-label="${x("Memory","الذاكرة")}">${M.filter(m=>m.st==="mem").map(m=>`<i style="width:${m.gb/TOTAL*100}%;background:${m.c}">${m.gb>10?x("Brain","العقل")+" · "+gb(m.gb):""}</i>`).join("")}<i class="ghost" style="width:${J.gb/TOTAL*100}%">${x("Arabic ↓","عربي ↓")}</i></div>`;
  const body=`<div class="row"><h3 class="mt grow">${x("Models","الموديلات")}</h3><span class="toggle"><i></i>${x("Automatic","تلقائي")}</span></div>
+ <div class="card row"><label for="pickm" class="grow"><span class="name">${x("Use a model yourself","اختار موديل بنفسك")}</span><div class="sub">${x("Your pick stays for this chat. Pick Automatic to go back.","اختيارك بيفضل للمحادثة دي. اختار تلقائي عشان ترجع.")}</div></label><select id="pickm" class="chip" style="min-height:40px">${[[x("Automatic (recommended)","تلقائي (المقترح)")],...M.map(m=>[x(m.job[0],m.job[1])])].map(([t])=>`<option>${t}</option>`).join("")}</select></div>
  <p class="ms">${x(`The app chooses and switches models for you. ${gb(inMem)} of ${gb(TOTAL)} in use.`,`التطبيق بيختار ويبدّل الموديلات بدالك. ${gb(inMem)} مستخدمة من ${gb(TOTAL)}.`)}</p>
  ${memBar}
  <div class="now"><b>${x("Right now: the Brain is answering you.","دلوقتي: العقل هو اللي بيرد عليك.")}</b><div class="sub">${x(`Next: when you write in Egyptian Arabic, the app uses Jais. It fits (${n(inMem)} + ${n(J.gb)} = ${gb(Math.round((inMem+J.gb)*10)/10)} of ${gb(TOTAL)}).`,`الجاي: لما تكتب بالمصري، التطبيق هيستعمل Jais. وداخل في الذاكرة (${n(inMem)} + ${n(J.gb)} = ${gb(Math.round((inMem+J.gb)*10)/10)} من ${gb(TOTAL)}).`)}</div></div>
