@@ -408,3 +408,45 @@ pub const EGYPT_WEEKEND: [Weekday; 2] = [Weekday::Friday, Weekday::Saturday];
 - holiday / إجازة رسمية
 - mutation test / اختبار التخريب
 - ISO date format / صيغة التاريخ الدولية
+
+## Lesson 11 — Reading Ali's Excel and CSV files exactly (قراءة ملفات الإكسل والـCSV بالظبط)
+
+**1. What and why.** Imagine a clerk copying a price list by hand: if they skip one empty line, every price after it lands on the wrong crane. That is exactly what a popular CSV library did (it skipped blank lines). So the app reads spreadsheets with **code**, never by asking the AI to "look" at them: Excel files through **calamine** (MIT licence), CSV through our own small parser. When Ali asks "what's in B7?", the answer is the real cell, with the file and sheet it came from.
+
+**2. The key code** (`app/tools/src/sheets.rs`, shortened):
+```rust
+for sep in ['\t', ';', ','] {                       // try each separator / فاصل
+    let (rows, stray) = split_csv_checked(text, sep, 50); // first 50 lines only
+    let score = (stray == 0,                           // 1st: no broken quotes
+                 most_lines_with_same_column_count);   // 2nd: a tidy table
+    if score > best.1 { best = (sep, score); }         // tie → earlier one wins
+}
+let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes); // Excel's hidden mark
+if row == "" { rows.push(vec![]) }                     // blank line kept: row 7 stays row 7
+```
+
+**3. Safety.**
+- **Data:** a shifted row means a wrong price or the wrong crane. Every cell is checked against what was written (over 300,000 random files).
+- **No guessing:** a wrong sheet name gets "this sheet doesn't exist; the sheets are: …"; an old Arabic-Windows CSV gets "save it as CSV UTF-8", never scrambled letters.
+- **Size:** files over 200 MB or 5 million cells are refused, so the laptop can't freeze.
+- **Privacy:** the file is only read on Ali's laptop; nothing is sent anywhere.
+
+**4. How it looks.**
+```
+prices.csv:  Crane;Tons;Price          ← ";" picked (tidy, no broken quotes)
+             LTM 1100;100;"12,500"      ← "12,500" stays one cell
+             (blank line)               ← kept, so the next row is still row 4
+             ونش ٥٠ طن;50;8000
+"كام سعر الونش في الصف ٤؟" → AI → read_sheet("prices.csv").cell("C4") → 8000 (prices.csv, C4)
+```
+
+**5. Practice.** In Excel, make a sheet with an empty row in the middle and save it as "CSV UTF-8". Open it in Notepad: find the blank line and the quotes around any text that has a comma. Then add one line to `sheets_known_cases` that checks a cell after the blank line.
+
+**6. Terms.**
+- spreadsheet / جدول بيانات (شيت)
+- cell / خلية
+- separator (delimiter) / فاصل
+- quote / علامة تنصيص
+- encoding (UTF-8) / ترميز الحروف
+- BOM (byte order mark) / علامة خفية أول الملف
+- blank line / سطر فاضي

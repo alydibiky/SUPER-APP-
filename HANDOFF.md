@@ -15,6 +15,16 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 (later) — Jan's start-up settings, CPU fallback, dates tool, Excel/CSV reader
+- **Done:**
+  - Engine start-up now copies Jan's proven settings (engine folder as current folder, `CREATE_NEW_PROCESS_GROUP`) + the ladder ends with the CPU engine (shipped in `engine-cpu/`). Installer with all of this: run 47206005163 (link given to Ali).
+  - Date maths tool (`app/tools/src/dates.rs`, jiff 1.1.0): Egyptian weekend, holidays, month ends; 2,500,000 sample seeds 100 % (commit bd8d89c). Lesson 10.
+  - Excel/CSV reader (`app/tools/src/sheets.rs`, calamine 0.39.0 + own CSV parser): main 10k, held-out 10k, sample 2,500, sweep 300,000 all 100 %; 4 mutations caught. Fixed: blank lines lost by the `csv` crate (dropped it), `;` files read as `,` (stray-quote rule). Generator fixed openly for one-column CSVs with unquoted commas (genuinely ambiguous). `docs/TOOLS.md`, lesson 11.
+- **Not done / blocked:** the PX13 engine result (needs Ali's one screenshot from the new installer).
+- **Waiting on Ali:** install the run-47206005163 installer; one screenshot saying whether it shows "Engine ready".
+- **Next step:** when the screenshot arrives, read `%APPDATA%\app.superapp.desktop\logs\engine.log` lines ("start-up ladder: trying rung N", "ready on rung N", "exited, code …") and fix rung 0's real cause. Meanwhile: next Tools item (Egyptian units, money with Ali's exchange rates, Hijri dates + holidays), then the maths solver (PLAN).
+- **Lesson:** Lesson 10 (dates), Lesson 11 (Excel/CSV).
+
 ### 2026-12-03 — PX13 step-3 test: engine closes in the app; engine log; exact calculator
 - **Done:**
   - Ali's PX13 photos: installer, window, languages, themes OK. **Engine never ready:** it closes ~3 s after every start inside the app.

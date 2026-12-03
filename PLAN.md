@@ -38,7 +38,7 @@ Tick items as they're done (`- [x]`). Work on the first unticked item.
 - [ ] **Skills** (Claude-format skill files, auto-picked, "Add skill" button).
 - [ ] **Memory** (view / edit / delete everything).
 - [ ] **Tools:** calculator, unit converter, Excel/CSV reader, code runner, date and money math.
-  Progress: exact calculator with units built and tested (`app/tools/`, `docs/TOOLS.md`): fend-core + our safety rules + our own rounding; 1,000,000 random cases at 100 %. Date maths (Egyptian weekend, holidays, month ends) built and tested, 2,500,000 at 100 %. Still to do: Egyptian units, money with Ali's exchange rates, Hijri dates + holiday list, Excel/CSV, code runner, connecting it to the chat.
+  Progress: exact calculator with units built and tested (`app/tools/`, `docs/TOOLS.md`): fend-core + our safety rules + our own rounding; 1,000,000 random cases at 100 %. Date maths (Egyptian weekend, holidays, month ends) built and tested, 2,500,000 at 100 %. Excel/CSV reader built and tested (calamine + our own CSV parser), 300,000 at 100 %. Still to do: Egyptian units, money with Ali's exchange rates, Hijri dates + holiday list, code runner, connecting it to the chat.
 - [ ] **Learning from corrections** (saved examples, approved templates).
 - [ ] Word / Excel (tested formulas) / PDF / PowerPoint creation with company templates.
 - [ ] "What happened" activity log + automatic backups.

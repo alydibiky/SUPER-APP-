@@ -43,7 +43,18 @@ Rule 7 is a real bug in fend's rounding, found by sweeping one million random ca
 - **Mutation check:** 4 deliberate bugs (month-end, off-by-one in working days, day/month swapped, last-day holiday) were each caught (68 to 2,397 failing cases).
 - Shapes are coarse categories (~85); the ≥ 60 % shape rule is not met by this signature and is reported openly.
 
+## Excel / CSV reader (`src/sheets.rs`), 2026-12-03
+- **Library:** `calamine` 0.39.0 (MIT, github.com/tafia/calamine) reads .xlsx .xlsm .xlsb .xls .ods. Pinned exactly. Tests write workbooks with `rust_xlsxwriter` 0.105.0 (MIT OR Apache-2.0, test-only). Also considered: the `csv` crate (MIT/Unlicense), dropped because it silently skips blank lines, which shifts every row number after them.
+- **CSV is our own small parser** (about 60 lines): keeps blank lines (row 7 in Excel stays row 7), quoted fields with commas and line breaks, `""` inside quotes, Windows and Unix line ends, Excel's UTF-8 mark (BOM).
+- **Separator:** `.tsv` is always tab. Otherwise the reader tries tab, `;`, `,` on the first 50 lines and picks the one that (1) leaves no stray quotes and (2) gives the same column count (more than 1) on the most lines. Ties go to tab, then `;`, then `,`, because commas often appear inside text.
+- **Values:** numbers keep exactly what the file says (`12.50` stays `12.50` in CSV; Excel numbers are shown with 15 significant digits like Excel), dates as `YYYY-MM-DD`, text, true/false, error cells. `Sheet::cell("B7")` accepts `$B$7` and lower case.
+- **Refused clearly, never guessed:** missing file, unsupported type (.docx…), damaged workbook, a wrong sheet name (the answer lists the sheets that do exist), a CSV that is not UTF-8 (e.g. old Windows Arabic cp1256: save it as "CSV UTF-8"), files over 200 MB or 5,000,000 cells.
+- **Tests** (`tests/sheets_generators.rs`): random workbooks (1–3 sheets with Arabic names, numbers, texts, booleans, dates) checked cell by cell over A1:AF32; hand-written CSV files (3 separators, BOM, CRLF, quoting, blank cells); cell references against our own base-26 maths; number display; refused files. Main 10,000/10,000, held-out 10,000/10,000, sample 2,500 every run, **sweep 300,000/300,000 (100 %)**. Shapes 66–72 % (sweep 55 %, because a large run repeats small files).
+- **Found and fixed:** the `csv` crate dropped blank lines (rows shifted) → own parser. A `;` file whose text had a comma and a line break was read as comma-separated → the stray-quote rule.
+- **Generator fixed openly:** a one-column CSV whose text contains an unquoted comma is byte-for-byte the same as a two-column comma file, so no reader can tell them apart. Excel and LibreOffice quote such text, so the generator now does too (177 of 10,000 cases had this shape).
+- **Mutation check:** 4 deliberate bugs (stray-quote rule off, separator order flipped, BOM not removed, blank lines skipped) were each caught (1 to 1,057 failing cases).
+
 ### Still to do
-- Unit converter extras (tons vs tonnes, Egyptian units like فدان and قيراط), money with exchange rates that Ali enters, Hijri dates and Egypt's official holiday list, Excel/CSV reader, code runner.
+- Unit converter extras (tons vs tonnes, Egyptian units like فدان and قيراط), money with exchange rates that Ali enters, Hijri dates and Egypt's official holiday list, code runner. Excel extras: formulas are read as their saved results only; writing Excel files comes with the documents work.
 - Connect the calculator to the chat as a tool (needs the chat, Phase 1).
 - A screen for it, if Ali wants one (mock-ups first).
