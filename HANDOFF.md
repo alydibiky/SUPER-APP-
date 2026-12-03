@@ -15,6 +15,13 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 — Ali rejected M1–M5; Claude Code–style workspace options
+- **Ali said:** none of M1–M5. He wants it like Claude Code, but more organised, with no feature lost.
+- **Done:** `mockups/main_screen_claude_code.html`, published at https://claude.ai/artifact/MvXaFkYLyVhedohe8YGK4e. It has 8 organising rules (projects, status dots + "Needs you" filter, folded steps, pinned to-do, one side panel with Preview/Files/Sources/Activity, ask-first cards, one type box with team/mode/attach and "/" skills, Ctrl+K search + status bar) and 5 layouts K1–K5. K2 (project rail + sessions + panel) is recommended. Logged in `MOCKUPS.md`.
+- **Waiting on Ali:** his K picks + notes; Attune's colours and fonts.
+- **Next step:** one combined mock-up + "What I understood" list → his OK → tick PLAN item 5.
+- **Lesson:** none yet (nothing built).
+
 ### 2026-12-03 — Stack confirmed; main-screen mock-ups published
 - **Decided:** Ali said "do what you see best", so the stack is confirmed. The table is in `PLAN.md` Phase 0 item 4 (ticked).
 - **Done:** 5 main-screen layouts in `mockups/main_screen_options.html`, published at https://claude.ai/artifact/WgRqJFcoqK2Q7vBKEZh6pf. Each has a checkbox, a note box, "Copy my picks", and an Arabic RTL toggle. One crane-quote example runs through all of them: 3 × 18,000 + 6,000 = 60,000; VAT 8,400; total 68,400 EGP. Logged in `MOCKUPS.md`. M2 is recommended.
