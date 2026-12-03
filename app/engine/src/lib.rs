@@ -12,6 +12,7 @@
 //! Ideas from llama-swap (MIT, LRU unloading with TTL) and Jan's tauri-plugin-llamacpp (Apache-2.0, process lifecycle).
 
 pub mod backoff;
+pub mod download;
 pub mod health;
 pub mod http;
 pub mod memory;

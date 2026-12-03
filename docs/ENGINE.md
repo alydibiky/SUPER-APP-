@@ -94,3 +94,17 @@ Ideas from llama-swap (MIT: unload least-recently-used models) and Jan's tauri-p
 - **Start-up ladder (2026-12-03):** rung 0 normal → rung 1 without the job object → rung 2 CPU build (`engine-cpu/`, shipped in the installer). 2 start-up failures per rung; stays on a rung once ready; every rung starts in the engine's folder. Tests: 5 new supervisor tests + 1 host test. The build also starts the shipped CPU engine the app's way.
 - `GGML_DISABLE_VULKAN` only works in static builds; the Windows release loads `ggml-vulkan.dll` dynamically, so the CPU fallback is a separate CPU build.
 - **Compared with Jan (janhq/jan, Apache-2.0), which already starts llama.cpp on AMD Windows PCs:** same job object and no-window flag as ours; differences were (1) Jan pins the current folder to the engine's folder (llama.cpp loads every `ggml-*` file in the current folder, even foreign ones), and (2) Jan adds `CREATE_NEW_PROCESS_GROUP`. Both now match. Strongest suspect for the PX13 crash: the current folder (when Windows starts the app at login it is not the app's folder). Not proven until the PX13 runs it.
+
+
+## Safe model downloads (`app/engine/src/download.rs`), 2026-12-03
+For the agreed Models screen (`docs/MODELS_SCREEN.md`, U4).
+- **Libraries:** `ureq` 3.5.2 (web client, HTTPS + redirects) and `sha2` 0.11.3 (SHA-256), both MIT OR Apache-2.0, pinned exactly.
+- **Rules:**
+  - bytes go to `<name>.part`; the real name appears only after the SHA-256 matches (one rename);
+  - a dropped connection resumes from the last byte (HTTP Range); a server that ignores Range is handled (restart from 0, overwriting);
+  - a wrong size from the server stops at once (probably another file); a wrong checksum deletes the `.part`;
+  - Pause/Cancel keeps the `.part`, so the next start resumes;
+  - free disk must cover the rest + 2 GB; 8 tries in a row without a new byte → stop and report;
+  - an old wrong file under the real name is never trusted and never deleted early: it is replaced only by a checked file.
+- **Tests** (`tests/download.rs`): a fake unreliable server (random failed connects, cuts mid-file, ignored Range, random read sizes, lies about the size, corrupt bytes; leftover half files, too-long half files, old wrong files; cancel then resume). Oracle: the file equals the source byte for byte, or the right error with no broken file under the real name. Main 10,000/10,000, held-out 10,000/10,000, sample 2,500 every run; shapes 91 %. Plus a real local web server that cuts the first answer: resumed and correct.
+- **Mutation check:** 4 of 5 deliberate bugs caught (no restart when Range is ignored, no checksum, broken `.part` kept, size not checked: 233 to 586 failing cases). The 5th (not trimming the `.part` after a restart) changed no result, because the bytes are overwritten anyway; it stays as an extra safety line.

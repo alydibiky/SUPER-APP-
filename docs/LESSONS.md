@@ -491,3 +491,43 @@ match prev_word { Some("metric") => "tonne", Some("short") => "short_ton",
 - qirat / قيراط
 - metric ton (tonne) / طن متري
 - ambiguous / ملتبس (له أكتر من معنى)
+
+## Lesson 13 — Downloads that never leave a broken model (تحميل عمره ما يسيب موديل بايظ)
+
+**1. What and why.** Think of a truck bringing a 60-ton crane in parts. If the road is closed halfway, you don't send the parts back and start again; you continue tomorrow from where it stopped. And before you use the crane, you check every part against the list. Model files are 20–70 GB, and home internet drops. So the app: (1) keeps the half file as `name.part`, (2) continues from the last byte, (3) checks the whole file with its **SHA-256** (a fingerprint / بصمة) before using it.
+
+**2. The key code** (`app/engine/src/download.rs`, shortened):
+```rust
+let part = part_path(&job.dest);                 // "model.gguf.part": never the real name
+let mut have = len_of(&part);                    // bytes we already have
+let opened = fetch.open(&job.url, have)?;        // ask for "the rest, from byte `have`"
+if opened.total != job.size { return Err(SizeMismatch) }  // another file? stop
+if have > 0 && !opened.resumed { have = 0 }      // server sent all again: start over
+/* ... write bytes, retry if the connection drops ... */
+if sha256_file(&part)? != want {                  // fingerprint check
+    fs::remove_file(&part); return Err(ChecksumMismatch) }
+fs::rename(&part, &job.dest)?;                   // only now it gets its real name
+```
+
+**3. Safety.**
+- **Data:** a broken model can give wrong answers or crash the engine; it can never be used, because only a checked file gets the real name.
+- **Disk:** it refuses to start without room for the rest + 2 GB, so Windows never fills up.
+- **Internet:** nothing downloads without your OK (size + licence shown first).
+- **Tested:** 22,500 broken-internet cases plus a real web server; 4 deliberate bugs caught.
+
+**4. How it looks.**
+```
+model.gguf.part  [██████████░░░░░░░░░░] 9.0 / 22.4 GB   ← internet drops
+                  ↓ next try asks: "bytes from 9.0 GB"
+model.gguf.part  [████████████████████] 22.4 GB → SHA-256 ✓ → renamed to model.gguf
+```
+
+**5. Practice.** In `tests/download.rs`, find `real_http_resumes_after_a_cut`. Change the cut from a third (`/ 3`) to a half (`/ 2`) and run `cargo test --release --test download real_http`. It should still pass. Why?
+
+**6. Terms.**
+- download / تحميل
+- resume / يكمّل من مكان ما وقف
+- checksum, SHA-256 / بصمة الملف
+- partial file (.part) / ملف ناقص
+- HTTP Range / طلب جزء من الملف
+- rename / تغيير الاسم

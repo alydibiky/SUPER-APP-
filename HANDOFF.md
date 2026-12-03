@@ -15,6 +15,13 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-03 (night) — Models screen agreed; safe downloader
+- **Done:** Ali approved the automatic Models screen (U1–U5; U1 note "but the option to do so also" → "Use a model yourself" added, v2). Spec `docs/MODELS_SCREEN.md`. Downloader `app/engine/src/download.rs` (ureq 3.5.2 + sha2 0.11.3): resume, size check, SHA-256, cancel/resume; 22,500 cases 100 % + real web server; 4/5 mutations caught (5th has no effect, explained in ENGINE.md). Lesson 13.
+- **Not done:** model list with real SHA-256s, auto chooser (task #7), the screen itself, wiring into the app.
+- **Waiting on Ali:** U6 (decision log in "What happened") was not ticked; kept unless he says no.
+- **Next step:** build the auto chooser (which model per task, what to unload so it fits; 10k generator), then the model list from Hugging Face, then the screen.
+- **Lesson:** Lesson 13 (downloads).
+
 ### 2026-12-03 (evening) — ENGINE READY on the PX13; Egyptian units
 - **Done:**
   - **PX13: "Engine ready" in 6 s, restarted 0 times** (Ali's screenshot, installer of run 47206005163). Zero restarts = the first rung (Vulkan, normal start) worked, so the real cause was the start-up settings now copied from Jan (engine folder as current folder + `CREATE_NEW_PROCESS_GROUP`). The ladder stays as a safety net.
