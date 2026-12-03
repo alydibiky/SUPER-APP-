@@ -21,7 +21,7 @@ Keep each entry short. A new session should know where to start within one minut
   - Units (`app/tools/src/calc.rs`): feddan/qirat/sahm, short/long ton, Arabic unit words, "ton" and "كيلو" refused when ambiguous. Sweep 500,000 at 100 %, 4 mutations caught. `docs/TOOLS.md`, lesson 12.
 - **Not done:** confirm the rung from engine.log (optional; 0 restarts already says rung 0). Ardeb left out (sources disagree).
 - **Waiting on Ali:** nothing (feddan: he left it to us → 4,200 m²).
-- **Models screen mock-ups:** https://claude.ai/artifact/SbhzB97Ufx9h4eeXNTLztu (M1–M5, M2 recommended); waiting for Ali's pick. Meanwhile build the non-visible part (downloads with resume + SHA-256, fit check) which every option needs.
+- **Models screen mock-ups:** https://claude.ai/artifact/SbhzB97Ufx9h4eeXNTLztu (M1–M5); Ali wants it easy and automatic → https://claude.ai/artifact/4JFzt1K13peqzEH2RdyXrQ (U1–U6), waiting for his OK. Meanwhile build the non-visible part (downloads with resume + SHA-256, fit check) which every option needs.
 - **Next step:** Ali's Models pick → combined mock-up → build; then money with Ali's exchange rates, Hijri dates + holidays, maths solver.
 - **Lesson:** Lesson 12 (units).
 
