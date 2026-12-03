@@ -96,12 +96,15 @@ fn memory_case(seed: u64, hard: bool) -> Result<String, String> {
     let got = plan_load(budget, reserve, &loaded, &want);
     let sig = format!("{budget}/{reserve}/{:?}/{:?}", loaded.iter().map(|m| (m.size_mb, m.pinned, m.last_used)).collect::<Vec<_>>(), want.size_mb);
     let usable = budget.saturating_sub(reserve);
-    let sum = |v: &mut dyn Iterator<Item = &Loaded>| v.fold(0u64, |a, m| a.saturating_add(m.size_mb));
+    // Exact sums in u128. Oracle fix #2 (2026-12-03): the oracle used saturating u64 sums, the same
+    // mistake as the planner, so with huge sizes "x + max <= max" looked true. Both now count exactly.
+    let sum = |v: &mut dyn Iterator<Item = &Loaded>| v.map(|m| m.size_mb as u128).sum::<u128>();
+    let (usable, want_mb) = (usable as u128, want.size_mb as u128);
     // Oracle.
     if loaded.iter().any(|m| m.id == want.id) {
         return if got == Ok(vec![]) { Ok(sig) } else { Err(format!("seed {seed}: already loaded but got {got:?}")) };
     }
-    if want.size_mb > usable {
+    if want_mb > usable {
         return match got {
             Err(PlanError::TooBig { .. }) => Ok(sig),
             _ => Err(format!("seed {seed}: should be TooBig, got {got:?}")),
@@ -110,7 +113,7 @@ fn memory_case(seed: u64, hard: bool) -> Result<String, String> {
     let pinned_used = sum(&mut loaded.iter().filter(|m| m.pinned));
     // Oracle fix (found by the generator): compare totals, not "free" space. "Free" clamps at 0 and hides
     // pinned models that already exceed the budget, which made the first oracle wrong for 0 MB models.
-    let fits_after_all_unpinned = pinned_used.saturating_add(want.size_mb) <= usable;
+    let fits_after_all_unpinned = pinned_used + want_mb <= usable;
     match got {
         Err(PlanError::PinnedInTheWay { .. }) => {
             if fits_after_all_unpinned {
@@ -131,13 +134,13 @@ fn memory_case(seed: u64, hard: bool) -> Result<String, String> {
                 }
             }
             let remain = sum(&mut loaded.iter().filter(|m| !set.contains(&m.id)));
-            if remain.saturating_add(want.size_mb) > usable {
+            if remain + want_mb > usable {
                 return Err(format!("seed {seed}: plan does not fit: {remain} + {} > {usable}", want.size_mb));
             }
             // Minimal: without the last unload it would not fit.
             if let Some(last) = ids.last() {
-                let back = loaded.iter().find(|m| &m.id == last).unwrap().size_mb;
-                if remain.saturating_add(back).saturating_add(want.size_mb) <= usable {
+                let back = loaded.iter().find(|m| &m.id == last).unwrap().size_mb as u128;
+                if remain + back + want_mb <= usable {
                     return Err(format!("seed {seed}: unloaded {last} without needing to"));
                 }
             }

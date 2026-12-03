@@ -39,9 +39,11 @@ pub fn plan_load(budget_mb: u64, reserve_mb: u64, loaded: &[Loaded], want: &Want
         return Err(PlanError::TooBig { need_mb: want.size_mb, usable_mb: usable });
     }
     // Count what stays in use (not "what is free"): if the loaded models already exceed the budget,
-    // "free" would be stuck at 0 and hide how far over we are.
-    let mut used: u64 = loaded.iter().fold(0u64, |a, m| a.saturating_add(m.size_mb));
-    let fits = |used: u64| used.saturating_add(want.size_mb) <= usable;
+    // "free" would be stuck at 0 and hide how far over we are. Counted in u128 so the total can never
+    // overflow and get stuck at the maximum (found by the random tests: a stuck total minus an unloaded
+    // model gave a too-small number, and a plan that did not fit was approved).
+    let mut used: u128 = loaded.iter().map(|m| m.size_mb as u128).sum();
+    let fits = |used: u128| used + want.size_mb as u128 <= usable as u128;
     if fits(used) {
         return Ok(Vec::new());
     }
@@ -53,12 +55,12 @@ pub fn plan_load(budget_mb: u64, reserve_mb: u64, loaded: &[Loaded], want: &Want
         if fits(used) {
             break;
         }
-        used = used.saturating_sub(m.size_mb);
+        used -= m.size_mb as u128;
         out.push(m.id.clone());
     }
     if fits(used) {
         Ok(out)
     } else {
-        Err(PlanError::PinnedInTheWay { need_mb: want.size_mb, free_after_unpinned_mb: usable.saturating_sub(used) })
+        Err(PlanError::PinnedInTheWay { need_mb: want.size_mb, free_after_unpinned_mb: (usable as u128).saturating_sub(used) as u64 })
     }
 }
