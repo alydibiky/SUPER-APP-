@@ -697,3 +697,34 @@ desk.log("answered", &model, detail);             // 5. written down
 | swap | تبديل | unload one model, load another |
 | event | حدث | a small message from Rust to the screen |
 | history | سجل المحادثة | earlier messages sent with the new one |
+
+## Lesson 18 — Exact sums answered by code, not guessed (الحسابات بالظبط بالكود، مش تخمين)
+
+**1. What we built and why.** If you ask a person "15,000 × 1.14?", a careful person grabs a calculator (آلة حاسبة) instead of guessing. Now the app does the same thing. When a message is **only** a calculation or a unit conversion, the calculator answers it exactly in a few milliseconds, with no model needed (it even works before any model is downloaded). The answer is labelled "computed exactly by code". If the sum can be read two ways ("5 tons": metric, short or long?), it **asks** instead of guessing.
+
+**2. The key code** (`app/tools/src/quick.rs`):
+```rust
+let c = core(text);                      // take off polite words: "احسب", "how much is", "؟"
+if !looks_like_maths(&c) { return None; } // needs a number AND an operation, and few words
+let r = calculate(&c);                   // the exact calculator (fend), the same one as before
+if r.ok { return Some(Quick::Answer { expr: c, value: r.value, exact: r.exact }); }
+// ton / kilo / comma / percent that can be read two ways → ask; anything else → the model reads it
+```
+The guard `looks_like_date_or_phone` stops "2026-12-03" from being "calculated" as 2011. A mutation test proved it: with the guard removed, the test fails.
+
+**3. Safety.**
+- Normal sentences full of numbers ("I need a 50 ton crane for 3 days") are never caught; a test checks 21 of them.
+- The value is never changed. Arabic screens only show it with Arabic digits.
+- Both the question and the answer are kept in the chat history, so the model knows them later.
+
+**4. How it looks:** in the Chat, the answer appears in big digits, with "Calculator · computed exactly by code" under it.
+
+**5. Practice for Ali.** In the Chat, type `احسب 3 فدان الى متر مربع` and check that the answer is 12600 m². Then type `5 tons to kg` and see it ask which ton you mean.
+
+**6. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| tool | أداة | exact code the app uses instead of guessing |
+| instant answer | رد فوري | answered by code with no model |
+| ambiguous | ليه أكتر من معنى | can be read in two ways |
+| guard | حماية / شرط | a check that blocks a known wrong case |

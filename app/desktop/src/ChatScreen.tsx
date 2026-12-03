@@ -2,7 +2,7 @@
 // the plan, loading, words and timing come from the Rust chat desk; every line from chatText.ts.
 import { useEffect, useRef, useState } from "react";
 import { clearChat, onChat, sendChat, stopChat } from "./chat";
-import { apply, busy, errorLine, loadingLine, metaLine, newTurn, type Turn } from "./chatText";
+import { apply, askLine, busy, errorLine, loadingLine, metaLine, newTurn, shownAnswer, type Turn } from "./chatText";
 import { t, type Lang } from "./i18n";
 import { getView } from "./models";
 
@@ -51,7 +51,8 @@ export function ChatScreen({ lang, first, onOpenModels }: { lang: Lang; first?: 
               {tn.loading && <p className="mute small">{loadingLine(lang, tn, names)}</p>}
               {!tn.loading && busy(tn) && !tn.answer && <p className="mute small">{t(lang, "chat.thinking")}</p>}
               {tn.thinking && <details className="small"><summary className="mute">{t(lang, "chat.showThinking")}</summary><p dir="auto" className="pre mute">{tn.thinking}</p></details>}
-              {tn.answer && <p dir="auto" className="pre">{tn.answer}{busy(tn) && <span className="caret" />}</p>}
+              {tn.answer && <p dir="auto" className={"pre" + (tn.why?.startsWith("tool") ? " result" : "")}>{shownAnswer(lang, tn)}{busy(tn) && <span className="caret" />}</p>}
+              {tn.ask && <p className="warn">{askLine(lang, tn.ask.detail)}</p>}
               {tn.error && (
                 <p className="warn small">{errorLine(lang, tn.error.code)}{" "}
                   {["nothing_downloaded", "nothing_fits", "manual_too_big"].includes(tn.error.code) && <button className="ghost" onClick={onOpenModels}>{t(lang, "chat.openModels")}</button>}

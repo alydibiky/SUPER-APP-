@@ -15,6 +15,15 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-04 (night) — Calculator answers in the chat
+- **Done:**
+  - `app/tools/src/quick.rs` + `ChatEvent::Ask`: pure calculations are answered exactly by code, with no model and even with no engine. Ambiguous units are asked about instead of guessed.
+  - Tests: 22,500 generated 100 %; 21 normal sentences never caught; date guard checked by mutation; `calculator_answers_without_any_model`.
+  - Real chat test re-run: Brain first word 280 ms, swap 408 ms.
+  - Lesson 18.
+- **Next step:** dates in chat (days between, add working days with Egyptian weekends), then saved chats.
+- **Lesson:** Lesson 18.
+
 ### 2026-12-03 (after midnight) — Chat works end to end (ready for the real models)
 - **Done:** Ali was busy, so I prepared everything the models need once they are downloaded:
   - **Job finder** `app/engine/src/jobs.rs`. Generator results: 93.8 % on the first run, 100 % after the fixes it found:

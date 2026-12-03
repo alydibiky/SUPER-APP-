@@ -24,6 +24,8 @@ pub enum ChatEvent {
     /// The model is being loaded (can take seconds for a big one).
     Loading { model: String },
     Token { text: String },
+    /// A calculation that can be read two ways (ton, kilo, comma, percent): the app asks instead of guessing.
+    Ask { code: String, detail: String },
     Thinking { text: String },
     Done { model: String, finish: String, first_ms: Option<u64>, total_ms: u64, load_ms: u64 },
     /// code: engine_not_ready | busy | empty | nothing_downloaded | nothing_fits | manual_too_big | load | engine | in_stream
@@ -87,6 +89,29 @@ impl ChatDesk {
     fn turn(&self, host: &EngineHost, desk: &ModelsDesk, text: &str, has_image: bool, max_tokens: Option<u32>, emit: &mut dyn FnMut(ChatEvent)) {
         let cancel = Arc::new(AtomicBool::new(false));
         *self.cancel.lock().unwrap() = Some(cancel.clone());
+        // 0: only a calculation? The calculator answers exactly, at once, with no model (code decides exact things).
+        let t0 = std::time::Instant::now();
+        if let Some(q) = superapp_tools::quick::quick(text) {
+            let (answer, why) = match q {
+                superapp_tools::quick::Quick::Answer { value, exact, .. } => {
+                    emit(ChatEvent::Plan { job: "Tool".into(), sure: true, model: "calculator".into(), why: if exact { "tool_exact" } else { "tool_rounded" }.into(), unload: vec![] });
+                    emit(ChatEvent::Token { text: value.clone() });
+                    (value, if exact { "tool_exact" } else { "tool_rounded" })
+                }
+                superapp_tools::quick::Quick::Ask { error, detail, .. } => {
+                    emit(ChatEvent::Plan { job: "Tool".into(), sure: true, model: "calculator".into(), why: "tool_ask".into(), unload: vec![] });
+                    emit(ChatEvent::Ask { code: error.into(), detail: detail.clone() });
+                    (detail, "tool_ask")
+                }
+            };
+            let ms = t0.elapsed().as_millis() as u64;
+            let mut h = self.history.lock().unwrap();
+            h.push(Msg { role: "user".into(), content: text.to_string() });
+            h.push(Msg { role: "assistant".into(), content: answer });
+            drop(h);
+            desk.log("answered", "calculator", format!("job:Tool why:{why} first_ms:{ms}"));
+            return emit(ChatEvent::Done { model: "calculator".into(), finish: "stop".into(), first_ms: Some(ms), total_ms: ms, load_ms: 0 });
+        }
         let (Some(port), "ready") = (host.port(), host.status().state) else {
             return emit(ChatEvent::Error { code: "engine_not_ready".into(), detail: host.status().state.into() });
         };

@@ -8,6 +8,7 @@ export type ChatEvent =
   | { kind: "plan"; job: string; sure: boolean; model: string; why: string; unload: string[] }
   | { kind: "loading"; model: string }
   | { kind: "token"; text: string }
+  | { kind: "ask"; code: string; detail: string }
   | { kind: "thinking"; text: string }
   | { kind: "done"; model: string; finish: string; first_ms: number | null; total_ms: number; load_ms: number }
   | { kind: "error"; code: string; detail: string };

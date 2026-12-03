@@ -70,3 +70,15 @@ Rule 7 is a real bug in fend's rounding, found by sweeping one million random ca
 - Money with exchange rates that Ali enters, Hijri dates and Egypt's official holiday list, code runner. Excel extras: formulas are read as their saved results only; writing Excel files comes with the documents work.
 - Connect the calculator to the chat as a tool (needs the chat, Phase 1).
 - A screen for it, if Ali wants one (mock-ups first).
+
+## Instant answers in the chat (`src/quick.rs`)
+- A message that is **only** a calculation or unit conversion is answered by `calc::calculate` before any model, and the answer says so.
+- Ambiguous units or numbers (ton, kilo, comma, percent) → the app asks which one is meant.
+- **Rule for catching a message:**
+  - it has a number and an operation (+ − × ÷ ^ %, "of", or a conversion word such as to / in / الى / لـ);
+  - it has at most 8 words that contain letters;
+  - it is not a date or phone number (two or more "-" or "/" between digits).
+- **Tests** (`tests/quick_generators.rs`):
+  - 10k wrapped calculations, 10k held-out and a 2.5k sample, all 100 %;
+  - 21 normal sentences with numbers, none caught;
+  - a mutation check of the date guard, caught.

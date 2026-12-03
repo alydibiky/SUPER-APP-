@@ -19,6 +19,7 @@ tauri = { version = "=2.13.0", features = [] }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
 superapp-engine = { path = "../../engine" }
+superapp_tools = { path = "../../tools" }
 
 # Official Tauri plugins (Apache-2.0 OR MIT), exact versions: start with Windows, and one copy of the app at a time.
 [target.'cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))'.dependencies]

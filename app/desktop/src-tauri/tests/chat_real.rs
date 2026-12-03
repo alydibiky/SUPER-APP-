@@ -146,3 +146,24 @@ fn event_shapes_match_the_screen() {
     assert_eq!(j(ChatEvent::Error { code: "busy".into(), detail: String::new() }), r#"{"kind":"error","code":"busy","detail":""}"#);
     assert_eq!(j(ChatEvent::Plan { job: "General".into(), sure: true, model: "b".into(), why: "best".into(), unload: vec![] }), r#"{"kind":"plan","job":"General","sure":true,"model":"b","why":"best","unload":[]}"#);
 }
+
+/// A pure calculation is answered by the calculator at once, exactly, even with no engine at all.
+#[test]
+fn calculator_answers_without_any_model() {
+    let chat = ChatDesk::default();
+    let host = EngineHost::new(None, vec![], 1024); // no engine installed
+    let desk = ModelsDesk::new(vec![], std::env::temp_dir(), std::env::temp_dir(), Arc::new(NoWeb));
+    let mut evs = Vec::new();
+    chat.send(&host, &desk, "احسب ١٥٠٠٠ × ١٫١٤ لو سمحت", false, None, &mut |e| evs.push(e));
+    assert!(matches!(&evs[0], ChatEvent::Plan { model, why, .. } if model == "calculator" && why == "tool_exact"), "{evs:?}");
+    assert_eq!(evs[1], ChatEvent::Token { text: "17100".into() });
+    assert!(matches!(&evs[2], ChatEvent::Done { model, finish, .. } if model == "calculator" && finish == "stop"));
+    let mut evs = Vec::new();
+    chat.send(&host, &desk, "5 tons to kg", false, None, &mut |e| evs.push(e));
+    assert!(matches!(&evs[1], ChatEvent::Ask { code, .. } if code == "ambiguous_ton"), "{evs:?}");
+    // A normal sentence still needs the engine (and says so clearly).
+    let mut evs = Vec::new();
+    chat.send(&host, &desk, "I need a 50 ton crane for 3 days", false, None, &mut |e| evs.push(e));
+    assert!(matches!(&evs[0], ChatEvent::Error { code, .. } if code == "engine_not_ready"), "{evs:?}");
+    assert_eq!(chat.history().len(), 4, "both calculator turns are remembered for the model");
+}

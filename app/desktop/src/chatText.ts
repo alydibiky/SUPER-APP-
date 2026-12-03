@@ -1,6 +1,6 @@
 // The chat's state and every line it shows, in one place, from exact numbers. The screen only draws.
 import type { ChatEvent } from "./chat";
-import { t, type Key, type Lang } from "./i18n";
+import { localDigits, t, type Key, type Lang } from "./i18n";
 import { jobLabel } from "./modelsText";
 import type { Job } from "./models";
 
@@ -16,6 +16,8 @@ export interface Turn {
   loading: boolean;
   done?: { finish: string; first_ms: number | null; total_ms: number; load_ms: number };
   error?: { code: string; detail: string };
+  /** The calculator could read it two ways and asks which one (never guesses). */
+  ask?: { code: string; detail: string };
 }
 
 export const newTurn = (user: string): Turn => ({ user, answer: "", thinking: "", unload: [], loading: false });
@@ -26,6 +28,7 @@ export function apply(turn: Turn, e: ChatEvent): Turn {
     case "plan": return { ...turn, job: e.job, sure: e.sure, model: e.model, why: e.why, unload: e.unload };
     case "loading": return { ...turn, loading: true, model: e.model };
     case "token": return { ...turn, loading: false, answer: turn.answer + e.text };
+    case "ask": return { ...turn, loading: false, ask: { code: e.code, detail: e.detail } };
     case "thinking": return { ...turn, loading: false, thinking: turn.thinking + e.text };
     case "done": return { ...turn, loading: false, model: e.model, done: { finish: e.finish, first_ms: e.first_ms, total_ms: e.total_ms, load_ms: e.load_ms } };
     case "error": return { ...turn, loading: false, error: { code: e.code, detail: e.detail } };
@@ -45,6 +48,12 @@ const JOBS = ["General", "EgyptianArabic", "Coding", "Search", "Photos", "Second
 /** Under each answer: which job, which model, and how fast. */
 export function metaLine(lang: Lang, turn: Turn, names: Record<string, string>): string {
   if (!turn.model) return "";
+  // Answered by code, not a model: say so plainly.
+  if (turn.why === "tool_exact" || turn.why === "tool_rounded" || turn.why === "tool_ask") {
+    const parts = [t(lang, turn.why === "tool_rounded" ? "chat.tool.rounded" : "chat.tool.exact")];
+    if (turn.done?.first_ms != null) parts.push(t(lang, "chat.first", { s: secs(turn.done.first_ms) }));
+    return parts.join(" · ");
+  }
   const model = names[turn.model] ?? turn.model;
   const job = turn.job && JOBS.includes(turn.job) ? jobLabel(lang, turn.job as Job) : turn.job ?? "";
   const parts = [t(lang, "chat.meta", { job, model })];
@@ -68,3 +77,11 @@ const ERR: Record<string, Key> = {
 };
 
 export const errorLine = (lang: Lang, code: string) => t(lang, ERR[code] ?? "chat.err.engine");
+
+export const askLine = (lang: Lang, detail: string) => t(lang, "chat.ask", { detail });
+
+/** A calculator answer in Arabic shows Arabic digits; the value itself is never changed. */
+export function shownAnswer(lang: Lang, turn: Turn): string {
+  if (lang === "ar" && (turn.why === "tool_exact" || turn.why === "tool_rounded")) return localDigits(lang, turn.answer);
+  return turn.answer;
+}

@@ -2,7 +2,7 @@
 // must be exactly the words in order; meta lines must name the model and give exact seconds.
 import { describe, expect, it } from "vitest";
 import type { ChatEvent } from "../src/chat";
-import { apply, busy, errorLine, loadingLine, metaLine, newTurn, secs } from "../src/chatText";
+import { apply, busy, errorLine, loadingLine, metaLine, newTurn, secs, shownAnswer } from "../src/chatText";
 import type { Lang } from "../src/i18n";
 
 function rng(seed: number) {
@@ -68,5 +68,22 @@ describe("exact rules", () => {
     expect(metaLine("en", tn, NAMES)).toBe("Everyday questions (the Brain) · Qwen3.8-Flash-Next GSQ-RCO Q2_0 + vision · your pick · first word in 0.2 s · loaded in 0.4 s · stopped by you");
     expect(metaLine("ar", tn, NAMES)).toContain("Qwen3.8-Flash-Next");
     expect(errorLine("en", "brand_new")).toBe("The engine stopped answering. It repairs itself; try again.");
+  });
+});
+
+describe("calculator answers", () => {
+  it("say they were computed by code, and keep the value exact", () => {
+    let tn = apply(newTurn("احسب ١٥٠٠٠ × ١٫١٤"), { kind: "plan", job: "Tool", sure: true, model: "calculator", why: "tool_exact", unload: [] });
+    tn = apply(tn, { kind: "token", text: "17100.5" });
+    tn = apply(tn, { kind: "done", model: "calculator", finish: "stop", first_ms: 3, total_ms: 3, load_ms: 0 });
+    expect(metaLine("en", tn, {})).toBe("Calculator · computed exactly by code · first word in 0.0 s");
+    expect(shownAnswer("ar", tn)).toBe("١٧١٠٠٫٥");
+    expect(shownAnswer("en", tn)).toBe("17100.5");
+    expect(tn.answer).toBe("17100.5");
+  });
+  it("ask instead of guessing", () => {
+    const tn = apply(newTurn("5 tons"), { kind: "ask", code: "ambiguous_ton", detail: "tonne (1000 kg) / short ton (907.18474 kg)" });
+    expect(tn.ask?.code).toBe("ambiguous_ton");
+    expect(busy(tn)).toBe(true); // done arrives next
   });
 });
