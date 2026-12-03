@@ -86,6 +86,15 @@ jobs:
           Copy-Item third_party/checksums.txt app/desktop/src-tauri/engine/ -Force
           Get-ChildItem app/desktop/src-tauri/engine | Select-Object Name, Length
 
+      # The shipped (Vulkan) engine, started exactly like the app starts it, with its log printed.
+      # Not fatal: the log is what we need; the installer is still built either way.
+      - name: Shipped engine starts like in the app (prints engine.log)
+        continue-on-error: true
+        working-directory: app/engine
+        run: |
+          $env:SUPERAPP_APP_ENGINE = (Resolve-Path ../desktop/src-tauri/engine/llama-server.exe).Path
+          cargo test --release --test router_real shipped_engine -- --nocapture
+
       - name: App host tests (Windows, with the real llama-server)
         working-directory: app/desktop/src-tauri
         run: |

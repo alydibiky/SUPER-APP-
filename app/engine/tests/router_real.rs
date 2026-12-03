@@ -138,3 +138,56 @@ fn real_router_load_swap_pin_and_broken() {
     std::fs::remove_dir_all(&dir).unwrap();
     let _ = Path::new("");
 }
+
+/// The engine that ships inside the app (Vulkan build), started exactly the way the app starts it:
+/// no console window, router mode, output into a log. Needs SUPERAPP_APP_ENGINE; otherwise SKIPPED.
+/// Added after the PX13 showed the engine closing ~3 s after every start in the app, while the same
+/// engine started by hand in a console ran fine (and took ~21 s to start).
+#[test]
+fn shipped_engine_starts_like_in_the_app() {
+    let Ok(server) = std::env::var("SUPERAPP_APP_ENGINE") else {
+        println!("SKIPPED: set SUPERAPP_APP_ENGINE to the shipped llama-server to run this test");
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("sa_ship_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("models")).unwrap();
+    let log = dir.join("logs").join("engine.log");
+    let port = free_port();
+    let cfg = Config {
+        program: server,
+        args: ["--host", "127.0.0.1", "--port", &port.to_string(), "--models-dir", &dir.join("models").to_string_lossy(), "--models-max", "0", "--no-models-autoload"].iter().map(|s| s.to_string()).collect(),
+        port,
+        startup_timeout: Duration::from_secs(120),
+        check_every: Duration::from_millis(500),
+        fails_allowed: 3,
+        policy: RestartPolicy { base_ms: 500, max_ms: 1_000, window_ms: 600_000, max_crashes: 2 },
+        log_path: Some(log.clone()),
+    };
+    let t0 = Instant::now();
+    let mut sup = Supervisor::new(cfg);
+    let stop = sup.stop_switch();
+    let watcher = std::thread::spawn(move || {
+        // Keep it running 15 s after it becomes healthy, to see that it also STAYS up.
+        let mut healthy_at = None;
+        while t0.elapsed() < Duration::from_secs(150) {
+            if healthy_at.is_none() && superapp_engine::health::is_healthy(port, Duration::from_millis(300)) {
+                healthy_at = Some(t0.elapsed());
+            }
+            if healthy_at.is_some_and(|h| t0.elapsed() > h + Duration::from_secs(15)) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(200));
+        }
+        stop.store(true, std::sync::atomic::Ordering::SeqCst);
+        healthy_at
+    });
+    sup.run_until_stopped();
+    let healthy_at = watcher.join().unwrap();
+    let text = std::fs::read_to_string(&log).unwrap_or_else(|e| format!("(no log: {e})"));
+    println!("---- events: {:?}\n---- healthy after: {healthy_at:?}\n---- engine.log:\n{text}\n---- end", sup.events);
+    use superapp_engine::supervisor::Event;
+    assert!(sup.events.contains(&Event::Healthy), "shipped engine never became healthy");
+    assert!(!sup.events.iter().any(|e| matches!(e, Event::Exited(_))), "shipped engine closed by itself");
+    let _ = std::fs::remove_dir_all(&dir);
+}
