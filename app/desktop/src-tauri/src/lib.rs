@@ -1,13 +1,14 @@
 //! The desktop app's Rust side: starts the engine quietly when the app opens, answers the screen's
 //! "how is the engine?" question, and stops the engine cleanly when the app closes.
 
+pub mod chat;
 pub mod host;
 pub mod models;
 
 use host::{find_server, EngineHost, LoadOut, ModelOut, StatusOut, DEFAULT_BUDGET_MB};
 use models::{ModelsDesk, ViewOut};
 use std::sync::Arc;
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 #[tauri::command]
 fn engine_status(host: tauri::State<'_, EngineHost>) -> StatusOut {
@@ -61,6 +62,25 @@ fn model_pick(desk: tauri::State<'_, ModelsDesk>, id: Option<String>) -> Result<
     desk.pick(id).map_err(String::from)
 }
 
+/// Send Ali's message. The answer arrives word by word as "chat" events; this returns when it is finished.
+#[tauri::command]
+async fn chat_send(app: tauri::AppHandle, text: String, has_image: bool) {
+    let _ = tauri::async_runtime::spawn_blocking(move || {
+        let (host, desk, chat) = (app.state::<EngineHost>(), app.state::<ModelsDesk>(), app.state::<chat::ChatDesk>());
+        chat.send(&host, &desk, &text, has_image, None, &mut |ev| { let _ = app.emit("chat", ev); });
+    }).await;
+}
+
+#[tauri::command]
+fn chat_stop(chat: tauri::State<'_, chat::ChatDesk>) -> bool {
+    chat.stop()
+}
+
+#[tauri::command]
+fn chat_clear(chat: tauri::State<'_, chat::ChatDesk>) {
+    chat.clear()
+}
+
 /// Flag the app gets when Windows starts it at log-on: run the engine, keep the window hidden.
 pub const BACKGROUND_FLAG: &str = "--background";
 
@@ -111,13 +131,14 @@ pub fn run() {
             // Downloads sit next to the models folder (same disk), so moving a finished model in is one rename.
             let models_dir = host.models_dir.clone().unwrap_or_else(|| std::path::PathBuf::from("models"));
             let downloads_dir = models_dir.with_file_name("downloads");
+            app.manage(chat::ChatDesk::default());
             app.manage(ModelsDesk::new(catalog, downloads_dir, models_dir, Arc::new(superapp_engine::download::Web::default())));
             host.log_path = data.as_ref().map(|d| d.join("logs").join("engine.log"));
             host.start();
             app.manage(host);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![engine_status, engine_try_again, models_list, model_load, model_unload, catalog_view, model_download, model_download_pause, model_pick])
+        .invoke_handler(tauri::generate_handler![engine_status, engine_try_again, models_list, model_load, model_unload, catalog_view, model_download, model_download_pause, model_pick, chat_send, chat_stop, chat_clear])
         .build(tauri::generate_context!())
         .expect("error while building the app")
         .run(|app, event| {

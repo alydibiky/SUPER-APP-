@@ -148,6 +148,11 @@ impl ModelsDesk {
             .unwrap_or(0)
     }
 
+    /// Write one line in "What the app decided" (used by the chat for each answer).
+    pub fn log(&self, kind: &'static str, model: &str, detail: String) {
+        Self::note(&self.log, self.born, kind, model, detail);
+    }
+
     /// The whole screen in one answer. `loaded`: (id, state) from the engine.
     pub fn view(&self, loaded: &[(String, &str, Option<u64>)], budget_mb: u64, reserve_mb: u64) -> ViewOut {
         let dl = self.dl.lock().unwrap().clone();

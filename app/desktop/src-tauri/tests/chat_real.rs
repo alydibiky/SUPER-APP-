@@ -1,0 +1,137 @@
+//! The whole chat path with the REAL llama-server and two tiny real models standing in for the Brain
+//! and Jais: job → model → load (and swap when memory is short) → word-by-word answer → log.
+//! Needs SUPERAPP_REAL_LLAMA and SUPERAPP_REAL_MODELS (the CI sets both); otherwise it says SKIPPED.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use superapp_desktop_lib::chat::{trim_history, ChatDesk, ChatEvent};
+use superapp_desktop_lib::host::EngineHost;
+use superapp_desktop_lib::models::ModelsDesk;
+use superapp_engine::catalog;
+use superapp_engine::download::{Fetch, Opened};
+use superapp_engine::stream::Msg;
+
+struct NoWeb;
+impl Fetch for NoWeb {
+    fn open(&self, _: &str, _: u64) -> Result<Opened, String> { Err("no web in this test".into()) }
+}
+
+const SMALL: &str = "SmolLM2-135M-Instruct-Q4_K_M.gguf";
+const BIG: &str = "SmolLM2-360M-Instruct-Q4_K_M.gguf";
+
+fn setup() -> Option<(EngineHost, ModelsDesk, PathBuf)> {
+    let (Ok(server), Ok(src)) = (std::env::var("SUPERAPP_REAL_LLAMA"), std::env::var("SUPERAPP_REAL_MODELS")) else {
+        println!("SKIPPED: set SUPERAPP_REAL_LLAMA and SUPERAPP_REAL_MODELS");
+        return None;
+    };
+    let root = std::env::temp_dir().join(format!("sa_chat_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let models = root.join("models");
+    // Same layout as the real app: one folder per model, named by its id.
+    for (id, file) in [("brain", BIG), ("jais", SMALL)] {
+        std::fs::create_dir_all(models.join(id)).unwrap();
+        std::fs::copy(PathBuf::from(&src).join(file), models.join(id).join(file)).unwrap();
+    }
+    let size = |f: &str| std::fs::metadata(PathBuf::from(&src).join(f)).unwrap().len();
+    let entry = |id: &str, jobs: &str, file: &str| format!(
+        r#"{{"id":"{id}","name":"{id} (test)","jobs":[{jobs}],"pinned":false,"repo":"t/{id}","commit":"{c}","licence":"Apache-2.0","licence_note":["test","تجربة"],"files":[{{"path":"{file}","size":{},"sha256":"{s}"}}]}}"#,
+        size(file), c = "a".repeat(40), s = "b".repeat(64));
+    let list = catalog::parse(&format!(r#"{{"models":[{},{}]}}"#, entry("brain", r#""General","Photos","Coding","Search","SecondOpinion""#, BIG), entry("jais", r#""EgyptianArabic""#, SMALL))).unwrap();
+    // Room for only one of the two at a time, so the second question must swap (unload the first).
+    let mut host = EngineHost::new(Some(PathBuf::from(server)), vec!["-c".into(), "2048".into()], 300);
+    host.reserve_mb = 0;
+    host.models_dir = Some(models.clone());
+    host.start();
+    let end = Instant::now() + Duration::from_secs(60);
+    while host.status().state != "ready" {
+        assert!(Instant::now() < end, "engine never ready: {:?}", host.status());
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let desk = ModelsDesk::new(list, root.join("downloads"), models, Arc::new(NoWeb));
+    Some((host, desk, root))
+}
+
+fn turn(chat: &ChatDesk, host: &EngineHost, desk: &ModelsDesk, text: &str, stop_after_first: bool) -> Vec<ChatEvent> {
+    let mut evs = Vec::new();
+    chat.send(host, desk, text, false, Some(24), &mut |e| {
+        if stop_after_first && matches!(e, ChatEvent::Token { .. }) { chat.stop(); }
+        evs.push(e);
+    });
+    evs
+}
+
+fn text_of(evs: &[ChatEvent]) -> String {
+    evs.iter().filter_map(|e| if let ChatEvent::Token { text } = e { Some(text.as_str()) } else { None }).collect()
+}
+
+#[test]
+fn real_chat_job_model_swap_stream_stop() {
+    let Some((host, desk, root)) = setup() else { return };
+    let chat = ChatDesk::default();
+
+    // 1. English → General → the Brain is loaded, then answers word by word.
+    let evs = turn(&chat, &host, &desk, "Say hello in one short sentence.", false);
+    let ChatEvent::Plan { job, model, why, .. } = &evs[0] else { panic!("{evs:?}") };
+    assert_eq!((job.as_str(), model.as_str(), why.as_str()), ("General", "brain", "best"));
+    assert!(matches!(&evs[1], ChatEvent::Loading { model } if model == "brain"), "{evs:?}");
+    let ChatEvent::Done { finish, first_ms, load_ms, total_ms, .. } = evs.last().unwrap() else { panic!("{evs:?}") };
+    let answer = text_of(&evs);
+    assert!(!answer.trim().is_empty(), "empty answer");
+    assert!(finish == "stop" || finish == "length", "{finish}");
+    println!("MEASURED brain: load {load_ms} ms, question → first word {} ms, whole answer {total_ms} ms: {answer:?}", first_ms.unwrap());
+
+    // 2. Egyptian Arabic → Jais. Only one fits, so the Brain is unloaded first (the plan says so).
+    let evs = turn(&chat, &host, &desk, "عايز اعرف ازاي الونش بيشتغل", false);
+    let ChatEvent::Plan { job, model, unload, .. } = &evs[0] else { panic!("{evs:?}") };
+    assert_eq!((job.as_str(), model.as_str(), unload.clone()), ("EgyptianArabic", "jais", vec!["brain".to_string()]));
+    let ChatEvent::Done { first_ms, load_ms, .. } = evs.last().unwrap() else { panic!("{evs:?}") };
+    println!("MEASURED swap brain → jais: load {load_ms} ms, first word {} ms", first_ms.unwrap());
+    let loaded: Vec<String> = host.models().into_iter().filter(|m| m.state == "loaded").map(|m| m.id).collect();
+    assert_eq!(loaded, vec!["jais".to_string()]);
+
+    // 3. Same job again: already loaded, no Loading step.
+    let evs = turn(&chat, &host, &desk, "و كمان ايه اللي ممكن يبوظ فيه", false);
+    assert!(!evs.iter().any(|e| matches!(e, ChatEvent::Loading { .. })), "{evs:?}");
+
+    // 4. Ali's own pick wins: English, but he chose Jais.
+    desk.pick(Some("jais".into())).unwrap();
+    let evs = turn(&chat, &host, &desk, "What is a crane?", false);
+    assert!(matches!(&evs[0], ChatEvent::Plan { model, why, .. } if model == "jais" && why == "manual"), "{evs:?}");
+    desk.pick(None).unwrap();
+
+    // 5. Stop after the first word: ends at once, says so, and keeps what was written.
+    let evs = turn(&chat, &host, &desk, "Count from 1 to 100.", true);
+    let ChatEvent::Done { finish, .. } = evs.last().unwrap() else { panic!("{evs:?}") };
+    assert_eq!(finish, "stopped_by_you");
+
+    // History: Ali's words exactly as typed, one answer each.
+    let h = chat.history();
+    assert_eq!(h.len(), 10);
+    assert_eq!(h[2].content, "عايز اعرف ازاي الونش بيشتغل");
+    // The decisions are written down.
+    let log = desk.view(&[], 300, 0).log;
+    assert_eq!(log.iter().filter(|l| l.kind == "answered").count(), 5, "{log:?}");
+    assert!(log.iter().any(|l| l.kind == "unloaded" && l.model == "brain"), "{log:?}");
+
+    host.shutdown();
+    // 6. Engine stopped: a clear error, no hang.
+    let evs = turn(&chat, &host, &desk, "hello", false);
+    assert!(matches!(&evs[0], ChatEvent::Error { code, .. } if code == "engine_not_ready"), "{evs:?}");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn empty_and_history_trim() {
+    let chat = ChatDesk::default();
+    let host = EngineHost::new(None, vec![], 1024);
+    let desk = ModelsDesk::new(vec![], std::env::temp_dir(), std::env::temp_dir(), Arc::new(NoWeb));
+    let mut evs = Vec::new();
+    chat.send(&host, &desk, "  \n ", false, None, &mut |e| evs.push(e));
+    assert_eq!(evs, vec![ChatEvent::Error { code: "empty".into(), detail: String::new() }]);
+    let m = |s: &str| Msg { role: "user".into(), content: s.into() };
+    let h = vec![m("aaaa"), m("bbbb"), m("cc")];
+    assert_eq!(trim_history(&h, 6), vec![m("bbbb"), m("cc")]);
+    assert_eq!(trim_history(&h, 1), vec![m("cc")], "the newest message is always kept");
+    assert_eq!(trim_history(&h, 100).len(), 3);
+}
