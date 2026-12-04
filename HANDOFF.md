@@ -15,6 +15,21 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-04 (no Brave) — Ali doesn't want a key: no-key search options shown
+- **Done:**
+  - Ali said "I don't want Brave because it needs API" → options page K1–K4: https://claude.ai/artifact/AF2xqGZWQYLMVVKXLAjZfo (`mockups/web_nokey_options.html`), EN/AR, light/dark, desktop/phone checked.
+  - Facts checked:
+    - DuckDuckGo: its terms point to an acceptable-use policy; scraping guides say it forbids scraping and blocks repeated automatic requests.
+    - Open-Meteo: free, no key, non-commercial, <10k calls a day.
+    - SearXNG: AGPL (not allowed).
+    - Mojeek: needs a key and a card.
+  - Ali also asked whether the model should spot client names instead of code. My answer: yes; the local model marks names and rewrites the search, and code stays as the safety net (exact parts, re-check, ask if unsure).
+- **Waiting on Ali:**
+  - his K pick;
+  - OK on "model spots names".
+- **Next step:** on his pick, add a new `Searcher` (web_turn.rs trait) for it. Move the Brave code to `archive/brave_search/` with a README (never delete), and update Settings → Internet (no key field). Then build the model name check.
+- **Lesson:** none new (no code changed).
+
 ### 2026-12-04 (web search built, P1) — Ask first / search by itself / private / sources, EN+AR, light+dark
 - **Done:**
   - Ali picked **P1**: Brave from the normal connection, only the search words leave; recorded in MOCKUPS.md + docs/WEB_SEARCH.md.
