@@ -39,6 +39,18 @@ pub const SYSTEM: &str = "You are Ali's private assistant inside the Super App, 
 Answer in the same language and dialect he writes in: Egyptian Arabic gets Egyptian Arabic, English gets English. \
 Be clear and short unless he asks for detail. Never invent numbers, names, prices or facts; if you are not sure, say so.";
 
+/// The instructions plus today's date from Ali's laptop clock (a model can't know the date by itself).
+/// A date that can't be read is left out rather than guessed.
+pub fn system_prompt(today: Option<&str>) -> String {
+    match today.map(superapp_tools::dates::parse_date) {
+        Some(Ok(d)) => {
+            let (en, _) = superapp_tools::dates::weekday_names(d);
+            format!("{SYSTEM} Today is {d} ({en}), from Ali's laptop clock. Your own knowledge stops at your training date: for news, prices, rates or anything that may have changed since, say so instead of guessing.")
+        }
+        _ => SYSTEM.to_string(),
+    }
+}
+
 /// Keep the conversation small enough for the model's memory: the newest turns, up to this many characters.
 pub const HISTORY_CHARS: usize = 24_000;
 
@@ -49,6 +61,8 @@ pub struct ChatDesk {
     busy: AtomicBool,
     /// Where chats are saved (None in tests that don't need saving).
     store: Option<ChatStore>,
+    /// Today's date from the laptop's clock (set by the screen with each message).
+    today: Mutex<Option<String>>,
     /// The chat on screen; created on its first finished answer.
     current: Mutex<Option<SavedChat>>,
 }
@@ -112,6 +126,10 @@ impl ChatDesk {
         self.store.as_ref().ok_or(StoreError::NotFound)?.trash(id)?;
         if self.current_id().as_deref() == Some(id) { self.clear(); }
         Ok(())
+    }
+
+    pub fn set_today(&self, d: Option<String>) {
+        *self.today.lock().unwrap() = d;
     }
 
     pub fn current_id(&self) -> Option<String> {
@@ -244,7 +262,8 @@ impl ChatDesk {
             if !l.unloaded.is_empty() { desk.log("unloaded", &l.unloaded.join(", "), format!("for:{model}")); }
         }
         // 4: stream
-        let mut msgs = vec![Msg { role: "system".into(), content: SYSTEM.into() }];
+        let today = self.today.lock().unwrap().clone();
+        let mut msgs = vec![Msg { role: "system".into(), content: system_prompt(today.as_deref()) }];
         let mut past = trim_history(&self.history(), HISTORY_CHARS.saturating_sub(text.chars().count()));
         msgs.append(&mut past);
         msgs.push(Msg { role: "user".into(), content: text.to_string() });

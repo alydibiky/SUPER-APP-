@@ -189,3 +189,14 @@ fn calendar_answers_without_any_model_in_alis_language() {
     chat.send(&host, &desk, "the meeting is on 3/12/2026", false, None, &mut |e| evs.push(e));
     assert!(matches!(&evs[0], ChatEvent::Error { code, .. } if code == "engine_not_ready"), "{evs:?}");
 }
+
+#[test]
+fn todays_date_goes_to_the_model() {
+    use superapp_desktop_lib::chat::{system_prompt, SYSTEM};
+    assert!(system_prompt(Some("2026-12-04")).contains("Today is 2026-12-04 (Friday)"));
+    assert!(system_prompt(Some("٤/١٢/٢٠٢٦")).contains("Today is 2026-12-04 (Friday)"));
+    // a date that can't be read is left out, never guessed
+    assert_eq!(system_prompt(Some("31/2/2026")), SYSTEM);
+    assert_eq!(system_prompt(Some("")), SYSTEM);
+    assert_eq!(system_prompt(None), SYSTEM);
+}

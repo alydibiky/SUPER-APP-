@@ -20,8 +20,14 @@ export async function onChat(cb: (e: ChatEvent) => void): Promise<() => void> {
   return () => { previewListeners = previewListeners.filter((x) => x !== cb); };
 }
 
+/** Today's date on this laptop's clock, in its own time zone: "2026-12-04". */
+export function today(d = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
 export async function sendChat(text: string): Promise<void> {
-  if (inTauri()) return invoke("chat_send", { text, hasImage: false });
+  if (inTauri()) return invoke("chat_send", { text, hasImage: false, today: today() });
   return previewAnswer(text);
 }
 

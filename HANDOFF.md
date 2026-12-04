@@ -15,6 +15,14 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-04 (later) — Today's date to the model; web-search options page
+- **Done:**
+  - Every chat message now carries today's date from the laptop clock (`chat.ts today()` → `chat_send` → `chat.rs system_prompt`). An unreadable date is left out, never guessed. The model is also told to say when something may have changed since its training. Tests: `todays_date_goes_to_the_model`, `today()` in vitest (40 pass). Lesson 21.
+  - Ali asked: "the app should tell me if the question needs internet and switch to web search". Options page W1–W5: https://claude.ai/artifact/EogE9utZg1SXB6WkpJnQMe (`mockups/web_search_options.html`), logged in MOCKUPS.md.
+- **Waiting on Ali:** his pick from W1–W5.
+- **Next step:** after his pick: (1) build the "needs internet" detector in code with a 10k generator (prices/rates/news/weather/links/"latest" vs sums/dates/files); (2) research search services (licence, cost, privacy) and show them as options. Both need no web access to start except (2).
+- **Lesson:** Lesson 21.
+
 ### 2026-12-04 — Saved chats + a download-order bug fixed
 - **Done:**
   - **Windows build failure found and fixed (real bug):** a download was marked finished before its model had arrived and the engine had restarted (models.rs). The new test `finished_means_arrived_and_engine_restarted` (slow engine restart) fails on the old order every time. Build 47230226125 failed on this; 47228490819 (963c9ee) passed.

@@ -65,9 +65,10 @@ fn model_pick(desk: tauri::State<'_, ModelsDesk>, id: Option<String>) -> Result<
 
 /// Send Ali's message. The answer arrives word by word as "chat" events; this returns when it is finished.
 #[tauri::command]
-async fn chat_send(app: tauri::AppHandle, text: String, has_image: bool) {
+async fn chat_send(app: tauri::AppHandle, text: String, has_image: bool, today: Option<String>) {
     let _ = tauri::async_runtime::spawn_blocking(move || {
         let (host, desk, chat) = (app.state::<EngineHost>(), app.state::<ModelsDesk>(), app.state::<chat::ChatDesk>());
+        chat.set_today(today);
         chat.send(&host, &desk, &text, has_image, None, &mut |ev| { let _ = app.emit("chat", ev); });
     }).await;
 }

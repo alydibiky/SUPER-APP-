@@ -129,3 +129,11 @@ describe("saved chats", () => {
     expect(rowTitle("ar", { id: "c1", title: "ونش ٥٠ طن", updated_ms: 0, turns: 1 })).toBe("ونش ٥٠ طن");
   });
 });
+
+describe("today's date", () => {
+  it("is the laptop's own local date, zero-padded", async () => {
+    const { today } = await import("../src/chat");
+    expect(today(new Date(2026, 11, 4, 23, 59))).toBe("2026-12-04"); // late at night stays the same day
+    expect(today(new Date(2027, 0, 1, 0, 0))).toBe("2027-01-01");
+  });
+});

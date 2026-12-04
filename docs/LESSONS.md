@@ -805,3 +805,37 @@ words.iter().all(|w| hay.contains(w.as_str()))
 | atomic save | حفظ مرة واحدة | write a copy, then swap it in, so it's never half-saved |
 | trash / backup | سلة / نسخة احتياطي | kept aside, can be brought back |
 | search | بحث / دوّر | find chats that hold every word you typed |
+
+## Lesson 21 — Telling the model today's date (تاريخ النهارده للموديل)
+
+**1. What we built and why.** A model is like a very smart person who has been asleep since the day its training ended: it doesn't know what day it is. Your laptop's clock does. So with every message, the app now adds one line to the model's instructions: "Today is 2026-12-04 (Friday), from Ali's laptop clock". It also tells the model to say so when something may have changed since its training (prices, news), instead of guessing.
+
+**2. The key code** (`app/desktop/src/chat.ts` and `src-tauri/src/chat.rs`):
+```ts
+export function today(d = new Date()) {            // the laptop's own local date
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+```
+```rust
+match today.map(parse_date) {                       // checked by the same date reader as the calendar
+    Some(Ok(d)) => format!("{SYSTEM} Today is {d} ({weekday}), from Ali's laptop clock. …"),
+    _ => SYSTEM.to_string(),                        // can't read it → leave it out, never guess
+}
+```
+
+**3. Safety.** No internet is used; the date comes from the laptop. A broken date (like 31/2/2026) is left out instead of being passed on wrong.
+
+**4. How it looks:**
+```
+ You  ──"كام يوم لحد رمضان؟"──▶ App adds: "Today is 2026-12-04 (Friday)" ──▶ Model
+```
+
+**5. Practice for Ali.** Ask the chat "النهارده إيه؟" once a model is downloaded. It should say Friday 4 December 2026, the same as your laptop's clock.
+
+**6. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| system prompt | تعليمات النظام | the instructions the model reads before your message |
+| local time | الوقت المحلي | the time where your laptop is, not in another country |
+| training date | تاريخ التدريب | the last day the model learned anything new |
