@@ -118,39 +118,33 @@ for (const lang of ["en", "ar"]) {
     const sideways = async (what) => { if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) { problems++; console.error(`${what} ${lang}/${scheme}: page scrolls sideways`); } };
     await page.goto(base);
     const ask = async (text) => { await page.getByTestId("type-box").fill(text); await page.getByTestId("type-box").press("Enter"); };
-    // 1. no key yet: the card says how to add one
-    await ask(lang === "ar" ? "سعر الدولار النهارده كام؟" : "What is the dollar rate today?");
-    await page.getByTestId("web-settings").waitFor();
-    await page.waitForTimeout(400); // let the page finish fading in
-    await page.screenshot({ path: `${out}/web_nokey_${lang}_${scheme}.png` });
-    // 2. Settings → Internet: paste a key, it is saved and only its end is shown
-    await page.getByTestId("web-settings").click();
+    // 1. Settings → Internet: one switch, no key (the search is free)
+    await page.locator(".rail .railbtn").first().click();
+    await page.getByTestId("feat-settings").click();
     await page.getByTestId("settings").waitFor();
-    await page.getByTestId("key-input").fill("not a key");
-    await page.getByTestId("key-save").click();
-    await page.getByRole("alert").waitFor();
-    await page.getByTestId("key-input").fill("BSA_preview_key_0123456789WXYZ");
-    await page.getByTestId("key-save").click();
-    await page.getByTestId("key-saved").waitFor();
-    if ((await page.getByTestId("settings").innerText()).includes("0123456789")) { problems++; console.error(`settings ${lang}: the key is shown`); }
-    await page.locator("details.adv summary").click();
+    if (/Brave|paste|الزق/i.test(await page.getByTestId("settings").innerText())) { problems++; console.error(`settings ${lang}: still talks about a key`); }
     await sideways("settings");
     await page.waitForTimeout(400); // let the page finish fading in
     await page.screenshot({ path: `${out}/settings_internet_${lang}_${scheme}.png`, fullPage: true });
-    // 3. Card A (Off): asks, shows the exact words; then B: searching → sources → answer
+    // 3. Card A (Off): "Understood", asks, shows the exact lines; then B: live steps → sources → answer → number check
     await ask(lang === "ar" ? "سعر الدولار النهارده كام؟" : "What is the dollar rate today?");
     await page.getByTestId("web-ask").last().waitFor();
     await sideways("card A");
     await page.waitForTimeout(400); // let the page finish fading in
     await page.screenshot({ path: `${out}/web_a_${lang}_${scheme}.png` });
+    if (!(await page.getByTestId("understood").last().isVisible())) { problems++; console.error(`card A ${lang}: no "Understood" line`); }
     await page.getByTestId("web-search").last().click();
     await page.getByTestId("web-searching").waitFor();
+    await page.locator("[data-testid=web-searching] .steps li").nth(2).waitFor({ timeout: 10000 });
+    await page.screenshot({ path: `${out}/web_steps_${lang}_${scheme}.png` });
     await page.getByTestId("web-sources").waitFor({ timeout: 10000 });
     await page.getByTestId("chat-stop").waitFor({ state: "detached", timeout: 10000 });
     const meta = await page.getByTestId("chat-meta").last().innerText();
     if (!meta.includes(lang === "ar" ? "صفحات اتقرت" : "pages read")) { problems++; console.error(`web ${lang}: meta without pages read: ${meta}`); }
+    await page.getByTestId("web-checked").last().waitFor();
     if (lang === "ar") {
-      const txt = (await page.locator(".turn").last().locator(".ans").innerText()).replace(/https?:\/\/\S+/g, "").replace(/example\.(com|org)/g, "")
+      // the answer itself and the number check keep the model's own digits on purpose (so Ali can match them)
+      const txt = (await page.locator(".turn").last().locator(".ans").evaluate((el) => { const c = el.cloneNode(true); c.querySelectorAll("p.pre, [data-testid=web-checked], details").forEach((x) => x.remove()); return c.innerText; })).replace(/https?:\/\/\S+/g, "").replace(/example\.(com|org)/g, "")
         // model names keep their own digits (same rule as the Models screen check)
         .split(/\n/).map((l) => require("../../engine/catalog/team_p.json").models.reduce((x, m) => x.split(m.name).join(""), l)).join("\n");
       if (/[0-9]/.test(txt)) { problems++; console.error(`web ar: Western digit in: ${txt.match(/.{0,20}[0-9].{0,20}/)[0]}`); }

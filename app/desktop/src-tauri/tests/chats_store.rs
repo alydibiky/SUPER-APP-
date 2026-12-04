@@ -62,8 +62,10 @@ fn chat(r: &mut R, id: String) -> SavedChat {
         ask: if r.below(8) == 0 { Some(("ambiguous_ton".into(), text(r, 3))) } else { None },
         // web sources (titles in any language, odd links), or a failed search
         web: match r.below(4) {
-            0 => Some(superapp_desktop_lib::chats::SavedWeb { query: text(r, 4), at: "2026-12-04 10:42".into(), sources: (0..r.below(8)).map(|i| superapp_desktop_lib::web_turn::Source { title: text(r, 3), url: format!("https://s{i}.example/{}?a=1&b=\"2\"", r.below(99)), opened: r.below(2) == 0 }).collect(), failed: None }),
-            1 => Some(superapp_desktop_lib::chats::SavedWeb { query: text(r, 2), failed: Some(r.pick(&["offline", "bad_key", "limit"]).into()), ..Default::default() }),
+            0 => Some(superapp_desktop_lib::chats::SavedWeb { query: text(r, 4), at: "2026-12-04 10:42".into(), sources: (0..r.below(8)).map(|i| superapp_desktop_lib::web_turn::Source { title: text(r, 3), url: format!("https://s{i}.example/{}?a=1&b=\"2\"", r.below(99)), opened: r.below(2) == 0 }).collect(), failed: None,
+                understood: text(r, 3), steps: (0..r.below(6)).map(|_| (r.pick(&["search", "read", "known", "round", "blocked", "cleaned"]).to_string(), text(r, 2))).collect(),
+                checked: (0..r.below(5)).map(|_| superapp_desktop_lib::chats::CheckedNum { shown: r.pick(&["48.50", "١٢٫٥", "1,250"]).into(), sources: (1..=r.below(3)).collect() }).collect() }),
+            1 => Some(superapp_desktop_lib::chats::SavedWeb { query: text(r, 2), failed: Some(r.pick(&["offline", "blocked", "service"]).into()), ..Default::default() }),
             _ => None,
         },
     }}).collect();

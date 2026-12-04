@@ -208,42 +208,58 @@ fn todays_date_goes_to_the_model() {
 #[test]
 fn real_chat_with_web_search() {
     use superapp_desktop_lib::chats::ChatStore;
-    use superapp_desktop_lib::web_turn::{Searcher, SettingsStore, WebDesk};
-    use superapp_engine::websearch::{Hit, SearchError};
+    use superapp_desktop_lib::web_turn::{SettingsStore, WebChoice, WebDesk};
+    use superapp_engine::freesearch::{Got, Web};
+    // A fake web shaped like DuckDuckGo + a bank page; `true` = no internet.
     struct Fake(bool);
-    impl Searcher for Fake {
-        fn search(&self, _: &str, _: &str, _: bool) -> Result<Vec<Hit>, SearchError> {
-            if self.0 { return Err(SearchError::Offline("no network".into())); }
-            Ok(vec![Hit { title: "NBE rates".into(), url: "https://nbe.example/rates".into(), snippet: "USD buy 48.50 sell 48.60".into() }])
+    impl Web for Fake {
+        fn get(&self, url: &str) -> Result<Got, String> {
+            if self.0 { return Err("no network".into()); }
+            let body = if url.contains("duckduckgo") {
+                "<div class=\"result results_links web-result \"><a class=\"result__a\" href=\"//duckduckgo.com/l/?uddg=https%3A%2F%2Fnbe.example%2Frates\">NBE rates</a><a class=\"result__snippet\">USD buy 48.50 sell 48.60</a></div>".to_string()
+            } else if url.contains("er-api") {
+                r#"{"result":"success","base_code":"USD","time_last_update_utc":"today","rates":{"USD":1,"EGP":48.55}}"#.to_string()
+            } else { "<p>US Dollar: buy 48.50, sell 48.60</p>".to_string() };
+            Ok(Got { status: 200, content_type: "text/html".into(), body })
         }
-        fn page(&self, _: &str) -> Option<String> { Some("US Dollar: buy 48.50, sell 48.60".into()) }
     }
     let Some((host, desk, root)) = setup("web") else { return };
+    let find = |evs: &[ChatEvent], f: &dyn Fn(&ChatEvent) -> bool| evs.iter().any(f);
     for offline in [false, true] {
         let st = SettingsStore::open(root.join(format!("internet_{offline}.json")));
         st.set_auto(true).unwrap();
-        st.set_key("BSA_test_0123456789").unwrap();
         let chat = ChatDesk::with_store(ChatStore::new(root.join(format!("chats_{offline}"))))
-            .with_web(WebDesk { settings: st, searcher: Arc::new(Fake(offline)), names: vec![] });
+            .with_web(WebDesk { settings: st, web: Arc::new(Fake(offline)), names: vec![] });
         chat.set_clock(Some("2026-12-04 10:42".into()));
+        let t0 = Instant::now();
         let evs = turn(&chat, &host, &desk, "what is the dollar rate today", false);
-        assert!(matches!(&evs[0], ChatEvent::Searching { reason, .. } if reason == "rate"), "{evs:?}");
+        // the tiny test model rarely writes a readable plan: then code's own plan is used (never stuck)
+        assert!(find(&evs, &|e| matches!(e, ChatEvent::Searching { .. })), "{evs:?}");
         if offline {
-            assert_eq!(evs[1], ChatEvent::WebFailed { code: "offline".into() });
+            assert!(find(&evs, &|e| *e == ChatEvent::WebFailed { code: "offline".into() }), "{evs:?}");
         } else {
-            assert!(matches!(&evs[1], ChatEvent::Sources { at, sources, .. } if at == "2026-12-04 10:42" && sources.len() == 1 && sources[0].opened), "{evs:?}");
+            assert!(find(&evs, &|e| matches!(e, ChatEvent::Sources { at, sources, .. } if at == "2026-12-04 10:42" && sources.iter().any(|s| s.opened))), "{evs:?}");
         }
         assert!(matches!(evs.last().unwrap(), ChatEvent::Done { .. }), "{evs:?}");
         assert!(!text_of(&evs).trim().is_empty());
         let saved = chat.open(&chat.current_id().unwrap()).unwrap();
         let w = saved.turns[0].web.clone().unwrap();
-        assert_eq!((w.query.as_str(), w.failed.is_some()), ("what is the dollar rate today", offline));
-        println!("MEASURED web turn (offline={offline}): {}", text_of(&evs));
+        assert_eq!(w.failed.is_some(), offline);
+        println!("MEASURED web turn (offline={offline}) in {} ms: {}", t0.elapsed().as_millis(), text_of(&evs));
     }
+    // Off (the start): the model plans, then the card waits for Ali; his "yes" searches exactly those lines.
+    let st = SettingsStore::open(root.join("internet_off.json"));
+    let chat = ChatDesk::with_store(ChatStore::new(root.join("chats_off"))).with_web(WebDesk { settings: st, web: Arc::new(Fake(false)), names: vec![] });
+    let evs = turn(&chat, &host, &desk, "what is the dollar rate today", false);
+    let Some(ChatEvent::WebAsk { queries, .. }) = evs.iter().find(|e| matches!(e, ChatEvent::WebAsk { .. })).cloned() else { panic!("{evs:?}") };
+    assert!(!find(&evs, &|e| matches!(e, ChatEvent::Searching { .. } | ChatEvent::Done { .. })), "nothing searched before Ali says yes: {evs:?}");
+    let mut evs = vec![];
+    chat.send_with(&host, &desk, "what is the dollar rate today", false, Some(24), Some(WebChoice::Search { query: String::new(), queries: queries.clone() }), &mut |e| evs.push(e));
+    assert!(find(&evs, &|e| matches!(e, ChatEvent::Searching { query, reason } if reason == "chosen" && *query == queries.join(" · "))), "{evs:?}");
+    assert!(matches!(evs.last().unwrap(), ChatEvent::Done { .. }), "{evs:?}");
     let log = desk.view(&[], 300, 0).log;
-    assert!(log.iter().any(|l| l.kind == "web_search" && l.detail.contains("results:1 opened:1")), "{log:?}");
+    assert!(log.iter().any(|l| l.kind == "web_search" && l.detail.contains("opened:")), "{log:?}");
     assert!(log.iter().any(|l| l.kind == "web_failed" && l.detail.contains("offline")), "{log:?}");
-    assert!(!log.iter().any(|l| l.detail.contains("BSA_test")), "the key is never logged");
     host.shutdown();
     let _ = std::fs::remove_dir_all(root);
 }

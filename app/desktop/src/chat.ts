@@ -10,7 +10,10 @@ export type ChatEvent =
   | { kind: "token"; text: string }
   | { kind: "ask"; code: string; detail: string }
   | { kind: "thinking"; text: string }
-  | { kind: "web_ask"; reason: string; query: string; clean: string | null; private: string[]; no_key: boolean }
+  | { kind: "web_ask"; reason: string; understood: string; queries: string[]; clean: string[]; private: string[] }
+  | { kind: "understood"; text: string; route: string; deep: boolean }
+  | { kind: "web_step"; step: string; detail: string }
+  | { kind: "checked"; numbers: CheckedNum[] }
   | { kind: "searching"; query: string; reason: string }
   | { kind: "sources"; query: string; at: string; sources: Source[] }
   | { kind: "web_failed"; code: string }
@@ -20,8 +23,11 @@ export type ChatEvent =
 /** One web page behind an answer. `opened`: the page itself was read, not only its short summary. */
 export interface Source { title: string; url: string; opened: boolean }
 
-/** Ali's answer to the web card: search exactly these words, or answer without internet. */
-export type WebChoice = { kind: "search"; query: string } | { kind: "no_web" };
+/** A number from the answer and the sources ([1] = 1) whose text holds it. Empty = couldn't confirm. */
+export interface CheckedNum { shown: string; sources: number[] }
+
+/** Ali's answer to the web card: search exactly these lines, or answer without internet. */
+export type WebChoice = { kind: "search"; queries: string[] } | { kind: "no_web" };
 
 /** Listen to the answer's events; returns a function that stops listening. */
 export async function onChat(cb: (e: ChatEvent) => void): Promise<() => void> {
@@ -47,29 +53,19 @@ export async function sendChat(text: string, web?: WebChoice): Promise<void> {
   return previewAnswer(text, web);
 }
 
-// ---- Settings → Internet (src-tauri/src/web_turn.rs). The key itself never comes back: only its end. ----
-export interface WebSettings { auto: boolean; has_key: boolean; key_end: string }
-let previewWeb: WebSettings & { key: string } = { auto: false, has_key: false, key_end: "", key: "" };
-const shown = (w: typeof previewWeb): WebSettings => ({ auto: w.auto, has_key: w.has_key, key_end: w.key_end });
+// ---- Settings → Internet (src-tauri/src/web_turn.rs): one switch. The search is free, no key. ----
+export interface WebSettings { auto: boolean }
+let previewWeb: WebSettings = { auto: false };
 
 export async function getWebSettings(): Promise<WebSettings> {
   if (inTauri()) return invoke<WebSettings>("web_settings");
-  return shown(previewWeb);
+  return { ...previewWeb };
 }
 
 export async function setWebAuto(on: boolean): Promise<WebSettings> {
   if (inTauri()) return invoke<WebSettings>("web_set_auto", { on });
-  previewWeb = { ...previewWeb, auto: on };
-  return shown(previewWeb);
-}
-
-/** Save Ali's own key ("" removes it). Throws "Shape" when it can't be a key. */
-export async function setWebKey(key: string): Promise<WebSettings> {
-  if (inTauri()) return invoke<WebSettings>("web_set_key", { key });
-  const k = key.trim();
-  if ((k && (k.length < 8 || k.length > 200)) || /[^\x21-\x7e]/.test(k)) throw "Shape";
-  previewWeb = { ...previewWeb, key: k, has_key: !!k, key_end: k.slice(-4) };
-  return shown(previewWeb);
+  previewWeb = { auto: on };
+  return { ...previewWeb };
 }
 
 export async function stopChat(): Promise<void> {
@@ -86,7 +82,7 @@ export async function clearChat(): Promise<void> {
 export interface SavedTurn {
   user: string; answer: string; thinking: string; job: string; model: string; why: string; finish: string;
   first_ms: number | null; total_ms: number; load_ms: number; ask: [string, string] | null;
-  web?: { query: string; at: string; sources: Source[]; failed: string | null } | null;
+  web?: { query: string; at: string; sources: Source[]; failed: string | null; understood?: string; steps?: [string, string][]; checked?: CheckedNum[] } | null;
 }
 export interface SavedChat { id: string; title: string; created_ms: number; updated_ms: number; turns: SavedTurn[] }
 export interface ChatRow { id: string; title: string; updated_ms: number; turns: number }
@@ -150,30 +146,40 @@ async function previewAnswer(text: string, web?: WebChoice): Promise<void> {
   const emit = (e: ChatEvent) => previewListeners.forEach((l) => l(e));
   previewStop = false;
   const typed = text.split(/\s+/).filter(Boolean).join(" ");
-  let searched: { query: string; at: string; sources: Source[] } | null = null;
+  let searched: { query: string; at: string; sources: Source[]; understood: string; steps: [string, string][] } | null = null;
+  const understood = ar ? "عايز تعرف: " + typed.slice(0, 50) : "You want to know: " + typed.slice(0, 50);
+  const lines = ar ? [typed, "dollar rate Egypt today"] : [typed, "سعر الدولار في مصر النهارده"];
   if (!web && PREVIEW_WEB.test(text)) {
     const priv = text.match(PREVIEW_PRIVATE) ?? [];
-    if (priv.length || !previewWeb.auto || !previewWeb.has_key) {
-      const clean = priv.length ? text.replace(PREVIEW_PRIVATE, " ").split(/\s+/).filter(Boolean).join(" ") : null;
+    if (priv.length || !previewWeb.auto) {
+      const clean = priv.length ? lines.map((l) => l.replace(PREVIEW_PRIVATE, " ").split(/\s+/).filter(Boolean).join(" ")) : [];
       const kinds = [...new Set(priv.map((p) => (/[,٬]/.test(p) ? "money" : /[A-Za-zء-ي]/.test(p) ? "name" : "phone")))].sort();
-      return emit({ kind: "web_ask", reason: /الجو|weather/i.test(text) ? "weather" : "rate", query: typed, clean, private: kinds, no_key: !previewWeb.has_key });
+      emit({ kind: "understood", text: understood, route: "search", deep: false });
+      return emit({ kind: "web_ask", reason: /الجو|weather/i.test(text) ? "weather" : "rate", understood, queries: lines, clean, private: kinds });
     }
-    web = { kind: "search", query: typed };
+    web = { kind: "search", queries: lines };
   }
   if (web?.kind === "search") {
-    emit({ kind: "searching", query: web.query, reason: "rate" });
-    await new Promise((r) => setTimeout(r, 400));
-    if (previewStop) return emit({ kind: "error", code: "stopped", detail: "" });
+    emit({ kind: "understood", text: understood, route: "search", deep: false });
+    emit({ kind: "searching", query: web.queries.join(" · "), reason: "rate" });
+    const steps: [string, string][] = [...web.queries.map((q): [string, string] => ["search", q]), ["read", "example.com"], ["read", "example.org"]];
+    for (const [step, detail] of steps) {
+      await new Promise((r) => setTimeout(r, 350));
+      if (previewStop) return emit({ kind: "error", code: "stopped", detail: "" });
+      emit({ kind: "web_step", step, detail });
+    }
     const at = clock();
     const sources: Source[] = [
       { title: ar ? "مصدر تجريبي (مش صفحة حقيقية)" : "Preview source (not a real page)", url: "https://example.com/preview-1", opened: true },
-      { title: ar ? "مصدر تجريبي تاني" : "Another preview source", url: "https://www.example.org/preview-2", opened: false },
+      { title: ar ? "مصدر تجريبي تاني" : "Another preview source", url: "https://www.example.org/preview-2", opened: true },
     ];
-    emit({ kind: "sources", query: web.query, at, sources });
-    searched = { query: web.query, at, sources };
+    emit({ kind: "sources", query: web.queries.join(" · "), at, sources });
+    searched = { query: web.queries.join(" · "), at, sources, understood, steps };
   }
   emit({ kind: "plan", job: ar ? "EgyptianArabic" : "General", sure: true, model: ar ? "jais" : "brain", why: "best", unload: [] });
-  const words = (ar ? "ده رد تجريبي في المعاينة. الرد الحقيقي هييجي من الموديل على اللابتوب." : "This is a preview answer. The real answer comes from the model on your laptop.").split(/(?<= )/);
+  const words = (searched
+    ? (ar ? "ده رد تجريبي في المعاينة: السعر 48.50 [1] و 12.27 [2]. الرد الحقيقي هييجي من الموديل على اللابتوب." : "This is a preview answer: the rate is 48.50 [1] and 12.27 [2]. The real answer comes from the model on your laptop.")
+    : (ar ? "ده رد تجريبي في المعاينة. الرد الحقيقي هييجي من الموديل على اللابتوب." : "This is a preview answer. The real answer comes from the model on your laptop.")).split(/(?<= )/);
   const t0 = performance.now();
   let first: number | null = null;
   let said = "";
@@ -185,6 +191,9 @@ async function previewAnswer(text: string, web?: WebChoice): Promise<void> {
     emit({ kind: "token", text: w });
   }
   const total = Math.round(performance.now() - t0);
-  previewKeep({ user: text, answer: said, thinking: "", job: ar ? "EgyptianArabic" : "General", model: ar ? "jais" : "brain", why: "best", finish: previewStop ? "stopped_by_you" : "stop", first_ms: first, total_ms: total, load_ms: 0, ask: null, web: searched && { ...searched, failed: null } });
+  // preview of the number check: 48.50 is "in" source 1, 12.27 in none (the real check is code in Rust)
+  const checked: CheckedNum[] = searched ? [{ shown: "48.50", sources: [1] }, { shown: "12.27", sources: [] }] : [];
+  if (checked.length && !previewStop) emit({ kind: "checked", numbers: checked });
+  previewKeep({ user: text, answer: said, thinking: "", job: ar ? "EgyptianArabic" : "General", model: ar ? "jais" : "brain", why: "best", finish: previewStop ? "stopped_by_you" : "stop", first_ms: first, total_ms: total, load_ms: 0, ask: null, web: searched && { ...searched, failed: null, checked } });
   emit({ kind: "done", model: ar ? "jais" : "brain", finish: previewStop ? "stopped_by_you" : "stop", first_ms: first, total_ms: total, load_ms: 0 });
 }

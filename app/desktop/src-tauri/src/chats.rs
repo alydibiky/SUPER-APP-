@@ -46,9 +46,25 @@ pub struct SavedWeb {
     pub at: String,
     #[serde(default)]
     pub sources: Vec<crate::web_turn::Source>,
-    /// Why it could not run (offline, bad_key…), if it failed.
+    /// Why it could not run (offline, blocked…), if it failed.
     #[serde(default)]
     pub failed: Option<String>,
+    /// What the model understood Ali wants (S1).
+    #[serde(default)]
+    pub understood: String,
+    /// The steps as they happened: (kind, detail), e.g. ("search", "سعر الدولار اليوم").
+    #[serde(default)]
+    pub steps: Vec<(String, String)>,
+    /// Numbers in the answer and the sources that hold them (S4).
+    #[serde(default)]
+    pub checked: Vec<CheckedNum>,
+}
+
+/// A number from the answer and the sources ([1] = 1) whose text holds it. Empty = couldn't confirm.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+pub struct CheckedNum {
+    pub shown: String,
+    pub sources: Vec<usize>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

@@ -936,3 +936,50 @@ Ali types ─► calculator/calendar? ─► needs internet? ─no─► model a
 | setting / toggle | إعداد / مفتاح تشغيل | an On/Off switch that's remembered |
 | fake (test double) | نسخة تجريبية | a pretend internet used in tests, so tests never go online |
 | in parallel | في نفس الوقت | several pages read at once instead of one after another |
+
+## Lesson 24 — Smart free search: the model plans, code checks the numbers (بحث مجاني ذكي)
+
+**1. What we built and why.** Imagine a new assistant at the crane yard. Before he phones anyone, he repeats your question back: "Understood: you want today's dollar price in pounds." Then he picks who to call: the bank for rates, the weather office for wind, or a general search for everything else. He reads a few answers. If they're not enough, he calls again with better words, at most 3 times (5 for a "deep" job). Then a strict accountant checks **every number** he wrote against the papers he brought back. Any number that isn't on a paper gets a ⚠ "couldn't confirm". That is the new search (your picks S1–S8): free and with no key. The **model** understands and plans, and the **code** checks the exact things.
+
+**2. The key code** (`app/engine/src/research.rs`):
+```rust
+pub fn check_numbers(answer: &str, sources: &[(usize, String)], own: &[&str]) -> Vec<NumCheck> {
+    let src_nums = sources.iter().map(|(n, t)| (*n, numbers(t)...));     // every number in every page
+    for n in numbers(answer) {                                            // every number in the answer
+        let found: Vec<usize> = src_nums.iter()
+            .filter(|(_, ns)| ns.contains(&n.plain)).map(|(k, _)| *k).collect(); // which pages have it
+        if found.is_empty() && own_nums.contains(&n.plain) { continue; }  // you typed it yourself → fine
+        out.push(NumCheck { shown: n.shown, sources: found });            // empty → ⚠ couldn't confirm
+    }
+}
+```
+- `plain()` turns `٤٨٫٥٠`, `48.50` and `48,50` into the same thing, so Arabic digits match English ones.
+- `parse_plan` never lets the model overrule code's "needs internet", and drops any name the model "found" that isn't really in your text.
+- `safe_queries` re-checks the model's search lines. If the model rewrote your client's phone number into a search line, code catches it by its digits and asks you first.
+
+**3. Safety.**
+- **Privacy:** only search words go out. Phones, amounts, emails, IDs and client names always ask first, even if the switch is On. A test mutation (removing `safe_queries`) made the 10,000-case test fail with a phone sent, so the guard is proven to matter.
+- **No key, no bill:** DuckDuckGo, Wikipedia, Open-Meteo (weather) and open.er-api (rates) are free. The Brave code is archived in `archive/brave_search/`, not deleted.
+- **Made-up numbers:** the model can still invent a number. The check line shows it with ⚠, so you're never fooled silently.
+- **Blocked:** if DuckDuckGo shows a robot page, the app says so and tries Wikipedia. It never pretends.
+- **Honest limit:** this cloud server can't reach those sites, so the readers were built from the sites' known page shapes and tested with 10,000 fake pages each. The first **real** check is on your PX13.
+
+**4. How it looks:** `docs/img/web_steps_en_light.png` (live steps + Stop), `docs/img/web_b_ar_dark.png` (answer + sources + ✓/⚠ lines), `docs/img/settings_internet_en_dark.png` (switch only, no key).
+```
+question ─► model: "Understood: …" + plan (JSON) ─► code checks plan (names real? private?)
+   ─► known source (weather / rates / Wikipedia) ─► DuckDuckGo lines in parallel ─► read 4 pages (deep: 8)
+   ─► enough? (model) ─no─► new lines (max 3 rounds, deep 5) ─► best paragraphs ─► answer [1][2]
+   ─► code: every number ✓ found in [n] / ⚠ couldn't confirm
+```
+
+**5. Practice for Ali.** The answer says "the 100-ton crane costs 48.50 [1] and lifts 12.27 [2]". Source [1] says "48,50" and source [2] says "12.72". Which number gets ✓ and which gets ⚠? (Answer: 48.50 gets ✓, because the comma and the dot mean the same. 12.27 gets ⚠, because the digits are swapped.)
+
+**6. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| plan (JSON) | خطة | the model's short written plan: what it understood, where to look, which search lines |
+| round | جولة | one go of search → read → "enough?" |
+| parser | قارئ الصفحة | code that pulls titles, links and text out of a page |
+| fallback | خطة بديلة | what to try when the first way fails (DuckDuckGo → Wikipedia) |
+| mutation test | اختبار التخريب | break the code on purpose to prove a test notices |
+| rate limit | حد الطلبات | a site saying "too many questions, slow down" |

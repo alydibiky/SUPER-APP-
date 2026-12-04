@@ -1,37 +1,63 @@
-//! Web search inside a chat turn (docs/WEB_SEARCH.md: U1–U7, Ali's pick P1).
+//! Web search inside a chat turn: smart and free (docs/WEB_SEARCH.md, Ali's OK S1–S8, 2026-12-04).
 //!
-//! - `decide` (pure, < 1 ms): answer from the laptop, search, or ask Ali first. Off (the start) → ask
-//!   every time (A). On → search by itself (B), except when the words hold private things → ask with
-//!   a version without them (C). No key → the card says how to add one.
-//! - `run`: ask Brave with ONLY the approved words, read up to 3 pages, build the sources note.
-//! - `SettingsStore`: the On/Off switch and Ali's own key, in a file in the app's folder on this laptop.
-//!   The key is never shown back in full, never logged, never sent anywhere but Brave.
+//! - `decide` (code only, < 1 ms): used when the engine is not ready yet (the card still shows at
+//!   once): answer from the laptop, or ask Ali first. Off (the start) → ask every time; private things
+//!   → ask with a version without them.
+//! - `research`: the loop. Known sources first (weather, rates), then free search lines in parallel,
+//!   read the best pages, ask the model "enough?", search again (≤ 3 rounds; deep ≤ 5). Every new
+//!   line is checked by code for private things before it is sent. Each step is told to the screen.
+//! - `SettingsStore`: the On/Off switch, in a file in the app's folder on this laptop. No key: the
+//!   search is free (Brave and its key are archived in `archive/brave_search/`).
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use superapp_engine::freesearch::{self, RealWeb, Web, DEEP_PAGES};
+use superapp_engine::research::{self, best_chunks, more_messages, parse_more, research_note, safe_queries, Route};
+use superapp_engine::stream::Msg;
 use superapp_engine::web::{needs_web, private_parts, without_private, PrivateKind, WebReason};
-use superapp_engine::websearch::{self, Hit, SearchError, PAGES};
+use superapp_engine::websearch::{SearchError, PAGES};
 
 /// What Ali chose on the ask card, sent back with his message.
 #[derive(Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum WebChoice {
-    /// Search with exactly these words (the ones the card showed, or the version without private things).
-    Search { query: String },
+    /// Search with exactly these lines (the ones the card showed, or the ones without private things).
+    /// `query` is the older one-line form, still read.
+    Search {
+        #[serde(default)]
+        query: String,
+        #[serde(default)]
+        queries: Vec<String>,
+    },
     /// "Answer without internet".
     NoWeb,
+}
+
+impl WebChoice {
+    /// The approved lines, tidied, empty ones dropped.
+    pub fn lines(&self) -> Vec<String> {
+        match self {
+            WebChoice::NoWeb => vec![],
+            WebChoice::Search { query, queries } => {
+                let mut v: Vec<String> = queries.iter().map(|q| research::tidy(q)).filter(|q| !q.is_empty()).collect();
+                if v.is_empty() && !research::tidy(query).is_empty() { v.push(research::tidy(query)); }
+                v.truncate(4);
+                v
+            }
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Step {
     /// No internet needed (or Ali said no): the model answers from the laptop.
     Local,
-    /// Search now with these words. `reason`: why (shown on the "Searching…" line).
-    Search { query: String, reason: &'static str },
-    /// Ask Ali first. `clean`: the words without private things (screen C), if any were found.
-    Ask { reason: &'static str, query: String, clean: Option<String>, private: Vec<&'static str>, no_key: bool },
+    /// Search now with these lines. `reason`: why (shown on the "Searching…" line).
+    Search { queries: Vec<String>, reason: &'static str },
+    /// Ask Ali first. `clean`: the lines without private things (screen C), if any were found.
+    Ask { reason: &'static str, queries: Vec<String>, clean: Vec<String>, private: Vec<&'static str> },
 }
 
 pub fn reason_code(r: WebReason) -> &'static str {
@@ -50,16 +76,11 @@ pub fn words_of(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// Search, ask, or answer from the laptop. Code decides; nothing is sent here.
+/// Code alone (no model): search, ask, or answer from the laptop. Nothing is sent here.
 pub fn decide(text: &str, choice: Option<&WebChoice>, s: &WebSettings, names: &[String]) -> Step {
-    let has_key = !s.key.trim().is_empty();
     match choice {
         Some(WebChoice::NoWeb) => return Step::Local,
-        Some(WebChoice::Search { query }) if !words_of(query).is_empty() => {
-            // Ali saw these exact words and said yes.
-            if has_key { return Step::Search { query: words_of(query), reason: "chosen" }; }
-            return Step::Ask { reason: "chosen", query: words_of(query), clean: None, private: vec![], no_key: true };
-        }
+        Some(c) if !c.lines().is_empty() => return Step::Search { queries: c.lines(), reason: "chosen" }, // Ali saw these exact lines and said yes
         _ => {}
     }
     let Some(r) = needs_web(text) else { return Step::Local };
@@ -67,14 +88,13 @@ pub fn decide(text: &str, choice: Option<&WebChoice>, s: &WebSettings, names: &[
     let query = words_of(text);
     let parts = private_parts(text, names);
     let mut private: Vec<&'static str> = parts.iter().map(|p| kind_code(p.kind)).collect();
-    private.dedup();
     private.sort();
     private.dedup();
-    let clean = (!parts.is_empty()).then(|| words_of(&without_private(text, &parts)));
-    if !has_key || !s.auto || !parts.is_empty() {
-        return Step::Ask { reason, query, clean, private, no_key: !has_key };
+    let clean = if parts.is_empty() { vec![] } else { vec![words_of(&without_private(text, &parts))] };
+    if !s.auto || !parts.is_empty() {
+        return Step::Ask { reason, queries: vec![query], clean, private };
     }
-    Step::Search { query, reason }
+    Step::Search { queries: vec![query], reason }
 }
 
 // ---------- settings (on this laptop only) ----------
@@ -84,21 +104,16 @@ pub struct WebSettings {
     /// "Search the web by myself": Off until Ali turns it on.
     #[serde(default)]
     pub auto: bool,
-    /// Ali's own Brave key. Empty = none.
-    #[serde(default)]
-    pub key: String,
 }
 
-/// What the Settings screen sees: never the key itself, only its last 4 characters.
+/// What the Settings screen sees.
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
 pub struct SettingsOut {
     pub auto: bool,
-    pub has_key: bool,
-    pub key_end: String,
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub enum KeyError { Shape, Disk }
+pub enum SettingsError { Disk }
 
 #[derive(Default)]
 pub struct SettingsStore {
@@ -107,7 +122,8 @@ pub struct SettingsStore {
 }
 
 impl SettingsStore {
-    /// Read the settings file. A missing or broken file means the safe start: Off, no key.
+    /// Read the settings file. A missing or broken file means the safe start: Off. (An old file with a
+    /// Brave key still opens; the key is no longer used and is left out the next time it is saved.)
     pub fn open(path: PathBuf) -> Self {
         let now = std::fs::read_to_string(&path).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
         Self { path: Some(path), now: Mutex::new(now) }
@@ -118,53 +134,23 @@ impl SettingsStore {
     }
 
     pub fn view(&self) -> SettingsOut {
-        let s = self.get();
-        let k: Vec<char> = s.key.chars().collect();
-        SettingsOut { auto: s.auto, has_key: !k.is_empty(), key_end: k[k.len().saturating_sub(4)..].iter().collect() }
+        SettingsOut { auto: self.get().auto }
     }
 
-    fn write(&self, s: WebSettings) -> Result<(), KeyError> {
+    pub fn set_auto(&self, on: bool) -> Result<(), SettingsError> {
+        let s = WebSettings { auto: on };
         if let Some(p) = &self.path {
-            if let Some(d) = p.parent() { std::fs::create_dir_all(d).map_err(|_| KeyError::Disk)?; }
+            if let Some(d) = p.parent() { std::fs::create_dir_all(d).map_err(|_| SettingsError::Disk)?; }
             let tmp = p.with_extension("tmp");
-            std::fs::write(&tmp, serde_json::to_string_pretty(&s).unwrap()).map_err(|_| KeyError::Disk)?;
-            std::fs::rename(&tmp, p).map_err(|_| KeyError::Disk)?;
+            std::fs::write(&tmp, serde_json::to_string_pretty(&s).unwrap()).map_err(|_| SettingsError::Disk)?;
+            std::fs::rename(&tmp, p).map_err(|_| SettingsError::Disk)?;
         }
         *self.now.lock().unwrap() = s;
         Ok(())
     }
-
-    pub fn set_auto(&self, on: bool) -> Result<(), KeyError> {
-        let mut s = self.get();
-        s.auto = on;
-        self.write(s)
-    }
-
-    /// Save Ali's key (spaces around it removed). Empty removes it. A key is 8–200 visible ASCII
-    /// characters with no spaces; anything else (a pasted sentence, Arabic, a line break) is refused.
-    pub fn set_key(&self, key: &str) -> Result<(), KeyError> {
-        let k = key.trim();
-        if !k.is_empty() && !(8..=200).contains(&k.len()) { return Err(KeyError::Shape); }
-        if !k.chars().all(|c| c.is_ascii_graphic()) { return Err(KeyError::Shape); }
-        let mut s = self.get();
-        s.key = k.to_string();
-        self.write(s)
-    }
 }
 
-// ---------- the search itself ----------
-
-/// The part that talks to the internet; tests use a fake one, so no test ever goes online.
-pub trait Searcher: Send + Sync {
-    fn search(&self, key: &str, query: &str, arabic: bool) -> Result<Vec<Hit>, SearchError>;
-    fn page(&self, url: &str) -> Option<String>;
-}
-
-pub struct Brave;
-impl Searcher for Brave {
-    fn search(&self, key: &str, query: &str, arabic: bool) -> Result<Vec<Hit>, SearchError> { websearch::search(key, query, arabic) }
-    fn page(&self, url: &str) -> Option<String> { websearch::fetch_page(url) }
-}
+// ---------- the research loop ----------
 
 /// One source as the screen shows it (and as the chat file keeps it).
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -175,24 +161,133 @@ pub struct Source {
     pub opened: bool,
 }
 
-pub struct Found {
-    pub sources: Vec<Source>,
-    /// What the model reads before answering.
-    pub note: String,
+/// What one research job needs (from the model's plan, checked by code).
+#[derive(Clone, Debug)]
+pub struct Job {
+    pub text: String,
+    pub understood: String,
+    pub route: Route,
+    pub queries: Vec<String>,
+    pub place: Option<String>,
+    pub from: Option<String>,
+    pub to: Option<String>,
+    pub deep: bool,
+    /// Names to keep out of new search lines (the model's and Ali's lists).
+    pub names: Vec<String>,
+    pub arabic: bool,
+    /// Rounds allowed (the model's "search more" may add rounds up to this).
+    pub rounds: usize,
 }
 
-/// Search, then read the top pages side by side (each has its own 8 s limit). `None` = Ali pressed Stop.
-pub fn run(searcher: &dyn Searcher, key: &str, query: &str, arabic: bool, when: &str, cancel: &AtomicBool) -> Option<Result<Found, SearchError>> {
-    let hits = match searcher.search(key, query, arabic) { Ok(h) => h, Err(e) => return Some(Err(e)) };
-    if cancel.load(Ordering::SeqCst) { return None; }
-    let top: Vec<(usize, String)> = hits.iter().take(PAGES).enumerate().map(|(i, h)| (i, h.url.clone())).collect();
-    let pages: Vec<(usize, String)> = std::thread::scope(|sc| {
-        let jobs: Vec<_> = top.iter().map(|(i, u)| sc.spawn(move || searcher.page(u).map(|t| (*i, t)))).collect();
-        jobs.into_iter().filter_map(|j| j.join().ok().flatten()).collect()
-    });
-    if cancel.load(Ordering::SeqCst) { return None; }
-    let sources = hits.iter().enumerate().map(|(i, h)| Source { title: h.title.clone(), url: h.url.clone(), opened: pages.iter().any(|(k, _)| *k == i) }).collect();
-    Some(Ok(Found { sources, note: websearch::sources_note(query, &hits, &pages, when) }))
+/// A step told to the screen as it happens: kind = known | search | read | round | blocked | cleaned.
+pub type StepFn<'a> = dyn FnMut(&str, &str) + 'a;
+/// Ask the model (messages, max words) → its raw text. None = no answer (stopped or engine trouble).
+pub type AskFn<'a> = dyn FnMut(Vec<Msg>, u32) -> Option<String> + 'a;
+
+pub struct Found {
+    pub sources: Vec<Source>,
+    /// What the answering model reads.
+    pub note: String,
+    /// Every source's text (page, summary or known data), numbered as shown, for the number check.
+    pub texts: Vec<(usize, String)>,
+    /// Every line that was searched.
+    pub asked: Vec<String>,
+    pub rounds: usize,
+}
+
+fn host_of(url: &str) -> String {
+    url.split("://").nth(1).unwrap_or(url).split(['/', '?', '#']).next().unwrap_or("").trim_start_matches("www.").to_string()
+}
+
+/// Research. `None` = Ali pressed Stop. An error only when nothing at all could be found.
+pub fn research(web: &dyn Web, job: &Job, when: &str, cancel: &AtomicBool, ask: &mut AskFn, step: &mut StepFn) -> Option<Result<Found, SearchError>> {
+    let stopped = || cancel.load(Ordering::SeqCst);
+    let mut srcs: Vec<(String, String, String)> = Vec::new(); // title, url, snippet
+    let mut opened: Vec<bool> = Vec::new();
+    let mut pages: Vec<(usize, String)> = Vec::new(); // source number (1-based), text
+    let mut asked: Vec<String> = Vec::new();
+    let mut first_err: Option<SearchError> = None;
+    let max_src = if job.deep { 24 } else { 12 };
+    let per_round = if job.deep { DEEP_PAGES } else { PAGES };
+
+    // 1) known sources first: exact numbers, fast
+    let known = match job.route {
+        Route::Weather => job.place.as_deref().and_then(|p| { step("known", "open-meteo.com"); freesearch::weather(web, p, job.arabic) }),
+        Route::Rate => match (&job.from, &job.to) { (Some(f), Some(t)) => { step("known", "open.er-api.com"); freesearch::rate(web, f, t) } _ => None },
+        _ => None,
+    };
+    if stopped() { return None; }
+    let known_ok = known.is_some();
+    if let Some((title, url, text)) = known {
+        srcs.push((title, url, String::new()));
+        opened.push(true);
+        pages.push((1, text));
+    }
+    // weather from Open-Meteo is complete on its own; rates also look at the banks
+    let mut lines: Vec<String> = if job.route == Route::Weather && known_ok { vec![] } else { job.queries.clone() };
+    let mut round = 0;
+    while !lines.is_empty() && round < job.rounds {
+        round += 1;
+        if round > 1 { step("round", &round.to_string()); }
+        for q in &lines { step("search", q); }
+        // the lines of one round side by side
+        let results: Vec<Result<(Vec<superapp_engine::websearch::Hit>, &'static str), SearchError>> = std::thread::scope(|sc| {
+            let jobs: Vec<_> = lines.iter().map(|q| sc.spawn(move || freesearch::search(web, q, job.arabic))).collect();
+            jobs.into_iter().map(|j| j.join().unwrap_or(Err(SearchError::Service("thread".into())))).collect()
+        });
+        asked.extend(lines.iter().cloned());
+        if stopped() { return None; }
+        let before = srcs.len();
+        // interleave results (1st of each line, then 2nd…) so every line gets its best pages in
+        let lists: Vec<Vec<superapp_engine::websearch::Hit>> = results.into_iter().map(|r| match r {
+            Ok((h, from)) => { if from.ends_with(":blocked") { step("blocked", "duckduckgo.com"); } h }
+            Err(e) => { if e == SearchError::Blocked { step("blocked", "duckduckgo.com"); } first_err.get_or_insert(e); vec![] }
+        }).collect();
+        for k in 0..freesearch::RESULTS {
+            for l in &lists {
+                if let Some(h) = l.get(k) {
+                    if srcs.len() < max_src && !srcs.iter().any(|(_, u, _)| *u == h.url) {
+                        srcs.push((h.title.clone(), h.url.clone(), h.snippet.clone()));
+                        opened.push(false);
+                    }
+                }
+            }
+        }
+        // read the best new pages side by side
+        let to_read: Vec<(usize, String)> = (before..srcs.len()).take(per_round).map(|i| (i, srcs[i].1.clone())).collect();
+        for (_, u) in &to_read { step("read", &host_of(u)); }
+        let read: Vec<(usize, String)> = std::thread::scope(|sc| {
+            let jobs: Vec<_> = to_read.iter().map(|(i, u)| sc.spawn(move || freesearch::page(web, u).map(|t| (*i, t)))).collect();
+            jobs.into_iter().filter_map(|j| j.join().ok().flatten()).collect()
+        });
+        for (i, t) in read { opened[i] = true; pages.push((i + 1, t)); }
+        if stopped() { return None; }
+        if round >= job.rounds || srcs.is_empty() { break; }
+        // Normal questions: when 2+ pages were read, code calls it enough (each "enough?" costs a model
+        // call, measured at ~10–50 s on a CPU). Deep research always asks the model (S3 + Ali's note).
+        if !job.deep && opened.iter().filter(|o| **o).count() >= 2 { break; }
+        // the model: enough, or search more?
+        let summary: Vec<(usize, String)> = best_chunks(&pages, &format!("{} {}", job.text, asked.join(" ")), 6_000).into_iter().map(|c| (c.src, c.text))
+            .chain(srcs.iter().enumerate().filter(|(i, _)| !opened[*i]).map(|(i, s)| (i + 1, format!("{} — {}", s.0, s.2)))).collect();
+        let Some(raw) = ask(more_messages(&job.text, &job.understood, &asked, &summary, round, job.deep), 300) else { break };
+        if stopped() { return None; }
+        let (enough, more) = parse_more(&raw, &asked);
+        if enough { break; }
+        // every new line is checked by code; private things are cut out before anything is sent
+        let (safe, kinds) = safe_queries(&more, &job.text, &job.names);
+        if !kinds.is_empty() { step("cleaned", &kinds.join(",")); }
+        lines = safe.into_iter().filter(|q| !asked.iter().any(|a| research::tidy(a).to_lowercase() == q.to_lowercase())).collect();
+    }
+    if srcs.is_empty() {
+        return Some(Err(first_err.unwrap_or(SearchError::Service("nothing found".into()))));
+    }
+    let budget = if job.deep { 24_000 } else { 8_000 }; // characters the answering model reads (≈ 2–3k words)
+    let chunks = best_chunks(&pages, &format!("{} {}", job.text, asked.join(" ")), budget);
+    let note = research_note(&asked, &srcs, &chunks, when, job.deep);
+    let mut texts: Vec<(usize, String)> = srcs.iter().enumerate().map(|(i, s)| (i + 1, format!("{} {}", s.0, s.2))).collect();
+    for (n, t) in &pages { if let Some(x) = texts.iter_mut().find(|(k, _)| k == n) { x.1.push('\n'); x.1.push_str(t); } }
+    let sources = srcs.into_iter().zip(opened).map(|((title, url, _), o)| Source { title, url, opened: o }).collect();
+    Some(Ok(Found { sources, note, texts, asked, rounds: round.max(1) }))
 }
 
 /// For the model when the search could not run (U7): answer from what it knows, and say it may be old.
@@ -201,13 +296,13 @@ pub const NO_WEB_NOTE: &str = "A web search was needed but could not run. Answer
 /// Everything the chat needs for web search.
 pub struct WebDesk {
     pub settings: SettingsStore,
-    pub searcher: Arc<dyn Searcher>,
+    pub web: Arc<dyn Web>,
     /// Client names to keep private (from Ali's own lists, once they exist).
     pub names: Vec<String>,
 }
 
 impl Default for WebDesk {
     fn default() -> Self {
-        Self { settings: SettingsStore::default(), searcher: Arc::new(Brave), names: vec![] }
+        Self { settings: SettingsStore::default(), web: Arc::new(RealWeb), names: vec![] }
     }
 }

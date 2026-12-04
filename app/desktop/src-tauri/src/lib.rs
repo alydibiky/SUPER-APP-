@@ -76,7 +76,7 @@ async fn chat_send(app: tauri::AppHandle, text: String, has_image: bool, today: 
     }).await;
 }
 
-/// Settings → Internet. The key itself never comes back to the screen (only its last 4 characters).
+/// Settings → Internet: the "search by myself" switch (no key: the search is free).
 #[tauri::command]
 fn web_settings(chat: tauri::State<'_, chat::ChatDesk>) -> web_turn::SettingsOut {
     chat.web.settings.view()
@@ -85,13 +85,6 @@ fn web_settings(chat: tauri::State<'_, chat::ChatDesk>) -> web_turn::SettingsOut
 #[tauri::command]
 fn web_set_auto(chat: tauri::State<'_, chat::ChatDesk>, on: bool) -> Result<web_turn::SettingsOut, String> {
     chat.web.settings.set_auto(on).map_err(|e| format!("{e:?}"))?;
-    Ok(chat.web.settings.view())
-}
-
-/// Save (or, with "", remove) Ali's own Brave key. Kept in the app's folder on this laptop only.
-#[tauri::command]
-fn web_set_key(chat: tauri::State<'_, chat::ChatDesk>, key: String) -> Result<web_turn::SettingsOut, String> {
-    chat.web.settings.set_key(&key).map_err(|e| format!("{e:?}"))?;
     Ok(chat.web.settings.view())
 }
 
@@ -189,7 +182,7 @@ pub fn run() {
             app.manage(host);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![engine_status, engine_try_again, models_list, model_load, model_unload, catalog_view, model_download, model_download_pause, model_pick, chat_send, chat_stop, chat_clear, chat_list, chat_open, chat_current, chat_trash, web_settings, web_set_auto, web_set_key])
+        .invoke_handler(tauri::generate_handler![engine_status, engine_try_again, models_list, model_load, model_unload, catalog_view, model_download, model_download_pause, model_pick, chat_send, chat_stop, chat_clear, chat_list, chat_open, chat_current, chat_trash, web_settings, web_set_auto])
         .build(tauri::generate_context!())
         .expect("error while building the app")
         .run(|app, event| {

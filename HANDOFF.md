@@ -15,6 +15,29 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-04 (free smart search) — S1–S8 built: free search with no key, the model plans, code checks numbers
+- **Done:**
+  - Engine:
+    - `app/engine/src/freesearch.rs`: DuckDuckGo html, Wikipedia, Open-Meteo, open.er-api. No key; the `Web` trait lets tests use a fake internet.
+    - `app/engine/src/research.rs`: plan JSON, `safe_queries`, "enough?", best paragraphs, `check_numbers`.
+  - Desktop:
+    - `web_turn::research`: known source → parallel searches → read 4 pages (deep 8) → ≤ 3 rounds (deep 5). Live steps, Stop.
+    - Chat: 💡 "Understood" line, "How it searched", ✓/⚠ number lines.
+    - Settings: the switch only.
+  - Brave archived in `archive/brave_search/` (code, tests, screens, README).
+  - Tests: engine all green (freesearch 18, research 15, webpage 9); desktop web_turn 18, chats_store 9, chat_real 7/7 with real llama; front-end 52; tsc and clippy clean.
+  - Web turn on CPU: 110 s → 4.9 s (stop after 2 pages read, plan ≤ 400 tokens, 8k budget).
+  - CI 13efabb passed.
+- **Not done / blocked:**
+  - This cloud container can't reach DuckDuckGo, Wikipedia or Open-Meteo. Ali's approval card didn't show on mobile. So the readers are verified only against known page shapes plus 10k fake pages each, not live.
+  - S7 (speed) and S8 (pass rate per model) need the PX13.
+  - Also still open: K1 hidden window and K2 visible panel for when DuckDuckGo blocks, and a deep-research report screen (needs a mock-up).
+- **Waiting on Ali:**
+  - His picks on the "how other apps search" options page (R-codes, see MOCKUPS.md).
+  - Optionally, adding the hosts in the environment settings himself, so I can test live.
+- **Next step:** build Ali's R picks. On the PX13, run one real search per route and fix the readers if the live pages differ.
+- **Lesson:** Lesson 24 — Smart free search: the model plans, code checks the numbers.
+
 ### 2026-12-04 (no Brave) — Ali doesn't want a key: no-key search options shown
 - **Done:**
   - Ali said "I don't want Brave because it needs API" → options page K1–K4: https://claude.ai/artifact/AF2xqGZWQYLMVVKXLAjZfo (`mockups/web_nokey_options.html`), EN/AR, light/dark, desktop/phone checked.

@@ -2,7 +2,7 @@
 // the plan, loading, words and timing come from the Rust chat desk; every line from chatText.ts.
 import { useEffect, useRef, useState } from "react";
 import { clearChat, currentChat, onChat, openChat, sendChat, stopChat, type Source, type WebChoice } from "./chat";
-import { apply, askLine, busy, errorLine, fromSaved, loadingLine, metaLine, newTurn, privateLine, shownAnswer, sourceLine, webFailedLine, webWhy, type Turn } from "./chatText";
+import { apply, askLine, busy, checkedLines, errorLine, fromSaved, loadingLine, metaLine, newTurn, privateLine, shownAnswer, sourceLine, stepLine, webFailedLine, webWhy, type Turn } from "./chatText";
 import { localDigits, t, type Lang } from "./i18n";
 import { getView } from "./models";
 
@@ -33,7 +33,7 @@ function Sources({ lang, list, at }: { lang: Lang; list: Source[]; at?: string }
   );
 }
 
-export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenSettings, onSaved, onWorking }: {
+export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, onWorking }: {
   lang: Lang; first?: { text: string; n: number } | null;
   /** Open a saved chat (from the side list). n changes each time, so the same chat can be reopened. */
   open?: { id: string; n: number } | null;
@@ -41,6 +41,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenSetti
   fresh?: number;
   onOpenModels: () => void;
   /** Settings → Internet (from the "add your key" card). */
+  /** No longer used by the chat (the search needs no key now); kept so App.tsx stays unchanged. */
   onOpenSettings?: () => void;
   /** A turn finished and was saved: the list refreshes and marks the open chat. */
   onSaved?: (current: string | null) => void;
@@ -121,21 +122,23 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenSetti
             <div className="you" dir="auto">{tn.user}</div>
             <div className="ans">
               {tn.loading && <p className="mute small">{loadingLine(lang, tn, names)}</p>}
-              {!tn.loading && busy(tn) && !tn.answer && <p className="mute small">{t(lang, "chat.thinking")}</p>}
+              {!tn.loading && busy(tn) && !tn.answer && !(tn.web && !tn.web.sources && !tn.web.failed) && <p className="mute small">{t(lang, "chat.thinking")}</p>}
+              {tn.understood && tn.understood.text && (
+                <p className="small understood" dir="auto" data-testid="understood">💡 {t(lang, "web.understood")} {tn.understood.text}{tn.understood.deep && <span className="mute"> · {t(lang, "web.deep")}</span>}</p>
+              )}
               {tn.webAsk && (() => {
                 const a = tn.webAsk;
                 const live = i === turns.length - 1 && !working;
+                const Lines = ({ list }: { list: string[] }) => <ul className="lines">{list.map((q, k) => <li key={k}><span className="sent" dir="auto">{q}</span></li>)}</ul>;
                 if (a.private.length) return (
                   <div className="webcard lock" data-testid="web-private">
                     <b>🔒 {privateLine(lang, a.private)}</b>
-                    {a.clean ? (<>
+                    {a.clean.length ? (<>
                       <div className="mute small">{t(lang, "web.withoutQ")}</div>
-                      <span className="sent" dir="auto">{a.clean}</span>
+                      <Lines list={a.clean} />
                     </>) : <div className="mute small">{t(lang, "web.nothingLeft")}</div>}
-                    {a.no_key && <div className="warn small">{t(lang, "web.noKey")}</div>}
                     <div className="row wrap">
-                      {a.clean && !a.no_key && <button className="gold" disabled={!live} onClick={() => choose(i, { kind: "search", query: a.clean! })} data-testid="web-search-clean">{t(lang, "web.searchThis")}</button>}
-                      {a.no_key && onOpenSettings && <button className="gold" onClick={onOpenSettings}>{t(lang, "web.openSettings")}</button>}
+                      {a.clean.length > 0 && <button className="gold" disabled={!live} onClick={() => choose(i, { kind: "search", queries: a.clean })} data-testid="web-search-clean">{t(lang, "web.searchThis")}</button>}
                       <button className="ghost" disabled={!live} onClick={() => choose(i, { kind: "no_web" })} data-testid="web-no">{t(lang, "web.dontSearch")}</button>
                     </div>
                   </div>
@@ -144,12 +147,10 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenSetti
                   <div className="webcard" data-testid="web-ask">
                     <b>🌐 {t(lang, "web.needs")}</b>
                     <div className="small">{webWhy(lang, a.reason)}</div>
-                    <div className="row wrap"><span className="mute small">{t(lang, "web.onlyThis")}</span><span className="sent" dir="auto">{a.query}</span></div>
-                    {a.no_key && <div className="warn small">{t(lang, "web.noKey")}</div>}
+                    <div className="mute small">{t(lang, "web.onlyThese")}</div>
+                    <Lines list={a.queries} />
                     <div className="row wrap">
-                      {a.no_key
-                        ? onOpenSettings && <button className="gold" onClick={onOpenSettings} data-testid="web-settings">{t(lang, "web.openSettings")}</button>
-                        : <button className="gold" disabled={!live} onClick={() => choose(i, { kind: "search", query: a.query })} data-testid="web-search">{t(lang, "web.search")}</button>}
+                      <button className="gold" disabled={!live} onClick={() => choose(i, { kind: "search", queries: a.queries })} data-testid="web-search">{t(lang, "web.search")}</button>
                       <button className="ghost" disabled={!live} onClick={() => choose(i, { kind: "no_web" })} data-testid="web-no">{t(lang, "web.noWeb")}</button>
                     </div>
                   </div>
@@ -157,13 +158,25 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenSetti
               })()}
               {tn.web && !tn.web.sources && !tn.web.failed && busy(tn) && (
                 <div className="webcard" data-testid="web-searching">
-                  <b>🌐 {t(lang, "web.searching")}</b>
-                  <div className="row wrap"><span className="sent" dir="auto">{tn.web.query}</span><button className="ghost" onClick={() => stopChat()}>{t(lang, "chat.stop")}</button></div>
+                  <div className="row wrap"><b>🌐 {t(lang, "web.searching")}</b><button className="ghost" onClick={() => stopChat()}>{t(lang, "chat.stop")}</button></div>
+                  <ul className="steps" aria-live="polite">{(tn.web.steps ?? []).map(([k, d], j) => <li key={j} dir="auto">{stepLine(lang, k, d)}</li>)}</ul>
                 </div>
+              )}
+              {tn.web?.sources && (tn.web.steps ?? []).length > 0 && (
+                <details className="small"><summary className="mute">{t(lang, "web.stepsDone", { n: localDigits(lang, String((tn.web.steps ?? []).length)) })}</summary>
+                  <ul className="steps">{(tn.web.steps ?? []).map(([k, d], j) => <li key={j} dir="auto">{stepLine(lang, k, d)}</li>)}</ul>
+                </details>
               )}
               {tn.web?.failed && <p className="warn small" data-testid="web-failed">⚠ {webFailedLine(lang, tn.web.failed)}</p>}
               {tn.thinking && <details className="small"><summary className="mute">{t(lang, "chat.showThinking")}</summary><p dir="auto" className="pre mute">{tn.thinking}</p></details>}
               {tn.answer && <p dir="auto" className={"pre" + (tn.why?.startsWith("tool") ? " result" : "")}>{shownAnswer(lang, tn)}{busy(tn) && <span className="caret" />}</p>}
+              {tn.web?.checked && tn.web.checked.length > 0 && tn.done && (() => {
+                const c = checkedLines(lang, tn.web.checked);
+                return (<div className="small" data-testid="web-checked">
+                  {c.ok && <p className="ok">✓ {c.ok}</p>}
+                  {c.unsure && <p className="warn">⚠ {c.unsure}</p>}
+                </div>);
+              })()}
               {tn.web?.sources && tn.web.sources.length > 0 && <Sources lang={lang} list={tn.web.sources} at={tn.web.at} />}
               {tn.ask && <p className="warn">{askLine(lang, tn.ask.code, tn.ask.detail)}</p>}
               {tn.error && (

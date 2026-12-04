@@ -18,6 +18,8 @@ pub mod download;
 pub mod health;
 pub mod http;
 pub mod jobs;
+pub mod freesearch;
+pub mod research;
 pub mod web;
 pub mod websearch;
 pub mod memory;
