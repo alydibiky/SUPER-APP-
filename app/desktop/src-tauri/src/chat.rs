@@ -8,6 +8,7 @@
 //!
 //! Everything stays on this computer: the engine listens on 127.0.0.1 only.
 
+use crate::chats::{now_ms, title_of, ChatRow, ChatStore, SavedChat, SavedTurn, StoreError};
 use crate::host::EngineHost;
 use crate::models::ModelsDesk;
 use serde::Serialize;
@@ -46,6 +47,25 @@ pub struct ChatDesk {
     history: Mutex<Vec<Msg>>,
     cancel: Mutex<Option<Arc<AtomicBool>>>,
     busy: AtomicBool,
+    /// Where chats are saved (None in tests that don't need saving).
+    store: Option<ChatStore>,
+    /// The chat on screen; created on its first finished answer.
+    current: Mutex<Option<SavedChat>>,
+}
+
+/// One event changes the turn being saved, the same way the screen's `apply` does.
+pub fn record(t: &mut SavedTurn, e: &ChatEvent) {
+    match e {
+        ChatEvent::Plan { job, model, why, .. } => { t.job = job.clone(); t.model = model.clone(); t.why = why.clone(); }
+        ChatEvent::Loading { model } => t.model = model.clone(),
+        ChatEvent::Token { text } => t.answer.push_str(text),
+        ChatEvent::Thinking { text } => t.thinking.push_str(text),
+        ChatEvent::Ask { code, detail } => t.ask = Some((code.clone(), detail.clone())),
+        ChatEvent::Done { model, finish, first_ms, total_ms, load_ms } => {
+            t.model = model.clone(); t.finish = finish.clone(); t.first_ms = *first_ms; t.total_ms = *total_ms; t.load_ms = *load_ms;
+        }
+        ChatEvent::Error { .. } => {}
+    }
 }
 
 /// The newest messages that fit in `limit` characters (whole messages only, oldest dropped first).
@@ -63,6 +83,52 @@ pub fn trim_history(h: &[Msg], limit: usize) -> Vec<Msg> {
 }
 
 impl ChatDesk {
+    pub fn with_store(store: ChatStore) -> Self {
+        Self { store: Some(store), ..Default::default() }
+    }
+
+    /// The saved chats, newest first (or only those matching `query`).
+    pub fn list(&self, query: &str) -> Vec<ChatRow> {
+        match &self.store { Some(s) if query.trim().is_empty() => s.list(), Some(s) => s.search(query), None => vec![] }
+    }
+
+    /// Open a saved chat: its turns come back on screen and in the model's memory.
+    pub fn open(&self, id: &str) -> Result<SavedChat, StoreError> {
+        if self.busy.load(Ordering::SeqCst) { return Err(StoreError::Busy); }
+        let chat = self.store.as_ref().ok_or(StoreError::NotFound)?.load(id)?;
+        let mut h = self.history.lock().unwrap();
+        h.clear();
+        for t in &chat.turns {
+            h.push(Msg { role: "user".into(), content: t.user.clone() });
+            h.push(Msg { role: "assistant".into(), content: t.answer.clone() });
+        }
+        drop(h);
+        *self.current.lock().unwrap() = Some(chat.clone());
+        Ok(chat)
+    }
+
+    /// Move a saved chat to the trash folder (the screen asks Ali first). If it is open, start a new one.
+    pub fn trash(&self, id: &str) -> Result<(), StoreError> {
+        self.store.as_ref().ok_or(StoreError::NotFound)?.trash(id)?;
+        if self.current_id().as_deref() == Some(id) { self.clear(); }
+        Ok(())
+    }
+
+    pub fn current_id(&self) -> Option<String> {
+        self.current.lock().unwrap().as_ref().map(|c| c.id.clone())
+    }
+
+    /// Keep a finished turn in the open chat and save it at once.
+    fn keep(&self, turn: SavedTurn) {
+        let Some(store) = &self.store else { return };
+        let mut cur = self.current.lock().unwrap();
+        let now = now_ms();
+        let chat = cur.get_or_insert_with(|| SavedChat { id: store.new_id(), title: title_of(&turn.user), created_ms: now, updated_ms: now, turns: vec![] });
+        chat.turns.push(turn);
+        chat.updated_ms = now;
+        if let Err(e) = store.save(chat) { eprintln!("chat not saved: {e:?}"); }
+    }
+
     pub fn stop(&self) -> bool {
         match self.cancel.lock().unwrap().as_ref() {
             Some(c) => { c.store(true, Ordering::SeqCst); true }
@@ -70,8 +136,10 @@ impl ChatDesk {
         }
     }
 
+    /// "New chat": the next message starts a new saved chat (the old one stays saved).
     pub fn clear(&self) {
         self.history.lock().unwrap().clear();
+        *self.current.lock().unwrap() = None;
     }
 
     pub fn history(&self) -> Vec<Msg> {
@@ -82,7 +150,15 @@ impl ChatDesk {
     pub fn send(&self, host: &EngineHost, desk: &ModelsDesk, text: &str, has_image: bool, max_tokens: Option<u32>, emit: &mut dyn FnMut(ChatEvent)) {
         if text.trim().is_empty() && !has_image { return emit(ChatEvent::Error { code: "empty".into(), detail: String::new() }); }
         if self.busy.swap(true, Ordering::SeqCst) { return emit(ChatEvent::Error { code: "busy".into(), detail: String::new() }); }
-        self.turn(host, desk, text, has_image, max_tokens, emit);
+        let mut saved = SavedTurn { user: text.to_string(), ..Default::default() };
+        let mut done = false;
+        self.turn(host, desk, text, has_image, max_tokens, &mut |e| {
+            record(&mut saved, &e);
+            done |= matches!(e, ChatEvent::Done { .. });
+            emit(e)
+        });
+        // Only finished turns are saved (the same ones the model remembers).
+        if done { self.keep(saved); }
         *self.cancel.lock().unwrap() = None;
         self.busy.store(false, Ordering::SeqCst);
     }

@@ -769,3 +769,39 @@ let (n, unit) = count_in(text, &dates)?;        // the number AND the word right
 | working day | يوم شغل | a day that is not Friday or Saturday (or a holiday) |
 | whole-word match | مطابقة الكلمة كاملة | "قبل" counts only as its own word, not inside "المقبل" |
 | unit | وحدة | days, weeks, months, years |
+
+## Lesson 20 — Saved chats: every conversation kept on your laptop (الشاتات المحفوظة)
+
+**1. What we built and why.** Think of a notebook where each conversation gets its own page, and the newest page is always on top. Before, closing the app was like tearing the page out. Now every chat is saved as one small file (ملف) in the app's own folder on your laptop, the moment each answer finishes. The side panel on the Chat page shows them, as in the prototype you approved: "+ New chat", "Search chats" (Ctrl K), then your recent chats. Click one and it comes back exactly as it was, and the model remembers it again.
+
+**2. The key code** (`src-tauri/src/chats.rs`):
+```rust
+let tmp = dir.join(format!("{id}.json.tmp"));   // 1. write a temporary copy first
+std::fs::write(&tmp, body)?;
+std::fs::rename(&tmp, &path)?;                  // 2. then swap it in, in one step
+// ids are made by code: only a–z, 0–9 and "-"
+pub fn valid_id(id: &str) -> bool { … b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' }
+// search: every word of the query, after cleaning both sides (أ/ا, ة/ه, ى/ي, marks, ٣ → 3)
+words.iter().all(|w| hay.contains(w.as_str()))
+// delete = move to chats/trash/ (a backup), never erase
+```
+- Write-then-swap means a power cut mid-save can never leave a half-written chat.
+- The id rule blocks file-path tricks like `..\` (going up a folder).
+
+**3. Safety.**
+- **Privacy:** chats never leave the laptop. There is no upload anywhere in this code.
+- **Your words exactly:** 22,500 random chats (Arabic, Franco, emoji, invisible marks, line breaks, `C:\Users\…`) are saved and read back character for character.
+- **Never lost:** "×" first asks "Move … to the trash?", and the file is moved to a trash folder, not erased. A broken file is skipped in the list and left untouched.
+- Only finished answers are saved: the same ones the model remembers.
+
+**4. How it looks:** `docs/img/chats_ar_dark.png`, `docs/img/chats_en_light.png`, and the trash question in `docs/img/chats_trash_en_light.png`.
+
+**5. Practice for Ali.** Ask two questions, press "+ New chat", and ask a third. Then type `الونش` in Search chats, then `الونش` with a different spelling like `ألونش`. Both should find the first chat.
+
+**6. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| file | ملف | one saved thing on the disk |
+| atomic save | حفظ مرة واحدة | write a copy, then swap it in, so it's never half-saved |
+| trash / backup | سلة / نسخة احتياطي | kept aside, can be brought back |
+| search | بحث / دوّر | find chats that hold every word you typed |

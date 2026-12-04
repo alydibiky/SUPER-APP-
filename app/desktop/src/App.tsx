@@ -3,6 +3,7 @@ import { getStatus, tryAgain, type EngineEvent, type EngineStatus } from "./engi
 import { gb, percent } from "./format";
 import { ModelsScreen } from "./ModelsScreen";
 import { ChatScreen } from "./ChatScreen";
+import { ChatList } from "./ChatList";
 import { localDigits, plural, t, times, type Key, type Lang } from "./i18n";
 
 type Theme = "system" | "light" | "dark";
@@ -60,6 +61,12 @@ export function App() {
   const [manual, setManual] = useState<string | null>(null);
   const [boxText, setBoxText] = useState("");
   const [toChat, setToChat] = useState<{ text: string; n: number } | null>(null);
+  // Saved chats: the side list asks the chat screen to open one or start fresh; the screen says when it saved.
+  const [chatOpen, setChatOpen] = useState<{ id: string; n: number } | null>(null);
+  const [chatFresh, setChatFresh] = useState(0);
+  const [chatId, setChatId] = useState<string | null>(null);
+  const [chatTick, setChatTick] = useState(0);
+  const [chatBusy, setChatBusy] = useState(false);
   // The type box on every screen: Enter sends the message to the Chat and opens it.
   const fromBox = () => { if (boxText.trim()) { setToChat({ text: boxText, n: (toChat?.n ?? 0) + 1 }); setBoxText(""); setPlace("chat"); } };
 
@@ -112,6 +119,10 @@ export function App() {
       </nav>
 
       <aside className="side">
+        {place === "chat" ? (
+          <ChatList lang={lang} tick={chatTick} current={chatId} working={chatBusy}
+            onOpen={(id) => setChatOpen((o) => ({ id, n: (o?.n ?? 0) + 1 }))} onNew={() => setChatFresh((n) => n + 1)} />
+        ) : (<>
         <button className="gold wide">{t(lang, "side.newSession")}</button>
         <input className="search" placeholder={t(lang, "side.search")} aria-label={t(lang, "side.search")} />
         <h3>{t(lang, "side.features")}</h3>
@@ -120,12 +131,14 @@ export function App() {
         <button className="feat"><Icon d={I.activity} />{t(lang, "feat.activity")}</button>
         <h3>{t(lang, "side.sessions")}</h3>
         <p className="mute small">{t(lang, "side.noSessions")}</p>
+        </>)}
       </aside>
 
       <main className="main">
         {/* The chat stays alive while other screens are open, so an answer keeps going. */}
         <div className="page" hidden={place !== "chat"}>
-          <ChatScreen lang={lang} first={toChat} onOpenModels={() => { setFeature("models"); setPlace("all"); }} />
+          <ChatScreen lang={lang} first={toChat} open={chatOpen} fresh={chatFresh} onOpenModels={() => { setFeature("models"); setPlace("all"); }}
+            onSaved={(id) => { setChatId(id); setChatTick((n) => n + 1); }} onWorking={setChatBusy} />
         </div>
         <div className="page" key={place + feature} hidden={place === "chat"}>
           {place === "all" && feature === "models" ? (

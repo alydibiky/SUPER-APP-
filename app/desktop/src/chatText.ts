@@ -1,5 +1,5 @@
 // The chat's state and every line it shows, in one place, from exact numbers. The screen only draws.
-import type { ChatEvent } from "./chat";
+import type { ChatEvent, ChatRow, SavedTurn } from "./chat";
 import { localDigits, t, type Key, type Lang } from "./i18n";
 import { jobLabel } from "./modelsText";
 import type { Job } from "./models";
@@ -89,3 +89,16 @@ export function shownAnswer(lang: Lang, turn: Turn): string {
   if (lang === "ar" && (turn.why === "tool_exact" || turn.why === "tool_rounded" || turn.why === "tool_date")) return localDigits(lang, turn.answer);
   return turn.answer;
 }
+
+/** A saved turn back on screen, exactly as it was (Ali's words untouched). */
+export function fromSaved(s: SavedTurn): Turn {
+  return {
+    user: s.user, answer: s.answer, thinking: s.thinking, job: s.job || undefined, sure: true, model: s.model || undefined, why: s.why || undefined,
+    unload: [], loading: false,
+    done: { finish: s.finish || "stop", first_ms: s.first_ms, total_ms: s.total_ms, load_ms: s.load_ms },
+    ask: s.ask ? { code: s.ask[0], detail: s.ask[1] } : undefined,
+  };
+}
+
+/** The chat list's title: the saved title, or "New chat" if it is somehow empty. */
+export const rowTitle = (lang: Lang, r: ChatRow) => (r.title.trim() ? r.title : t(lang, "chat.new"));

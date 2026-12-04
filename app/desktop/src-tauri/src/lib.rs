@@ -2,6 +2,7 @@
 //! "how is the engine?" question, and stops the engine cleanly when the app closes.
 
 pub mod chat;
+pub mod chats;
 pub mod host;
 pub mod models;
 
@@ -81,6 +82,28 @@ fn chat_clear(chat: tauri::State<'_, chat::ChatDesk>) {
     chat.clear()
 }
 
+/// The saved chats, newest first; with a query, only the ones that match (Arabic spelling variants too).
+#[tauri::command]
+fn chat_list(chat: tauri::State<'_, chat::ChatDesk>, query: String) -> Vec<chats::ChatRow> {
+    chat.list(&query)
+}
+
+#[tauri::command]
+fn chat_open(chat: tauri::State<'_, chat::ChatDesk>, id: String) -> Result<chats::SavedChat, String> {
+    chat.open(&id).map_err(|e| format!("{e:?}"))
+}
+
+#[tauri::command]
+fn chat_current(chat: tauri::State<'_, chat::ChatDesk>) -> Option<String> {
+    chat.current_id()
+}
+
+/// Moves the chat to the trash folder (a backup, not erased). The screen asks Ali first.
+#[tauri::command]
+fn chat_trash(chat: tauri::State<'_, chat::ChatDesk>, id: String) -> Result<(), String> {
+    chat.trash(&id).map_err(|e| format!("{e:?}"))
+}
+
 /// Flag the app gets when Windows starts it at log-on: run the engine, keep the window hidden.
 pub const BACKGROUND_FLAG: &str = "--background";
 
@@ -131,14 +154,16 @@ pub fn run() {
             // Downloads sit next to the models folder (same disk), so moving a finished model in is one rename.
             let models_dir = host.models_dir.clone().unwrap_or_else(|| std::path::PathBuf::from("models"));
             let downloads_dir = models_dir.with_file_name("downloads");
-            app.manage(chat::ChatDesk::default());
+            // Chats are saved in the app's own folder, on this laptop only.
+            let chats_dir = data.as_ref().map(|d| d.join("chats")).unwrap_or_else(|| std::path::PathBuf::from("chats"));
+            app.manage(chat::ChatDesk::with_store(chats::ChatStore::new(chats_dir)));
             app.manage(ModelsDesk::new(catalog, downloads_dir, models_dir, Arc::new(superapp_engine::download::Web::default())));
             host.log_path = data.as_ref().map(|d| d.join("logs").join("engine.log"));
             host.start();
             app.manage(host);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![engine_status, engine_try_again, models_list, model_load, model_unload, catalog_view, model_download, model_download_pause, model_pick, chat_send, chat_stop, chat_clear])
+        .invoke_handler(tauri::generate_handler![engine_status, engine_try_again, models_list, model_load, model_unload, catalog_view, model_download, model_download_pause, model_pick, chat_send, chat_stop, chat_clear, chat_list, chat_open, chat_current, chat_trash])
         .build(tauri::generate_context!())
         .expect("error while building the app")
         .run(|app, event| {

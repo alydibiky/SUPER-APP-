@@ -15,6 +15,18 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-04 — Saved chats + a download-order bug fixed
+- **Done:**
+  - **Windows build failure found and fixed (real bug):** a download was marked finished before its model had arrived and the engine had restarted (models.rs). The new test `finished_means_arrived_and_engine_restarted` (slow engine restart) fails on the old order every time. Build 47230226125 failed on this; 47228490819 (963c9ee) passed.
+  - **Saved chats** `src-tauri/src/chats.rs`: one JSON per chat in `<app data>/chats/`; write-then-swap saves; safe ids; broken files skipped and untouched; delete = move to `chats/trash/`. Search matches Arabic spelling variants. `chat.rs` saves every finished turn; open/list/current/trash commands.
+  - Screen (`ChatList.tsx` in the side panel, per the approved prototype `sideChat`): + New chat, Search chats (Ctrl K), Recent list, × asks before trash. EN/AR, light/dark screenshots `docs/img/chats_*`.
+  - Tests: 22,500 chats saved and read back exactly; 10,000 searches in 1,181 different spellings (search cleaning checked by mutation); safety tests; desk test; 22,500 screen turns identical after reopening; browser check (new chat, switch, search, trash).
+  - Honest notes: my screenshot check first read the screen too early ("new chat not empty"); a 3 s wait fixed the check, not the app. The trash question was unreadable in light mode (class clash with the Models `ask` box) and is now fixed.
+- **Not done:** the Organizer chat (pinned in the prototype; not shown until it works), renaming chats, official holidays, Hijri dates.
+- **Waiting on Ali:** nothing.
+- **Next step:** check the CI run for this push, then photos in chat (has_image) or money with Ali's exchange rates.
+- **Lesson:** Lesson 20.
+
 ### 2026-12-03 (late) — Dates answered in the chat by the calendar
 - **Done:**
   - `app/tools/src/quick.rs` `quick_date`: answers days between, working days between (Fri+Sat weekend, both days counted), add/subtract days, weeks, months, years and working days, and "what day is…". It answers in the language Ali wrote in, and asks about 2-digit years and impossible days.

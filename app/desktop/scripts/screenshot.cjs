@@ -79,6 +79,32 @@ for (const lang of ["en", "ar"]) {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
     if (wide) { problems++; console.error(`chat ${lang}/${scheme}: page scrolls sideways`); }
     await page.screenshot({ path: `${out}/chat_${lang}_${scheme}.png` });
+    // Saved chats: the first chat is listed; a second chat after "+ New chat"; switching back brings it all back.
+    const rows = () => page.getByTestId("chat-list").locator(".chatrow");
+    if (await rows().count() !== 1) { problems++; console.error(`chat ${lang}: ${await rows().count()} saved chats, wanted 1`); }
+    await page.getByTestId("chat-new").click();
+    try { await page.waitForFunction(() => document.querySelectorAll(".turn").length === 0, null, { timeout: 3000 }); }
+    catch { problems++; console.error(`chat ${lang}: new chat not empty (${await page.locator(".turn").count()} turns)`); }
+    await page.getByTestId("chat-input").fill(lang === "ar" ? "اشرحلي السلندرات الهيدروليك" : "Explain hydraulic cylinders");
+    await page.getByTestId("chat-input").press("Enter");
+    await page.getByTestId("chat-stop").waitFor({ state: "detached", timeout: 10000 });
+    if (await rows().count() !== 2) { problems++; console.error(`chat ${lang}: ${await rows().count()} saved chats, wanted 2`); }
+    await page.screenshot({ path: `${out}/chats_${lang}_${scheme}.png` });
+    await rows().nth(1).locator(".feat").click(); // the older chat
+    await page.waitForFunction(() => document.querySelectorAll(".turn").length === 2);
+    // search: only the chat that holds the word
+    await page.getByTestId("chat-search").fill(lang === "ar" ? "السلندرات" : "hydraulic");
+    await page.waitForFunction(() => document.querySelectorAll("[data-testid=chat-list] .chatrow").length === 1);
+    await page.getByTestId("chat-search").fill("");
+    await page.waitForFunction(() => document.querySelectorAll("[data-testid=chat-list] .chatrow").length === 2);
+    // moving to the trash asks first
+    await rows().nth(0).locator(".bin").click();
+    await page.getByRole("alertdialog").waitFor();
+    await page.screenshot({ path: `${out}/chats_trash_${lang}_${scheme}.png` });
+    await page.getByTestId("chat-trash-yes").click();
+    await page.waitForFunction(() => document.querySelectorAll("[data-testid=chat-list] .chatrow").length === 1);
+    const wide2 = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    if (wide2) { problems++; console.error(`chats ${lang}/${scheme}: page scrolls sideways`); }
     await page.close();
   }
 }

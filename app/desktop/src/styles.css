@@ -153,3 +153,21 @@ header h1 { font-size: 22px; }
 .composer textarea { flex: 1; resize: none; border: 0; background: transparent; font: inherit; color: inherit; padding: 6px 8px; outline: none; max-block-size: 200px; }
 .gold:disabled { opacity: .5; cursor: not-allowed; }
 .result { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Saved chats in the side panel */
+.searchrow { position: relative; }
+.searchrow .search { inline-size: 100%; padding-inline-end: 58px; }
+.searchrow kbd { position: absolute; inset-inline-end: 8px; inset-block-start: 50%; transform: translateY(-50%); font: 10px/1 inherit; color: var(--sidemute); border: 1px solid var(--sideline); border-radius: 5px; padding: 3px 5px; }
+.chatlist { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; min-block-size: 0; }
+.chatrow { display: flex; align-items: center; gap: 2px; border-radius: 8px; }
+.chatrow .feat { min-inline-size: 0; }
+.chatrow .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; text-align: start; }
+.chatrow .bin { background: transparent; border: 0; color: var(--sidemute); font-size: 16px; line-height: 1; padding: 4px 8px; border-radius: 6px; cursor: pointer; opacity: 0; }
+.chatrow:hover .bin, .chatrow .bin:focus-visible, .chatrow.on .bin { opacity: 1; }
+.chatrow .bin:hover { color: var(--sideink); background: var(--sideline); }
+.chatrow .trashask { padding: 8px; border: 1px solid var(--sideline); border-radius: 8px; inline-size: 100%; }
+.chatrow .trashask p { margin: 0 0 6px; }
+@media (hover: none) { .chatrow .bin { opacity: 1; } }
+.chatrow.on .feat { background: var(--sideon); }
+.chatrow .trashask { background: var(--sidehover); color: var(--sideink); }
+.chatrow .trashask .ghost { color: var(--sideink); border-color: var(--sideline); }

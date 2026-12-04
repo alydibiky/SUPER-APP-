@@ -1,0 +1,166 @@
+//! Saved chats: every chat is one JSON file on Ali's laptop (`<app data>/chats/<id>.json`).
+//! Nothing leaves the computer. Ali's own words are saved exactly as typed.
+//! - Saving writes `<id>.json.tmp` and then renames it over the old file, so a crash mid-save never
+//!   leaves a half-written chat.
+//! - A file that cannot be read is skipped in the list and kept as it is (never deleted or overwritten).
+//! - "Delete" moves the file into `chats/trash/` (a backup), it does not erase it.
+//! - Chat ids are made by code from digits and letters only; any other id is refused (no `..\` paths).
+
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+use superapp_engine::jobs::clean;
+
+/// One question and its answer, with what the screen shows under it.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct SavedTurn {
+    pub user: String,
+    pub answer: String,
+    #[serde(default)]
+    pub thinking: String,
+    #[serde(default)]
+    pub job: String,
+    #[serde(default)]
+    pub model: String,
+    #[serde(default)]
+    pub why: String,
+    #[serde(default)]
+    pub finish: String,
+    #[serde(default)]
+    pub first_ms: Option<u64>,
+    #[serde(default)]
+    pub total_ms: u64,
+    #[serde(default)]
+    pub load_ms: u64,
+    /// The calculator or calendar asked instead of guessing: (code, detail).
+    #[serde(default)]
+    pub ask: Option<(String, String)>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct SavedChat {
+    pub id: String,
+    pub title: String,
+    pub created_ms: u64,
+    pub updated_ms: u64,
+    pub turns: Vec<SavedTurn>,
+}
+
+/// One row of the chat list.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct ChatRow {
+    pub id: String,
+    pub title: String,
+    pub updated_ms: u64,
+    pub turns: usize,
+}
+
+pub const TITLE_CHARS: usize = 60;
+
+/// The title: Ali's first message on one line, cut at 60 characters (with "…" if cut).
+pub fn title_of(first: &str) -> String {
+    let one_line = first.split_whitespace().collect::<Vec<_>>().join(" ");
+    if one_line.chars().count() <= TITLE_CHARS { return one_line; }
+    let cut: String = one_line.chars().take(TITLE_CHARS).collect();
+    format!("{}…", cut.trim_end())
+}
+
+/// Ids are made by code: only a–z, 0–9 and "-", 1 to 40 long.
+pub fn valid_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 40 && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+}
+
+pub fn now_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+pub struct ChatStore {
+    dir: PathBuf,
+    counter: std::sync::atomic::AtomicU64,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum StoreError {
+    BadId,
+    /// An answer is still being written; open another chat after it finishes (or Stop).
+    Busy,
+    NotFound,
+    Unreadable(String),
+    Disk(String),
+}
+
+impl ChatStore {
+    pub fn new(dir: PathBuf) -> Self {
+        Self { dir, counter: std::sync::atomic::AtomicU64::new(0) }
+    }
+
+    pub fn dir(&self) -> &Path { &self.dir }
+
+    /// A new id: the time in ms and a counter, so two chats made in the same ms still differ.
+    pub fn new_id(&self) -> String {
+        let n = self.counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        format!("c{}-{n}", now_ms())
+    }
+
+    fn path(&self, id: &str) -> Result<PathBuf, StoreError> {
+        if !valid_id(id) { return Err(StoreError::BadId); }
+        Ok(self.dir.join(format!("{id}.json")))
+    }
+
+    pub fn save(&self, chat: &SavedChat) -> Result<(), StoreError> {
+        let path = self.path(&chat.id)?;
+        std::fs::create_dir_all(&self.dir).map_err(|e| StoreError::Disk(e.to_string()))?;
+        let tmp = self.dir.join(format!("{}.json.tmp", chat.id));
+        let body = serde_json::to_vec_pretty(chat).map_err(|e| StoreError::Disk(e.to_string()))?;
+        std::fs::write(&tmp, body).map_err(|e| StoreError::Disk(e.to_string()))?;
+        std::fs::rename(&tmp, &path).map_err(|e| { let _ = std::fs::remove_file(&tmp); StoreError::Disk(e.to_string()) })
+    }
+
+    pub fn load(&self, id: &str) -> Result<SavedChat, StoreError> {
+        let path = self.path(id)?;
+        let body = std::fs::read(&path).map_err(|_| StoreError::NotFound)?;
+        let chat: SavedChat = serde_json::from_slice(&body).map_err(|e| StoreError::Unreadable(e.to_string()))?;
+        if chat.id != id { return Err(StoreError::Unreadable("id does not match the file name".into())); }
+        Ok(chat)
+    }
+
+    /// Every readable chat, newest first. Unreadable files are skipped (and left untouched).
+    pub fn list(&self) -> Vec<ChatRow> {
+        let mut rows: Vec<ChatRow> = self.all().into_iter().map(|c| ChatRow { id: c.id, title: c.title, updated_ms: c.updated_ms, turns: c.turns.len() }).collect();
+        rows.sort_by(|a, b| b.updated_ms.cmp(&a.updated_ms).then_with(|| b.id.cmp(&a.id)));
+        rows
+    }
+
+    fn all(&self) -> Vec<SavedChat> {
+        let Ok(rd) = std::fs::read_dir(&self.dir) else { return vec![] };
+        rd.flatten()
+            .filter_map(|e| e.file_name().to_str().and_then(|n| n.strip_suffix(".json")).map(str::to_string))
+            .filter_map(|id| self.load(&id).ok())
+            .collect()
+    }
+
+    /// Search titles and every message. Arabic spelling variants match (أ/ا/إ, ة/ه, ى/ي, marks,
+    /// Eastern digits), and every word of the query must appear. Newest first.
+    pub fn search(&self, query: &str) -> Vec<ChatRow> {
+        let words: Vec<String> = clean(query).split_whitespace().map(str::to_string).collect();
+        if words.is_empty() { return self.list(); }
+        let mut hits: Vec<ChatRow> = self.all().into_iter().filter(|c| {
+            let mut hay = clean(&c.title);
+            for t in &c.turns { hay.push(' '); hay.push_str(&clean(&t.user)); hay.push(' '); hay.push_str(&clean(&t.answer)); }
+            words.iter().all(|w| hay.contains(w.as_str()))
+        }).map(|c| ChatRow { id: c.id, title: c.title, updated_ms: c.updated_ms, turns: c.turns.len() }).collect();
+        hits.sort_by(|a, b| b.updated_ms.cmp(&a.updated_ms).then_with(|| b.id.cmp(&a.id)));
+        hits
+    }
+
+    /// Move a chat to `chats/trash/` (kept as a backup). The screen asks Ali before calling this.
+    pub fn trash(&self, id: &str) -> Result<(), StoreError> {
+        let path = self.path(id)?;
+        if !path.exists() { return Err(StoreError::NotFound); }
+        let bin = self.dir.join("trash");
+        std::fs::create_dir_all(&bin).map_err(|e| StoreError::Disk(e.to_string()))?;
+        let mut dest = bin.join(format!("{id}.json"));
+        let mut k = 1;
+        while dest.exists() { dest = bin.join(format!("{id}-{k}.json")); k += 1; }
+        std::fs::rename(&path, &dest).map_err(|e| StoreError::Disk(e.to_string()))
+    }
+}

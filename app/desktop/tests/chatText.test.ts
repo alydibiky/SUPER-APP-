@@ -2,7 +2,7 @@
 // must be exactly the words in order; meta lines must name the model and give exact seconds.
 import { describe, expect, it } from "vitest";
 import type { ChatEvent } from "../src/chat";
-import { apply, askLine, busy, errorLine, loadingLine, metaLine, newTurn, secs, shownAnswer } from "../src/chatText";
+import { apply, askLine, busy, errorLine, fromSaved, rowTitle, loadingLine, metaLine, newTurn, secs, shownAnswer } from "../src/chatText";
 import type { Lang } from "../src/i18n";
 
 function rng(seed: number) {
@@ -48,6 +48,13 @@ function check(seed: number): string[] {
     if (!meta.includes(shown)) out.push(`meta lacks ${shown}: ${meta}`);
   }
   if (turn.error && /undefined|\{/.test(errorLine(lang, turn.error.code))) out.push("broken error line");
+  // Saved and reopened (built the way chat.rs `record` saves it): the screen must show exactly the same.
+  if (turn.done) {
+    const back = fromSaved({ user: turn.user, answer: turn.answer, thinking: turn.thinking, job: turn.job ?? "", model: turn.model ?? "", why: turn.why ?? "",
+      finish: turn.done.finish, first_ms: turn.done.first_ms, total_ms: turn.done.total_ms, load_ms: turn.done.load_ms, ask: turn.ask ? [turn.ask.code, turn.ask.detail] : null });
+    if (metaLine(lang, back, NAMES) !== meta) out.push(`reopened meta differs: ${metaLine(lang, back, NAMES)} != ${meta}`);
+    if (shownAnswer(lang, back) !== shownAnswer(lang, turn) || back.thinking !== turn.thinking || back.user !== turn.user) out.push("reopened answer differs");
+  }
   return out.map((x) => `seed ${seed} ${lang}: ${x}`);
 }
 const run = (from: number, n: number) => { const f: string[] = []; for (let s = from; s < from + n && f.length < 5; s++) f.push(...check(s)); return f; };
@@ -101,5 +108,24 @@ describe("calendar answers", () => {
     expect(askLine("en", "two_digit_year", "3/12/26")).toBe("“3/12/26” has a 2-digit year, so the century isn't clear. Write the full year, like 2026.");
     expect(askLine("ar", "impossible_date", "31/2/2026")).toContain("31/2/2026");
     expect(askLine("en", "ambiguous_ton", "x")).toContain("more than one thing");
+  });
+});
+
+describe("saved chats", () => {
+  it("come back on screen exactly as they were", () => {
+    const s = { user: "احسب ١٥٠٠٠ × ١٫١٤\n  ‏لو سمحت", answer: "17100", thinking: "", job: "Tool", model: "calculator", why: "tool_exact", finish: "stop", first_ms: 2, total_ms: 2, load_ms: 0, ask: null };
+    const tn = fromSaved(s);
+    expect(tn.user).toBe(s.user); // Ali's own words, untouched
+    expect(busy(tn)).toBe(false);
+    expect(metaLine("en", tn, {})).toBe("Calculator · computed exactly by code · first word in 0.0 s");
+    expect(shownAnswer("ar", tn)).toBe("١٧١٠٠");
+    const asked = fromSaved({ ...s, answer: "", ask: ["two_digit_year", "3/12/26"], model: "calendar", why: "tool_ask" });
+    expect(asked.ask).toEqual({ code: "two_digit_year", detail: "3/12/26" });
+    const stopped = fromSaved({ ...s, model: "brain", job: "General", why: "best", finish: "stopped_by_you", load_ms: 400 });
+    expect(metaLine("en", stopped, { brain: "Brain" })).toContain("stopped by you");
+  });
+  it("show a title even if one is empty", () => {
+    expect(rowTitle("en", { id: "c1", title: "  ", updated_ms: 0, turns: 1 })).toBe("New chat");
+    expect(rowTitle("ar", { id: "c1", title: "ونش ٥٠ طن", updated_ms: 0, turns: 1 })).toBe("ونش ٥٠ طن");
   });
 });

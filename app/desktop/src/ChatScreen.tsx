@@ -1,23 +1,39 @@
 // The Chat (docs/MAIN_SCREEN.md: "a plain chat like Claude, one centred column"). It only draws:
 // the plan, loading, words and timing come from the Rust chat desk; every line from chatText.ts.
 import { useEffect, useRef, useState } from "react";
-import { clearChat, onChat, sendChat, stopChat } from "./chat";
-import { apply, askLine, busy, errorLine, loadingLine, metaLine, newTurn, shownAnswer, type Turn } from "./chatText";
+import { clearChat, currentChat, onChat, openChat, sendChat, stopChat } from "./chat";
+import { apply, askLine, busy, errorLine, fromSaved, loadingLine, metaLine, newTurn, shownAnswer, type Turn } from "./chatText";
 import { t, type Lang } from "./i18n";
 import { getView } from "./models";
 
-export function ChatScreen({ lang, first, onOpenModels }: { lang: Lang; first?: { text: string; n: number } | null; onOpenModels: () => void }) {
+export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, onWorking }: {
+  lang: Lang; first?: { text: string; n: number } | null;
+  /** Open a saved chat (from the side list). n changes each time, so the same chat can be reopened. */
+  open?: { id: string; n: number } | null;
+  /** "+ New chat" pressed in the side list (a counter). */
+  fresh?: number;
+  onOpenModels: () => void;
+  /** A turn finished and was saved: the list refreshes and marks the open chat. */
+  onSaved?: (current: string | null) => void;
+  onWorking?: (busy: boolean) => void;
+}) {
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [openFailed, setOpenFailed] = useState(false);
   const [draft, setDraft] = useState("");
   const [names, setNames] = useState<Record<string, string>>({});
   const end = useRef<HTMLDivElement>(null);
   const sentFirst = useRef(0);
+  const onSavedRef = useRef(onSaved);
+  onSavedRef.current = onSaved;
 
   useEffect(() => {
     getView().then((v) => setNames(Object.fromEntries(v.items.map((x) => [x.id, x.name])))).catch(() => {});
     let off: (() => void) | undefined;
     let alive = true;
-    onChat((e) => setTurns((ts) => (ts.length ? [...ts.slice(0, -1), apply(ts[ts.length - 1], e)] : ts))).then((f) => { if (alive) off = f; else f(); });
+    onChat((e) => {
+      setTurns((ts) => (ts.length ? [...ts.slice(0, -1), apply(ts[ts.length - 1], e)] : ts));
+      if (e.kind === "done") currentChat().then((id) => onSavedRef.current?.(id)).catch(() => {});
+    }).then((f) => { if (alive) off = f; else f(); });
     return () => { alive = false; off?.(); };
   }, []);
 
@@ -25,6 +41,27 @@ export function ChatScreen({ lang, first, onOpenModels }: { lang: Lang; first?: 
 
   const last = turns[turns.length - 1];
   const working = busy(last);
+  useEffect(() => { onWorking?.(working); }, [working, onWorking]);
+
+  // Open a saved chat: its turns come back exactly as they were.
+  const opened = useRef(0);
+  useEffect(() => {
+    if (!open || open.n === opened.current || working) return;
+    opened.current = open.n;
+    openChat(open.id).then((c) => { setOpenFailed(false); setTurns(c.turns.map(fromSaved)); onSavedRef.current?.(c.id); })
+      .catch(() => setOpenFailed(true));
+  });
+
+  // + New chat: the old chat stays saved; the next message starts a new one.
+  const freshSeen = useRef(fresh ?? 0);
+  useEffect(() => {
+    if ((fresh ?? 0) === freshSeen.current || working) return;
+    freshSeen.current = fresh ?? 0;
+    clearChat().catch(() => {});
+    setTurns([]);
+    setOpenFailed(false);
+    onSavedRef.current?.(null);
+  });
 
   const send = (text: string) => {
     if (!text.trim() || working) return;
@@ -38,10 +75,8 @@ export function ChatScreen({ lang, first, onOpenModels }: { lang: Lang; first?: 
 
   return (
     <div className="chat" data-testid="chat-screen">
-      <div className="row">
-        <h1 className="grow">{t(lang, "chat.title")}</h1>
-        <button className="ghost" disabled={working || turns.length === 0} onClick={() => { clearChat(); setTurns([]); }}>{t(lang, "chat.new")}</button>
-      </div>
+      <h1>{t(lang, "chat.title")}</h1>
+      {openFailed && <p className="warn small">{t(lang, "chat.openFailed")}</p>}
       <div className="turns">
         {turns.length === 0 && <p className="mute center">{t(lang, "chat.empty")}</p>}
         {turns.map((tn, i) => (
