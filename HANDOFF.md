@@ -26,6 +26,7 @@ Keep each entry short. A new session should know where to start within one minut
   - Ali also asked whether the model should spot client names instead of code. My answer: yes; the local model marks names and rewrites the search, and code stays as the safety net (exact parts, re-check, ask if unsure).
 - **Waiting on Ali:** his ticks + OK on the combined page https://claude.ai/artifact/SrqmJFDi7DyN6R5D1EY5pe (S1–S8: the model as the brain + K4 free search + 2-source checks + model name spotting). He answered the K page in words: "smart as u… no Brave; free, fast, strong, accurate".
 - **Next step:** on his pick, add a new `Searcher` (web_turn.rs trait) for it. Move the Brave code to `archive/brave_search/` with a README (never delete), and update Settings → Internet (no key field). Then build the model name check.
+- **CI:** builds 582df0f and b75ffcc failed. My two real-engine tests shared one temp folder, so the web test wiped the swap test's models on Windows. Fixed: each test now gets its own folder (`setup(name)`); 7/7 pass in parallel here. ba903c6 passed.
 - **Lesson:** none new (no code changed).
 
 ### 2026-12-04 (web search built, P1) — Ask first / search by itself / private / sources, EN+AR, light+dark

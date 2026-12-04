@@ -20,12 +20,13 @@ impl Fetch for NoWeb {
 const SMALL: &str = "SmolLM2-135M-Instruct-Q4_K_M.gguf";
 const BIG: &str = "SmolLM2-360M-Instruct-Q4_K_M.gguf";
 
-fn setup() -> Option<(EngineHost, ModelsDesk, PathBuf)> {
+/// `name`: each test gets its own folder (two tests sharing one wiped each other's models on Windows CI).
+fn setup(name: &str) -> Option<(EngineHost, ModelsDesk, PathBuf)> {
     let (Ok(server), Ok(src)) = (std::env::var("SUPERAPP_REAL_LLAMA"), std::env::var("SUPERAPP_REAL_MODELS")) else {
         println!("SKIPPED: set SUPERAPP_REAL_LLAMA and SUPERAPP_REAL_MODELS");
         return None;
     };
-    let root = std::env::temp_dir().join(format!("sa_chat_{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("sa_chat_{name}_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let models = root.join("models");
     // Same layout as the real app: one folder per model, named by its id.
@@ -67,7 +68,7 @@ fn text_of(evs: &[ChatEvent]) -> String {
 
 #[test]
 fn real_chat_job_model_swap_stream_stop() {
-    let Some((host, desk, root)) = setup() else { return };
+    let Some((host, desk, root)) = setup("swap") else { return };
     let chat = ChatDesk::default();
 
     // 1. English → General → the Brain is loaded, then answers word by word.
@@ -217,7 +218,7 @@ fn real_chat_with_web_search() {
         }
         fn page(&self, _: &str) -> Option<String> { Some("US Dollar: buy 48.50, sell 48.60".into()) }
     }
-    let Some((host, desk, root)) = setup() else { return };
+    let Some((host, desk, root)) = setup("web") else { return };
     for offline in [false, true] {
         let st = SettingsStore::open(root.join(format!("internet_{offline}.json")));
         st.set_auto(true).unwrap();
