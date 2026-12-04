@@ -260,3 +260,20 @@ fn fresh_sentences_honest_rate() {
     println!("fresh sentences: {right}/{}", cases.len());
     assert!(right * 100 >= cases.len() * 85, "{right}/{}", cases.len());
 }
+
+/// Found by the chat's generator (desktop tests/web_turn.rs), 2026-12-04: both now have their own test.
+#[test]
+fn an_email_is_not_a_link_and_double_spaced_phones_are_private() {
+    use superapp_engine::web::{needs_web, private_parts, without_private, PrivateKind};
+    for t in ["write an email to the site manager call ali.client@example.com", "ازاي الونش بيشتغل عشان m.hassan@site.com.eg", "what is a counterweight for a@b.co"] {
+        assert_eq!(needs_web(t), None, "{t}");
+    }
+    assert!(needs_web("open www.example.com").is_some() && needs_web("check https://a.com/x").is_some(), "real links still count");
+    for (t, phone) in [("الجو بكره عشان +20  100  123  4567", "+20  100  123  4567"), ("call 010  1234  5678", "010  1234  5678"), ("كلم ٠١٠ ١٢٣٤  ٥٦٧٨", "٠١٠ ١٢٣٤  ٥٦٧٨")] {
+        let p = private_parts(t, &[]);
+        assert_eq!(p.iter().map(|x| (x.kind, x.text.as_str())).collect::<Vec<_>>(), vec![(PrivateKind::Phone, phone)], "{t}");
+        assert!(!without_private(t, &p).chars().any(|c| c.is_ascii_digit() || ('٠'..='٩').contains(&c)), "{t}");
+    }
+    // a line break still separates two numbers
+    assert!(private_parts("010\n1234 5678", &[]).iter().all(|x| x.kind != PrivateKind::Phone));
+}

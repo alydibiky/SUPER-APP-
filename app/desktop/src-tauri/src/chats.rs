@@ -34,6 +34,21 @@ pub struct SavedTurn {
     /// The calculator or calendar asked instead of guessing: (code, detail).
     #[serde(default)]
     pub ask: Option<(String, String)>,
+    /// The web search behind this answer, if any: the exact words sent, when, and the sources.
+    #[serde(default)]
+    pub web: Option<SavedWeb>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct SavedWeb {
+    pub query: String,
+    #[serde(default)]
+    pub at: String,
+    #[serde(default)]
+    pub sources: Vec<crate::web_turn::Source>,
+    /// Why it could not run (offline, bad_key…), if it failed.
+    #[serde(default)]
+    pub failed: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

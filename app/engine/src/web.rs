@@ -54,11 +54,13 @@ fn bare_text(c: &str) -> String {
     c.split(|ch: char| !(ch.is_alphanumeric() || ch == '_')).filter(|w| !w.is_empty()).map(strip_prefixes).collect::<Vec<_>>().join(" ")
 }
 
+/// A web address in the message. An email (has "@") is not one: "ali.client@example.com" was read as
+/// a link and sent plain questions to the web (found by the chat's generator).
 fn has_link(raw: &str) -> bool {
     raw.split_whitespace().any(|w| {
         let w = w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase();
         w.starts_with("http://") || w.starts_with("https://") || w.starts_with("www.")
-            || [".com", ".eg", ".org", ".net", ".io", ".gov", ".edu", ".co"].iter().any(|t| w.ends_with(t) || w.contains(&format!("{t}/"))) && w.contains('.') && w.chars().next().is_some_and(|c| c.is_ascii_alphanumeric()) && !w.chars().any(|c| c.is_ascii_digit() && w.chars().all(|d| d.is_ascii_digit() || d == '.'))
+            || !w.contains('@') && [".com", ".eg", ".org", ".net", ".io", ".gov", ".edu", ".co"].iter().any(|t| w.ends_with(t) || w.contains(&format!("{t}/"))) && w.contains('.') && w.chars().next().is_some_and(|c| c.is_ascii_alphanumeric()) && !w.chars().any(|c| c.is_ascii_digit() && w.chars().all(|d| d.is_ascii_digit() || d == '.'))
     })
 }
 
@@ -188,7 +190,9 @@ pub fn private_parts(text: &str, names: &[String]) -> Vec<Private> {
         }
         groups.push((start, end));
     }
-    let gap_ok = |a: usize, b: usize| a <= b && ch[a..b].iter().all(|c| *c == ' ' || INVISIBLE(*c)) && ch[a..b].iter().filter(|c| **c == ' ').count() == 1;
+    // One or two spaces (typed twice by mistake: "+20  100  123  4567" was missed and would have been
+    // sent, found by the chat's generator), never a line break.
+    let gap_ok = |a: usize, b: usize| a <= b && ch[a..b].iter().all(|c| *c == ' ' || INVISIBLE(*c)) && (1..=2).contains(&ch[a..b].iter().filter(|c| **c == ' ').count());
     let digits_of = |s: usize, e: usize| ch[s..e].iter().filter_map(|c| digit(*c)).map(|d| char::from_digit(d, 10).unwrap()).collect::<String>();
     let mut g = 0;
     while g < groups.len() {

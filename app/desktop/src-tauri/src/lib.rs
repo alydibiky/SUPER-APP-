@@ -5,6 +5,7 @@ pub mod chat;
 pub mod chats;
 pub mod host;
 pub mod models;
+pub mod web_turn;
 
 use host::{find_server, EngineHost, LoadOut, ModelOut, StatusOut, DEFAULT_BUDGET_MB};
 use models::{ModelsDesk, ViewOut};
@@ -65,12 +66,33 @@ fn model_pick(desk: tauri::State<'_, ModelsDesk>, id: Option<String>) -> Result<
 
 /// Send Ali's message. The answer arrives word by word as "chat" events; this returns when it is finished.
 #[tauri::command]
-async fn chat_send(app: tauri::AppHandle, text: String, has_image: bool, today: Option<String>) {
+/// `clock`: the laptop's time as Ali sees it; `web`: his answer to the web card, if he was asked.
+async fn chat_send(app: tauri::AppHandle, text: String, has_image: bool, today: Option<String>, clock: Option<String>, web: Option<web_turn::WebChoice>) {
     let _ = tauri::async_runtime::spawn_blocking(move || {
         let (host, desk, chat) = (app.state::<EngineHost>(), app.state::<ModelsDesk>(), app.state::<chat::ChatDesk>());
         chat.set_today(today);
-        chat.send(&host, &desk, &text, has_image, None, &mut |ev| { let _ = app.emit("chat", ev); });
+        chat.set_clock(clock);
+        chat.send_with(&host, &desk, &text, has_image, None, web, &mut |ev| { let _ = app.emit("chat", ev); });
     }).await;
+}
+
+/// Settings → Internet. The key itself never comes back to the screen (only its last 4 characters).
+#[tauri::command]
+fn web_settings(chat: tauri::State<'_, chat::ChatDesk>) -> web_turn::SettingsOut {
+    chat.web.settings.view()
+}
+
+#[tauri::command]
+fn web_set_auto(chat: tauri::State<'_, chat::ChatDesk>, on: bool) -> Result<web_turn::SettingsOut, String> {
+    chat.web.settings.set_auto(on).map_err(|e| format!("{e:?}"))?;
+    Ok(chat.web.settings.view())
+}
+
+/// Save (or, with "", remove) Ali's own Brave key. Kept in the app's folder on this laptop only.
+#[tauri::command]
+fn web_set_key(chat: tauri::State<'_, chat::ChatDesk>, key: String) -> Result<web_turn::SettingsOut, String> {
+    chat.web.settings.set_key(&key).map_err(|e| format!("{e:?}"))?;
+    Ok(chat.web.settings.view())
 }
 
 #[tauri::command]
@@ -157,14 +179,17 @@ pub fn run() {
             let downloads_dir = models_dir.with_file_name("downloads");
             // Chats are saved in the app's own folder, on this laptop only.
             let chats_dir = data.as_ref().map(|d| d.join("chats")).unwrap_or_else(|| std::path::PathBuf::from("chats"));
-            app.manage(chat::ChatDesk::with_store(chats::ChatStore::new(chats_dir)));
+            // Internet settings (On/Off, Ali's own key) sit in the app's folder on this laptop too.
+            let web_file = data.as_ref().map(|d| d.join("settings").join("internet.json")).unwrap_or_else(|| std::path::PathBuf::from("internet.json"));
+            let web = web_turn::WebDesk { settings: web_turn::SettingsStore::open(web_file), ..Default::default() };
+            app.manage(chat::ChatDesk::with_store(chats::ChatStore::new(chats_dir)).with_web(web));
             app.manage(ModelsDesk::new(catalog, downloads_dir, models_dir, Arc::new(superapp_engine::download::Web::default())));
             host.log_path = data.as_ref().map(|d| d.join("logs").join("engine.log"));
             host.start();
             app.manage(host);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![engine_status, engine_try_again, models_list, model_load, model_unload, catalog_view, model_download, model_download_pause, model_pick, chat_send, chat_stop, chat_clear, chat_list, chat_open, chat_current, chat_trash])
+        .invoke_handler(tauri::generate_handler![engine_status, engine_try_again, models_list, model_load, model_unload, catalog_view, model_download, model_download_pause, model_pick, chat_send, chat_stop, chat_clear, chat_list, chat_open, chat_current, chat_trash, web_settings, web_set_auto, web_set_key])
         .build(tauri::generate_context!())
         .expect("error while building the app")
         .run(|app, event| {

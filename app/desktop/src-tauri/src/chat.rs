@@ -1,5 +1,6 @@
 //! One chat turn, from Ali's message to the last word:
 //! 0. a date question or a calculation? Code answers it exactly, with no model.
+//! 0b. does it need the internet? (`web_turn::decide`): ask Ali first, or search with only the words.
 //! 1. which job is it? (`jobs::detect`, code, < 1 ms)
 //! 2. which model does that job right now? (`choose::decide` through the Models desk: Ali's own pick wins)
 //! 3. load it, unloading others only as the memory plan says (pinned Brain is never unloaded)
@@ -8,9 +9,10 @@
 //!
 //! Everything stays on this computer: the engine listens on 127.0.0.1 only.
 
-use crate::chats::{now_ms, title_of, ChatRow, ChatStore, SavedChat, SavedTurn, StoreError};
+use crate::chats::{now_ms, title_of, ChatRow, ChatStore, SavedChat, SavedTurn, SavedWeb, StoreError};
 use crate::host::EngineHost;
 use crate::models::ModelsDesk;
+use crate::web_turn::{self, Source, Step, WebChoice, WebDesk};
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -29,8 +31,18 @@ pub enum ChatEvent {
     /// A calculation that can be read two ways (ton, kilo, comma, percent): the app asks instead of guessing.
     Ask { code: String, detail: String },
     Thinking { text: String },
+    /// The question needs the internet and Ali must say yes first (cards A/C). `clean`: the words
+    /// without private things; `no_key`: no Brave key saved yet. The turn ends here, unsaved.
+    WebAsk { reason: String, query: String, clean: Option<String>, private: Vec<String>, no_key: bool },
+    /// Searching the web with exactly these words (the line with Stop).
+    Searching { query: String, reason: String },
+    /// The pages found; the answer that follows cites them as [1], [2]. `at`: when they were fetched.
+    Sources { query: String, at: String, sources: Vec<Source> },
+    /// The search could not run (offline | bad_key | limit | no_key | service): the answer comes
+    /// from the laptop and is marked "may be old".
+    WebFailed { code: String },
     Done { model: String, finish: String, first_ms: Option<u64>, total_ms: u64, load_ms: u64 },
-    /// code: engine_not_ready | busy | empty | nothing_downloaded | nothing_fits | manual_too_big | load | engine | in_stream
+    /// code: engine_not_ready | busy | empty | nothing_downloaded | nothing_fits | manual_too_big | load | engine | in_stream | stopped
     Error { code: String, detail: String },
 }
 
@@ -51,6 +63,23 @@ pub fn system_prompt(today: Option<&str>) -> String {
     }
 }
 
+/// What the model reads: ONE system message (instructions, today's date, and the web sources note if
+/// any; some models refuse a second system message), the newest history that fits, then Ali's words.
+pub fn messages(today: Option<&str>, web_note: Option<&str>, history: &[Msg], text: &str) -> Vec<Msg> {
+    let mut system = system_prompt(today);
+    if let Some(n) = web_note { system = format!("{system}\n\n{n}"); }
+    let web_chars = web_note.map_or(0, |n| n.chars().count());
+    let mut msgs = vec![Msg { role: "system".into(), content: system }];
+    msgs.extend(trim_history(history, HISTORY_CHARS.saturating_sub(text.chars().count() + web_chars)));
+    msgs.push(Msg { role: "user".into(), content: text.to_string() });
+    msgs
+}
+
+/// Arabic letters in the message (Arabic digits alone don't count).
+pub fn is_arabic(text: &str) -> bool {
+    text.chars().any(|c| ('\u{0600}'..='\u{06FF}').contains(&c) && !('\u{0660}'..='\u{0669}').contains(&c))
+}
+
 /// Keep the conversation small enough for the model's memory: the newest turns, up to this many characters.
 pub const HISTORY_CHARS: usize = 24_000;
 
@@ -65,6 +94,10 @@ pub struct ChatDesk {
     today: Mutex<Option<String>>,
     /// The chat on screen; created on its first finished answer.
     current: Mutex<Option<SavedChat>>,
+    /// The laptop's clock as Ali sees it ("2026-12-04 10:42"), for "fetched at" under web sources.
+    clock: Mutex<Option<String>>,
+    /// Web search: settings, the searcher, names to keep private.
+    pub web: WebDesk,
 }
 
 /// One event changes the turn being saved, the same way the screen's `apply` does.
@@ -75,6 +108,14 @@ pub fn record(t: &mut SavedTurn, e: &ChatEvent) {
         ChatEvent::Token { text } => t.answer.push_str(text),
         ChatEvent::Thinking { text } => t.thinking.push_str(text),
         ChatEvent::Ask { code, detail } => t.ask = Some((code.clone(), detail.clone())),
+        ChatEvent::Searching { query, .. } => t.web = Some(SavedWeb { query: query.clone(), ..Default::default() }),
+        ChatEvent::Sources { at, sources, .. } => {
+            let w = t.web.get_or_insert_with(Default::default);
+            w.at = at.clone();
+            w.sources = sources.clone();
+        }
+        ChatEvent::WebFailed { code } => t.web.get_or_insert_with(Default::default).failed = Some(code.clone()),
+        ChatEvent::WebAsk { .. } => {}
         ChatEvent::Done { model, finish, first_ms, total_ms, load_ms } => {
             t.model = model.clone(); t.finish = finish.clone(); t.first_ms = *first_ms; t.total_ms = *total_ms; t.load_ms = *load_ms;
         }
@@ -128,8 +169,17 @@ impl ChatDesk {
         Ok(())
     }
 
+    pub fn with_web(mut self, web: WebDesk) -> Self {
+        self.web = web;
+        self
+    }
+
     pub fn set_today(&self, d: Option<String>) {
         *self.today.lock().unwrap() = d;
+    }
+
+    pub fn set_clock(&self, c: Option<String>) {
+        *self.clock.lock().unwrap() = c;
     }
 
     pub fn current_id(&self) -> Option<String> {
@@ -166,11 +216,17 @@ impl ChatDesk {
 
     /// Run one turn. Blocks until the answer is finished: call it off the window's thread.
     pub fn send(&self, host: &EngineHost, desk: &ModelsDesk, text: &str, has_image: bool, max_tokens: Option<u32>, emit: &mut dyn FnMut(ChatEvent)) {
+        self.send_with(host, desk, text, has_image, max_tokens, None, emit)
+    }
+
+    /// The same, with Ali's answer to the web card ("search these words" / "answer without internet").
+    #[allow(clippy::too_many_arguments)]
+    pub fn send_with(&self, host: &EngineHost, desk: &ModelsDesk, text: &str, has_image: bool, max_tokens: Option<u32>, web: Option<WebChoice>, emit: &mut dyn FnMut(ChatEvent)) {
         if text.trim().is_empty() && !has_image { return emit(ChatEvent::Error { code: "empty".into(), detail: String::new() }); }
         if self.busy.swap(true, Ordering::SeqCst) { return emit(ChatEvent::Error { code: "busy".into(), detail: String::new() }); }
         let mut saved = SavedTurn { user: text.to_string(), ..Default::default() };
         let mut done = false;
-        self.turn(host, desk, text, has_image, max_tokens, &mut |e| {
+        self.turn(host, desk, text, has_image, max_tokens, web.as_ref(), &mut |e| {
             record(&mut saved, &e);
             done |= matches!(e, ChatEvent::Done { .. });
             emit(e)
@@ -193,7 +249,8 @@ impl ChatDesk {
         emit(ChatEvent::Done { model: tool.into(), finish: "stop".into(), first_ms: Some(ms), total_ms: ms, load_ms: 0 })
     }
 
-    fn turn(&self, host: &EngineHost, desk: &ModelsDesk, text: &str, has_image: bool, max_tokens: Option<u32>, emit: &mut dyn FnMut(ChatEvent)) {
+    #[allow(clippy::too_many_arguments)]
+    fn turn(&self, host: &EngineHost, desk: &ModelsDesk, text: &str, has_image: bool, max_tokens: Option<u32>, web: Option<&WebChoice>, emit: &mut dyn FnMut(ChatEvent)) {
         let cancel = Arc::new(AtomicBool::new(false));
         *self.cancel.lock().unwrap() = Some(cancel.clone());
         // 0: only a calculation? The calculator answers exactly, at once, with no model (code decides exact things).
@@ -201,7 +258,7 @@ impl ChatDesk {
         // 0a: a date question ("how many days between…", "add 30 days to…", working days with Egypt's
         // Friday + Saturday weekend): the calendar answers exactly, in the language Ali wrote in.
         if let Some(r) = superapp_tools::quick::quick_date(text) {
-            let arabic = text.chars().any(|c| ('\u{0600}'..='\u{06FF}').contains(&c) && !('\u{0660}'..='\u{0669}').contains(&c));
+            let arabic = is_arabic(text);
             let (answer, why) = match r {
                 Ok(a) => {
                     let shown = if arabic { a.ar } else { a.en };
@@ -232,9 +289,38 @@ impl ChatDesk {
             };
             return self.finish_tool(desk, text, answer, "calculator", why, t0, emit);
         }
+        // 0b: the internet? Code decides; asking needs no model, so the card shows at once.
+        let settings = self.web.settings.get();
+        let step = web_turn::decide(text, web, &settings, &self.web.names);
+        if let Step::Ask { reason, query, clean, private, no_key } = step {
+            return emit(ChatEvent::WebAsk { reason: reason.into(), query, clean, private: private.into_iter().map(String::from).collect(), no_key });
+        }
         let (Some(port), "ready") = (host.port(), host.status().state) else {
             return emit(ChatEvent::Error { code: "engine_not_ready".into(), detail: host.status().state.into() });
         };
+        // Search only once the engine can answer, so a search is never wasted.
+        let mut web_note: Option<String> = None;
+        if let Step::Search { query, reason } = &step {
+            emit(ChatEvent::Searching { query: query.clone(), reason: (*reason).into() });
+            let when = self.clock.lock().unwrap().clone().or_else(|| self.today.lock().unwrap().clone()).unwrap_or_default();
+            match web_turn::run(&*self.web.searcher, &settings.key, query, is_arabic(text), &when, &cancel) {
+                None => {
+                    desk.log("web_stopped", "brave", format!("why:{reason}"));
+                    return emit(ChatEvent::Error { code: "stopped".into(), detail: String::new() });
+                }
+                Some(Ok(f)) => {
+                    // U6: every search is written down (the words are Ali's own activity, on his laptop).
+                    desk.log("web_search", "brave", format!("why:{reason} results:{} opened:{} words:{query}", f.sources.len(), f.sources.iter().filter(|s| s.opened).count()));
+                    emit(ChatEvent::Sources { query: query.clone(), at: when, sources: f.sources });
+                    web_note = Some(f.note);
+                }
+                Some(Err(e)) => {
+                    desk.log("web_failed", "brave", format!("why:{reason} {}", e.code())); // the code only: never the key
+                    emit(ChatEvent::WebFailed { code: e.code().into() });
+                    web_note = Some(web_turn::NO_WEB_NOTE.into());
+                }
+            }
+        }
         // 1–2: job, then model (the same chooser the Models screen shows)
         let d = detect(text, has_image);
         let job = format!("{:?}", d.job);
@@ -263,10 +349,7 @@ impl ChatDesk {
         }
         // 4: stream
         let today = self.today.lock().unwrap().clone();
-        let mut msgs = vec![Msg { role: "system".into(), content: system_prompt(today.as_deref()) }];
-        let mut past = trim_history(&self.history(), HISTORY_CHARS.saturating_sub(text.chars().count()));
-        msgs.append(&mut past);
-        msgs.push(Msg { role: "user".into(), content: text.to_string() });
+        let msgs = messages(today.as_deref(), web_note.as_deref(), &self.history(), text);
         let r = stream::chat(port, &model, &msgs, max_tokens, &cancel, &mut |p| match p {
             Piece::Text(t) => emit(ChatEvent::Token { text: t.clone() }),
             Piece::Thinking(t) => emit(ChatEvent::Thinking { text: t.clone() }),

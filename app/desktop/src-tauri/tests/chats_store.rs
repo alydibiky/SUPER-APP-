@@ -60,6 +60,12 @@ fn chat(r: &mut R, id: String) -> SavedChat {
         total_ms: r.below(90_000) as u64,
         load_ms: r.below(30_000) as u64,
         ask: if r.below(8) == 0 { Some(("ambiguous_ton".into(), text(r, 3))) } else { None },
+        // web sources (titles in any language, odd links), or a failed search
+        web: match r.below(4) {
+            0 => Some(superapp_desktop_lib::chats::SavedWeb { query: text(r, 4), at: "2026-12-04 10:42".into(), sources: (0..r.below(8)).map(|i| superapp_desktop_lib::web_turn::Source { title: text(r, 3), url: format!("https://s{i}.example/{}?a=1&b=\"2\"", r.below(99)), opened: r.below(2) == 0 }).collect(), failed: None }),
+            1 => Some(superapp_desktop_lib::chats::SavedWeb { query: text(r, 2), failed: Some(r.pick(&["offline", "bad_key", "limit"]).into()), ..Default::default() }),
+            _ => None,
+        },
     }}).collect();
     SavedChat { id, title: title_of(&turns[0].user), created_ms: r.below(1 << 40) as u64, updated_ms: r.below(1 << 40) as u64, turns }
 }

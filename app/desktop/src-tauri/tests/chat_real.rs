@@ -200,3 +200,49 @@ fn todays_date_goes_to_the_model() {
     assert_eq!(system_prompt(Some("")), SYSTEM);
     assert_eq!(system_prompt(None), SYSTEM);
 }
+
+/// Web search through the whole real path (real engine + real model; a fake web, never online):
+/// On + key → "Searching…" → sources → the answer → saved with its sources. Then no internet (U7):
+/// the answer still comes, marked by `web_failed`.
+#[test]
+fn real_chat_with_web_search() {
+    use superapp_desktop_lib::chats::ChatStore;
+    use superapp_desktop_lib::web_turn::{Searcher, SettingsStore, WebDesk};
+    use superapp_engine::websearch::{Hit, SearchError};
+    struct Fake(bool);
+    impl Searcher for Fake {
+        fn search(&self, _: &str, _: &str, _: bool) -> Result<Vec<Hit>, SearchError> {
+            if self.0 { return Err(SearchError::Offline("no network".into())); }
+            Ok(vec![Hit { title: "NBE rates".into(), url: "https://nbe.example/rates".into(), snippet: "USD buy 48.50 sell 48.60".into() }])
+        }
+        fn page(&self, _: &str) -> Option<String> { Some("US Dollar: buy 48.50, sell 48.60".into()) }
+    }
+    let Some((host, desk, root)) = setup() else { return };
+    for offline in [false, true] {
+        let st = SettingsStore::open(root.join(format!("internet_{offline}.json")));
+        st.set_auto(true).unwrap();
+        st.set_key("BSA_test_0123456789").unwrap();
+        let chat = ChatDesk::with_store(ChatStore::new(root.join(format!("chats_{offline}"))))
+            .with_web(WebDesk { settings: st, searcher: Arc::new(Fake(offline)), names: vec![] });
+        chat.set_clock(Some("2026-12-04 10:42".into()));
+        let evs = turn(&chat, &host, &desk, "what is the dollar rate today", false);
+        assert!(matches!(&evs[0], ChatEvent::Searching { reason, .. } if reason == "rate"), "{evs:?}");
+        if offline {
+            assert_eq!(evs[1], ChatEvent::WebFailed { code: "offline".into() });
+        } else {
+            assert!(matches!(&evs[1], ChatEvent::Sources { at, sources, .. } if at == "2026-12-04 10:42" && sources.len() == 1 && sources[0].opened), "{evs:?}");
+        }
+        assert!(matches!(evs.last().unwrap(), ChatEvent::Done { .. }), "{evs:?}");
+        assert!(!text_of(&evs).trim().is_empty());
+        let saved = chat.open(&chat.current_id().unwrap()).unwrap();
+        let w = saved.turns[0].web.clone().unwrap();
+        assert_eq!((w.query.as_str(), w.failed.is_some()), ("what is the dollar rate today", offline));
+        println!("MEASURED web turn (offline={offline}): {}", text_of(&evs));
+    }
+    let log = desk.view(&[], 300, 0).log;
+    assert!(log.iter().any(|l| l.kind == "web_search" && l.detail.contains("results:1 opened:1")), "{log:?}");
+    assert!(log.iter().any(|l| l.kind == "web_failed" && l.detail.contains("offline")), "{log:?}");
+    assert!(!log.iter().any(|l| l.detail.contains("BSA_test")), "the key is never logged");
+    host.shutdown();
+    let _ = std::fs::remove_dir_all(root);
+}
