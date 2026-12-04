@@ -19,6 +19,7 @@ pub mod health;
 pub mod http;
 pub mod jobs;
 pub mod web;
+pub mod websearch;
 pub mod memory;
 pub mod probe;
 pub mod rng;
