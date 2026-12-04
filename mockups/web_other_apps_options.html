@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Web search: ideas from other apps</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a product mock-up page in the app's own agreed look
+   IDEA six ideas taken from other search apps (Perplexica/Vane, Open WebUI, ddgs, Gemini Deep Research, Msty), each shown in the Super App chat
+   PICTURE each option is the app window: rail, chat list, the chat answering one real question
+   COLOUR N5: white glass + gold buttons by day, Nile teal-black by night, coral for "needs you"
+   TYPE IBM Plex Sans + IBM Plex Sans Arabic
+   LAYOUT one column of options, each = header + window + note; sticky picks bar at the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.12));--blue:light-dark(#2563eb,#7aa7ff);--violet:light-dark(#7c3aed,#a78bfa);--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:120px}
+[dir=rtl] body,[dir=rtl] .w{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",system-ui,sans-serif}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+.lead{max-width:70ch;color:var(--mute);margin:0}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+.lang{display:flex;gap:6px}
+button{font:inherit;cursor:pointer}
+.lang button,.chip{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px}
+.lang button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:transparent}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.fact b{display:block;font-size:20px;white-space:nowrap}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:12px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:22px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold)}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 12px;max-width:80ch}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.lang button:focus-visible,.oh input:focus-visible,.w button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* the app window */
+.w{display:grid;grid-template-columns:56px 190px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{grid-row:1/3;background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff}
+.sd{background:var(--side);color:#dcecea;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.sd .nb{background:#e9b949;color:#1a1406;border-radius:9px;text-align:center;padding:7px;font-weight:600}
+.sd small{color:#8fb3b0;margin-top:8px;font-size:12px}
+.sd span{padding:6px 8px;border-radius:7px}
+.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:18px;display:flex;flex-direction:column;gap:14px;min-height:430px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}
+.st b{color:var(--teal)}
+.mt{font-size:22px;font-weight:600;margin:0;line-height:1.2}
+.ms{color:var(--mute);margin:-8px 0 0}
+.card{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.grow{flex:1 1 12em}
+.name{font-weight:600}
+.sub{color:var(--mute);font-size:13px}
+.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;white-space:nowrap}
+.t-ok{background:var(--teal2);color:var(--teal)}.t-dl{background:var(--gold2);color:var(--gold)}.t-av{background:var(--soft);color:var(--mute);border:1px solid var(--line)}.t-warn{background:var(--coral2);color:var(--coral)}
+.btn{border:0;border-radius:9px;padding:8px 14px;min-height:38px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--gold)}
+.mem{display:flex;height:46px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--soft)}
+.mem>i{display:flex;align-items:center;padding:0 8px;font-style:normal;font-size:12px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden}
+.ghost{background:repeating-linear-gradient(135deg,var(--gold2) 0 8px,transparent 8px 16px)!important;color:var(--gold)!important;border-inline-start:2px dashed var(--gold)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-inline-end:6px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.seat{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--soft);display:flex;flex-direction:column;gap:6px}
+.seat .tag{align-self:flex-start}
+.seat h4{margin:0;font-size:13px;color:var(--mute);font-weight:500}
+.check{font-size:13px;padding:8px 10px;border-radius:9px;background:var(--teal2);color:var(--teal)}
+.check.bad{background:var(--coral2);color:var(--coral)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12px;color:var(--mute);font-weight:500}
+td.r,th.r{text-align:end}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.step{border-radius:10px;padding:8px 10px;border:1px solid var(--line);font-size:13px}
+.step.done{background:var(--teal2);color:var(--teal)}.step.now{background:var(--gold2);border-color:var(--gold);font-weight:600}
+.ask{border:1px solid var(--gold);background:var(--gold2);border-radius:12px;padding:12px}
+.scroll{overflow-x:auto}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:14px}
+@media(max-width:860px){.w{grid-template-columns:48px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(max-width:600px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.mn{padding:12px}.hide-s{display:none}table{font-size:13px}}
+.you{align-self:flex-end;background:var(--gold2);border:1px solid color-mix(in srgb,var(--gold) 35%,transparent);border-radius:14px;padding:8px 14px;max-width:80%}
+.ans{display:flex;flex-direction:column;gap:8px}
+.meta{font-size:12px;color:var(--mute)}
+.web{border:1px solid var(--teal);background:var(--teal2);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.web b{color:var(--teal)}
+.sent{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:var(--win);border:1px dashed var(--line);border-radius:8px;padding:4px 8px;direction:ltr;unicode-bidi:plaintext}
+.src{display:flex;flex-wrap:wrap;gap:6px}
+.src span{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;background:var(--win)}
+.warnc{border:1px solid var(--coral);background:var(--coral2);border-radius:12px;padding:10px 12px}
+.comp{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--win);margin-top:auto}
+.comp .ph{flex:1;color:var(--mute)}
+.globe{border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:var(--win);color:var(--ink);white-space:nowrap}
+.globe.hot{border-color:var(--teal);background:var(--teal2);color:var(--teal);box-shadow:0 0 0 4px var(--teal2)}
+.ex{font-size:12px;color:var(--coral)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.mini{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--soft)}
+.mini h5{margin:0;font-size:12px;color:var(--mute);font-weight:500}
+.toggle{display:flex;gap:8px;align-items:center;font-size:13px}
+.toggle i{width:34px;height:20px;border-radius:99px;background:var(--teal);position:relative;display:inline-block}
+.toggle i::after{content:"";position:absolute;inset-block-start:3px;inset-inline-end:3px;width:14px;height:14px;border-radius:50%;background:#fff}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1 id="h1"></h1>
+      <p class="lead" id="lead"></p>
+    </div>
+    <div class="lang" role="group" aria-label="Language">
+      <button id="en" aria-pressed="true">English</button>
+      <button id="ar" aria-pressed="false">عربي</button>
+    </div>
+  </div>
+  <div class="facts" id="facts"></div>
+  <div id="opts"></div>
+  <p class="sample" id="sample"></p>
+</div></div>
+<div class="pickbar">
+  <div class="txt" id="picked"></div>
+  <button class="btn" id="copy"></button>
+  <textarea id="fallback" readonly aria-label="Picks"></textarea>
+</div>
+<script>
+{
+let L="en";try{L=localStorage.getItem("rsearch_lang")||"en"}catch(e){}
+const x=(e,a)=>L==="ar"?a:e;
+const AR="٠١٢٣٤٥٦٧٨٩";const n=v=>L==="ar"?String(v).replace(/[0-9]/g,d=>AR[d]).replace(/(?<=[٠-٩])\.(?=[٠-٩])/g,"٫").replace(/(?<=[٠-٩]),(?=[٠-٩])/g,"٬"):String(v);
+const Q="إيه أحدث سعر لونش ليبهير LTM 1100 مستعمل في مصر؟";
+const meta=s=>`<div class="meta">${s}</div>`;
+const UND=`<div class="sub">💡 ${x("Understood: you want recent prices of a used Liebherr LTM 1100 for sale in Egypt.","فهمت: عايز أحدث أسعار ونش ليبهير LTM 1100 مستعمل للبيع في مصر.")}</div>`;
+const PRICE=`<div>${x("Asking prices found: 0,000,000 EGP to 0,000,000 EGP (the real numbers appear here)","الأسعار المطلوبة اللي لقيتها: من ٠٬٠٠٠٬٠٠٠ لـ ٠٬٠٠٠٬٠٠٠ جنيه (الأرقام الحقيقية بتظهر هنا)")} <span class="sub">[${n(1)}] [${n(2)}]</span></div>`;
+const frame=(body,extra,q)=>`<div class="w"><div class="rl"><i style="background:#946b00">S</i><i style="background:#0f766e">☰</i><i style="background:#2563eb">✦</i></div><div class="sd"><span class="nb">${x("+ New chat","+ شات جديد")}</span><small>${x("Recent","الأخيرة")}</small><span class="on">${x("Used LTM 1100 price","سعر LTM 1100 مستعمل")}</span><span>${x("Dollar rate today","سعر الدولار النهارده")}</span></div><div class="mn"><p class="mt">${x("Chat","الشات")}</p><div class="you" dir="rtl">${q||Q}</div><div class="ans">${body}</div>${extra||""}<div class="comp"><span class="ph">${x("Write anything…","اكتب أي حاجة…")}</span><span class="btn">${x("Send","ابعت")}</span></div></div><div class="st"><span><b>●</b> ${x("Engine ready","المحرك جاهز")}</span><span>${x("Internet: connected","الإنترنت: متصل")}</span><span>${x("Search: free, no key","البحث: مجاني، من غير مفتاح")}</span></div></div>`;
+const FACTS=rows=>`<div class="card" style="margin-top:10px"><table><tbody>${rows.map(([k,v])=>`<tr><th style="width:30%">${k}</th><td>${v}</td></tr>`).join("")}</tbody></table></div>`;
+const steps=list=>`<div class="web"><b>🌐 ${x("How it searched","دوّر إزاي")}</b>${list.map(s=>`<div class="sub">✓ ${s}</div>`).join("")}</div>`;
+const CHIPS=(on)=>`<div class="row" style="gap:6px">${[["speed",x("⚡ Speed","⚡ سريع")],["bal",x("⚖ Balanced","⚖ متوازن")],["deep",x("🔬 Deep","🔬 عميق")]].map(([k,t])=>`<span class="globe ${k===on?"hot":""}">${t}</span>`).join("")}<span class="sub">${x("Auto picks one; tap to change","التطبيق بيختار لوحده؛ دوس عشان تغيّر")}</span></div>`;
+const O=[
+ {c:"R1",t:["Several free search sites at once, results merged","كذا موقع بحث مجاني مع بعض، والنتايج بتتجمع"],
+  d:["Idea from ddgs (MIT licence, used inside Open WebUI): ask DuckDuckGo and Bing at the same time (Mojeek and Wikipedia as backups), then merge. A page that both sites found ranks higher, and duplicates are removed. If one site blocks the app, the others carry on, so a search almost never fails. We write our own Rust code from the idea (ddgs is Python). Honest risk: like DuckDuckGo, Bing doesn't like automatic use; one search at a person's pace keeps it rare.","فكرة من ddgs (رخصة MIT، وبيستخدموها في Open WebUI): نسأل DuckDuckGo وBing في نفس الوقت (وMojeek وويكيبيديا احتياطي)، وبعدين نجمع. الصفحة اللي الاتنين لقوها بتطلع أعلى، والمكرر بيتشال. ولو موقع وقّف التطبيق، الباقيين بيكمّلوا، فالبحث تقريبًا عمره ما يفشل. هنكتب كود Rust بتاعنا من الفكرة (ddgs مكتوب Python). المخاطرة بصراحة: زي DuckDuckGo، Bing مش بيحب الاستخدام الأوتوماتيك؛ بحث واحد بسرعة بني آدم بيخليها نادرة."],
+  r:()=>frame(UND+steps([x("DuckDuckGo: 8 results","DuckDuckGo: ٨ نتايج").replace(/\d+/g,n),x("Bing: 8 results","Bing: ٨ نتايج").replace(/\d+/g,n),x("Merged: 11 pages (5 found by both → ranked first)","بعد الجمع: ١١ صفحة (٥ لقاهم الاتنين ← طلعوا الأول)").replace(/\d+/g,n),x("Read the top 4 pages","قرا أول ٤ صفحات").replace(/\d+/g,n)])+PRICE+meta(x("Sources: DuckDuckGo + Bing · opened 10:42","المصادر: DuckDuckGo + Bing · اتفتحت ")+(L==="ar"?n("10:42"):"")))+FACTS([[x("Where from","الفكرة منين"),"ddgs (MIT) · Open WebUI"],[x("Gain","المكسب"),x("more pages, fewer failures, better ranking","صفحات أكتر، فشل أقل، ترتيب أحسن")],[x("Cost","التكلفة"),x("free, no key; about +0.5 s","مجاني، من غير مفتاح؛ حوالي +٠٫٥ ثانية")],[x("Sent out","اللي بيخرج"),x("only the search words, to 2 sites instead of 1","كلمات البحث بس، لموقعين بدل واحد")]])},
+ {c:"R2",t:["Speed · Balanced · Deep switch","زرار سريع · متوازن · عميق"],
+  d:["Idea from Perplexica / Vane (MIT): three modes that trade time for depth. The app picks one by itself from your question (you approved that in S1), and a small row lets you change it. Speed: 1 round, 2 pages, about 3 s. Balanced: up to 3 rounds, 4 pages each. Deep: up to 5 rounds, 8 pages each, ends with a report.","فكرة من Perplexica / Vane (MIT): ٣ أوضاع بتبدّل الوقت بالعمق. التطبيق بيختار واحد لوحده من سؤالك (وافقت على ده في S1)، وفيه صف صغير تغيّره منه. سريع: جولة واحدة، صفحتين، حوالي ٣ ثواني. متوازن: لحد ٣ جولات، ٤ صفحات كل جولة. عميق: لحد ٥ جولات، ٨ صفحات كل جولة، وفي الآخر تقرير."],
+  r:()=>frame(UND+`<div class="web"><b>🌐 ${x("Searching… round 2 of 3","بيدوّر… جولة ٢ من ٣")}</b><div class="row"><span class="sent">LTM 1100 used price Egypt</span><span class="btn g">${x("Stop","وقّف")}</span></div></div>`,CHIPS("bal"))+FACTS([[x("Where from","الفكرة منين"),"Perplexica / Vane (MIT)"],[x("Speed","سريع"),x("1 round · 2 pages · ~3 s","جولة · صفحتين · حوالي ٣ ثواني")],[x("Balanced","متوازن"),x("≤ 3 rounds · 4 pages each","لحد ٣ جولات · ٤ صفحات كل جولة")],[x("Deep","عميق"),x("≤ 5 rounds · 8 pages each · report","لحد ٥ جولات · ٨ صفحات كل جولة · تقرير")]].map(([a,b])=>[a,b.replace(/\d+/g,n)]))},
+ {c:"R3",t:["Find paragraphs by meaning (small 'embedding' model)","يلاقي الفقرات بالمعنى (موديل صغير للمعاني)"],
+  d:["Idea from Perplexica: today the app picks the best paragraphs by shared words. That fails when you ask in Arabic and the page is English. A small 'embedding' model (multilingual-e5-small, MIT, about 120 MB, runs in the same engine on the laptop) turns each paragraph into a 'meaning fingerprint', so 'سعر ونش مستعمل' matches 'used crane price'. Better answers from the same pages, and it costs about 0.3 s.","فكرة من Perplexica: النهارده التطبيق بيختار أحسن الفقرات بالكلمات المشتركة. ده بيفشل لما تسأل بالعربي والصفحة إنجليزي. موديل صغير للمعاني (multilingual-e5-small، رخصة MIT، حوالي ١٢٠ ميجا، بيشتغل في نفس المحرك على اللابتوب) بيحوّل كل فقرة لـ'بصمة معنى'، فـ'سعر ونش مستعمل' تتطابق مع 'used crane price'. إجابات أحسن من نفس الصفحات، وبياخد حوالي ٠٫٣ ثانية."],
+  r:()=>frame(UND+`<div class="card"><div class="name">${x("Best paragraphs (by meaning)","أحسن الفقرات (بالمعنى)")}</div><table><tbody>${[["0.91",x("(example) a listing paragraph: model, year, hours, price","(مثال) فقرة إعلان: الموديل، السنة، الساعات، السعر"),"[1]"],["0.84",x("(example) a dealer page paragraph about used 100 t cranes in Egypt","(مثال) فقرة من صفحة تاجر عن ونش ١٠٠ طن مستعمل في مصر"),"[2]"],["0.77",x("(example) an English paragraph about LTM 1100 resale values","(مثال) فقرة إنجليزي عن أسعار إعادة بيع LTM 1100"),"[3]"]].map(([s,t,c])=>`<tr><td class="num">${n(s)}</td><td>${t}</td><td class="sub">${n(c)}</td></tr>`).join("")}</tbody></table></div>`+PRICE)+FACTS([[x("Where from","الفكرة منين"),"Perplexica / Vane (MIT) · multilingual-e5-small (MIT)"],[x("Gain","المكسب"),x("Arabic question ↔ English page; fewer wrong paragraphs","سؤال عربي ↔ صفحة إنجليزي؛ فقرات غلط أقل")],[x("Cost","التكلفة"),x("one-time download about 120 MB; about +0.3 s per search","تحميل مرة واحدة حوالي ١٢٠ ميجا؛ حوالي +٠٫٣ ثانية لكل بحث")],[x("Privacy","الخصوصية"),x("runs on the laptop; nothing sent","بيشتغل على اللابتوب؛ مفيش حاجة بتتبعت")]])},
+ {c:"R4",t:["Gemini-style deep research: plan first, then a report","بحث عميق زي Gemini: الخطة الأول، وبعدين تقرير"],
+  d:["Idea from Gemini Deep Research and GPT Researcher (Apache-2.0): for a big question, the app first shows a short plan. You can edit it or press Start. It then works in the background while you keep chatting, reading many pages, and tells you 🔔 when done. The result is a report with sections, a table, sources, and a 'where sources disagree' part. Code checks every number, as in S4.","فكرة من Gemini Deep Research وGPT Researcher (رخصة Apache-2.0): للسؤال الكبير، التطبيق بيعرض خطة قصيرة الأول. تعدّلها أو تدوس ابدأ. وبعدين بيشتغل في الخلفية وانت بتكمّل كلام، ويقرا صفحات كتير، ويقولك 🔔 لما يخلص. النتيجة تقرير فيه أقسام وجدول ومصادر وجزء 'المصادر اختلفت في إيه'. والكود بيراجع كل رقم زي S4."],
+  r:()=>frame(UND+`<div class="ask"><b>🔬 ${x("Research plan (5 steps)","خطة البحث (٥ خطوات)")}</b><ol style="margin:6px 0;padding-inline-start:20px">${[x("Find used LTM 1100 listings in Egypt and the Gulf","يلاقي إعلانات LTM 1100 مستعمل في مصر والخليج"),x("Compare by year and working hours","يقارن بالسنة وساعات الشغل"),x("Check shipping and import costs to Egypt","يشوف تكلفة الشحن والجمارك لمصر"),x("Convert to EGP at today's rate (code)","يحوّل للجنيه بسعر النهارده (بالكود)"),x("Write a report with a table and sources","يكتب تقرير فيه جدول ومصادر")].map(s=>`<li>${s}</li>`).join("")}</ol><div class="row"><span class="btn">${x("Start research","ابدأ البحث")}</span><span class="btn g">${x("Edit plan","عدّل الخطة")}</span><span class="sub">${x("about 5–10 min on the laptop","حوالي ٥–١٠ دقايق على اللابتوب")}</span></div></div><div class="web"><b>⏳ ${x("Step 3 of 5 · 14 pages read","خطوة ٣ من ٥ · اتقرا ١٤ صفحة").replace(/\d+/g,n)}</b><div class="bar"><i style="width:60%"></i></div><div class="sub">${x("You can keep chatting. 🔔 when the report is ready.","تقدر تكمّل كلام. 🔔 لما التقرير يجهز.")}</div></div>`)+FACTS([[x("Where from","الفكرة منين"),"Gemini Deep Research · GPT Researcher (Apache-2.0)"],[x("Gain","المكسب"),x("big questions answered properly, in a report you can keep","الأسئلة الكبيرة تتجاوب صح، في تقرير تحتفظ بيه")],[x("Time","الوقت"),x("minutes, in the background","دقايق، في الخلفية")],[x("Needs","محتاج"),x("a report screen: its own mock-up first","شاشة تقرير: ليها ماكيت لوحدها الأول")]])},
+ {c:"R5",t:["Focus: where to look, and how recent","التركيز: يدوّر فين، وقد إيه جديد"],
+  d:["Idea from Perplexica's focus modes and Msty's filters: a small row to say where to look (All web · News · Wikipedia · Forums · Videos · Only these sites, e.g. liebherr.com) and how recent (any time · past week · month · year). The app picks by itself, and you can change it.","فكرة من أوضاع التركيز في Perplexica والفلاتر في Msty: صف صغير تقول فيه يدوّر فين (كل النت · أخبار · ويكيبيديا · منتديات · فيديوهات · مواقع معيّنة بس زي liebherr.com) وقد إيه جديد (أي وقت · آخر أسبوع · شهر · سنة). التطبيق بيختار لوحده، وانت تقدر تغيّر."],
+  r:()=>frame(UND+steps([x("Only these sites: liebherr.com, mascus.com","مواقع معيّنة بس: liebherr.com، mascus.com"),x("Past year","آخر سنة")])+PRICE,`<div class="row" style="gap:6px">${[x("🌐 All web","🌐 كل النت"),x("📰 News","📰 أخبار"),x("📚 Wikipedia","📚 ويكيبيديا"),x("💬 Forums","💬 منتديات"),x("▶ Videos","▶ فيديوهات")].map(t=>`<span class="globe">${t}</span>`).join("")}<span class="globe hot">${x("🎯 Only these sites","🎯 مواقع معيّنة بس")}</span><span class="globe hot">${x("🗓 Past year","🗓 آخر سنة")}</span></div>`)+FACTS([[x("Where from","الفكرة منين"),"Perplexica / Vane (MIT) · Msty"],[x("Gain","المكسب"),x("cleaner results when you know where the answer lives","نتايج أنضف لما تبقى عارف الإجابة فين")],[x("Cost","التكلفة"),x("free; no extra time","مجاني؛ مفيش وقت زيادة")],[x("Sent out","اللي بيخرج"),x("the words plus site: / date filter","الكلمات + فلتر الموقع / التاريخ")]])},
+ {c:"R6",t:["Remember recent searches on the laptop","يفتكر آخر عمليات البحث على اللابتوب"],
+  d:["Ask the same thing again within a few hours, and the answer comes at once from the pages already saved, marked 'saved 10:42, 2 h ago' with a Refresh button. It works offline too ('may be old'). Saved only on the laptop, in the trash with a backup like chats; prices and weather expire faster (1 h) than facts (7 days).","لو سألت نفس السؤال تاني خلال كام ساعة، الإجابة بتيجي على طول من الصفحات المتسيّفة، ومكتوب عليها 'اتسيّفت ١٠:٤٢، من ساعتين' وزرار تحديث. وبتشتغل من غير نت كمان ('ممكن تكون قديمة'). بتتسيّف على اللابتوب بس، وبتروح السلة بنسخة احتياطية زي الشاتات؛ الأسعار والجو بيقدموا أسرع (ساعة) من المعلومات (٧ أيام)."],
+  r:()=>frame(UND+PRICE+`<div class="row"><span class="tag t-dl">${x("saved 10:42 · 2 h ago","اتسيّفت ١٠:٤٢ · من ساعتين").replace(/\d+:\d+|\d+/g,n)}</span><span class="btn g">↻ ${x("Refresh","تحديث")}</span></div>`+meta(x("Answered from saved pages in 0.2 s · no search sent","اتجاوب من الصفحات المتسيّفة في ٠٫٢ ثانية · مفيش بحث اتبعت").replace(/\d+(\.\d+)?/g,n)))+FACTS([[x("Where from","الفكرة منين"),x("common in search apps (cache)","موجود في تطبيقات البحث (كاش)")],[x("Gain","المكسب"),x("instant repeat answers; works offline","إجابة فورية للمتكرر؛ بيشتغل من غير نت")],[x("Expiry","الصلاحية"),x("prices/weather 1 h · facts 7 days","أسعار/جو ساعة · معلومات ٧ أيام").replace(/\d+/g,n)],[x("Privacy","الخصوصية"),x("laptop only; never sent","على اللابتوب بس؛ عمره ما يتبعت")]])},
+ {c:"R7",rec:true,t:["Recommended mix: R1 + R2 + R3 + R6 now, R4 next, R5 later","المزيج المقترح: R1 + R2 + R3 + R6 دلوقتي، وR4 بعدها، وR5 بعدين"],
+  d:["R1 makes search fail less, R3 makes the answer pick the right paragraphs (the biggest accuracy gain, especially for Arabic), R2 gives you control over time, R6 makes repeats instant. R4 is the big 'Gemini-level' piece, but it needs its own report screen, so its mock-up comes next. R5 is nice to have.","R1 بيخلّي البحث يفشل أقل، وR3 بيخلّي الإجابة تختار الفقرات الصح (أكبر مكسب في الدقة، خصوصًا في العربي)، وR2 بيدّيك تحكم في الوقت، وR6 بيخلّي المتكرر فوري. R4 هو الجزء الكبير 'بمستوى Gemini'، بس محتاج شاشة تقرير لوحدها، فالماكيت بتاعها بعد كده. R5 حلو بس مش ضروري."],
+  r:()=>frame(UND+steps([x("DuckDuckGo 8 + Bing 8 → 11 pages","DuckDuckGo ٨ + Bing ٨ ← ١١ صفحة").replace(/\d+/g,n),x("Best 6 paragraphs by meaning","أحسن ٦ فقرات بالمعنى").replace(/\d+/g,n)])+PRICE+`<div class="row"><span class="tag t-ok">✓ ${x("numbers found in sources","الأرقام موجودة في المصادر")}</span><span class="tag t-dl">${x("saved for repeat questions","اتسيّف للأسئلة المتكررة")}</span></div>`,CHIPS("bal"))}
+];
+let ans={};try{ans=JSON.parse(localStorage.getItem("rsearch_picks")||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem("rsearch_picks",JSON.stringify(ans))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function pickText(){const p=O.filter(o=>ans[o.c]?.on).map(o=>o.c+(ans[o.c].note?` (${ans[o.c].note.trim()})`:""));return p.length?x("Ideas from other apps, my picks: ","أفكار من تطبيقات تانية، اختياراتي: ")+p.join("; "):""}
+function bar(){const t=pickText();document.getElementById("picked").textContent=t||x("Tick one or more ideas (you can combine them), add a note, then press Copy.","علّم على فكرة أو أكتر (ممكن تجمع)، اكتب ملاحظة، وبعدين دوس نسخ.");document.getElementById("copy").textContent=x("Copy my picks","انسخ اختياراتي")}
+function draw(){
+ document.documentElement.lang=L;document.documentElement.dir=L==="ar"?"rtl":"ltr";
+ document.getElementById("en").setAttribute("aria-pressed",L==="en");document.getElementById("ar").setAttribute("aria-pressed",L==="ar");
+ document.getElementById("h1").textContent=x("How other apps search the web: 6 ideas for ours","التطبيقات التانية بتدوّر على النت إزاي: ٦ أفكار لتطبيقنا");
+ document.getElementById("lead").textContent=x("You asked how similar apps do web search. I looked at Perplexica/Vane, Open WebUI, Local Deep Research, GPT Researcher, Msty, Jan, LM Studio and Gemini Deep Research. Everything you already approved (S1–S8: the model understands and plans, free with no key, code checks numbers, private things ask first) stays. These ideas are additions. Tick what you like, write a note, and press Copy my picks.","سألت التطبيقات اللي زينا بتدوّر على النت إزاي. بصّيت على Perplexica/Vane وOpen WebUI وLocal Deep Research وGPT Researcher وMsty وJan وLM Studio وGemini Deep Research. كل اللي وافقت عليه (S1–S8: الموديل بيفهم ويخطط، مجاني من غير مفتاح، الكود بيراجع الأرقام، الحاجات الخاصة بتسأل الأول) زي ما هو. الأفكار دي إضافات. علّم على اللي يعجبك، اكتب ملاحظة، ودوس انسخ اختياراتي.");
+ document.getElementById("facts").innerHTML=[[x("Most apps","أغلب التطبيقات"),x("search → read pages → pick paragraphs → answer with [1] [2]: the same shape as ours","بحث ← قراية صفحات ← اختيار فقرات ← إجابة بـ [١] [٢]: نفس شكل تطبيقنا")],[x("Free, no key","مجاني، من غير مفتاح"),x("Open WebUI uses DuckDuckGo too and warns it can be rate-limited","Open WebUI بيستخدم DuckDuckGo برضه وبيحذّر إنه ممكن يتحدّد")],[x("Not usable","مش ينفع"),x("SearXNG (AGPL), which Perplexica and Local Deep Research use","SearXNG (رخصة AGPL)، اللي Perplexica وLocal Deep Research بيستخدموه")],[x("LM Studio, Jan","LM Studio وJan"),x("no built-in search; add-ons only","مفيش بحث جاهز؛ إضافات بس")]].map(([a,b])=>`<div class="fact"><b>${a}</b>${b}</div>`).join("");
+ document.getElementById("opts").innerHTML=O.map(o=>`<section class="opt" aria-labelledby="l-${o.c}"><div class="oh"><label id="l-${o.c}"><input type="checkbox" id="pick-${o.c}" data-c="${o.c}" ${ans[o.c]?.on?"checked":""}><span class="code">${o.c}</span> ${x(o.t[0],o.t[1])}</label>${o.rec?`<span class="rec">${x("Recommended","المقترح")}</span>`:""}</div><p class="od">${x(o.d[0],o.d[1])}</p>${o.r()}<textarea class="note" id="note-${o.c}" data-c="${o.c}" placeholder="${x("Your note on "+o.c,"ملاحظتك على "+o.c)}">${esc(ans[o.c]?.note||"")}</textarea></section>`).join("");
+ document.getElementById("sample").textContent=x("Checked 4 Dec 2026 from public pages: Perplexica (renamed Vane) is MIT, uses SearXNG and embeddings, and has Speed/Balanced/Quality modes. ddgs is MIT, a metasearch over Bing, DuckDuckGo, Google, Brave and Wikipedia, with fallback in order. Open WebUI runs DuckDuckGo with no key and warns about rate limits. Local Deep Research is MIT. GPT Researcher is Apache-2.0, with a planner and parallel sub-questions. Gemini Deep Research shows a plan you can refine, browses many sites, and reports. Prices in the pictures are placeholders; the 0.91 / 0.84 / 0.77 scores are examples.","اتأكدت ٤ ديسمبر ٢٠٢٦ من صفحات عامة: Perplexica (اسمه بقى Vane) رخصته MIT، وبيستخدم SearXNG وبصمات المعنى، وفيه أوضاع سريع/متوازن/جودة. ddgs رخصته MIT، وبيجمع من Bing وDuckDuckGo وGoogle وBrave وويكيبيديا، وبيروح للي بعده لو واحد فشل. Open WebUI بيشغّل DuckDuckGo من غير مفتاح وبيحذّر من حد الطلبات. Local Deep Research رخصته MIT. GPT Researcher رخصته Apache-2.0، فيه مخطِّط وأسئلة فرعية بالتوازي. Gemini Deep Research بيعرض خطة تقدر تعدّلها، وبيتصفح مواقع كتير، ويكتب تقرير. الأسعار في الصور مجرد مكان فاضي؛ والدرجات ٠٫٩١ / ٠٫٨٤ / ٠٫٧٧ أمثلة.");
+ bar()}
+document.getElementById("opts").addEventListener("change",e=>{const c=e.target.dataset.c;if(!c||e.target.type!=="checkbox")return;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()});
+document.getElementById("opts").addEventListener("input",e=>{const c=e.target.dataset.c;if(!c||e.target.tagName!=="TEXTAREA")return;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()});
+document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||x("No picks yet","لسه مفيش اختيارات");const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{const b=document.getElementById("copy");b.textContent=x("Copied ✓","اتنسخ ✓");setTimeout(bar,1500)},show)}catch(e){show()}});
+const setL=l=>{L=l;try{localStorage.setItem("rsearch_lang",l)}catch(e){}draw()};
+document.getElementById("en").addEventListener("click",()=>setL("en"));
+document.getElementById("ar").addEventListener("click",()=>setL("ar"));
+draw();
+}
+</script>
+</body>
+</html>
