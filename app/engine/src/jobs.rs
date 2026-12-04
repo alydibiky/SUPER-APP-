@@ -83,13 +83,13 @@ const PHOTO_PHRASES: &[&str] = &[
 ];
 
 /// The word lists are written the normal way; they are cleaned the same way as the message before comparing.
-fn in_list(w: &str, list: &[&str]) -> bool {
+pub(crate) fn in_list(w: &str, list: &[&str]) -> bool {
     let bare = strip_prefixes(w);
     list.iter().any(|x| { let x = clean(x); x == w || x == bare })
 }
 
 /// "الكود", "والكود", "بالكود", "للكود" → "كود" (found by the generator: "الباج" was not seen as "باج").
-fn strip_prefixes(w: &str) -> &str {
+pub(crate) fn strip_prefixes(w: &str) -> &str {
     for p in ["وال", "بال", "فال", "كال", "لل", "ال"] {
         if let Some(rest) = w.strip_prefix(p) {
             if rest.chars().count() >= 2 { return rest; }
@@ -105,7 +105,7 @@ fn franco_digit_word(w: &str) -> bool {
         && !w.chars().all(|c| c.is_ascii_digit())
 }
 
-fn has_phrase(c: &str, list: &[&str]) -> Option<String> {
+pub(crate) fn has_phrase(c: &str, list: &[&str]) -> Option<String> {
     list.iter().map(|p| clean(p)).find(|p| contains_bounded(c, p))
 }
 

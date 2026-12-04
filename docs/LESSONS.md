@@ -839,3 +839,36 @@ match today.map(parse_date) {                       // checked by the same date 
 | system prompt | تعليمات النظام | the instructions the model reads before your message |
 | local time | الوقت المحلي | the time where your laptop is, not in another country |
 | training date | تاريخ التدريب | the last day the model learned anything new |
+
+## Lesson 22 — "Does this need the internet?" and "What here is private?" (محتاج إنترنت؟ وإيه الخاص؟)
+
+**1. What we built and why.** Imagine a careful office assistant. Before calling anyone outside, he asks himself two things: "Do I really need to call out, or do we already know this here?", and "Am I about to read out a client's phone number or a price?". The app now asks the same two questions, in code, before anything could be sent. This is the base of your web-search pick (W1 + W2 + W3); nothing is sent yet, because the search part waits for your OK.
+
+**2. The key code** (`app/engine/src/web.rs`):
+```rust
+needs_web("سعر الدولار النهارده كام")          // → Some(Rate): changes every day
+needs_web("احسبلي الإيجار ب ٢٠٠٠ في اليوم")   // → None: "في اليوم" = per day, not "today"
+private_parts("كلمني على 010 1234 5678 بخصوص 1,250,000 جنيه", &names)
+// → Phone "010 1234 5678", Money "1,250,000 جنيه"
+without_private(text, &parts)                  // → "كلمني على بخصوص": the search without them
+```
+- Numbers are read group by group, and only sensible neighbours are joined, so "٣ ايام 2026 01012345678" is three numbers, not one long one.
+- A currency goes with its own number ("4674859 EGP ٣ ايام": ٣ is days), and a plain 2026 is a year, not money.
+
+**3. Safety.**
+- No network at all here: it only reads the text.
+- If two private finds overlap, they are **merged**, so "search without them" never leaves half a number behind.
+- Names come only from your own data (the app passes them in); the code never invents a name.
+- Bugs the 10,000-case generator found and I fixed: "في اليوم" sent to the web; neighbouring numbers glued into one; a link with hidden direction marks not seen; a year taken as money.
+
+**4. How it looks:** screens A, B and C on https://claude.ai/artifact/TcUiNiqmx2jwfGLLxn2VST: the "needs the internet" card, the "searching…" line, and the 🔒 "this has a client's name and an amount" card.
+
+**5. Practice for Ali.** For each of these, guess "internet or laptop?", then check against the rules: "سعر الحديد النهارده", "اشرحلي جدول الأحمال", "الأهلي عمل ايه امبارح", "احسب 2500 × 12".
+
+**6. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| private data | بيانات خاصة | phone numbers, amounts, emails, IDs, client names |
+| detector | كاشف | code that checks text for one kind of thing |
+| redact | يشيل الخاص | take the private parts out before sending |
+| honest rate | النسبة الحقيقية | the score on new sentences the code never saw |

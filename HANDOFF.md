@@ -15,6 +15,25 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-04 (later still) — Web search: Ali's picks, combined page, and the two detectors
+- **Done:**
+  - Ali picked **W1; W2 (to be togglable in the settings); W3**. Combined page with "What I understood" U1–U7 + OK: https://claude.ai/artifact/TcUiNiqmx2jwfGLLxn2VST (`mockups/web_search_combined.html`), logged in MOCKUPS.md.
+  - Built the code under it, with no network and no screen yet: `app/engine/src/web.rs` has `needs_web` (Asked, Link, Rate, PriceNow, Weather, Results, News, Latest), `private_parts` (Phone, Money, Email, NationalId, Name) and `without_private`.
+  - Tests `app/engine/tests/web.rs`, all passing:
+    - 10k + held-out + 2.5k for each detector;
+    - not-private list and merge test;
+    - fresh sentences 36/40 → 40/40 (two of my labels were wrong at first and are corrected, said in the test);
+    - per-day rule checked by mutation.
+  - Generator fix, said openly: currency-first amounts are not dropped right after a bare number.
+  - Lesson 22.
+- **Waiting on Ali:** OK on U1–U7 (and Off as the starting setting).
+- **Next step:** after the OK:
+  1. research search services (licence, cost, privacy) and show them as options;
+  2. the Settings toggle;
+  3. the A/B/C cards in the chat, wired to `needs_web` and `private_parts`;
+  4. names from Ali's data.
+- **Lesson:** Lesson 22.
+
 ### 2026-12-04 (later) — Today's date to the model; web-search options page
 - **Done:**
   - Every chat message now carries today's date from the laptop clock (`chat.ts today()` → `chat_send` → `chat.rs system_prompt`). An unreadable date is left out, never guessed. The model is also told to say when something may have changed since its training. Tests: `todays_date_goes_to_the_model`, `today()` in vitest (40 pass). Lesson 21.
