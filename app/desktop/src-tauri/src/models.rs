@@ -253,30 +253,34 @@ impl ModelsDesk {
                     Err(e) => { result = Err(e); break; }
                 }
             }
-            let mut g = dl.lock().unwrap();
-            let d = g.entry(id.clone()).or_default();
-            d.running = false;
+            // Finish everything (move in, notes, engine restart) BEFORE saying "not running": otherwise the
+            // screen (and a second start) could see a finished download whose model has not arrived yet.
+            // (Found by the Windows build: "picked" was logged before "arrived".)
+            let set = |error: Option<String>, have: Option<u64>| {
+                let mut g = dl.lock().unwrap();
+                let d = g.entry(id.clone()).or_default();
+                d.error = error;
+                if let Some(h) = have { d.have = h; }
+            };
             match result {
                 Ok(()) => match catalog::move_in(&model, &downloads_dir, &models_dir) {
                     Ok(_) => {
-                        d.error = None;
-                        d.have = model.total_bytes();
-                        drop(g);
+                        set(None, Some(model.total_bytes()));
                         let _ = std::fs::remove_dir(downloads_dir.join(&id)); // empty after the move; ignore if not
                         Self::note(&log, born, "arrived", &id, String::new());
                         arrived(&id);
                         Self::note(&log, born, "engine_restarted", &id, String::new());
                     }
-                    Err(e) => { d.error = Some("move".into()); drop(g); Self::note(&log, born, "download_failed", &id, format!("move: {e}")); }
+                    Err(e) => { set(Some("move".into()), None); Self::note(&log, born, "download_failed", &id, format!("move: {e}")); }
                 },
-                Err(DlError::Cancelled { have }) => { d.error = None; drop(g); Self::note(&log, born, "download_paused", &id, format!("{}", have / MB)); }
+                Err(DlError::Cancelled { have }) => { set(None, None); Self::note(&log, born, "download_paused", &id, format!("{}", have / MB)); }
                 Err(e) => {
                     let code = match &e { DlError::NoSpace { .. } => "no_space", DlError::ChecksumMismatch { .. } => "checksum", DlError::SizeMismatch { .. } => "size", DlError::Network(_) => "network", _ => "disk" };
-                    d.error = Some(code.into());
-                    drop(g);
+                    set(Some(code.into()), None);
                     Self::note(&log, born, "download_failed", &id, format!("{code}: {e:?}"));
                 }
             }
+            dl.lock().unwrap().entry(id.clone()).or_default().running = false; // last
         }).map_err(|_| "no_thread")?;
         Ok(())
     }

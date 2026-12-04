@@ -254,3 +254,17 @@ fn state_rules_every_combination() {
     assert_eq!(eta(100, 100, 10), None);
     assert_eq!(eta(0, 100, 0), None);
 }
+
+/// Found by the Windows build: a download said "finished" before its model had arrived and the engine
+/// had restarted. With a slow engine restart (300 ms) this failed every time before the fix.
+#[test]
+fn finished_means_arrived_and_engine_restarted() {
+    let (desk, root) = setup("order", None, false);
+    let arrived: Arrived = Arc::new(|_id: &str| std::thread::sleep(Duration::from_millis(300)));
+    desk.start_download("coder", arrived).unwrap();
+    let d = wait(&desk, "coder");
+    assert_eq!(d.error, None);
+    assert_eq!(kinds(&desk), vec!["download_started", "arrived", "engine_restarted"]);
+    assert_eq!(desk.view(&[], 96 * 1024, 4096).items[1].state, "installed");
+    std::fs::remove_dir_all(root).unwrap();
+}
