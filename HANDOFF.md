@@ -15,6 +15,19 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-04 (web search OK) — Spec written; anonymity options shown
+- **Done:**
+  - Ali OK'd U1–U7 → `docs/WEB_SEARCH.md`.
+  - He asked "can u make the web search anonymous?" → options page P1–P4: https://claude.ai/artifact/ASbv9KwTaeE6Aqrxmp5w8h (`mockups/web_anonymous_options.html`).
+  - Facts checked 2026-12-04:
+    - Brave Search API: $5 per 1,000 searches, $5 free credit monthly; keeps records up to 90 days (zero retention only for Enterprise).
+    - Arti 2.6.0 (Tor in Rust, MIT/Apache-2.0).
+- **Waiting on Ali:**
+  - his anonymity pick;
+  - a Brave key, which only he can create and pay for (never by me).
+- **Next step:** build the approved parts that don't depend on the pick: the Settings toggle (U2, Off), the A/C cards in the chat wired to `needs_web` + `private_parts` with "Answer without internet", and the Activity log of searches. Then the search service per his pick.
+- **Lesson:** none new (no code changed in this entry).
+
 ### 2026-12-04 (later still) — Web search: Ali's picks, combined page, and the two detectors
 - **Done:**
   - Ali picked **W1; W2 (to be togglable in the settings); W3**. Combined page with "What I understood" U1–U7 + OK: https://claude.ai/artifact/TcUiNiqmx2jwfGLLxn2VST (`mockups/web_search_combined.html`), logged in MOCKUPS.md.
