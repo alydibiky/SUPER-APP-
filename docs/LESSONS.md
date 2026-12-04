@@ -872,3 +872,67 @@ without_private(text, &parts)                  // → "كلمني على بخص�
 | detector | كاشف | code that checks text for one kind of thing |
 | redact | يشيل الخاص | take the private parts out before sending |
 | honest rate | النسبة الحقيقية | the score on new sentences the code never saw |
+
+## Lesson 23 — Web search: ask first, search, and say where every fact came from (البحث على النت)
+
+**1. What we built and why.** Think of an office assistant at your crane company who isn't allowed to call outside without asking you. When a question needs today's news or prices, he comes to you and says: "I need to call out for this, and here is the exact sentence I'll say." If you say "you can call by yourself", he does, but he still tells you what he said. And if the sentence has a client's name or a price in it, he **always** asks first, and offers to say it without them. When he answers, he tells you which places he called. That is what the app now does with the internet. Only the search words leave the laptop (your pick P1), using **your own** Brave key.
+
+**2. The key code** (`app/desktop/src-tauri/src/web_turn.rs`):
+```rust
+pub fn decide(text: &str, choice: Option<&WebChoice>, s: &WebSettings, names: &[String]) -> Step {
+    match choice {                                           // 1. you already answered the card?
+        Some(WebChoice::NoWeb) => return Step::Local,        //    "Answer without internet"
+        Some(WebChoice::Search { query }) => ...,            //    search exactly the words you saw
+        None => {}
+    }
+    let Some(r) = needs_web(text) else { return Step::Local };   // 2. no internet needed
+    let parts = private_parts(text, names);                       // 3. anything private?
+    if !has_key || !s.auto || !parts.is_empty() {                 // 4. Off, no key, or private → ask
+        return Step::Ask { .. };
+    }
+    Step::Search { query, reason }                                // 5. On + nothing private → search
+}
+```
+- The search runs only **after** the engine is ready, so a search is never wasted.
+- The 3 top pages are read **side by side** (`std::thread::scope`), each with its own 8-second limit.
+- The sources go into the **one** system message (some models refuse a second one).
+
+**3. Safety.**
+- **Your data:** nothing leaves unless the card is answered, or the switch is On and nothing private was found. Only the words go out, never chats, files or your name.
+- **The key:** saved in the app's folder on this laptop. It never comes back to the screen (only `••••WXYZ`), is never written to the log, and is never in git. Paying for it and creating it are yours to do.
+- **"May be old":** with no internet the tiny test model **made up** "$1.43" and didn't warn. So the warning line is shown by **code** whenever a search fails, never left to the model.
+- **Bugs the generators found and I fixed:**
+  - code inside a script with `a<b` hid the rest of the page;
+  - an email (`ali.client@example.com`) was read as a website link;
+  - a phone typed with two spaces (`+20  100  123  4567`) **wasn't seen as private, and would have been sent**;
+  - source numbers showed `[1]` instead of `[١]` in Arabic.
+- **Still open:** client names are caught only from a names list from your data, and that list is empty today. Amounts, phones, emails and IDs are always caught.
+
+**4. How it looks:**
+- Card A: `docs/img/web_a_en_light.png`
+- Searching, then sources: `docs/img/web_b_ar_dark.png`
+- Private card C: `docs/img/web_c_ar_light.png`
+- Settings → Internet: `docs/img/settings_internet_en_dark.png`
+```
+Ali types ─► calculator/calendar? ─► needs internet? ─no─► model answers
+                                       │yes
+                         Off / no key / private? ─yes─► card: Search / Answer without internet
+                                       │no (On)
+                 engine ready ─► 🌐 Searching… [Stop] ─► Brave (words only) ─► read 3 pages
+                                       ─► model answers, citing [1] [2] ─► sources + "opened 10:42"
+```
+
+**5. Practice for Ali.** For each, say which card you'd get with the switch **Off**, then **On**:
+- "سعر الدولار النهارده"
+- "عرض حسن علام بـ ١٬٢٥٠٬٠٠٠ جنيه، سعره كويس النهارده؟"
+- "اشرحلي الهيدروليك"
+- "weather in Cairo tomorrow" (with no key saved)
+
+**6. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| API key | مفتاح الخدمة | a secret code that proves the search is yours (and is billed to you) |
+| source / citation | مصدر | the page a fact came from, numbered [1], [2] |
+| setting / toggle | إعداد / مفتاح تشغيل | an On/Off switch that's remembered |
+| fake (test double) | نسخة تجريبية | a pretend internet used in tests, so tests never go online |
+| in parallel | في نفس الوقت | several pages read at once instead of one after another |

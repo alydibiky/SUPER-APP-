@@ -4,10 +4,11 @@ import { gb, percent } from "./format";
 import { ModelsScreen } from "./ModelsScreen";
 import { ChatScreen } from "./ChatScreen";
 import { ChatList } from "./ChatList";
+import { SettingsScreen } from "./SettingsScreen";
 import { localDigits, plural, t, times, type Key, type Lang } from "./i18n";
 
 type Theme = "system" | "light" | "dark";
-type Feature = "engine" | "models";
+type Feature = "engine" | "models" | "settings";
 type Place = "all" | "chat" | "assistants" | "adrighem" | "attune" | "study" | "life" | "ai";
 
 const PROJECTS: { id: Place; key: Key; ini: Key; color: string }[] = [
@@ -31,6 +32,7 @@ const I = {
   engine: <path d="M5 12h3l2-5 4 10 2-5h3" />,
   models: <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5" />,
   activity: <path d="M5 6h14M5 12h14M5 18h9" />,
+  settings: <path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM19 12l2-1.2-2-3.5-2.3.6-1.4-1.1L15 4.5h-4l-.4 2.3-1.4 1.1-2.3-.6-2 3.5L5 12l-1.9 1.2 2 3.5 2.3-.6 1.4 1.1.4 2.3h4l.4-2.3 1.4-1.1 2.3.6 2-3.5z" />,
 };
 const Icon = ({ d }: { d: React.ReactNode }) => (
   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">{d}</svg>
@@ -129,6 +131,7 @@ export function App() {
         <button className={"feat" + (place === "all" && feature === "engine" ? " on" : "")} aria-current={place === "all" && feature === "engine"} onClick={() => { setFeature("engine"); setPlace("all"); }}><Icon d={I.engine} />{t(lang, "feat.engine")}</button>
         <button className={"feat" + (place === "all" && feature === "models" ? " on" : "")} aria-current={place === "all" && feature === "models"} onClick={() => { setFeature("models"); setPlace("all"); }} data-testid="feat-models"><Icon d={I.models} />{t(lang, "feat.models")}</button>
         <button className="feat"><Icon d={I.activity} />{t(lang, "feat.activity")}</button>
+        <button className={"feat" + (place === "all" && feature === "settings" ? " on" : "")} aria-current={place === "all" && feature === "settings"} onClick={() => { setFeature("settings"); setPlace("all"); }} data-testid="feat-settings"><Icon d={I.settings} />{t(lang, "feat.settings")}</button>
         <h3>{t(lang, "side.sessions")}</h3>
         <p className="mute small">{t(lang, "side.noSessions")}</p>
         </>)}
@@ -138,11 +141,14 @@ export function App() {
         {/* The chat stays alive while other screens are open, so an answer keeps going. */}
         <div className="page" hidden={place !== "chat"}>
           <ChatScreen lang={lang} first={toChat} open={chatOpen} fresh={chatFresh} onOpenModels={() => { setFeature("models"); setPlace("all"); }}
+            onOpenSettings={() => { setFeature("settings"); setPlace("all"); }}
             onSaved={(id) => { setChatId(id); setChatTick((n) => n + 1); }} onWorking={setChatBusy} />
         </div>
         <div className="page" key={place + feature} hidden={place === "chat"}>
           {place === "all" && feature === "models" ? (
             <ModelsScreen lang={lang} status={status} onManual={setManual} />
+          ) : place === "all" && feature === "settings" ? (
+            <SettingsScreen lang={lang} />
           ) : place === "all" ? (
             <>
               <header>

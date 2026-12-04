@@ -1,5 +1,5 @@
 // The chat's state and every line it shows, in one place, from exact numbers. The screen only draws.
-import type { ChatEvent, ChatRow, SavedTurn } from "./chat";
+import type { ChatEvent, ChatRow, SavedTurn, Source } from "./chat";
 import { localDigits, t, type Key, type Lang } from "./i18n";
 import { jobLabel } from "./modelsText";
 import type { Job } from "./models";
@@ -18,6 +18,10 @@ export interface Turn {
   error?: { code: string; detail: string };
   /** The calculator could read it two ways and asks which one (never guesses). */
   ask?: { code: string; detail: string };
+  /** The question needs the internet and the app asks first (cards A and C). The turn waits for Ali. */
+  webAsk?: { reason: string; query: string; clean: string | null; private: string[]; no_key: boolean };
+  /** The web search behind this answer: the exact words sent, when, the sources, or why it failed. */
+  web?: { query: string; reason?: string; at?: string; sources?: Source[]; failed?: string };
 }
 
 export const newTurn = (user: string): Turn => ({ user, answer: "", thinking: "", unload: [], loading: false });
@@ -30,12 +34,17 @@ export function apply(turn: Turn, e: ChatEvent): Turn {
     case "token": return { ...turn, loading: false, answer: turn.answer + e.text };
     case "ask": return { ...turn, loading: false, ask: { code: e.code, detail: e.detail } };
     case "thinking": return { ...turn, loading: false, thinking: turn.thinking + e.text };
+    case "web_ask": return { ...turn, loading: false, webAsk: { reason: e.reason, query: e.query, clean: e.clean, private: e.private, no_key: e.no_key } };
+    case "searching": return { ...turn, web: { query: e.query, reason: e.reason } };
+    case "sources": return { ...turn, web: { ...turn.web, query: e.query, at: e.at, sources: e.sources } };
+    case "web_failed": return { ...turn, web: { ...turn.web, query: turn.web?.query ?? "", failed: e.code } };
     case "done": return { ...turn, loading: false, model: e.model, done: { finish: e.finish, first_ms: e.first_ms, total_ms: e.total_ms, load_ms: e.load_ms } };
     case "error": return { ...turn, loading: false, error: { code: e.code, detail: e.detail } };
   }
 }
 
-export const busy = (turn: Turn | undefined) => !!turn && !turn.done && !turn.error;
+/** Still working: not finished, not failed, and not waiting for Ali's answer on a web card. */
+export const busy = (turn: Turn | undefined) => !!turn && !turn.done && !turn.error && !turn.webAsk;
 
 /** Seconds with one decimal: 245 ms → "0.2", 1 250 ms → "1.3". */
 export function secs(ms: number): string {
@@ -63,6 +72,8 @@ export function metaLine(lang: Lang, turn: Turn, names: Record<string, string>):
   if (turn.done && turn.done.load_ms > 0) parts.push(t(lang, "chat.loaded", { s: secs(turn.done.load_ms) }));
   if (turn.done?.finish === "stopped_by_you") parts.push(t(lang, "chat.stopped"));
   if (turn.done?.finish === "length") parts.push(t(lang, "chat.cut"));
+  if (turn.web?.sources) parts.push(t(lang, "web.meta", { n: turn.web.sources.filter((s) => s.opened).length }));
+  if (turn.web?.failed) parts.push(t(lang, "web.old"));
   return parts.join(" · ");
 }
 
@@ -75,6 +86,7 @@ export function loadingLine(lang: Lang, turn: Turn, names: Record<string, string
 const ERR: Record<string, Key> = {
   engine_not_ready: "chat.err.engine_not_ready", busy: "chat.err.busy", empty: "chat.err.empty", nothing_downloaded: "chat.err.nothing_downloaded",
   nothing_fits: "chat.err.nothing_fits", manual_too_big: "chat.err.manual_too_big", load: "chat.err.load", engine: "chat.err.engine", in_stream: "chat.err.engine",
+  stopped: "chat.err.stopped",
 };
 
 export const errorLine = (lang: Lang, code: string) => t(lang, ERR[code] ?? "chat.err.engine");
@@ -97,7 +109,45 @@ export function fromSaved(s: SavedTurn): Turn {
     unload: [], loading: false,
     done: { finish: s.finish || "stop", first_ms: s.first_ms, total_ms: s.total_ms, load_ms: s.load_ms },
     ask: s.ask ? { code: s.ask[0], detail: s.ask[1] } : undefined,
+    web: s.web ? { query: s.web.query, at: s.web.at || undefined, sources: s.web.failed ? undefined : s.web.sources, failed: s.web.failed ?? undefined } : undefined,
   };
+}
+
+// ---- Web search lines (docs/WEB_SEARCH.md U1–U7) ----
+const WHY: Record<string, Key> = {
+  asked: "web.why.asked", link: "web.why.link", rate: "web.why.rate", price_now: "web.why.price_now", news: "web.why.news",
+  weather: "web.why.weather", results: "web.why.results", latest: "web.why.latest", chosen: "web.why.chosen",
+};
+/** U1: why this question needs the internet, in plain words. */
+export const webWhy = (lang: Lang, reason: string) => t(lang, WHY[reason] ?? "web.why.chosen");
+
+const KIND: Record<string, Key> = { name: "web.kind.name", money: "web.kind.money", phone: "web.kind.phone", email: "web.kind.email", national_id: "web.kind.national_id" };
+/** U5: "This has a client's name and a phone number". Unknown kinds still count as private. */
+export function privateLine(lang: Lang, kinds: string[]): string {
+  const names = [...new Set(kinds.map((k) => t(lang, KIND[k] ?? "web.kind.other")))];
+  const list = names.length <= 1 ? names.join("") : names.slice(0, -1).join(lang === "ar" ? "، " : ", ") + t(lang, "web.and") + names[names.length - 1];
+  return t(lang, "web.private", { list });
+}
+
+const FAILED: Record<string, Key> = { offline: "web.failed.offline", bad_key: "web.failed.bad_key", limit: "web.failed.limit", no_key: "web.failed.no_key", service: "web.failed.service" };
+/** U7: the search couldn't run, so the answer is from the laptop and may be old (shown by code, never left to the model). */
+export const webFailedLine = (lang: Lang, code: string) => t(lang, FAILED[code] ?? "web.failed.service");
+
+/** "nbe.com.eg" from a link; the link itself if it can't be read. */
+export function hostOf(url: string): string {
+  try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; }
+}
+
+/** "10:42" from "2026-12-04 10:42" (local digits in Arabic). */
+export function timeOf(lang: Lang, at: string | undefined): string {
+  const m = /(\d{1,2}):(\d{2})\s*$/.exec(at ?? "");
+  return m ? localDigits(lang, `${m[1].padStart(2, "0")}:${m[2]}`) : "";
+}
+
+/** Under each source: where it is, and whether the page was opened (and when). */
+export function sourceLine(lang: Lang, s: Source, at: string | undefined): string {
+  const when = timeOf(lang, at);
+  return [hostOf(s.url), s.opened ? (when ? t(lang, "web.openedAt", { time: when }) : t(lang, "web.opened")) : t(lang, "web.summaryOnly")].join(" · ");
 }
 
 /** The chat list's title: the saved title, or "New chat" if it is somehow empty. */

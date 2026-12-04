@@ -108,6 +108,71 @@ for (const lang of ["en", "ar"]) {
     await page.close();
   }
 }
+// Web search (docs/WEB_SEARCH.md): Settings → Internet, card A (asks first), B (searching → sources),
+// C (private: asks even when On). Preview only: the sources are labelled "not a real page".
+for (const lang of ["en", "ar"]) {
+  for (const scheme of ["light", "dark"]) {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2, colorScheme: scheme });
+    page.on("pageerror", (e) => { problems++; console.error("page error:", e.message); });
+    await page.addInitScript((l) => { try { localStorage.setItem("sa_lang", l); } catch {} }, lang);
+    const sideways = async (what) => { if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) { problems++; console.error(`${what} ${lang}/${scheme}: page scrolls sideways`); } };
+    await page.goto(base);
+    const ask = async (text) => { await page.getByTestId("type-box").fill(text); await page.getByTestId("type-box").press("Enter"); };
+    // 1. no key yet: the card says how to add one
+    await ask(lang === "ar" ? "سعر الدولار النهارده كام؟" : "What is the dollar rate today?");
+    await page.getByTestId("web-settings").waitFor();
+    await page.waitForTimeout(400); // let the page finish fading in
+    await page.screenshot({ path: `${out}/web_nokey_${lang}_${scheme}.png` });
+    // 2. Settings → Internet: paste a key, it is saved and only its end is shown
+    await page.getByTestId("web-settings").click();
+    await page.getByTestId("settings").waitFor();
+    await page.getByTestId("key-input").fill("not a key");
+    await page.getByTestId("key-save").click();
+    await page.getByRole("alert").waitFor();
+    await page.getByTestId("key-input").fill("BSA_preview_key_0123456789WXYZ");
+    await page.getByTestId("key-save").click();
+    await page.getByTestId("key-saved").waitFor();
+    if ((await page.getByTestId("settings").innerText()).includes("0123456789")) { problems++; console.error(`settings ${lang}: the key is shown`); }
+    await page.locator("details.adv summary").click();
+    await sideways("settings");
+    await page.waitForTimeout(400); // let the page finish fading in
+    await page.screenshot({ path: `${out}/settings_internet_${lang}_${scheme}.png`, fullPage: true });
+    // 3. Card A (Off): asks, shows the exact words; then B: searching → sources → answer
+    await ask(lang === "ar" ? "سعر الدولار النهارده كام؟" : "What is the dollar rate today?");
+    await page.getByTestId("web-ask").last().waitFor();
+    await sideways("card A");
+    await page.waitForTimeout(400); // let the page finish fading in
+    await page.screenshot({ path: `${out}/web_a_${lang}_${scheme}.png` });
+    await page.getByTestId("web-search").last().click();
+    await page.getByTestId("web-searching").waitFor();
+    await page.getByTestId("web-sources").waitFor({ timeout: 10000 });
+    await page.getByTestId("chat-stop").waitFor({ state: "detached", timeout: 10000 });
+    const meta = await page.getByTestId("chat-meta").last().innerText();
+    if (!meta.includes(lang === "ar" ? "صفحات اتقرت" : "pages read")) { problems++; console.error(`web ${lang}: meta without pages read: ${meta}`); }
+    if (lang === "ar") {
+      const txt = (await page.locator(".turn").last().locator(".ans").innerText()).replace(/https?:\/\/\S+/g, "").replace(/example\.(com|org)/g, "")
+        // model names keep their own digits (same rule as the Models screen check)
+        .split(/\n/).map((l) => require("../../engine/catalog/team_p.json").models.reduce((x, m) => x.split(m.name).join(""), l)).join("\n");
+      if (/[0-9]/.test(txt)) { problems++; console.error(`web ar: Western digit in: ${txt.match(/.{0,20}[0-9].{0,20}/)[0]}`); }
+    }
+    await sideways("card B");
+    await page.waitForTimeout(400); // let the page finish fading in
+    await page.screenshot({ path: `${out}/web_b_${lang}_${scheme}.png` });
+    // 4. On: a private question still asks first, offering the words without the name and amount
+    await page.locator(".rail .railbtn").first().click(); // "All" on the left rail, then Settings
+    await page.getByTestId("feat-settings").click();
+    await page.getByTestId("web-auto").click();
+    await page.waitForFunction(() => document.querySelector("[data-testid=web-auto]")?.getAttribute("aria-checked") === "true");
+    await ask(lang === "ar" ? "عرض حسن علام بـ ١٬٢٥٠٬٠٠٠ جنيه لإيجار ونش ٥٠ طن، سعره كويس النهارده؟" : "Is Hassan Allam's 1,250,000 EGP quote for a 50 ton crane a good price today?");
+    await page.getByTestId("web-private").waitFor();
+    const card = await page.getByTestId("web-private").innerText();
+    if (/حسن|Hassan|1,250,000|١٬٢٥٠٬٠٠٠/.test(card.split("\n").slice(1).join(" "))) { problems++; console.error(`card C ${lang}: private words in the clean search: ${card}`); }
+    await sideways("card C");
+    await page.waitForTimeout(400); // let the page finish fading in
+    await page.screenshot({ path: `${out}/web_c_${lang}_${scheme}.png` });
+    await page.close();
+  }
+}
 await browser.close();
 console.log(problems === 0 ? "screens OK" : `${problems} problem(s)`);
 process.exit(problems === 0 ? 0 : 1);

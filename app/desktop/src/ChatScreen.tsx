@@ -1,18 +1,47 @@
 // The Chat (docs/MAIN_SCREEN.md: "a plain chat like Claude, one centred column"). It only draws:
 // the plan, loading, words and timing come from the Rust chat desk; every line from chatText.ts.
 import { useEffect, useRef, useState } from "react";
-import { clearChat, currentChat, onChat, openChat, sendChat, stopChat } from "./chat";
-import { apply, askLine, busy, errorLine, fromSaved, loadingLine, metaLine, newTurn, shownAnswer, type Turn } from "./chatText";
-import { t, type Lang } from "./i18n";
+import { clearChat, currentChat, onChat, openChat, sendChat, stopChat, type Source, type WebChoice } from "./chat";
+import { apply, askLine, busy, errorLine, fromSaved, loadingLine, metaLine, newTurn, privateLine, shownAnswer, sourceLine, webFailedLine, webWhy, type Turn } from "./chatText";
+import { localDigits, t, type Lang } from "./i18n";
 import { getView } from "./models";
 
-export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, onWorking }: {
+/** The web sources under an answer, numbered like the answer cites them ([1], [2]). Links are copied,
+ *  never opened inside the app's window (that would leave the app). */
+function Sources({ lang, list, at }: { lang: Lang; list: Source[]; at?: string }) {
+  const [copied, setCopied] = useState<number | null>(null);
+  const copy = (i: number, url: string) => {
+    try { navigator.clipboard.writeText(url).then(() => setCopied(i), () => setCopied(null)); } catch { setCopied(null); }
+  };
+  return (
+    <details className="sources small" open data-testid="web-sources">
+      <summary className="mute">{t(lang, "web.sources")}</summary>
+      <ol>
+        {list.map((s, i) => (
+          <li key={i}>
+            <span className="num">[{localDigits(lang, String(i + 1))}]</span>
+            <div className="grow">
+              <div dir="auto">{s.title}</div>
+              <div className="mute">{sourceLine(lang, s, at)}</div>
+              <code className="url" dir="ltr">{s.url}</code>
+            </div>
+            <button className="ghost" type="button" onClick={() => copy(i, s.url)}>{copied === i ? t(lang, "web.copied") : t(lang, "web.copy")}</button>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
+export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenSettings, onSaved, onWorking }: {
   lang: Lang; first?: { text: string; n: number } | null;
   /** Open a saved chat (from the side list). n changes each time, so the same chat can be reopened. */
   open?: { id: string; n: number } | null;
   /** "+ New chat" pressed in the side list (a counter). */
   fresh?: number;
   onOpenModels: () => void;
+  /** Settings → Internet (from the "add your key" card). */
+  onOpenSettings?: () => void;
   /** A turn finished and was saved: the list refreshes and marks the open chat. */
   onSaved?: (current: string | null) => void;
   onWorking?: (busy: boolean) => void;
@@ -70,6 +99,14 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
     sendChat(text).catch(() => setTurns((ts) => [...ts.slice(0, -1), apply(ts[ts.length - 1], { kind: "error", code: "engine", detail: "" })]));
   };
 
+  // Ali answered the web card: the same message runs again with his choice (one turn on screen).
+  const choose = (i: number, choice: WebChoice) => {
+    if (working || i !== turns.length - 1) return;
+    const text = turns[i].user;
+    setTurns((ts) => [...ts.slice(0, i), newTurn(text)]);
+    sendChat(text, choice).catch(() => setTurns((ts) => [...ts.slice(0, -1), apply(ts[ts.length - 1], { kind: "error", code: "engine", detail: "" })]));
+  };
+
   // A message typed in the box on another screen arrives here (each one once).
   useEffect(() => { if (first && first.n !== sentFirst.current) { sentFirst.current = first.n; send(first.text); } });
 
@@ -85,8 +122,49 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
             <div className="ans">
               {tn.loading && <p className="mute small">{loadingLine(lang, tn, names)}</p>}
               {!tn.loading && busy(tn) && !tn.answer && <p className="mute small">{t(lang, "chat.thinking")}</p>}
+              {tn.webAsk && (() => {
+                const a = tn.webAsk;
+                const live = i === turns.length - 1 && !working;
+                if (a.private.length) return (
+                  <div className="webcard lock" data-testid="web-private">
+                    <b>🔒 {privateLine(lang, a.private)}</b>
+                    {a.clean ? (<>
+                      <div className="mute small">{t(lang, "web.withoutQ")}</div>
+                      <span className="sent" dir="auto">{a.clean}</span>
+                    </>) : <div className="mute small">{t(lang, "web.nothingLeft")}</div>}
+                    {a.no_key && <div className="warn small">{t(lang, "web.noKey")}</div>}
+                    <div className="row wrap">
+                      {a.clean && !a.no_key && <button className="gold" disabled={!live} onClick={() => choose(i, { kind: "search", query: a.clean! })} data-testid="web-search-clean">{t(lang, "web.searchThis")}</button>}
+                      {a.no_key && onOpenSettings && <button className="gold" onClick={onOpenSettings}>{t(lang, "web.openSettings")}</button>}
+                      <button className="ghost" disabled={!live} onClick={() => choose(i, { kind: "no_web" })} data-testid="web-no">{t(lang, "web.dontSearch")}</button>
+                    </div>
+                  </div>
+                );
+                return (
+                  <div className="webcard" data-testid="web-ask">
+                    <b>🌐 {t(lang, "web.needs")}</b>
+                    <div className="small">{webWhy(lang, a.reason)}</div>
+                    <div className="row wrap"><span className="mute small">{t(lang, "web.onlyThis")}</span><span className="sent" dir="auto">{a.query}</span></div>
+                    {a.no_key && <div className="warn small">{t(lang, "web.noKey")}</div>}
+                    <div className="row wrap">
+                      {a.no_key
+                        ? onOpenSettings && <button className="gold" onClick={onOpenSettings} data-testid="web-settings">{t(lang, "web.openSettings")}</button>
+                        : <button className="gold" disabled={!live} onClick={() => choose(i, { kind: "search", query: a.query })} data-testid="web-search">{t(lang, "web.search")}</button>}
+                      <button className="ghost" disabled={!live} onClick={() => choose(i, { kind: "no_web" })} data-testid="web-no">{t(lang, "web.noWeb")}</button>
+                    </div>
+                  </div>
+                );
+              })()}
+              {tn.web && !tn.web.sources && !tn.web.failed && busy(tn) && (
+                <div className="webcard" data-testid="web-searching">
+                  <b>🌐 {t(lang, "web.searching")}</b>
+                  <div className="row wrap"><span className="sent" dir="auto">{tn.web.query}</span><button className="ghost" onClick={() => stopChat()}>{t(lang, "chat.stop")}</button></div>
+                </div>
+              )}
+              {tn.web?.failed && <p className="warn small" data-testid="web-failed">⚠ {webFailedLine(lang, tn.web.failed)}</p>}
               {tn.thinking && <details className="small"><summary className="mute">{t(lang, "chat.showThinking")}</summary><p dir="auto" className="pre mute">{tn.thinking}</p></details>}
               {tn.answer && <p dir="auto" className={"pre" + (tn.why?.startsWith("tool") ? " result" : "")}>{shownAnswer(lang, tn)}{busy(tn) && <span className="caret" />}</p>}
+              {tn.web?.sources && tn.web.sources.length > 0 && <Sources lang={lang} list={tn.web.sources} at={tn.web.at} />}
               {tn.ask && <p className="warn">{askLine(lang, tn.ask.code, tn.ask.detail)}</p>}
               {tn.error && (
                 <p className="warn small">{errorLine(lang, tn.error.code)}{" "}

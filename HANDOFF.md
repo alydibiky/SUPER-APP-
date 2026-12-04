@@ -15,6 +15,37 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-04 (web search built, P1) — Ask first / search by itself / private / sources, EN+AR, light+dark
+- **Done:**
+  - Ali picked **P1**: Brave from the normal connection, only the search words leave; recorded in MOCKUPS.md + docs/WEB_SEARCH.md.
+  - `engine/src/websearch.rs`: request (words only), result reader, page text, sources note. Tests `engine/tests/websearch.rs`: 10k pages, 10k answers, 10k search words, held-out, 2.5k, no network.
+  - `desktop/src-tauri/src/web_turn.rs`: `decide()` (U1–U5), settings store (Off at start, key on the laptop, never shown or logged), `run()` (pages side by side, Stop). It is wired into `chat.rs` (`send_with`, events `web_ask/searching/sources/web_failed`, `messages()`); sources are kept in the saved chat (`SavedWeb`). Commands `web_settings`, `web_set_auto`, `web_set_key`; `chat_send` takes `clock` + `web`.
+  - Tests:
+    - `tests/web_turn.rs`: 10k decision matrix + held-out + 2.5k, settings, run, chat flows, shapes.
+    - `chat_real.rs::real_chat_with_web_search`: real engine + fake web, passes locally.
+    - `chats_store` generator now includes web data.
+  - Screens: cards A/B/C, sources with copy link, "may be old" line by code, Settings → Internet (`SettingsScreen.tsx`). `tests/webText.test.ts`: 10k + held-out + 2.5k. Screenshots `docs/img/web_*`, `settings_internet_*` (checks: no sideways scroll, Arabic digits, key never shown).
+  - Real bugs fixed, each with a test:
+    - a script holding `<` hid the page;
+    - an email was read as a link;
+    - **a phone typed with two spaces wasn't private**;
+    - `[1]` showed instead of `[١]` in Arabic.
+  - Mutation checks done (the phone rule, "may be old", the card not being busy).
+- **Not done / blocked:**
+  - No real Brave call has been made yet: there is no key. The real request path is only tested against a fake.
+  - **Client names aren't caught yet**: `WebDesk.names` is empty (no client list exists), so "Hassan Allam" stays in the "without them" words. Amounts, phones, emails and IDs are caught.
+  - The key file is plain JSON in the app folder (not Windows-encrypted yet).
+  - Sources are "copy link" only (no in-app page viewer yet).
+- **Waiting on Ali:**
+  - create and pay for his own Brave key (Settings → Internet shows the steps), then paste it in;
+  - choose how client names get known (e.g. a Clients list, names from Adrighem files, or the card lets him edit the words): needs a mock-up.
+- **Next step:**
+  1. Check CI for this push.
+  2. Mock-up options for "client names + edit the words before sending".
+  3. Encrypt the key with Windows DPAPI.
+  4. With Ali's key: one real search on the PX13, timing question → first word.
+- **Lesson:** Lesson 23 — Web search: ask first, search, and say where every fact came from.
+
 ### 2026-12-04 (web search OK) — Spec written; anonymity options shown
 - **Done:**
   - Ali OK'd U1–U7 → `docs/WEB_SEARCH.md`.
