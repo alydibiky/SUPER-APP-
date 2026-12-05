@@ -15,6 +15,17 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-05 (end) — R7 screens built (Ali's OK); option 2 + R4/accuracy options pages published
+- **Done:**
+  - R7 screens (commit 323443d): depth row (Auto/Speed/Balanced/Deep), "what each search site did" lines, saved tag + "Search again now", Settings → saved pages size + "Move to trash…", meaning model 127 MB download (asks first, progress, pause, restarts the engine). EN/AR, light/dark, screenshots `docs/img/r7_*`. Front-end 65 tests, tsc clean. Lesson 25 covers it.
+  - Bugs found while building: a missing `web_saved` case would have blanked the turn; Ali's depth pick was lost when he answered the web card; size showed 133 MB (MiB twice) instead of 127; steps were left-aligned in Arabic. All fixed with tests.
+  - CI green on Windows: 07ca963 https://github.com/alydibiky/SUPER-APP-/actions/runs/47452849036 · e4d9f0d https://github.com/alydibiky/SUPER-APP-/actions/runs/47455096335 · 323443d https://github.com/alydibiky/SUPER-APP-/actions/runs/47457140287
+  - Options pages (logged in MOCKUPS.md): tester build "option 2" (T1–T4) and R4 report + accuracy (A1–A3, B1–B5).
+- **Not done / blocked:** S7/S8 and R7 live check on the PX13 (needs the device); speed of meaning ranking not measured on the PX13.
+- **Waiting on Ali:** picks on the two pages. For T1 he will also need to make a read-only GitHub key once (the app will guide him); a signing key for screens must be added to GitHub secrets — ask him before creating it.
+- **Next step:** read his picks; build B-items first (accuracy is his top priority), each with the 10k generator; then A-items; then T1.
+- **Lesson:** "Lesson 25" in docs/LESSONS.md (no new code in this last part).
+
 ### 2026-12-05 (later) — R3 "find by meaning" built, measured, switched on (with a safe fallback to words)
 - **Done:**
   - **Measured first** (`app/engine/tests/meaning.rs`, real e5 model, router + preset exactly as the app starts it). 10k cases from Ali's world + 2.5k held-out. Top-3 on held-out: words 80.3 % → meaning+2 % words 97.2 %; cross-language 62.0 % → 94.8 %; same-language 99.7 → 99.8 %. Half-and-half RRF was worse (93.9 %). The rule was written before the numbers. `meaning::USE_MEANING` is asserted against the measurement.
