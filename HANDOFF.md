@@ -15,6 +15,32 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-05 — R7 (Ali's pick from "how other apps search"): engine parts R1, R6, R2 built; screens wait for his OK
+- **Done:**
+  - Ali picked **R7** ("as long as it is accurate and very thorough"). Combined page with "What I understood": https://claude.ai/artifact/3xBjK4K6XrresfaViU87aA (`mockups/web_r7_combined.html`). Not OK'd yet.
+  - **R1:** `freesearch::search` asks DuckDuckGo + Yahoo (Bing's results) side by side. Results are merged by reciprocal-rank fusion (`merge`, `same_page_key`). Mojeek takes a refusing site's place; Wikipedia comes last.
+    - Why not Bing's own page: ddgs turned its Bing reader off in Nov 2025 ("irrelevant results").
+    - Tests: freesearch 30 (Yahoo / Mojeek / merge, each 10k + held-out + 2.5k; Yahoo shapes ≥ 60 %). Mutation check: the ads-area test was missing a case and now catches it.
+  - **R6:** `webcache.rs` saves to `web_saved/`.
+    - Fresh times: rates and weather 1 h; result lists 1 day; pages 7 days.
+    - Offline → an old copy, marked stale. "Search again now" = `ChatDesk::search_again`.
+    - Size cap 200 MB; "move to trash" keeps a backup.
+    - Tests: 6 (10k model-checked); 2 mutations caught.
+  - **R2:** `research::Depth` (speed / balanced / deep: rounds 1/3/5, pages 3/4/8, budget 5k/8k/24k).
+    - Balanced stops without the model only after 4 pages from 4 different sites.
+    - Ali's tap = `ChatDesk::set_depth` (this question only).
+  - Desktop tests: web_turn 21, chats_store 9, chat_real 7/7 (real llama, before R2). Engine all green; front-end 52; clippy clean.
+- **Not done / blocked:**
+  - **R3** (meaning model), in progress:
+    - `cstr/multilingual-e5-small-GGUF` fails in llama.cpp b12966 ("bert model needs to define token type count").
+    - `TwinSunsLLC/multilingual-e5-small-gguf` @ b6cac961 (q8_0, 132,439,008 B, sha256 e011debc…) loads and works: 384-dim, 16 long paragraphs in 0.9 s on this CPU.
+    - It must beat word ranking on an Arabic ↔ English test before it is switched on.
+  - Screens for R7 (depth row, "engines" line, saved tag + "Search again now", Settings size / trash / Download) wait for Ali's OK. The "engines" step is hidden until then (`shownSteps`).
+  - HuggingFace rate-limits this container after a few API calls (it returned a 191-byte text instead of the file). The app's downloader checks size + SHA-256, so it would reject such a file.
+- **Waiting on Ali:** OK (or changes) on the R7 combined page.
+- **Next step:** R3: an evaluation set (Arabic/English questions × relevant/distractor paragraphs, 10k compositions) run against the real e5 server; hybrid ranking only if it wins; then router preset + catalog entry + download asking first.
+- **Lesson:** to come as Lesson 25 when R7 is finished (R1/R6/R2/R3 together).
+
 ### 2026-12-04 (free smart search) — S1–S8 built: free search with no key, the model plans, code checks numbers
 - **Done:**
   - Engine:

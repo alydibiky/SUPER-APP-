@@ -13,7 +13,7 @@
 //!
 //! Everything stays on this computer: the engine listens on 127.0.0.1 only.
 
-use crate::chats::{now_ms, title_of, ChatRow, ChatStore, CheckedNum, SavedChat, SavedTurn, StoreError};
+use crate::chats::{now_ms, title_of, ChatRow, ChatStore, CheckedNum, SavedChat, SavedFrom, SavedTurn, StoreError};
 use crate::host::EngineHost;
 use crate::models::ModelsDesk;
 use crate::web_turn::{self, Job, Source, Step, WebChoice, WebDesk};
@@ -42,11 +42,15 @@ pub enum ChatEvent {
     /// `understood`: the model's one line (empty when code alone decided). The turn ends here, unsaved.
     WebAsk { reason: String, understood: String, queries: Vec<String>, clean: Vec<String>, private: Vec<String> },
     /// What the model understood Ali wants (S1), and where it will look: local | search | weather | rate.
-    Understood { text: String, route: String, deep: bool },
+    /// `depth`: speed | balanced | deep (R2), empty for local.
+    Understood { text: String, route: String, deep: bool, depth: String },
     /// One research step as it happens (S3): known | search | read | round | blocked | cleaned.
     WebStep { step: String, detail: String },
     /// Numbers in the answer, each with the sources that hold it (S4). Empty sources = couldn't confirm.
     Checked { numbers: Vec<CheckedNum> },
+    /// Some sources came from the copies saved on this laptop (R6): how many, how many were fetched now,
+    /// the oldest saved time (unix seconds) and whether an old copy stood in for a failed internet.
+    WebSaved { from_saved: usize, fetched: usize, oldest: u64, stale: bool },
     /// Searching the web with exactly these words (the line with Stop).
     Searching { query: String, reason: String },
     /// The pages found; the answer that follows cites them as [1], [2]. `at`: when they were fetched.
@@ -115,6 +119,10 @@ pub struct ChatDesk {
     pending: Mutex<Option<(String, Plan)>>,
     /// The last turn used the web: a short follow-up ("and tomorrow?") is planned by the model too.
     last_web: AtomicBool,
+    /// Ali pressed "Search again now" (R6): the next search skips the saved copies.
+    refresh_next: AtomicBool,
+    /// Ali's depth for the next question (R2); None = Auto.
+    depth_next: Mutex<Option<research::Depth>>,
 }
 
 /// One event changes the turn being saved, the same way the screen's `apply` does.
@@ -137,6 +145,7 @@ pub fn record(t: &mut SavedTurn, e: &ChatEvent) {
         ChatEvent::Understood { .. } => {}
         ChatEvent::WebStep { step, detail } => t.web.get_or_insert_with(Default::default).steps.push((step.clone(), detail.clone())),
         ChatEvent::Checked { numbers } => t.web.get_or_insert_with(Default::default).checked = numbers.clone(),
+        ChatEvent::WebSaved { from_saved, fetched, oldest, stale } => t.web.get_or_insert_with(Default::default).saved = Some(SavedFrom { from_saved: *from_saved, fetched: *fetched, oldest: *oldest, stale: *stale }),
         ChatEvent::Done { model, finish, first_ms, total_ms, load_ms } => {
             t.model = model.clone(); t.finish = finish.clone(); t.first_ms = *first_ms; t.total_ms = *total_ms; t.load_ms = *load_ms;
         }
@@ -189,6 +198,12 @@ impl ChatDesk {
         if self.current_id().as_deref() == Some(id) { self.clear(); }
         Ok(())
     }
+
+    /// "Search again now" (R6): the next web search skips the saved copies and saves fresh ones.
+    pub fn search_again(&self) { self.refresh_next.store(true, Ordering::SeqCst); }
+
+    /// Ali's tap on the depth row (R2) for the next question; None = Auto (the model picks).
+    pub fn set_depth(&self, d: Option<research::Depth>) { *self.depth_next.lock().unwrap() = d; }
 
     pub fn with_web(mut self, web: WebDesk) -> Self {
         self.web = web;
@@ -358,6 +373,8 @@ impl ChatDesk {
         };
         let code_reason = needs_web(text).map(web_turn::reason_code);
         let pending = self.pending.lock().unwrap().take().filter(|(t, _)| t == text).map(|(_, p)| p);
+        // R2: Ali's tap on ⚡ / ⚖ / 🔬 counts for this question only (None = Auto: the model picks)
+        let ali_depth = self.depth_next.lock().unwrap().take();
         let wplan: Option<Plan> = match web {
             Some(WebChoice::NoWeb) => None,
             Some(c) => {
@@ -368,7 +385,7 @@ impl ChatDesk {
                 p.queries = if lines.is_empty() { vec![web_turn::words_of(text)] } else { lines };
                 Some(p)
             }
-            None if code_reason.is_some() || settings.auto || self.last_web.load(Ordering::SeqCst) || research::asks_deep(text) => {
+            None if code_reason.is_some() || settings.auto || self.last_web.load(Ordering::SeqCst) || research::asks_deep(text) || ali_depth.is_some() => {
                 let today = self.today.lock().unwrap().clone();
                 let raw = ask_model(research::plan_messages(today.as_deref(), &self.history(), text, code_reason), 400);
                 if cancel.load(Ordering::SeqCst) { return emit(ChatEvent::Error { code: "stopped".into(), detail: String::new() }); }
@@ -377,10 +394,12 @@ impl ChatDesk {
             }
             None => None,
         };
+        // Ali's own pick wins over the model's (kept in the plan, so it survives the card)
+        let wplan = wplan.map(|mut p| { if let Some(d) = ali_depth { p.depth = d; p.queries.truncate(d.lines()); } p });
         let mut used_web = false;
         if let Some(p) = wplan.clone().filter(|p| p.route != Route::Local) {
             let reason: &'static str = if web.is_some() { "chosen" } else { code_reason.unwrap_or("model") };
-            if !p.understood.is_empty() { emit(ChatEvent::Understood { text: p.understood.clone(), route: p.route.code().into(), deep: p.deep }); }
+            if !p.understood.is_empty() { emit(ChatEvent::Understood { text: p.understood.clone(), route: p.route.code().into(), deep: p.deep(), depth: p.depth.code().into() }); }
             let mut names = p.names.clone();
             names.extend(self.web.names.iter().cloned());
             let lines = if web.is_some() { p.queries.clone() } else {
@@ -396,9 +415,16 @@ impl ChatDesk {
             used_web = true;
             emit(ChatEvent::Searching { query: lines.join(" · "), reason: reason.into() });
             let when = self.clock.lock().unwrap().clone().or_else(|| self.today.lock().unwrap().clone()).unwrap_or_default();
-            let rjob = Job { text: text.to_string(), understood: p.understood.clone(), route: p.route, queries: lines, place: p.place.clone(), from: p.from.clone(), to: p.to.clone(), deep: p.deep, names, arabic: is_arabic(text), rounds: research::max_rounds(p.deep) };
+            let rjob = Job { text: text.to_string(), understood: p.understood.clone(), route: p.route, queries: lines, place: p.place.clone(), from: p.from.clone(), to: p.to.clone(), depth: p.depth, names, arabic: is_arabic(text), rounds: p.depth.rounds() };
             let t_web = std::time::Instant::now();
-            let found = web_turn::research(&*self.web.web, &rjob, &when, &cancel, &mut ask_model, &mut |k, d| emit(ChatEvent::WebStep { step: k.into(), detail: d.into() }));
+            // R6: saved copies first (when fresh), then the internet; "Search again now" skips them
+            let now_unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+            let refresh = self.refresh_next.swap(false, Ordering::SeqCst);
+            let sess = self.web.cache.as_deref().map(|c| superapp_engine::webcache::Session::new(c, &*self.web.web, now_unix, refresh));
+            let webref: &dyn superapp_engine::freesearch::Web = match &sess { Some(s) => s, None => &*self.web.web };
+            let found = web_turn::research(webref, &rjob, &when, &cancel, &mut ask_model, &mut |k, d| emit(ChatEvent::WebStep { step: k.into(), detail: d.into() }));
+            let used = sess.as_ref().map(|s| s.used()).unwrap_or_default();
+            if used.from_saved > 0 { emit(ChatEvent::WebSaved { from_saved: used.from_saved, fetched: used.fetched, oldest: used.oldest.unwrap_or(0), stale: used.stale }); }
             match found {
                 None => {
                     desk.log("web_stopped", "free", format!("why:{reason}"));
@@ -406,9 +432,9 @@ impl ChatDesk {
                 }
                 Some(Ok(f)) => {
                     // U6: every search is written down (the words are Ali's own activity, on his laptop).
-                    desk.log("web_search", "free", format!("why:{reason} rounds:{} results:{} opened:{} ms:{} words:{}", f.rounds, f.sources.len(), f.sources.iter().filter(|s| s.opened).count(), t_web.elapsed().as_millis(), f.asked.join(" | ")));
+                    desk.log("web_search", "free", format!("why:{reason} rounds:{} results:{} opened:{} saved:{} fetched:{} ms:{} words:{}", f.rounds, f.sources.len(), f.sources.iter().filter(|s| s.opened).count(), used.from_saved, used.fetched, t_web.elapsed().as_millis(), f.asked.join(" | ")));
                     emit(ChatEvent::Sources { query: f.asked.join(" · "), at: when, sources: f.sources });
-                    web_note = Some(f.note);
+                    web_note = Some(match web_turn::saved_note(&used, now_unix) { Some(n) => format!("{}\n{n}", f.note), None => f.note });
                     checked_texts = Some(f.texts);
                 }
                 Some(Err(e)) => {
@@ -418,7 +444,7 @@ impl ChatDesk {
                 }
             }
         } else if let Some(p) = &wplan {
-            if !p.understood.is_empty() { emit(ChatEvent::Understood { text: p.understood.clone(), route: "local".into(), deep: false }); }
+            if !p.understood.is_empty() { emit(ChatEvent::Understood { text: p.understood.clone(), route: "local".into(), deep: false, depth: String::new() }); }
         }
         self.last_web.store(used_web, Ordering::SeqCst);
         // 4: stream
@@ -458,5 +484,5 @@ impl ChatDesk {
 /// When the model's plan can't be read (or the card was shown by code alone): a plain search of
 /// Ali's own words, deep only if he asked for it.
 fn fallback_plan(text: &str) -> Plan {
-    Plan { understood: String::new(), route: Route::Search, queries: vec![web_turn::words_of(text)], place: None, from: None, to: None, names: vec![], deep: research::asks_deep(text) }
+    Plan { understood: String::new(), route: Route::Search, queries: vec![web_turn::words_of(text)], place: None, from: None, to: None, names: vec![], depth: if research::asks_deep(text) { research::Depth::Deep } else { research::Depth::Balanced } }
 }

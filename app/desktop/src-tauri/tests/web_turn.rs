@@ -18,7 +18,7 @@ use superapp_desktop_lib::models::ModelsDesk;
 use superapp_desktop_lib::web_turn::{decide, research, words_of, Found, Job, SettingsStore, Source, Step, WebChoice, WebDesk, WebSettings};
 use superapp_engine::download::{Fetch, Opened};
 use superapp_engine::freesearch::{self, Got, Web};
-use superapp_engine::research::Route;
+use superapp_engine::research::{Depth, Route};
 use superapp_engine::stream::Msg;
 use superapp_engine::websearch::SearchError;
 
@@ -46,6 +46,13 @@ impl FakeWeb {
     fn new(mood: Mood) -> Self { Self { mood, page_ms: 0, sent: Mutex::new(vec![]), broken_pages: false } }
     fn sent(&self) -> Vec<String> { self.sent.lock().unwrap().clone() }
 }
+/// Yahoo's page for the same line: 4 results, the first 3 the same pages as DuckDuckGo's (so they merge).
+fn yahoo_page(q: &str) -> String {
+    let h = q.chars().map(|c| c as u32).sum::<u32>() % 5;
+    (0..4).map(|i| { let target = if i < 3 { format!("https://bank{}.example/rates", (h as usize + i) % 9) } else { format!("https://news{h}.example/usd") };
+        format!("<div class=\"dd algo algo-sr relsrch\"><h3 class=\"title\"><a href=\"https://r.search.yahoo.com/_ylt=x/RV=2/RU={}/RK=2/RS=y-\">Bank {i} rates</a></h3><div class=\"compText\"><p>USD buy 48.{i}0 sell 48.{i}5 today</p></div></div>", superapp_engine::websearch::encode(&target)) }).collect()
+}
+
 fn ddg_page(q: &str) -> String {
     // 6 results per line; the host comes from the words so different lines find partly different pages
     let h = q.chars().map(|c| c as u32).sum::<u32>() % 5;
@@ -63,6 +70,13 @@ impl Web for FakeWeb {
                 ok(ddg_page(&freesearch::percent_decode(q)))
             } };
         }
+        if url.starts_with("https://search.yahoo.com") {
+            return match self.mood { Mood::Blocked => Ok(Got { status: 999, content_type: String::new(), body: String::new() }), Mood::Empty => ok("<html></html>".into()), _ => {
+                let q = url.split("p=").nth(1).unwrap().split('&').next().unwrap();
+                ok(yahoo_page(&freesearch::percent_decode(q)))
+            } };
+        }
+        if url.starts_with("https://www.mojeek.com") { return if self.mood == Mood::Blocked { Ok(Got { status: 403, content_type: String::new(), body: String::new() }) } else { ok("<ul class=\"results-standard\"></ul>".into()) }; }
         if url.contains("wikipedia.org/w/api.php") {
             return ok(if self.mood == Mood::Empty { r#"{"query":{"search":[]}}"#.into() } else { r#"{"query":{"search":[{"title":"Egyptian pound","snippet":"currency of Egypt"}]}}"#.into() });
         }
@@ -78,10 +92,10 @@ impl Web for FakeWeb {
 }
 
 fn job(text: &str, queries: &[&str], route: Route, deep: bool) -> Job {
-    Job { text: text.into(), understood: "u".into(), route, queries: queries.iter().map(|s| s.to_string()).collect(), place: Some("Cairo".into()), from: Some("USD".into()), to: Some("EGP".into()), deep, names: vec![], arabic: false, rounds: superapp_engine::research::max_rounds(deep) }
+    Job { text: text.into(), understood: "u".into(), route, queries: queries.iter().map(|s| s.to_string()).collect(), place: Some("Cairo".into()), from: Some("USD".into()), to: Some("EGP".into()), depth: if deep { Depth::Deep } else { Depth::Balanced }, names: vec![], arabic: false, rounds: if deep { 5 } else { 3 } }
 }
 type Out = (Option<Result<Found, SearchError>>, Vec<(String, String)>, usize);
-fn run(web: &FakeWeb, j: &Job, answers: &[&str]) -> Out {
+fn run(web: &dyn Web, j: &Job, answers: &[&str]) -> Out {
     let mut steps = vec![];
     let mut asked = 0;
     let mut ask = |_: Vec<Msg>, _: u32| { asked += 1; answers.get(asked - 1).map(|s| s.to_string()) };
@@ -112,7 +126,7 @@ fn more_rounds_up_to_the_limit_and_private_lines_are_cut() {
     let mut j = job("price for Hassan Allam 01012345678 crane", &["crane rent price"], Route::Search, false);
     j.names = vec!["Hassan Allam".into()];
     let more = r#"{"enough": false, "more": ["crane rent Hassan Allam 01012345678"]}"#;
-    j.deep = true; // normal questions stop once 2+ pages are read; deep research keeps asking the model
+    j.depth = Depth::Deep; // balanced may stop once 4 sites are read; deep research keeps asking the model
     j.rounds = 3;
     let (r, steps, asked) = run(&web, &j, &[more, r#"{"enough": false, "more": ["LTM 1100 rent 2026"]}"#, more, more]);
     let f = r.unwrap().unwrap();
@@ -353,7 +367,7 @@ fn chat_card_shows_at_once_when_the_engine_is_not_ready() {
     let mk = |auto: bool| {
         let st = SettingsStore::open(dir.join(format!("internet_{auto}.json")));
         st.set_auto(auto).unwrap();
-        ChatDesk::with_store(ChatStore::new(dir.join("chats"))).with_web(WebDesk { settings: st, web: web.clone(), names: vec!["Hassan Allam".into()] })
+        ChatDesk::with_store(ChatStore::new(dir.join("chats"))).with_web(WebDesk { settings: st, web: web.clone(), names: vec!["Hassan Allam".into()], cache: None })
     };
     let chat = mk(false);
     let mut evs = vec![];
@@ -393,7 +407,7 @@ fn research_is_kept_in_the_saved_chat() {
     let src = vec![Source { title: "NBE".into(), url: "https://nbe.com.eg".into(), opened: true }];
     let nums = vec![CheckedNum { shown: "48.50".into(), sources: vec![1] }, CheckedNum { shown: "12.27".into(), sources: vec![] }];
     for e in [
-        ChatEvent::Understood { text: "عايز سعر الدولار".into(), route: "rate".into(), deep: false },
+        ChatEvent::Understood { text: "عايز سعر الدولار".into(), route: "rate".into(), deep: false, depth: "balanced".into() },
         ChatEvent::Searching { query: "usd rate today".into(), reason: "rate".into() },
         ChatEvent::WebStep { step: "search".into(), detail: "usd rate today".into() },
         ChatEvent::Sources { query: "usd rate today".into(), at: "2026-12-04 10:42".into(), sources: src.clone() },
@@ -404,7 +418,7 @@ fn research_is_kept_in_the_saved_chat() {
     assert_eq!((w.query.as_str(), w.understood.as_str(), w.sources.clone(), w.checked.clone()), ("usd rate today", "عايز سعر الدولار", src, nums));
     assert_eq!(w.steps, vec![("search".to_string(), "usd rate today".to_string())]);
     let mut l = SavedTurn::default();
-    record(&mut l, &ChatEvent::Understood { text: "explain".into(), route: "local".into(), deep: false });
+    record(&mut l, &ChatEvent::Understood { text: "explain".into(), route: "local".into(), deep: false, depth: String::new() });
     assert!(l.web.is_none(), "a laptop answer is not a web turn");
     let dir = tmp("saved");
     let store = ChatStore::new(dir.clone());
@@ -421,11 +435,96 @@ fn research_is_kept_in_the_saved_chat() {
 fn web_event_shapes_match_the_screen() {
     let j = |e: ChatEvent| serde_json::to_string(&e).unwrap();
     assert_eq!(j(ChatEvent::WebAsk { reason: "rate".into(), understood: "u".into(), queries: vec!["q".into()], clean: vec![], private: vec![] }), r#"{"kind":"web_ask","reason":"rate","understood":"u","queries":["q"],"clean":[],"private":[]}"#);
-    assert_eq!(j(ChatEvent::Understood { text: "u".into(), route: "search".into(), deep: true }), r#"{"kind":"understood","text":"u","route":"search","deep":true}"#);
+    assert_eq!(j(ChatEvent::Understood { text: "u".into(), route: "search".into(), deep: true, depth: "deep".into() }), r#"{"kind":"understood","text":"u","route":"search","deep":true,"depth":"deep"}"#);
     assert_eq!(j(ChatEvent::WebStep { step: "read".into(), detail: "nbe.com.eg".into() }), r#"{"kind":"web_step","step":"read","detail":"nbe.com.eg"}"#);
     assert_eq!(j(ChatEvent::Checked { numbers: vec![CheckedNum { shown: "48.50".into(), sources: vec![1, 2] }] }), r#"{"kind":"checked","numbers":[{"shown":"48.50","sources":[1,2]}]}"#);
     assert_eq!(j(ChatEvent::Searching { query: "q".into(), reason: "rate".into() }), r#"{"kind":"searching","query":"q","reason":"rate"}"#);
     assert_eq!(j(ChatEvent::WebFailed { code: "blocked".into() }), r#"{"kind":"web_failed","code":"blocked"}"#);
     assert_eq!(serde_json::from_str::<WebChoice>(r#"{"kind":"search","queries":["a","b"]}"#).unwrap(), WebChoice::Search { query: String::new(), queries: vec!["a".into(), "b".into()] });
     assert_eq!(serde_json::from_str::<WebChoice>(r#"{"kind":"no_web"}"#).unwrap(), WebChoice::NoWeb);
+}
+
+// ---------- R1 + R6: two sites merged; saved searches ----------
+
+#[test]
+fn two_sites_merge_and_say_what_each_did() {
+    let web = FakeWeb::new(Mood::Fine);
+    let (r, steps, _) = run(&web, &job("x", &["dollar rate"], Route::Search, false), &[r#"{"enough":true}"#]);
+    let f = r.unwrap().unwrap();
+    let eng: Vec<&(String, String)> = steps.iter().filter(|(k, _)| k == "engines").collect();
+    assert_eq!(eng.len(), 1, "{steps:?}");
+    assert_eq!(eng[0].1, "duckduckgo:6,yahoo:4|both:3");
+    assert_eq!(f.sources.len(), 7, "6 + 4 − 3 found by both");
+    assert!(f.sources.iter().any(|s| s.url.starts_with("https://news")), "Yahoo's own page is in");
+    // blocked everywhere: both refusals are shown, Wikipedia answers
+    let web = FakeWeb::new(Mood::Blocked);
+    let (_, steps, _) = run(&web, &job("pound", &["egyptian pound"], Route::Search, false), &[r#"{"enough":true}"#]);
+    for h in ["duckduckgo.com", "search.yahoo.com", "mojeek.com"] { assert!(steps.contains(&("blocked".to_string(), h.to_string())), "{h} {steps:?}"); }
+}
+
+#[test]
+fn saved_searches_answer_again_without_the_internet() {
+    use superapp_engine::webcache::{Cache, Session};
+    let dir = std::env::temp_dir().join(format!("superapp-webturn-saved-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let cache = Cache::open(dir.clone());
+    let now = 1_800_000_000;
+    let j = job("x", &["dollar rate"], Route::Search, false);
+    let live = FakeWeb::new(Mood::Fine);
+    let s1 = Session::new(&cache, &live, now, false);
+    let (a, _, _) = run(&s1, &j, &[r#"{"enough":true}"#]);
+    let a = a.unwrap().unwrap();
+    assert_eq!(s1.used().from_saved, 0);
+    // 2 hours later, same question: everything from the saved copies, nothing sent
+    let again = FakeWeb::new(Mood::Fine);
+    let s2 = Session::new(&cache, &again, now + 7_200, false);
+    let (b, _, _) = run(&s2, &j, &[r#"{"enough":true}"#]);
+    assert_eq!(b.unwrap().unwrap().sources, a.sources, "the same answer");
+    assert!(again.sent().is_empty(), "nothing went online: {:?}", again.sent());
+    let u = s2.used();
+    assert!(u.from_saved > 0 && u.fetched == 0 && !u.stale && u.oldest == Some(now));
+    assert_eq!(superapp_desktop_lib::web_turn::saved_note(&u, now + 7_200).unwrap(), "Some sources are copies saved on this laptop about 2 hours ago (still fresh for their kind).");
+    // 3 days later with no internet: the old copies, marked stale ("may be old")
+    let off = FakeWeb::new(Mood::Offline);
+    let s3 = Session::new(&cache, &off, now + 3 * 86_400, false);
+    let (c, _, _) = run(&s3, &j, &[r#"{"enough":true}"#]);
+    assert_eq!(c.unwrap().unwrap().sources, a.sources);
+    assert!(s3.used().stale);
+    assert!(superapp_desktop_lib::web_turn::saved_note(&s3.used(), now + 3 * 86_400).unwrap().contains("about 3 days ago, because the internet failed now. Say clearly at the start that the information may be old."));
+    // "Search again now": goes online even though the copies are fresh
+    let fresh = FakeWeb::new(Mood::Fine);
+    let s4 = Session::new(&cache, &fresh, now + 60, true);
+    let _ = run(&s4, &j, &[r#"{"enough":true}"#]);
+    assert!(!fresh.sent().is_empty() && s4.used().from_saved == 0);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+// ---------- R2: depth ----------
+
+#[test]
+fn depth_sets_rounds_pages_and_when_to_stop() {
+    // Speed: one round, 3 pages, never asks the model "enough?"
+    let web = FakeWeb::new(Mood::Fine);
+    let mut j = job("x", &["dollar rate", "usd egp"], Route::Search, false);
+    j.depth = Depth::Speed; j.rounds = Depth::Speed.rounds();
+    let (r, steps, asked) = run(&web, &j, &[r#"{"enough":false,"more":["more"]}"#]);
+    let f = r.unwrap().unwrap();
+    assert_eq!((f.rounds, asked), (1, 0));
+    assert_eq!(steps.iter().filter(|(k, _)| k == "read").count(), 3);
+    // Balanced: 4 pages from 4 different sites read → enough without the model
+    let web = FakeWeb::new(Mood::Fine);
+    let (r, _, asked) = run(&web, &job("x", &["dollar rate"], Route::Search, false), &[r#"{"enough":false,"more":["more"]}"#]);
+    assert_eq!((r.unwrap().unwrap().rounds, asked), (1, 0), "4 different sites read: no model call");
+    // Balanced: pages from too few sites → the model is asked and may search again
+    struct OneSite(FakeWeb);
+    impl Web for OneSite {
+        fn get(&self, url: &str) -> Result<Got, String> {
+            if url.contains("bank") && !url.contains("bank1.") && !url.contains("search") && !url.contains("duckduckgo") { return Ok(Got { status: 500, content_type: String::new(), body: String::new() }); }
+            self.0.get(url)
+        }
+    }
+    let w = OneSite(FakeWeb::new(Mood::Fine));
+    let (r, _, asked) = run(&w, &job("x", &["dollar rate"], Route::Search, false), &[r#"{"enough":false,"more":["usd egp cbe"]}"#, r#"{"enough":true}"#]);
+    let f = r.unwrap().unwrap();
+    assert!(asked >= 1 && f.rounds >= 2, "too few sites: model asked ({asked}), searched again ({})", f.rounds);
 }

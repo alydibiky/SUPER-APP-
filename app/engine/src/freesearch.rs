@@ -4,9 +4,13 @@
 //! - weather → Open-Meteo (free, no key; data CC-BY 4.0, "Weather data by Open-Meteo.com");
 //! - currency rates → open.er-api.com (ExchangeRate-API's free open access, no key, daily; credit shown);
 //! - facts → Wikipedia's search (Arabic or English);
-//! - anything → DuckDuckGo's plain results page (html.duckduckgo.com, one request per question Ali
-//!   asked for; never repeated in a loop). If it shows its "are you a robot?" page, we stop and say
-//!   "blocked" instead of retrying, and Wikipedia is tried instead.
+//! - anything → DuckDuckGo's plain results page AND Yahoo's (which shows Bing's results) at the same
+//!   time, merged (Ali's R1, idea from ddgs, MIT, © 2022 deedy5: our own Rust code). If one of them
+//!   blocks or fails, Mojeek takes its place; if all find nothing, Wikipedia. One request per site per
+//!   search line Ali's question needs; never repeated in a loop. A "are you a robot?" page is said
+//!   plainly ("blocked"), never retried.
+//!   Why Yahoo and not Bing's own page: ddgs turned its Bing reader off in Nov 2025 ("irrelevant
+//!   results"); its Yahoo reader still works.
 //!
 //! Every parser here is pure (text in → results out) and tested with 10,000 generated pages. Only
 //! `RealWeb::get` touches the network, and it sends nothing but the address (no cookies, no login).
@@ -216,6 +220,221 @@ pub fn parse_ddg(html: &str) -> Result<Vec<Hit>, SearchError> {
     Ok(hits)
 }
 
+// ---------- Yahoo (Bing's results; plain HTML, no key) ----------
+
+/// Yahoo's results page. Only the words go; no region or account.
+pub fn yahoo_url(query: &str) -> String {
+    let q: String = query.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(400).collect();
+    format!("https://search.yahoo.com/search?p={}&ei=UTF-8", encode(&q))
+}
+
+/// Yahoo wraps result links: `https://r.search.yahoo.com/_ylt=…/RU=https%3a%2f%2fsite%2f/RK=2/RS=…`.
+/// The real address is between `/RU=` and `/RK=` (or `/RS=`). Ad clicks are dropped.
+pub fn yahoo_link(href: &str) -> Option<String> {
+    let h = href.trim();
+    let lower = h.to_ascii_lowercase();
+    if lower.contains("/cbclk") || lower.contains("bing.com/aclick") || lower.contains("/aclick?") { return None; }
+    let real = match h.split_once("/RU=") {
+        Some((_, rest)) => percent_decode(rest.split("/RK=").next().unwrap_or(rest).split("/RS=").next().unwrap_or(rest)),
+        None => h.to_string(),
+    };
+    let rl = real.to_ascii_lowercase();
+    if !(rl.starts_with("https://") || rl.starts_with("http://")) { return None; }
+    let host = rl.split("://").nth(1).unwrap_or("").split(['/', '?', '#']).next().unwrap_or("");
+    // Yahoo's own pages (more searches, images…) are not results
+    if host.ends_with("yahoo.com") || host.ends_with("bing.com") { return None; }
+    Some(real)
+}
+
+fn class_contains(a: &[(String, String)], part: &str) -> bool {
+    a.iter().any(|(n, v)| n == "class" && v.split_whitespace().any(|c| c.contains(part)))
+}
+
+/// Text of an element from `pos` to its closing tag, with the breadcrumb (`<span class="… p-abs …">`
+/// that Yahoo puts inside the title link: "www.site.com › path") taken out.
+fn title_text(html: &str, pos: usize, name: &str) -> String {
+    let close = format!("</{name}");
+    let end = html[pos..].to_ascii_lowercase().find(&close).map_or(html.len(), |c| pos + c);
+    let mut inner = html[pos..end].to_string();
+    while let Some(sp) = inner.find("<span") {
+        let Some(gt) = inner[sp..].find('>').map(|g| sp + g) else { break };
+        let a = attrs(&inner[sp + 1..gt]);
+        if !(class_contains(&a, "p-abs") || class_contains(&a, "breadcrumb")) {
+            // keep this span's text: drop only the tag
+            inner.replace_range(sp..=gt, " ");
+            continue;
+        }
+        let stop = inner[gt..].find("</span>").map_or(inner.len(), |c| gt + c + "</span>".len());
+        inner.replace_range(sp..stop, " ");
+    }
+    one_line(&text_of(&inner))
+}
+
+/// Results from Yahoo's page: each result box has class `algo` / `relsrch`; its title is the link in
+/// `<h3 class="title">` (its `aria-label` when there is one); the summary is the first `compText` box.
+/// Boxes in an ads area (`…Ads…`, `ads`) are skipped; the same page is kept once.
+pub fn parse_yahoo(html: &str) -> Result<Vec<Hit>, SearchError> {
+    let mut hits: Vec<Hit> = Vec::new();
+    let mut in_ad = false;
+    let mut in_title = false; // inside a result's <h3 class="title">
+    let mut last_ok = false;
+    let mut pos = 0;
+    while let Some(p) = html[pos..].find('<') {
+        let s = pos + p;
+        let Some(e) = html[s..].find('>').map(|e| s + e) else { break };
+        let inner = &html[s + 1..e];
+        pos = e + 1;
+        if inner.starts_with("/h3") { in_title = false; continue; }
+        if inner.starts_with('/') || inner.starts_with('!') { continue; }
+        let name: String = inner.chars().take_while(|c| c.is_ascii_alphanumeric()).collect::<String>().to_ascii_lowercase();
+        if name.is_empty() { continue; }
+        if matches!(name.as_str(), "script" | "style" | "noscript" | "template" | "textarea") {
+            let close = format!("</{name}");
+            pos = html[pos..].to_ascii_lowercase().find(&close).map_or(html.len(), |c| pos + c);
+            continue;
+        }
+        let a = attrs(inner);
+        if class_contains(&a, "Ads") || class_has(&a, &["ads", "ad", "searchCenterTopAds", "searchCenterBottomAds", "searchRightTopAds"]) {
+            in_ad = true;
+            last_ok = false;
+        } else if class_has(&a, &["algo", "relsrch", "algo-sr"]) {
+            in_ad = false;
+            last_ok = false;
+        }
+        if name == "h3" && class_has(&a, &["title"]) { in_title = true; continue; }
+        if name == "a" && in_title {
+            in_title = false;
+            last_ok = false;
+            if in_ad { continue; }
+            let Some(url) = attr(&a, "href").and_then(yahoo_link) else { continue };
+            let label = attr(&a, "aria-label").map(|l| one_line(&text_of(l))).filter(|l| !l.is_empty());
+            let text = label.unwrap_or_else(|| title_text(html, pos, "a"));
+            if hits.iter().any(|h| h.url == url) || hits.len() >= RESULTS { continue; }
+            hits.push(Hit { title: if text.is_empty() { url.clone() } else { text }, url, snippet: String::new() });
+            last_ok = true;
+            continue;
+        }
+        if last_ok && class_contains(&a, "compText") {
+            let close = format!("</{name}");
+            let end = html[pos..].to_ascii_lowercase().find(&close).map_or(html.len(), |c| pos + c);
+            if let Some(h) = hits.last_mut() { if h.snippet.is_empty() { h.snippet = one_line(&text_of(&html[pos..end])); } }
+            last_ok = false;
+        }
+    }
+    Ok(hits)
+}
+
+// ---------- Mojeek (its own index; plain HTML, no key) — the backup when a site refuses ----------
+
+pub fn mojeek_url(query: &str, arabic: bool) -> String {
+    let q: String = query.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(400).collect();
+    format!("https://www.mojeek.com/search?q={}{}", encode(&q), if arabic { "&lb=ar" } else { "" })
+}
+
+pub fn mojeek_blocked(html: &str) -> bool {
+    let l = html.to_ascii_lowercase();
+    l.contains("sending automated queries") || l.contains("unusual traffic")
+}
+
+/// Results from Mojeek's page: title link `<a class="title">` (inside `<h2>`), summary `<p class="s">`.
+pub fn parse_mojeek(html: &str) -> Result<Vec<Hit>, SearchError> {
+    if mojeek_blocked(html) { return Err(SearchError::Blocked); }
+    let mut hits: Vec<Hit> = Vec::new();
+    let mut last_ok = false;
+    let mut pos = 0;
+    while let Some(p) = html[pos..].find('<') {
+        let s = pos + p;
+        let Some(e) = html[s..].find('>').map(|e| s + e) else { break };
+        let inner = &html[s + 1..e];
+        pos = e + 1;
+        if inner.starts_with('/') || inner.starts_with('!') { continue; }
+        let name: String = inner.chars().take_while(|c| c.is_ascii_alphanumeric()).collect::<String>().to_ascii_lowercase();
+        if name.is_empty() { continue; }
+        if matches!(name.as_str(), "script" | "style" | "noscript" | "template" | "textarea") {
+            let close = format!("</{name}");
+            pos = html[pos..].to_ascii_lowercase().find(&close).map_or(html.len(), |c| pos + c);
+            continue;
+        }
+        let a = attrs(inner);
+        let title_link = name == "a" && class_has(&a, &["title"]);
+        let snippet = name == "p" && class_has(&a, &["s"]);
+        if !title_link && !snippet { continue; }
+        let close = format!("</{name}");
+        let end = html[pos..].to_ascii_lowercase().find(&close).map_or(html.len(), |c| pos + c);
+        let text = one_line(&text_of(&html[pos..end]));
+        if title_link {
+            last_ok = false;
+            let Some(url) = attr(&a, "href").map(str::trim).filter(|h| { let l = h.to_ascii_lowercase(); l.starts_with("https://") || l.starts_with("http://") }).map(String::from) else { continue };
+            if hits.iter().any(|h| h.url == url) || hits.len() >= RESULTS { continue; }
+            hits.push(Hit { title: if text.is_empty() { url.clone() } else { text }, url, snippet: String::new() });
+            last_ok = true;
+        } else if last_ok {
+            if let Some(h) = hits.last_mut() { if h.snippet.is_empty() { h.snippet = text; } }
+            last_ok = false;
+        }
+    }
+    Ok(hits)
+}
+
+// ---------- merging several sites' results (R1) ----------
+
+/// The same page written differently is one page: `HTTPS://WWW.Site.com/a/?utm_source=x#top` and
+/// `https://site.com/a` are equal. Case is kept in the path (paths can be case-sensitive).
+pub fn same_page_key(url: &str) -> String {
+    let u = url.trim();
+    let (scheme_less, _) = match u.split_once("://") { Some((_, r)) => (r, ()), None => (u, ()) };
+    let no_frag = scheme_less.split('#').next().unwrap_or("");
+    let (host_path, query) = match no_frag.split_once('?') { Some((a, b)) => (a, Some(b)), None => (no_frag, None) };
+    let (host, path) = match host_path.find('/') { Some(i) => (&host_path[..i], &host_path[i..]), None => (host_path, "") };
+    let host = host.to_ascii_lowercase();
+    let host = host.strip_prefix("www.").unwrap_or(&host).trim_end_matches('.').to_string();
+    let host = host.strip_suffix(":443").or(host.strip_suffix(":80")).unwrap_or(&host).to_string();
+    let path = path.trim_end_matches('/');
+    let mut kept: Vec<&str> = query.unwrap_or("").split('&').filter(|kv| {
+        let k = kv.split('=').next().unwrap_or("").to_ascii_lowercase();
+        !kv.is_empty() && !k.starts_with("utm_") && !matches!(k.as_str(), "fbclid" | "gclid" | "msclkid" | "yclid" | "ref" | "ref_src")
+    }).collect();
+    kept.sort_unstable();
+    if kept.is_empty() { format!("{host}{path}") } else { format!("{host}{path}?{}", kept.join("&")) }
+}
+
+/// Merge lists from several sites by "reciprocal rank fusion": a page scores 1/(60 + its place) on
+/// every site that found it, so a page two sites agree on goes first, then the best single ones.
+/// Ties keep the order the sites were asked in. Returns the merged list and how many pages
+/// two or more sites found.
+pub fn merge(lists: &[(&str, Vec<Hit>)], cap: usize) -> (Vec<Hit>, usize) {
+    struct Row { hit: Hit, score: f64, sites: usize, first: usize, best_rank: usize }
+    let mut rows: Vec<(String, Row)> = Vec::new();
+    let mut order = 0;
+    for (_, list) in lists {
+        let mut seen_here: Vec<String> = Vec::new();
+        for (rank, h) in list.iter().enumerate() {
+            let key = same_page_key(&h.url);
+            if seen_here.contains(&key) {
+                // a site that lists a page twice counts once, but its longer summary is still kept
+                if let Some((_, r)) = rows.iter_mut().find(|(k, _)| *k == key) {
+                    if h.snippet.chars().count() > r.hit.snippet.chars().count() { r.hit.snippet = h.snippet.clone(); }
+                }
+                continue;
+            }
+            seen_here.push(key.clone());
+            let s = 1.0 / (60.0 + rank as f64 + 1.0);
+            if let Some((_, r)) = rows.iter_mut().find(|(k, _)| *k == key) {
+                r.score += s;
+                r.sites += 1;
+                if rank < r.best_rank { r.best_rank = rank; if !h.title.is_empty() { r.hit.title = h.title.clone(); } }
+                if h.snippet.chars().count() > r.hit.snippet.chars().count() { r.hit.snippet = h.snippet.clone(); }
+            } else {
+                rows.push((key, Row { hit: h.clone(), score: s, sites: 1, first: order, best_rank: rank }));
+                order += 1;
+            }
+        }
+    }
+    rows.sort_by(|a, b| b.1.score.partial_cmp(&a.1.score).unwrap_or(std::cmp::Ordering::Equal).then(a.1.first.cmp(&b.1.first)));
+    let both = rows.iter().filter(|(_, r)| r.sites >= 2).count();
+    (rows.into_iter().take(cap).map(|(_, r)| r.hit).collect(), both)
+}
+
 // ---------- Wikipedia (search API, no key) ----------
 
 pub fn wiki_url(query: &str, lang: &str) -> String {
@@ -344,28 +563,76 @@ pub fn rate_text(r: &Rate) -> String {
 
 // ---------- the moves (each one web request, through `Web`) ----------
 
-/// Search: DuckDuckGo first; if it is blocked, broken or finds nothing, Wikipedia in the same language,
-/// then English Wikipedia. Returns the results and which service gave them: "duckduckgo",
-/// "wikipedia", or "wikipedia:blocked" (DuckDuckGo refused, so the screen can say so).
-pub fn search(web: &dyn Web, query: &str, arabic: bool) -> Result<(Vec<Hit>, &'static str), SearchError> {
-    let first = match web.get(&ddg_url(query, arabic)) {
+/// What one search site gave: the number of results, or why it gave none.
+pub type Outcome = Result<usize, SearchError>;
+
+/// One search line's merged results, and what each site did (for "How it searched").
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Merged {
+    pub hits: Vec<Hit>,
+    /// e.g. [("duckduckgo", Ok(8)), ("yahoo", Err(Blocked)), ("mojeek", Ok(7))]
+    pub engines: Vec<(&'static str, Outcome)>,
+    /// Pages that two or more sites found (they go first).
+    pub both: usize,
+}
+
+/// Results kept from one merged search.
+pub const MERGED: usize = 12;
+
+fn one_engine(web: &dyn Web, url: &str, parse: fn(&str) -> Result<Vec<Hit>, SearchError>, blocked: fn(&str) -> bool) -> Result<Vec<Hit>, SearchError> {
+    match web.get(url) {
         Err(e) => Err(SearchError::Offline(e)),
-        Ok(g) if g.status == 200 || is_blocked(&g.body) => parse_ddg(&g.body),
-        Ok(g) if g.status == 403 || g.status == 429 || g.status == 202 => Err(SearchError::Blocked),
+        Ok(g) if blocked(&g.body) => Err(SearchError::Blocked),
+        Ok(g) if g.status == 200 => parse(&g.body),
+        Ok(g) if matches!(g.status, 202 | 403 | 429 | 999) => Err(SearchError::Blocked),
         Ok(g) => Err(SearchError::Service(g.status.to_string())),
-    };
-    match first {
-        Ok(h) if !h.is_empty() => return Ok((h, "duckduckgo")),
-        Err(SearchError::Offline(e)) => return Err(SearchError::Offline(e)), // no internet: Wikipedia won't answer either
-        _ => {}
     }
-    let from = if first == Err(SearchError::Blocked) { "wikipedia:blocked" } else { "wikipedia" };
-    for lang in if arabic { ["ar", "en"].as_slice() } else { ["en"].as_slice() } {
-        if let Ok(g) = web.get(&wiki_url(query, lang)) {
-            if g.status == 200 { if let Ok(h) = parse_wiki(&g.body, lang) { if !h.is_empty() { return Ok((h, from)); } } }
+}
+
+/// Search one line (R1): DuckDuckGo and Yahoo side by side, merged. A site that blocks or fails is
+/// replaced by Mojeek. When the sites find nothing, Wikipedia (same language, then English).
+/// Errors: `Offline` only when every site was unreachable; `Blocked` when sites refused and nothing
+/// else found anything; nothing found anywhere (with no refusal) is `Ok` with no results.
+pub fn search(web: &dyn Web, query: &str, arabic: bool) -> Result<Merged, SearchError> {
+    let (d, y) = std::thread::scope(|sc| {
+        let d = sc.spawn(|| one_engine(web, &ddg_url(query, arabic), parse_ddg, is_blocked));
+        let y = sc.spawn(|| one_engine(web, &yahoo_url(query), parse_yahoo, |_| false));
+        (d.join().unwrap_or(Err(SearchError::Service("thread".into()))), y.join().unwrap_or(Err(SearchError::Service("thread".into()))))
+    });
+    let mut runs: Vec<(&'static str, Result<Vec<Hit>, SearchError>)> = vec![("duckduckgo", d), ("yahoo", y)];
+    let failed = |r: &Result<Vec<Hit>, SearchError>| matches!(r, Err(SearchError::Blocked) | Err(SearchError::Service(_)));
+    let all_offline = |runs: &[(&str, Result<Vec<Hit>, SearchError>)]| runs.iter().all(|(_, r)| matches!(r, Err(SearchError::Offline(_))));
+    if all_offline(&runs) {
+        return Err(runs.remove(0).1.unwrap_err());
+    }
+    // a site that refused or broke: Mojeek takes its place (once)
+    if runs.iter().any(|(_, r)| failed(r)) {
+        runs.push(("mojeek", one_engine(web, &mojeek_url(query, arabic), parse_mojeek, mojeek_blocked)));
+    }
+    let lists: Vec<(&'static str, Vec<Hit>)> = runs.iter().map(|(n, r)| (*n, r.clone().unwrap_or_default())).collect();
+    let (mut hits, both) = merge(&lists, MERGED);
+    let mut engines: Vec<(&'static str, Outcome)> = runs.iter().map(|(n, r)| (*n, r.as_ref().map(|h| h.len()).map_err(|e| e.clone()))).collect();
+    if hits.is_empty() {
+        for lang in if arabic { ["ar", "en"].as_slice() } else { ["en"].as_slice() } {
+            let r = match web.get(&wiki_url(query, lang)) {
+                Err(e) => Err(SearchError::Offline(e)),
+                Ok(g) if g.status == 200 => parse_wiki(&g.body, lang),
+                Ok(g) => Err(SearchError::Service(g.status.to_string())),
+            };
+            let found = r.as_ref().map(|h| !h.is_empty()).unwrap_or(false);
+            engines.push((if *lang == "ar" { "wikipedia-ar" } else { "wikipedia" }, r.as_ref().map(|h| h.len()).map_err(|e| e.clone())));
+            if found { hits = r.unwrap(); break; }
         }
     }
-    match first { Ok(_) => Ok((vec![], "duckduckgo")), Err(e) => Err(e) }
+    if hits.is_empty() {
+        if engines.iter().any(|(_, o)| *o == Err(SearchError::Blocked)) { return Err(SearchError::Blocked); }
+        if engines.iter().all(|(_, o)| o.is_err()) {
+            // nobody answered properly: a broken answer says more than "offline"
+            let e = engines.iter().find(|(_, o)| matches!(o, Err(SearchError::Service(_)))).or(engines.first()).and_then(|(_, o)| o.clone().err());
+            return Err(e.unwrap_or(SearchError::Service("nothing found".into())));
+        }
+    }
+    Ok(Merged { hits, engines, both })
 }
 
 /// One page as plain text (web pages and plain text only; PDFs and downloads are not read here).

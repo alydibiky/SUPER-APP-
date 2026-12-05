@@ -49,8 +49,15 @@ fn check_plan(s: u64) -> Result<String, String> {
     let place = r.pick(&["", "Alexandria", "الإسكندرية", &long_place]);
     let (from, to) = (r.pick(&["USD", "usd", "EGP", "ZZZ", "", "../"]), r.pick(&["EGP", "EUR", "USD", "", "egp"]));
     let deep = r.chance(20);
+    let depth_said = r.pick(&["speed", "balanced", "deep", " Quick ", "nonsense", "", "DEEP"]);
     let long_u = "ف".repeat(400);
-    let json = serde_json::json!({ "understood": r.pick(&["عايز سعر الدولار", "He wants the weather", "", &long_u]), "route": route, "queries": qs, "place": place, "from": from, "to": to, "names": names, "deep": deep }).to_string();
+    let mut obj = serde_json::json!({ "understood": r.pick(&["عايز سعر الدولار", "He wants the weather", "", &long_u]), "route": route, "queries": qs, "place": place, "from": from, "to": to, "names": names });
+    if r.chance(60) { obj["depth"] = serde_json::json!(depth_said); }
+    if r.chance(50) { obj["deep"] = serde_json::json!(deep); } else if deep { obj["depth"] = serde_json::json!("deep"); }
+    let json = obj.to_string();
+    // what code must decide: Ali's own words or the model's "deep" win; else the model's depth; else balanced
+    let said = obj.get("depth").and_then(|d| d.as_str()).and_then(Depth::from_code);
+    let want_depth = if asks_deep(text) || obj.get("deep").and_then(|d| d.as_bool()).unwrap_or(false) { Depth::Deep } else { said.unwrap_or(Depth::Balanced) };
     let raw = match r.below(6) {
         0 => json.clone(),
         1 => format!("```json\n{json}\n```"),
@@ -63,7 +70,7 @@ fn check_plan(s: u64) -> Result<String, String> {
     let got = parse_plan(&raw, text, code_web);
     let readable = !raw.starts_with("I think");
     let route_ok = ["search", "local", "weather", "rate", "web", "currency"].contains(&route.trim().to_lowercase().as_str());
-    let shape = format!("{}|{}|{}|{:?}|{}|{}|{}", raw.len() % 7, route, qs.len(), code_web, names.len(), from, deep);
+    let shape = format!("{}|{}|{}|{:?}|{}|{}|{}|{}", raw.len() % 7, route, qs.len(), code_web, names.len(), from, deep, want_depth.code());
     let Some(p) = got else {
         if readable && route_ok { return Err(format!("seed {s}: a good plan was not read: {raw}")); }
         return Ok(shape);
@@ -74,13 +81,14 @@ fn check_plan(s: u64) -> Result<String, String> {
     if p.route != Route::Local && p.queries.is_empty() { return Err(format!("seed {s}: web with no queries")); }
     if p.route == Route::Weather && p.place.is_none() { return Err(format!("seed {s}: weather with no place")); }
     if p.route == Route::Rate && (p.from.is_none() || p.to.is_none() || p.from == p.to) { return Err(format!("seed {s}: bad rate {p:?}")); }
-    if p.queries.len() > if p.deep { 4 } else { 3 } { return Err(format!("seed {s}: too many lines")); }
+    if p.depth != want_depth { return Err(format!("seed {s}: depth {:?}, want {want_depth:?} ({json})", p.depth)); }
+    if p.queries.len() > p.depth.lines() { return Err(format!("seed {s}: too many lines for {:?}", p.depth)); }
     let set: HashSet<String> = p.queries.iter().map(|q| clean(q)).collect();
     if set.len() != p.queries.len() { return Err(format!("seed {s}: repeated lines {:?}", p.queries)); }
     for q in &p.queries { if q.chars().count() > 200 || q.contains('\n') || q.trim() != q { return Err(format!("seed {s}: line not tidy {q:?}")); } }
     for n in &p.names { if !contains_name(text, n) { return Err(format!("seed {s}: invented name {n} for {text}")); } }
     if p.understood.chars().count() > 160 { return Err(format!("seed {s}: understood too long")); }
-    if asks_deep(text) && !p.deep { return Err(format!("seed {s}: Ali asked for deep research")); }
+    if asks_deep(text) && !p.deep() { return Err(format!("seed {s}: Ali asked for deep research")); }
     Ok(shape)
 }
 
@@ -110,8 +118,12 @@ fn more_rounds() {
     assert_eq!(parse_more(r#"ok {"enough": false, "more": ["CBE official rate", "dollar  rate", "x"]}"#, &asked), (false, vec!["CBE official rate".to_string()]));
     assert_eq!(parse_more("garbage", &asked), (true, vec![]), "unreadable → stop, never loop");
     assert_eq!(parse_more(r#"{"enough": false, "more": ["Dollar Rate"]}"#, &asked), (true, vec![]), "only repeats → stop");
-    assert_eq!(max_rounds(false), 3);
-    assert_eq!(max_rounds(true), 5);
+    assert_eq!((max_rounds(Depth::Speed), max_rounds(Depth::Balanced), max_rounds(Depth::Deep)), (1, 3, 5));
+    assert_eq!((Depth::Speed.pages(), Depth::Balanced.pages(), Depth::Deep.pages()), (3, 4, 8));
+    assert_eq!((Depth::Speed.lines(), Depth::Balanced.lines(), Depth::Deep.lines()), (2, 3, 4));
+    assert_eq!(Depth::from_code("  QUICK "), Some(Depth::Speed));
+    assert_eq!(Depth::from_code("very deep"), None);
+    for d in [Depth::Speed, Depth::Balanced, Depth::Deep] { assert_eq!(Depth::from_code(d.code()), Some(d)); }
 }
 
 // ---------- private things never reach a search line ----------

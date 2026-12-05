@@ -228,7 +228,7 @@ fn check_rate(s: u64) -> Result<(), String> {
 #[test] fn rate_held_out() { assert_eq!(run(check_rate, 5_500_001, 10_000), Vec::<String>::new()); }
 #[test] fn rate_2500() { assert_eq!(run(check_rate, 909, 2_500), Vec::<String>::new()); }
 
-// ---------- the order: DuckDuckGo → Wikipedia (same language) → English Wikipedia ----------
+// ---------- the order: DuckDuckGo + Yahoo → Mojeek → Wikipedia (same language) → English ----------
 
 #[derive(Default)]
 struct Fake { pages: HashMap<String, Result<Got, String>>, seen: std::sync::Mutex<Vec<String>> }
@@ -249,28 +249,61 @@ const WIKI_AR: &str = r#"{"query":{"search":[{"title":"رافعة","snippet":"x"
 const WIKI_NONE: &str = r#"{"query":{"search":[]}}"#;
 const WIKI_EN: &str = r#"{"query":{"search":[{"title":"Crane","snippet":"y"}]}}"#;
 
+const YAHOO_OK: &str = "<div class=\"dd algo algo-sr relsrch Sr\"><div class=\"compTitle\"><h3 class=\"title\"><a href=\"https://r.search.yahoo.com/_ylt=x/RV=2/RU=https%3a%2f%2fa.com%2f/RK=2/RS=y-\">A</a></h3></div><div class=\"compText\"><p>long summary</p></div></div><div class=\"dd algo relsrch\"><h3 class=\"title\"><a href=\"https://b.com/\">B</a></h3></div>";
+const MOJEEK_OK: &str = "<ul class=\"results-standard\"><li><h2><a class=\"title\" href=\"https://c.com/\">C</a></h2><p class=\"s\">c</p></li></ul>";
+
 #[test]
-fn search_order_and_honest_failures() {
-    let w = Fake::default().on(ddg_url("q", false), 200, DDG_OK);
-    assert_eq!(search(&w, "q", false).unwrap().1, "duckduckgo");
-    assert_eq!(w.seen.lock().unwrap().len(), 1, "one request when DuckDuckGo answers");
+fn search_merges_two_sites_and_fails_honestly() {
+    // both answer: one request each, merged, the page both found goes first
+    let w = Fake::default().on(ddg_url("q", false), 200, DDG_OK).on(yahoo_url("q"), 200, YAHOO_OK);
+    let m = search(&w, "q", false).unwrap();
+    assert_eq!(m.hits.iter().map(|h| h.url.as_str()).collect::<Vec<_>>(), ["https://a.com/", "https://b.com/"]);
+    assert_eq!(m.hits[0].snippet, "long summary", "the longer summary of the same page is kept");
+    assert_eq!((m.both, m.engines.clone()), (1, vec![("duckduckgo", Ok(1)), ("yahoo", Ok(2))]));
+    assert_eq!(w.seen.lock().unwrap().len(), 2, "no Mojeek when both answered");
 
-    let w = Fake::default().on(ddg_url("ونش", true), 200, ROBOT).on(wiki_url("ونش", "ar"), 200, WIKI_AR);
-    let (h, from) = search(&w, "ونش", true).unwrap();
-    assert_eq!((from, h[0].url.as_str()), ("wikipedia:blocked", "https://ar.wikipedia.org/wiki/%D8%B1%D8%A7%D9%81%D8%B9%D8%A9"));
+    // DuckDuckGo shows its robot page: Mojeek takes its place; the refusal is reported
+    let w = Fake::default().on(ddg_url("q", false), 200, ROBOT).on(yahoo_url("q"), 200, YAHOO_OK).on(mojeek_url("q", false), 200, MOJEEK_OK);
+    let m = search(&w, "q", false).unwrap();
+    assert_eq!(m.engines, vec![("duckduckgo", Err(SearchError::Blocked)), ("yahoo", Ok(2)), ("mojeek", Ok(1))]);
+    assert_eq!(m.hits.len(), 3);
 
-    let w = Fake::default().on(ddg_url("ونش", true), 429, "").on(wiki_url("ونش", "ar"), 200, WIKI_NONE).on(wiki_url("ونش", "en"), 200, WIKI_EN);
-    assert_eq!(search(&w, "ونش", true).unwrap().0[0].title, "Crane — Wikipedia");
+    // Yahoo answers 999 (its "too many"), DuckDuckGo fine
+    let w = Fake::default().on(ddg_url("q", false), 200, DDG_OK).on(yahoo_url("q"), 999, "").on(mojeek_url("q", false), 403, "Sorry your network appears to be sending automated queries");
+    let m = search(&w, "q", false).unwrap();
+    assert_eq!(m.engines, vec![("duckduckgo", Ok(1)), ("yahoo", Err(SearchError::Blocked)), ("mojeek", Err(SearchError::Blocked))]);
+    assert_eq!(m.hits.len(), 1);
 
-    let w = Fake::default().on(ddg_url("q", false), 200, ROBOT);
-    assert_eq!(search(&w, "q", false), Err(SearchError::Blocked), "blocked and Wikipedia has nothing: said plainly");
+    // everyone refuses → Wikipedia in Arabic, then English
+    let w = Fake::default().on(ddg_url("ونش", true), 200, ROBOT).on(yahoo_url("ونش"), 429, "").on(mojeek_url("ونش", true), 429, "")
+        .on(wiki_url("ونش", "ar"), 200, WIKI_NONE).on(wiki_url("ونش", "en"), 200, WIKI_EN);
+    let m = search(&w, "ونش", true).unwrap();
+    assert_eq!(m.hits[0].title, "Crane — Wikipedia");
+    assert_eq!(m.engines.iter().map(|e| e.0).collect::<Vec<_>>(), ["duckduckgo", "yahoo", "mojeek", "wikipedia-ar", "wikipedia"]);
+    let w = Fake::default().on(ddg_url("ونش", true), 200, ROBOT).on(yahoo_url("ونش"), 200, "<html></html>").on(wiki_url("ونش", "ar"), 200, WIKI_AR);
+    assert_eq!(search(&w, "ونش", true).unwrap().hits[0].url, "https://ar.wikipedia.org/wiki/%D8%B1%D8%A7%D9%81%D8%B9%D8%A9");
 
-    let w = Fake::default().down(ddg_url("q", false));
+    // blocked everywhere and Wikipedia has nothing: said plainly
+    let w = Fake::default().on(ddg_url("q", false), 200, ROBOT).on(yahoo_url("q"), 429, "").on(mojeek_url("q", false), 429, "").on(wiki_url("q", "en"), 200, WIKI_NONE);
+    assert_eq!(search(&w, "q", false), Err(SearchError::Blocked));
+
+    // no internet: both down → offline at once, nothing else tried
+    let w = Fake::default().down(ddg_url("q", false)).down(yahoo_url("q"));
     assert!(matches!(search(&w, "q", false), Err(SearchError::Offline(_))));
-    assert_eq!(w.seen.lock().unwrap().len(), 1, "offline: no pointless second try");
+    assert_eq!(w.seen.lock().unwrap().len(), 2, "offline: no pointless extra tries");
 
-    let w = Fake::default().on(ddg_url("q", false), 200, "<html>No results.</html>");
-    assert_eq!(search(&w, "q", false), Ok((vec![], "duckduckgo")), "nothing found is not an error");
+    // one site down, the other answers: results, no error
+    let w = Fake::default().down(ddg_url("q", false)).on(yahoo_url("q"), 200, YAHOO_OK);
+    assert_eq!(search(&w, "q", false).unwrap().hits.len(), 2);
+
+    // nothing found anywhere is not an error
+    let w = Fake::default().on(ddg_url("q", false), 200, "<html>No results.</html>").on(yahoo_url("q"), 200, "<html></html>").on(wiki_url("q", "en"), 200, WIKI_NONE);
+    let m = search(&w, "q", false).unwrap();
+    assert!(m.hits.is_empty());
+
+    // a broken answer from everyone says "service", not "offline"
+    let w = Fake::default().on(ddg_url("q", false), 500, "").on(yahoo_url("q"), 500, "").on(mojeek_url("q", false), 500, "").on(wiki_url("q", "en"), 500, "");
+    assert!(matches!(search(&w, "q", false), Err(SearchError::Service(_))));
 }
 
 #[test]
@@ -291,3 +324,191 @@ fn pages_weather_and_rates_through_the_fake() {
     assert!(rate(&w, "USD", "EGP").unwrap().2.contains("1 USD = 48.5021 EGP"));
     assert_eq!(rate(&w, "USD", "ZZZ"), None);
 }
+
+// ---------- Yahoo (Bing's results) ----------
+
+/// Yahoo writes the escape codes in small letters (%3a%2f), never the address's own letters.
+fn low_hex(enc: &str) -> String {
+    let mut out = String::new();
+    let mut k = 0;
+    for c in enc.chars() { if c == '%' { k = 2; out.push(c); } else if k > 0 { k -= 1; out.push(c.to_ascii_lowercase()); } else { out.push(c); } }
+    out
+}
+
+fn yahoo_page(r: &mut R) -> (String, Vec<Hit>, String) {
+    let mut html = String::from("<!DOCTYPE html><html><head><script>var t='<h3 class=\"title\"><a href=\"https://fake.example\">FAKE</a></h3>';</script></head><body><div id=\"web\">");
+    let mut want: Vec<Hit> = Vec::new();
+    let mut shape = String::new();
+    let ads_top = r.chance(30);
+    let ad_html = |r: &mut R| {
+        let (th, _) = rich(r);
+        let href = match r.below(3) {
+            0 => format!("https://r.search.yahoo.com/cbclk2/dWU9{:x}/RV=2/RU=https%3a%2f%2fad{}.com%2f/RK=0", r.next(), r.below(9)),
+            1 => format!("https://www.bing.com/aclick?ld={:x}", r.next()),
+            // an ad whose link looks like a normal result: only the ads area tells (HARD)
+            _ => format!("https://r.search.yahoo.com/_ylt={:x}/RV=2/RU=https%3a%2f%2fad{}.com%2foffer/RK=2/RS=z-", r.next(), r.below(9)),
+        };
+        format!("<li class=\"ad\"><div class=\"compTitle\"><h3 class=\"title\"><a href=\"{href}\">{th}</a></h3></div><div class=\"compText\"><p>ad text</p></div></li>")
+    };
+    if ads_top { html.push_str("<ol class=\"searchCenterTopAds\">"); for _ in 0..1 + r.below(3) { let a = ad_html(r); html.push_str(&a); } html.push_str("</ol>"); shape.push('A'); }
+    html.push_str("<ol class=\"reg searchCenterMiddle\">");
+    for i in 0..r.below(13) {
+        let host = format!("site{}.{}", r.below(5), r.pick(&["com", "com.eg", "org", "مصر"]));
+        let target = format!("https://{host}{}", r.pick(PATHS));
+        let kind = r.below(10);
+        let href = match kind {
+            0 => format!("https://{host}/direct{i}"),
+            1 => format!("https://search.yahoo.com/search?p=more+{i}"),
+            2 => format!("https://r.search.yahoo.com/_ylt={:x}/RV=2/RU={}/RK=2/RS={:x}-", r.next(), low_hex(&encode("ftp://x.example/a")), r.next()),
+            3 => format!("https://r.search.yahoo.com/_ylt={:x}/RV=2/RE={}/RO=10/RU={}/RS={:x}-", r.next(), r.below(99999), low_hex(&encode(&target)), r.next()),
+            _ => format!("https://r.search.yahoo.com/_ylt={:x};_ylu={:x}/RV=2/RU={}/RK=2/RS={:x}-", r.next(), r.next(), if r.chance(50) { encode(&target) } else { low_hex(&encode(&target)) }, r.next()),
+        };
+        let real = match kind { 0 => Some(format!("https://{host}/direct{i}")), 1 | 2 => None, _ => Some(target.clone()) };
+        let (th, tt) = rich(r);
+        let (sh, st) = rich(r);
+        let has_snip = r.chance(85);
+        let style = r.below(4);
+        let (q1, q2) = (q(r), q(r));
+        let label_text = tt.replace('&', "&amp;").replace('\'', "&#x27;").replace('"', "&quot;");
+        let link = match style {
+            0 => format!("<a class={q1}d-ib fz-20 lh-26{q1} href={q2}{href}{q2} target=\"_blank\">{th}</a>"),
+            1 => format!("<a href={q2}{href}{q2} aria-label=\"{label_text}\" class=\"d-ib\"><span class=\" d-ib p-abs t-0 l-0 fz-14 lh-20 fc-obsidian wr-bw ls-n pb-4\">{host} › x</span>half title…</a>"),
+            2 => format!("<a href={q2}{href}{q2}><span class=\" d-ib p-abs t-0 l-0 fz-14\">{host} › <b>x</b></span>{th}</a>"),
+            _ => format!("<a href={q2}{href}{q2}><span class=\"tc\">{th}</span></a>"),
+        };
+        shape.push_str(&format!("{kind}{style}{}", has_snip as u8));
+        html.push_str(&format!("<li class=\"first\"><div class=\"dd algo algo-sr relsrch fst Sr\" data-x=\"1\">\n<div class=\"compTitle options-toggle\"><h3 class=\"title tc d-bl\">\n{link}\n</h3><div><span class=\"fz-ms\">{host}</span></div></div>\n"));
+        if has_snip { html.push_str(&format!("<div class=\"compText aAbs\"><p class=\"fz-14 lh-22\"><span class=\" fc-falcon\">{sh}</span></p></div>\n")); }
+        html.push_str("</div></li>\n");
+        if r.chance(10) { html.push_str("<li><div class=\"dd AlsoTry\"><h3 class=\"title\">Also try</h3><a href=\"https://search.yahoo.com/search?p=also\">also</a></div></li>"); }
+        let Some(u) = real else { continue };
+        if want.iter().any(|h| h.url == u) || want.len() >= RESULTS { continue; }
+        want.push(Hit { title: tt, url: u, snippet: if has_snip { st } else { String::new() } });
+    }
+    html.push_str("</ol>");
+    if r.chance(30) { html.push_str("<ol class=\"searchCenterBottomAds\">"); let a = ad_html(r); html.push_str(&a); html.push_str("</ol>"); shape.push('B'); }
+    html.push_str("</div></body></html>");
+    (html, want, shape)
+}
+
+fn check_yahoo(s: u64) -> Result<(), String> {
+    let mut r = seed(s);
+    let (html, want, _) = yahoo_page(&mut r);
+    match parse_yahoo(&html) { Ok(h) if h == want => Ok(()), other => Err(format!("seed {s}:\n got {other:?}\nwant {want:?}\n{html}")) }
+}
+#[test] fn yahoo_10k() { assert_eq!(run(check_yahoo, 1, 10_000), Vec::<String>::new()); }
+#[test] fn yahoo_held_out() { assert_eq!(run(check_yahoo, 7_700_001, 10_000), Vec::<String>::new()); }
+#[test] fn yahoo_2500() { assert_eq!(run(check_yahoo, 909, 2_500), Vec::<String>::new()); }
+
+#[test]
+fn yahoo_pages_are_varied() {
+    let shapes: std::collections::HashSet<String> = (1..=2_000u64).map(|s| yahoo_page(&mut seed(s)).2).collect();
+    let share = shapes.len() as f64 / 2_000.0;
+    println!("yahoo shapes: {} of 2000 ({:.0} %)", shapes.len(), share * 100.0);
+    assert!(share >= 0.6, "{share}");
+}
+
+#[test]
+fn yahoo_links_open_up_exactly() {
+    assert_eq!(yahoo_link("https://r.search.yahoo.com/_ylt=Awr/RV=2/RE=1/RO=10/RU=https%3a%2f%2fwww.nbe.com.eg%2far%2f%d8%a3%d8%b3%d8%b9%d8%a7%d8%b1%3fa%3d1%26b%3d2/RK=2/RS=abc-").as_deref(), Some("https://www.nbe.com.eg/ar/أسعار?a=1&b=2"));
+    assert_eq!(yahoo_link("https://r.search.yahoo.com/cbclk2/x/RV=2/RU=https%3a%2f%2fad.com%2f/RK=0"), None, "an ad");
+    assert_eq!(yahoo_link("https://www.bing.com/aclick?ld=1"), None, "an ad");
+    assert_eq!(yahoo_link("https://search.yahoo.com/search?p=x"), None, "Yahoo's own page");
+    assert_eq!(yahoo_link("javascript:void(0)"), None);
+    assert_eq!(yahoo_link("https://ex.com/a").as_deref(), Some("https://ex.com/a"));
+    assert_eq!(yahoo_url("  سعر \n الدولار "), format!("https://search.yahoo.com/search?p={}&ei=UTF-8", encode("سعر الدولار")));
+}
+
+// ---------- Mojeek ----------
+
+fn mojeek_page(r: &mut R) -> (String, Vec<Hit>) {
+    let mut html = String::from("<html><body><script>x='<a class=\"title\" href=\"https://fake.example\">F</a>'</script><ul class=\"results-standard\">");
+    let mut want: Vec<Hit> = Vec::new();
+    for i in 0..r.below(13) {
+        let host = format!("site{}.{}", r.below(5), r.pick(&["com", "eg", "org"]));
+        let url = match r.below(8) { 0 => "/relative/link".to_string(), 1 => "javascript:x()".to_string(), _ => format!("https://{host}{}", r.pick(PATHS)) };
+        let (th, tt) = rich(r);
+        let (sh, st) = rich(r);
+        let has_snip = r.chance(85);
+        let (q1, q2) = (q(r), q(r));
+        html.push_str(&format!("<li class=\"r{i}\"><a class=\"ob\" href=\"{url}\">{host}</a><h2><a class={q1}title{q1} href={q2}{url}{q2}>{th}</a></h2>"));
+        if has_snip { html.push_str(&format!("<p class=\"s\">{sh}</p>")); }
+        html.push_str("<p class=\"i\">date</p></li>\n");
+        if !url.starts_with("https://") { continue; }
+        if want.iter().any(|h| h.url == url) || want.len() >= RESULTS { continue; }
+        want.push(Hit { title: tt, url, snippet: if has_snip { st } else { String::new() } });
+    }
+    html.push_str("</ul></body></html>");
+    (html, want)
+}
+fn check_mojeek(s: u64) -> Result<(), String> {
+    let mut r = seed(s);
+    let (html, want) = mojeek_page(&mut r);
+    match parse_mojeek(&html) { Ok(h) if h == want => Ok(()), other => Err(format!("seed {s}:\n got {other:?}\nwant {want:?}")) }
+}
+#[test] fn mojeek_10k() { assert_eq!(run(check_mojeek, 1, 10_000), Vec::<String>::new()); }
+#[test] fn mojeek_held_out() { assert_eq!(run(check_mojeek, 7_700_001, 10_000), Vec::<String>::new()); }
+#[test] fn mojeek_2500() { assert_eq!(run(check_mojeek, 909, 2_500), Vec::<String>::new()); }
+
+// ---------- merging (R1) ----------
+
+#[test]
+fn same_page_written_differently_is_one_page() {
+    let k = same_page_key("https://site.com/a/b");
+    for v in ["HTTPS://WWW.Site.com/a/b/", "http://site.com/a/b#top", "https://site.com/a/b?utm_source=x&utm_medium=y", "https://site.com:443/a/b?fbclid=1", "https://www.site.com./a/b"] {
+        assert_eq!(same_page_key(v), k, "{v}");
+    }
+    assert_ne!(same_page_key("https://site.com/A/b"), k, "paths can be case-sensitive");
+    assert_ne!(same_page_key("https://site.com/a/b?id=2"), k, "a real query is a different page");
+    assert_eq!(same_page_key("https://s.com/x?b=2&a=1"), same_page_key("https://s.com/x?a=1&b=2"), "query order doesn't matter");
+}
+
+/// The merge, written the slow obvious way, to compare with.
+fn slow_merge(lists: &[(&str, Vec<Hit>)], cap: usize) -> (Vec<String>, usize) {
+    let mut keys: Vec<String> = Vec::new();
+    for (_, l) in lists { for h in l { let k = same_page_key(&h.url); if !keys.contains(&k) { keys.push(k); } } }
+    let score = |k: &String| -> (f64, usize) {
+        let mut s = 0.0; let mut n = 0;
+        for (_, l) in lists { if let Some(p) = l.iter().position(|h| same_page_key(&h.url) == *k) { s += 1.0 / (61.0 + p as f64); n += 1; } }
+        (s, n)
+    };
+    let mut ranked: Vec<(usize, &String)> = keys.iter().enumerate().collect();
+    ranked.sort_by(|a, b| score(b.1).0.partial_cmp(&score(a.1).0).unwrap().then(a.0.cmp(&b.0)));
+    let both = keys.iter().filter(|k| score(k).1 >= 2).count();
+    (ranked.into_iter().take(cap).map(|(_, k)| k.clone()).collect(), both)
+}
+
+fn check_merge(s: u64) -> Result<(), String> {
+    let mut r = seed(s);
+    let pool: Vec<String> = (0..1 + r.below(14)).map(|i| format!("site{}.com/p{i}", r.below(4))).collect();
+    let mut lists: Vec<(&str, Vec<Hit>)> = Vec::new();
+    for name in ["duckduckgo", "yahoo", "mojeek"].iter().take(1 + r.below(3)) {
+        let mut l: Vec<Hit> = Vec::new();
+        for _ in 0..r.below(9) {
+            let base = &pool[r.below(pool.len())];
+            // the same page written in other ways (HARD mode)
+            let url = match r.below(6) { 0 => format!("https://www.{base}/"), 1 => format!("http://{base}#x"), 2 => format!("https://{}?utm_source=a", base.replacen("site", "SITE", 1)), _ => format!("https://{base}") };
+            let (_, tt) = rich(&mut r);
+            l.push(Hit { title: tt, url, snippet: "x".repeat(r.below(20)) });
+        }
+        lists.push((name, l));
+    }
+    let cap = 1 + r.below(14);
+    let (got, both) = merge(&lists, cap);
+    let (want_keys, want_both) = slow_merge(&lists, cap);
+    let got_keys: Vec<String> = got.iter().map(|h| same_page_key(&h.url)).collect();
+    if got_keys != want_keys || both != want_both { return Err(format!("seed {s}: got {got_keys:?}/{both} want {want_keys:?}/{want_both}")); }
+    // pages two sites agree on always come before pages only one site found
+    let sites = |k: &String| lists.iter().filter(|(_, l)| l.iter().any(|h| same_page_key(&h.url) == *k)).count();
+    if got_keys.windows(2).any(|w| sites(&w[0]) < 2 && sites(&w[1]) >= 2) { return Err(format!("seed {s}: a single-site page before an agreed one")); }
+    // each kept page has the longest summary any site gave it
+    for h in &got {
+        let k = same_page_key(&h.url);
+        let longest = lists.iter().flat_map(|(_, l)| l.iter()).filter(|x| same_page_key(&x.url) == k).map(|x| x.snippet.len()).max().unwrap_or(0);
+        if h.snippet.len() != longest { return Err(format!("seed {s}: summary not the longest")); }
+    }
+    Ok(())
+}
+#[test] fn merge_10k() { assert_eq!(run(check_merge, 1, 10_000), Vec::<String>::new()); }
+#[test] fn merge_held_out() { assert_eq!(run(check_merge, 7_700_001, 10_000), Vec::<String>::new()); }
+#[test] fn merge_2500() { assert_eq!(run(check_merge, 909, 2_500), Vec::<String>::new()); }

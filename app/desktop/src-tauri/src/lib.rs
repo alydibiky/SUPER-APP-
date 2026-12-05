@@ -174,7 +174,9 @@ pub fn run() {
             let chats_dir = data.as_ref().map(|d| d.join("chats")).unwrap_or_else(|| std::path::PathBuf::from("chats"));
             // Internet settings (On/Off, Ali's own key) sit in the app's folder on this laptop too.
             let web_file = data.as_ref().map(|d| d.join("settings").join("internet.json")).unwrap_or_else(|| std::path::PathBuf::from("internet.json"));
-            let web = web_turn::WebDesk { settings: web_turn::SettingsStore::open(web_file), ..Default::default() };
+            // Saved searches (R6) sit in the app's folder on this laptop too; never sent anywhere.
+            let cache = data.as_ref().map(|d| Arc::new(superapp_engine::webcache::Cache::open(d.join("web_saved"))));
+            let web = web_turn::WebDesk { settings: web_turn::SettingsStore::open(web_file), cache, ..Default::default() };
             app.manage(chat::ChatDesk::with_store(chats::ChatStore::new(chats_dir)).with_web(web));
             app.manage(ModelsDesk::new(catalog, downloads_dir, models_dir, Arc::new(superapp_engine::download::Web::default())));
             host.log_path = data.as_ref().map(|d| d.join("logs").join("engine.log"));

@@ -13,11 +13,11 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use superapp_engine::freesearch::{self, RealWeb, Web, DEEP_PAGES};
-use superapp_engine::research::{self, best_chunks, more_messages, parse_more, research_note, safe_queries, Route};
+use superapp_engine::freesearch::{self, RealWeb, Web};
+use superapp_engine::research::{self, best_chunks, more_messages, parse_more, research_note, safe_queries, Depth, Route};
 use superapp_engine::stream::Msg;
 use superapp_engine::web::{needs_web, private_parts, without_private, PrivateKind, WebReason};
-use superapp_engine::websearch::{SearchError, PAGES};
+use superapp_engine::websearch::SearchError;
 
 /// What Ali chose on the ask card, sent back with his message.
 #[derive(Deserialize, Serialize, Clone, Debug, PartialEq, Eq)]
@@ -171,7 +171,8 @@ pub struct Job {
     pub place: Option<String>,
     pub from: Option<String>,
     pub to: Option<String>,
-    pub deep: bool,
+    /// How hard to search (R2): limits come from `Depth`.
+    pub depth: Depth,
     /// Names to keep out of new search lines (the model's and Ali's lists).
     pub names: Vec<String>,
     pub arabic: bool,
@@ -195,6 +196,11 @@ pub struct Found {
     pub rounds: usize,
 }
 
+/// A search site's name → the address shown on screen.
+fn site_host(name: &str) -> String {
+    match name { "duckduckgo" => "duckduckgo.com", "yahoo" => "search.yahoo.com", "mojeek" => "mojeek.com", "wikipedia" => "en.wikipedia.org", "wikipedia-ar" => "ar.wikipedia.org", n => n }.to_string()
+}
+
 fn host_of(url: &str) -> String {
     url.split("://").nth(1).unwrap_or(url).split(['/', '?', '#']).next().unwrap_or("").trim_start_matches("www.").to_string()
 }
@@ -207,8 +213,9 @@ pub fn research(web: &dyn Web, job: &Job, when: &str, cancel: &AtomicBool, ask: 
     let mut pages: Vec<(usize, String)> = Vec::new(); // source number (1-based), text
     let mut asked: Vec<String> = Vec::new();
     let mut first_err: Option<SearchError> = None;
-    let max_src = if job.deep { 24 } else { 12 };
-    let per_round = if job.deep { DEEP_PAGES } else { PAGES };
+    let deep = job.depth == Depth::Deep;
+    let max_src = job.depth.sources();
+    let per_round = job.depth.pages();
 
     // 1) known sources first: exact numbers, fast
     let known = match job.route {
@@ -231,19 +238,33 @@ pub fn research(web: &dyn Web, job: &Job, when: &str, cancel: &AtomicBool, ask: 
         if round > 1 { step("round", &round.to_string()); }
         for q in &lines { step("search", q); }
         // the lines of one round side by side
-        let results: Vec<Result<(Vec<superapp_engine::websearch::Hit>, &'static str), SearchError>> = std::thread::scope(|sc| {
+        let results: Vec<Result<freesearch::Merged, SearchError>> = std::thread::scope(|sc| {
             let jobs: Vec<_> = lines.iter().map(|q| sc.spawn(move || freesearch::search(web, q, job.arabic))).collect();
             jobs.into_iter().map(|j| j.join().unwrap_or(Err(SearchError::Service("thread".into())))).collect()
         });
         asked.extend(lines.iter().cloned());
         if stopped() { return None; }
         let before = srcs.len();
+        // what each site did (R1), told once per round: "duckduckgo:8,yahoo:blocked,mojeek:7|both:5"
+        let mut blocked_sites: Vec<&'static str> = Vec::new();
+        for r in &results {
+            match r {
+                Ok(m) => {
+                    let parts: Vec<String> = m.engines.iter().map(|(n, o)| format!("{n}:{}", match o { Ok(k) => k.to_string(), Err(e) => e.code().to_string() })).collect();
+                    step("engines", &format!("{}|both:{}", parts.join(","), m.both));
+                    for (n, o) in &m.engines { if *o == Err(SearchError::Blocked) && !blocked_sites.contains(n) { blocked_sites.push(n); } }
+                }
+                Err(SearchError::Blocked) => { for n in ["duckduckgo", "yahoo"] { if !blocked_sites.contains(&n) { blocked_sites.push(n); } } }
+                Err(_) => {}
+            }
+        }
+        for n in &blocked_sites { step("blocked", &site_host(n)); }
         // interleave results (1st of each line, then 2nd…) so every line gets its best pages in
         let lists: Vec<Vec<superapp_engine::websearch::Hit>> = results.into_iter().map(|r| match r {
-            Ok((h, from)) => { if from.ends_with(":blocked") { step("blocked", "duckduckgo.com"); } h }
-            Err(e) => { if e == SearchError::Blocked { step("blocked", "duckduckgo.com"); } first_err.get_or_insert(e); vec![] }
+            Ok(m) => m.hits,
+            Err(e) => { first_err.get_or_insert(e); vec![] }
         }).collect();
-        for k in 0..freesearch::RESULTS {
+        for k in 0..freesearch::MERGED {
             for l in &lists {
                 if let Some(h) = l.get(k) {
                     if srcs.len() < max_src && !srcs.iter().any(|(_, u, _)| *u == h.url) {
@@ -263,13 +284,19 @@ pub fn research(web: &dyn Web, job: &Job, when: &str, cancel: &AtomicBool, ask: 
         for (i, t) in read { opened[i] = true; pages.push((i + 1, t)); }
         if stopped() { return None; }
         if round >= job.rounds || srcs.is_empty() { break; }
-        // Normal questions: when 2+ pages were read, code calls it enough (each "enough?" costs a model
-        // call, measured at ~10–50 s on a CPU). Deep research always asks the model (S3 + Ali's note).
-        if !job.deep && opened.iter().filter(|o| **o).count() >= 2 { break; }
+        // Balanced (R2, Ali: "accurate and very thorough"): enough without asking the model only when
+        // 4+ pages from 4+ different sites were read; otherwise the model says "enough" or gives new
+        // lines (each ask costs a model call, ~10–50 s on a CPU). Deep always asks (S3 + Ali's note).
+        if job.depth == Depth::Balanced {
+            let mut sites: Vec<String> = srcs.iter().zip(&opened).filter(|(_, o)| **o).map(|(s, _)| host_of(&s.1)).collect();
+            sites.sort();
+            sites.dedup();
+            if sites.len() >= Depth::BALANCED_SITES { break; }
+        }
         // the model: enough, or search more?
         let summary: Vec<(usize, String)> = best_chunks(&pages, &format!("{} {}", job.text, asked.join(" ")), 6_000).into_iter().map(|c| (c.src, c.text))
             .chain(srcs.iter().enumerate().filter(|(i, _)| !opened[*i]).map(|(i, s)| (i + 1, format!("{} — {}", s.0, s.2)))).collect();
-        let Some(raw) = ask(more_messages(&job.text, &job.understood, &asked, &summary, round, job.deep), 300) else { break };
+        let Some(raw) = ask(more_messages(&job.text, &job.understood, &asked, &summary, round, deep), 300) else { break };
         if stopped() { return None; }
         let (enough, more) = parse_more(&raw, &asked);
         if enough { break; }
@@ -281,13 +308,26 @@ pub fn research(web: &dyn Web, job: &Job, when: &str, cancel: &AtomicBool, ask: 
     if srcs.is_empty() {
         return Some(Err(first_err.unwrap_or(SearchError::Service("nothing found".into()))));
     }
-    let budget = if job.deep { 24_000 } else { 8_000 }; // characters the answering model reads (≈ 2–3k words)
+    let budget = job.depth.budget();
     let chunks = best_chunks(&pages, &format!("{} {}", job.text, asked.join(" ")), budget);
-    let note = research_note(&asked, &srcs, &chunks, when, job.deep);
+    let note = research_note(&asked, &srcs, &chunks, when, deep);
     let mut texts: Vec<(usize, String)> = srcs.iter().enumerate().map(|(i, s)| (i + 1, format!("{} {}", s.0, s.2))).collect();
     for (n, t) in &pages { if let Some(x) = texts.iter_mut().find(|(k, _)| k == n) { x.1.push('\n'); x.1.push_str(t); } }
     let sources = srcs.into_iter().zip(opened).map(|((title, url, _), o)| Source { title, url, opened: o }).collect();
     Some(Ok(Found { sources, note, texts, asked, rounds: round.max(1) }))
+}
+
+/// For the model, when some sources came from the saved copies (R6): how old they are, and, if the
+/// internet failed now, that they may be old (code decides this, the model only says it).
+pub fn saved_note(used: &superapp_engine::webcache::Used, now: u64) -> Option<String> {
+    if used.from_saved == 0 { return None; }
+    let hours = used.oldest.map(|o| now.saturating_sub(o) / 3_600).unwrap_or(0);
+    let age = if hours == 0 { "less than an hour ago".to_string() } else if hours < 48 { format!("about {hours} hours ago") } else { format!("about {} days ago", hours / 24) };
+    Some(if used.stale {
+        format!("Some sources are copies saved on this laptop {age}, because the internet failed now. Say clearly at the start that the information may be old.")
+    } else {
+        format!("Some sources are copies saved on this laptop {age} (still fresh for their kind).")
+    })
 }
 
 /// For the model when the search could not run (U7): answer from what it knows, and say it may be old.
@@ -299,10 +339,12 @@ pub struct WebDesk {
     pub web: Arc<dyn Web>,
     /// Client names to keep private (from Ali's own lists, once they exist).
     pub names: Vec<String>,
+    /// Saved searches on this laptop (R6). None = nothing is saved (tests, or no app folder).
+    pub cache: Option<Arc<superapp_engine::webcache::Cache>>,
 }
 
 impl Default for WebDesk {
     fn default() -> Self {
-        Self { settings: SettingsStore::default(), web: Arc::new(RealWeb), names: vec![] }
+        Self { settings: SettingsStore::default(), web: Arc::new(RealWeb), names: vec![], cache: None }
     }
 }

@@ -229,7 +229,7 @@ fn real_chat_with_web_search() {
         let st = SettingsStore::open(root.join(format!("internet_{offline}.json")));
         st.set_auto(true).unwrap();
         let chat = ChatDesk::with_store(ChatStore::new(root.join(format!("chats_{offline}"))))
-            .with_web(WebDesk { settings: st, web: Arc::new(Fake(offline)), names: vec![] });
+            .with_web(WebDesk { settings: st, web: Arc::new(Fake(offline)), names: vec![], cache: None });
         chat.set_clock(Some("2026-12-04 10:42".into()));
         let t0 = Instant::now();
         let evs = turn(&chat, &host, &desk, "what is the dollar rate today", false);
@@ -249,7 +249,7 @@ fn real_chat_with_web_search() {
     }
     // Off (the start): the model plans, then the card waits for Ali; his "yes" searches exactly those lines.
     let st = SettingsStore::open(root.join("internet_off.json"));
-    let chat = ChatDesk::with_store(ChatStore::new(root.join("chats_off"))).with_web(WebDesk { settings: st, web: Arc::new(Fake(false)), names: vec![] });
+    let chat = ChatDesk::with_store(ChatStore::new(root.join("chats_off"))).with_web(WebDesk { settings: st, web: Arc::new(Fake(false)), names: vec![], cache: None });
     let evs = turn(&chat, &host, &desk, "what is the dollar rate today", false);
     let Some(ChatEvent::WebAsk { queries, .. }) = evs.iter().find(|e| matches!(e, ChatEvent::WebAsk { .. })).cloned() else { panic!("{evs:?}") };
     assert!(!find(&evs, &|e| matches!(e, ChatEvent::Searching { .. } | ChatEvent::Done { .. })), "nothing searched before Ali says yes: {evs:?}");

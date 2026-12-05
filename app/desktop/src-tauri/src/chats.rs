@@ -58,6 +58,18 @@ pub struct SavedWeb {
     /// Numbers in the answer and the sources that hold them (S4).
     #[serde(default)]
     pub checked: Vec<CheckedNum>,
+    /// Sources taken from the copies saved on this laptop (R6), if any.
+    #[serde(default)]
+    pub saved: Option<SavedFrom>,
+}
+
+/// How much of a web answer came from the saved copies (R6). `oldest`: unix seconds.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+pub struct SavedFrom {
+    pub from_saved: usize,
+    pub fetched: usize,
+    pub oldest: u64,
+    pub stale: bool,
 }
 
 /// A number from the answer and the sources ([1] = 1) whose text holds it. Empty = couldn't confirm.

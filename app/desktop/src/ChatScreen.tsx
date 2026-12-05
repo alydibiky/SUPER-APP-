@@ -5,6 +5,8 @@ import { clearChat, currentChat, onChat, openChat, sendChat, stopChat, type Sour
 import { apply, askLine, busy, checkedLines, errorLine, fromSaved, loadingLine, metaLine, newTurn, privateLine, shownAnswer, sourceLine, stepLine, webFailedLine, webWhy, type Turn } from "./chatText";
 import { localDigits, t, type Lang } from "./i18n";
 import { getView } from "./models";
+// "engines" (which search sites answered, R1) waits for Ali's OK on its look (MOCKUPS.md, R7 combined).
+const shownSteps = (st: [string, string][] | undefined) => (st ?? []).filter(([k]) => k !== "engines");
 
 /** The web sources under an answer, numbered like the answer cites them ([1], [2]). Links are copied,
  *  never opened inside the app's window (that would leave the app). */
@@ -159,12 +161,12 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
               {tn.web && !tn.web.sources && !tn.web.failed && busy(tn) && (
                 <div className="webcard" data-testid="web-searching">
                   <div className="row wrap"><b>🌐 {t(lang, "web.searching")}</b><button className="ghost" onClick={() => stopChat()}>{t(lang, "chat.stop")}</button></div>
-                  <ul className="steps" aria-live="polite">{(tn.web.steps ?? []).map(([k, d], j) => <li key={j} dir="auto">{stepLine(lang, k, d)}</li>)}</ul>
+                  <ul className="steps" aria-live="polite">{shownSteps(tn.web.steps).map(([k, d], j) => <li key={j} dir="auto">{stepLine(lang, k, d)}</li>)}</ul>
                 </div>
               )}
-              {tn.web?.sources && (tn.web.steps ?? []).length > 0 && (
-                <details className="small"><summary className="mute">{t(lang, "web.stepsDone", { n: localDigits(lang, String((tn.web.steps ?? []).length)) })}</summary>
-                  <ul className="steps">{(tn.web.steps ?? []).map(([k, d], j) => <li key={j} dir="auto">{stepLine(lang, k, d)}</li>)}</ul>
+              {tn.web?.sources && shownSteps(tn.web.steps).length > 0 && (
+                <details className="small"><summary className="mute">{t(lang, "web.stepsDone", { n: localDigits(lang, String(shownSteps(tn.web.steps).length)) })}</summary>
+                  <ul className="steps">{shownSteps(tn.web.steps).map(([k, d], j) => <li key={j} dir="auto">{stepLine(lang, k, d)}</li>)}</ul>
                 </details>
               )}
               {tn.web?.failed && <p className="warn small" data-testid="web-failed">⚠ {webFailedLine(lang, tn.web.failed)}</p>}

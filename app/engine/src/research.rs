@@ -41,11 +41,41 @@ pub struct Plan {
     pub to: Option<String>,
     /// People or companies named in the message (only ones the message really contains).
     pub names: Vec<String>,
-    pub deep: bool,
+    pub depth: Depth,
 }
 
-/// Rounds of searching (S3): normal ≤ 3, deep ≤ 5.
-pub fn max_rounds(deep: bool) -> usize { if deep { 5 } else { 3 } }
+impl Plan {
+    pub fn deep(&self) -> bool { self.depth == Depth::Deep }
+}
+
+/// How hard to search (Ali's R2): the model picks one from the question, and Ali's tap on the
+/// ⚡ / ⚖ / 🔬 row wins for that question. Every limit here is decided by code.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Depth { Speed, Balanced, Deep }
+
+impl Depth {
+    pub fn code(self) -> &'static str { match self { Depth::Speed => "speed", Depth::Balanced => "balanced", Depth::Deep => "deep" } }
+    pub fn from_code(c: &str) -> Option<Depth> {
+        match c.trim().to_ascii_lowercase().as_str() { "speed" | "fast" | "quick" => Some(Depth::Speed), "balanced" | "normal" => Some(Depth::Balanced), "deep" => Some(Depth::Deep), _ => None }
+    }
+    /// Rounds of searching (S3): speed 1, balanced ≤ 3, deep ≤ 5.
+    pub fn rounds(self) -> usize { match self { Depth::Speed => 1, Depth::Balanced => 3, Depth::Deep => 5 } }
+    /// Pages read fully in one round.
+    pub fn pages(self) -> usize { match self { Depth::Speed => 3, Depth::Balanced => 4, Depth::Deep => 8 } }
+    /// Search lines in the first round.
+    pub fn lines(self) -> usize { match self { Depth::Speed => 2, Depth::Balanced => 3, Depth::Deep => 4 } }
+    /// Sources kept in all.
+    pub fn sources(self) -> usize { match self { Depth::Speed => 8, Depth::Balanced => 12, Depth::Deep => 24 } }
+    /// Characters of the best paragraphs the answering model reads (≈ 1.5k / 2.5k / 7k words).
+    pub fn budget(self) -> usize { match self { Depth::Speed => 5_000, Depth::Balanced => 8_000, Depth::Deep => 24_000 } }
+    /// Balanced may stop without asking the model only once this many pages, each from a different
+    /// site, were read (Ali: "accurate and very thorough"). Speed stops after its one round; Deep
+    /// always asks the model.
+    pub const BALANCED_SITES: usize = 4;
+}
+
+/// Rounds of searching for a depth (kept for callers that think in rounds).
+pub fn max_rounds(depth: Depth) -> usize { depth.rounds() }
 
 /// Ali asked for deep research in his own words (code's sure signal; the model may also say so).
 pub const DEEP: &[&str] = &[
@@ -66,7 +96,7 @@ const PLAN_RULES: &str = "You plan web research for Ali's private assistant. Rea
  \"place\": \"city for weather, else empty\",\n\
  \"from\": \"3-letter currency code for rate, else empty\", \"to\": \"3-letter currency code, else empty\",\n\
  \"names\": [\"every person or company name in his message, exactly as he wrote it\"],\n\
- \"deep\": true if he wants deep or detailed research, or the question needs many sources}\n\
+ \"depth\": \"speed\" for one simple fact or number, \"balanced\" for most questions, \"deep\" if he wants deep or detailed research or the question needs many sources}\n\
 Rules: route is local for sums, explanations, writing, his own files, and anything that does not change over time. \
 Use search for news, prices, results, new versions, facts you are not sure of, or when he asks to search. \
 Follow-up messages (\"and tomorrow?\", \"طب واليورو؟\") take their subject from the chat. \
@@ -169,8 +199,9 @@ pub fn parse_plan(raw: &str, text: &str, code_web: Option<&str>) -> Option<Plan>
     if route == Route::Local && code_web.is_some() {
         route = match code_web { Some("weather") => Route::Weather, Some("rate") => Route::Rate, _ => Route::Search };
     }
-    let deep = v.get("deep").and_then(|x| x.as_bool()).unwrap_or(false) || asks_deep(text);
-    let mut queries = dedupe(str_list(&v, "queries"), if deep { 4 } else { 3 });
+    let said = v.get("depth").and_then(|x| x.as_str()).and_then(Depth::from_code);
+    let depth = if asks_deep(text) || v.get("deep").and_then(|x| x.as_bool()).unwrap_or(false) { Depth::Deep } else { said.unwrap_or(Depth::Balanced) };
+    let mut queries = dedupe(str_list(&v, "queries"), depth.lines());
     let place = v.get("place").and_then(|x| x.as_str()).map(tidy).filter(|p| !p.is_empty() && p.chars().count() <= 60);
     let code = |k: &str| v.get(k).and_then(|x| x.as_str()).map(|s| s.trim().to_ascii_uppercase()).filter(|c| crate::freesearch::CURRENCIES.contains(&c.as_str()));
     let (from, to) = (code("from"), code("to"));
@@ -181,7 +212,7 @@ pub fn parse_plan(raw: &str, text: &str, code_web: Option<&str>) -> Option<Plan>
     if route == Route::Rate && (from.is_none() || to.is_none() || from == to) { route = Route::Search; }
     if route != Route::Local && queries.is_empty() { queries = vec![tidy(text)]; }
     if route == Route::Local { queries.clear(); }
-    Some(Plan { understood, route, queries, place, from, to, names, deep })
+    Some(Plan { understood, route, queries, place, from, to, names, depth })
 }
 
 fn kind_code(k: PrivateKind) -> &'static str {
