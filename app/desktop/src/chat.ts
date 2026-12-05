@@ -34,13 +34,17 @@ export type ChatEvent =
   | { kind: "tool"; phase: "call" | "done"; note: ToolNote }
   /** AI1: code looked for every number of the answer in the tools' results; on a mismatch the model fixed it. */
   | { kind: "tool_check"; check: ToolCheck }
+  /** Ali's "Yes" (2026-12-05): the answer after a tool ran is held while code checks its numbers. */
+  | { kind: "checking" }
+  /** The AI's rewrite after a wrong number: replaces the whole answer (the wrong one was never shown). */
+  | { kind: "replace"; text: string }
   | { kind: "done"; model: string; finish: string; first_ms: number | null; total_ms: number; load_ms: number }
   | { kind: "error"; code: string; detail: string };
 
 /** What one tool did (src-tauri/src/tool_box.rs). output — maths: the answers; remember: saved | already |
  *  refused:<why>; recall: how many facts were found. */
 export interface ToolNote { tool: string; ok: boolean; input: string; output: string; kind?: string; checked?: boolean; memory_id?: number; group?: string }
-/** verdict: ok | fixed | model_says_ok | unchecked. */
+/** verdict: ok | fixed (rewritten before showing) | still_unknown (rewrite still has unknown numbers) | model_says_ok | unchecked. */
 export interface ToolCheck { numbers: number; unknown: string[]; verdict: string; fix?: string }
 
 /** "Undo" under "🧠 Remembered": the fact goes to memory's trash (nothing is erased). */
@@ -513,7 +517,7 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {})
   for (const st of skillSteps) { await new Promise((r) => setTimeout(r, 250)); emit({ kind: "skill", ...st }); }
   // X-AI / M-AI preview: the tools the real model calls itself (the real maths is SymPy, checked by code)
   const pt = !searched && !makeSkill && !quote ? previewTools(text, ar) : null;
-  for (const [phase, note] of pt?.events ?? []) { await new Promise((r) => setTimeout(r, 250)); emit({ kind: "tool", phase, note }); }
+  for (const [phase, note] of pt?.events ?? []) { await new Promise((r) => setTimeout(r, 250)); if (phase === "call" && note === pt?.events[0][1] && pt.check) emit({ kind: "checking" }); emit({ kind: "tool", phase, note }); }
   const deep = !!searched && opts.depth === "deep";
   const words = (pt ? pt.answer : makeSkill ? PREVIEW_CREATOR[ar ? "ar" : "en"] : quote ? (ar ? "ده رد تجريبي في المعاينة باستخدام مهارة عرض سعر الونش. الرد الحقيقي هييجي من الموديل على اللابتوب." : "This is a preview answer using the crane-quotation skill. The real answer comes from the model on your laptop.") : deep ? PREVIEW_DEEP_ANSWER[ar ? "ar" : "en"] : searched
     ? (ar ? "ده رد تجريبي في المعاينة: السعر 48.50 [1] و 12.27 [2]. الرد الحقيقي هييجي من الموديل على اللابتوب." : "This is a preview answer: the rate is 48.50 [1] and 12.27 [2]. The real answer comes from the model on your laptop.")
@@ -521,7 +525,7 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {})
   const t0 = performance.now();
   let first: number | null = null;
   let said = "";
-  for (const w of words) {
+  for (const w of pt?.check ? [] : words) { // held while checked (like the real app)
     if (previewStop) break;
     await new Promise((r) => setTimeout(r, 40));
     first ??= Math.round(performance.now() - t0);
@@ -534,8 +538,13 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {})
   const cites = deep ? PREVIEW_DEEP_CHECK.cites[ar ? "ar" : "en"] : [];
   const copies: [number, number][] = deep ? [[3, 2]] : [];
   if (checked.length && !previewStop) emit({ kind: "checked", numbers: checked, cites, copies });
-  if (pt?.check && !previewStop) emit({ kind: "tool_check", check: pt.check });
-  if (pt?.check?.verdict === "fixed") said += "\n\n✎ " + pt.check.fix;
+  if (pt?.check && !previewStop) {
+    await new Promise((r) => setTimeout(r, 300));
+    said = pt.check.verdict === "fixed" ? pt.check.fix ?? "" : pt.answer;
+    first = Math.round(performance.now() - t0);
+    emit({ kind: "token", text: said });
+    emit({ kind: "tool_check", check: pt.check });
+  }
   const made = makeSkill && !previewStop ? PREVIEW_MADE : null;
   if (made) emit({ kind: "skill_made", name: "crane-daily-check", description: made.split("\n")[2].slice(13), text: made });
   previewKeep({ tools: pt?.events.filter(([p]) => p === "done").map(([, n]) => n) ?? [], tool_check: pt?.check ?? null, skills: skillSteps, skill_made: made ? ["crane-daily-check", made.split("\n")[2].slice(13), made] : null, user: text, answer: said, thinking: "", job: ar ? "EgyptianArabic" : "General", model: ar ? "jais" : "brain", why: "best", finish: previewStop ? "stopped_by_you" : "stop", first_ms: first, total_ms: total, load_ms: 0, ask: null, web: searched && { ...searched, failed: null, checked, cites, copies, depth: opts.depth ?? "balanced" } });
@@ -560,7 +569,7 @@ function previewTools(text: string, ar: boolean): { events: ["call" | "done", To
     answer: wrong
       ? (ar ? "الحلول x = 10 و x = 16 (ده عرض تجريبي)." : "The answers are x = 10 and x = 16 (preview).")
       : (ar ? "المعادلة ليها حلّين: x = 10 و x = 15. عوّض بيهم: 10² − 25×10 + 150 = 0 ✓ (ده عرض تجريبي)." : "The equation has two answers: x = 10 and x = 15. Put them back: 10² − 25×10 + 150 = 0 ✓ (preview)."),
-    check: wrong ? { numbers: 2, unknown: ["16"], verdict: "fixed", fix: ar ? "تصحيح: x = 10 و x = 15." : "Correction: x = 10 and x = 15." } : { numbers: 6, unknown: [], verdict: "ok" },
+    check: wrong ? { numbers: 2, unknown: ["16"], verdict: "fixed", fix: ar ? "الحلول x = 10 و x = 15 (ده عرض تجريبي)." : "The answers are x = 10 and x = 15 (preview)." } : { numbers: 6, unknown: [], verdict: "ok" },
   };
 }
 

@@ -42,21 +42,29 @@ describe("tool lines, exact", () => {
     expect(toolCheckLine("en", ok)).toBe("✓ Checked by code: all 6 numbers match the tools' results.");
     expect(toolCheckLine("ar", ok)).toBe("✓ الكود راجع: كل الأرقام (٦) مطابقة لنتايج الأدوات.");
     const fixed: ToolCheck = { numbers: 2, unknown: ["16"], verdict: "fixed", fix: "x = 15" };
-    expect(toolCheckLine("en", fixed)).toBe(`✎ Checked by code: ${ISO("16")} wasn't in the tools' results; the AI corrected it below.`);
+    expect(toolCheckLine("en", fixed)).toBe(`✎ Checked by code before showing: ${ISO("16")} wasn't in the tools' results, so the AI rewrote the answer.`);
     expect(checkWarns(fixed)).toBe(false);
     const said: ToolCheck = { numbers: 2, unknown: ["96", "4.5"], verdict: "model_says_ok" };
     expect(toolCheckLine("ar", said)).toBe(`⚠ الكود راجع: ${ISO("96")}، ${ISO("4.5")} مش موجود في نتايج الأدوات؛ الذكاء الاصطناعي بيقول إنه حسبه منها.`);
     expect(checkWarns(said)).toBe(true);
     expect(checkWarns({ ...said, verdict: "unchecked" })).toBe(true);
   });
-  it("live turn: working line → done line; ✎ the same live and reopened", () => {
-    let tn = apply(newTurn("حل x² − 25x + 150 = 0"), { kind: "tool", phase: "call", note: { ...maths, ok: false, output: "" } });
+  it("live turn: working line → done line; held, checked, then replaced; the same reopened", () => {
+    let tn = apply(newTurn("حل x² − 25x + 150 = 0"), { kind: "checking" });
+    expect(tn.checking).toBe(true);
+    tn = apply(tn, { kind: "tool", phase: "call", note: { ...maths, ok: false, output: "" } });
     expect(tn.tools).toEqual([{ note: { ...maths, ok: false, output: "" }, done: false }]);
     tn = apply(tn, { kind: "tool", phase: "done", note: maths });
     expect(tn.tools).toEqual([{ note: maths, done: true }]);
-    tn = apply(tn, { kind: "token", text: "x = 10 or x = 16." });
-    tn = apply(tn, { kind: "tool_check", check: { numbers: 2, unknown: ["16"], verdict: "fixed", fix: "Correction: x = 10 or x = 15." } });
-    expect(tn.answer).toBe("x = 10 or x = 16.\n\n✎ Correction: x = 10 or x = 15.");
+    expect(tn.answer).toBe(""); // held: nothing shown yet
+    tn = apply(tn, { kind: "replace", text: "The answers are x = 10 and x = 15." });
+    tn = apply(tn, { kind: "tool_check", check: { numbers: 2, unknown: ["16"], verdict: "fixed", fix: "The answers are x = 10 and x = 15." } });
+    expect(tn.answer).toBe("The answers are x = 10 and x = 15.");
+    expect(tn.answer).not.toContain("16");
+    expect(tn.checking).toBe(false);
+    expect(toolCheckLine("en", tn.toolCheck!)).toBe(`✎ Checked by code before showing: ${ISO("16")} wasn't in the tools' results, so the AI rewrote the answer.`);
+    expect(toolCheckLine("en", { numbers: 1, unknown: ["17"], verdict: "still_unknown" })).toBe(`⚠ Checked by code: the AI rewrote the answer, but ${ISO("17")} still isn't in the tools' results.`);
+    expect(checkWarns({ numbers: 1, unknown: ["17"], verdict: "still_unknown" })).toBe(true);
     expect(tn.user).toBe("حل x² − 25x + 150 = 0");
     // what Rust saves (chat.rs record): the same answer text, the done notes, the check
     const saved: SavedTurn = { user: tn.user, answer: tn.answer, thinking: "", job: "", model: "", why: "", finish: "stop", first_ms: 1, total_ms: 2, load_ms: 0, ask: null, tools: [maths], tool_check: tn.toolCheck };
@@ -99,17 +107,17 @@ function run(seed: number, n: number) {
     if (hard && r() % 3 === 0) input = "‏" + input + "  \n ";
     if (hard && r() % 5 === 0) input = input.repeat(12); // long text is cut, never broken
     const kind = r() % 5;
-    let line: string; let want: string[] = []; let secret = "";
+    let line: string; let want: string[] = []; let secret = ""; let later = false; // later: no Arabic yet (English-first rule)
     if (kind === 0) { const note: ToolNote = { tool: "maths", ok: r() % 4 !== 0, input, output: "x = " + d, kind: pick(["exact", "approximate", ""]), checked: r() % 2 === 0 }; line = toolDoneLine(lang, note); want = Array.from(input).length <= 120 ? [ISO(input)] : []; shapes.add(`m${note.ok}${note.checked}${note.kind}`); }
     else if (kind === 1) { const out = pick(OUTS); const note: ToolNote = { tool: "remember", ok: !out.startsWith("refused"), input, output: out, group: pick(GROUPS), memory_id: out === "saved" ? i : undefined }; line = toolDoneLine(lang, note); if (["saved", "already"].includes(out) && Array.from(input).length <= 120) want = [ISO(input)]; if (out.startsWith("refused:")) secret = input; shapes.add(`r${out}`); if (canUndo(note) !== (out === "saved")) fails.push(`${seed}#${i} undo wrong for ${out}`); }
     else if (kind === 2) { const k = r() % 15; line = toolDoneLine(lang, { tool: "recall", ok: true, input, output: String(k) }); shapes.add(`q${k > 0}`); }
-    else if (kind === 3) { const unknown = Array.from({ length: r() % 3 }, () => (r() % 2 ? d : String(r() % 999))); const c: ToolCheck = { numbers: unknown.length + (r() % 9), unknown, verdict: unknown.length ? pick(["fixed", "model_says_ok", "unchecked"]) : "ok", fix: "x" }; line = toolCheckLine(lang, c); want = unknown.map(ISO); shapes.add(`c${c.verdict}${unknown.length}`); }
+    else if (kind === 3) { const unknown = Array.from({ length: r() % 3 }, () => (r() % 2 ? d : String(r() % 999))); const c: ToolCheck = { numbers: unknown.length + (r() % 9), unknown, verdict: unknown.length ? pick(["fixed", "still_unknown", "model_says_ok", "unchecked"]) : "ok", fix: "x" }; line = toolCheckLine(lang, c); later = line === toolCheckLine("en", c); want = unknown.map(ISO); shapes.add(`c${c.verdict}${unknown.length}`); }
     else { line = toolWorkingLine(lang, { tool: pick(["maths", "remember", "recall"]), ok: false, input, output: "" }); shapes.add("w"); }
     shapes.add(lang + hard);
     const why = /\{\w+\}|undefined|null|NaN/.test(line) ? "placeholder"
       : want.find((w) => !line.includes(w)) ? "words changed"
       : secret && line.includes(secret.trim()) ? "refused text shown"
-      : lang === "ar" && !/[؀-ۿ]/.test(line) ? "not Arabic"
+      : lang === "ar" && !later && !/[؀-ۿ]/.test(line) ? "not Arabic"
       : Array.from(line).length > 420 ? "too long" : "";
     if (why && fails.length < 5) fails.push(`${seed}#${i} ${why}: ${line}`);
   }

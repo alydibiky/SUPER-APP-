@@ -36,6 +36,7 @@ for (const width of [1280, 390]) for (const lang of ["en", "ar"]) for (const sch
   const c2 = await page.getByTestId("tool-check").last().innerText();
   const a2 = await page.locator(".turn").last().innerText();
   if (!c2.includes("16") || !a2.includes("✎")) fail(`${tag}: wrong number not corrected: ${c2}`);
+  if (/x = 16/.test(a2)) fail(`${tag}: the wrong number was shown: ${a2}`);
   await shot("fixed");
   // remember → Undo
   await ask(lang === "ar" ? "افتكر إن سعر يوم الـ LTM 1100 في الكويت 1,200 دينار" : "Remember: LTM 1100 day rate in Kuwait is 1,200 KWD");

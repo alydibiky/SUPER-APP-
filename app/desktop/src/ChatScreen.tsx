@@ -340,6 +340,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
               {tn.tools && tn.tools.length > 0 && (
                 <ul className="steps small toolsteps" data-testid="tool-steps">{tn.tools.map((x, j) => <ToolLine key={j} lang={lang} note={x.note} done={x.done} />)}</ul>
               )}
+              {tn.checking && !tn.toolCheck && busy(tn) && <p className="mute small" data-testid="tool-checking">{t(lang, "tools.checking")}</p>}
               {tn.webAsk && (() => {
                 const a = tn.webAsk;
                 const live = i === turns.length - 1 && !working;

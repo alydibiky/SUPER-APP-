@@ -239,7 +239,7 @@ pub fn unknown_numbers(answer: &str, results: &[String], own: &[&str]) -> (usize
 pub const TOOLS_NOTE: &str = "You have tools. Use `maths` for any calculation that isn't trivial (equations, calculus, matrices, percentages of big numbers) instead of working it out yourself, then explain the steps simply. Use `recall` before saying you don't know something about Ali's work. When Ali tells you a lasting fact (a price, a client, a company, a person, a preference), save it with `remember`, one fact per call, and say in one short line that you remembered it. Every number in your answer must come from Ali's message or a tool's result: the app checks.";
 
 pub fn check_message(unknown: &[String]) -> String {
-    format!("The app checked your answer: these numbers are not in the tools' results or in Ali's message: {}. If any of them is wrong, write ONLY the corrected sentence(s), in Ali's language. If they are all right (you worked them out from the results), reply with exactly: OK", unknown.join(", "))
+    format!("The app checked your answer before showing it: these numbers are not in the tools' results or in Ali's message: {}. If any of them is wrong, write your WHOLE answer again with the numbers corrected, in Ali's language (it replaces the first one). If they are all right (you worked them out from the results), reply with exactly: OK", unknown.join(", "))
 }
 
 /// The model's reply to the check: None = it says OK.

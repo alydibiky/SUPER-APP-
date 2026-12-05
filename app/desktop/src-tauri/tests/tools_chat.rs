@@ -70,10 +70,27 @@ fn maths_tool_right_and_wrong_explanations() {
     assert!(bodies[0]["tools"].as_array().unwrap().iter().any(|t| t["function"]["name"] == "maths"));
     assert!(bodies[0]["messages"][0]["content"].as_str().unwrap().contains("Use `maths`"));
     // wrong: 16 isn't in the tool's result → the model is told and corrects itself
-    let (a, ev, bodies) = turn(&desk, vec![ans("", vec![solve]), ans("x = 10 or x = 16.", vec![]), ans("Correction: x = 10 or x = 15.", vec![])], "solve it");
+    let (a, ev, bodies) = turn(&desk, vec![ans("Let me solve it.", vec![solve.clone()]), ans("x = 10 or x = 16.", vec![]), ans("The answers are x = 10 and x = 15.", vec![])], "solve it");
+    // Ali's pick (2026-12-05 "Yes"): the wrong number never reaches the screen
+    let shown: String = ev.iter().filter_map(|e| match e { ChatEvent::Token { text } => Some(text.clone()), _ => None }).collect();
+    assert_eq!(shown, "Let me solve it.", "only the text before the tool ran streams");
+    assert!(ev.iter().any(|e| matches!(e, ChatEvent::Checking {})));
+    assert!(ev.iter().any(|e| matches!(e, ChatEvent::Replace { text } if text == "The answers are x = 10 and x = 15.")));
+    assert!(!format!("{ev:?}").contains("Token { text: \"x = 10 or x = 16.\" }"));
     let c = check_of(&ev).unwrap();
     assert_eq!((c.unknown.clone(), c.verdict.as_str()), (vec!["16".to_string()], "fixed"));
-    assert!(a.text.ends_with("✎ Correction: x = 10 or x = 15."));
+    assert_eq!(a.text, "The answers are x = 10 and x = 15.");
+    // a rewrite that is still wrong is shown, marked ⚠ with the number still not found
+    let (a, ev, _) = turn(&desk, vec![ans("", vec![solve.clone()]), ans("x = 16.", vec![]), ans("x = 17.", vec![])], "solve");
+    let c = check_of(&ev).unwrap();
+    assert_eq!((c.verdict.as_str(), c.unknown.clone(), a.text.as_str()), ("still_unknown", vec!["17".to_string()], "x = 17."));
+    // a right answer after the tool is held, then shown whole after the check
+    let (_, ev, _) = turn(&desk, vec![ans("", vec![solve]), ans("x = 10 and x = 15.", vec![])], "solve");
+    let pos = |f: &dyn Fn(&ChatEvent) -> bool| ev.iter().position(f).unwrap();
+    let shown_at = pos(&|e| matches!(e, ChatEvent::Token { text } if text == "x = 10 and x = 15."));
+    let last_done = ev.iter().rposition(|e| matches!(e, ChatEvent::Tool { phase, .. } if phase == "done")).unwrap();
+    assert!(last_done < shown_at && pos(&|e| matches!(e, ChatEvent::Checking {})) < shown_at);
+    assert_eq!(ev.iter().filter(|e| matches!(e, ChatEvent::Token { .. })).count(), 1, "shown once, whole");
     assert!(bodies.last().unwrap()["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().contains("16"));
     assert!(bodies.last().unwrap().get("tools").is_none());
     // the model says the number is right after all → kept, marked

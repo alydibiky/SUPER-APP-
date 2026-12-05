@@ -53,6 +53,7 @@ export function toolCheckLine(lang: Lang, c: ToolCheck): string {
   const list = c.unknown.map(LTR).join(lang === "ar" ? "، " : ", ");
   if (c.verdict === "ok" || c.unknown.length === 0) return t(lang, "tools.check.ok", { n: localDigits(lang, String(c.numbers)) });
   if (c.verdict === "fixed") return t(lang, "tools.check.fixed", { list });
+  if (c.verdict === "still_unknown") return t(lang, "tools.check.still", { list });
   if (c.verdict === "model_says_ok") return t(lang, "tools.check.model_ok", { list });
   return t(lang, "tools.check.unchecked", { list });
 }

@@ -51,6 +51,8 @@ export interface Turn {
   /** X-AI / M-AI: the tools the AI called itself, in order (done = it ran), and code's number check (AI1). */
   tools?: { note: ToolNote; done: boolean }[];
   toolCheck?: ToolCheck;
+  /** The answer after a tool ran is being held while code checks its numbers. */
+  checking?: boolean;
 }
 
 export const newTurn = (user: string, depthPick?: Turn["depthPick"]): Turn => ({ user, depthPick, answer: "", thinking: "", unload: [], loading: false });
@@ -81,11 +83,13 @@ export function apply(turn: Turn, e: ChatEvent): Turn {
     case "skill_made": return { ...turn, made: { name: e.name, description: e.description, text: e.text } };
     case "tool": return { ...turn, loading: false, tools: addToolEvent(turn.tools, e.phase, e.note) };
     // the same "✎" line Rust saves in the chat file, so a reopened chat looks exactly like this one
-    case "tool_check": return { ...turn, toolCheck: e.check, answer: e.check.verdict === "fixed" ? turn.answer + "\n\n✎ " + (e.check.fix ?? "") : turn.answer };
+    case "checking": return { ...turn, checking: true };
+    case "replace": return { ...turn, answer: e.text };
+    case "tool_check": return { ...turn, toolCheck: e.check, checking: false };
     case "money": return { ...turn, loading: false, money: e.card };
     case "money_ask": return { ...turn, loading: false, moneyAsk: e.ask };
     case "date": return { ...turn, loading: false, date: fullCard(e.card) };
-    case "done": return { ...turn, loading: false, model: e.model, done: { finish: e.finish, first_ms: e.first_ms, total_ms: e.total_ms, load_ms: e.load_ms } };
+    case "done": return { ...turn, loading: false, checking: false, model: e.model, done: { finish: e.finish, first_ms: e.first_ms, total_ms: e.total_ms, load_ms: e.load_ms } };
     case "error": return { ...turn, loading: false, error: { code: e.code, detail: e.detail } };
     // an event this screen doesn't know yet (a newer engine) leaves the turn as it was, never blank
     default: return turn;

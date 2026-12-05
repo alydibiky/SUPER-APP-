@@ -154,6 +154,14 @@ pub enum ChatEvent {
         phase: String,
         note: crate::tool_box::ToolNote,
     },
+    /// The answer after a tool ran is held while code checks its numbers (Ali, 2026-12-05: "Yes",
+    /// hold it, so a wrong number is never shown).
+    Checking {},
+    /// The whole answer, rewritten by the model after code found a number that wasn't in the tools'
+    /// results; it replaces everything shown so far.
+    Replace {
+        text: String,
+    },
     /// Code checked the answer's numbers against the tools' results (AI1).
     ToolCheck {
         check: crate::tool_box::ToolCheck,
@@ -335,11 +343,9 @@ pub fn record(t: &mut SavedTurn, e: &ChatEvent) {
         }),
         ChatEvent::SkillMade { name, description, text } => t.skill_made = Some((name.clone(), description.clone(), text.clone())),
         ChatEvent::Tool { phase, note } if phase == "done" => t.tools.push(note.clone()),
-        ChatEvent::Tool { .. } => {}
+        ChatEvent::Tool { .. } | ChatEvent::Checking {} => {}
+        ChatEvent::Replace { text } => t.answer = text.clone(),
         ChatEvent::ToolCheck { check } => {
-            if check.verdict == "fixed" {
-                t.answer.push_str(&format!("\n\n✎ {}", check.fix));
-            }
             t.tool_check = Some(check.clone())
         }
         ChatEvent::Error { .. } => {}
@@ -587,6 +593,9 @@ impl ChatDesk {
         let now = now_ms();
         let last_note: std::cell::RefCell<Option<tool_box::ToolNote>> = Default::default();
         let emit_cell = std::cell::RefCell::new(&mut *emit);
+        // text written after a tool ran is held until code has checked its numbers
+        let called = std::cell::Cell::new(false);
+        let held = std::cell::RefCell::new(String::new());
         let end = agent::run(
             send,
             model,
@@ -602,9 +611,10 @@ impl ChatDesk {
             &mut |st| {
                 let mut e = emit_cell.borrow_mut();
                 match st {
+                    Step::Text(t) if called.get() => held.borrow_mut().push_str(&t),
                     Step::Text(t) => e(ChatEvent::Token { text: t }),
                     Step::Thinking(t) => e(ChatEvent::Thinking { text: t }),
-                    Step::Call(c) => e(ChatEvent::Tool { phase: "call".into(), note: tool_box::ToolNote { tool: c.name.clone(), input: tool_box::call_input(&c), ..Default::default() } }),
+                    Step::Call(c) => { if !called.replace(true) { e(ChatEvent::Checking {}) } e(ChatEvent::Tool { phase: "call".into(), note: tool_box::ToolNote { tool: c.name.clone(), input: tool_box::call_input(&c), ..Default::default() } }) }
                     Step::Result(c, o) => {
                         let note = last_note.borrow_mut().take().unwrap_or(tool_box::ToolNote { tool: c.name.clone(), ok: o.ok, input: tool_box::call_input(&c), output: if o.ok { "ok".into() } else { "refused".into() }, ..Default::default() });
                         e(ChatEvent::Tool { phase: "done".into(), note })
@@ -613,8 +623,11 @@ impl ChatDesk {
             },
         )?;
         let emit = emit_cell.into_inner();
+        let held = held.into_inner();
         let mut answer = stream::Answer { text: end.text.clone(), thinking: String::new(), finish: end.finish.clone(), first_ms: end.first_ms, total_ms: end.total_ms, pieces: 0, tool_calls: vec![] };
+        let show_held = |emit: &mut dyn FnMut(ChatEvent)| if !held.is_empty() { emit(ChatEvent::Token { text: held.clone() }) };
         if end.calls.is_empty() || end.finish == "stopped_by_you" || cancel.load(Ordering::SeqCst) {
+            show_held(emit);
             return Ok(answer);
         }
         // AI1: code checks the numbers; a mismatch goes back to the model once
@@ -626,13 +639,23 @@ impl ChatDesk {
             let mut v = values;
             v.push(agent::msg("assistant", &end.text));
             v.push(agent::msg("user", &tool_box::check_message(&unknown)));
-            check.verdict = match send(agent::request_body(model, &v, &[], Some(400)), &mut |_| {}) {
+            check.verdict = match send(agent::request_body(model, &v, &[], max_tokens), &mut |_| {}) {
                 Ok(r) => match tool_box::fix_of(&superapp_engine::agent::text_calls(&r.text).0) {
-                    Some(f) => { check.fix = f.clone(); answer.text.push_str(&format!("\n\n✎ {f}")); "fixed".into() }
+                    Some(f) => {
+                        // the rewrite is checked too; a number still not found is shown as ⚠
+                        let (_, still) = tool_box::unknown_numbers(&f, &results, &[text, &today]);
+                        check.fix = f.clone();
+                        answer.text = f.clone();
+                        emit(ChatEvent::Replace { text: f });
+                        if still.is_empty() { "fixed".into() } else { check.unknown = still; "still_unknown".into() }
+                    }
                     None => "model_says_ok".into(),
                 },
                 Err(_) => "unchecked".into(),
             };
+        }
+        if check.verdict != "fixed" && check.verdict != "still_unknown" {
+            show_held(emit);
         }
         if check.numbers > 0 || !check.unknown.is_empty() {
             emit(ChatEvent::ToolCheck { check });
