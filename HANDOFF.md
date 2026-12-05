@@ -15,6 +15,13 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-05 (end, 2) — Ali: "I want the AI to do most things, not everything is code"
+- **Done:** added section 0 "Who does the work" to the combined page (`mockups/five_tools_combined.html`, same link https://claude.ai/artifact/XWvrewPkDc6qaaWeLYu4i9): AI1 Recommended (the AI understands, plans, picks tools/skills and writes answers and files; code only checks numbers, dates, money and file safety, and the AI fixes mismatches), AI2 (AI does everything, numbers unchecked), AI3 (keep code-first). One AI-role line per group: C-AI, X-AI, F-AI, M-AI, K-AI. 30 lines to check. Checked in a browser: EN/AR, light/dark, 1280 and 390 px, no overflow, no console errors, picks copy.
+- **Not done:** nothing built from this yet; it changes CLAUDE.md's "Code decides exact things, the model decides fuzzy things", so that rule is updated only after Ali picks.
+- **Waiting on Ali:** tick AI1/AI2/AI3 and the group lines, then OK.
+- **Next step:** after his OK, update CLAUDE.md/PRINCIPLES to his pick, then build: memory (M + M-AI), skills like Claude (K + K-AI: the model picks by description), maths in the chat (X + X-AI: the model calls the solver as a tool), code box (C), files (F).
+- **Lesson:** a new wish that conflicts with a written rule goes on the options page first, with the honest risk shown in the mock-up.
+
 ### 2026-12-05 (end) — Ali's five-tools picks → combined page
 - **Done:** Ali picked C4, X4, F4, M4, K4 (note only: "I want exactly like Claude"). Combined page with 22 "What I understood" lines + OK: https://claude.ai/artifact/XWvrewPkDc6qaaWeLYu4i9 (`mockups/five_tools_combined.html`, MOCKUPS.md). K4's box was not ticked, so skills are planned "like Claude" (K-U1–U5), not K4's chip.
 - **Not done / blocked:** nothing built for these screens until his OK. Code runner box and file tools still not started (see the entry below).
