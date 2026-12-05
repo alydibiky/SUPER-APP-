@@ -7,3 +7,6 @@ pub mod hijri_quick;
 pub mod money;
 pub mod quick;
 pub mod sheets;
+
+/// The calendar library, shared so the app uses the same pinned copy.
+pub use jiff;

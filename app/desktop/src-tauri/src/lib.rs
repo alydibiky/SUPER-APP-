@@ -3,6 +3,7 @@
 
 pub mod chat;
 pub mod chats;
+pub mod date_turn;
 pub mod host;
 pub mod models;
 pub mod money_turn;
@@ -33,25 +34,44 @@ fn models_list(host: tauri::State<'_, EngineHost>) -> Vec<ModelOut> {
 /// Loading can take many seconds, so it runs on a worker thread and the window stays smooth.
 #[tauri::command]
 async fn model_load(app: tauri::AppHandle, id: String) -> LoadOut {
-    tauri::async_runtime::spawn_blocking(move || app.state::<EngineHost>().load(&id)).await.unwrap_or_else(|e| host::load_out(Err(superapp_engine::router::LoadError::Engine(e.to_string()))))
+    tauri::async_runtime::spawn_blocking(move || app.state::<EngineHost>().load(&id))
+        .await
+        .unwrap_or_else(|e| {
+            host::load_out(Err(superapp_engine::router::LoadError::Engine(
+                e.to_string(),
+            )))
+        })
 }
 
 #[tauri::command]
 async fn model_unload(app: tauri::AppHandle, id: String) -> LoadOut {
-    tauri::async_runtime::spawn_blocking(move || app.state::<EngineHost>().unload(&id)).await.unwrap_or_else(|e| host::load_out(Err(superapp_engine::router::LoadError::Engine(e.to_string()))))
+    tauri::async_runtime::spawn_blocking(move || app.state::<EngineHost>().unload(&id))
+        .await
+        .unwrap_or_else(|e| {
+            host::load_out(Err(superapp_engine::router::LoadError::Engine(
+                e.to_string(),
+            )))
+        })
 }
 
 /// The Models screen in one answer: the list, what the app would use for each job, and its log.
 #[tauri::command]
 fn catalog_view(host: tauri::State<'_, EngineHost>, desk: tauri::State<'_, ModelsDesk>) -> ViewOut {
     let engine = host.models();
-    let loaded: Vec<(String, &str, Option<u64>)> = engine.iter().map(|m| (m.id.clone(), m.state, m.size_mb)).collect();
+    let loaded: Vec<(String, &str, Option<u64>)> = engine
+        .iter()
+        .map(|m| (m.id.clone(), m.state, m.size_mb))
+        .collect();
     desk.view(&loaded, host.budget_mb(), host.reserve_mb)
 }
 
 /// Ali said yes (size + licence shown first). When every file is checked, the engine restarts to see it.
 #[tauri::command]
-fn model_download(app: tauri::AppHandle, desk: tauri::State<'_, ModelsDesk>, id: String) -> Result<(), String> {
+fn model_download(
+    app: tauri::AppHandle,
+    desk: tauri::State<'_, ModelsDesk>,
+    id: String,
+) -> Result<(), String> {
     let arrived: models::Arrived = Arc::new(move |_id: &str| app.state::<EngineHost>().try_again());
     desk.start_download(&id, arrived).map_err(String::from)
 }
@@ -74,16 +94,126 @@ fn model_pick(desk: tauri::State<'_, ModelsDesk>, id: Option<String>) -> Result<
 /// `refresh`: "Search again now" (skip the saved copies once).
 /// `money`: Ali's money button ("Change" or a choice): his amount and currencies, this question only.
 #[allow(clippy::too_many_arguments)]
-async fn chat_send(app: tauri::AppHandle, text: String, has_image: bool, today: Option<String>, clock: Option<String>, web: Option<web_turn::WebChoice>, depth: Option<String>, refresh: Option<bool>, money: Option<money_turn::MoneyFix>) {
+async fn chat_send(
+    app: tauri::AppHandle,
+    text: String,
+    has_image: bool,
+    today: Option<String>,
+    clock: Option<String>,
+    web: Option<web_turn::WebChoice>,
+    depth: Option<String>,
+    refresh: Option<bool>,
+    money: Option<money_turn::MoneyFix>,
+) {
     let _ = tauri::async_runtime::spawn_blocking(move || {
-        let (host, desk, chat) = (app.state::<EngineHost>(), app.state::<ModelsDesk>(), app.state::<chat::ChatDesk>());
+        let (host, desk, chat) = (
+            app.state::<EngineHost>(),
+            app.state::<ModelsDesk>(),
+            app.state::<chat::ChatDesk>(),
+        );
         chat.set_today(today);
         chat.set_clock(clock);
-        chat.set_depth(depth.as_deref().and_then(superapp_engine::research::Depth::from_code));
-        if refresh == Some(true) { chat.search_again(); }
+        chat.set_depth(
+            depth
+                .as_deref()
+                .and_then(superapp_engine::research::Depth::from_code),
+        );
+        if refresh == Some(true) {
+            chat.search_again();
+        }
         chat.set_money_fix(money);
-        chat.send_with(&host, &desk, &text, has_image, None, web, &mut |ev| { let _ = app.emit("chat", ev); });
-    }).await;
+        chat.send_with(&host, &desk, &text, has_image, None, web, &mut |ev| {
+            let _ = app.emit("chat", ev);
+        });
+    })
+    .await;
+}
+
+/// Settings → Dates: the calendar, Ali's "Egypt announced" fixes and the Hijri line (U3, U6).
+#[tauri::command]
+fn dates_view(
+    chat: tauri::State<'_, chat::ChatDesk>,
+    today: Option<String>,
+) -> date_turn::DatesView {
+    let t = today
+        .as_deref()
+        .and_then(|t| superapp_tools::dates::parse_date(t).ok())
+        .or_else(|| chat.today_date());
+    date_turn::view(&chat.dates.get(), t)
+}
+
+#[tauri::command]
+fn dates_set_calc(
+    chat: tauri::State<'_, chat::ChatDesk>,
+    calc: String,
+    today: Option<String>,
+) -> Result<(date_turn::DatesView, Vec<date_turn::FixRow>), String> {
+    let (s, dropped) = chat.dates.set_calc(&calc)?;
+    let t = today
+        .as_deref()
+        .and_then(|t| superapp_tools::dates::parse_date(t).ok())
+        .or_else(|| chat.today_date());
+    Ok((date_turn::view(&s, t), dropped))
+}
+
+#[tauri::command]
+fn dates_set_line(
+    chat: tauri::State<'_, chat::ChatDesk>,
+    on: bool,
+    today: Option<String>,
+) -> Result<date_turn::DatesView, String> {
+    let s = chat.dates.set_line(on)?;
+    let t = today
+        .as_deref()
+        .and_then(|t| superapp_tools::dates::parse_date(t).ok())
+        .or_else(|| chat.today_date());
+    Ok(date_turn::view(&s, t))
+}
+
+/// "Egypt announced": offset -1 / 0 / +1, or none to clear. A neighbour month it forces (else 28 or 31 days)
+/// moves too, and every change is returned. Refused (nothing changes) when a forced move would pass ±1 or move a
+/// month Ali fixed himself: the error says which month and how many days.
+#[tauri::command]
+fn dates_set_fix(
+    chat: tauri::State<'_, chat::ChatDesk>,
+    year: i32,
+    month: u8,
+    offset: Option<i8>,
+    today: Option<String>,
+) -> Result<(date_turn::DatesView, Vec<date_turn::FixChange>), String> {
+    let (s, ch) = chat.dates.set_fix(year, month, offset)?;
+    let t = today
+        .as_deref()
+        .and_then(|t| superapp_tools::dates::parse_date(t).ok())
+        .or_else(|| chat.today_date());
+    Ok((date_turn::view(&s, t), ch))
+}
+
+/// What a fix would change, saving nothing (Settings asks Ali before moving a neighbour month).
+#[tauri::command]
+fn dates_plan_fix(
+    chat: tauri::State<'_, chat::ChatDesk>,
+    year: i32,
+    month: u8,
+    offset: Option<i8>,
+) -> Result<Vec<date_turn::FixChange>, String> {
+    chat.dates.plan_fix(year, month, offset)
+}
+
+/// The chat card's "Use Egypt's date" button: the laptop then says Egypt's date `hijri` [y, m, d] today.
+#[tauri::command]
+fn dates_use_egypt(
+    chat: tauri::State<'_, chat::ChatDesk>,
+    hijri: [i32; 3],
+    today: Option<String>,
+) -> Result<(date_turn::DatesView, Vec<date_turn::FixChange>), String> {
+    let t = today
+        .as_deref()
+        .and_then(|t| superapp_tools::dates::parse_date(t).ok())
+        .or_else(|| chat.today_date())
+        .ok_or("today")?;
+    let (s, ch) = chat.dates.use_egypt(t, hijri)?;
+    Ok((date_turn::view(&s, Some(t)), ch))
 }
 
 /// Settings → Internet: the "search by myself" switch (no key: the search is free).
@@ -93,14 +223,23 @@ fn web_settings(chat: tauri::State<'_, chat::ChatDesk>) -> web_turn::SettingsOut
 }
 
 #[tauri::command]
-fn web_set_auto(chat: tauri::State<'_, chat::ChatDesk>, on: bool) -> Result<web_turn::SettingsOut, String> {
-    chat.web.settings.set_auto(on).map_err(|e| format!("{e:?}"))?;
+fn web_set_auto(
+    chat: tauri::State<'_, chat::ChatDesk>,
+    on: bool,
+) -> Result<web_turn::SettingsOut, String> {
+    chat.web
+        .settings
+        .set_auto(on)
+        .map_err(|e| format!("{e:?}"))?;
     Ok(chat.web.settings.view())
 }
 
 /// Settings → Internet: how many saved copies (search lists and pages) and their size, on this laptop.
 #[derive(serde::Serialize)]
-struct SavedOut { count: usize, bytes: u64 }
+struct SavedOut {
+    count: usize,
+    bytes: u64,
+}
 
 #[tauri::command]
 fn web_saved_info(chat: tauri::State<'_, chat::ChatDesk>) -> SavedOut {
@@ -110,9 +249,18 @@ fn web_saved_info(chat: tauri::State<'_, chat::ChatDesk>) -> SavedOut {
 
 /// "Move to trash…": the whole saved folder moves to `trash/` (a backup). The screen asks Ali first.
 #[tauri::command]
-fn web_saved_trash(chat: tauri::State<'_, chat::ChatDesk>, when: String) -> Result<SavedOut, String> {
-    let Some(c) = chat.web.cache.as_ref() else { return Ok(SavedOut { count: 0, bytes: 0 }) };
-    let trash = c.dir().parent().map(|p| p.join("trash")).ok_or("no folder")?;
+fn web_saved_trash(
+    chat: tauri::State<'_, chat::ChatDesk>,
+    when: String,
+) -> Result<SavedOut, String> {
+    let Some(c) = chat.web.cache.as_ref() else {
+        return Ok(SavedOut { count: 0, bytes: 0 });
+    };
+    let trash = c
+        .dir()
+        .parent()
+        .map(|p| p.join("trash"))
+        .ok_or("no folder")?;
     c.move_to_trash(&trash, &when).map_err(|e| e.to_string())?;
     let (count, bytes) = c.size();
     Ok(SavedOut { count, bytes })
@@ -122,10 +270,19 @@ fn web_saved_trash(chat: tauri::State<'_, chat::ChatDesk>, when: String) -> Resu
 pub struct MeaningDesk(pub ModelsDesk);
 
 #[tauri::command]
-fn meaning_view(host: tauri::State<'_, EngineHost>, m: tauri::State<'_, MeaningDesk>) -> Option<models::ItemOut> {
+fn meaning_view(
+    host: tauri::State<'_, EngineHost>,
+    m: tauri::State<'_, MeaningDesk>,
+) -> Option<models::ItemOut> {
     let engine = host.models();
-    let loaded: Vec<(String, &str, Option<u64>)> = engine.iter().map(|x| (x.id.clone(), x.state, x.size_mb)).collect();
-    m.0.view(&loaded, host.budget_mb(), host.reserve_mb).items.into_iter().next()
+    let loaded: Vec<(String, &str, Option<u64>)> = engine
+        .iter()
+        .map(|x| (x.id.clone(), x.state, x.size_mb))
+        .collect();
+    m.0.view(&loaded, host.budget_mb(), host.reserve_mb)
+        .items
+        .into_iter()
+        .next()
 }
 
 /// Ali said yes (size, licence and source shown first). When the file is checked, the engine restarts
@@ -133,7 +290,8 @@ fn meaning_view(host: tauri::State<'_, EngineHost>, m: tauri::State<'_, MeaningD
 #[tauri::command]
 fn meaning_download(app: tauri::AppHandle, m: tauri::State<'_, MeaningDesk>) -> Result<(), String> {
     let arrived: models::Arrived = Arc::new(move |_id: &str| app.state::<EngineHost>().try_again());
-    m.0.start_download(superapp_engine::meaning::ID, arrived).map_err(String::from)
+    m.0.start_download(superapp_engine::meaning::ID, arrived)
+        .map_err(String::from)
 }
 
 #[tauri::command]
@@ -158,7 +316,10 @@ fn chat_list(chat: tauri::State<'_, chat::ChatDesk>, query: String) -> Vec<chats
 }
 
 #[tauri::command]
-fn chat_open(chat: tauri::State<'_, chat::ChatDesk>, id: String) -> Result<chats::SavedChat, String> {
+fn chat_open(
+    chat: tauri::State<'_, chat::ChatDesk>,
+    id: String,
+) -> Result<chats::SavedChat, String> {
     chat.open(&id).map_err(|e| format!("{e:?}"))
 }
 
@@ -187,23 +348,38 @@ fn show_main(app: &tauri::AppHandle) {
 // ---------- T1 tester build ----------
 
 #[tauri::command]
-fn tester_info(desk: tauri::State<'_, tester_desk::TesterDesk>) -> tester_desk::InfoOut { desk.info() }
+fn tester_info(desk: tauri::State<'_, tester_desk::TesterDesk>) -> tester_desk::InfoOut {
+    desk.info()
+}
 
 #[tauri::command]
-fn tester_set_key(desk: tauri::State<'_, tester_desk::TesterDesk>, key: String) -> Result<(), String> { desk.set_key(&key) }
+fn tester_set_key(
+    desk: tauri::State<'_, tester_desk::TesterDesk>,
+    key: String,
+) -> Result<(), String> {
+    desk.set_key(&key)
+}
 
 #[tauri::command]
-fn tester_remove_key(desk: tauri::State<'_, tester_desk::TesterDesk>) -> Result<(), String> { desk.remove_key() }
+fn tester_remove_key(desk: tauri::State<'_, tester_desk::TesterDesk>) -> Result<(), String> {
+    desk.remove_key()
+}
 
 /// Downloading can take a while, so it runs on a worker thread.
 #[tauri::command]
 async fn tester_check(app: tauri::AppHandle) -> Result<tester_desk::CheckOut, String> {
-    tauri::async_runtime::spawn_blocking(move || app.state::<tester_desk::TesterDesk>().check()).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || app.state::<tester_desk::TesterDesk>().check())
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 /// Use checked screens: the window reloads with them.
 #[tauri::command]
-fn tester_use(app: tauri::AppHandle, desk: tauri::State<'_, tester_desk::TesterDesk>, commit: String) -> Result<(), String> {
+fn tester_use(
+    app: tauri::AppHandle,
+    desk: tauri::State<'_, tester_desk::TesterDesk>,
+    commit: String,
+) -> Result<(), String> {
     desk.use_screens(&commit)?;
     open_screens(&app, true);
     Ok(())
@@ -211,14 +387,22 @@ fn tester_use(app: tauri::AppHandle, desk: tauri::State<'_, tester_desk::TesterD
 
 /// Back to the screens inside the installer.
 #[tauri::command]
-fn tester_back(app: tauri::AppHandle, desk: tauri::State<'_, tester_desk::TesterDesk>) -> Result<(), String> {
+fn tester_back(
+    app: tauri::AppHandle,
+    desk: tauri::State<'_, tester_desk::TesterDesk>,
+) -> Result<(), String> {
     desk.back()?;
     open_screens(&app, false);
     Ok(())
 }
 
 fn open_screens(app: &tauri::AppHandle, downloaded: bool) {
-    if let (Some(w), Ok(u)) = (app.get_webview_window("main"), tauri::Url::parse(tester_desk::screens_url(downloaded))) { let _ = w.navigate(u); }
+    if let (Some(w), Ok(u)) = (
+        app.get_webview_window("main"),
+        tauri::Url::parse(tester_desk::screens_url(downloaded)),
+    ) {
+        let _ = w.navigate(u);
+    }
 }
 
 /// Serves the screens in use from the tester folder (only checked files inside it; see `tester::file_for`).
@@ -226,8 +410,16 @@ fn open_screens(app: &tauri::AppHandle, downloaded: bool) {
 fn serve_tester(root: &std::path::Path, path: &str) -> tauri::http::Response<Vec<u8>> {
     let found = tester::active(root).and_then(|(_, dir)| tester::file_for(&dir, path));
     match found.and_then(|f| std::fs::read(&f).ok().map(|b| (f, b))) {
-        Some((f, body)) => tauri::http::Response::builder().status(200).header("Content-Type", tester::mime(&f)).header("Content-Security-Policy", tester_desk::CSP).body(body).unwrap_or_default(),
-        None => tauri::http::Response::builder().status(404).body(Vec::new()).unwrap_or_default(),
+        Some((f, body)) => tauri::http::Response::builder()
+            .status(200)
+            .header("Content-Type", tester::mime(&f))
+            .header("Content-Security-Policy", tester_desk::CSP)
+            .body(body)
+            .unwrap_or_default(),
+        None => tauri::http::Response::builder()
+            .status(404)
+            .body(Vec::new())
+            .unwrap_or_default(),
     }
 }
 
@@ -235,13 +427,23 @@ pub fn run() {
     let builder = tauri::Builder::default();
     #[cfg(feature = "tester")]
     let builder = builder.register_uri_scheme_protocol("tester", |ctx, req| {
-        let root = ctx.app_handle().path().app_data_dir().map(|d| d.join("tester")).unwrap_or_default();
+        let root = ctx
+            .app_handle()
+            .path()
+            .app_data_dir()
+            .map(|d| d.join("tester"))
+            .unwrap_or_default();
         serve_tester(&root, req.uri().path())
     });
     builder
         // Opening the app again (Start menu, shortcut) just brings the running window forward.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
-        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec![BACKGROUND_FLAG])))
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show_main(app)
+        }))
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec![BACKGROUND_FLAG]),
+        ))
         .setup(|app| {
             // Start with Windows: switched on once, on the first run. After that the user's choice is kept
             // (a later Settings screen; until then Windows' own Startup apps list).
@@ -259,44 +461,151 @@ pub fn run() {
                 show_main(app.handle());
             }
             let data = app.path().app_data_dir().ok();
-            let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf()));
-            let program = find_server(std::env::var("SUPERAPP_LLAMA_SERVER").ok(), data.as_deref(), exe_dir.as_deref());
-            let extra: Vec<String> = std::env::var("SUPERAPP_LLAMA_ARGS").unwrap_or_default().split_whitespace().map(String::from).collect();
-            let budget = std::env::var("SUPERAPP_BUDGET_GB").ok().and_then(|v| v.trim().parse::<u64>().ok()).map_or(DEFAULT_BUDGET_MB, |g| g * 1024);
+            let exe_dir = std::env::current_exe()
+                .ok()
+                .and_then(|p| p.parent().map(|d| d.to_path_buf()));
+            let program = find_server(
+                std::env::var("SUPERAPP_LLAMA_SERVER").ok(),
+                data.as_deref(),
+                exe_dir.as_deref(),
+            );
+            let extra: Vec<String> = std::env::var("SUPERAPP_LLAMA_ARGS")
+                .unwrap_or_default()
+                .split_whitespace()
+                .map(String::from)
+                .collect();
+            let budget = std::env::var("SUPERAPP_BUDGET_GB")
+                .ok()
+                .and_then(|v| v.trim().parse::<u64>().ok())
+                .map_or(DEFAULT_BUDGET_MB, |g| g * 1024);
             let mut host = EngineHost::new(program, extra, budget);
             // Models live in the app's own folder (everything inside the app). SUPERAPP_MODELS_DIR is for development.
-            host.models_dir = std::env::var("SUPERAPP_MODELS_DIR").ok().filter(|v| !v.trim().is_empty()).map(std::path::PathBuf::from)
+            host.models_dir = std::env::var("SUPERAPP_MODELS_DIR")
+                .ok()
+                .filter(|v| !v.trim().is_empty())
+                .map(std::path::PathBuf::from)
                 .or_else(|| data.as_ref().map(|d| d.join("models")));
-            host.pinned = std::env::var("SUPERAPP_PINNED").unwrap_or_default().split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+            host.pinned = std::env::var("SUPERAPP_PINNED")
+                .unwrap_or_default()
+                .split(',')
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .collect();
             // The model list is built into the app and checked by tests; if it ever failed to read, the screen shows an empty list.
-            let catalog = superapp_engine::catalog::parse(superapp_engine::catalog::TEAM_P).unwrap_or_default();
+            let catalog = superapp_engine::catalog::parse(superapp_engine::catalog::TEAM_P)
+                .unwrap_or_default();
             if host.pinned.is_empty() {
-                host.pinned = catalog.iter().filter(|m| m.pinned).map(|m| m.id.clone()).collect();
+                host.pinned = catalog
+                    .iter()
+                    .filter(|m| m.pinned)
+                    .map(|m| m.id.clone())
+                    .collect();
             }
             // Downloads sit next to the models folder (same disk), so moving a finished model in is one rename.
-            let models_dir = host.models_dir.clone().unwrap_or_else(|| std::path::PathBuf::from("models"));
+            let models_dir = host
+                .models_dir
+                .clone()
+                .unwrap_or_else(|| std::path::PathBuf::from("models"));
             let downloads_dir = models_dir.with_file_name("downloads");
             // Chats are saved in the app's own folder, on this laptop only.
-            let chats_dir = data.as_ref().map(|d| d.join("chats")).unwrap_or_else(|| std::path::PathBuf::from("chats"));
+            let chats_dir = data
+                .as_ref()
+                .map(|d| d.join("chats"))
+                .unwrap_or_else(|| std::path::PathBuf::from("chats"));
             // Internet settings (On/Off, Ali's own key) sit in the app's folder on this laptop too.
-            let web_file = data.as_ref().map(|d| d.join("settings").join("internet.json")).unwrap_or_else(|| std::path::PathBuf::from("internet.json"));
+            let web_file = data
+                .as_ref()
+                .map(|d| d.join("settings").join("internet.json"))
+                .unwrap_or_else(|| std::path::PathBuf::from("internet.json"));
             // Saved searches (R6) sit in the app's folder on this laptop too; never sent anywhere.
-            let cache = data.as_ref().map(|d| Arc::new(superapp_engine::webcache::Cache::open(d.join("web_saved"))));
-            let web = web_turn::WebDesk { settings: web_turn::SettingsStore::open(web_file), cache, ..Default::default() };
-            app.manage(chat::ChatDesk::with_store(chats::ChatStore::new(chats_dir)).with_web(web));
-            app.manage(MeaningDesk(ModelsDesk::new(vec![superapp_engine::meaning::model()], downloads_dir.clone(), models_dir.clone(), Arc::new(superapp_engine::download::Web::default()))));
-            app.manage(ModelsDesk::new(catalog, downloads_dir, models_dir, Arc::new(superapp_engine::download::Web::default())));
+            let cache = data
+                .as_ref()
+                .map(|d| Arc::new(superapp_engine::webcache::Cache::open(d.join("web_saved"))));
+            let web = web_turn::WebDesk {
+                settings: web_turn::SettingsStore::open(web_file),
+                cache,
+                ..Default::default()
+            };
+            // Settings → Dates (calendar, Egypt fixes, Hijri line) sit in the app's folder on this laptop too.
+            let dates_file = data
+                .as_ref()
+                .map(|d| d.join("settings").join("dates.json"))
+                .unwrap_or_else(|| std::path::PathBuf::from("dates.json"));
+            app.manage(
+                chat::ChatDesk::with_store(chats::ChatStore::new(chats_dir))
+                    .with_web(web)
+                    .with_dates(date_turn::DateStore::open(dates_file)),
+            );
+            app.manage(MeaningDesk(ModelsDesk::new(
+                vec![superapp_engine::meaning::model()],
+                downloads_dir.clone(),
+                models_dir.clone(),
+                Arc::new(superapp_engine::download::Web::default()),
+            )));
+            app.manage(ModelsDesk::new(
+                catalog,
+                downloads_dir,
+                models_dir,
+                Arc::new(superapp_engine::download::Web::default()),
+            ));
             // T1: the tester folder; with checked screens in use, the window opens them (tester build only)
-            let tester_root = data.as_ref().map(|d| d.join("tester")).unwrap_or_else(|| std::path::PathBuf::from("tester"));
-            let tdesk = tester_desk::TesterDesk::new(tester_root, Box::new(tester_desk::WinStore), Arc::new(tester_desk::RealNet), tester_desk::public_key(), tester_desk::ENABLED);
-            if tdesk.info().active.is_some() { open_screens(app.handle(), true); }
+            let tester_root = data
+                .as_ref()
+                .map(|d| d.join("tester"))
+                .unwrap_or_else(|| std::path::PathBuf::from("tester"));
+            let tdesk = tester_desk::TesterDesk::new(
+                tester_root,
+                Box::new(tester_desk::WinStore),
+                Arc::new(tester_desk::RealNet),
+                tester_desk::public_key(),
+                tester_desk::ENABLED,
+            );
+            if tdesk.info().active.is_some() {
+                open_screens(app.handle(), true);
+            }
             app.manage(tdesk);
             host.log_path = data.as_ref().map(|d| d.join("logs").join("engine.log"));
             host.start();
             app.manage(host);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![engine_status, engine_try_again, models_list, model_load, model_unload, catalog_view, model_download, model_download_pause, model_pick, chat_send, chat_stop, chat_clear, chat_list, chat_open, chat_current, chat_trash, web_settings, web_set_auto, web_saved_info, web_saved_trash, meaning_view, meaning_download, meaning_download_pause, tester_info, tester_set_key, tester_remove_key, tester_check, tester_use, tester_back])
+        .invoke_handler(tauri::generate_handler![
+            engine_status,
+            engine_try_again,
+            models_list,
+            model_load,
+            model_unload,
+            catalog_view,
+            model_download,
+            model_download_pause,
+            model_pick,
+            chat_send,
+            chat_stop,
+            chat_clear,
+            chat_list,
+            chat_open,
+            chat_current,
+            chat_trash,
+            web_settings,
+            web_set_auto,
+            dates_view,
+            dates_set_calc,
+            dates_set_line,
+            dates_set_fix,
+            dates_plan_fix,
+            dates_use_egypt,
+            web_saved_info,
+            web_saved_trash,
+            meaning_view,
+            meaning_download,
+            meaning_download_pause,
+            tester_info,
+            tester_set_key,
+            tester_remove_key,
+            tester_check,
+            tester_use,
+            tester_back
+        ])
         .build(tauri::generate_context!())
         .expect("error while building the app")
         .run(|app, event| {

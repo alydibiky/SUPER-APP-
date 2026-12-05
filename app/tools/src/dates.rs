@@ -42,7 +42,11 @@ pub fn parse_date(text: &str) -> Result<Date, DateError> {
     let t = t.trim();
     let parts: Vec<&str> = t.split(['-', '/', '.']).collect();
     let bad = || DateError::Unreadable(text.to_string());
-    if parts.len() != 3 || parts.iter().any(|p| p.is_empty() || p.len() > 4 || !p.bytes().all(|b| b.is_ascii_digit())) {
+    if parts.len() != 3
+        || parts
+            .iter()
+            .any(|p| p.is_empty() || p.len() > 4 || !p.bytes().all(|b| b.is_ascii_digit()))
+    {
         return Err(bad());
     }
     let n: Vec<i64> = parts.iter().map(|p| p.parse::<i64>().unwrap()).collect();
@@ -58,7 +62,8 @@ pub fn parse_date(text: &str) -> Result<Date, DateError> {
     if parts[1].len() > 2 || !(1..=9999).contains(&y) {
         return Err(bad());
     }
-    Date::new(y as i16, m.clamp(0, 127) as i8, d.clamp(0, 127) as i8).map_err(|_| DateError::Impossible(text.to_string()))
+    Date::new(y as i16, m.clamp(0, 127) as i8, d.clamp(0, 127) as i8)
+        .map_err(|_| DateError::Impossible(text.to_string()))
 }
 
 /// Days from `a` to `b` (negative when b is earlier). 2026-12-01 → 2026-12-03 = 2.
@@ -72,13 +77,20 @@ trait EpochDays {
 impl EpochDays for Date {
     fn to_jiff_epoch_days(&self) -> i32 {
         // Days since 0001-01-01; jiff does the calendar.
-        self.since(Date::constant(1, 1, 1)).map(|s| s.get_days()).unwrap_or(0)
+        self.since(Date::constant(1, 1, 1))
+            .map(|s| s.get_days())
+            .unwrap_or(0)
     }
 }
 
 pub fn add_days(d: Date, n: i64) -> Result<Date, DateError> {
     let n = i32::try_from(n).map_err(|_| DateError::OutOfRange)?;
-    d.checked_add(jiff::Span::new().try_days(n).map_err(|_| DateError::OutOfRange)?).map_err(|_| DateError::OutOfRange)
+    d.checked_add(
+        jiff::Span::new()
+            .try_days(n)
+            .map_err(|_| DateError::OutOfRange)?,
+    )
+    .map_err(|_| DateError::OutOfRange)
 }
 
 /// Add months; a missing day becomes the month's last day (31 Jan + 1 month = 28 or 29 Feb).
@@ -104,7 +116,10 @@ pub fn working_days_between(a: Date, b: Date, weekend: &[Weekday], holidays: &[D
     let total = days_between(lo, hi) + 1;
     let (weeks, rest) = (total / 7, total % 7);
     // Every full week has the same number of working days; count the rest one by one.
-    let per_week = 7 - weekend.iter().collect::<std::collections::HashSet<_>>().len() as i64;
+    let per_week = 7 - weekend
+        .iter()
+        .collect::<std::collections::HashSet<_>>()
+        .len() as i64;
     let mut n = weeks * per_week;
     let mut d = add_days(lo, weeks * 7).unwrap_or(hi);
     for _ in 0..rest {
@@ -125,7 +140,12 @@ pub fn working_days_between(a: Date, b: Date, weekend: &[Weekday], holidays: &[D
 
 /// The date `n` working days after `d` (d itself not counted). n = 0 → d if it is a working day,
 /// else the next working day. Negative n goes back. Refuses a week with no working days.
-pub fn add_working_days(d: Date, n: i64, weekend: &[Weekday], holidays: &[Date]) -> Result<Date, DateError> {
+pub fn add_working_days(
+    d: Date,
+    n: i64,
+    weekend: &[Weekday],
+    holidays: &[Date],
+) -> Result<Date, DateError> {
     if (0..7).all(|i| weekend.contains(&Weekday::from_monday_zero_offset(i).unwrap())) {
         return Err(DateError::OutOfRange);
     }

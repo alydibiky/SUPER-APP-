@@ -49,16 +49,54 @@ pub struct LoadOut {
 
 pub fn load_out(r: Result<superapp_engine::router::LoadReport, LoadError>) -> LoadOut {
     use superapp_engine::memory::PlanError;
-    let mut o = LoadOut { ok: false, error: "", unloaded: vec![], took_ms: 0, need_mb: 0, usable_mb: 0, detail: String::new() };
+    let mut o = LoadOut {
+        ok: false,
+        error: "",
+        unloaded: vec![],
+        took_ms: 0,
+        need_mb: 0,
+        usable_mb: 0,
+        detail: String::new(),
+    };
     match r {
-        Ok(rep) => { o.ok = true; o.unloaded = rep.unloaded; o.took_ms = rep.took_ms; }
-        Err(LoadError::UnknownModel(id)) => { o.error = "unknown"; o.detail = id; }
-        Err(LoadError::SizeUnknown(id)) => { o.error = "size_unknown"; o.detail = id; }
-        Err(LoadError::WontFit(PlanError::TooBig { need_mb, usable_mb })) => { o.error = "too_big"; o.need_mb = need_mb; o.usable_mb = usable_mb; }
-        Err(LoadError::WontFit(PlanError::PinnedInTheWay { need_mb, free_after_unpinned_mb })) => { o.error = "pinned_in_the_way"; o.need_mb = need_mb; o.usable_mb = free_after_unpinned_mb; }
-        Err(LoadError::Broken(id)) => { o.error = "broken"; o.detail = id; }
-        Err(LoadError::TimedOut(id)) => { o.error = "timed_out"; o.detail = id; }
-        Err(LoadError::Engine(e)) => { o.error = "engine"; o.detail = e; }
+        Ok(rep) => {
+            o.ok = true;
+            o.unloaded = rep.unloaded;
+            o.took_ms = rep.took_ms;
+        }
+        Err(LoadError::UnknownModel(id)) => {
+            o.error = "unknown";
+            o.detail = id;
+        }
+        Err(LoadError::SizeUnknown(id)) => {
+            o.error = "size_unknown";
+            o.detail = id;
+        }
+        Err(LoadError::WontFit(PlanError::TooBig { need_mb, usable_mb })) => {
+            o.error = "too_big";
+            o.need_mb = need_mb;
+            o.usable_mb = usable_mb;
+        }
+        Err(LoadError::WontFit(PlanError::PinnedInTheWay {
+            need_mb,
+            free_after_unpinned_mb,
+        })) => {
+            o.error = "pinned_in_the_way";
+            o.need_mb = need_mb;
+            o.usable_mb = free_after_unpinned_mb;
+        }
+        Err(LoadError::Broken(id)) => {
+            o.error = "broken";
+            o.detail = id;
+        }
+        Err(LoadError::TimedOut(id)) => {
+            o.error = "timed_out";
+            o.detail = id;
+        }
+        Err(LoadError::Engine(e)) => {
+            o.error = "engine";
+            o.detail = e;
+        }
     }
     o
 }
@@ -90,8 +128,16 @@ fn kind(e: &Event) -> (&'static str, Option<u64>) {
 /// The exact status the screen shows, worked out from the events (shared rule in `superapp_engine::status`).
 /// `run_from` is where the current run starts in the list: after "Try again", older crashes and the old
 /// "gave up" stay in the history but no longer decide the state.
-pub fn status_from(installed: bool, events: &[(u64, Event)], run_from: usize, budget_mb: u64) -> StatusOut {
-    let only: Vec<Event> = events[run_from.min(events.len())..].iter().map(|(_, e)| e.clone()).collect();
+pub fn status_from(
+    installed: bool,
+    events: &[(u64, Event)],
+    run_from: usize,
+    budget_mb: u64,
+) -> StatusOut {
+    let only: Vec<Event> = events[run_from.min(events.len())..]
+        .iter()
+        .map(|(_, e)| e.clone())
+        .collect();
     let sum = summarize(&only);
     let (state, after_ms) = if !installed {
         ("not_installed", 0)
@@ -105,20 +151,53 @@ pub fn status_from(installed: bool, events: &[(u64, Event)], run_from: usize, bu
             State::Stopped => ("stopped", 0),
         }
     };
-    let mut out: Vec<EventOut> = events.iter().map(|(t, e)| { let (k, a) = kind(e); EventOut { at_ms: *t, kind: k, after_ms: a } }).collect();
+    let mut out: Vec<EventOut> = events
+        .iter()
+        .map(|(t, e)| {
+            let (k, a) = kind(e);
+            EventOut {
+                at_ms: *t,
+                kind: k,
+                after_ms: a,
+            }
+        })
+        .collect();
     if !installed {
-        out.insert(0, EventOut { at_ms: 0, kind: "notInstalled", after_ms: None });
+        out.insert(
+            0,
+            EventOut {
+                at_ms: 0,
+                kind: "notInstalled",
+                after_ms: None,
+            },
+        );
     }
     // Keep the list short: the screen shows the last few; "What happened" (later) keeps the full log on disk.
     let drop = out.len().saturating_sub(200);
     out.drain(..drop);
-    StatusOut { state, after_ms, restarts: sum.restarts, used_mb: 0, budget_mb, models: Vec::new(), events: out }
+    StatusOut {
+        state,
+        after_ms,
+        restarts: sum.restarts,
+        used_mb: 0,
+        budget_mb,
+        models: Vec::new(),
+        events: out,
+    }
 }
 
 /// Where to look for llama-server, in order. The first that exists wins.
 /// 1. SUPERAPP_LLAMA_SERVER (for development and tests)  2. the app's data folder  3. next to the app.
-pub fn find_server(env_path: Option<String>, data_dir: Option<&Path>, exe_dir: Option<&Path>) -> Option<PathBuf> {
-    let name = if cfg!(windows) { "llama-server.exe" } else { "llama-server" };
+pub fn find_server(
+    env_path: Option<String>,
+    data_dir: Option<&Path>,
+    exe_dir: Option<&Path>,
+) -> Option<PathBuf> {
+    let name = if cfg!(windows) {
+        "llama-server.exe"
+    } else {
+        "llama-server"
+    };
     let mut tries: Vec<PathBuf> = Vec::new();
     if let Some(p) = env_path.filter(|p| !p.trim().is_empty()) {
         tries.push(PathBuf::from(p.trim()));
@@ -138,16 +217,34 @@ pub fn find_server(env_path: Option<String>, data_dir: Option<&Path>, exe_dir: O
 /// Every rung starts in the engine's own folder (llama.cpp also loads its parts from the current folder).
 pub fn ladder_for(program: &Path) -> (Option<PathBuf>, Vec<Variant>) {
     let cwd = program.parent().map(Path::to_path_buf);
-    let mut rungs = vec![Variant { label: "without the job object".into(), program: None, extra_args: vec![], env: vec![], use_job: false }];
-    let cpu = program.parent().and_then(Path::parent).map(|d| d.join("engine-cpu").join(program.file_name().unwrap_or_default()));
+    let mut rungs = vec![Variant {
+        label: "without the job object".into(),
+        program: None,
+        extra_args: vec![],
+        env: vec![],
+        use_job: false,
+    }];
+    let cpu = program.parent().and_then(Path::parent).map(|d| {
+        d.join("engine-cpu")
+            .join(program.file_name().unwrap_or_default())
+    });
     if let Some(cpu) = cpu.filter(|p| p.is_file()) {
-        rungs.push(Variant { label: "cpu engine (slower, no graphics chip)".into(), program: Some(cpu.to_string_lossy().into_owned()), extra_args: vec![], env: vec![], use_job: true });
+        rungs.push(Variant {
+            label: "cpu engine (slower, no graphics chip)".into(),
+            program: Some(cpu.to_string_lossy().into_owned()),
+            extra_args: vec![],
+            env: vec![],
+            use_job: true,
+        });
     }
     (cwd, rungs)
 }
 
 fn free_port() -> u16 {
-    std::net::TcpListener::bind("127.0.0.1:0").and_then(|l| l.local_addr()).map(|a| a.port()).unwrap_or(8790)
+    std::net::TcpListener::bind("127.0.0.1:0")
+        .and_then(|l| l.local_addr())
+        .map(|a| a.port())
+        .unwrap_or(8790)
 }
 
 #[derive(Default)]
@@ -200,17 +297,30 @@ impl EngineHost {
 
     /// Start the supervisor in the background. Does nothing if no server is installed or one is running.
     pub fn start(&self) {
-        let Some(program) = self.program.clone() else { return };
+        let Some(program) = self.program.clone() else {
+            return;
+        };
         let mut th = self.thread.lock().unwrap();
         if th.as_ref().is_some_and(|h| !h.is_finished()) {
             return;
         }
         let port = free_port();
-        let mut args = vec!["--host".to_string(), "127.0.0.1".to_string(), "--port".to_string(), port.to_string()];
+        let mut args = vec![
+            "--host".to_string(),
+            "127.0.0.1".to_string(),
+            "--port".to_string(),
+            port.to_string(),
+        ];
         if let Some(dir) = &self.models_dir {
             let _ = std::fs::create_dir_all(dir);
             // Router mode. The router's own unloading is off: the app's planner is the one decider.
-            for a in ["--models-dir", &dir.to_string_lossy(), "--models-max", "0", "--no-models-autoload"] {
+            for a in [
+                "--models-dir",
+                &dir.to_string_lossy(),
+                "--models-max",
+                "0",
+                "--no-models-autoload",
+            ] {
                 args.push(a.to_string());
             }
             // R3: the meaning model needs its own settings (embeddings on). Written only when it is
@@ -222,7 +332,15 @@ impl EngineHost {
                     args.push(preset.to_string_lossy().into_owned());
                 }
             }
-            let mut m = Manager::new(HttpRouter { port, timeout: Duration::from_secs(10), base_dir: dir.clone() }, self.budget_mb, self.reserve_mb);
+            let mut m = Manager::new(
+                HttpRouter {
+                    port,
+                    timeout: Duration::from_secs(10),
+                    base_dir: dir.clone(),
+                },
+                self.budget_mb,
+                self.reserve_mb,
+            );
             m.pinned = self.pinned.iter().cloned().collect();
             *self.manager.lock().unwrap() = Some(m);
         }
@@ -248,11 +366,20 @@ impl EngineHost {
         let inner = self.inner.clone();
         let born = self.born;
         let sup = Supervisor::new(cfg).with_hook(Box::new(move |e| {
-            inner.lock().unwrap().events.push((born.elapsed().as_millis() as u64, e.clone()));
+            inner
+                .lock()
+                .unwrap()
+                .events
+                .push((born.elapsed().as_millis() as u64, e.clone()));
         }));
         *self.stop.lock().unwrap() = Some(sup.stop_switch());
         let mut sup = sup;
-        *th = Some(std::thread::Builder::new().name("engine".into()).spawn(move || sup.run_until_stopped()).expect("engine thread"));
+        *th = Some(
+            std::thread::Builder::new()
+                .name("engine".into())
+                .spawn(move || sup.run_until_stopped())
+                .expect("engine thread"),
+        );
     }
 
     /// "Try again" after the engine gave up: forget the old crashes and start fresh.
@@ -278,7 +405,12 @@ impl EngineHost {
     pub fn status(&self) -> StatusOut {
         let mut out = {
             let inner = self.inner.lock().unwrap();
-            status_from(self.program.is_some(), &inner.events, inner.run_from, self.budget_mb)
+            status_from(
+                self.program.is_some(),
+                &inner.events,
+                inner.run_from,
+                self.budget_mb,
+            )
         };
         if out.state == "ready" {
             if let Some(list) = self.list_quick() {
@@ -294,7 +426,13 @@ impl EngineHost {
     fn list_quick(&self) -> Option<Vec<superapp_engine::router::ModelInfo>> {
         let port = (*self.port.lock().unwrap())?;
         let dir = self.models_dir.clone()?;
-        HttpRouter { port, timeout: Duration::from_millis(800), base_dir: dir }.list().ok()
+        HttpRouter {
+            port,
+            timeout: Duration::from_millis(800),
+            base_dir: dir,
+        }
+        .list()
+        .ok()
     }
 
     /// The port the engine listens on (127.0.0.1 only), once started.
@@ -308,7 +446,12 @@ impl EngineHost {
         list.into_iter()
             .map(|m| ModelOut {
                 pinned: self.pinned.contains(&m.id),
-                state: match m.state { ModelState::Unloaded => "unloaded", ModelState::Loading => "loading", ModelState::Loaded => "loaded", ModelState::Failed => "failed" },
+                state: match m.state {
+                    ModelState::Unloaded => "unloaded",
+                    ModelState::Loading => "loading",
+                    ModelState::Loaded => "loaded",
+                    ModelState::Failed => "failed",
+                },
                 size_mb: m.size_mb,
                 id: m.id,
             })
@@ -318,20 +461,47 @@ impl EngineHost {
     /// Load a model, unloading others first if the plan says so. Can take a while: call off the UI thread.
     pub fn load(&self, id: &str) -> LoadOut {
         if self.status().state != "ready" {
-            return LoadOut { ok: false, error: "not_running", unloaded: vec![], took_ms: 0, need_mb: 0, usable_mb: 0, detail: String::new() };
+            return LoadOut {
+                ok: false,
+                error: "not_running",
+                unloaded: vec![],
+                took_ms: 0,
+                need_mb: 0,
+                usable_mb: 0,
+                detail: String::new(),
+            };
         }
         let mut g = self.manager.lock().unwrap();
         match g.as_mut() {
             Some(m) => load_out(m.ensure_loaded(id)),
-            None => LoadOut { ok: false, error: "not_running", unloaded: vec![], took_ms: 0, need_mb: 0, usable_mb: 0, detail: String::new() },
+            None => LoadOut {
+                ok: false,
+                error: "not_running",
+                unloaded: vec![],
+                took_ms: 0,
+                need_mb: 0,
+                usable_mb: 0,
+                detail: String::new(),
+            },
         }
     }
 
     pub fn unload(&self, id: &str) -> LoadOut {
         let mut g = self.manager.lock().unwrap();
         match g.as_mut() {
-            Some(m) => load_out(m.unload(id).map(|_| superapp_engine::router::LoadReport { unloaded: vec![id.to_string()], took_ms: 0 })),
-            None => LoadOut { ok: false, error: "not_running", unloaded: vec![], took_ms: 0, need_mb: 0, usable_mb: 0, detail: String::new() },
+            Some(m) => load_out(m.unload(id).map(|_| superapp_engine::router::LoadReport {
+                unloaded: vec![id.to_string()],
+                took_ms: 0,
+            })),
+            None => LoadOut {
+                ok: false,
+                error: "not_running",
+                unloaded: vec![],
+                took_ms: 0,
+                need_mb: 0,
+                usable_mb: 0,
+                detail: String::new(),
+            },
         }
     }
 }

@@ -13,7 +13,10 @@
 //!
 //! Everything stays on this computer: the engine listens on 127.0.0.1 only.
 
-use crate::chats::{now_ms, title_of, ChatRow, ChatStore, CheckedCite, CheckedNum, SavedChat, SavedFrom, SavedTurn, StoreError};
+use crate::chats::{
+    now_ms, title_of, ChatRow, ChatStore, CheckedCite, CheckedNum, SavedChat, SavedFrom, SavedTurn,
+    StoreError,
+};
 use crate::host::EngineHost;
 use crate::models::ModelsDesk;
 use crate::money_turn::{self, MoneyFix, Reading};
@@ -23,52 +26,120 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use superapp_engine::jobs::detect;
 use superapp_engine::research::{self, Plan, Route};
-use superapp_engine::web::needs_web;
 use superapp_engine::stream::{self, ChatError, Msg, Piece};
+use superapp_engine::web::needs_web;
 
 /// What the screen hears during one turn (sent as Tauri events "chat").
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ChatEvent {
     /// The plan: job, model and why (before any loading).
-    Plan { job: String, sure: bool, model: String, why: String, unload: Vec<String> },
+    Plan {
+        job: String,
+        sure: bool,
+        model: String,
+        why: String,
+        unload: Vec<String>,
+    },
     /// The model is being loaded (can take seconds for a big one).
-    Loading { model: String },
-    Token { text: String },
+    Loading {
+        model: String,
+    },
+    Token {
+        text: String,
+    },
     /// A calculation that can be read two ways (ton, kilo, comma, percent): the app asks instead of guessing.
-    Ask { code: String, detail: String },
-    Thinking { text: String },
+    Ask {
+        code: String,
+        detail: String,
+    },
+    Thinking {
+        text: String,
+    },
     /// The question needs the internet and Ali must say yes first (cards A/C). `queries`: the lines
     /// that would be searched; `clean`: the same without private things (empty = nothing private).
     /// `understood`: the model's one line (empty when code alone decided). The turn ends here, unsaved.
-    WebAsk { reason: String, understood: String, queries: Vec<String>, clean: Vec<String>, private: Vec<String> },
+    WebAsk {
+        reason: String,
+        understood: String,
+        queries: Vec<String>,
+        clean: Vec<String>,
+        private: Vec<String>,
+    },
     /// What the model understood Ali wants (S1), and where it will look: local | search | weather | rate.
     /// `depth`: speed | balanced | deep (R2), empty for local.
-    Understood { text: String, route: String, deep: bool, depth: String },
+    Understood {
+        text: String,
+        route: String,
+        deep: bool,
+        depth: String,
+    },
     /// One research step as it happens (S3): known | search | read | round | blocked | cleaned.
-    WebStep { step: String, detail: String },
+    WebStep {
+        step: String,
+        detail: String,
+    },
     /// Numbers in the answer, each with the sources that hold it (S4). Empty sources = couldn't confirm.
-    Checked { numbers: Vec<CheckedNum>, #[serde(default, skip_serializing_if = "Vec::is_empty")] cites: Vec<CheckedCite>,
+    Checked {
+        numbers: Vec<CheckedNum>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        cites: Vec<CheckedCite>,
         /// C1 on screen (U9): (copy, original) — "[3] is a copy of [2], counted once".
-        #[serde(default, skip_serializing_if = "Vec::is_empty")] copies: Vec<(usize, usize)> },
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        copies: Vec<(usize, usize)>,
+    },
     /// Some sources came from the copies saved on this laptop (R6): how many, how many were fetched now,
     /// the oldest saved time (unix seconds) and whether an old copy stood in for a failed internet.
-    WebSaved { from_saved: usize, fetched: usize, oldest: u64, stale: bool },
+    WebSaved {
+        from_saved: usize,
+        fetched: usize,
+        oldest: u64,
+        stale: bool,
+    },
     /// Searching the web with exactly these words (the line with Stop).
     /// `depth`: speed | balanced | deep; `picked`: Ali chose it (else the model did); `rounds`: at most.
-    Searching { query: String, reason: String, depth: String, picked: bool, rounds: usize },
+    Searching {
+        query: String,
+        reason: String,
+        depth: String,
+        picked: bool,
+        rounds: usize,
+    },
     /// The pages found; the answer that follows cites them as [1], [2]. `at`: when they were fetched.
-    Sources { query: String, at: String, sources: Vec<Source> },
+    Sources {
+        query: String,
+        at: String,
+        sources: Vec<Source>,
+    },
     /// The search could not run (offline | blocked | service): the answer comes
     /// from the laptop and is marked "may be old".
-    WebFailed { code: String },
-    Done { model: String, finish: String, first_ms: Option<u64>, total_ms: u64, load_ms: u64 },
+    WebFailed {
+        code: String,
+    },
+    Done {
+        model: String,
+        finish: String,
+        first_ms: Option<u64>,
+        total_ms: u64,
+        load_ms: u64,
+    },
     /// A money conversion worked out by code with a web rate (U1): the card.
-    Money { card: Box<crate::money_turn::MoneyCard> },
+    Money {
+        card: Box<crate::money_turn::MoneyCard>,
+    },
     /// A money question that can be read more than one way: the app asks with buttons (U5).
-    MoneyAsk { ask: crate::money_turn::MoneyAsk },
+    MoneyAsk {
+        ask: crate::money_turn::MoneyAsk,
+    },
+    /// A Hijri date, holiday or working-days answer computed by code (H1–H5).
+    Date {
+        card: Box<crate::date_turn::DateCard>,
+    },
     /// code: engine_not_ready | busy | empty | nothing_downloaded | nothing_fits | manual_too_big | load | engine | in_stream | stopped
-    Error { code: String, detail: String },
+    Error {
+        code: String,
+        detail: String,
+    },
 }
 
 /// Ali's private assistant: the instructions every model gets first.
@@ -90,19 +161,36 @@ pub fn system_prompt(today: Option<&str>) -> String {
 
 /// What the model reads: ONE system message (instructions, today's date, and the web sources note if
 /// any; some models refuse a second system message), the newest history that fits, then Ali's words.
-pub fn messages(today: Option<&str>, web_note: Option<&str>, history: &[Msg], text: &str) -> Vec<Msg> {
+pub fn messages(
+    today: Option<&str>,
+    web_note: Option<&str>,
+    history: &[Msg],
+    text: &str,
+) -> Vec<Msg> {
     let mut system = system_prompt(today);
-    if let Some(n) = web_note { system = format!("{system}\n\n{n}"); }
+    if let Some(n) = web_note {
+        system = format!("{system}\n\n{n}");
+    }
     let web_chars = web_note.map_or(0, |n| n.chars().count());
-    let mut msgs = vec![Msg { role: "system".into(), content: system }];
-    msgs.extend(trim_history(history, HISTORY_CHARS.saturating_sub(text.chars().count() + web_chars)));
-    msgs.push(Msg { role: "user".into(), content: text.to_string() });
+    let mut msgs = vec![Msg {
+        role: "system".into(),
+        content: system,
+    }];
+    msgs.extend(trim_history(
+        history,
+        HISTORY_CHARS.saturating_sub(text.chars().count() + web_chars),
+    ));
+    msgs.push(Msg {
+        role: "user".into(),
+        content: text.to_string(),
+    });
     msgs
 }
 
 /// Arabic letters in the message (Arabic digits alone don't count).
 pub fn is_arabic(text: &str) -> bool {
-    text.chars().any(|c| ('\u{0600}'..='\u{06FF}').contains(&c) && !('\u{0660}'..='\u{0669}').contains(&c))
+    text.chars()
+        .any(|c| ('\u{0600}'..='\u{06FF}').contains(&c) && !('\u{0660}'..='\u{0669}').contains(&c))
 }
 
 /// Keep the conversation small enough for the model's memory: the newest turns, up to this many characters.
@@ -133,34 +221,86 @@ pub struct ChatDesk {
     depth_next: Mutex<Option<research::Depth>>,
     /// Ali tapped a money button ("Change" / a choice) for the next question.
     money_fix: Mutex<Option<MoneyFix>>,
+    /// Settings → Dates: calendar, Ali's "Egypt announced" fixes, the Hijri line (on this laptop).
+    pub dates: crate::date_turn::DateStore,
 }
 
 /// One event changes the turn being saved, the same way the screen's `apply` does.
 pub fn record(t: &mut SavedTurn, e: &ChatEvent) {
     match e {
-        ChatEvent::Plan { job, model, why, .. } => { t.job = job.clone(); t.model = model.clone(); t.why = why.clone(); }
+        ChatEvent::Plan {
+            job, model, why, ..
+        } => {
+            t.job = job.clone();
+            t.model = model.clone();
+            t.why = why.clone();
+        }
         ChatEvent::Loading { model } => t.model = model.clone(),
         ChatEvent::Token { text } => t.answer.push_str(text),
         ChatEvent::Thinking { text } => t.thinking.push_str(text),
         ChatEvent::Ask { code, detail } => t.ask = Some((code.clone(), detail.clone())),
-        ChatEvent::Searching { query, depth, .. } => { let w = t.web.get_or_insert_with(Default::default); w.query = query.clone(); w.depth = depth.clone(); }
+        ChatEvent::Searching { query, depth, .. } => {
+            let w = t.web.get_or_insert_with(Default::default);
+            w.query = query.clone();
+            w.depth = depth.clone();
+        }
         ChatEvent::Sources { at, sources, .. } => {
             let w = t.web.get_or_insert_with(Default::default);
             w.at = at.clone();
             w.sources = sources.clone();
         }
-        ChatEvent::WebFailed { code } => t.web.get_or_insert_with(Default::default).failed = Some(code.clone()),
+        ChatEvent::WebFailed { code } => {
+            t.web.get_or_insert_with(Default::default).failed = Some(code.clone())
+        }
         ChatEvent::WebAsk { .. } => {}
-        ChatEvent::Understood { text, route, .. } if route != "local" => t.web.get_or_insert_with(Default::default).understood = text.clone(),
+        ChatEvent::Understood { text, route, .. } if route != "local" => {
+            t.web.get_or_insert_with(Default::default).understood = text.clone()
+        }
         ChatEvent::Understood { .. } => {}
-        ChatEvent::WebStep { step, detail } => t.web.get_or_insert_with(Default::default).steps.push((step.clone(), detail.clone())),
-        ChatEvent::Checked { numbers, cites, copies } => { let w = t.web.get_or_insert_with(Default::default); w.checked = numbers.clone(); w.cites = cites.clone(); w.copies = copies.clone(); }
-        ChatEvent::WebSaved { from_saved, fetched, oldest, stale } => t.web.get_or_insert_with(Default::default).saved = Some(SavedFrom { from_saved: *from_saved, fetched: *fetched, oldest: *oldest, stale: *stale }),
-        ChatEvent::Done { model, finish, first_ms, total_ms, load_ms } => {
-            t.model = model.clone(); t.finish = finish.clone(); t.first_ms = *first_ms; t.total_ms = *total_ms; t.load_ms = *load_ms;
+        ChatEvent::WebStep { step, detail } => t
+            .web
+            .get_or_insert_with(Default::default)
+            .steps
+            .push((step.clone(), detail.clone())),
+        ChatEvent::Checked {
+            numbers,
+            cites,
+            copies,
+        } => {
+            let w = t.web.get_or_insert_with(Default::default);
+            w.checked = numbers.clone();
+            w.cites = cites.clone();
+            w.copies = copies.clone();
+        }
+        ChatEvent::WebSaved {
+            from_saved,
+            fetched,
+            oldest,
+            stale,
+        } => {
+            t.web.get_or_insert_with(Default::default).saved = Some(SavedFrom {
+                from_saved: *from_saved,
+                fetched: *fetched,
+                oldest: *oldest,
+                stale: *stale,
+            })
+        }
+        ChatEvent::Done {
+            model,
+            finish,
+            first_ms,
+            total_ms,
+            load_ms,
+        } => {
+            t.model = model.clone();
+            t.finish = finish.clone();
+            t.first_ms = *first_ms;
+            t.total_ms = *total_ms;
+            t.load_ms = *load_ms;
         }
         ChatEvent::Money { card } => t.money = Some((**card).clone()),
         ChatEvent::MoneyAsk { ask } => t.money_ask = Some(ask.clone()),
+        ChatEvent::Date { card } => t.date = Some((**card).clone()),
         ChatEvent::Error { .. } => {}
     }
 }
@@ -171,7 +311,9 @@ pub fn trim_history(h: &[Msg], limit: usize) -> Vec<Msg> {
     let mut used = 0;
     for m in h.iter().rev() {
         let n = m.content.chars().count();
-        if used + n > limit && !out.is_empty() { break; }
+        if used + n > limit && !out.is_empty() {
+            break;
+        }
         used += n;
         out.push(m.clone());
     }
@@ -181,23 +323,38 @@ pub fn trim_history(h: &[Msg], limit: usize) -> Vec<Msg> {
 
 impl ChatDesk {
     pub fn with_store(store: ChatStore) -> Self {
-        Self { store: Some(store), ..Default::default() }
+        Self {
+            store: Some(store),
+            ..Default::default()
+        }
     }
 
     /// The saved chats, newest first (or only those matching `query`).
     pub fn list(&self, query: &str) -> Vec<ChatRow> {
-        match &self.store { Some(s) if query.trim().is_empty() => s.list(), Some(s) => s.search(query), None => vec![] }
+        match &self.store {
+            Some(s) if query.trim().is_empty() => s.list(),
+            Some(s) => s.search(query),
+            None => vec![],
+        }
     }
 
     /// Open a saved chat: its turns come back on screen and in the model's memory.
     pub fn open(&self, id: &str) -> Result<SavedChat, StoreError> {
-        if self.busy.load(Ordering::SeqCst) { return Err(StoreError::Busy); }
+        if self.busy.load(Ordering::SeqCst) {
+            return Err(StoreError::Busy);
+        }
         let chat = self.store.as_ref().ok_or(StoreError::NotFound)?.load(id)?;
         let mut h = self.history.lock().unwrap();
         h.clear();
         for t in &chat.turns {
-            h.push(Msg { role: "user".into(), content: t.user.clone() });
-            h.push(Msg { role: "assistant".into(), content: t.answer.clone() });
+            h.push(Msg {
+                role: "user".into(),
+                content: t.user.clone(),
+            });
+            h.push(Msg {
+                role: "assistant".into(),
+                content: t.answer.clone(),
+            });
         }
         drop(h);
         *self.current.lock().unwrap() = Some(chat.clone());
@@ -207,47 +364,98 @@ impl ChatDesk {
     /// Move a saved chat to the trash folder (the screen asks Ali first). If it is open, start a new one.
     pub fn trash(&self, id: &str) -> Result<(), StoreError> {
         self.store.as_ref().ok_or(StoreError::NotFound)?.trash(id)?;
-        if self.current_id().as_deref() == Some(id) { self.clear(); }
+        if self.current_id().as_deref() == Some(id) {
+            self.clear();
+        }
         Ok(())
     }
 
     /// "Search again now" (R6): the next web search skips the saved copies and saves fresh ones.
-    pub fn search_again(&self) { self.refresh_next.store(true, Ordering::SeqCst); }
+    pub fn search_again(&self) {
+        self.refresh_next.store(true, Ordering::SeqCst);
+    }
 
     /// Ali's tap on the depth row (R2) for the next question; None = Auto (the model picks).
-    pub fn set_depth(&self, d: Option<research::Depth>) { *self.depth_next.lock().unwrap() = d; }
+    pub fn set_depth(&self, d: Option<research::Depth>) {
+        *self.depth_next.lock().unwrap() = d;
+    }
 
     /// Ali's money button (U2 "Change", U5 choices) for the next question.
-    pub fn set_money_fix(&self, f: Option<MoneyFix>) { *self.money_fix.lock().unwrap() = f; }
+    pub fn set_money_fix(&self, f: Option<MoneyFix>) {
+        *self.money_fix.lock().unwrap() = f;
+    }
 
     /// The money step (U1–U6): Ali's question already read and checked by code. Asks with buttons, or
     /// fetches the rate from the web (direct → opposite → via USD) and lets code do the maths.
-    fn money_turn(&self, desk: &ModelsDesk, text: &str, reading: Reading, t0: std::time::Instant, emit: &mut dyn FnMut(ChatEvent)) {
+    fn money_turn(
+        &self,
+        desk: &ModelsDesk,
+        text: &str,
+        reading: Reading,
+        t0: std::time::Instant,
+        emit: &mut dyn FnMut(ChatEvent),
+    ) {
         let arabic = is_arabic(text);
         let (from, to, amount, amount_text, read, by, others) = match reading {
             Reading::Ask(a) => {
-                emit(ChatEvent::Plan { job: "Tool".into(), sure: false, model: "money".into(), why: "money_ask".into(), unload: vec![] });
+                emit(ChatEvent::Plan {
+                    job: "Tool".into(),
+                    sure: false,
+                    model: "money".into(),
+                    why: "money_ask".into(),
+                    unload: vec![],
+                });
                 let line = money_turn::ask_line(&a, arabic);
                 emit(ChatEvent::MoneyAsk { ask: a });
                 emit(ChatEvent::Token { text: line.clone() });
                 self.last_web.store(true, Ordering::SeqCst);
                 return self.finish_tool(desk, text, line, "money", "money_ask", t0, emit);
             }
-            Reading::Sure { amount, amount_text, from, to, read, by, others } => (from, to, amount, amount_text, read, by, others),
+            Reading::Sure {
+                amount,
+                amount_text,
+                from,
+                to,
+                read,
+                by,
+                others,
+            } => (from, to, amount, amount_text, read, by, others),
         };
-        emit(ChatEvent::Plan { job: "Tool".into(), sure: true, model: "money".into(), why: format!("money_{by}"), unload: vec![] });
-        emit(ChatEvent::WebStep { step: "known".into(), detail: "open.er-api.com".into() });
-        let now_unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        emit(ChatEvent::Plan {
+            job: "Tool".into(),
+            sure: true,
+            model: "money".into(),
+            why: format!("money_{by}"),
+            unload: vec![],
+        });
+        emit(ChatEvent::WebStep {
+            step: "known".into(),
+            detail: "open.er-api.com".into(),
+        });
+        let now_unix = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
         let refresh = self.refresh_next.swap(false, Ordering::SeqCst);
-        let sess = self.web.cache.as_deref().map(|c| superapp_engine::webcache::Session::new(c, &*self.web.web, now_unix, refresh));
-        let webref: &dyn superapp_engine::freesearch::Web = match &sess { Some(s) => s, None => &*self.web.web };
+        let sess =
+            self.web.cache.as_deref().map(|c| {
+                superapp_engine::webcache::Session::new(c, &*self.web.web, now_unix, refresh)
+            });
+        let webref: &dyn superapp_engine::freesearch::Web = match &sess {
+            Some(s) => s,
+            None => &*self.web.web,
+        };
         let got = money_turn::fetch(webref, &from, &to);
         let used = sess.as_ref().map(|s| s.used()).unwrap_or_default();
-        let made = got.as_ref().and_then(|(rates, route, updated)| money_turn::card(&amount, &amount_text, &from, &to, rates, route, updated).ok());
+        let made = got.as_ref().and_then(|(rates, route, updated)| {
+            money_turn::card(&amount, &amount_text, &from, &to, rates, route, updated).ok()
+        });
         self.last_web.store(true, Ordering::SeqCst);
         let Some(mut card) = made else {
             desk.log("money_failed", "open.er-api.com", format!("{from}->{to}"));
-            emit(ChatEvent::WebFailed { code: "offline".into() });
+            emit(ChatEvent::WebFailed {
+                code: "offline".into(),
+            });
             let line = money_turn::cant_line(&from, &to, arabic);
             emit(ChatEvent::Token { text: line.clone() });
             return self.finish_tool(desk, text, line, "money", "money_none", t0, emit);
@@ -256,18 +464,176 @@ impl ChatDesk {
         // ✓✓ (a second site): only when the internet answered now (a saved copy can't be checked against today's pages)
         if !used.stale {
             if let Some(one) = superapp_tools::money::plain_number(&card.rate.replace(',', "")) {
-                emit(ChatEvent::WebStep { step: "search".into(), detail: format!("1 {from} to {to}") });
+                emit(ChatEvent::WebStep {
+                    step: "search".into(),
+                    detail: format!("1 {from} to {to}"),
+                });
                 card.second = money_turn::second_site(webref, &from, &to, &one);
             }
         }
         card.read = read;
         card.by = by.into();
         card.others = others;
-        desk.log("money", "open.er-api.com", format!("{from}->{to} route:{} second:{} old:{} by:{by}", card.route, card.second.as_deref().unwrap_or("-"), card.old));
+        desk.log(
+            "money",
+            "open.er-api.com",
+            format!(
+                "{from}->{to} route:{} second:{} old:{} by:{by}",
+                card.route,
+                card.second.as_deref().unwrap_or("-"),
+                card.old
+            ),
+        );
         let line = money_turn::answer(&card, arabic);
-        emit(ChatEvent::Money { card: Box::new(card) });
+        emit(ChatEvent::Money {
+            card: Box::new(card),
+        });
         emit(ChatEvent::Token { text: line.clone() });
         self.finish_tool(desk, text, line, "money", "money", t0, emit)
+    }
+
+    pub fn with_dates(mut self, dates: crate::date_turn::DateStore) -> Self {
+        self.dates = dates;
+        self
+    }
+
+    /// Today from the laptop's clock, as the screen sent it.
+    pub fn today_date(&self) -> Option<superapp_tools::jiff::civil::Date> {
+        self.today
+            .lock()
+            .unwrap()
+            .as_deref()
+            .and_then(|t| superapp_tools::dates::parse_date(t).ok())
+    }
+
+    /// A Hijri / holiday question (H1–H4), answered by code. Today's date: internet first (U1).
+    #[allow(clippy::too_many_arguments)]
+    fn date_turn(
+        &self,
+        desk: &ModelsDesk,
+        text: &str,
+        r: Result<superapp_tools::hijri_quick::Question, (&'static str, String)>,
+        today: superapp_tools::jiff::civil::Date,
+        web: Option<&WebChoice>,
+        t0: std::time::Instant,
+        emit: &mut dyn FnMut(ChatEvent),
+    ) {
+        use superapp_tools::hijri_quick::{self as hq, Question};
+        let arabic = is_arabic(text);
+        let s = self.dates.get();
+        let fx = s.fixes();
+        let ctx = hq::Ctx {
+            today,
+            calc: s.calc(),
+            fixes: &fx,
+        };
+        let q = match r {
+            Ok(q) => q,
+            Err((code, detail)) => {
+                emit(ChatEvent::Plan {
+                    job: "Tool".into(),
+                    sure: true,
+                    model: "calendar".into(),
+                    why: "tool_ask".into(),
+                    unload: vec![],
+                });
+                emit(ChatEvent::Ask {
+                    code: code.into(),
+                    detail: detail.clone(),
+                });
+                return self.finish_tool(desk, text, detail, "calendar", "tool_ask", t0, emit);
+            }
+        };
+        let (card, en, ar, why) = if q == Question::Today {
+            // U1: internet first, following Settings → Internet (asks first when it's Off)
+            let settings = self.web.settings.get();
+            let use_web = match web {
+                Some(WebChoice::NoWeb) => false,
+                Some(c) if !c.lines().is_empty() => true,
+                _ => settings.auto,
+            };
+            if !use_web && web.is_none() {
+                *self.pending.lock().unwrap() = None;
+                return emit(ChatEvent::WebAsk {
+                    reason: "hijri_today".into(),
+                    understood: String::new(),
+                    queries: vec![crate::date_turn::QUERY.into()],
+                    clean: vec![],
+                    private: vec![],
+                });
+            }
+            emit(ChatEvent::Plan {
+                job: "Tool".into(),
+                sure: true,
+                model: "calendar".into(),
+                why: if use_web { "hijri_web" } else { "hijri_laptop" }.into(),
+                unload: vec![],
+            });
+            let got = if use_web {
+                emit(ChatEvent::WebStep {
+                    step: "search".into(),
+                    detail: crate::date_turn::QUERY.into(),
+                });
+                let now_unix = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_secs())
+                    .unwrap_or(0);
+                let refresh = self.refresh_next.swap(false, Ordering::SeqCst);
+                let sess = self.web.cache.as_deref().map(|c| {
+                    superapp_engine::webcache::Session::new(c, &*self.web.web, now_unix, refresh)
+                });
+                let webref: &dyn superapp_engine::freesearch::Web = match &sess {
+                    Some(x) => x,
+                    None => &*self.web.web,
+                };
+                crate::date_turn::from_web(webref, today, s.calc())
+            } else {
+                Err(())
+            };
+            let a = hq::answer(&q, &ctx).ok();
+            let card = crate::date_turn::today_card(today, &s, got, use_web);
+            let (en, ar) = a.map(|a| (a.en, a.ar)).unwrap_or_default();
+            let why = if card.source == "web" {
+                "hijri_web"
+            } else {
+                "hijri_laptop"
+            };
+            (card, en, ar, why)
+        } else {
+            emit(ChatEvent::Plan {
+                job: "Tool".into(),
+                sure: true,
+                model: "calendar".into(),
+                why: "hijri".into(),
+                unload: vec![],
+            });
+            match hq::answer(&q, &ctx) {
+                Ok(a) => (crate::date_turn::card(&a, &s.calc), a.en, a.ar, "hijri"),
+                Err((code, detail)) => {
+                    emit(ChatEvent::Ask {
+                        code: code.into(),
+                        detail: detail.clone(),
+                    });
+                    return self.finish_tool(desk, text, detail, "calendar", "tool_ask", t0, emit);
+                }
+            }
+        };
+        let line = crate::date_turn::line(&card, &en, &ar, arabic);
+        desk.log(
+            "hijri",
+            &card.source,
+            format!(
+                "kind:{} why:{} sites:{}",
+                card.kind,
+                card.why,
+                card.sites.join("+")
+            ),
+        );
+        emit(ChatEvent::Date {
+            card: Box::new(card),
+        });
+        emit(ChatEvent::Token { text: line.clone() });
+        self.finish_tool(desk, text, line, "calendar", why, t0, emit)
     }
 
     pub fn with_web(mut self, web: WebDesk) -> Self {
@@ -292,15 +658,26 @@ impl ChatDesk {
         let Some(store) = &self.store else { return };
         let mut cur = self.current.lock().unwrap();
         let now = now_ms();
-        let chat = cur.get_or_insert_with(|| SavedChat { id: store.new_id(), title: title_of(&turn.user), created_ms: now, updated_ms: now, turns: vec![] });
+        let chat = cur.get_or_insert_with(|| SavedChat {
+            id: store.new_id(),
+            title: title_of(&turn.user),
+            created_ms: now,
+            updated_ms: now,
+            turns: vec![],
+        });
         chat.turns.push(turn);
         chat.updated_ms = now;
-        if let Err(e) = store.save(chat) { eprintln!("chat not saved: {e:?}"); }
+        if let Err(e) = store.save(chat) {
+            eprintln!("chat not saved: {e:?}");
+        }
     }
 
     pub fn stop(&self) -> bool {
         match self.cancel.lock().unwrap().as_ref() {
-            Some(c) => { c.store(true, Ordering::SeqCst); true }
+            Some(c) => {
+                c.store(true, Ordering::SeqCst);
+                true
+            }
             None => false,
         }
     }
@@ -316,60 +693,180 @@ impl ChatDesk {
     }
 
     /// Run one turn. Blocks until the answer is finished: call it off the window's thread.
-    pub fn send(&self, host: &EngineHost, desk: &ModelsDesk, text: &str, has_image: bool, max_tokens: Option<u32>, emit: &mut dyn FnMut(ChatEvent)) {
+    pub fn send(
+        &self,
+        host: &EngineHost,
+        desk: &ModelsDesk,
+        text: &str,
+        has_image: bool,
+        max_tokens: Option<u32>,
+        emit: &mut dyn FnMut(ChatEvent),
+    ) {
         self.send_with(host, desk, text, has_image, max_tokens, None, emit)
     }
 
     /// The same, with Ali's answer to the web card ("search these words" / "answer without internet").
     #[allow(clippy::too_many_arguments)]
-    pub fn send_with(&self, host: &EngineHost, desk: &ModelsDesk, text: &str, has_image: bool, max_tokens: Option<u32>, web: Option<WebChoice>, emit: &mut dyn FnMut(ChatEvent)) {
-        if text.trim().is_empty() && !has_image { return emit(ChatEvent::Error { code: "empty".into(), detail: String::new() }); }
-        if self.busy.swap(true, Ordering::SeqCst) { return emit(ChatEvent::Error { code: "busy".into(), detail: String::new() }); }
-        let mut saved = SavedTurn { user: text.to_string(), ..Default::default() };
+    pub fn send_with(
+        &self,
+        host: &EngineHost,
+        desk: &ModelsDesk,
+        text: &str,
+        has_image: bool,
+        max_tokens: Option<u32>,
+        web: Option<WebChoice>,
+        emit: &mut dyn FnMut(ChatEvent),
+    ) {
+        if text.trim().is_empty() && !has_image {
+            return emit(ChatEvent::Error {
+                code: "empty".into(),
+                detail: String::new(),
+            });
+        }
+        if self.busy.swap(true, Ordering::SeqCst) {
+            return emit(ChatEvent::Error {
+                code: "busy".into(),
+                detail: String::new(),
+            });
+        }
+        let mut saved = SavedTurn {
+            user: text.to_string(),
+            ..Default::default()
+        };
         let mut done = false;
-        self.turn(host, desk, text, has_image, max_tokens, web.as_ref(), &mut |e| {
-            record(&mut saved, &e);
-            done |= matches!(e, ChatEvent::Done { .. });
-            emit(e)
-        });
+        self.turn(
+            host,
+            desk,
+            text,
+            has_image,
+            max_tokens,
+            web.as_ref(),
+            &mut |e| {
+                record(&mut saved, &e);
+                done |= matches!(e, ChatEvent::Done { .. });
+                emit(e)
+            },
+        );
         // Only finished turns are saved (the same ones the model remembers).
-        if done { self.keep(saved); }
+        if done {
+            self.keep(saved);
+        }
         *self.cancel.lock().unwrap() = None;
         self.busy.store(false, Ordering::SeqCst);
     }
 
     /// A turn answered by code (calculator or calendar): keep it in the history, log it, say done.
     #[allow(clippy::too_many_arguments)]
-    fn finish_tool(&self, desk: &ModelsDesk, text: &str, answer: String, tool: &str, why: &str, t0: std::time::Instant, emit: &mut dyn FnMut(ChatEvent)) {
+    fn finish_tool(
+        &self,
+        desk: &ModelsDesk,
+        text: &str,
+        answer: String,
+        tool: &str,
+        why: &str,
+        t0: std::time::Instant,
+        emit: &mut dyn FnMut(ChatEvent),
+    ) {
         let ms = t0.elapsed().as_millis() as u64;
         let mut h = self.history.lock().unwrap();
-        h.push(Msg { role: "user".into(), content: text.to_string() });
-        h.push(Msg { role: "assistant".into(), content: answer });
+        h.push(Msg {
+            role: "user".into(),
+            content: text.to_string(),
+        });
+        h.push(Msg {
+            role: "assistant".into(),
+            content: answer,
+        });
         drop(h);
-        desk.log("answered", tool, format!("job:Tool why:{why} first_ms:{ms}"));
-        emit(ChatEvent::Done { model: tool.into(), finish: "stop".into(), first_ms: Some(ms), total_ms: ms, load_ms: 0 })
+        desk.log(
+            "answered",
+            tool,
+            format!("job:Tool why:{why} first_ms:{ms}"),
+        );
+        emit(ChatEvent::Done {
+            model: tool.into(),
+            finish: "stop".into(),
+            first_ms: Some(ms),
+            total_ms: ms,
+            load_ms: 0,
+        })
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn turn(&self, host: &EngineHost, desk: &ModelsDesk, text: &str, has_image: bool, max_tokens: Option<u32>, web: Option<&WebChoice>, emit: &mut dyn FnMut(ChatEvent)) {
+    fn turn(
+        &self,
+        host: &EngineHost,
+        desk: &ModelsDesk,
+        text: &str,
+        has_image: bool,
+        max_tokens: Option<u32>,
+        web: Option<&WebChoice>,
+        emit: &mut dyn FnMut(ChatEvent),
+    ) {
         let cancel = Arc::new(AtomicBool::new(false));
         *self.cancel.lock().unwrap() = Some(cancel.clone());
         // 0: only a calculation? The calculator answers exactly, at once, with no model (code decides exact things).
         let t0 = std::time::Instant::now();
         // 0a: a date question ("how many days between…", "add 30 days to…", working days with Egypt's
         // Friday + Saturday weekend): the calendar answers exactly, in the language Ali wrote in.
-        if let Some(r) = superapp_tools::quick::quick_date(text) {
+        // 0a0: a Hijri or holiday question (H1–H4): code answers; today's date tries the internet first.
+        let today = self.today_date();
+        if let Some(today) = today {
+            if let Some(r) = superapp_tools::hijri_quick::read(text, today) {
+                return self.date_turn(desk, text, r, today, web, t0, emit);
+            }
+        }
+        let ds = self.dates.get();
+        let fx = ds.fixes();
+        let ctx = today.map(|t| superapp_tools::hijri_quick::Ctx {
+            today: t,
+            calc: ds.calc(),
+            fixes: &fx,
+        });
+        if let Some(r) = superapp_tools::quick::quick_date_with(text, ctx.as_ref()) {
             let arabic = is_arabic(text);
             let (answer, why) = match r {
                 Ok(a) => {
-                    let shown = if arabic { a.ar } else { a.en };
-                    emit(ChatEvent::Plan { job: "Tool".into(), sure: true, model: "calendar".into(), why: "tool_date".into(), unload: vec![] });
-                    emit(ChatEvent::Token { text: shown.clone() });
+                    let mut shown = if arabic { a.ar } else { a.en };
+                    emit(ChatEvent::Plan {
+                        job: "Tool".into(),
+                        sure: true,
+                        model: "calendar".into(),
+                        why: "tool_date".into(),
+                        unload: vec![],
+                    });
+                    // H5: working days skip Egypt's holidays, shown as a card
+                    if let Some(w) = &a.working {
+                        emit(ChatEvent::Date {
+                            card: Box::new(crate::date_turn::working_card(w, &ds.calc)),
+                        });
+                    }
+                    // U6: the Hijri line under a date answer, when Ali turned it on in Settings → Dates
+                    if ds.hijri_line {
+                        if let Some(line) = a
+                            .result
+                            .and_then(|d| crate::date_turn::hijri_line(d, &ds, arabic))
+                        {
+                            shown = format!("{shown}\n{line}");
+                        }
+                    }
+                    emit(ChatEvent::Token {
+                        text: shown.clone(),
+                    });
                     (shown, "tool_date")
                 }
                 Err((code, detail)) => {
-                    emit(ChatEvent::Plan { job: "Tool".into(), sure: true, model: "calendar".into(), why: "tool_ask".into(), unload: vec![] });
-                    emit(ChatEvent::Ask { code: code.into(), detail: detail.clone() });
+                    emit(ChatEvent::Plan {
+                        job: "Tool".into(),
+                        sure: true,
+                        model: "calendar".into(),
+                        why: "tool_ask".into(),
+                        unload: vec![],
+                    });
+                    emit(ChatEvent::Ask {
+                        code: code.into(),
+                        detail: detail.clone(),
+                    });
                     (detail, "tool_ask")
                 }
             };
@@ -378,13 +875,30 @@ impl ChatDesk {
         if let Some(q) = superapp_tools::quick::quick(text) {
             let (answer, why) = match q {
                 superapp_tools::quick::Quick::Answer { value, exact, .. } => {
-                    emit(ChatEvent::Plan { job: "Tool".into(), sure: true, model: "calculator".into(), why: if exact { "tool_exact" } else { "tool_rounded" }.into(), unload: vec![] });
-                    emit(ChatEvent::Token { text: value.clone() });
+                    emit(ChatEvent::Plan {
+                        job: "Tool".into(),
+                        sure: true,
+                        model: "calculator".into(),
+                        why: if exact { "tool_exact" } else { "tool_rounded" }.into(),
+                        unload: vec![],
+                    });
+                    emit(ChatEvent::Token {
+                        text: value.clone(),
+                    });
                     (value, if exact { "tool_exact" } else { "tool_rounded" })
                 }
                 superapp_tools::quick::Quick::Ask { error, detail, .. } => {
-                    emit(ChatEvent::Plan { job: "Tool".into(), sure: true, model: "calculator".into(), why: "tool_ask".into(), unload: vec![] });
-                    emit(ChatEvent::Ask { code: error.into(), detail: detail.clone() });
+                    emit(ChatEvent::Plan {
+                        job: "Tool".into(),
+                        sure: true,
+                        model: "calculator".into(),
+                        why: "tool_ask".into(),
+                        unload: vec![],
+                    });
+                    emit(ChatEvent::Ask {
+                        code: error.into(),
+                        detail: detail.clone(),
+                    });
                     (detail, "tool_ask")
                 }
             };
@@ -392,46 +906,89 @@ impl ChatDesk {
         }
         // 0a2: Ali tapped a money button ("Change" or a choice): his own pick, no model needed
         if let Some(f) = self.money_fix.lock().unwrap().take() {
-            if let Some(r) = money_turn::read(text, "", None, None, None, Some(&f)) { return self.money_turn(desk, text, r, t0, emit); }
+            if let Some(r) = money_turn::read(text, "", None, None, None, Some(&f)) {
+                return self.money_turn(desk, text, r, t0, emit);
+            }
         }
         // 0b: the engine isn't ready but the question needs the internet: code alone shows the card at
         // once (no model needed to ask), so Ali is never left waiting.
         let settings = self.web.settings.get();
         let engine_ready = host.port().is_some() && host.status().state == "ready";
         if !engine_ready {
-            if let Step::Ask { reason, queries, clean, private } = web_turn::decide(text, web, &settings, &self.web.names) {
+            if let Step::Ask {
+                reason,
+                queries,
+                clean,
+                private,
+            } = web_turn::decide(text, web, &settings, &self.web.names)
+            {
                 *self.pending.lock().unwrap() = None;
-                return emit(ChatEvent::WebAsk { reason: reason.into(), understood: String::new(), queries, clean, private: private.into_iter().map(String::from).collect() });
+                return emit(ChatEvent::WebAsk {
+                    reason: reason.into(),
+                    understood: String::new(),
+                    queries,
+                    clean,
+                    private: private.into_iter().map(String::from).collect(),
+                });
             }
         }
         let (Some(port), "ready") = (host.port(), host.status().state) else {
-            return emit(ChatEvent::Error { code: "engine_not_ready".into(), detail: host.status().state.into() });
+            return emit(ChatEvent::Error {
+                code: "engine_not_ready".into(),
+                detail: host.status().state.into(),
+            });
         };
         // 1–2: job, then model (the same chooser the Models screen shows)
         let d = detect(text, has_image);
         let job = format!("{:?}", d.job);
         let engine = host.models();
-        let loaded: Vec<(String, &str, Option<u64>)> = engine.iter().map(|m| (m.id.clone(), m.state, m.size_mb)).collect();
+        let loaded: Vec<(String, &str, Option<u64>)> = engine
+            .iter()
+            .map(|m| (m.id.clone(), m.state, m.size_mb))
+            .collect();
         let view = desk.view(&loaded, host.budget_mb(), host.reserve_mb);
         let Some(plan) = view.plans.into_iter().find(|p| p.job == job) else {
-            return emit(ChatEvent::Error { code: "nothing_downloaded".into(), detail: job });
+            return emit(ChatEvent::Error {
+                code: "nothing_downloaded".into(),
+                detail: job,
+            });
         };
         let Some(model) = plan.model.clone() else {
             desk.log("answer_failed", "", format!("{job}: {}", plan.error));
-            return emit(ChatEvent::Error { code: plan.error.into(), detail: job });
+            return emit(ChatEvent::Error {
+                code: plan.error.into(),
+                detail: job,
+            });
         };
-        emit(ChatEvent::Plan { job: job.clone(), sure: d.sure, model: model.clone(), why: plan.why.into(), unload: plan.unload.clone() });
+        emit(ChatEvent::Plan {
+            job: job.clone(),
+            sure: d.sure,
+            model: model.clone(),
+            why: plan.why.into(),
+            unload: plan.unload.clone(),
+        });
         // 3: load (the host's manager unloads per the memory plan)
         let mut load_ms = 0;
         if !engine.iter().any(|m| m.id == model && m.state == "loaded") {
-            emit(ChatEvent::Loading { model: model.clone() });
+            emit(ChatEvent::Loading {
+                model: model.clone(),
+            });
             let l = host.load(&model);
             if !l.ok {
-                desk.log("answer_failed", &model, format!("load: {} {}", l.error, l.detail));
-                return emit(ChatEvent::Error { code: "load".into(), detail: format!("{} {}", l.error, l.detail).trim().to_string() });
+                desk.log(
+                    "answer_failed",
+                    &model,
+                    format!("load: {} {}", l.error, l.detail),
+                );
+                return emit(ChatEvent::Error {
+                    code: "load".into(),
+                    detail: format!("{} {}", l.error, l.detail).trim().to_string(),
+                });
             }
             load_ms = l.took_ms;
-            if !l.unloaded.is_empty() { desk.log("unloaded", &l.unloaded.join(", "), format!("for:{model}")); }
+            if !l.unloaded.is_empty() {
+                desk.log("unloaded", &l.unloaded.join(", "), format!("for:{model}"));
+            }
         }
         // 3b: the internet (S1–S8). The model plans; code checks; Ali is asked when he must be.
         let mut web_note: Option<String> = None;
@@ -442,7 +999,13 @@ impl ChatDesk {
             (!a.text.trim().is_empty()).then_some(a.text)
         };
         let code_reason = needs_web(text).map(web_turn::reason_code);
-        let pending = self.pending.lock().unwrap().take().filter(|(t, _)| t == text).map(|(_, p)| p);
+        let pending = self
+            .pending
+            .lock()
+            .unwrap()
+            .take()
+            .filter(|(t, _)| t == text)
+            .map(|(_, p)| p);
         // R2: Ali's tap on ⚡ / ⚖ / 🔬 counts for this question only (None = Auto: the model picks)
         let ali_depth = self.depth_next.lock().unwrap().take();
         let wplan: Option<Plan> = match web {
@@ -451,28 +1014,69 @@ impl ChatDesk {
                 // Ali answered the card: search exactly the lines he saw (the plan behind it gives the route)
                 let lines = c.lines();
                 let mut p = pending.unwrap_or_else(|| fallback_plan(text));
-                if p.route == Route::Local { p.route = Route::Search; }
-                p.queries = if lines.is_empty() { vec![web_turn::words_of(text)] } else { lines };
+                if p.route == Route::Local {
+                    p.route = Route::Search;
+                }
+                p.queries = if lines.is_empty() {
+                    vec![web_turn::words_of(text)]
+                } else {
+                    lines
+                };
                 Some(p)
             }
-            None if code_reason.is_some() || settings.auto || self.last_web.load(Ordering::SeqCst) || research::asks_deep(text) || ali_depth.is_some() => {
+            None if code_reason.is_some()
+                || settings.auto
+                || self.last_web.load(Ordering::SeqCst)
+                || research::asks_deep(text)
+                || ali_depth.is_some() =>
+            {
                 let today = self.today.lock().unwrap().clone();
-                let raw = ask_model(research::plan_messages(today.as_deref(), &self.history(), text, code_reason), 400);
-                if cancel.load(Ordering::SeqCst) { return emit(ChatEvent::Error { code: "stopped".into(), detail: String::new() }); }
+                let raw = ask_model(
+                    research::plan_messages(today.as_deref(), &self.history(), text, code_reason),
+                    400,
+                );
+                if cancel.load(Ordering::SeqCst) {
+                    return emit(ChatEvent::Error {
+                        code: "stopped".into(),
+                        detail: String::new(),
+                    });
+                }
                 // An unreadable plan falls back to code alone (never stuck): code's reason, Ali's own words.
-                raw.and_then(|r| research::parse_plan(&r, text, code_reason)).or_else(|| code_reason.map(|_| fallback_plan(text)))
+                raw.and_then(|r| research::parse_plan(&r, text, code_reason))
+                    .or_else(|| code_reason.map(|_| fallback_plan(text)))
             }
             None => None,
         };
         // Ali's own pick wins over the model's (kept in the plan, so it survives the card)
-        let wplan = wplan.map(|mut p| { if let Some(d) = ali_depth { p.depth = d; if web.is_none() { p.queries.truncate(d.lines()); } } p });
+        let wplan = wplan.map(|mut p| {
+            if let Some(d) = ali_depth {
+                p.depth = d;
+                if web.is_none() {
+                    p.queries.truncate(d.lines());
+                }
+            }
+            p
+        });
         let mut used_web = false;
         if let Some(p) = wplan.clone().filter(|p| p.route != Route::Local) {
-            let reason: &'static str = if web.is_some() { "chosen" } else { code_reason.unwrap_or("model") };
-            if !p.understood.is_empty() { emit(ChatEvent::Understood { text: p.understood.clone(), route: p.route.code().into(), deep: p.deep(), depth: p.depth.code().into() }); }
+            let reason: &'static str = if web.is_some() {
+                "chosen"
+            } else {
+                code_reason.unwrap_or("model")
+            };
+            if !p.understood.is_empty() {
+                emit(ChatEvent::Understood {
+                    text: p.understood.clone(),
+                    route: p.route.code().into(),
+                    deep: p.deep(),
+                    depth: p.depth.code().into(),
+                });
+            }
             let mut names = p.names.clone();
             names.extend(self.web.names.iter().cloned());
-            let lines = if web.is_some() { p.queries.clone() } else {
+            let lines = if web.is_some() {
+                p.queries.clone()
+            } else {
                 // S5: code checks every line the model wrote; S6: Off → ask every time
                 let (safe, kinds) = research::safe_queries(&p.queries, text, &names);
                 // U2 (R4, Ali's OK 2026-12-05): before every Deep search, the plan card (Ali ticks, edits or
@@ -480,7 +1084,13 @@ impl ChatDesk {
                 let plan_card = kinds.is_empty() && p.depth == research::Depth::Deep;
                 if !settings.auto || !kinds.is_empty() || plan_card {
                     let reason = if plan_card { "deep_plan" } else { reason };
-                    let ask = ChatEvent::WebAsk { reason: reason.into(), understood: p.understood.clone(), queries: p.queries.clone(), clean: if kinds.is_empty() { vec![] } else { safe }, private: kinds.into_iter().map(String::from).collect() };
+                    let ask = ChatEvent::WebAsk {
+                        reason: reason.into(),
+                        understood: p.understood.clone(),
+                        queries: p.queries.clone(),
+                        clean: if kinds.is_empty() { vec![] } else { safe },
+                        private: kinds.into_iter().map(String::from).collect(),
+                    };
                     *self.pending.lock().unwrap() = Some((text.to_string(), p));
                     return emit(ask);
                 }
@@ -488,61 +1098,189 @@ impl ChatDesk {
             };
             // U1–U6: an amount to convert → the model's reading, checked by code; code does the maths
             if p.route == Route::Rate {
-                let chat: String = self.history().iter().rev().take(6).map(|m| m.content.as_str()).collect::<Vec<_>>().join("\n");
-                if let Some(r) = money_turn::read(text, &chat, p.money.as_ref(), p.from.as_deref(), p.to.as_deref(), None) {
+                let chat: String = self
+                    .history()
+                    .iter()
+                    .rev()
+                    .take(6)
+                    .map(|m| m.content.as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                if let Some(r) = money_turn::read(
+                    text,
+                    &chat,
+                    p.money.as_ref(),
+                    p.from.as_deref(),
+                    p.to.as_deref(),
+                    None,
+                ) {
                     return self.money_turn(desk, text, r, t0, emit);
                 }
             }
             used_web = true;
-            emit(ChatEvent::Searching { query: lines.join(" · "), reason: reason.into(), depth: p.depth.code().into(), picked: ali_depth.is_some(), rounds: p.depth.rounds() });
-            let when = self.clock.lock().unwrap().clone().or_else(|| self.today.lock().unwrap().clone()).unwrap_or_default();
-            let rjob = Job { text: text.to_string(), understood: p.understood.clone(), route: p.route, queries: lines, place: p.place.clone(), from: p.from.clone(), to: p.to.clone(), depth: p.depth, names, arabic: is_arabic(text), rounds: p.depth.rounds(), meaning_off: "", today: self.today.lock().unwrap().as_deref().and_then(superapp_engine::trust::parse_day) };
+            emit(ChatEvent::Searching {
+                query: lines.join(" · "),
+                reason: reason.into(),
+                depth: p.depth.code().into(),
+                picked: ali_depth.is_some(),
+                rounds: p.depth.rounds(),
+            });
+            let when = self
+                .clock
+                .lock()
+                .unwrap()
+                .clone()
+                .or_else(|| self.today.lock().unwrap().clone())
+                .unwrap_or_default();
+            let rjob = Job {
+                text: text.to_string(),
+                understood: p.understood.clone(),
+                route: p.route,
+                queries: lines,
+                place: p.place.clone(),
+                from: p.from.clone(),
+                to: p.to.clone(),
+                depth: p.depth,
+                names,
+                arabic: is_arabic(text),
+                rounds: p.depth.rounds(),
+                meaning_off: "",
+                today: self
+                    .today
+                    .lock()
+                    .unwrap()
+                    .as_deref()
+                    .and_then(superapp_engine::trust::parse_day),
+            };
             let t_web = std::time::Instant::now();
             // R6: saved copies first (when fresh), then the internet; "Search again now" skips them
-            let now_unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+            let now_unix = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
             let refresh = self.refresh_next.swap(false, Ordering::SeqCst);
-            let sess = self.web.cache.as_deref().map(|c| superapp_engine::webcache::Session::new(c, &*self.web.web, now_unix, refresh));
-            let webref: &dyn superapp_engine::freesearch::Web = match &sess { Some(s) => s, None => &*self.web.web };
+            let sess = self.web.cache.as_deref().map(|c| {
+                superapp_engine::webcache::Session::new(c, &*self.web.web, now_unix, refresh)
+            });
+            let webref: &dyn superapp_engine::freesearch::Web = match &sess {
+                Some(s) => s,
+                None => &*self.web.web,
+            };
             // R3: the meaning model, only when it is downloaded and fits without pushing the chat model out
-            let now_models: Vec<(String, &str, Option<u64>)> = host.models().into_iter().map(|m| (m.id, m.state, m.size_mb)).collect();
+            let now_models: Vec<(String, &str, Option<u64>)> = host
+                .models()
+                .into_iter()
+                .map(|m| (m.id, m.state, m.size_mb))
+                .collect();
             let fits = web_turn::meaning_fits(&now_models, host.budget_mb(), host.reserve_mb);
             let meaning_on = fits && {
-                let l = if now_models.iter().any(|m| m.0 == superapp_engine::meaning::ID && m.1 == "loaded") { None } else { Some(host.load(superapp_engine::meaning::ID)) };
-                if let Some(l) = &l { if !l.unloaded.is_empty() { desk.log("unloaded", &l.unloaded.join(", "), format!("for:{}", superapp_engine::meaning::ID)); } }
+                let l = if now_models
+                    .iter()
+                    .any(|m| m.0 == superapp_engine::meaning::ID && m.1 == "loaded")
+                {
+                    None
+                } else {
+                    Some(host.load(superapp_engine::meaning::ID))
+                };
+                if let Some(l) = &l {
+                    if !l.unloaded.is_empty() {
+                        desk.log(
+                            "unloaded",
+                            &l.unloaded.join(", "),
+                            format!("for:{}", superapp_engine::meaning::ID),
+                        );
+                    }
+                }
                 l.is_none_or(|l| l.ok)
             };
             // why not, told to Ali as a step (code decides; the screen only words it)
             let mut rjob = rjob;
-            rjob.meaning_off = if meaning_on { "" }
-                else if !now_models.iter().any(|m| m.0 == superapp_engine::meaning::ID) { "not_downloaded" }
-                else if fits { "failed" } else { "no_room" };
-            let meaning_fn = |t: &[String]| superapp_engine::meaning::embed(port, Some(superapp_engine::meaning::ID), t, std::time::Duration::from_secs(60));
-            let mref: Option<&web_turn::MeaningFn> = if meaning_on { Some(&meaning_fn) } else { None };
-            let found = web_turn::research(webref, &rjob, &when, &cancel, &mut ask_model, &mut |k, d| emit(ChatEvent::WebStep { step: k.into(), detail: d.into() }), mref);
+            rjob.meaning_off = if meaning_on {
+                ""
+            } else if !now_models
+                .iter()
+                .any(|m| m.0 == superapp_engine::meaning::ID)
+            {
+                "not_downloaded"
+            } else if fits {
+                "failed"
+            } else {
+                "no_room"
+            };
+            let meaning_fn = |t: &[String]| {
+                superapp_engine::meaning::embed(
+                    port,
+                    Some(superapp_engine::meaning::ID),
+                    t,
+                    std::time::Duration::from_secs(60),
+                )
+            };
+            let mref: Option<&web_turn::MeaningFn> =
+                if meaning_on { Some(&meaning_fn) } else { None };
+            let found = web_turn::research(
+                webref,
+                &rjob,
+                &when,
+                &cancel,
+                &mut ask_model,
+                &mut |k, d| {
+                    emit(ChatEvent::WebStep {
+                        step: k.into(),
+                        detail: d.into(),
+                    })
+                },
+                mref,
+            );
             let used = sess.as_ref().map(|s| s.used()).unwrap_or_default();
             // R6: tell the screen whenever the notebook was used: read from it, or saved into it
-            if sess.is_some() && (used.from_saved > 0 || used.fetched > 0) { emit(ChatEvent::WebSaved { from_saved: used.from_saved, fetched: used.fetched, oldest: used.oldest.unwrap_or(0), stale: used.stale }); }
+            if sess.is_some() && (used.from_saved > 0 || used.fetched > 0) {
+                emit(ChatEvent::WebSaved {
+                    from_saved: used.from_saved,
+                    fetched: used.fetched,
+                    oldest: used.oldest.unwrap_or(0),
+                    stale: used.stale,
+                });
+            }
             match found {
                 None => {
                     desk.log("web_stopped", "free", format!("why:{reason}"));
-                    return emit(ChatEvent::Error { code: "stopped".into(), detail: String::new() });
+                    return emit(ChatEvent::Error {
+                        code: "stopped".into(),
+                        detail: String::new(),
+                    });
                 }
                 Some(Ok(f)) => {
                     // U6: every search is written down (the words are Ali's own activity, on his laptop).
                     desk.log("web_search", "free", format!("why:{reason} rounds:{} results:{} opened:{} saved:{} fetched:{} ms:{} words:{}", f.rounds, f.sources.len(), f.sources.iter().filter(|s| s.opened).count(), used.from_saved, used.fetched, t_web.elapsed().as_millis(), f.asked.join(" | ")));
                     checked_urls = f.sources.iter().map(|s| s.url.clone()).collect();
-                    emit(ChatEvent::Sources { query: f.asked.join(" · "), at: when, sources: f.sources });
-                    web_note = Some(match web_turn::saved_note(&used, now_unix) { Some(n) => format!("{}\n{n}", f.note), None => f.note });
+                    emit(ChatEvent::Sources {
+                        query: f.asked.join(" · "),
+                        at: when,
+                        sources: f.sources,
+                    });
+                    web_note = Some(match web_turn::saved_note(&used, now_unix) {
+                        Some(n) => format!("{}\n{n}", f.note),
+                        None => f.note,
+                    });
                     checked_texts = Some(f.texts);
                 }
                 Some(Err(e)) => {
                     desk.log("web_failed", "free", format!("why:{reason} {}", e.code()));
-                    emit(ChatEvent::WebFailed { code: e.code().into() });
+                    emit(ChatEvent::WebFailed {
+                        code: e.code().into(),
+                    });
                     web_note = Some(web_turn::NO_WEB_NOTE.into());
                 }
             }
         } else if let Some(p) = &wplan {
-            if !p.understood.is_empty() { emit(ChatEvent::Understood { text: p.understood.clone(), route: "local".into(), deep: false, depth: String::new() }); }
+            if !p.understood.is_empty() {
+                emit(ChatEvent::Understood {
+                    text: p.understood.clone(),
+                    route: "local".into(),
+                    deep: false,
+                    depth: String::new(),
+                });
+            }
         }
         self.last_web.store(used_web, Ordering::SeqCst);
         // 4: stream
@@ -557,31 +1295,97 @@ impl ChatDesk {
             Ok(a) => {
                 // Ali's own words are kept exactly as typed; a stopped answer is kept as far as it got.
                 let mut h = self.history.lock().unwrap();
-                h.push(Msg { role: "user".into(), content: text.to_string() });
-                h.push(Msg { role: "assistant".into(), content: a.text.clone() });
+                h.push(Msg {
+                    role: "user".into(),
+                    content: text.to_string(),
+                });
+                h.push(Msg {
+                    role: "assistant".into(),
+                    content: a.text.clone(),
+                });
                 drop(h);
-                desk.log("answered", &model, format!("job:{job} why:{} first_ms:{} load_ms:{load_ms}", plan.why, a.first_ms.map_or("-".into(), |v| v.to_string())));
+                desk.log(
+                    "answered",
+                    &model,
+                    format!(
+                        "job:{job} why:{} first_ms:{} load_ms:{load_ms}",
+                        plan.why,
+                        a.first_ms.map_or("-".into(), |v| v.to_string())
+                    ),
+                );
                 if let Some(texts) = &checked_texts {
                     // S4: code looks for every number of the answer in the sources (Ali's own words and the date count as known)
                     let today = self.today.lock().unwrap().clone().unwrap_or_default();
                     let clock = self.clock.lock().unwrap().clone().unwrap_or_default();
                     // R4 B2: ✓✓ only when 2+ different sites hold the number (the same site in two countries counts once)
-                    let urls: Vec<(usize, String)> = checked_urls.iter().cloned().enumerate().map(|(i, u)| (i + 1, u)).collect();
+                    let urls: Vec<(usize, String)> = checked_urls
+                        .iter()
+                        .cloned()
+                        .enumerate()
+                        .map(|(i, u)| (i + 1, u))
+                        .collect();
                     // C1 (Claude's own check): a page copied from another is the same voice, so it doesn't add a ✓
-                    let pages: Vec<(usize, String, String)> = urls.iter().map(|(n, u)| (*n, u.clone(), texts.iter().find(|t| t.0 == *n).map(|t| t.1.clone()).unwrap_or_default())).collect();
-                    let numbers: Vec<CheckedNum> = research::check_numbers(&a.text, texts, &[text, &today, &clock]).into_iter()
-                        .map(|n| CheckedNum { sites: superapp_engine::crosscheck::independent_sites(&n.sources, &pages), shown: n.shown, sources: n.sources }).collect();
+                    let pages: Vec<(usize, String, String)> = urls
+                        .iter()
+                        .map(|(n, u)| {
+                            (
+                                *n,
+                                u.clone(),
+                                texts
+                                    .iter()
+                                    .find(|t| t.0 == *n)
+                                    .map(|t| t.1.clone())
+                                    .unwrap_or_default(),
+                            )
+                        })
+                        .collect();
+                    let numbers: Vec<CheckedNum> =
+                        research::check_numbers(&a.text, texts, &[text, &today, &clock])
+                            .into_iter()
+                            .map(|n| CheckedNum {
+                                sites: superapp_engine::crosscheck::independent_sites(
+                                    &n.sources, &pages,
+                                ),
+                                shown: n.shown,
+                                sources: n.sources,
+                            })
+                            .collect();
                     // R4 B5: every sentence that cites [n] is checked against page n
-                    let cites: Vec<CheckedCite> = superapp_engine::trust::check_cites(&a.text, texts, &[text, &today, &clock]).into_iter().map(CheckedCite::from).collect();
+                    let cites: Vec<CheckedCite> = superapp_engine::trust::check_cites(
+                        &a.text,
+                        texts,
+                        &[text, &today, &clock],
+                    )
+                    .into_iter()
+                    .map(CheckedCite::from)
+                    .collect();
                     let copies = superapp_engine::crosscheck::copies(&pages);
-                    if !numbers.is_empty() || !cites.is_empty() || !copies.is_empty() { emit(ChatEvent::Checked { numbers, cites, copies }); }
+                    if !numbers.is_empty() || !cites.is_empty() || !copies.is_empty() {
+                        emit(ChatEvent::Checked {
+                            numbers,
+                            cites,
+                            copies,
+                        });
+                    }
                 }
-                emit(ChatEvent::Done { model, finish: a.finish, first_ms: a.first_ms, total_ms: a.total_ms, load_ms });
+                emit(ChatEvent::Done {
+                    model,
+                    finish: a.finish,
+                    first_ms: a.first_ms,
+                    total_ms: a.total_ms,
+                    load_ms,
+                });
             }
             Err(e) => {
-                let (code, detail) = match e { ChatError::Engine(d) => ("engine", d), ChatError::InStream(d) => ("in_stream", d) };
+                let (code, detail) = match e {
+                    ChatError::Engine(d) => ("engine", d),
+                    ChatError::InStream(d) => ("in_stream", d),
+                };
                 desk.log("answer_failed", &model, format!("{code}: {detail}"));
-                emit(ChatEvent::Error { code: code.into(), detail });
+                emit(ChatEvent::Error {
+                    code: code.into(),
+                    detail,
+                });
             }
         }
     }
@@ -590,5 +1394,19 @@ impl ChatDesk {
 /// When the model's plan can't be read (or the card was shown by code alone): a plain search of
 /// Ali's own words, deep only if he asked for it.
 fn fallback_plan(text: &str) -> Plan {
-    Plan { understood: String::new(), route: Route::Search, queries: vec![web_turn::words_of(text)], place: None, from: None, to: None, names: vec![], depth: if research::asks_deep(text) { research::Depth::Deep } else { research::Depth::Balanced }, money: None }
+    Plan {
+        understood: String::new(),
+        route: Route::Search,
+        queries: vec![web_turn::words_of(text)],
+        place: None,
+        from: None,
+        to: None,
+        names: vec![],
+        depth: if research::asks_deep(text) {
+            research::Depth::Deep
+        } else {
+            research::Depth::Balanced
+        },
+        money: None,
+    }
 }

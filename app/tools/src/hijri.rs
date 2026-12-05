@@ -12,7 +12,9 @@
 //! Easter (for Sham el-Nessim) is the Coptic Orthodox one: the Julian computus, shown in the Gregorian calendar.
 
 use crate::dates::digits_to_ascii;
-use icu_calendar::cal::hijri::{TabularAlgorithm, TabularAlgorithmEpoch, TabularAlgorithmLeapYears};
+use icu_calendar::cal::hijri::{
+    TabularAlgorithm, TabularAlgorithmEpoch, TabularAlgorithmLeapYears,
+};
 use icu_calendar::cal::{Hijri, Iso};
 use icu_calendar::Date as IcuDate;
 use jiff::civil::Date;
@@ -46,20 +48,32 @@ pub fn in_table(year: i32) -> bool {
 }
 
 fn tabular() -> Hijri<TabularAlgorithm> {
-    Hijri::new_tabular(TabularAlgorithmLeapYears::TypeII, TabularAlgorithmEpoch::Friday)
+    Hijri::new_tabular(
+        TabularAlgorithmLeapYears::TypeII,
+        TabularAlgorithmEpoch::Friday,
+    )
 }
 
 /// A Gregorian date → Hijri.
 pub fn to_hijri(d: Date, calc: Calc) -> Result<HijriDate, HijriError> {
-    let iso = IcuDate::try_new_iso(d.year() as i32, d.month() as u8, d.day() as u8).map_err(|_| HijriError::OutOfRange)?;
+    let iso = IcuDate::try_new_iso(d.year() as i32, d.month() as u8, d.day() as u8)
+        .map_err(|_| HijriError::OutOfRange)?;
     let (year, month, day) = match calc {
         Calc::UmmAlQura => {
             let h = iso.to_calendar(Hijri::new_umm_al_qura());
-            (h.year().extended_year(), h.month().ordinal, h.day_of_month().0)
+            (
+                h.year().extended_year(),
+                h.month().ordinal,
+                h.day_of_month().0,
+            )
         }
         Calc::Tabular => {
             let h = iso.to_calendar(tabular());
-            (h.year().extended_year(), h.month().ordinal, h.day_of_month().0)
+            (
+                h.year().extended_year(),
+                h.month().ordinal,
+                h.day_of_month().0,
+            )
         }
     };
     if year < 1 {
@@ -78,8 +92,12 @@ pub fn from_hijri(h: HijriDate, calc: Calc) -> Result<Date, HijriError> {
         return Err(bad());
     }
     let iso = match calc {
-        Calc::UmmAlQura => IcuDate::try_new_hijri_with_calendar(h.year, h.month, h.day, Hijri::new_umm_al_qura()).map(|x| x.to_calendar(Iso)),
-        Calc::Tabular => IcuDate::try_new_hijri_with_calendar(h.year, h.month, h.day, tabular()).map(|x| x.to_calendar(Iso)),
+        Calc::UmmAlQura => {
+            IcuDate::try_new_hijri_with_calendar(h.year, h.month, h.day, Hijri::new_umm_al_qura())
+                .map(|x| x.to_calendar(Iso))
+        }
+        Calc::Tabular => IcuDate::try_new_hijri_with_calendar(h.year, h.month, h.day, tabular())
+            .map(|x| x.to_calendar(Iso)),
     }
     .map_err(|_| bad())?;
     // icu may keep a day the month doesn't have; check the round trip so nothing is silently moved
@@ -91,26 +109,61 @@ pub fn from_hijri(h: HijriDate, calc: Calc) -> Result<Date, HijriError> {
     if !(1..=9999).contains(&y) {
         return Err(HijriError::OutOfRange);
     }
-    Date::new(y as i16, iso.month().ordinal as i8, iso.day_of_month().0 as i8).map_err(|_| HijriError::OutOfRange)
+    Date::new(
+        y as i16,
+        iso.month().ordinal as i8,
+        iso.day_of_month().0 as i8,
+    )
+    .map_err(|_| HijriError::OutOfRange)
 }
 
 fn to_hijri_iso(iso: &IcuDate<Iso>, calc: Calc) -> (i32, u8, u8) {
     match calc {
         Calc::UmmAlQura => {
             let h = iso.to_calendar(Hijri::new_umm_al_qura());
-            (h.year().extended_year(), h.month().ordinal, h.day_of_month().0)
+            (
+                h.year().extended_year(),
+                h.month().ordinal,
+                h.day_of_month().0,
+            )
         }
         Calc::Tabular => {
             let h = iso.to_calendar(tabular());
-            (h.year().extended_year(), h.month().ordinal, h.day_of_month().0)
+            (
+                h.year().extended_year(),
+                h.month().ordinal,
+                h.day_of_month().0,
+            )
         }
     }
 }
 
 /// Days in a Hijri month (29 or 30).
 pub fn month_days(year: i32, month: u8, calc: Calc) -> Result<u8, HijriError> {
-    from_hijri(HijriDate { year, month, day: 1 }, calc)?;
-    Ok(if from_hijri(HijriDate { year, month, day: 30 }, calc).is_ok() { 30 } else { 29 })
+    from_hijri(
+        HijriDate {
+            year,
+            month,
+            day: 1,
+        },
+        calc,
+    )?;
+    Ok(
+        if from_hijri(
+            HijriDate {
+                year,
+                month,
+                day: 30,
+            },
+            calc,
+        )
+        .is_ok()
+        {
+            30
+        } else {
+            29
+        },
+    )
 }
 
 /// Month names: (English, Arabic).
@@ -132,7 +185,10 @@ pub const MONTHS: [(&str, &str); 12] = [
 /// "9 Ramadan 1447 AH" / "٩ رمضان ١٤٤٧ هـ" (digits stay Western in Arabic, like the rest of the app's numbers).
 pub fn show(h: HijriDate) -> (String, String) {
     let (en, ar) = MONTHS[(h.month - 1) as usize];
-    (format!("{} {} {} AH", h.day, en, h.year), format!("{} {} {} هـ", h.day, ar, h.year))
+    (
+        format!("{} {} {} AH", h.day, en, h.year),
+        format!("{} {} {} هـ", h.day, ar, h.year),
+    )
 }
 
 // ---------- reading a Hijri date that Ali typed ----------
@@ -159,7 +215,9 @@ pub(crate) fn norm_ar_word(w: &str) -> String {
     }
     match s.as_str() {
         "اول" | "اولي" | "1" => "1".into(),
-        "ثاني" | "ثانيه" | "تاني" | "تانيه" | "اخر" | "اخره" | "اخير" | "اخيره" | "2" => "2".into(),
+        "ثاني" | "ثانيه" | "تاني" | "تانيه" | "اخر" | "اخره" | "اخير" | "اخيره" | "2" => {
+            "2".into()
+        }
         "ذي" | "ذوال" | "ذول" => "ذو".into(),
         "جماد" | "جمادي" | "جمادا" => "جمادي".into(),
         "قعده" | "قعد" => "قعده".into(),
@@ -169,7 +227,11 @@ pub(crate) fn norm_ar_word(w: &str) -> String {
 }
 
 pub(crate) fn norm_en_word(w: &str) -> String {
-    let s: String = w.to_lowercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect();
+    let s: String = w
+        .to_lowercase()
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect();
     // numbers and Roman numerals are kept as they are (never letter-cleaned: "1447" must stay 1447)
     if s.bytes().all(|b| b.is_ascii_digit()) {
         return s;
@@ -181,8 +243,24 @@ pub(crate) fn norm_en_word(w: &str) -> String {
         _ => {}
     }
     // strip a glued article: "alawwal", "ulawwal", "elhijja"
-    let s = ["al", "el", "ul", "il"].iter().find_map(|p| s.strip_prefix(p).filter(|r| r.len() >= 3).map(str::to_string)).unwrap_or(s);
-    let t = s.replace("dh", "d").replace("th", "t").replace("kh", "k").replace('q', "k").replace("ou", "u").replace("oo", "u").replace('o', "u").replace("ee", "i").replace('e', "i");
+    let s = ["al", "el", "ul", "il"]
+        .iter()
+        .find_map(|p| {
+            s.strip_prefix(p)
+                .filter(|r| r.len() >= 3)
+                .map(str::to_string)
+        })
+        .unwrap_or(s);
+    let t = s
+        .replace("dh", "d")
+        .replace("th", "t")
+        .replace("kh", "k")
+        .replace('q', "k")
+        .replace("ou", "u")
+        .replace("oo", "u")
+        .replace('o', "u")
+        .replace("ee", "i")
+        .replace('e', "i");
     let mut d = String::new();
     for c in t.chars() {
         if !d.ends_with(c) {
@@ -192,7 +270,8 @@ pub(crate) fn norm_en_word(w: &str) -> String {
     let t = d.trim_end_matches('h').to_string();
     match t.as_str() {
         "i" | "1" | "first" | "awal" | "ula" | "ulaa" | "awla" | "uula" => "1".into(),
-        "ii" | "2" | "sicund" | "tani" | "sani" | "akir" | "akirah" | "akira" | "akar" | "akr" | "tanya" | "tania" | "tanyia" | "akira2" => "2".into(),
+        "ii" | "2" | "sicund" | "tani" | "sani" | "akir" | "akirah" | "akira" | "akar" | "akr"
+        | "tanya" | "tania" | "tanyia" | "akira2" => "2".into(),
         "du" | "dul" | "zu" | "zul" | "tu" | "tul" | "di" | "dil" | "zi" | "zil" => "du".into(),
         "jumada" | "jumadi" | "jamada" | "jamadi" | "jumad" => "jumada".into(),
         "rabi" | "rabia" | "rabiu" | "rabii" | "rabiul" | "rabiil" | "rabial" => "rabi".into(),
@@ -220,12 +299,37 @@ const KEYS: [&[&str]; 12] = [
     &["duhija", "ذوحجه"],
 ];
 
-const ERA: &[&str] = &["ah", "h", "hijri", "هـ", "ه", "هجري", "هجريه", "هجرية", "سنه", "سنة", "عام", "of", "يوم", "day", "the", "th", "st", "nd", "rd", "لعام", "من", "في"];
+const ERA: &[&str] = &[
+    "ah",
+    "h",
+    "hijri",
+    "هـ",
+    "ه",
+    "هجري",
+    "هجريه",
+    "هجرية",
+    "سنه",
+    "سنة",
+    "عام",
+    "of",
+    "يوم",
+    "day",
+    "the",
+    "th",
+    "st",
+    "nd",
+    "rd",
+    "لعام",
+    "من",
+    "في",
+];
 const BASES: &[&str] = &["rabi", "jumada", "ربيع", "جمادي"];
 
 pub(crate) fn month_key(words: &[String]) -> Option<u8> {
     let key: String = words.concat();
-    KEYS.iter().position(|ks| ks.contains(&key.as_str())).map(|i| i as u8 + 1)
+    KEYS.iter()
+        .position(|ks| ks.contains(&key.as_str()))
+        .map(|i| i as u8 + 1)
 }
 
 pub(crate) fn is_arabic(w: &str) -> bool {
@@ -245,35 +349,75 @@ pub fn parse_hijri(text: &str) -> Result<HijriDate, HijriError> {
         if matches!(c, '\'' | '’' | '‘' | '`' | 'ʿ' | 'ʾ' | '.') {
             continue;
         }
-        let c = if matches!(c, ',' | '،' | '-' | '_' | '(' | ')' | '\n' | '\r' | '\t') { ' ' } else { c };
+        let c = if matches!(c, ',' | '،' | '-' | '_' | '(' | ')' | '\n' | '\r' | '\t') {
+            ' '
+        } else {
+            c
+        };
         if let Some(p) = prev {
-            if (p.is_ascii_digit() && c.is_alphabetic()) || (p.is_alphabetic() && c.is_ascii_digit()) {
+            if (p.is_ascii_digit() && c.is_alphabetic())
+                || (p.is_alphabetic() && c.is_ascii_digit())
+            {
                 s.push(' ');
             }
         }
         s.push(c);
         prev = Some(c);
     }
-    let raw: Vec<&str> = s.split_whitespace().filter(|w| w.chars().any(|c| c.is_alphanumeric() || c == '/')).collect();
+    let raw: Vec<&str> = s
+        .split_whitespace()
+        .filter(|w| w.chars().any(|c| c.is_alphanumeric() || c == '/'))
+        .collect();
     // numeric form with a Hijri mark: 15/9/1447 هـ
     if let Some(num) = raw.iter().find(|w| w.contains('/')) {
         let others: Vec<&&str> = raw.iter().filter(|w| !w.contains('/')).collect();
-        let marked = others.iter().any(|w| matches!(norm_ar_word(w).as_str(), "ه" | "هـ" | "هجري" | "هجريه") || matches!(w.to_lowercase().as_str(), "ah" | "h" | "hijri"));
-        if !marked || others.iter().any(|w| !ERA.contains(&norm_ar_word(w).as_str()) && !ERA.contains(&w.to_lowercase().as_str())) {
+        let marked = others.iter().any(|w| {
+            matches!(norm_ar_word(w).as_str(), "ه" | "هـ" | "هجري" | "هجريه")
+                || matches!(w.to_lowercase().as_str(), "ah" | "h" | "hijri")
+        });
+        if !marked
+            || others.iter().any(|w| {
+                !ERA.contains(&norm_ar_word(w).as_str())
+                    && !ERA.contains(&w.to_lowercase().as_str())
+            })
+        {
             return Err(bad());
         }
         let p: Vec<&str> = num.split('/').collect();
-        if p.len() != 3 || p[2].len() < 3 || p[0].len() > 2 || p[1].len() > 2 || p.iter().any(|x| x.is_empty() || !x.bytes().all(|b| b.is_ascii_digit())) {
+        if p.len() != 3
+            || p[2].len() < 3
+            || p[0].len() > 2
+            || p[1].len() > 2
+            || p.iter()
+                .any(|x| x.is_empty() || !x.bytes().all(|b| b.is_ascii_digit()))
+        {
             return Err(bad());
         }
-        let (d, m, y) = (p[0].parse::<u8>().map_err(|_| bad())?, p[1].parse::<u8>().map_err(|_| bad())?, p[2].parse::<i32>().map_err(|_| bad())?);
-        return check(HijriDate { year: y, month: m, day: d }, text);
+        let (d, m, y) = (
+            p[0].parse::<u8>().map_err(|_| bad())?,
+            p[1].parse::<u8>().map_err(|_| bad())?,
+            p[2].parse::<i32>().map_err(|_| bad())?,
+        );
+        return check(
+            HijriDate {
+                year: y,
+                month: m,
+                day: d,
+            },
+            text,
+        );
     }
     // Hijri marks and filler words are dropped first (checked on the word as typed), then articles
     let words: Vec<String> = raw
         .iter()
         .filter(|w| !ERA.contains(&w.to_lowercase().as_str()))
-        .map(|w| if is_arabic(w) { norm_ar_word(w) } else { norm_en_word(w) })
+        .map(|w| {
+            if is_arabic(w) {
+                norm_ar_word(w)
+            } else {
+                norm_en_word(w)
+            }
+        })
         .filter(|w| !w.is_empty() && w != "ال")
         .collect();
     let mut year: Option<i32> = None;
@@ -281,7 +425,10 @@ pub fn parse_hijri(text: &str) -> Result<HijriDate, HijriError> {
     let mut month_words: Vec<String> = Vec::new();
     for (i, w) in words.iter().enumerate() {
         if w.bytes().all(|b| b.is_ascii_digit()) {
-            let after_base = i > 0 && BASES.contains(&words[i - 1].as_str()) && w.len() == 1 && matches!(w.as_str(), "1" | "2");
+            let after_base = i > 0
+                && BASES.contains(&words[i - 1].as_str())
+                && w.len() == 1
+                && matches!(w.as_str(), "1" | "2");
             if after_base {
                 month_words.push(w.clone());
             } else if (3..=4).contains(&w.len()) {
@@ -354,23 +501,51 @@ pub fn orthodox_easter(year: i16) -> Option<Date> {
     let month = (d + e + 114) / 31; // Julian month
     let day = (d + e + 114) % 31 + 1; // Julian day
     let julian_to_gregorian = y / 100 - y / 400 - 2; // 13 days in 1900–2099, 14 in 2100–2199
-    Date::new(year, month as i8, day as i8).ok()?.checked_add(jiff::Span::new().days(julian_to_gregorian as i64)).ok()
+    Date::new(year, month as i8, day as i8)
+        .ok()?
+        .checked_add(jiff::Span::new().days(julian_to_gregorian as i64))
+        .ok()
 }
 
 pub const FIXED: [(i8, i8, &str, &str, &str); 7] = [
-    (1, 7, "coptic_christmas", "Coptic Christmas", "عيد الميلاد المجيد"),
-    (1, 25, "jan25", "January 25 Revolution and Police Day", "ثورة 25 يناير وعيد الشرطة"),
+    (
+        1,
+        7,
+        "coptic_christmas",
+        "Coptic Christmas",
+        "عيد الميلاد المجيد",
+    ),
+    (
+        1,
+        25,
+        "jan25",
+        "January 25 Revolution and Police Day",
+        "ثورة 25 يناير وعيد الشرطة",
+    ),
     (4, 25, "sinai", "Sinai Liberation Day", "عيد تحرير سيناء"),
     (5, 1, "labour", "Labour Day", "عيد العمال"),
     (6, 30, "jun30", "June 30 Revolution", "ثورة 30 يونيو"),
     (7, 23, "jul23", "July 23 Revolution", "ثورة 23 يوليو"),
-    (10, 6, "armed_forces", "Armed Forces Day", "عيد القوات المسلحة"),
+    (
+        10,
+        6,
+        "armed_forces",
+        "Armed Forces Day",
+        "عيد القوات المسلحة",
+    ),
 ];
 
 /// (month, day, how many days, code, English, Arabic)
 pub const MOON: [(u8, u8, u8, &str, &str, &str); 5] = [
     (1, 1, 1, "new_year", "Islamic New Year", "رأس السنة الهجرية"),
-    (3, 12, 1, "mawlid", "Prophet's Birthday", "المولد النبوي الشريف"),
+    (
+        3,
+        12,
+        1,
+        "mawlid",
+        "Prophet's Birthday",
+        "المولد النبوي الشريف",
+    ),
     (10, 1, 3, "fitr", "Eid al-Fitr", "عيد الفطر"),
     (12, 9, 1, "arafat", "Arafat Day", "وقفة عرفات"),
     (12, 10, 3, "adha", "Eid al-Adha", "عيد الأضحى"),
@@ -387,24 +562,62 @@ pub fn egypt_holidays_with(year: i16, calc: Calc, fixes: &Fixes) -> Vec<Holiday>
     let mut out = Vec::new();
     for (m, d, code, en, ar) in FIXED {
         if let Ok(date) = Date::new(year, m, d) {
-            out.push(Holiday { date, code, en, ar, kind: Kind::Fixed });
+            out.push(Holiday {
+                date,
+                code,
+                en,
+                ar,
+                kind: Kind::Fixed,
+            });
         }
     }
     if let Some(easter) = orthodox_easter(year) {
         if let Ok(date) = easter.checked_add(jiff::Span::new().days(1)) {
-            out.push(Holiday { date, code: "sham", en: "Sham el-Nessim", ar: "شم النسيم", kind: Kind::Easter });
+            out.push(Holiday {
+                date,
+                code: "sham",
+                en: "Sham el-Nessim",
+                ar: "شم النسيم",
+                kind: Kind::Easter,
+            });
         }
     }
-    let (Ok(jan1), Ok(dec31)) = (Date::new(year, 1, 1), Date::new(year, 12, 31)) else { return out };
-    let (Ok(h1), Ok(h2)) = (to_hijri(jan1, calc), to_hijri(dec31, calc)) else { return out };
+    let (Ok(jan1), Ok(dec31)) = (Date::new(year, 1, 1), Date::new(year, 12, 31)) else {
+        return out;
+    };
+    let (Ok(h1), Ok(h2)) = (to_hijri(jan1, calc), to_hijri(dec31, calc)) else {
+        return out;
+    };
     for hy in h1.year - 1..=h2.year {
         for (m, d, n, code, en, ar) in MOON {
-            let Ok(start) = from_hijri_with(HijriDate { year: hy, month: m, day: d }, calc, fixes) else { continue };
-            let kind = if fixes.get(hy, m).is_some() { Kind::Announced } else { Kind::Moon };
+            let Ok(start) = from_hijri_with(
+                HijriDate {
+                    year: hy,
+                    month: m,
+                    day: d,
+                },
+                calc,
+                fixes,
+            ) else {
+                continue;
+            };
+            let kind = if fixes.get(hy, m).is_some() {
+                Kind::Announced
+            } else {
+                Kind::Moon
+            };
             for k in 0..n as i64 {
-                let Ok(date) = start.checked_add(jiff::Span::new().days(k)) else { continue };
+                let Ok(date) = start.checked_add(jiff::Span::new().days(k)) else {
+                    continue;
+                };
                 if date.year() == year {
-                    out.push(Holiday { date, code, en, ar, kind });
+                    out.push(Holiday {
+                        date,
+                        code,
+                        en,
+                        ar,
+                        kind,
+                    });
                 }
             }
         }
@@ -431,10 +644,18 @@ pub enum FixError {
 }
 
 fn next_month(y: i32, m: u8) -> (i32, u8) {
-    if m == 12 { (y + 1, 1) } else { (y, m + 1) }
+    if m == 12 {
+        (y + 1, 1)
+    } else {
+        (y, m + 1)
+    }
 }
 fn prev_month(y: i32, m: u8) -> (i32, u8) {
-    if m == 1 { (y - 1, 12) } else { (y, m - 1) }
+    if m == 1 {
+        (y - 1, 12)
+    } else {
+        (y, m - 1)
+    }
 }
 
 impl Fixes {
@@ -444,9 +665,17 @@ impl Fixes {
 
     /// First day of a Hijri month after the fix.
     pub fn start(&self, year: i32, month: u8, calc: Calc) -> Result<Date, HijriError> {
-        let base = from_hijri(HijriDate { year, month, day: 1 }, calc)?;
+        let base = from_hijri(
+            HijriDate {
+                year,
+                month,
+                day: 1,
+            },
+            calc,
+        )?;
         let off = self.get(year, month).unwrap_or(0) as i64;
-        base.checked_add(jiff::Span::new().days(off)).map_err(|_| HijriError::OutOfRange)
+        base.checked_add(jiff::Span::new().days(off))
+            .map_err(|_| HijriError::OutOfRange)
     }
 
     /// Days in a month after the fixes (next month's first day − this month's first day).
@@ -459,7 +688,13 @@ impl Fixes {
 
     /// Set (Some) or clear (None) one month's fix. Refused, changing nothing, when a month would
     /// no longer have 29 or 30 days: Egypt never announces such a month.
-    pub fn set(&mut self, year: i32, month: u8, offset: Option<i8>, calc: Calc) -> Result<(), FixError> {
+    pub fn set(
+        &mut self,
+        year: i32,
+        month: u8,
+        offset: Option<i8>,
+        calc: Calc,
+    ) -> Result<(), FixError> {
         if !(1..=12).contains(&month) || !(1..=9665).contains(&year) {
             return Err(FixError::Month);
         }
@@ -473,14 +708,150 @@ impl Fixes {
         };
         let (py, pm) = prev_month(year, month);
         for (y, m) in [(py, pm), (year, month)] {
-            if y < 1 { continue; }
+            if y < 1 {
+                continue;
+            }
             let days = next.days_in(y, m, calc).map_err(|_| FixError::Month)?;
             if !(29..=30).contains(&days) {
-                return Err(FixError::Length { year: y, month: m, days });
+                return Err(FixError::Length {
+                    year: y,
+                    month: m,
+                    days,
+                });
             }
         }
         *self = next;
         Ok(())
+    }
+
+    /// Check a whole set at once (as saved on disk): offsets ±1 and every fixed month and the one before it 29–30
+    /// days. A set built with `set_deduced` passes even when one of its fixes alone would not.
+    pub fn check(&self, calc: Calc) -> Result<(), FixError> {
+        for (&(y, m), &o) in &self.0 {
+            if !(1..=12).contains(&m) || !(1..=9665).contains(&y) {
+                return Err(FixError::Month);
+            }
+            if !(-1..=1).contains(&o) {
+                return Err(FixError::Offset);
+            }
+            for (cy, cm) in [prev_month(y, m), (y, m)] {
+                if cy < 1 {
+                    continue;
+                }
+                let days = self.days_in(cy, cm, calc).map_err(|_| FixError::Month)?;
+                if !(29..=30).contains(&days) {
+                    return Err(FixError::Length { year: cy, month: cm, days });
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Like `set`, but when the fix forces a neighbour month to move too (else it would have 28 or 31 days),
+    /// that month is moved by the one day that keeps it 29–30, and so on (up to 12 months each way).
+    /// Returns every change made, the asked one first. Refused, changing nothing, when a forced move would
+    /// go past ±1 or change a month Ali already fixed himself.
+    pub fn set_deduced(
+        &mut self,
+        year: i32,
+        month: u8,
+        offset: Option<i8>,
+        calc: Calc,
+    ) -> Result<Vec<(i32, u8, Option<i8>)>, FixError> {
+        if !(1..=12).contains(&month) || !(1..=9665).contains(&year) {
+            return Err(FixError::Month);
+        }
+        if offset.is_some_and(|o| !(-1..=1).contains(&o)) {
+            return Err(FixError::Offset);
+        }
+        let mut next = self.clone();
+        match offset {
+            Some(o) => next.0.insert((year, month), o),
+            None => next.0.remove(&(year, month)),
+        };
+        let mut changes = vec![(year, month, offset)];
+        // backward: the month before must end where this one starts
+        for (dir_back, mut cur) in [(true, (year, month)), (false, (year, month))] {
+            for _ in 0..12 {
+                // the month whose length is checked, and the neighbour that would move
+                let (chk, nb) = if dir_back {
+                    let p = prev_month(cur.0, cur.1);
+                    (p, p)
+                } else {
+                    (cur, next_month(cur.0, cur.1))
+                };
+                if chk.0 < 1 || nb.0 < 1 {
+                    break;
+                }
+                let days = next.days_in(chk.0, chk.1, calc).map_err(|_| FixError::Month)?;
+                if (29..=30).contains(&days) {
+                    break;
+                }
+                // 31 days: the month before starts a day later / the month after starts a day earlier; 28: the opposite
+                let step: i64 = match (days, dir_back) {
+                    (31, true) | (28, false) => 1,
+                    (28, true) | (31, false) => -1,
+                    _ => return Err(FixError::Length { year: chk.0, month: chk.1, days }),
+                };
+                let old = next.get(nb.0, nb.1).unwrap_or(0) as i64;
+                let new = old + step;
+                if self.get(nb.0, nb.1).is_some() || !(-1..=1).contains(&new) {
+                    return Err(FixError::Length { year: chk.0, month: chk.1, days });
+                }
+                next.0.insert(nb, new as i8);
+                changes.push((nb.0, nb.1, Some(new as i8)));
+                cur = nb;
+            }
+        }
+        // every month touched, and the ones around them, must be 29–30 days
+        for &(y, m, _) in &changes {
+            for (cy, cm) in [prev_month(y, m), (y, m)] {
+                if cy < 1 {
+                    continue;
+                }
+                let days = next.days_in(cy, cm, calc).map_err(|_| FixError::Month)?;
+                if !(29..=30).contains(&days) {
+                    return Err(FixError::Length { year: cy, month: cm, days });
+                }
+            }
+        }
+        *self = next;
+        Ok(changes)
+    }
+
+    /// Make the laptop say Egypt's date `h` on `today` (the "Use Egypt's date" button). Returns the changes.
+    pub fn align(&mut self, today: Date, h: HijriDate, calc: Calc) -> Result<Vec<(i32, u8, Option<i8>)>, FixError> {
+        if !(1..=30).contains(&h.day) {
+            return Err(FixError::Month);
+        }
+        // already Egypt's date: nothing to change
+        if to_hijri_with(today, calc, self).map(|x| x.0) == Ok(h) {
+            return Ok(vec![]);
+        }
+        let base = from_hijri(HijriDate { day: 1, ..h }, calc).map_err(|_| FixError::Month)?;
+        let start = today
+            .checked_sub(jiff::Span::new().days(h.day as i64 - 1))
+            .map_err(|_| FixError::Month)?;
+        let off = (start - base).get_days();
+        if !(-1..=1).contains(&off) {
+            return Err(FixError::Offset);
+        }
+        let mut next = self.clone();
+        let mut changes = Vec::new();
+        if next.get(h.year, h.month) != Some(off as i8) {
+            changes = next.set_deduced(h.year, h.month, Some(off as i8), calc)?;
+        }
+        // day 30 of a month the calendar ends at 29: the next month starts tomorrow, not today
+        let (ny, nm) = next_month(h.year, h.month);
+        if next.start(ny, nm, calc).map_err(|_| FixError::Month)? <= today {
+            let o = next.get(ny, nm).unwrap_or(0) + 1;
+            changes.extend(next.set_deduced(ny, nm, Some(o), calc)?);
+        }
+        if to_hijri_with(today, calc, &next).map(|x| x.0) != Ok(h) {
+            return Err(FixError::Month);
+        }
+        *self = next;
+        Ok(changes)
     }
 }
 
@@ -493,13 +864,22 @@ pub fn to_hijri_with(d: Date, calc: Calc, fixes: &Fixes) -> Result<(HijriDate, b
     let (py, pm) = prev_month(h.year, h.month);
     let (ny, nm) = next_month(h.year, h.month);
     for (y, m) in [(py, pm), (h.year, h.month), (ny, nm)] {
-        if y < 1 { continue; }
+        if y < 1 {
+            continue;
+        }
         let start = fixes.start(y, m, calc)?;
         let (ay, am) = next_month(y, m);
         let end = fixes.start(ay, am, calc)?;
         if start <= d && d < end {
             let day = (d - start).get_days() + 1;
-            return Ok((HijriDate { year: y, month: m, day: day as u8 }, fixes.get(y, m).is_some()));
+            return Ok((
+                HijriDate {
+                    year: y,
+                    month: m,
+                    day: day as u8,
+                },
+                fixes.get(y, m).is_some(),
+            ));
         }
     }
     Err(HijriError::OutOfRange)
@@ -507,21 +887,37 @@ pub fn to_hijri_with(d: Date, calc: Calc, fixes: &Fixes) -> Result<(HijriDate, b
 
 /// Hijri → Gregorian with the fixes. A day past the fixed month's end is refused.
 pub fn from_hijri_with(h: HijriDate, calc: Calc, fixes: &Fixes) -> Result<Date, HijriError> {
-    if fixes.get(h.year, h.month).is_none() && fixes.get(next_month(h.year, h.month).0, next_month(h.year, h.month).1).is_none() {
+    if fixes.get(h.year, h.month).is_none()
+        && fixes
+            .get(next_month(h.year, h.month).0, next_month(h.year, h.month).1)
+            .is_none()
+    {
         return from_hijri(h, calc);
     }
     if !(1..=12).contains(&h.month) || !(1..=30).contains(&h.day) {
-        return Err(HijriError::Impossible(format!("{}/{}/{}", h.day, h.month, h.year)));
+        return Err(HijriError::Impossible(format!(
+            "{}/{}/{}",
+            h.day, h.month, h.year
+        )));
     }
     if h.day as i64 > fixes.days_in(h.year, h.month, calc)? {
-        return Err(HijriError::Impossible(format!("{}/{}/{}", h.day, h.month, h.year)));
+        return Err(HijriError::Impossible(format!(
+            "{}/{}/{}",
+            h.day, h.month, h.year
+        )));
     }
-    fixes.start(h.year, h.month, calc)?.checked_add(jiff::Span::new().days(h.day as i64 - 1)).map_err(|_| HijriError::OutOfRange)
+    fixes
+        .start(h.year, h.month, calc)?
+        .checked_add(jiff::Span::new().days(h.day as i64 - 1))
+        .map_err(|_| HijriError::OutOfRange)
 }
 
 /// Just the dates, for `dates::working_days_between` / `add_working_days`.
 pub fn egypt_holiday_dates(year: i16, calc: Calc, fixes: &Fixes) -> Vec<Date> {
-    let mut v: Vec<Date> = egypt_holidays_with(year, calc, fixes).into_iter().map(|h| h.date).collect();
+    let mut v: Vec<Date> = egypt_holidays_with(year, calc, fixes)
+        .into_iter()
+        .map(|h| h.date)
+        .collect();
     v.dedup();
     v
 }
