@@ -7,7 +7,8 @@
 //!   date in its address). Never guessed from dates mentioned in the text. `is_old` for prices/news.
 //! - B4 `kind_of` + `level`: a reliability level with reasons; `prefer` decides which value wins when
 //!   sites disagree (Ali: show both "only if sure of both", otherwise the more reliable one).
-//! - B5 `check_cites`: every sentence that cites [n] is checked against page n.
+//! - B5 `check_cites`: every sentence that cites [n] is checked against page n, plus Claude's own
+//!   checks C2 (the exact model) and C3 ("up to / about / from" kept), see `crosscheck`.
 
 use crate::research::{numbers, plain};
 
@@ -504,6 +505,11 @@ pub enum CiteState {
     /// Another language than the page and nothing exact to compare (no numbers, no names): not
     /// counted as checked, and not shown as wrong.
     Unchecked,
+    /// C2: the number is in the page, but next to another model of the same family
+    /// (number as written, that model: "100", "LTM1100-5.2").
+    OtherThing(String, String),
+    /// C3: the page says "up to / about / from" this number; the sentence dropped it.
+    QualifierDropped(String, crate::crosscheck::Qual),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -527,6 +533,12 @@ pub fn check_cites(answer: &str, sources: &[(usize, String)], own: &[&str]) -> V
         let nums = numbers(&s);
         for n in &nums {
             if !src_nums.contains(&n.plain) && !own_nums.contains(&n.plain) { state = CiteState::NumberMissing(n.shown.clone()); break; }
+        }
+        // C2 + C3 (Claude's own checks): the right model, and "up to / about / from" kept
+        if state == CiteState::Ok {
+            let question = own.first().copied().unwrap_or("");
+            if let Some((n, m)) = crate::crosscheck::other_thing(&s, question, &texts) { state = CiteState::OtherThing(n, m); }
+            else if let Some((n, q)) = crate::crosscheck::dropped_qualifier(&s, &texts) { state = CiteState::QualifierDropped(n, q); }
         }
         if state == CiteState::Ok {
             let joined = crate::jobs::clean(&texts.join("\n"));

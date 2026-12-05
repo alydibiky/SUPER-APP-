@@ -437,7 +437,7 @@ pub fn research_note_with(asked: &[String], sources: &[(String, String, String)]
     } else {
         "each source shows its kind, its date and a reliability level worked out by code; if sources disagree, give the value of the more reliable source as the answer and mention the other as \"another site says … (less reliable)\"; give both side by side only when both are reliability high; prefer newer pages for prices, rates and news, and say when a source is old".to_string()
     };
-    let mut s = format!("Web research for Ali, fetched {when}. Searched: {}.\nRules: use ONLY these sources for facts that may have changed; cite each fact as [1], [2] right after it; copy numbers exactly as the source writes them; {rules}; if they don't answer, say so plainly. Never invent a number, name or date.{}\n",
+    let mut s = format!("Web research for Ali, fetched {when}. Searched: {}.\nRules: use ONLY these sources for facts that may have changed; cite each fact as [1], [2] right after it; copy numbers exactly as the source writes them, and keep their \"up to\", \"about\" or \"from\"; give a number only for the exact model or thing it belongs to in the source (a figure for another version is not this one's); {rules}; if they don't answer, say so plainly. Never invent a number, name or date.{}\n",
         asked.join(" | "), if deep { " Write a clear report: a 2-line summary first (\"In short\"), then short numbered sections with headings, then a \"Not sure\" section for anything with one source only, old sources or disagreement." } else { "" });
     for (i, (title, url, snippet)) in sources.iter().enumerate() {
         let n = i + 1;

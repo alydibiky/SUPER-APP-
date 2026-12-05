@@ -488,8 +488,10 @@ impl ChatDesk {
                     let clock = self.clock.lock().unwrap().clone().unwrap_or_default();
                     // R4 B2: ✓✓ only when 2+ different sites hold the number (the same site in two countries counts once)
                     let urls: Vec<(usize, String)> = checked_urls.iter().cloned().enumerate().map(|(i, u)| (i + 1, u)).collect();
+                    // C1 (Claude's own check): a page copied from another is the same voice, so it doesn't add a ✓
+                    let pages: Vec<(usize, String, String)> = urls.iter().map(|(n, u)| (*n, u.clone(), texts.iter().find(|t| t.0 == *n).map(|t| t.1.clone()).unwrap_or_default())).collect();
                     let numbers: Vec<CheckedNum> = research::check_numbers(&a.text, texts, &[text, &today, &clock]).into_iter()
-                        .map(|n| CheckedNum { sites: superapp_engine::trust::sites_for(&n.sources, &urls), shown: n.shown, sources: n.sources }).collect();
+                        .map(|n| CheckedNum { sites: superapp_engine::crosscheck::independent_sites(&n.sources, &pages), shown: n.shown, sources: n.sources }).collect();
                     // R4 B5: every sentence that cites [n] is checked against page n
                     let cites: Vec<CheckedCite> = superapp_engine::trust::check_cites(&a.text, texts, &[text, &today, &clock]).into_iter().map(CheckedCite::from).collect();
                     if !numbers.is_empty() || !cites.is_empty() { emit(ChatEvent::Checked { numbers, cites }); }

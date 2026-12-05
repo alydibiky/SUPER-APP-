@@ -92,7 +92,8 @@ pub struct CheckedCite {
     pub sentence: String,
     pub cited: Vec<usize>,
     pub state: String,
-    /// For number_missing: the number as the answer wrote it.
+    /// number_missing: the number as the answer wrote it; other_thing: "number|model";
+    /// qualifier_dropped: "number|up_to|about|from".
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub detail: String,
 }
@@ -100,7 +101,9 @@ pub struct CheckedCite {
 impl From<superapp_engine::trust::CiteCheck> for CheckedCite {
     fn from(c: superapp_engine::trust::CiteCheck) -> Self {
         use superapp_engine::trust::CiteState as S;
-        let (state, detail) = match c.state { S::Ok => ("ok", String::new()), S::UnknownSource => ("unknown_source", String::new()), S::NumberMissing(n) => ("number_missing", n), S::WordsMissing => ("words_missing", String::new()), S::Unchecked => ("unchecked", String::new()) };
+        let (state, detail) = match c.state { S::Ok => ("ok", String::new()), S::UnknownSource => ("unknown_source", String::new()), S::NumberMissing(n) => ("number_missing", n), S::WordsMissing => ("words_missing", String::new()), S::Unchecked => ("unchecked", String::new()),
+            // C2: "number|model" ; C3: "number|up_to" (the page's kind)
+            S::OtherThing(n, m) => ("other_thing", format!("{n}|{m}")), S::QualifierDropped(n, q) => ("qualifier_dropped", format!("{n}|{}", q.code())) };
         CheckedCite { sentence: c.sentence, cited: c.cited, state: state.into(), detail }
     }
 }
