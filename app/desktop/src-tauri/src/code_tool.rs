@@ -31,12 +31,15 @@ pub struct CodeTool {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CodeAsk {
     pub id: u64,
-    /// internet | save
+    /// internet | save | money
     pub why: String,
     pub purpose: String,
     pub code: String,
     /// save: the files the code made (name, size in bytes).
     pub files: Vec<(String, u64)>,
+    /// money (F-U3, make_file): the numbers code worked out, [label, value, cell], for "Looks right, make it".
+    #[serde(default)]
+    pub money: Vec<[String; 3]>,
 }
 
 /// What the "Show code + output" part holds (saved with the chat).
@@ -151,7 +154,7 @@ impl CodeTool {
                 None => { finish(&mut n, d, "refused:file", false, note); return ToolOut::err(&format!("\"{f}\" isn't a file of the skill in use")); }
             }
         }
-        if internet && !ask(CodeAsk { id: 0, why: "internet".into(), purpose: purpose.clone(), code: code.clone(), files: vec![] }) {
+        if internet && !ask(CodeAsk { id: 0, why: "internet".into(), purpose: purpose.clone(), code: code.clone(), files: vec![], money: vec![] }) {
             finish(&mut n, d, "refused:internet", false, note);
             return ToolOut::err("Ali said No to internet for this code: do it without the internet, or explain what you would need");
         }
@@ -170,7 +173,7 @@ impl CodeTool {
         d.ms = o.ms;
         let made: Vec<(String, u64)> = o.out_files.iter().map(|f| (f.name.clone(), f.size)).collect();
         if o.ok() && !made.is_empty() {
-            if save && ask(CodeAsk { id: 0, why: "save".into(), purpose: purpose.clone(), code: code.clone(), files: made.clone() }) {
+            if save && ask(CodeAsk { id: 0, why: "save".into(), purpose: purpose.clone(), code: code.clone(), files: made.clone(), money: vec![] }) {
                 for (name, _) in &made {
                     match save_unique(&self.save_dir, name, &o.dir.join("out").join(name)) {
                         Ok(p) => d.saved.push(p.display().to_string()),

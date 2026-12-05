@@ -40,6 +40,8 @@ describe("tool lines, exact", () => {
   it("the number check", () => {
     const ok: ToolCheck = { numbers: 6, unknown: [], verdict: "ok" };
     expect(toolCheckLine("en", ok)).toBe("✓ Checked by code: all 6 numbers match the tools' results.");
+    // an answer with no numbers ("I wrote the letter") shows no check line, never "all 0 numbers"
+    expect(toolCheckLine("en", { numbers: 0, unknown: [], verdict: "ok" })).toBe("");
     expect(toolCheckLine("ar", ok)).toBe("✓ الكود راجع: كل الأرقام (٦) مطابقة لنتايج الأدوات.");
     const fixed: ToolCheck = { numbers: 2, unknown: ["16"], verdict: "fixed", fix: "x = 15" };
     expect(toolCheckLine("en", fixed)).toBe(`✎ Checked by code before showing: ${ISO("16")} wasn't in the tools' results, so the AI rewrote the answer.`);

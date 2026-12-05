@@ -1,0 +1,138 @@
+//! F-AI + F-U1–U4 in the chat: the AI calls `make_file` itself; a pretend model replays scripted rounds,
+//! the REAL maker (app/sidecar/files/maker.py) builds the files.
+
+use serde_json::json;
+use std::path::PathBuf;
+use std::sync::atomic::AtomicBool;
+use superapp_desktop_lib::chat::{ChatDesk, ChatEvent};
+use superapp_desktop_lib::code_tool::CodeAsk;
+use superapp_desktop_lib::file_tool::{find_maker, open_saved, FileTool};
+use superapp_desktop_lib::tool_box::{ToolBox, ToolNote};
+use superapp_engine::stream::{Answer, ChatError, Msg, Piece, ToolCall};
+
+fn tmp(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("sa_file_{name}_{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap(); d }
+fn desk(name: &str) -> (ChatDesk, PathBuf) {
+    let d = tmp(name);
+    let docs = d.join("Super App");
+    let f = FileTool { python: "python3".into(), maker: find_maker(None).expect("maker.py"), work: d.join("work"), templates: docs.join("Templates"), save_dir: docs };
+    (ChatDesk::default().with_tools(ToolBox { files: Some(f), ..Default::default() }), d)
+}
+fn ans(text: &str, calls: Vec<ToolCall>) -> Answer { Answer { text: text.into(), thinking: String::new(), finish: if calls.is_empty() { "stop".into() } else { "tool_calls".into() }, first_ms: Some(1), total_ms: 2, pieces: 1, tool_calls: calls } }
+fn make(args: serde_json::Value) -> ToolCall { ToolCall { id: String::new(), name: "make_file".into(), arguments: args.to_string() } }
+
+/// One turn; `allow` answers the money question ("Looks right, make it" / "Edit").
+fn turn(d: &ChatDesk, rounds: Vec<Answer>, text: &str, allow: bool) -> (Answer, Vec<ChatEvent>, Vec<serde_json::Value>, Vec<CodeAsk>) {
+    let mut i = 0;
+    let mut bodies = vec![];
+    let mut send = |body: String, on: &mut dyn FnMut(&Piece)| -> Result<Answer, ChatError> {
+        bodies.push(serde_json::from_str::<serde_json::Value>(&body).unwrap());
+        let a = rounds[i.min(rounds.len() - 1)].clone();
+        i += 1;
+        on(&Piece::Text(a.text.clone()));
+        Ok(a)
+    };
+    let msgs = vec![Msg { role: "system".into(), content: "sys".into() }, Msg { role: "user".into(), content: text.into() }];
+    let (mut ev, mut asked) = (vec![], vec![]);
+    let a = d.answer_with_tools(&mut send, "m", &msgs, text, None, &AtomicBool::new(false), &mut |e| {
+        if let ChatEvent::CodeAsk { ask } = &e { asked.push(ask.clone()); assert!(d.code_answer(ask.id, allow)); }
+        ev.push(e)
+    }).unwrap();
+    (a, ev, bodies, asked)
+}
+fn notes(ev: &[ChatEvent]) -> Vec<ToolNote> { ev.iter().filter_map(|e| match e { ChatEvent::Tool { phase, note } if phase == "done" => Some(note.clone()), _ => None }).collect() }
+
+fn quote() -> serde_json::Value {
+    json!({"type": "xlsx", "name": "Quote Al-Sayer", "money": true, "sheets": [{"name": "Quote", "rows": [
+        ["Item", "Days", "Rate (KWD)", "Total"], ["LTM 1100", 5, 1200, "=B2*C2"], ["Grove GMK", 3, 850.5, "=B3*C3"],
+        ["Subtotal", null, null, "=SUM(D2:D3)"], ["VAT 15%", null, null, "=ROUND(D4*0.15,2)"], ["Total", null, null, "=D4+D5"]]}]})
+}
+
+#[test]
+fn money_file_shows_the_numbers_first_then_saves() {
+    let (d, dir) = desk("money");
+    let (a, ev, bodies, asked) = turn(&d, vec![ans("", vec![make(quote())]), ans("Done: the quote's total is 9,834.23 KWD.", vec![])], "make a quote for Al-Sayer", true);
+    // F-U3: the numbers came before the file, worked out by code
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].why, "money");
+    assert_eq!(asked[0].money.last().unwrap()[..2], ["Total".to_string(), "9,834.23".to_string()]);
+    assert!(bodies[0]["tools"].as_array().unwrap().iter().any(|t| t["function"]["name"] == "make_file"));
+    let n = &notes(&ev)[0];
+    let f = n.file.as_ref().unwrap();
+    assert_eq!((n.output.as_str(), f.formulas, f.formulas_ok, f.name.as_str()), ("saved", 5, 5, "Quote Al-Sayer.xlsx"));
+    assert!(PathBuf::from(&f.path).is_file());
+    assert_eq!(PathBuf::from(&f.path).parent().unwrap(), dir.join("Super App"));
+    // the AI's 9,834.23 matches code's value: the number check passes, no rewrite
+    assert_eq!(a.text, "Done: the quote's total is 9,834.23 KWD.");
+    // F-U4: the same again never replaces it
+    let (_, ev, _, _) = turn(&d, vec![ans("", vec![make(quote())]), ans("Done.", vec![])], "again", true);
+    assert_eq!(notes(&ev)[0].file.as_ref().unwrap().name, "Quote Al-Sayer (2).xlsx");
+    assert!(dir.join("Super App").join("Quote Al-Sayer.xlsx").is_file());
+    // a wrong total in the AI's words is caught by the number check (AI1)
+    let (_, ev, _, _) = turn(&d, vec![ans("", vec![make(quote())]), ans("The total is 9,843.23 KWD.", vec![]), ans("The total is 9,834.23 KWD.", vec![])], "again", true);
+    let c = ev.iter().find_map(|e| match e { ChatEvent::ToolCheck { check } => Some(check.clone()), _ => None }).unwrap();
+    assert_eq!((c.verdict.as_str(), c.unknown.clone()), ("fixed", vec!["9,843.23".to_string()]));
+}
+
+#[test]
+fn edit_means_nothing_is_saved() {
+    let (d, dir) = desk("edit");
+    let (_, ev, bodies, asked) = turn(&d, vec![ans("", vec![make(quote())]), ans("What should I change?", vec![])], "quote", false);
+    assert_eq!(asked.len(), 1);
+    assert_eq!(notes(&ev)[0].output, "money_no");
+    assert!(!dir.join("Super App").exists() || std::fs::read_dir(dir.join("Super App")).unwrap().count() == 0);
+    assert!(bodies[1].to_string().contains("NOT made"));
+}
+
+#[test]
+fn failed_formulas_go_back_to_the_ai() {
+    let (d, _) = desk("fail");
+    let bad = json!({"type": "xlsx", "name": "Rates", "sheets": [{"rows": [["a", 1, "=XLOOKUP(1,B1,B1)"]]}]});
+    let good = json!({"type": "xlsx", "name": "Rates", "sheets": [{"rows": [["a", 1, "=B1*2"]]}]});
+    let (_, ev, bodies, asked) = turn(&d, vec![ans("", vec![make(bad)]), ans("", vec![make(good)]), ans("Made it.", vec![])], "rates file", true);
+    let n = notes(&ev);
+    assert_eq!(n.iter().map(|x| x.output.as_str()).collect::<Vec<_>>(), vec!["formulas_failed", "saved"]);
+    assert!(bodies[1].to_string().contains("XLOOKUP") && bodies[1].to_string().contains("2 tries left"));
+    assert!(asked.is_empty(), "no currency: not a money file");
+    // three bad tries (each a little different: the loop answers an identical repeat from memory)
+    // → the last is saved and the card names what failed
+    let try_n = |i: usize| make(json!({"type": "xlsx", "name": format!("Rates {i}"), "sheets": [{"rows": [["a", 1, "=XLOOKUP(1,B1,B1)"]]}]}));
+    let (_, ev, _, _) = turn(&d, vec![ans("", vec![try_n(1)]), ans("", vec![try_n(2)]), ans("", vec![try_n(3)]), ans("", vec![try_n(4)]), ans("One formula couldn't be checked.", vec![])], "x", true);
+    let n = notes(&ev);
+    assert_eq!(n.iter().map(|x| x.output.as_str()).collect::<Vec<_>>(), vec!["formulas_failed", "formulas_failed", "saved_with_failures", "stopped"]);
+    assert_eq!(n[2].file.as_ref().unwrap().failed[0][2], "#UNCHECKED XLOOKUP");
+}
+
+#[test]
+fn arabic_word_works_arabic_pdf_says_why() {
+    let (d, _) = desk("ar");
+    let doc = json!({"type": "docx", "name": "عرض سعر", "rtl": true, "money": false, "blocks": [{"p": "السادة مجموعة الساير"}]});
+    let (_, ev, _, _) = turn(&d, vec![ans("", vec![make(doc)]), ans("تمام.", vec![])], "اعمل عرض", true);
+    assert_eq!(notes(&ev)[0].file.as_ref().unwrap().name, "عرض سعر.docx");
+    let pdf = json!({"type": "pdf", "name": "عرض", "blocks": [{"p": "السادة"}]});
+    let (_, ev, bodies, _) = turn(&d, vec![ans("", vec![make(pdf)]), ans("PDF can't hold Arabic yet; here is Word instead.", vec![])], "pdf", true);
+    assert_eq!(notes(&ev)[0].output, "refused:arabic_pdf");
+    assert!(bodies[1].to_string().contains("offer Ali the same file as Word"));
+}
+
+#[test]
+fn open_only_inside_super_app() {
+    let (_, dir) = desk("open");
+    let docs = dir.join("Super App");
+    std::fs::create_dir_all(&docs).unwrap();
+    std::fs::write(dir.join("secret.txt"), "x").unwrap();
+    assert_eq!(open_saved(&docs, dir.join("secret.txt").to_str().unwrap(), false), Err("not_allowed".into()));
+    assert_eq!(open_saved(&docs, docs.join("..").join("secret.txt").to_str().unwrap(), true), Err("not_allowed".into()));
+    assert_eq!(open_saved(&docs, docs.join("missing.xlsx").to_str().unwrap(), false), Err("not_found".into()));
+}
+
+#[test]
+fn templates_are_listed_for_the_ai() {
+    let (d, dir) = desk("tpl");
+    let t = dir.join("Super App").join("Templates");
+    std::fs::create_dir_all(&t).unwrap();
+    for n in ["Adrighem letter.docx", "Rates.xlsx", "~$lock.docx", ".hidden.docx", "notes.txt"] { std::fs::write(t.join(n), "x").unwrap(); }
+    let (_, _, bodies, _) = turn(&d, vec![ans("Hi", vec![])], "hi", true);
+    let desc = bodies[0]["tools"].as_array().unwrap().iter().find(|x| x["function"]["name"] == "make_file").unwrap()["function"]["description"].as_str().unwrap().to_string();
+    assert!(desc.contains("Adrighem letter.docx, Rates.xlsx."), "{desc}");
+    assert!(!desc.contains("lock") && !desc.contains("hidden") && !desc.contains("notes.txt"));
+}

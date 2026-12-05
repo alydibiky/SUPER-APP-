@@ -602,6 +602,7 @@ impl ChatDesk {
         let now = now_ms();
         let last_note: std::cell::RefCell<Option<tool_box::ToolNote>> = Default::default();
         let code_failed = std::cell::RefCell::new(0usize); // C-U4: failed runs this answer
+        let file_failed = std::cell::RefCell::new(0usize); // F-U2: tries with failed formulas this answer
         let emit_cell = std::cell::RefCell::new(&mut *emit);
         // text written after a tool ran is held until code has checked its numbers
         let called = std::cell::Cell::new(false);
@@ -621,6 +622,10 @@ impl ChatDesk {
                         let skill = self.turn_skill.lock().unwrap().clone();
                         let skill_file = |rel: &str| skill.as_deref().and_then(|s| self.skills.as_ref()?.script_path(s, rel));
                         ct.run(c, &ali, &skill_file, &mut code_failed.borrow_mut(), &mut ask, &mut n)
+                    }
+                    _ if c.name == "make_file" && self.tools.files.is_some() => {
+                        let mut ask = |q: crate::code_tool::CodeAsk| self.wait_code_answer(q, cancel, &mut |e| (emit_cell.borrow_mut())(e));
+                        self.tools.files.as_ref().unwrap().run(c, &mut file_failed.borrow_mut(), &mut ask, &mut n)
                     }
                     _ => self.tools.exec(c, now, &mut n),
                 };

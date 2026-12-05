@@ -10,6 +10,7 @@ pub mod memory_store;
 pub mod skills_store;
 pub mod tool_box;
 pub mod code_tool;
+pub mod file_tool;
 pub mod money_turn;
 pub mod tester;
 pub mod tester_desk;
@@ -363,6 +364,13 @@ fn code_answer(chat: tauri::State<'_, chat::ChatDesk>, id: u64, allow: bool) -> 
     chat.code_answer(id, allow)
 }
 
+/// F-U1: "Open" / "Folder" on a file card (only files the app saved in Documents/Super App).
+#[tauri::command]
+fn file_open(chat: tauri::State<'_, chat::ChatDesk>, path: String, folder: bool) -> Result<(), String> {
+    let f = chat.tools.files.as_ref().ok_or_else(|| "no_files".to_string())?;
+    file_tool::open_saved(&f.save_dir, &path, folder)
+}
+
 /// X-U3: the maths panel solves directly with the helper (no AI): the same check and steps as in the chat.
 /// Returns {ok, kind, checked, detail} or {ok: false, refused}.
 #[tauri::command]
@@ -647,6 +655,17 @@ pub fn run() {
                         // M-AI: what the AI remembers, on this laptop only
                         memory: Some(memory_store::MemoryStore::new(memory_file)),
                         code,
+                        // F-AI: files are built next to the app's data, saved in Documents/Super App
+                        files: file_tool::find_maker(exe_dir.clone()).map(|maker| {
+                            let docs = app.path().document_dir().map(|d| d.join("Super App")).unwrap_or_else(|_| std::path::PathBuf::from("Super App"));
+                            file_tool::FileTool {
+                                python: code_tool::python(),
+                                maker,
+                                work: data.as_ref().map(|d| d.join("files-work")).unwrap_or_else(|| std::env::temp_dir().join("superapp-files")),
+                                templates: docs.join("Templates"),
+                                save_dir: docs,
+                            }
+                        }),
                     }),
             );
             app.manage(MeaningDesk(ModelsDesk::new(
@@ -725,7 +744,7 @@ pub fn run() {
             skills_import,
             skills_save_made,
             skills_export,
-            memory_undo, maths_run,
+            memory_undo, maths_run, file_open,
             code_answer
         ])
         .build(tauri::generate_context!())

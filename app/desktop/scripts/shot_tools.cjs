@@ -27,7 +27,8 @@ for (const width of [1280, 390]) for (const lang of ["en", "ar"]) for (const sch
   await page.getByTestId("chat-stop").waitFor({ state: "detached", timeout: 15000 });
   await page.setViewportSize({ width, height: 900 });
   const m = await page.getByTestId("tool-maths").last().innerText();
-  if (!m.replace(/\u00a0/g, " ").includes("x = 10 ; x = 15") || !m.includes(lang === "ar" ? "اتراجعت" : "checked")) fail(`${tag}: maths line wrong: ${m}`);
+  // since X-U1–U4 (2026-12-05) the maths result is a card; its new lines are English only for now (Arabic later)
+  if (!m.replace(/[\u2068\u2069]/g, "").includes("x = 10 , x = 15") || !m.includes("✓ checked")) fail(`${tag}: maths card wrong: ${m}`);
   const c = await page.getByTestId("tool-check").last().innerText();
   if (!c.includes(lang === "ar" ? "مطابقة" : "match")) fail(`${tag}: check line wrong: ${c}`);
   await shot("maths");

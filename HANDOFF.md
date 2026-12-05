@@ -15,6 +15,18 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-05 (night, 5) — Files like Claude (F-AI + F-U1–U4)
+- **Done:**
+  - Maths held-out run (from the previous entry): 16,000 new cases, 0 wrong, every step ✓.
+  - `app/sidecar/files/formulas.py`: our own Excel formula checker (exact fractions, Excel rules: −2^2 = 4, ROUND half away from zero, text in ranges skipped, "10%" / "1,200" read like Excel, Arabic sheet names, #CIRCULAR!, unknown functions = "not checked").
+  - `app/sidecar/files/maker.py`: spec → xlsx / docx / pptx / pdf (openpyxl, python-docx, python-pptx, reportlab), RTL, templates (plain name in Documents/Super App/Templates only), safe file names, money lines. Tests `test_files.py`: Ali's quote (total 9,834.23), Excel rules, safe names/templates, RTL, money safety net; generator 2,500 per run; 10,000 + 2,000 real files, held-out 5,000 + 1,000: 0 wrong. Bugs found by it: "10%" text refused, Arabic sheet names refused (both fixed in formulas.py).
+  - App: `src-tauri/src/file_tool.rs` (`make_file`, 3 tries for failed formulas, money ask before saving via the code-ask channel with `CodeAsk.money`, `save_unique`, `open_saved` only inside Documents/Super App, command `file_open`). `ToolNote.file` (boxed). Tests `tests/file_chat.rs` (6): money first then save, "(2)", wrong total in the AI's words rewritten, Edit = nothing saved, failed formulas back to the AI then stop, Arabic Word ok / Arabic PDF says why, Open refuses outside, templates listed. Bug found: a 4th call after the last saved try made another file (fixed).
+  - Screen: `src/filesText.ts`, FileCard (XLSX/DOCX icons, "5 formulas · ✓ all checked", Open / Folder), money card ("Money document → check the numbers first", Looks right, make it / Edit). Bug found: "Checked by code: all 0 numbers" for answers with no numbers (fixed in `toolCheckLine`, test added). Front end 151 passed; screenshots `docs/img/files_*` (English, light/dark, phone). `shot_tools.cjs` updated to the maths card.
+- **Not done / blocked:** Arabic in PDF (installing arabic-reshaper was blocked: installs need Ali's OK); Open / Folder never run on Windows; Python + these libraries not yet packed for Windows.
+- **Waiting on Ali:** Arabic PDF choice: P1 print through the app's own browser engine (recommended: no new library, full Arabic), P2 install arabic-reshaper (MIT) + bundle the Plex Arabic font (OFL), P3 Word only for Arabic.
+- **Next step:** task 17 M-U1–U5 (Memory screen as on the approved page `mockups/five_tools_combined.html` M4 + memList; prices ask first; "forget everything about X"), then the Phase 1 list (new screens without a mock-up get one first).
+- **Lesson:** Lesson 42 — Files like Claude.
+
 ### 2026-12-05 (night, 4) — Maths lines X-U1–U4: steps, Edit, maths panel, approximate in coral
 - **Done:**
   - `solver.py`: teacher steps `{say, math, ok}` for every operation, each with its own check by code (expand back, put back, remainder 0, differentiate back, second method, printed maths reads back). Steps never hide an answer. `real_count` + `complex_count` for approximate answers.

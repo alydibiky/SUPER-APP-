@@ -46,7 +46,7 @@ export type ChatEvent =
 
 /** What one tool did (src-tauri/src/tool_box.rs). output — maths: the answers; remember: saved | already |
  *  refused:<why>; recall: how many facts were found. */
-export interface ToolNote { tool: string; ok: boolean; input: string; output: string; kind?: string; checked?: boolean; memory_id?: number; group?: string; code?: CodeDetail; maths?: MathsDetail }
+export interface ToolNote { tool: string; ok: boolean; input: string; output: string; kind?: string; checked?: boolean; memory_id?: number; forgot?: number[]; group?: string; code?: CodeDetail; maths?: MathsDetail; file?: FileDetail }
 /** X-U1–U4 (src-tauri/src/tool_box.rs MathsDetail): what was understood, the checked steps, the request. */
 export interface MathsReq { op: string; expr?: string; exprs?: string[]; var?: string; from?: string; to?: string; at?: string; order?: number; matrix?: string[][] }
 export interface MathsStep { say: string; math: string; ok: boolean }
@@ -71,7 +71,14 @@ function previewMaths(req: MathsReq): MathsRun | null {
 /** C-U3: what "Show code + output" holds (src-tauri/src/code_tool.rs). */
 export interface CodeDetail { code: string; stdout: string; stderr: string; exit: number | null; timed_out: boolean; ms: number; tries: number; internet: boolean; saved: string[]; not_saved: string[] }
 /** C-U2: the code wants the internet or to save files: Allow once / No. files: [name, bytes]. */
-export interface CodeAsk { id: number; why: "internet" | "save"; purpose: string; code: string; files: [string, number][] }
+export interface CodeAsk { id: number; why: "internet" | "save" | "money" | "price" | "forget"; purpose: string; code: string; files: [string, number][]; money?: [string, string, string][]; /** M-U2/M-U4: [group, text, id] */ facts?: [string, string, string][] }
+/** F-U1–U4 (src-tauri/src/file_tool.rs FileDetail): the file card. failed: [where, formula, why]; money: [label, value, cell]. */
+export interface FileDetail { kind: string; name: string; path: string; size: number; formulas: number; formulas_ok: number; failed: [string, string, string][]; money: [string, string, string][]; rtl: boolean; template: string; tries: number }
+
+/** F-U1: Open the file, or show it in its folder (only files the app saved in Documents › Super App). */
+export async function fileOpen(path: string, folder: boolean): Promise<void> {
+  if (inTauri()) await invoke("file_open", { path, folder });
+}
 
 /** Ali's tap on the code box's question. */
 export async function codeAnswer(id: number, allow: boolean): Promise<void> {
@@ -622,6 +629,7 @@ function previewTools(text: string, ar: boolean): { events: ["call" | "done", To
 /** C-AI preview (Ali's example: the average of three day rates, then a table saved as a file). The real
  *  code is written by the model and runs in the locked box in Rust. */
 function previewCode(text: string): ((emit: (e: ChatEvent) => void) => Promise<{ events: ["call" | "done", ToolNote][]; answer: string; check?: ToolCheck }>) | null {
+  if (/excel|xlsx|word|docx|ملف/i.test(text)) return previewFile(text);
   if (!/average|متوسط|run code|table|جدول/i.test(text)) return null;
   const save = /table|جدول|save|احفظ/i.test(text);
   const purpose = save ? "Make the day-rate table as rates.csv" : "Average of the three day rates";
@@ -643,6 +651,33 @@ function previewCode(text: string): ((emit: (e: ChatEvent) => void) => Promise<{
       events: [["done", done]],
       answer: save ? (saved.length ? "I made the table with 3 cranes and saved it as rates.csv in Documents › Super App › Code results (preview)." : "I made the table with 3 cranes, but didn't save it, as you said (preview).") : "The average day rate is 1176.67 KWD (preview).",
       check: { numbers: save ? 1 : 1, unknown: [], verdict: "ok" },
+    };
+  };
+}
+
+/** F-AI preview (Ali's example: LTM 1100 for 5 days at 1,200 KWD + Grove 3 days at 850.5, VAT 15 %). The numbers
+ *  are what the real maker (app/sidecar/files/maker.py) worked out for this spec; the real file is made in Rust + Python. */
+const PREVIEW_MONEY: [string, string, string][] = [["LTM 1100", "6,000", "D2"], ["Grove GMK", "2,551.50", "D3"], ["Subtotal", "8,551.50", "D4"], ["VAT 15%", "1,282.73", "D5"], ["Total", "9,834.23", "D6"]];
+function previewFile(text: string) {
+  const word = /word|docx/i.test(text);
+  const name = word ? "Letter Al-Sayer.docx" : "Quote Al-Sayer.xlsx";
+  return async (emit: (e: ChatEvent) => void) => {
+    emit({ kind: "checking" });
+    emit({ kind: "tool", phase: "call", note: { tool: "make_file", ok: false, input: name.replace(/\.\w+$/, ""), output: "" } });
+    await new Promise((r) => setTimeout(r, 300));
+    let allow = true;
+    if (!word) {
+      allow = await new Promise<boolean>((res) => { previewCodeAnswer = res; emit({ kind: "code_ask", ask: { id: 2, why: "money", purpose: name, code: "", files: [], money: PREVIEW_MONEY } }); });
+      previewCodeAnswer = null;
+    }
+    const file: FileDetail = word
+      ? { kind: "docx", name, path: "C:\\Users\\Ali\\Documents\\Super App\\" + name, size: 36922, formulas: 0, formulas_ok: 0, failed: [], money: [], rtl: true, template: "Adrighem letter.docx", tries: 1 }
+      : { kind: "xlsx", name, path: allow ? "C:\\Users\\Ali\\Documents\\Super App\\" + name : "", size: 5126, formulas: 5, formulas_ok: 5, failed: [], money: PREVIEW_MONEY, rtl: false, template: "", tries: 1 };
+    const done: ToolNote = { tool: "make_file", ok: allow, input: name.replace(/\.\w+$/, ""), output: allow ? "saved" : "money_no", file };
+    return {
+      events: [["done", done]] as ["call" | "done", ToolNote][],
+      answer: word ? "I wrote the letter to Al-Sayer Group in Arabic on your letterhead (preview)." : allow ? "Done: the quote for Al-Sayer Group comes to 9,834.23 KWD with VAT (preview)." : "OK, I didn't make it. What should I change (preview)?",
+      check: { numbers: !word && allow ? 1 : 0, unknown: [], verdict: "ok" },
     };
   };
 }

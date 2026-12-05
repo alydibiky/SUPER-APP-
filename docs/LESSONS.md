@@ -1858,3 +1858,53 @@ steps.append(_step("each_factor", " or ".join(f"{show(b)} = 0" for b in bases),
 | mutation test | اختبار التخريب | plant a mistake on purpose; the test must catch it |
 | bottom sheet | لوحة من تحت | a panel that slides up from the bottom on a phone |
 | approximate | تقريبي | a decimal close to the true answer, not exact |
+
+## Lesson 42 — Files like Claude: the AI writes, code builds and checks (ملفات وورد وإكسل وباوربوينت)
+
+**1. What we built and why.**
+*Analogy:* an engineer dictates a quotation to a careful secretary. The engineer decides what goes in: the cranes, days, rates and wording. The secretary types it on the company letterhead, works every total out again with a calculator, and, for anything about money, shows the boss the numbers before printing. She also never throws away an old copy; the new one gets "(2)".
+*Real explanation:* you approved F-AI + F-U1–U4 (2026-12-05).
+- **F-AI:** the AI calls the tool `make_file` with a *spec*: the type (docx, xlsx, pptx, pdf), the name, and the content (sheets with rows and Excel formulas, or headings/paragraphs/tables, or slides). Code (`app/sidecar/files/maker.py`) builds the real file.
+- **F-U2:** every formula is worked out again by **our own checker** (`formulas.py`), with exact fractions and Excel's own rules. A formula that fails goes back to the AI with the reason, and it fixes it (3 tries). The card says "5 formulas · ✓ all checked", or which ones couldn't be checked.
+- **F-U3:** a money file (quote, invoice, prices, or any file with KWD/EGP/$… in it) shows **code's numbers first**: "Money document → check the numbers first", with LTM 1100 6,000 … Total 9,834.23, then **Looks right, make it / Edit**. Nothing is saved before your tap.
+- **F-U4:** saved in **Documents › Super App**. It never replaces a file: the second copy is "Quote Al-Sayer (2).xlsx".
+- **F-U1:** a file card with **Open** and **Folder**. Arabic files are right-to-left in Word, Excel and PowerPoint. Company templates in **Documents › Super App › Templates** are used when the AI names one (your letterhead stays).
+- **Not yet:** Arabic in a **PDF** (it needs letter shaping); the app says so and offers Word instead. Your choice is waiting (see the chat).
+
+**2. The key code** (`formulas.py`, how one formula is worked out):
+```python
+def value(self, sheet, row, col, depth=0):
+    raw = self.sheets[sheet].get((row, col))
+    if not is_formula(raw):                 # a plain number or text: just return it
+        return Fraction(str(raw)) if isinstance(raw, (int, float)) else raw
+    if key in self.busy:                    # D9 = D9 + 1 would never end
+        raise FormulaError("#CIRCULAR!")
+    self.busy.add(key)
+    v = self.eval(parse(raw), sheet, depth + 1)  # parse into a tree first: never run as code
+    self.cache[key] = v                     # each cell is worked out once
+    return v
+```
+- `Fraction`: 0.1 + 0.2 is exactly 0.3, so money never drifts by a fils.
+- `parse(...)`: the formula becomes a tree of numbers, cells and operations. Nothing in it can run as a program.
+- `#CIRCULAR!`: a cell that depends on itself is caught instead of looping forever.
+
+**3. Safety.**
+- **The spec is data, not code.** Names are cleaned (`../../etc/passwd` becomes `passwd.pdf` inside the folder). A template can only be a plain name inside your Templates folder.
+- **Money:** code's numbers are shown before saving. A wrong number in the AI's own words is caught by the number check (tested: 9,843.23 vs 9,834.23 → the AI rewrites it before you see it).
+- **Never overwrite:** a new name every time, checked at the moment of writing.
+- **Open / Folder** only works for files the app saved in Documents › Super App; anything else is refused.
+- **Licences:** only MIT/BSD libraries. The formula libraries on GitHub are GPL/EUPL, so the checker is our own.
+
+**4. How it looks.** `docs/img/files_money_*` (the money check), `files_card_*` (the file card), `files_word_*` (Arabic Word on the letterhead), `files_phone_*`.
+
+**5. Practice task.** In Excel, a cell says `=ROUND(D4*0.15,2)` and D4 is 8,551.50. Work it out by hand: 8,551.50 × 0.15 = 1,282.725. Excel rounds half away from zero, so what does the cell show? (1,282.73.) Now try −2.5 rounded to 0 digits. (−3, not −2.)
+
+**6. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| spec | المواصفات | the plan of the file that the AI writes; code builds from it |
+| formula | معادلة | `=B2*C2` in Excel |
+| circular reference | مرجع دائري | a cell that needs itself to be worked out |
+| template | قالب | your company's file with the letterhead and styles |
+| right-to-left (RTL) | من اليمين للشمال | how Arabic pages run |
+| letter shaping | تشكيل الحروف | joining Arabic letters (ب → بـ) so a PDF shows them right |

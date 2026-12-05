@@ -17,6 +17,7 @@ const keepTogether = (out: string) => out.split(" ; ").map((a) => a.replace(/ /g
 export function toolWorkingLine(lang: Lang, n: ToolNote): string {
   if (n.tool === "maths") return t(lang, "tools.maths.working", { input: LTR(short(n.input)) });
   if (n.tool === "remember") return t(lang, "tools.remember.working");
+  if (n.tool === "forget") return t(lang, "tools.forget.working", { what: AUTO(short(n.input, 60)) });
   if (n.tool === "recall") return t(lang, "tools.recall.working", { query: AUTO(short(n.input, 60)) });
   if (n.tool === "run_code") return t(lang, "tools.code.working", { purpose: AUTO(short(n.input)) });
   return t(lang, "tools.other.working", { name: LTR(n.tool) });
@@ -34,12 +35,21 @@ export function toolDoneLine(lang: Lang, n: ToolNote): string {
     const group = t(lang, ("tools.group." + (GROUPS.includes(n.group ?? "") ? n.group : "other")) as Key);
     if (n.output === "saved") return t(lang, "tools.remember.saved", { group, text: AUTO(short(n.input)) });
     if (n.output === "already") return t(lang, "tools.remember.already", { text: AUTO(short(n.input)) });
+    if (n.output === "price_no") return t(lang, "facts.priceNo");
     const why = n.output.startsWith("refused:") ? n.output.slice(8) : "disk";
     if (SECRET.includes(why)) return t(lang, ("tools.remember.secret." + why) as Key);
     if (why === "full") return t(lang, "tools.remember.full", { n: localDigits(lang, "5,000") });
     return t(lang, "tools.remember.refused");
   }
   if (n.tool === "run_code") return codeDoneLine(lang, n);
+  if (n.tool === "forget") {
+    // M-U4: the facts were listed and Ali was asked; only his "Forget them" deletes (to the trash)
+    const k = n.forgot?.length ?? 0;
+    if (n.output === "forgot") return k === 1 ? t(lang, "facts.forgot1") : t(lang, "facts.forgot", { n: localDigits(lang, String(k)) });
+    if (n.output === "kept") return t(lang, "facts.forgetKept");
+    if (n.output === "none") return t(lang, "facts.forgetNone", { what: AUTO(short(n.input, 60)) });
+    return t(lang, "tools.other.failed", { name: LTR(n.tool) });
+  }
   if (n.tool === "recall") {
     const k = Number(n.output) || 0;
     return t(lang, k ? "tools.recall.found" : "tools.recall.none", { query: AUTO(short(n.input, 60)), n: localDigits(lang, String(k)) });
@@ -68,10 +78,12 @@ export function codeAskLine(lang: Lang, a: CodeAsk): string {
 export const codeAskFiles = (a: CodeAsk) => a.files.map(([name, size]) => `${LTR(name)} · ${size < 1024 ? size + " B" : Math.round(size / 1024) + " KB"}`);
 
 /** "Undo" is offered only for a fact that was newly saved in this answer and not undone yet. */
-export const canUndo = (n: ToolNote) => n.tool === "remember" && n.output === "saved" && typeof n.memory_id === "number";
+export const canUndo = (n: ToolNote) => (n.tool === "remember" && n.output === "saved" && typeof n.memory_id === "number") || (n.tool === "forget" && n.output === "forgot" && (n.forgot?.length ?? 0) > 0);
 
-/** Code's check of the answer's numbers against the tools' results (AI1). */
+/** Code's check of the answer's numbers against the tools' results (AI1). "" = nothing to show
+ *  (an answer with no numbers in it, e.g. "I wrote the letter"). */
 export function toolCheckLine(lang: Lang, c: ToolCheck): string {
+  if (c.numbers === 0 && c.unknown.length === 0) return "";
   const list = c.unknown.map(LTR).join(lang === "ar" ? "، " : ", ");
   if (c.verdict === "ok" || c.unknown.length === 0) return c.numbers === 1 ? t(lang, "tools.check.ok1") : t(lang, "tools.check.ok", { n: localDigits(lang, String(c.numbers)) });
   if (c.verdict === "fixed") return t(lang, "tools.check.fixed", { list });

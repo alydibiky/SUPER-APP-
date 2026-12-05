@@ -39,3 +39,8 @@ No reliable open-source way was found to read AMD's VGM setting on Windows. The 
 
 ## Locked code box (2026-12-05, C-AI)
 - **OpenAI Codex CLI, `codex-rs/windows-sandbox-rs` and `linux-sandbox`** (Apache-2.0, commit `dba4920b862478979ea97a4cc77b9e0a4fd8b0af`): studied for how to lock a process on Windows (restricted tokens, job objects, firewall rules, ACLs). Not copied: it is ~21,000 lines and needs admin set-up for sandbox users. Our `app/codebox` uses the smaller standard route for one Python process: AppContainer + Job Object (no admin). Linux tests use bubblewrap (LGPL program, run as a separate tool, not linked into the app).
+
+## Excel formula checking (F-U2, 2026-12-05)
+- Looked at: `formulas` (EUPL-1.1, not safe for the app), `pycel` (GPL-3.0, not safe), LibreOffice headless (MPL-2.0, but a ~300 MB install for one check). None fits.
+- Built our own: `app/sidecar/files/formulas.py`. It covers what quotes, invoices and rate sheets use (SUM, AVERAGE, MIN, MAX, COUNT, COUNTA, ROUND/UP/DOWN, ABS, INT, MOD, SQRT, POWER, PRODUCT, SUMPRODUCT, IF, IFERROR, AND, OR, NOT, CONCAT, & , %, comparisons, cross-sheet refs incl. Arabic sheet names). Anything else is reported "not checked", never guessed.
+- Files themselves: openpyxl (MIT), python-docx (MIT), python-pptx (MIT), reportlab (BSD-3). Not used: fpdf2 and python-bidi (LGPL).

@@ -106,6 +106,9 @@ pub struct ToolNote {
     /// maths (X-U1–U4): what was understood, the steps with their own checks, the request (Edit / panel).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub maths: Option<Box<MathsDetail>>,
+    /// make_file (F-U1–U4): the file card.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file: Option<Box<crate::file_tool::FileDetail>>,
 }
 
 /// One teacher-style step (X-U2): `say` is a word the screen turns into a sentence, `ok` = code checked it.
@@ -156,6 +159,8 @@ pub struct ToolBox {
     pub memory: Option<MemoryStore>,
     /// C-AI: the locked code box (missing on a computer where it can't be locked: then not offered).
     pub code: Option<crate::code_tool::CodeTool>,
+    /// F-AI: Word / Excel / PowerPoint / PDF files (missing if the maker isn't next to the app).
+    pub files: Option<crate::file_tool::FileTool>,
 }
 
 impl ToolBox {
@@ -163,6 +168,7 @@ impl ToolBox {
     pub fn specs(&self) -> Vec<ToolSpec> {
         let mut v = vec![];
         if self.code.is_some() { v.push(crate::code_tool::spec()); }
+        if let Some(f) = &self.files { v.push(crate::file_tool::spec(&crate::file_tool::templates(&f.templates))); }
         if self.maths.is_some() {
             v.push(ToolSpec { name: "maths".into(), description: "Exact maths by a computer algebra helper that checks its own answers. Use it for equations, derivatives, integrals, limits, matrices, simplifying and any calculation that is not trivial; never work these out in your head. Write maths with ^ for powers, * optional, sqrt(), pi, e, I. Then explain the steps simply.".into(), parameters: json!({
                 "type": "object",

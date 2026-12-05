@@ -5,8 +5,11 @@ import { datesUseEgypt, HIJRI_QUERY, type DateCard } from "./chat";
 import { alsoMoves, dateBig, dateCopy, dateSub, differsLine, fixError, holFoot, holidayLines, hijriText, kindTag, sitesLine, whyLaptop, workingMinus, workingRange } from "./dateText";
 import { clearChat, currentChat, onChat, openChat, sendChat, stopChat, type Depth, type MoneyAsk, type MoneyCard, type MoneyFix, type SendOpts, type Source, type WebChoice } from "./chat";
 import { saveMadeSkill } from "./skills";
-import { codeAnswer, mathsRun, memoryUndo, type CodeAsk, type MathsDetail, type MathsReq, type ToolNote } from "./chat";
+import { codeAnswer, fileOpen, mathsRun, memoryUndo, type CodeAsk, type FileDetail, type MathsDetail, type MathsReq, type ToolNote } from "./chat";
+import { fileIcon, fileInfo, fileLine, fileWorking, hasCard, moneyAskLines, moneyAskSub } from "./filesText";
 import { answerMaths, chatAsk, kindLine, OPS, panelFrom, panelRequest, stepLine, stepsButton, understoodMaths, type Op } from "./mathsText";
+import { isMemAsk, memAsk } from "./memText";
+import { memoryRestore } from "./memory";
 import { canUndo, checkWarns, codeAskFiles, codeAskLine, toolCheckLine, toolDoneLine, toolWorkingLine } from "./toolsText";
 import { existsName, skillError, skillStepLine, withoutSkillBlock } from "./skillsText";
 import { apply, askLine, choiceLabel, moneyAskTitle, moneyBank, moneyCheck, moneyHidesAnswer, moneyMaths, moneyRate, moneyRead, moneyResult, moneySource, moneySteps, busy, checkedLines, citeWarnings, copyLines, copyTag, errorLine, fromSaved, isReport, levelTag, loadingLine, marksKey, metaLine, newTurn, PLAN_MAX, planLines, privateLine, reportStats, resendOpts, savedLine, searchingTitle, shownAnswer, sourceLine, stepLines, webFailedLine, webWhy, whyLines, type Turn } from "./chatText";
@@ -313,9 +316,39 @@ function MathsPanel({ lang, start, onClose, onToChat }: { lang: Lang; start: Mat
   );
 }
 
+/** F-U1: the file card: icon, name, what code checked, Open / Folder. */
+function FileCard({ lang, f }: { lang: Lang; f: FileDetail }) {
+  const [err, setErr] = useState("");
+  const ic = fileIcon(f.kind);
+  const info = fileInfo(lang, f);
+  const open = (folder: boolean) => { setErr(""); fileOpen(f.path, folder).catch((e) => setErr(t(lang, "files.openFailed", { why: String(e) }))); };
+  return (
+    <div className="filecard" data-testid="file-card">
+      <div className="fileic" style={{ background: ic.color }} aria-hidden="true">{ic.text}</div>
+      <div className="grow">
+        <div className="filename" dir="auto" data-testid="file-name">{f.name}</div>
+        <div className={"small " + (info.warn ? "coral" : "mute")} dir="auto" data-testid="file-info">{info.text}</div>
+        {f.failed.length > 0 && (
+          <ul className="small coral lines" data-testid="file-failed"><li>{t(lang, "files.failedTitle")}</li>{f.failed.slice(0, 5).map(([w, fo, why]) => <li key={w} dir="ltr">{w} {fo} → {why}</li>)}</ul>
+        )}
+        {err && <div className="small coral">{err}</div>}
+      </div>
+      <button className="gold" onClick={() => open(false)} data-testid="file-open">{t(lang, "files.open")}</button>
+      <button className="ghost" onClick={() => open(true)} data-testid="file-folder">{t(lang, "files.folder")}</button>
+    </div>
+  );
+}
+
 function ToolLine({ lang, note, done, onMaths }: { lang: Lang; note: ToolNote; done: boolean; onMaths?: (req: MathsReq) => void }) {
   const [undo, setUndo] = useState<"" | "done" | "failed">("");
-  if (!done) return <li className="mute" dir={lang === "ar" ? "rtl" : "ltr"}>{toolWorkingLine(lang, note)}</li>;
+  if (!done) return <li className="mute" dir={lang === "ar" ? "rtl" : "ltr"}>{note.tool === "make_file" ? fileWorking(lang, note) : toolWorkingLine(lang, note)}</li>;
+  if (note.tool === "make_file") {
+    return (
+      <li dir={lang === "ar" ? "rtl" : "ltr"} className={hasCard(note) ? "mathsli" : note.output === "formulas_failed" ? "mute" : "warn"} data-testid="tool-make_file">
+        {hasCard(note) ? <FileCard lang={lang} f={note.file!} /> : fileLine(lang, note)}
+      </li>
+    );
+  }
   if (note.tool === "maths" && note.ok && note.maths) {
     const req = note.maths.req;
     return (
@@ -327,9 +360,9 @@ function ToolLine({ lang, note, done, onMaths }: { lang: Lang; note: ToolNote; d
   const warn = !note.ok;
   return (
     <li dir={lang === "ar" ? "rtl" : "ltr"} className={warn ? "warn" : undefined} data-testid={"tool-" + note.tool}>
-      {undo === "done" ? t(lang, "tools.remember.undone") : toolDoneLine(lang, note)}
+      {undo === "done" ? t(lang, note.tool === "forget" ? "facts.forgetUndone" : "tools.remember.undone") : toolDoneLine(lang, note)}
       {canUndo(note) && undo !== "done" && (
-        <> · <button className="link" data-testid="tool-undo" onClick={() => memoryUndo(note.memory_id!).then(() => setUndo("done"), () => setUndo("failed"))}>{t(lang, "tools.remember.undo")}</button></>
+        <> · <button className="link" data-testid="tool-undo" onClick={() => (note.tool === "forget" ? Promise.all((note.forgot ?? []).map(memoryRestore)) : memoryUndo(note.memory_id!)).then(() => setUndo("done"), () => setUndo("failed"))}>{t(lang, "tools.remember.undo")}</button></>
       )}
       {undo === "failed" && <span className="warn"> · {t(lang, "tools.remember.undoFailed")}</span>}
       {note.code && (
@@ -352,6 +385,36 @@ function CodeAskCard({ lang, ask }: { lang: Lang; ask: CodeAsk }) {
   const [show, setShow] = useState(false);
   const [sent, setSent] = useState(false);
   const answer = (allow: boolean) => { setSent(true); codeAnswer(ask.id, allow); };
+  if (isMemAsk(ask)) {
+    // M-U2 (a price: remember it?) and M-U4 (forget these facts?): nothing changes before this tap
+    const m = memAsk(lang, ask);
+    return (
+      <div className="webcard ask" role="alertdialog" data-testid={"mem-ask-" + ask.why}>
+        <b dir="auto">{m.title}</b>
+        <ul className="lines memasklist" data-testid="mem-ask-lines">{m.lines.map((l, i) => <li key={i} dir="auto" className="num">{l}</li>)}</ul>
+        <div className="row wrap">
+          <button className={ask.why === "price" ? "gold" : "ghost coralbtn"} disabled={sent} onClick={() => answer(true)} data-testid="mem-ask-yes">{m.yes}</button>
+          <button className={ask.why === "price" ? "ghost" : "gold"} disabled={sent} onClick={() => answer(false)} data-testid="mem-ask-no">{m.no}</button>
+        </div>
+      </div>
+    );
+  }
+  if (ask.why === "money") {
+    // F-U3: the numbers code worked out come first; nothing is saved before this tap
+    return (
+      <div className="webcard ask" role="alertdialog" data-testid="file-money">
+        <b dir="auto">{t(lang, "files.ask.title")}</b>
+        <div className="small mute" dir="auto">{moneyAskSub(lang, ask)}</div>
+        <table className="moneytable small" data-testid="file-money-lines"><tbody>
+          {moneyAskLines(ask).map(([label, value], i) => <tr key={i} className={i === (ask.money?.length ?? 0) - 1 ? "total" : undefined}><td dir="auto">{label}</td><td className="num" dir="ltr">{value}</td></tr>)}
+        </tbody></table>
+        <div className="row wrap">
+          <button className="gold" disabled={sent} onClick={() => answer(true)} data-testid="file-money-yes">{t(lang, "files.ask.yes")}</button>
+          <button className="ghost" disabled={sent} onClick={() => answer(false)} data-testid="file-money-edit">{t(lang, "files.ask.edit")}</button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="webcard" role="alertdialog" data-testid="code-ask">
       <b dir="auto">{codeAskLine(lang, ask)}</b>
@@ -538,7 +601,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
               {tn.moneyAsk && <MoneyAskBox lang={lang} a={tn.moneyAsk} live={i === turns.length - 1 && !working} onPick={(f) => pickMoney(i, f)} />}
               {tn.answer && !moneyHidesAnswer(tn) && <p dir="auto" className={"pre" + (tn.why?.startsWith("tool") ? " result" : "")}>{tn.made ? withoutSkillBlock(shownAnswer(lang, tn)) : shownAnswer(lang, tn)}{busy(tn) && <span className="caret" />}</p>}
               {tn.made && tn.done && <MadeSkill lang={lang} made={tn.made} />}
-              {tn.toolCheck && tn.done && <p className={"small " + (checkWarns(tn.toolCheck) ? "warn" : "ok")} dir={lang === "ar" ? "rtl" : "ltr"} data-testid="tool-check">{toolCheckLine(lang, tn.toolCheck)}</p>}
+              {tn.toolCheck && tn.done && toolCheckLine(lang, tn.toolCheck) && <p className={"small " + (checkWarns(tn.toolCheck) ? "warn" : "ok")} dir={lang === "ar" ? "rtl" : "ltr"} data-testid="tool-check">{toolCheckLine(lang, tn.toolCheck)}</p>}
               {tn.web?.checked && tn.web.checked.length > 0 && tn.done && (() => {
                 const c = checkedLines(lang, tn.web.checked);
                 return (<div className="small" data-testid="web-checked">
