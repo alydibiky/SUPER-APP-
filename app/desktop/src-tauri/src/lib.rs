@@ -6,6 +6,7 @@ pub mod chats;
 pub mod date_turn;
 pub mod host;
 pub mod models;
+pub mod memory_store;
 pub mod money_turn;
 pub mod tester;
 pub mod tester_desk;

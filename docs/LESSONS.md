@@ -1564,3 +1564,30 @@ match best two {
 - *Tests:* reading: 10,000 + 10,000 held-out + 2,500 every run, normal and HARD (BOM, Windows line ends): 45,000/45,000. Generator fixed openly: some "bad names" it made were actually valid. Mutation check 5/5 caught. Picking, on 10 skills from Ali's work: off-topic requests ("الجو عامل ايه") picked **0** skills (2,944 tried). On-topic: **54 %** settled by words alone; **0.09–0.14 %** sure and wrong (all with a stray word from another job, e.g. "crane quotation please hooks"); the rest go to the model as "unsure" with the right skill listed 98 % of the time.
 
 **4. Practice for Ali.** Write a SKILL.md for "Turkish practice" with a name and a description that follow the rules. Then check: is `Turkish_Practice` a valid name? (No: capitals and `_` aren't allowed. Use `turkish-practice`.)
+
+## Lesson 36 — Memory: what the app remembers, safely on the laptop (الذاكرة)
+
+**1. What we built and why.**
+*Analogy:* a good secretary keeps a notebook about your clients ("Al-Sayer pays after 30 days") and your prices. You can open the notebook any time, cross things out, or fix them. Crossed-out lines go to the back page first, so a mistake can be undone. The secretary **never writes down your bank PIN**, even if you say it out loud.
+*Real explanation:* `app/desktop/src-tauri/src/memory_store.rs` is the store under the Memory screen (the screens wait for Ali's pick, M1–M4). Facts live in one file, `memory.json`, on the laptop only, each with a group (prices, clients, companies, people, preferences, other). It can add (the same fact twice is kept once, even with ى/ي or extra spaces), edit, delete (to trash), undo, empty the trash, and search in any Arabic spelling. `forget` is just a search: the screen shows what would go and asks first.
+
+**2. The key code** (`memory_store.rs`, `save`, the safe write)
+```rust
+let tmp = self.path.with_extension("json.tmp");
+std::fs::write(&tmp, serde_json::to_vec_pretty(m)?)?;          // 1. write a new copy beside it
+if self.path.exists() {
+    std::fs::copy(&self.path, self.path.with_extension("json.bak"))?; // 2. keep the previous version
+}
+std::fs::rename(&tmp, &self.path)?;                            // 3. swap in one step
+```
+- If the laptop turns off during step 1, the real file is untouched; a leftover `.tmp` is ignored.
+- `rename` replaces the file in one step, so there's never a half-written memory file.
+
+**3. Safety.**
+- *Secrets never stored:* `secret_kind` refuses text with password words (English and Arabic: كلمة السر، الباسورد، الرقم السري…, matched as whole words, so "hotpot" doesn't trip "otp"), long key-like strings, and card numbers (checked with the Luhn rule, with spaces, dashes or Arabic digits). Generator: **15,000/15,000** refused; **0 of 25,000** normal facts (phone numbers, prices, plates, invoice dates) wrongly refused.
+- *Money:* `is_price` spots a number with a currency, so the screen can ask before saving a price (that's M4 on the options page; Ali decides).
+- *A broken file is never overwritten:* if `memory.json` can't be read, or was hand-edited into duplicate ids, the store reports it and changes nothing.
+- *Tests:* 2,000 random sequences of 30 actions every run (10,000 + 10,000 held-out with `--ignored`), each compared after **every step** with a separate simple model: 22,000 sequences, 100 %. Mutation check 5/5 caught (no duplicate check, delete without trash, no card check, no file check, search without Arabic spelling matching).
+- *Privacy:* nothing here goes online. Backups (Phase 1 "automatic backups") will copy this file like the others.
+
+**4. Practice for Ali.** Which of these will the memory refuse, and why? (a) "Hassan's phone 01012345678" (b) "Visa 4111 1111 1111 1111" (c) "الباسورد Nile2026". (Answer: (b) passes the card check, (c) has a password word. (a) is kept: an 11-digit phone number is not a card.)
