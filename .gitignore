@@ -4,3 +4,7 @@
 node_modules/
 target/
 models/
+
+# Python caches
+__pycache__/
+*.pyc
