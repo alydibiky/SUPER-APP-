@@ -3,6 +3,7 @@
 pub mod calc;
 pub mod dates;
 pub mod hijri;
+pub mod hijri_quick;
 pub mod money;
 pub mod quick;
 pub mod sheets;

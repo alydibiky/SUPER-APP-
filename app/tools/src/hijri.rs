@@ -137,7 +137,7 @@ pub fn show(h: HijriDate) -> (String, String) {
 
 // ---------- reading a Hijri date that Ali typed ----------
 
-fn norm_ar_word(w: &str) -> String {
+pub(crate) fn norm_ar_word(w: &str) -> String {
     let mut s: String = w
         .chars()
         .filter(|c| !matches!(*c, '\u{064B}'..='\u{065F}' | '\u{0640}' | '\u{0670}'))
@@ -168,7 +168,7 @@ fn norm_ar_word(w: &str) -> String {
     }
 }
 
-fn norm_en_word(w: &str) -> String {
+pub(crate) fn norm_en_word(w: &str) -> String {
     let s: String = w.to_lowercase().chars().filter(|c| c.is_ascii_alphanumeric()).collect();
     // numbers and Roman numerals are kept as they are (never letter-cleaned: "1447" must stay 1447)
     if s.bytes().all(|b| b.is_ascii_digit()) {
@@ -223,12 +223,12 @@ const KEYS: [&[&str]; 12] = [
 const ERA: &[&str] = &["ah", "h", "hijri", "هـ", "ه", "هجري", "هجريه", "هجرية", "سنه", "سنة", "عام", "of", "يوم", "day", "the", "th", "st", "nd", "rd", "لعام", "من", "في"];
 const BASES: &[&str] = &["rabi", "jumada", "ربيع", "جمادي"];
 
-fn month_key(words: &[String]) -> Option<u8> {
+pub(crate) fn month_key(words: &[String]) -> Option<u8> {
     let key: String = words.concat();
     KEYS.iter().position(|ks| ks.contains(&key.as_str())).map(|i| i as u8 + 1)
 }
 
-fn is_arabic(w: &str) -> bool {
+pub(crate) fn is_arabic(w: &str) -> bool {
     w.chars().any(|c| ('\u{0600}'..='\u{06FF}').contains(&c))
 }
 
@@ -327,11 +327,16 @@ pub enum Kind {
     Easter,
     /// From the Hijri calendar: expected, Egypt's sighting can move it by a day.
     Moon,
+    /// From the Hijri calendar, in a month Ali marked "Egypt announced" (Settings → Dates).
+    Announced,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Holiday {
     pub date: Date,
+    /// Stable name for screens and tests: "coptic_christmas", "jan25", "sinai", "labour", "jun30",
+    /// "jul23", "armed_forces", "sham", "new_year", "mawlid", "fitr", "arafat", "adha".
+    pub code: &'static str,
     pub en: &'static str,
     pub ar: &'static str,
     pub kind: Kind,
@@ -352,48 +357,54 @@ pub fn orthodox_easter(year: i16) -> Option<Date> {
     Date::new(year, month as i8, day as i8).ok()?.checked_add(jiff::Span::new().days(julian_to_gregorian as i64)).ok()
 }
 
-const FIXED: [(i8, i8, &str, &str); 7] = [
-    (1, 7, "Coptic Christmas", "عيد الميلاد المجيد"),
-    (1, 25, "January 25 Revolution and Police Day", "ثورة 25 يناير وعيد الشرطة"),
-    (4, 25, "Sinai Liberation Day", "عيد تحرير سيناء"),
-    (5, 1, "Labour Day", "عيد العمال"),
-    (6, 30, "June 30 Revolution", "ثورة 30 يونيو"),
-    (7, 23, "July 23 Revolution", "ثورة 23 يوليو"),
-    (10, 6, "Armed Forces Day", "عيد القوات المسلحة"),
+pub const FIXED: [(i8, i8, &str, &str, &str); 7] = [
+    (1, 7, "coptic_christmas", "Coptic Christmas", "عيد الميلاد المجيد"),
+    (1, 25, "jan25", "January 25 Revolution and Police Day", "ثورة 25 يناير وعيد الشرطة"),
+    (4, 25, "sinai", "Sinai Liberation Day", "عيد تحرير سيناء"),
+    (5, 1, "labour", "Labour Day", "عيد العمال"),
+    (6, 30, "jun30", "June 30 Revolution", "ثورة 30 يونيو"),
+    (7, 23, "jul23", "July 23 Revolution", "ثورة 23 يوليو"),
+    (10, 6, "armed_forces", "Armed Forces Day", "عيد القوات المسلحة"),
 ];
 
-/// (month, day, how many days, English, Arabic)
-const MOON: [(u8, u8, u8, &str, &str); 5] = [
-    (1, 1, 1, "Islamic New Year", "رأس السنة الهجرية"),
-    (3, 12, 1, "Prophet's Birthday", "المولد النبوي الشريف"),
-    (10, 1, 3, "Eid al-Fitr", "عيد الفطر"),
-    (12, 9, 1, "Arafat Day", "وقفة عرفات"),
-    (12, 10, 3, "Eid al-Adha", "عيد الأضحى"),
+/// (month, day, how many days, code, English, Arabic)
+pub const MOON: [(u8, u8, u8, &str, &str, &str); 5] = [
+    (1, 1, 1, "new_year", "Islamic New Year", "رأس السنة الهجرية"),
+    (3, 12, 1, "mawlid", "Prophet's Birthday", "المولد النبوي الشريف"),
+    (10, 1, 3, "fitr", "Eid al-Fitr", "عيد الفطر"),
+    (12, 9, 1, "arafat", "Arafat Day", "وقفة عرفات"),
+    (12, 10, 3, "adha", "Eid al-Adha", "عيد الأضحى"),
 ];
 
 /// Egypt's usual public holidays in a Gregorian year, in date order. Moon days use `calc`.
 /// A Hijri holiday can fall twice in one year (Eid al-Fitr in 2000): both are listed.
 pub fn egypt_holidays(year: i16, calc: Calc) -> Vec<Holiday> {
+    egypt_holidays_with(year, calc, &Fixes::default())
+}
+
+/// The same, with Ali's "Egypt announced" fixes: a fixed month's holidays move with it and are `Announced`.
+pub fn egypt_holidays_with(year: i16, calc: Calc, fixes: &Fixes) -> Vec<Holiday> {
     let mut out = Vec::new();
-    for (m, d, en, ar) in FIXED {
+    for (m, d, code, en, ar) in FIXED {
         if let Ok(date) = Date::new(year, m, d) {
-            out.push(Holiday { date, en, ar, kind: Kind::Fixed });
+            out.push(Holiday { date, code, en, ar, kind: Kind::Fixed });
         }
     }
     if let Some(easter) = orthodox_easter(year) {
         if let Ok(date) = easter.checked_add(jiff::Span::new().days(1)) {
-            out.push(Holiday { date, en: "Sham el-Nessim", ar: "شم النسيم", kind: Kind::Easter });
+            out.push(Holiday { date, code: "sham", en: "Sham el-Nessim", ar: "شم النسيم", kind: Kind::Easter });
         }
     }
     let (Ok(jan1), Ok(dec31)) = (Date::new(year, 1, 1), Date::new(year, 12, 31)) else { return out };
     let (Ok(h1), Ok(h2)) = (to_hijri(jan1, calc), to_hijri(dec31, calc)) else { return out };
-    for hy in h1.year..=h2.year {
-        for (m, d, n, en, ar) in MOON {
-            let Ok(start) = from_hijri(HijriDate { year: hy, month: m, day: d }, calc) else { continue };
+    for hy in h1.year - 1..=h2.year {
+        for (m, d, n, code, en, ar) in MOON {
+            let Ok(start) = from_hijri_with(HijriDate { year: hy, month: m, day: d }, calc, fixes) else { continue };
+            let kind = if fixes.get(hy, m).is_some() { Kind::Announced } else { Kind::Moon };
             for k in 0..n as i64 {
                 let Ok(date) = start.checked_add(jiff::Span::new().days(k)) else { continue };
                 if date.year() == year {
-                    out.push(Holiday { date, en, ar, kind: Kind::Moon });
+                    out.push(Holiday { date, code, en, ar, kind });
                 }
             }
         }
@@ -402,9 +413,115 @@ pub fn egypt_holidays(year: i16, calc: Calc) -> Vec<Holiday> {
     out
 }
 
+// ---------- "Egypt announced": Ali's per-month fixes ----------
+
+/// For some Hijri months, Egypt's first day is 1 day earlier (-1), the same (0) or 1 day later (+1)
+/// than the chosen calendar. Kept on the laptop (Settings → Dates). 0 = "Egypt confirmed it".
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Fixes(pub std::collections::BTreeMap<(i32, u8), i8>);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FixError {
+    /// Only -1, 0 or +1.
+    Offset,
+    /// The month itself does not exist (month 13, year 0).
+    Month,
+    /// The fix would make this month or the one before it shorter than 29 or longer than 30 days.
+    Length { year: i32, month: u8, days: i64 },
+}
+
+fn next_month(y: i32, m: u8) -> (i32, u8) {
+    if m == 12 { (y + 1, 1) } else { (y, m + 1) }
+}
+fn prev_month(y: i32, m: u8) -> (i32, u8) {
+    if m == 1 { (y - 1, 12) } else { (y, m - 1) }
+}
+
+impl Fixes {
+    pub fn get(&self, year: i32, month: u8) -> Option<i8> {
+        self.0.get(&(year, month)).copied()
+    }
+
+    /// First day of a Hijri month after the fix.
+    pub fn start(&self, year: i32, month: u8, calc: Calc) -> Result<Date, HijriError> {
+        let base = from_hijri(HijriDate { year, month, day: 1 }, calc)?;
+        let off = self.get(year, month).unwrap_or(0) as i64;
+        base.checked_add(jiff::Span::new().days(off)).map_err(|_| HijriError::OutOfRange)
+    }
+
+    /// Days in a month after the fixes (next month's first day − this month's first day).
+    pub fn days_in(&self, year: i32, month: u8, calc: Calc) -> Result<i64, HijriError> {
+        let (ny, nm) = next_month(year, month);
+        let a = self.start(year, month, calc)?;
+        let b = self.start(ny, nm, calc)?;
+        Ok((b - a).get_days() as i64)
+    }
+
+    /// Set (Some) or clear (None) one month's fix. Refused, changing nothing, when a month would
+    /// no longer have 29 or 30 days: Egypt never announces such a month.
+    pub fn set(&mut self, year: i32, month: u8, offset: Option<i8>, calc: Calc) -> Result<(), FixError> {
+        if !(1..=12).contains(&month) || !(1..=9665).contains(&year) {
+            return Err(FixError::Month);
+        }
+        if offset.is_some_and(|o| !(-1..=1).contains(&o)) {
+            return Err(FixError::Offset);
+        }
+        let mut next = self.clone();
+        match offset {
+            Some(o) => next.0.insert((year, month), o),
+            None => next.0.remove(&(year, month)),
+        };
+        let (py, pm) = prev_month(year, month);
+        for (y, m) in [(py, pm), (year, month)] {
+            if y < 1 { continue; }
+            let days = next.days_in(y, m, calc).map_err(|_| FixError::Month)?;
+            if !(29..=30).contains(&days) {
+                return Err(FixError::Length { year: y, month: m, days });
+            }
+        }
+        *self = next;
+        Ok(())
+    }
+}
+
+/// Gregorian → Hijri with the fixes. The second value is true when the month is "Egypt announced".
+pub fn to_hijri_with(d: Date, calc: Calc, fixes: &Fixes) -> Result<(HijriDate, bool), HijriError> {
+    let h = to_hijri(d, calc)?;
+    if fixes.0.is_empty() {
+        return Ok((h, false));
+    }
+    let (py, pm) = prev_month(h.year, h.month);
+    let (ny, nm) = next_month(h.year, h.month);
+    for (y, m) in [(py, pm), (h.year, h.month), (ny, nm)] {
+        if y < 1 { continue; }
+        let start = fixes.start(y, m, calc)?;
+        let (ay, am) = next_month(y, m);
+        let end = fixes.start(ay, am, calc)?;
+        if start <= d && d < end {
+            let day = (d - start).get_days() + 1;
+            return Ok((HijriDate { year: y, month: m, day: day as u8 }, fixes.get(y, m).is_some()));
+        }
+    }
+    Err(HijriError::OutOfRange)
+}
+
+/// Hijri → Gregorian with the fixes. A day past the fixed month's end is refused.
+pub fn from_hijri_with(h: HijriDate, calc: Calc, fixes: &Fixes) -> Result<Date, HijriError> {
+    if fixes.get(h.year, h.month).is_none() && fixes.get(next_month(h.year, h.month).0, next_month(h.year, h.month).1).is_none() {
+        return from_hijri(h, calc);
+    }
+    if !(1..=12).contains(&h.month) || !(1..=30).contains(&h.day) {
+        return Err(HijriError::Impossible(format!("{}/{}/{}", h.day, h.month, h.year)));
+    }
+    if h.day as i64 > fixes.days_in(h.year, h.month, calc)? {
+        return Err(HijriError::Impossible(format!("{}/{}/{}", h.day, h.month, h.year)));
+    }
+    fixes.start(h.year, h.month, calc)?.checked_add(jiff::Span::new().days(h.day as i64 - 1)).map_err(|_| HijriError::OutOfRange)
+}
+
 /// Just the dates, for `dates::working_days_between` / `add_working_days`.
-pub fn egypt_holiday_dates(year: i16, calc: Calc) -> Vec<Date> {
-    let mut v: Vec<Date> = egypt_holidays(year, calc).into_iter().map(|h| h.date).collect();
+pub fn egypt_holiday_dates(year: i16, calc: Calc, fixes: &Fixes) -> Vec<Date> {
+    let mut v: Vec<Date> = egypt_holidays_with(year, calc, fixes).into_iter().map(|h| h.date).collect();
     v.dedup();
     v
 }

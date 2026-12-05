@@ -23,7 +23,7 @@ const BEFORE: &[&str] = &[
 const AFTER: &[&str] = &["?", "؟", "=", "= ?", "=?", "please", "pls", "thanks", "يساوي كام", "بكام", "كام", "لو سمحت", "من فضلك", "!", ".", "يساوي"];
 const CONVERT: &[&str] = &[" to ", " in ", " into ", " الى ", " إلى ", " الي ", " لـ", " ل ", " بال"];
 
-fn strip_marks(s: &str) -> String {
+pub(crate) fn strip_marks(s: &str) -> String {
     s.chars().filter(|c| !matches!(*c, '\u{064B}'..='\u{065F}' | '\u{0640}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{FEFF}' | '\u{061C}')).collect()
 }
 
@@ -90,6 +90,21 @@ use crate::dates::{add_days, add_months, add_working_days, days_between, parse_d
 pub struct DateAnswer {
     pub en: String,
     pub ar: String,
+    /// The date the answer lands on (for the optional Hijri line, H6).
+    pub result: Option<jiff::civil::Date>,
+    /// Working days with Egypt's holidays skipped (H5): set only by `quick_date_with`.
+    pub working: Option<Working>,
+}
+
+/// H5: a working-day count where Egypt's holidays were skipped.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Working {
+    pub from: jiff::civil::Date,
+    pub to: jiff::civil::Date,
+    pub with_holidays: i64,
+    pub without_holidays: i64,
+    /// Holidays that fell on work days (and were skipped).
+    pub skipped: Vec<crate::hijri::Holiday>,
 }
 
 /// Whole-word (or whole-phrase) match: "قبل" must not match "المقبل", "day" must not match "today".
@@ -153,6 +168,11 @@ fn show(d: jiff::civil::Date) -> (String, String) {
 
 /// Date sums by code. None = not a date question (the model reads it).
 pub fn quick_date(text: &str) -> Option<Result<DateAnswer, (&'static str, String)>> {
+    quick_date_with(text, None)
+}
+
+/// The same, and with `ctx` working days also skip Egypt's holidays (with Ali's fixes), H5.
+pub fn quick_date_with(text: &str, ctx: Option<&crate::hijri_quick::Ctx>) -> Option<Result<DateAnswer, (&'static str, String)>> {
     let dates = date_tokens(text);
     if dates.is_empty() { return None; }
     let low = strip_marks(text).to_lowercase();
@@ -179,14 +199,26 @@ pub fn quick_date(text: &str) -> Option<Result<DateAnswer, (&'static str, String
     if ds.len() == 2 {
         let (a, b) = (ds[0], ds[1]);
         if working {
+            if let Some(c) = ctx {
+                let (n, without, skipped) = crate::hijri_quick::working_days(a, b, c);
+                let k = skipped.len();
+                return Some(Ok(DateAnswer {
+                    en: format!("{n} working days from {a} to {b}, both days counted (weekend Friday + Saturday; {k} of Egypt's holidays skipped; {without} without holidays)"),
+                    ar: format!("{n} يوم شغل من {a} لـ {b}، اليومين محسوبين (الإجازة جمعة وسبت؛ اتشال {k} من إجازات مصر؛ {without} من غير الإجازات)"),
+                    result: None,
+                    working: Some(Working { from: a, to: b, with_holidays: n, without_holidays: without, skipped }),
+                }));
+            }
             let n = working_days_between(a, b, &EGYPT_WEEKEND, &[]);
             return Some(Ok(DateAnswer {
                 en: format!("{n} working days from {a} to {b}, both days counted (weekend Friday + Saturday, no holidays added)"),
                 ar: format!("{n} يوم شغل من {a} لـ {b}، اليومين محسوبين (الإجازة جمعة وسبت، من غير إجازات رسمية)"),
+                result: None,
+                working: None,
             }));
         }
         let n = days_between(a, b);
-        return Some(Ok(DateAnswer { en: format!("{n} days from {a} to {b}"), ar: format!("{n} يوم من {a} لـ {b}") }));
+        return Some(Ok(DateAnswer { en: format!("{n} days from {a} to {b}"), ar: format!("{n} يوم من {a} لـ {b}"), result: None, working: None }));
     }
     let d = ds[0];
     if sum_q {
@@ -195,7 +227,18 @@ pub fn quick_date(text: &str) -> Option<Result<DateAnswer, (&'static str, String
             let r = match unit {
                 Unit::Days => add_days(d, n),
                 Unit::Weeks => add_days(d, n * 7),
-                Unit::WorkingDays => add_working_days(d, n, &EGYPT_WEEKEND, &[]),
+                Unit::WorkingDays => {
+                    // with ctx: Egypt's holidays in the years the count can reach are skipped too
+                    let hol: Vec<jiff::civil::Date> = match ctx {
+                        Some(c) => {
+                            let span = (n.abs() / 150 + 1) as i16;
+                            let (lo, hi) = if n < 0 { (d.year().saturating_sub(span), d.year()) } else { (d.year(), d.year().saturating_add(span)) };
+                            (lo.max(1)..=hi.min(9998)).flat_map(|y| crate::hijri::egypt_holiday_dates(y, c.calc, c.fixes)).collect()
+                        }
+                        None => vec![],
+                    };
+                    add_working_days(d, n, &EGYPT_WEEKEND, &hol)
+                }
                 Unit::Months => add_months(d, n),
                 Unit::Years => add_months(d, n * 12),
             };
@@ -206,12 +249,13 @@ pub fn quick_date(text: &str) -> Option<Result<DateAnswer, (&'static str, String
                 Unit::Months => ("months", "شهر"), Unit::Years => ("years", "سنة"),
             };
             let sign = if n < 0 { "−" } else { "+" };
-            return Some(Ok(DateAnswer { en: format!("{en} = {d} {sign} {} {unit_en}", n.abs()), ar: format!("{ar} = {d} {sign} {} {unit_ar}", n.abs()) }));
+            let holi = if ctx.is_some() && unit == Unit::WorkingDays { (" (Egypt's holidays skipped)", " (من غير إجازات مصر)") } else { ("", "") };
+            return Some(Ok(DateAnswer { en: format!("{en} = {d} {sign} {} {unit_en}{}", n.abs(), holi.0), ar: format!("{ar} = {d} {sign} {} {unit_ar}{}", n.abs(), holi.1), result: Some(out), working: None }));
         }
     }
     if weekday_q {
         let (en, ar) = show(d);
-        return Some(Ok(DateAnswer { en, ar }));
+        return Some(Ok(DateAnswer { en, ar, result: Some(d), working: None }));
     }
     None
 }
