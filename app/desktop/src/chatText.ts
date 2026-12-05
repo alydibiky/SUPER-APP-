@@ -213,12 +213,16 @@ export function searchingTitle(lang: Lang, web: NonNullable<Turn["web"]>): strin
 
 /** R6 under an answer: "saved on this laptop", or "saved 10:42 · 2 h ago" (+ "may be old" when the
  *  internet failed). `nowS`: unix seconds now (passed in, so tests are exact). Empty when not used. */
+/** A clock time the way the whole app shows it: 24-hour, the language's own digits, inside a
+ *  direction isolate so "10:42" never turns around inside Arabic text. */
+export function hhmm(lang: Lang, d: Date): string {
+  return "\u2068" + localDigits(lang, `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`) + "\u2069";
+}
+
 export function savedLine(lang: Lang, saved: SavedFrom | undefined, nowS: number): string {
   if (!saved || (saved.from_saved === 0 && saved.fetched === 0)) return "";
   if (saved.from_saved === 0) return t(lang, "web.savedNew");
-  const d = new Date(saved.oldest * 1000);
-  // the time sits in a direction isolate, so "10:42" never turns around inside Arabic text
-  const time = "\u2068" + localDigits(lang, `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`) + "\u2069";
+  const time = hhmm(lang, new Date(saved.oldest * 1000));
   const h = Math.max(0, Math.floor((nowS - saved.oldest) / 3600));
   const ago = h === 0 ? t(lang, "web.agoNow") : h < 48 ? t(lang, "web.agoH", { n: h }) : t(lang, "web.agoD", { n: Math.floor(h / 24) });
   return t(lang, saved.stale ? "web.savedStale" : "web.savedAt", { time, ago });

@@ -246,3 +246,39 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {})
   previewKeep({ user: text, answer: said, thinking: "", job: ar ? "EgyptianArabic" : "General", model: ar ? "jais" : "brain", why: "best", finish: previewStop ? "stopped_by_you" : "stop", first_ms: first, total_ms: total, load_ms: 0, ask: null, web: searched && { ...searched, failed: null, checked } });
   emit({ kind: "done", model: ar ? "jais" : "brain", finish: previewStop ? "stopped_by_you" : "stop", first_ms: first, total_ms: total, load_ms: 0 });
 }
+
+// ---- Settings → Tester (T1, src-tauri/src/tester_desk.rs): newer signed screens without reinstalling ----
+export interface TesterInfo { enabled: boolean; set_up: boolean; has_key: boolean; active: string | null; ready: string[]; api: number }
+export interface TesterFound { commit: string; built: string; files: number }
+/** In the browser preview the section shows only when asked for (localStorage sa_preview_tester = "1"). */
+function previewTester(): boolean { try { return localStorage.getItem("sa_preview_tester") === "1"; } catch { return false; } }
+let previewT: TesterInfo = { enabled: false, set_up: true, has_key: true, active: null, ready: [], api: 1 };
+export async function testerInfo(): Promise<TesterInfo> {
+  if (inTauri()) return invoke<TesterInfo>("tester_info");
+  return { ...previewT, enabled: previewTester(), ready: [...previewT.ready] };
+}
+export async function testerSetKey(key: string): Promise<void> {
+  if (inTauri()) { await invoke("tester_set_key", { key }); return; }
+  if (key.trim().length < 20) throw "bad_key";
+  previewT = { ...previewT, has_key: true };
+}
+export async function testerRemoveKey(): Promise<void> {
+  if (inTauri()) { await invoke("tester_remove_key"); return; }
+  previewT = { ...previewT, has_key: false };
+}
+/** Downloads, checks and unpacks the newest screens; nothing is used until "Use them". Errors are codes. */
+export async function testerCheck(): Promise<TesterFound> {
+  if (inTauri()) return invoke<TesterFound>("tester_check");
+  if (!previewT.has_key) throw "no_key";
+  await new Promise((r) => setTimeout(r, 400));
+  previewT = { ...previewT, ready: ["a91f0c2"] };
+  return { commit: "a91f0c2", built: "2026-12-05T14:05:00Z", files: 39 };
+}
+export async function testerUse(commit: string): Promise<void> {
+  if (inTauri()) { await invoke("tester_use", { commit }); return; }
+  previewT = { ...previewT, active: commit };
+}
+export async function testerBack(): Promise<void> {
+  if (inTauri()) { await invoke("tester_back"); return; }
+  previewT = { ...previewT, active: null };
+}

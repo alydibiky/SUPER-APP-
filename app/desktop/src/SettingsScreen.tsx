@@ -3,7 +3,8 @@
 // free and needs no key (the Brave key field is archived in archive/brave_search/).
 // Risky actions ask first: moving saved searches to the trash, downloading the meaning model.
 import { useEffect, useState } from "react";
-import { getWebSettings, meaningDownload, meaningPause, meaningView, savedInfo, savedTrash, setWebAuto, type MeaningRow, type SavedInfo, type WebSettings } from "./chat";
+import { getWebSettings, meaningDownload, meaningPause, meaningView, savedInfo, savedTrash, setWebAuto, testerBack, testerCheck, testerInfo, testerRemoveKey, testerSetKey, testerUse, type MeaningRow, type SavedInfo, type TesterFound, type TesterInfo, type WebSettings } from "./chat";
+import { builtText, commitText, KEY_ADDRESS, screensNow, testerError } from "./testerText";
 import { mbText, meaningLine, savedSetLine } from "./chatText";
 import { t, type Lang } from "./i18n";
 
@@ -79,6 +80,68 @@ export function SettingsScreen({ lang }: { lang: Lang }) {
           </div>
         )}
       </section>
+      <TesterSection lang={lang} />
     </div>
+  );
+}
+
+/** T1 (Ali's OK 2026-12-05): only in the Tester installer. Newer screens are downloaded, checked
+ *  (signature, every file, fits this installer) and used only when Ali presses "Use them". */
+function TesterSection({ lang }: { lang: Lang }) {
+  const [info, setInfo] = useState<TesterInfo | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [found, setFound] = useState<TesterFound | null>(null);
+  const [err, setErr] = useState("");
+  const [key, setKey] = useState("");
+  const [askRemove, setAskRemove] = useState(false);
+  const refresh = () => testerInfo().then(setInfo).catch(() => {});
+  useEffect(() => { refresh(); }, []);
+  if (!info?.enabled) return null;
+  const fail = (e: unknown) => setErr(testerError(lang, String(e)));
+  const get = () => { setBusy(true); setErr(""); setFound(null); testerCheck().then((f) => { setFound(f); refresh(); }).catch(fail).finally(() => setBusy(false)); };
+  const save = () => { setErr(""); testerSetKey(key).then(() => { setKey(""); refresh(); }).catch(fail); };
+  return (
+    <section className="card" aria-labelledby="set-tester" data-testid="tester">
+      <h2 id="set-tester">🧪 {t(lang, "tester.title")}</h2>
+      <div className="setrow">
+        <span className="grow" data-testid="tester-now">{screensNow(lang, info.active)}</span>
+        <button className="gold" disabled={busy || !info.has_key || !info.set_up} onClick={get} data-testid="tester-get">↻ {t(lang, busy ? "tester.getting" : "tester.get")}</button>
+      </div>
+      {found && (
+        <div className="setrow" data-testid="tester-found">
+          <span className="grow">✓ {t(lang, "tester.found", { commit: commitText(found.commit), time: builtText(lang, found.built), files: found.files })}</span>
+          {info.active !== found.commit && <button className="gold" onClick={() => testerUse(found.commit).then(refresh).catch(fail)} data-testid="tester-use">{t(lang, "tester.use")}</button>}
+        </div>
+      )}
+      {info.active && <div className="setrow"><button className="ghost" onClick={() => testerBack().then(refresh).catch(fail)} data-testid="tester-back">{t(lang, "tester.back")}</button></div>}
+      {!info.set_up && <p className="small warn" role="status">{testerError(lang, "not_set_up")}</p>}
+      {err && <p className="small warn" role="alert" data-testid="tester-error">⚠ {err}</p>}
+      <p className="mute small">{t(lang, "tester.engineNote")}</p>
+      {info.has_key ? (
+        <div className="setrow" data-testid="tester-key">
+          <span className="grow">🔑 {t(lang, "tester.key.ok")}</span>
+          <span className="tag t-dl">✓ {t(lang, "tester.key.works")}</span>
+          <button className="ghost" onClick={() => setAskRemove(true)} data-testid="tester-key-remove">{t(lang, "tester.key.remove")}</button>
+        </div>
+      ) : (
+        <div data-testid="tester-nokey">
+          <p className="small">🔑 {t(lang, "tester.key.none")}</p>
+          <p className="mute small">{t(lang, "tester.key.steps")} <code dir="ltr">{KEY_ADDRESS}</code></p>
+          <div className="setrow">
+            <input className="grow" type="password" autoComplete="off" spellCheck={false} dir="ltr" value={key} onChange={(e) => setKey(e.target.value)} placeholder={t(lang, "tester.key.placeholder")} aria-label={t(lang, "tester.key.placeholder")} data-testid="tester-key-input" />
+            <button className="gold" disabled={key.trim().length < 20} onClick={save} data-testid="tester-key-save">{t(lang, "tester.key.save")}</button>
+          </div>
+        </div>
+      )}
+      {askRemove && (
+        <div className="confirm small" role="alertdialog" data-testid="tester-key-ask">
+          <span>{t(lang, "tester.key.removeAsk")}</span>
+          <div className="row">
+            <button className="gold" onClick={() => testerRemoveKey().then(refresh).catch(fail).finally(() => setAskRemove(false))} data-testid="tester-key-yes">{t(lang, "tester.key.yes")}</button>
+            <button className="ghost" onClick={() => setAskRemove(false)}>{t(lang, "set.cancel")}</button>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
