@@ -24,6 +24,8 @@ export type ChatEvent =
   | { kind: "money"; card: MoneyCard }
   /** U5: the question can be read more than one way: buttons. */
   | { kind: "money_ask"; ask: MoneyAsk }
+  /** Hijri dates (Ali's OK 2026-12-05, U1–U5): worked out in Rust (src-tauri/src/date_turn.rs). */
+  | { kind: "date"; card: DateCard }
   | { kind: "done"; model: string; finish: string; first_ms: number | null; total_ms: number; load_ms: number }
   | { kind: "error"; code: string; detail: string };
 
@@ -45,6 +47,24 @@ export interface SavedFrom { from_saved: number; fetched: number; oldest: number
 
 /** A number from the answer and the sources ([1] = 1) whose text holds it. Empty = couldn't confirm. */
 export interface CheckedNum { shown: string; sources: number[]; /** R4 B2: different sites (0 in old chats). */ sites?: number }
+
+/** One month's "Egypt announced" change: offset −1 / 0 / +1, null = cleared. */
+export interface FixChange { year: number; month: number; offset: number | null }
+export interface HolidayRow { date: string; code: string; kind: "fixed" | "moon" | "easter" | "announced" | string }
+/** The date card. kind: today | to_greg | to_hijri | when | holidays | working. Dates are ISO ("2027-03-09"). */
+export interface DateCard {
+  kind: string; greg?: string | null; last?: string | null; hijri?: [number, number, number] | null; calc: string;
+  announced: boolean; expected: boolean; in_table: boolean; days_from_today?: number | null; event?: string; year?: number | null;
+  holidays: HolidayRow[]; count?: number | null; without?: number | null; from?: string | null; to?: string | null;
+  /** today only: "web" | "laptop"; why on the laptop: offline | not_sure | no_web */
+  source?: string; why?: string; sites: string[]; laptop?: [number, number, number] | null;
+  /** what "Use Egypt's date" changes (the month first, then the neighbours it forces) */
+  fix: FixChange[];
+}
+/** The search line for today's Hijri date (the same fixed words as in Rust: nothing about Ali). */
+export const HIJRI_QUERY = "التاريخ الهجري اليوم في مصر";
+/** Rust sends optional lists only when they hold something: fill them so the screen can count on them. */
+export const fullCard = (c: Partial<DateCard> & { kind: string; calc: string }): DateCard => ({ announced: false, expected: false, in_table: true, holidays: [], sites: [], fix: [], ...c });
 
 /** Ali's "Change" or a choice he tapped: the amount as plain digits ("1500", "1.5") and two codes. */
 export interface MoneyFix { amount: string; from: string; to: string }
@@ -134,6 +154,139 @@ export async function setWebAuto(on: boolean): Promise<WebSettings> {
   return { ...previewWeb };
 }
 
+// ---- Settings → Dates (src-tauri/src/date_turn.rs): calendar, Egypt's month fixes, the Hijri line (U3, U6) ----
+export interface DateSettings { calc: "uq" | "tab" | string; hijri_line: boolean; fixes: { year: number; month: number; offset: number }[] }
+export interface MonthRow { year: number; month: number; start: string; offset: number | null }
+export interface DatesView {
+  settings: DateSettings; today_uq: [number, number, number] | null; today_tab: [number, number, number] | null;
+  /** today by the chosen calendar with Ali's fixes */
+  today_mine: [number, number, number] | null; today_announced: boolean; months: MonthRow[];
+}
+// Preview only: the real engine's answers for 5 Dec 2026 (Umm al-Qura 25, tabular 24 Jumada al-Akhirah 1448),
+// and the real neighbour months each fix moves, copied from Rust (tests/date_turn.rs checks the same numbers).
+const PREVIEW_PLANS: Record<string, [number, number][]> = {
+  "6:-1": [[6, -1]], "6:1": [[6, 1], [5, 1], [4, 1], [7, 1]], "7:-1": [[7, -1], [6, -1], [8, -1], [9, -1]],
+  "7:1": [[7, 1]], "8:-1": [[8, -1], [9, -1]], "8:1": [[8, 1], [7, 1]],
+};
+let previewDates: DateSettings = { calc: "uq", hijri_line: false, fixes: [] };
+function previewView(): DatesView {
+  const off = (m: number) => previewDates.fixes.find((f) => f.year === 1448 && f.month === m)?.offset ?? null;
+  const tab = previewDates.calc === "tab";
+  const starts = tab ? ["2026-11-12", "2026-12-11", "2027-01-10"] : ["2026-11-11", "2026-12-10", "2027-01-09"];
+  const base = tab ? 24 : 25;
+  return {
+    settings: { ...previewDates, fixes: [...previewDates.fixes] }, today_uq: [1448, 6, 25], today_tab: [1448, 6, 24],
+    today_mine: [1448, 6, base - (off(6) ?? 0)], today_announced: off(6) != null,
+    months: [6, 7, 8].map((m, k) => ({ year: 1448, month: m, start: starts[k], offset: off(m) })),
+  };
+}
+function previewPlan(year: number, month: number, offset: number | null): FixChange[] | string {
+  if (offset === null || offset === 0) return [{ year, month, offset }];
+  const p = year === 1448 && !previewDates.fixes.some((f) => f.month !== month) ? PREVIEW_PLANS[`${month}:${offset}`] : undefined;
+  return p ? p.map(([m, o]) => ({ year, month: m, offset: o })) : "month";
+}
+function previewApply(ch: FixChange[]) {
+  for (const c of ch) {
+    previewDates.fixes = previewDates.fixes.filter((f) => !(f.year === c.year && f.month === c.month));
+    if (c.offset !== null) previewDates.fixes.push({ year: c.year, month: c.month, offset: c.offset });
+  }
+  previewDates.fixes.sort((a, b) => a.year - b.year || a.month - b.month);
+}
+export async function datesView(): Promise<DatesView> {
+  if (inTauri()) return invoke<DatesView>("dates_view", { today: today() });
+  return previewView();
+}
+/** Returns the view and any of Ali's fixes that no longer fit the new calendar (removed, named on screen). */
+export async function datesSetCalc(calc: "uq" | "tab"): Promise<[DatesView, DateSettings["fixes"]]> {
+  if (inTauri()) return invoke("dates_set_calc", { calc, today: today() });
+  const dropped = previewDates.fixes;
+  previewDates = { ...previewDates, calc, fixes: [] };
+  return [previewView(), dropped];
+}
+export async function datesSetLine(on: boolean): Promise<DatesView> {
+  if (inTauri()) return invoke<DatesView>("dates_set_line", { on, today: today() });
+  previewDates = { ...previewDates, hijri_line: on };
+  return previewView();
+}
+/** What a fix would change, saving nothing: the screen asks Ali before moving a neighbour month. */
+export async function datesPlanFix(year: number, month: number, offset: number | null): Promise<FixChange[]> {
+  if (inTauri()) return invoke<FixChange[]>("dates_plan_fix", { year, month, offset });
+  const p = previewPlan(year, month, offset);
+  if (typeof p === "string") throw p;
+  return p;
+}
+export async function datesSetFix(year: number, month: number, offset: number | null): Promise<[DatesView, FixChange[]]> {
+  if (inTauri()) return invoke("dates_set_fix", { year, month, offset, today: today() });
+  const p = previewPlan(year, month, offset);
+  if (typeof p === "string") throw p;
+  previewApply(p);
+  return [previewView(), p];
+}
+/** The card's "Use Egypt's date": the laptop then says Egypt's date `hijri` today. */
+export async function datesUseEgypt(hijri: [number, number, number]): Promise<[DatesView, FixChange[]]> {
+  if (inTauri()) return invoke("dates_use_egypt", { hijri, today: today() });
+  const p = hijri[1] === 6 && hijri[2] === 24 ? previewPlan(1448, 6, 1) : "month";
+  if (typeof p === "string") throw p;
+  previewApply(p);
+  return [previewView(), p];
+}
+
+// Preview only: the real engine's cards for Ali's own examples on the approved page (5 Dec 2026, Umm al-Qura).
+// The web result (two sites, "24") is an example, as on the approved page.
+const PREVIEW_HOL_2027: HolidayRow[] = [
+  ["2027-01-07", "coptic_christmas", "fixed"], ["2027-01-25", "jan25", "fixed"], ["2027-03-09", "fitr", "moon"], ["2027-03-10", "fitr", "moon"],
+  ["2027-03-11", "fitr", "moon"], ["2027-04-25", "sinai", "fixed"], ["2027-05-01", "labour", "fixed"], ["2027-05-03", "sham", "easter"],
+  ["2027-05-15", "arafat", "moon"], ["2027-05-16", "adha", "moon"], ["2027-05-17", "adha", "moon"], ["2027-05-18", "adha", "moon"],
+  ["2027-06-06", "new_year", "moon"], ["2027-06-30", "jun30", "fixed"], ["2027-07-23", "jul23", "fixed"], ["2027-08-14", "mawlid", "moon"],
+  ["2027-10-06", "armed_forces", "fixed"],
+].map(([date, code, kind]) => ({ date, code, kind }));
+function previewDate(text: string, web?: WebChoice): ((emit: (e: ChatEvent) => void) => Promise<void>) | null {
+  const ar = /[؀-ۿ]/.test(text);
+  const isToday = /(النهارده|اليوم|انهارده).*هجري|هجري.*(النهارده|اليوم)|hijri.*today|today.*hijri/i.test(text);
+  let card: DateCard | null = null;
+  let why = "hijri";
+  if (isToday) {
+    if (!web && !previewWeb.auto) {
+      return async (emit) => {
+        emit({ kind: "web_ask", reason: "hijri_today", understood: "", queries: [HIJRI_QUERY], clean: [], private: [] });
+      };
+    }
+    const fixed = previewDates.fixes.some((f) => f.year === 1448 && f.month === 6);
+    if (web?.kind === "no_web") {
+      const off = previewDates.fixes.find((f) => f.year === 1448 && f.month === 6)?.offset ?? 0;
+      card = fullCard({ kind: "today", greg: "2026-12-05", hijri: [1448, 6, 25 - off], calc: previewDates.calc, announced: fixed, days_from_today: 0, source: "laptop", why: web?.kind === "no_web" ? "no_web" : "" });
+      why = "hijri_laptop";
+    } else if (/offline|بدون نت/.test(text)) {
+      card = fullCard({ kind: "today", greg: "2026-12-05", hijri: [1448, 6, 25], calc: "uq", days_from_today: 0, source: "laptop", why: "offline" });
+      why = "hijri_laptop";
+    } else {
+      // after "Use Egypt's date" the laptop agrees with the web: no difference line, no button
+      card = fullCard({ kind: "today", greg: "2026-12-05", hijri: [1448, 6, 24], calc: "uq", days_from_today: 0, source: "web", sites: ["dar-alifta.org", "ahram.org.eg"], laptop: fixed ? null : [1448, 6, 25],
+        fix: fixed ? [] : PREVIEW_PLANS["6:1"].map(([m, o]) => ({ year: 1448, month: m, offset: o })) });
+      why = "hijri_web";
+    }
+  } else if (/رمضان.*1448|رمضان.*١٤٤٨|ramadan.*1448/i.test(text)) {
+    card = fullCard({ kind: "to_greg", greg: "2027-02-08", hijri: [1448, 9, 1], calc: "uq", expected: true, days_from_today: 65 });
+  } else if (/العيد الصغير|عيد الفطر|eid al-fitr/i.test(text)) {
+    card = fullCard({ kind: "when", greg: "2027-03-09", last: "2027-03-11", hijri: [1448, 10, 1], calc: "uq", expected: true, days_from_today: 94, event: "fitr" });
+  } else if (/إجازات|اجازات|holidays/i.test(text) && /2027|٢٠٢٧/.test(text)) {
+    card = fullCard({ kind: "holidays", calc: "uq", year: 2027, holidays: PREVIEW_HOL_2027 });
+  } else if (/(يوم شغل|working days)/i.test(text) && /(مارس|march)/i.test(text)) {
+    card = fullCard({ kind: "working", calc: "uq", expected: true, holidays: PREVIEW_HOL_2027.filter((h) => h.code === "fitr"), count: 20, without: 23, from: "2027-03-01", to: "2027-03-31" });
+  }
+  if (!card) return null;
+  const c = card;
+  return async (emit) => {
+    emit({ kind: "plan", job: "Tool", sure: true, model: "calendar", why, unload: [] });
+    if (c.source === "web") { emit({ kind: "web_step", step: "search", detail: HIJRI_QUERY }); await new Promise((r) => setTimeout(r, 300)); }
+    emit({ kind: "date", card: c });
+    const line = ar ? "(معاينة) التاريخ في الكارت" : "(preview) the date is in the card";
+    emit({ kind: "token", text: line });
+    previewKeep({ user: text, answer: line, thinking: "", job: "Tool", model: "calendar", why, finish: "stop", first_ms: 3, total_ms: 3, load_ms: 0, ask: null, date: c });
+    emit({ kind: "done", model: "calendar", finish: "stop", first_ms: 3, total_ms: 3, load_ms: 0 });
+  };
+}
+
 export async function stopChat(): Promise<void> {
   if (inTauri()) await invoke("chat_stop");
   else previewStop = true;
@@ -148,7 +301,7 @@ export async function clearChat(): Promise<void> {
 export interface SavedTurn {
   user: string; answer: string; thinking: string; job: string; model: string; why: string; finish: string;
   first_ms: number | null; total_ms: number; load_ms: number; ask: [string, string] | null;
-  money?: MoneyCard | null; money_ask?: MoneyAsk | null;
+  money?: MoneyCard | null; money_ask?: MoneyAsk | null; date?: DateCard | null;
   web?: { query: string; at: string; sources: Source[]; failed: string | null; understood?: string; depth?: string; steps?: [string, string][]; checked?: CheckedNum[]; cites?: CheckedCite[]; copies?: [number, number][]; saved?: SavedFrom | null } | null;
 }
 export interface SavedChat { id: string; title: string; created_ms: number; updated_ms: number; turns: SavedTurn[] }
@@ -287,6 +440,8 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {})
   // U1–U6 preview: Ali's own example (the real reading, rate and maths are done in Rust)
   const pm = previewMoney(text, opts.money);
   if (pm) return pm(emit, text);
+  const pd = previewDate(text, web);
+  if (pd) return pd(emit);
   if (!web && PREVIEW_WEB.test(text)) {
     const priv = text.match(PREVIEW_PRIVATE) ?? [];
     if (priv.length || !previewWeb.auto) {

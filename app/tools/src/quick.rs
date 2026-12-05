@@ -304,16 +304,56 @@ pub fn quick_date(text: &str) -> Option<Result<DateAnswer, (&'static str, String
     quick_date_with(text, None)
 }
 
+const WORKING_WORDS: &[&str] = &[
+    "working day", "working days", "work day", "work days", "business day", "business days", "يوم شغل", "ايام شغل",
+    "أيام شغل", "يوم عمل", "ايام عمل", "أيام عمل", "ايام العمل", "أيام العمل",
+];
+
+/// Working days from a to b, both counted: with `ctx` Egypt's holidays are skipped too (H5).
+fn working_answer(a: jiff::civil::Date, b: jiff::civil::Date, ctx: Option<&crate::hijri_quick::Ctx>) -> DateAnswer {
+    if let Some(c) = ctx {
+        let (n, without, skipped) = crate::hijri_quick::working_days(a, b, c);
+        let k = skipped.len();
+        return DateAnswer {
+            en: format!("{n} working days from {a} to {b}, both days counted (weekend Friday + Saturday; {k} of Egypt's holidays skipped; {without} without holidays)"),
+            ar: format!("{n} يوم شغل من {a} لـ {b}، اليومين محسوبين (الإجازة جمعة وسبت؛ اتشال {k} من إجازات مصر؛ {without} من غير الإجازات)"),
+            result: None,
+            working: Some(Working { from: a, to: b, with_holidays: n, without_holidays: without, skipped }),
+        };
+    }
+    let n = working_days_between(a, b, &EGYPT_WEEKEND, &[]);
+    DateAnswer {
+        en: format!("{n} working days from {a} to {b}, both days counted (weekend Friday + Saturday, no holidays added)"),
+        ar: format!("{n} يوم شغل من {a} لـ {b}، اليومين محسوبين (الإجازة جمعة وسبت، من غير إجازات رسمية)"),
+        result: None,
+        working: None,
+    }
+}
+
+/// "How many working days in March 2027?": a Gregorian month named with its year, and a count asked.
+fn month_working(low: &str, text: &str, ctx: Option<&crate::hijri_quick::Ctx>) -> Option<Result<DateAnswer, (&'static str, String)>> {
+    if !has_any(low, WORKING_WORDS) || !has_any(low, &["how many", "count", "number of", "كام", "عدد"]) {
+        return None;
+    }
+    if low.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).count() > 16 {
+        return None;
+    }
+    let (y, m) = crate::hijri_quick::month_year(text)?;
+    let a = jiff::civil::Date::new(y, m, 1).ok()?;
+    Some(Ok(working_answer(a, a.last_of_month(), ctx)))
+}
+
 /// The same, and with `ctx` working days also skip Egypt's holidays (with Ali's fixes), H5.
 pub fn quick_date_with(
     text: &str,
     ctx: Option<&crate::hijri_quick::Ctx>,
 ) -> Option<Result<DateAnswer, (&'static str, String)>> {
     let dates = date_tokens(text);
-    if dates.is_empty() {
-        return None;
-    }
     let low = strip_marks(text).to_lowercase();
+    if dates.is_empty() {
+        // H5: "كام يوم شغل في مارس ٢٠٢٧؟" / "working days in March 2027": the whole month
+        return month_working(&low, text, ctx);
+    }
     let words = low
         .split(|c: char| !c.is_alphanumeric())
         .filter(|w| !w.is_empty())
@@ -422,23 +462,7 @@ pub fn quick_date_with(
     if ds.len() == 2 {
         let (a, b) = (ds[0], ds[1]);
         if working {
-            if let Some(c) = ctx {
-                let (n, without, skipped) = crate::hijri_quick::working_days(a, b, c);
-                let k = skipped.len();
-                return Some(Ok(DateAnswer {
-                    en: format!("{n} working days from {a} to {b}, both days counted (weekend Friday + Saturday; {k} of Egypt's holidays skipped; {without} without holidays)"),
-                    ar: format!("{n} يوم شغل من {a} لـ {b}، اليومين محسوبين (الإجازة جمعة وسبت؛ اتشال {k} من إجازات مصر؛ {without} من غير الإجازات)"),
-                    result: None,
-                    working: Some(Working { from: a, to: b, with_holidays: n, without_holidays: without, skipped }),
-                }));
-            }
-            let n = working_days_between(a, b, &EGYPT_WEEKEND, &[]);
-            return Some(Ok(DateAnswer {
-                en: format!("{n} working days from {a} to {b}, both days counted (weekend Friday + Saturday, no holidays added)"),
-                ar: format!("{n} يوم شغل من {a} لـ {b}، اليومين محسوبين (الإجازة جمعة وسبت، من غير إجازات رسمية)"),
-                result: None,
-                working: None,
-            }));
+            return Some(Ok(working_answer(a, b, ctx)));
         }
         let n = days_between(a, b);
         return Some(Ok(DateAnswer {

@@ -665,6 +665,9 @@ fn other_questions_holidays_working_days_and_the_hijri_line() {
     assert!(
         matches!(evs.iter().find(|e| matches!(e, ChatEvent::Token { .. })), Some(ChatEvent::Token { text }) if text.starts_with("20 يوم شغل"))
     );
+    // Ali's own example from the approved page: a whole month by name
+    let c = card_of(&ask("كام يوم شغل في مارس ٢٠٢٧؟"));
+    assert_eq!((c.kind.as_str(), c.count, c.without, c.from.as_deref(), c.to.as_deref()), ("working", Some(20), Some(23), Some("2027-03-01"), Some("2027-03-31")));
     // U6: no Hijri line until Ali turns it on
     let line = |evs: &[ChatEvent]| {
         evs.iter()
@@ -757,4 +760,9 @@ fn settings_store_rules() {
         (v.today_uq, v.today_tab, v.months.len()),
         (Some([1448, 6, 25]), Some([1448, 6, 24]), 3)
     );
+    assert_eq!((v.today_mine, v.today_announced), (Some([1448, 6, 25]), false));
+    // with a fix, Settings shows its effect on today: Jumada al-Akhirah a day earlier → the 26th, "Egypt announced"
+    let (s, _) = st.set_fix(1448, 6, Some(-1)).unwrap();
+    let v = date_turn::view(&s, Date::new(2026, 12, 5).ok());
+    assert_eq!((v.today_uq, v.today_mine, v.today_announced), (Some([1448, 6, 25]), Some([1448, 6, 26]), true));
 }

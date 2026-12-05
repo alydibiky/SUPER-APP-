@@ -543,6 +543,42 @@ fn case(seed: u64, hard: bool) -> Result<String, String> {
                     skipped.len()
                 )));
             }
+            // a whole month asked by name ("كام يوم شغل في مارس ٢٠٢٧؟"): oracle walks the month day by day
+            {
+                let (y, m) = (a0.year(), r.range(1, 12) as i8);
+                const EN_M: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+                const AR_M: [&[&str]; 12] = [&["يناير", "كانون الثاني"], &["فبراير", "شباط"], &["مارس", "آذار"], &["أبريل", "ابريل", "إبريل", "نيسان"], &["مايو", "أيار"], &["يونيو", "يونيه"], &["يوليو", "يوليه"], &["أغسطس", "اغسطس", "آب"], &["سبتمبر", "أيلول"], &["أكتوبر", "اكتوبر"], &["نوفمبر"], &["ديسمبر"]];
+                let mi = (m - 1) as usize;
+                let en = if r.chance(30) { EN_M[mi][..3].to_string() } else { EN_M[mi].to_string() };
+                let ar = *r.pick(AR_M[mi]);
+                let line = match r.range(0, 6) {
+                    0 => format!("كام يوم شغل في {ar} {y}؟"),
+                    1 => format!("عدد أيام العمل في شهر {ar} {y}"),
+                    2 => format!("كام يوم عمل في {ar} سنة {y}"),
+                    3 => format!("How many working days in {en} {y}?"),
+                    4 => format!("how many business days are there in {en} {y}"),
+                    5 => format!("number of work days in {en} {y}"),
+                    _ => format!("في {ar} {y} كام يوم شغل"),
+                };
+                let t = noise(&mut r, line, hard, &mut tags);
+                let first = Date::new(y, m, 1).unwrap();
+                let last = first.last_of_month();
+                let mut hol: Vec<Date> = egypt_holidays_with(y, calc, &fx).into_iter().map(|h| h.date).collect();
+                hol.dedup();
+                let (mut w1, mut w2, mut d) = (0i64, 0i64, first);
+                while d <= last {
+                    if !matches!(d.weekday(), Weekday::Friday | Weekday::Saturday) {
+                        w2 += 1;
+                        if !hol.contains(&d) { w1 += 1 }
+                    }
+                    d = add(d, 1);
+                }
+                let got = superapp_tools::quick::quick_date_with(&t, Some(&ctx)).and_then(|x| x.ok()).and_then(|x| x.working);
+                match got {
+                    Some(w) if (w.from, w.to, w.with_holidays as i64, w.without_holidays as i64) == (first, last, w1, w2) => {}
+                    other => return Err(tag(format!("'{t}': {:?}, want {first}..{last} {w1}/{w2}", other.map(|w| (w.from, w.to, w.with_holidays, w.without_holidays))))),
+                }
+            }
             // the chat sentence too: "add n working days to <date>" skips holidays (oracle: walk day by day)
             let n = r.range(1, 60);
             let ar = r.chance(50);
@@ -788,4 +824,21 @@ fn hq_two_dates_in_a_row() {
     assert_eq!(got, vec![h(1447, 7, 5), h(1447, 7, 6)]);
     // year-first order still read
     assert_eq!(find_hijri_dates("1464 صفر 30"), vec![h(1464, 2, 30)]);
+}
+
+/// Ali's own example on the approved page (2026-12-05): "كام يوم شغل في مارس ٢٠٢٧؟" was not read at all.
+#[test]
+fn hq_working_days_in_a_month() {
+    let today = Date::new(2026, 12, 5).unwrap();
+    let fx = Fixes::default();
+    let ctx = Ctx { today, calc: Calc::UmmAlQura, fixes: &fx };
+    for q in ["كام يوم شغل في مارس ٢٠٢٧؟", "How many working days in March 2027?", "عدد أيام العمل في شهر مارس 2027", "how many business days in mar 2027", "كام يوم شغل في 2027 مارس"] {
+        let a = superapp_tools::quick::quick_date_with(q, Some(&ctx)).unwrap_or_else(|| panic!("not read: {q}")).unwrap();
+        let w = a.working.unwrap_or_else(|| panic!("no working days: {q}"));
+        assert_eq!((w.from, w.to, w.with_holidays, w.without_holidays, w.skipped.len()), (Date::new(2027, 3, 1).unwrap(), Date::new(2027, 3, 31).unwrap(), 20, 23, 3), "{q}");
+    }
+    // not a month question: a day, two months, no count asked, or no year
+    for q in ["كام يوم شغل لحد 15 مارس 2027", "كام يوم شغل في مارس وأبريل 2027", "working days in March 2027", "كام يوم شغل في مارس"] {
+        assert!(superapp_tools::quick::quick_date_with(q, Some(&ctx)).is_none_or(|r| r.map(|a| a.working.map(|w| w.from)) != Ok(Some(Date::new(2027, 3, 1).unwrap()))), "{q}");
+    }
 }

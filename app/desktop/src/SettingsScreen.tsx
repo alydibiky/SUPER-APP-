@@ -4,6 +4,8 @@
 // Risky actions ask first: moving saved searches to the trash, downloading the meaning model.
 import { useEffect, useState } from "react";
 import { getWebSettings, meaningDownload, meaningPause, meaningView, savedInfo, savedTrash, setWebAuto, testerBack, testerCheck, testerInfo, testerRemoveKey, testerSetKey, testerUse, type MeaningRow, type SavedInfo, type TesterFound, type TesterInfo, type WebSettings } from "./chat";
+import { datesPlanFix, datesSetCalc, datesSetFix, datesSetLine, datesView, type DatesView, type FixChange } from "./chat";
+import { dayText as hijriDay, gregText, shiftDay, fixError, hijriMonth, hijriText, monthsList } from "./dateText";
 import { builtText, commitText, KEY_ADDRESS, screensNow, testerError } from "./testerText";
 import { mbText, meaningLine, savedSetLine } from "./chatText";
 import { t, type Lang } from "./i18n";
@@ -80,8 +82,79 @@ export function SettingsScreen({ lang }: { lang: Lang }) {
           </div>
         )}
       </section>
+      <DatesSection lang={lang} />
       <TesterSection lang={lang} />
     </div>
+  );
+}
+
+/** Settings → Dates (Ali's OK 2026-12-05: U3, and U6 "open it in settings if I want"). The calendar, the months
+ *  Egypt announced differently (a fix that forces a neighbour month asks first, listing it), the Hijri line. */
+function DatesSection({ lang }: { lang: Lang }) {
+  const [v, setV] = useState<DatesView | null>(null);
+  const [ask, setAsk] = useState<{ year: number; month: number; offset: number | null; plan: FixChange[] } | null>(null);
+  const [err, setErr] = useState("");
+  const [note, setNote] = useState("");
+  useEffect(() => { datesView().then(setV).catch(() => {}); }, []);
+  if (!v) return null;
+  const fail = (e: unknown) => setErr(fixError(lang, String(e)));
+  const apply = (year: number, month: number, offset: number | null) =>
+    datesSetFix(year, month, offset).then(([nv]) => { setV(nv); setAsk(null); setErr(""); }).catch(fail);
+  // a change that moves other months too is shown first; Ali says yes
+  const pick = (year: number, month: number, offset: number | null) => {
+    setErr(""); setNote("");
+    datesPlanFix(year, month, offset).then((plan) => (plan.length > 1 ? setAsk({ year, month, offset, plan }) : apply(year, month, offset))).catch(fail);
+  };
+  const calc = (c: "uq" | "tab") => datesSetCalc(c).then(([nv, dropped]) => {
+    setV(nv); setErr("");
+    setNote(dropped.length ? t(lang, "set.dropped", { months: monthsList(lang, dropped.map((d) => ({ year: d.year, month: d.month, offset: d.offset }))) }) : "");
+  }).catch(() => {});
+  const OFFS: [number, "set.earlier" | "set.same" | "set.later"][] = [[-1, "set.earlier"], [0, "set.same"], [1, "set.later"]];
+  return (
+    <section className="card" aria-labelledby="set-dates" data-testid="set-dates">
+      <h2 id="set-dates">📅 {t(lang, "set.dates")}</h2>
+      <div role="radiogroup" aria-label={t(lang, "set.calendar")}>
+        <b>{t(lang, "set.calendar")}</b>
+        {(["uq", "tab"] as const).map((c) => (
+          <label key={c} className="radio"><input type="radio" name="calc" checked={v.settings.calc === c} onChange={() => calc(c)} data-testid={"calc-" + c} /> {t(lang, c === "uq" ? "set.uq" : "set.tab")}</label>
+        ))}
+      </div>
+      <p className="mute small" data-testid="dates-today">{t(lang, "set.todayBoth", { uq: hijriDay(lang, v.today_uq), tab: hijriDay(lang, v.today_tab) })}</p>
+      {v.today_mine && <p className="small" data-testid="dates-mine">{t(lang, "set.todayMine", { date: hijriText(lang, v.today_mine) })}{v.today_announced && <> <span className="tag t-ok">{t(lang, "date.announced")}</span></>}</p>}
+      {note && <p className="small warn" role="status">{note}</p>}
+
+      <h3 className="small">{t(lang, "set.egypt")}</h3>
+      {v.months.map((m) => (
+        <div className="setrow wrap" key={m.year + ":" + m.month} data-testid={`fix-${m.year}-${m.month}`}>
+          <span className="grow">{t(lang, "set.monthStarts", { month: hijriMonth(lang, m.month), y: m.year })}
+            <span className="mute"> · {t(lang, "set.startsOn", { day: gregText(lang, shiftDay(m.start, m.offset ?? 0)) })}</span></span>
+          {OFFS.map(([o, key]) => (
+            <button key={o} className={m.offset === o ? "gold" : "ghost"} aria-pressed={m.offset === o} onClick={() => pick(m.year, m.month, o)} data-testid={`fix-${m.year}-${m.month}-${o}`}>{t(lang, key)}</button>
+          ))}
+          {m.offset !== null && <button className="ghost" onClick={() => pick(m.year, m.month, null)} data-testid={`fix-${m.year}-${m.month}-clear`}>{t(lang, "set.clear")}</button>}
+        </div>
+      ))}
+      {ask && (
+        <div className="confirm small" role="alertdialog" data-testid="fix-ask">
+          <span>{t(lang, "set.moveAsk", { months: monthsList(lang, ask.plan.slice(1)) })}</span>
+          <div className="row wrap">
+            <button className="gold" onClick={() => apply(ask.year, ask.month, ask.offset)} data-testid="fix-yes">{t(lang, "set.moveYes")}</button>
+            <button className="ghost" onClick={() => setAsk(null)}>{t(lang, "set.cancel")}</button>
+          </div>
+        </div>
+      )}
+      {err && <p className="small warn" role="alert" data-testid="fix-error">⚠ {err}</p>}
+      <p className="mute small">{t(lang, "set.egyptHelp")}</p>
+
+      <div className="row wrap">
+        <button className={"toggle" + (v.settings.hijri_line ? " on" : "")} role="switch" aria-checked={v.settings.hijri_line} data-testid="hijri-line"
+          onClick={() => datesSetLine(!v.settings.hijri_line).then(setV).catch(() => {})}>
+          <i aria-hidden="true" /><b>{t(lang, "set.hijriLine")}</b>
+          <span className="mute">{t(lang, v.settings.hijri_line ? "set.on" : "set.off")}</span>
+        </button>
+      </div>
+      <p className="mute small">{t(lang, "set.hijriLineHelp")}</p>
+    </section>
   );
 }
 

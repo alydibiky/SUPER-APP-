@@ -1434,3 +1434,59 @@ App:  Monday 8 Feb 2027
 | moon sighting | رؤية الهلال | how Egypt (Dar al-Ifta) starts each month |
 | oracle | مرجع مستقل | separate maths the tests compare against |
 | expected date | تاريخ متوقع | computed now, may move by a day when announced |
+
+## Lesson 33 — Hijri dates in the chat: Egypt's date from the web, the laptop as backup (التاريخ الهجري في الشات)
+
+**1. What we built and why.**
+*Analogy:* you ask two friends in Cairo "what's the Hijri date today?". If both say the same, and both say it about *today* (not an old message), you believe them. If one is missing or they disagree, you look at the printed wall calendar instead, and say "the calendar says this; Egypt can be one day different". When Egypt's month starts a day later than the calendar, you write the change in pencil on the calendar once, and every page after follows it.
+*Real explanation:* Ali picked H1–H5 (2026-12-05). Now the chat:
+- **U1 today's Hijri date:** searches one fixed line (`التاريخ الهجري اليوم في مصر`, nothing about Ali), asks first when Internet is Off. A page counts only if it names today's Gregorian date and gives one Hijri date within a day of the laptop. Two different sites must agree, and no site may say another date. Otherwise the laptop answers (Umm al-Qura) and says why: no internet, sites not sure, or "you chose".
+- **"Use Egypt's date for this month":** one tap saves a fix. A month must stay 29 or 30 days, so moving one month's start can *force* the months next to it to move too. The card lists those months before Ali taps.
+- **U2 / U4 / U5** (convert, holiday list, working days) are on the laptop, by code. "How many working days in March 2027?" now works too (it wasn't read before; found from Ali's own example on the approved page).
+- **U3 Settings → Dates:** calendar, the per-month Egypt fix (asks first when it moves other months), what today is with your fixes. **U6:** the Hijri line under date answers is a switch, **off** until Ali turns it on.
+
+**2. The key code** (`app/tools/src/hijri.rs`, `Fixes::set_deduced`, shortened)
+```rust
+for _ in 0..12 {                                  // walk to the neighbour months, at most a year
+    let days = next.days_in(chk.0, chk.1, calc)?;  // how long is that month now?
+    if (29..=30).contains(&days) { break; }        // fine: stop moving months
+    let step = match (days, back) {                // 31 days: the month before starts a day later
+        (31, true) | (28, false) => 1,             // 28 days: the other way
+        (28, true) | (31, false) => -1,
+        _ => return Err(Length { .. }),
+    };
+    let new = next.get(nb.0, nb.1).unwrap_or(0) as i64 + step;
+    if self.get(nb.0, nb.1).is_some() || !(-1..=1).contains(&new) {
+        return Err(Length { .. });                 // never moves a month Ali set himself
+    }
+    next.0.insert(nb, new as i8);                  // a forced move, reported to Ali
+}
+```
+- Code decides the exact thing (which months must move); the screen only shows the list and asks.
+- A refusal changes nothing (the work is done on a copy, `next`).
+
+**3. Safety.**
+- *Privacy:* only the fixed search line goes out; the test checks nothing else was sent. Internet Off → it asks first.
+- *Wrong dates from the web:* an old page (no today's date), a far-off date, one site only, or sites disagreeing → not trusted; the laptop answers and says so. Tested with a generator of fake search pages: 10,000 + 10,000 held-out + 2,500 every run, 100 %.
+- *Impossible months:* every fix keeps every month 29–30 days; a set saved on disk is checked whole when read back (a hand-edited file can't make a 31-day month). Checked by a 10,000 + 10,000 generator; every refusal is checked by brute force (no other choice of fixes would have worked).
+- *Mistakes found and fixed, each with a test:* a page with two Hijri dates in a row ("30 صفر 1464هـ 1 ربيع الأول 1464هـ") lost the first one; Egypt's "day 30" when the calendar's month has 29 days gave no working fix; "working days in March 2027" and "في يونيه سنة 2033" were not read.
+
+**4. How it looks.** `docs/img/dates_web_ar_light.png` (Egypt's date, ✓✓ two sites, the Saudi table's 25, the months the button moves), `dates_holidays_en_light.png`, `dates_working_en_dark.png`, `dates_settings_ask_ar_dark.png`.
+```
+You:  النهارده كام هجري؟
+App:  ٢٤ جمادى الآخرة ١٤٤٨ هـ
+      السبت ٥ ديسمبر ٢٠٢٦ · في مصر  ✓✓ موقعين متفقين
+      الجدول السعودي (أم القرى) بيقول ٢٥ جمادى الآخرة ١٤٤٨ هـ.
+      [استخدم تاريخ مصر للشهر ده]   [1] dar-alifta.org  [2] ahram.org.eg
+```
+
+**5. Practice for Ali.** Umm al-Qura says Jumada al-Ula 1448 has 30 days. If Egypt starts Jumada al-Akhirah one day *later*, how long is Jumada al-Ula in Egypt? (Answer: 31 days, which is impossible, so Jumada al-Ula must also start a day later. That's why the button moves more than one month.)
+
+**6. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| fallback | خطة بديلة | what the app does when the first way fails (no internet → the laptop) |
+| forced change | تغيير إجباري | a change that must happen so the rules stay true |
+| brute force | تجربة كل الاحتمالات | trying every choice to prove none would work |
+| held-out set | مجموعة اختبار جديدة | test cases never used while fixing bugs |
+| preview | معاينة | the screen in a browser with example data, for pictures |

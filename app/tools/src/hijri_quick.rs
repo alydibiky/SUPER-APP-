@@ -807,6 +807,39 @@ const MONTHS_AR: [&[&str]; 12] = [
     &["ديسمبر", "كانون الاول"],
 ];
 
+/// One Gregorian month named next to a year ("مارس ٢٠٢٧", "March 2027", "Mar 2027", "2027 مارس"), else None.
+/// Two different months named: None (not clear which one).
+pub fn month_year(text: &str) -> Option<(i16, i8)> {
+    let n = norm(text);
+    let w: Vec<&str> = n.split_whitespace().collect();
+    let year = |s: &str| s.parse::<i16>().ok().filter(|y| (1900..=2200).contains(y));
+    let mut found: Vec<(i16, i8)> = vec![];
+    for m in 0..12 {
+        let en = MONTHS_EN[m];
+        let names: Vec<String> = [en.to_string(), en[..3].to_string()].into_iter().chain(MONTHS_AR[m].iter().map(|a| norm(a))).collect();
+        for name in &names {
+            let k = name.split_whitespace().count();
+            for i in 0..w.len().saturating_sub(k - 1) {
+                if w[i..i + k].join(" ") != *name {
+                    continue;
+                }
+                // "مارس 2027", "مارس سنة 2027", "March of 2027"
+                let skip = w.get(i + k).is_some_and(|s| ["سنه", "سنة", "عام", "year", "of"].contains(s)) as usize;
+                let after = w.get(i + k + skip).and_then(|s| year(s));
+                let before = if i > 0 { year(w[i - 1]) } else { None };
+                // "15 مارس 2027" is a day, not a month: skip when a day number comes first
+                let day_first = i > 0 && w[i - 1].parse::<u8>().is_ok_and(|d| (1..=31).contains(&d));
+                if let (Some(y), false) = (after.or(before), day_first) {
+                    if !found.contains(&(y, m as i8 + 1)) {
+                        found.push((y, m as i8 + 1));
+                    }
+                }
+            }
+        }
+    }
+    if found.len() == 1 { Some(found[0]) } else { None }
+}
+
 /// Does a text name this exact Gregorian day ("5 ديسمبر 2026", "December 5, 2026", "05/12/2026", "2026-12-05")?
 /// A web page about today's Hijri date must say which day it means, or it may be an old page.
 pub fn mentions_day(text: &str, d: Date) -> bool {

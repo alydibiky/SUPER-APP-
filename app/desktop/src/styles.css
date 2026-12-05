@@ -239,3 +239,16 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
 .webcard.money .big{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
 .webcard.money .steps{margin:0;padding:0;list-style:none}
 .webcard.ask{border-color:color-mix(in srgb,var(--acc) 55%,transparent);background:color-mix(in srgb,var(--acc) 8%,transparent)}
+/* Hijri date card + Settings → Dates (Ali's OK 2026-12-05, U1–U7) */
+.webcard.datecard .big{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.webcard.datecard .check.bad{border-inline-start:3px solid var(--amb);padding:6px 10px;border-radius:8px;background:color-mix(in srgb,var(--amb) 8%,transparent)}
+.webcard.datecard .steps{margin:4px 0;padding:0;list-style:none}
+.datesites{margin:0;padding:0;list-style:none;display:flex;gap:12px;flex-wrap:wrap}
+.scroll{overflow-x:auto}
+.holtable{border-collapse:collapse;inline-size:100%}
+.holtable th,.holtable td{text-align:start;padding:4px 8px;border-block-end:1px solid var(--line);white-space:nowrap}
+.holtable th{color:var(--mute);font-weight:500}
+.tag.t-av{background:var(--soft);color:var(--mute);border-radius:99px;padding:1px 8px}
+.tag.t-ok{background:color-mix(in srgb,var(--run) 16%,transparent);color:var(--run);border-radius:99px;padding:1px 8px}
+label.radio{display:flex;gap:8px;align-items:center;margin:4px 0;cursor:pointer}
+label.radio input{accent-color:var(--acc)}

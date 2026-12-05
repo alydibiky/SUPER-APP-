@@ -1,4 +1,5 @@
 // The chat's state and every line it shows, in one place, from exact numbers. The screen only draws.
+import { fullCard, type DateCard } from "./chat";
 import type { ChatEvent, ChatRow, CheckedCite, CheckedNum, MoneyAsk, MoneyCard, MoneyChoice, SavedFrom, SavedTurn, Source } from "./chat";
 import { localDigits, plural, t, type Key, type Lang } from "./i18n";
 import { jobLabel } from "./modelsText";
@@ -38,6 +39,8 @@ export interface Turn {
   /** U1 (money): code's result with today's web rate; U5: the question asked back with buttons. */
   money?: MoneyCard;
   moneyAsk?: MoneyAsk;
+  /** Hijri dates (U1–U5): the card Rust worked out. */
+  date?: DateCard;
 }
 
 export const newTurn = (user: string, depthPick?: Turn["depthPick"]): Turn => ({ user, depthPick, answer: "", thinking: "", unload: [], loading: false });
@@ -66,6 +69,7 @@ export function apply(turn: Turn, e: ChatEvent): Turn {
     case "web_failed": return { ...turn, web: { ...turn.web, query: turn.web?.query ?? "", failed: e.code } };
     case "money": return { ...turn, loading: false, money: e.card };
     case "money_ask": return { ...turn, loading: false, moneyAsk: e.ask };
+    case "date": return { ...turn, loading: false, date: fullCard(e.card) };
     case "done": return { ...turn, loading: false, model: e.model, done: { finish: e.finish, first_ms: e.first_ms, total_ms: e.total_ms, load_ms: e.load_ms } };
     case "error": return { ...turn, loading: false, error: { code: e.code, detail: e.detail } };
     // an event this screen doesn't know yet (a newer engine) leaves the turn as it was, never blank
@@ -91,6 +95,12 @@ export function metaLine(lang: Lang, turn: Turn, names: Record<string, string>):
   if (turn.why?.startsWith("tool_")) {
     const key: Key = turn.model === "calendar" ? "chat.tool.date" : turn.why === "tool_rounded" ? "chat.tool.rounded" : "chat.tool.exact";
     const parts = [t(lang, key)];
+    if (turn.done?.first_ms != null) parts.push(t(lang, "chat.first", { s: secs(turn.done.first_ms) }));
+    return parts.join(" · ");
+  }
+  // Hijri dates (U1–U5): code, with Egypt's date from the web when it searched
+  if (turn.why?.startsWith("hijri")) {
+    const parts = [t(lang, turn.why === "hijri_web" ? "chat.tool.hijriWeb" : "chat.tool.hijri")];
     if (turn.done?.first_ms != null) parts.push(t(lang, "chat.first", { s: secs(turn.done.first_ms) }));
     return parts.join(" · ");
   }
@@ -148,6 +158,7 @@ export function fromSaved(s: SavedTurn): Turn {
     web: s.web ? { query: s.web.query, at: s.web.at || undefined, sources: s.web.failed ? undefined : s.web.sources, failed: s.web.failed ?? undefined, steps: s.web.steps ?? [], checked: s.web.checked ?? [], cites: s.web.cites ?? [], copies: s.web.copies ?? [], depth: s.web.depth || undefined, saved: s.web.saved ?? undefined } : undefined,
     understood: s.web?.understood ? { text: s.web.understood, route: "search", deep: false } : undefined,
     money: s.money ?? undefined, moneyAsk: s.money_ask ?? undefined,
+    date: s.date ? fullCard(s.date) : undefined,
   };
 }
 
@@ -500,4 +511,4 @@ export function moneyAskTitle(lang: Lang, a: MoneyAsk): string {
 }
 
 /** A money turn shows its card instead of the plain answer line (the line stays in the chat's memory). */
-export const moneyHidesAnswer = (turn: Turn) => !!(turn.money || turn.moneyAsk);
+export const moneyHidesAnswer = (turn: Turn) => !!(turn.money || turn.moneyAsk || turn.date);

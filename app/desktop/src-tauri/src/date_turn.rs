@@ -217,6 +217,10 @@ pub struct DatesView {
     pub settings: DateSettings,
     pub today_uq: Option<[i32; 3]>,
     pub today_tab: Option<[i32; 3]>,
+    /// Today by the chosen calendar with Ali's fixes, and whether a fix ("Egypt announced") decided it.
+    pub today_mine: Option<[i32; 3]>,
+    #[serde(default)]
+    pub today_announced: bool,
     /// The current Hijri month and the next one (the months Ali is most likely to fix), with the calendar's start.
     pub months: Vec<MonthRow>,
 }
@@ -236,6 +240,8 @@ pub fn view(s: &DateSettings, today: Option<jiff::civil::Date>) -> DatesView {
             settings: s.clone(),
             today_uq: None,
             today_tab: None,
+            today_mine: None,
+            today_announced: false,
             months: vec![],
         };
     };
@@ -244,6 +250,7 @@ pub fn view(s: &DateSettings, today: Option<jiff::civil::Date>) -> DatesView {
         hijri::to_hijri(t, Calc::Tabular).ok(),
     );
     let fx = s.fixes();
+    let mine = hijri::to_hijri_with(t, s.calc(), &fx).ok();
     let mut months = vec![];
     if let Ok(h) = hijri::to_hijri(t, s.calc()) {
         let mut ym = (h.year, h.month);
@@ -274,6 +281,8 @@ pub fn view(s: &DateSettings, today: Option<jiff::civil::Date>) -> DatesView {
         settings: s.clone(),
         today_uq: uq.map(arr),
         today_tab: tab.map(arr),
+        today_mine: mine.map(|(h, _)| arr(h)),
+        today_announced: mine.is_some_and(|(_, a)| a),
         months,
     }
 }

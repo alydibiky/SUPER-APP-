@@ -15,6 +15,18 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-05 (night) — Hijri dates in the chat built after Ali's OK (U1–U7)
+- **Done:**
+  - Engine: `tools/src/hijri.rs` `Fixes::set_deduced` / `align` / `check` (a fix moves the neighbour months it forces, never one Ali set; "Use Egypt's date" handles day 30 of a 29-day month). `hijri_quick.rs`: two Hijri dates in a row no longer share a year; `month_year` + `quick.rs` read "working days in March 2027" / "في يونيه سنة 2033".
+  - Desktop: `src-tauri/src/date_turn.rs` (web check: today's date named, one date within a day, two sites agree, none against; laptop fallback with the reason; card; Settings store; `today_mine`), commands `dates_view/set_calc/set_line/set_fix/plan_fix/use_egypt`.
+  - Screen: `src/dateText.ts` (all wording), `DateBox` in `ChatScreen.tsx`, Settings → Dates in `SettingsScreen.tsx`, i18n EN/AR, styles, preview with the real engine's numbers. Screenshots `docs/img/dates_*` (EN/AR, light/dark) via `scripts/shot_dates.cjs`.
+  - Tests, all green: tools + desktop Rust suites; generators main 10k + held-out 10k + 2.5k sample: fixes, questions, web pages (all 100 %); front end 104 tests incl. a 10k + 10k card-text generator; mutations 5/5 (fixes), 5/5 (card text), reader pass caught. Clippy clean. Lesson 33; TOOLS.md, PLAN.md, MOCKUPS.md updated.
+  - Commits 3f5be46 (engine/chat), a layout restore, and this one.
+- **Not done / blocked:** nothing for Hijri. The real web check runs only on the laptop with internet (tested here with fake pages).
+- **Waiting on Ali:** save `SCREENS_SIGNING_KEY` in GitHub → Settings → Secrets and variables → Actions, then say "saved"; earlier items (PX13 tests, bank buy/sell line, $0 budget).
+- **Next step:** after "saved": put scratchpad `k/pub.hex` into `app/desktop/src-tauri/tester_public_key.txt` (if the scratchpad is lost, make a new pair and send Ali the new private key), run the tester tests, commit, delete the scratchpad key folder. Then the code runner (PLAN).
+- **Lesson:** Lesson 33 — Hijri dates in the chat: Egypt's date from the web, the laptop as backup. Also learned: don't run `cargo fmt` on a whole crate here (the code isn't rustfmt-styled; it re-wrapped 24 untouched files, put back in a separate commit).
+
 ### 2026-12-05 (late) — Hijri dates + Egypt holidays engine; signing key made
 - **Done:**
   - `app/tools/src/hijri.rs`: Hijri ↔ Gregorian (Umm al-Qura + tabular, `icu_calendar` =2.4.0, Unicode-3.0), reading typed Hijri dates (AR/EN, many spellings), `egypt_holidays(year)` with Sham el-Nessim and moon days marked expected. `dates::digits_to_ascii` is now shared.

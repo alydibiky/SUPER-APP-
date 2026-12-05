@@ -1,6 +1,8 @@
 // The Chat (docs/MAIN_SCREEN.md: "a plain chat like Claude, one centred column"). It only draws:
 // the plan, loading, words and timing come from the Rust chat desk; every line from chatText.ts.
 import { useEffect, useRef, useState } from "react";
+import { datesUseEgypt, HIJRI_QUERY, type DateCard } from "./chat";
+import { alsoMoves, dateBig, dateCopy, dateSub, differsLine, fixError, holFoot, holidayLines, hijriText, kindTag, sitesLine, whyLaptop, workingMinus, workingRange } from "./dateText";
 import { clearChat, currentChat, onChat, openChat, sendChat, stopChat, type Depth, type MoneyAsk, type MoneyCard, type MoneyFix, type SendOpts, type Source, type WebChoice } from "./chat";
 import { apply, askLine, choiceLabel, moneyAskTitle, moneyCheck, moneyHidesAnswer, moneyMaths, moneyRate, moneyRead, moneyResult, moneySource, moneySteps, busy, checkedLines, citeWarnings, copyLines, copyTag, errorLine, fromSaved, isReport, levelTag, loadingLine, marksKey, metaLine, newTurn, PLAN_MAX, planLines, privateLine, reportStats, resendOpts, savedLine, searchingTitle, shownAnswer, sourceLine, stepLines, webFailedLine, webWhy, whyLines, type Turn } from "./chatText";
 import { localDigits, t, type Lang } from "./i18n";
@@ -98,6 +100,66 @@ function MoneyBox({ lang, c, live, onPick }: { lang: Lang; c: MoneyCard; live: b
 }
 
 /** U5: the question can be read more than one way: Ali taps the right one (never a guess). */
+/** Hijri dates (Ali's OK 2026-12-05, U1–U5): the card Rust worked out. Every line comes from dateText.ts.
+ *  "Use Egypt's date" changes only what the card lists (the month, and any neighbour it forces). */
+function DateBox({ lang, c, live, onWeb }: { lang: Lang; c: DateCard; live: boolean; onWeb: () => void }) {
+  const [used, setUsed] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [plain, setPlain] = useState(false); // H5: "Without holidays"
+  const [days, setDays] = useState(false);  // H5: "Show the days"
+  const copy = () => { try { navigator.clipboard.writeText(dateCopy(lang, c)).then(() => setCopied(true), () => setCopied(false)); } catch { setCopied(false); } };
+  const useEgypt = () => {
+    if (!c.hijri) return;
+    datesUseEgypt(c.hijri).then(() => { setUsed(hijriText(lang, c.hijri)); setFailed(null); }).catch((e) => setFailed(fixError(lang, String(e))));
+  };
+  const big = c.kind === "working" && plain ? t(lang, "date.working", { n: c.without ?? 0 }) : dateBig(lang, c);
+  return (
+    <div className="webcard datecard" data-testid="date-card" data-kind={c.kind}>
+      {c.kind === "today" && c.source === "laptop" && whyLaptop(lang, c.why ?? "") && <p className="warn small" data-testid="date-why">⚠ {whyLaptop(lang, c.why ?? "")}</p>}
+      <div className="big num" data-testid="date-big">{big}</div>
+      {dateSub(lang, c) && <div className="small" data-testid="date-sub">{dateSub(lang, c)}{c.kind === "today" && c.source === "web" && <> <span className="ok">{sitesLine(lang, c)}</span></>}
+        {c.announced && <> <span className="tag t-ok" data-testid="date-announced">{t(lang, "date.announced")}</span></>}</div>}
+      {c.expected && (c.kind === "to_greg" || c.kind === "when" || c.kind === "to_hijri") && <div className="small mute" data-testid="date-expected">{t(lang, "date.expected")}</div>}
+      {!c.in_table && <div className="small mute">{t(lang, "date.outTable")}</div>}
+      {c.kind === "today" && c.source === "laptop" && <div className="small mute">{t(lang, "date.mayDiffer")}</div>}
+      {c.kind === "today" && c.laptop && !used && (
+        <div className="check bad small" data-testid="date-differs">
+          <div>{differsLine(lang, c)}</div>
+          {alsoMoves(lang, c.fix) && <div className="mute" data-testid="date-also">{alsoMoves(lang, c.fix)}</div>}
+        </div>
+      )}
+      {used && <p className="ok small" data-testid="date-used">✓ {t(lang, "date.fixed", { date: used })}</p>}
+      {failed && <p className="warn small">⚠ {t(lang, "date.fixFailed", { why: failed })}</p>}
+      {c.kind === "holidays" && (
+        <div className="scroll">
+          <table className="holtable small" data-testid="date-holidays">
+            <thead><tr><th>{t(lang, "date.col.date")}</th><th>{t(lang, "date.col.day")}</th><th>{t(lang, "date.col.holiday")}</th><th /></tr></thead>
+            <tbody>{holidayLines(lang, c.holidays).map((l, k) => (
+              <tr key={k}><td className="num">{l.day}</td><td>{l.weekday}</td><td>{l.name}</td><td><span className={"tag " + (l.kind === "fixed" ? "t-av" : l.kind === "moon" ? "t-dl" : "t-ok")}>{kindTag(lang, l.kind)}</span></td></tr>
+            ))}</tbody>
+          </table>
+          <div className="small mute">{holFoot(lang, c)}</div>
+        </div>
+      )}
+      {c.kind === "working" && <>
+        <div className="small" data-testid="date-working">{workingRange(lang, c)}</div>
+        {!plain && <div className="small">{workingMinus(lang, c)}</div>}
+        {days && c.holidays.length > 0 && <div className="small"><b>{t(lang, "date.skippedTitle")}</b><ul className="steps">{holidayLines(lang, c.holidays).map((l, k) => <li key={k}>{l.day} · {l.weekday} · {l.name} <span className="tag t-dl">{kindTag(lang, l.kind)}</span></li>)}</ul></div>}
+      </>}
+      <div className="row wrap">
+        {c.kind === "today" && c.laptop && c.fix.length > 0 && !used && <button className="gold" disabled={!live} onClick={useEgypt} data-testid="date-use-egypt">{t(lang, "date.useEgypt")}</button>}
+        {c.kind === "today" && c.source === "laptop" && c.why !== "" && <button className="ghost" disabled={!live} onClick={onWeb} data-testid="date-try-web">{t(lang, "date.tryWeb")}</button>}
+        {c.kind === "working" && c.without != null && c.without !== c.count && <button className="ghost" onClick={() => setPlain(!plain)} data-testid="date-without">{t(lang, plain ? "date.withHol" : "date.withoutHol", { n: plain ? c.count ?? 0 : c.without })}</button>}
+        {c.kind === "working" && c.holidays.length > 0 && <button className="ghost" onClick={() => setDays(!days)} data-testid="date-days">{t(lang, days ? "date.hideDays" : "date.showDays")}</button>}
+        {c.kind !== "holidays" && <button className="ghost" onClick={copy} data-testid="date-copy">{t(lang, copied ? "date.copied" : "date.copy")}</button>}
+      </div>
+      {c.kind === "today" && c.source === "web" && <ol className="small mute datesites">{c.sites.map((s, k) => <li key={k}><span className="num">[{localDigits(lang, String(k + 1))}]</span> <code dir="ltr">{s}</code></li>)}</ol>}
+      {c.kind !== "today" && <div className="mute small">{t(lang, "date.foot")}</div>}
+    </div>
+  );
+}
+
 function MoneyAskBox({ lang, a, live, onPick }: { lang: Lang; a: MoneyAsk; live: boolean; onPick: (f: MoneyFix) => void }) {
   return (
     <div className="webcard ask" data-testid="money-ask">
@@ -277,6 +339,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
                 <div className="rephead" data-testid="report-head"><b>📄 {t(lang, "web.rep.title")}</b><div className="mute small">{reportStats(lang, tn)}</div></div>
               )}
               {tn.money && <MoneyBox lang={lang} c={tn.money} live={i === turns.length - 1 && !working} onPick={(f) => pickMoney(i, f)} />}
+              {tn.date && <DateBox lang={lang} c={tn.date} live={i === turns.length - 1 && !working} onWeb={() => choose(i, { kind: "search", queries: [HIJRI_QUERY] })} />}
               {tn.moneyAsk && <MoneyAskBox lang={lang} a={tn.moneyAsk} live={i === turns.length - 1 && !working} onPick={(f) => pickMoney(i, f)} />}
               {tn.answer && !moneyHidesAnswer(tn) && <p dir="auto" className={"pre" + (tn.why?.startsWith("tool") ? " result" : "")}>{shownAnswer(lang, tn)}{busy(tn) && <span className="caret" />}</p>}
               {tn.web?.checked && tn.web.checked.length > 0 && tn.done && (() => {
