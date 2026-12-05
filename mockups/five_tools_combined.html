@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Five tools: your picks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a product mock-up page in the app's own agreed look
+   IDEA code runner, maths solver, files, memory, skills: 4 looks each, exact parts by code
+   PICTURE each option is the app window answering one real question, numbers from the real engine
+   COLOUR N5: white glass + gold buttons by day, Nile teal-black by night, coral for "needs you"
+   TYPE IBM Plex Sans + IBM Plex Sans Arabic
+   LAYOUT one column of options, each = header + window + note; sticky picks bar at the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.12));--blue:light-dark(#2563eb,#7aa7ff);--violet:light-dark(#7c3aed,#a78bfa);--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:120px}
+[dir=rtl] body,[dir=rtl] .w{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",system-ui,sans-serif}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+.lead{max-width:70ch;color:var(--mute);margin:0}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+.lang{display:flex;gap:6px}
+button{font:inherit;cursor:pointer}
+.lang button,.chip{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px}
+.lang button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:transparent}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.fact b{display:block;font-size:20px;white-space:nowrap}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:12px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:22px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold)}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 12px;max-width:80ch}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.lang button:focus-visible,.oh input:focus-visible,.w button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* the app window */
+.w{display:grid;grid-template-columns:56px 190px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{grid-row:1/3;background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff}
+.sd{background:var(--side);color:#dcecea;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.sd .nb{background:#e9b949;color:#1a1406;border-radius:9px;text-align:center;padding:7px;font-weight:600}
+.sd small{color:#8fb3b0;margin-top:8px;font-size:12px}
+.sd span{padding:6px 8px;border-radius:7px}
+.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:18px;display:flex;flex-direction:column;gap:14px;min-height:430px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}
+.st b{color:var(--teal)}
+.mt{font-size:22px;font-weight:600;margin:0;line-height:1.2}
+.ms{color:var(--mute);margin:-8px 0 0}
+.card{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.grow{flex:1 1 12em}
+.name{font-weight:600}
+.sub{color:var(--mute);font-size:13px}
+.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;white-space:nowrap}
+.t-ok{background:var(--teal2);color:var(--teal)}.t-dl{background:var(--gold2);color:var(--gold)}.t-av{background:var(--soft);color:var(--mute);border:1px solid var(--line)}.t-warn{background:var(--coral2);color:var(--coral)}
+.btn{border:0;border-radius:9px;padding:8px 14px;min-height:38px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--gold)}
+.mem{display:flex;height:46px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--soft)}
+.mem>i{display:flex;align-items:center;padding:0 8px;font-style:normal;font-size:12px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden}
+.ghost{background:repeating-linear-gradient(135deg,var(--gold2) 0 8px,transparent 8px 16px)!important;color:var(--gold)!important;border-inline-start:2px dashed var(--gold)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-inline-end:6px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.seat{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--soft);display:flex;flex-direction:column;gap:6px}
+.seat .tag{align-self:flex-start}
+.seat h4{margin:0;font-size:13px;color:var(--mute);font-weight:500}
+.check{font-size:13px;padding:8px 10px;border-radius:9px;background:var(--teal2);color:var(--teal)}
+.check.bad{background:var(--coral2);color:var(--coral)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12px;color:var(--mute);font-weight:500}
+td.r,th.r{text-align:end}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.step{border-radius:10px;padding:8px 10px;border:1px solid var(--line);font-size:13px}
+.step.done{background:var(--teal2);color:var(--teal)}.step.now{background:var(--gold2);border-color:var(--gold);font-weight:600}
+.ask{border:1px solid var(--gold);background:var(--gold2);border-radius:12px;padding:12px}
+.scroll{overflow-x:auto}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:14px}
+@media(max-width:860px){.w{grid-template-columns:48px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(max-width:600px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.mn{padding:12px}.hide-s{display:none}table{font-size:13px}}
+.you{align-self:flex-end;background:var(--gold2);border:1px solid color-mix(in srgb,var(--gold) 35%,transparent);border-radius:14px;padding:8px 14px;max-width:80%}
+.ans{display:flex;flex-direction:column;gap:8px}
+.meta{font-size:12px;color:var(--mute)}
+.web{border:1px solid var(--teal);background:var(--teal2);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.web b{color:var(--teal)}
+.sent{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:var(--win);border:1px dashed var(--line);border-radius:8px;padding:4px 8px;direction:ltr;unicode-bidi:plaintext}
+.src{display:flex;flex-wrap:wrap;gap:6px}
+.src span{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;background:var(--win)}
+.warnc{border:1px solid var(--coral);background:var(--coral2);border-radius:12px;padding:10px 12px}
+.comp{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--win);margin-top:auto}
+.comp .ph{flex:1;color:var(--mute)}
+.globe{border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:var(--win);color:var(--ink);white-space:nowrap}
+.globe.hot{border-color:var(--teal);background:var(--teal2);color:var(--teal);box-shadow:0 0 0 4px var(--teal2)}
+.ex{font-size:12px;color:var(--coral)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.mini{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--soft)}
+.mini h5{margin:0;font-size:12px;color:var(--mute);font-weight:500}
+.toggle{display:flex;gap:8px;align-items:center;font-size:13px}
+.toggle i{width:34px;height:20px;border-radius:99px;background:var(--teal);position:relative;display:inline-block}
+.toggle i::after{content:"";position:absolute;inset-block-start:3px;inset-inline-end:3px;width:14px;height:14px;border-radius:50%;background:#fff}
+.und{border:1px solid var(--gold);background:var(--gold2);border-radius:12px;padding:12px 16px}.und li{margin:4px 0}.lay{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start;margin-top:24px}@media(max-width:900px){.lay{grid-template-columns:minmax(0,1fr)}}.chk{color:var(--teal)}.unsure{color:var(--coral)}
+</style>
+<style>
+.grp{margin-top:56px;padding-top:18px;border-top:2px solid var(--line)}
+.grp h2{font-size:clamp(24px,3vw,32px);margin:0 0 6px}
+.grp .gd{color:var(--mute);max-width:80ch;margin:0}
+.codebox{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:light-dark(#0f2226,#03090b);color:#d7ece8;border-radius:10px;padding:10px 12px;direction:ltr;text-align:left;white-space:pre;overflow-x:auto}
+.eq{font-family:"Cambria Math","STIX Two Math",Georgia,serif;font-size:20px;direction:ltr;unicode-bidi:isolate}
+.file{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--win)}
+.file .ic{width:44px;height:54px;border-radius:6px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:12px;flex:none}
+.pg{border:1px solid var(--line);background:#fff;color:#111;border-radius:6px;padding:14px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.pg h6{margin:0 0 6px;font-size:14px}
+.memrow{display:flex;gap:10px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line)}
+.memrow .grow{flex:1}
+.lnk{color:var(--teal);text-decoration:underline;cursor:pointer;white-space:nowrap}
+.field{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--win)}
+.cols2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}@media(max-width:700px){.cols2{grid-template-columns:minmax(0,1fr)}}
+.chip2{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--teal);background:var(--teal2);color:var(--teal);border-radius:999px;padding:3px 10px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <div class="top">
+    <div><h1 id="h1"></h1><p class="lead" id="lead"></p></div>
+    <div class="lang" role="group" aria-label="Language"><button id="en" aria-pressed="true">English</button><button id="ar" aria-pressed="false">عربي</button></div>
+  </div>
+  <div class="facts" id="facts"></div>
+  <div id="opts"></div>
+  <p class="sample" id="sample"></p>
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy"></button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<script>
+{
+let L="en";try{L=localStorage.getItem("six_lang")||"en"}catch(e){}
+const x=(e,a)=>L==="ar"?a:e;
+const AR="٠١٢٣٤٥٦٧٨٩";const n=v=>L==="ar"?String(v).replace(/[0-9]/g,d=>AR[d]):String(v);
+const N=s=>s.split(/(⁨[^⁩]*⁩)/).map(p=>p.startsWith("⁨")?p:p.replace(/\d+/g,n)).join("");
+const win=(body,on)=>`<div class="w"><div class="rl"><i style="background:#946b00">S</i><i style="background:#0f766e">☰</i><i style="background:#2563eb">✦</i></div><div class="sd"><span class="nb">${x("+ New chat","+ شات جديد")}</span><small>${x("Chats","الشاتات")}</small><span class="${on?"":"on"}">${x("Crane quote, Kuwait","عرض سعر ونش، الكويت")}</span><span>${x("Fleet costs","تكاليف الأسطول")}</span><small>${x("Features","المميزات")}</small><span class="${on==="mem"?"on":""}">${x("Memory","الذاكرة")}</span><span class="${on==="skills"?"on":""}">${x("Skills","المهارات")}</span><span class="${on==="set"?"on":""}">${x("Settings","الإعدادات")}</span></div><div class="mn">${body}</div><div class="st"><span><b>●</b> ${x("Engine ready","المحرك جاهز")}</span><span>🔒 ${x("Code box: no internet, no files","صندوق الكود: لا نت ولا ملفات")}</span></div></div>`;
+const you=t=>`<div class="you">${N(t)}</div>`;
+const big=t=>`<div style="font-size:22px;font-weight:600" class="num">${t}</div>`;
+const sub=t=>`<div class="sub">${t}</div>`;
+const iso=s=>"⁨"+s+"⁩";
+
+// ---------- C: code runner ----------
+const CODE=`rows = read_excel("fleet_costs.xlsx")
+by_crane = {}
+for r in rows:
+    by_crane[r["crane"]] = by_crane.get(r["crane"], 0) + r["cost"]
+top = sorted(by_crane.items(), key=lambda t: -t[1])[:3]
+print(top)`;
+const cQ=()=>you(x("Which 3 cranes cost us the most this year? (fleet_costs.xlsx)","أكتر ٣ ونشات كلّفونا السنة دي؟ (fleet_costs.xlsx)"));
+const cAns=()=>`<div class="card"><div class="name">${x("Top 3 by cost (example numbers)","أعلى ٣ في التكلفة (أرقام مثال)")}</div><table><tr><td>Liebherr LTM 1100</td><td class="r num">${N("412,300")} ${x("EGP","جنيه")}</td></tr><tr><td>XCMG QY50</td><td class="r num">${N("298,750")} ${x("EGP","جنيه")}</td></tr><tr><td>Grove GMK 4080</td><td class="r num">${N("244,100")} ${x("EGP","جنيه")}</td></tr></table></div>`;
+const C1=()=>win(`${cQ()}<div class="ans">${cAns()}<div class="row"><span class="chip2">▶ ${x("Ran code in the locked box · 0.4 s","اشتغل كود في الصندوق المقفول · ٠٫٤ ث")}</span><span class="lnk">${x("Show code","وريني الكود")}</span></div></div>`);
+const C2=()=>win(`${cQ()}<div class="ask"><div class="name">${x("I wrote this code to answer. Run it?","كتبت الكود ده عشان أجاوب. أشغّله؟")}</div><div class="codebox" style="margin-top:8px">${CODE}</div><div class="sub" style="margin-top:6px">${x("Reads: fleet_costs.xlsx (read-only copy) · no internet · 10 s limit","بيقرا: fleet_costs.xlsx (نسخة للقراية بس) · لا نت · حد ١٠ ثواني")}</div><div class="row" style="margin-top:8px"><span class="btn">${x("Run","شغّل")}</span><span class="btn g">${x("Edit","عدّل")}</span><span class="btn g">${x("Cancel","إلغاء")}</span></div></div>`);
+const C3=()=>win(`${cQ()}<div class="cols2"><div class="ans">${cAns()}</div><div class="mini"><h5>${x("Code · try 2 of 3","الكود · المحاولة ٢ من ٣")}</h5><div class="codebox">${CODE}</div><div class="check bad">${x("Try 1: KeyError 'Crane' → fixed the column name","المحاولة ١: KeyError 'Crane' ← صلّحت اسم العمود")}</div><div class="check">${x("Try 2: ran OK · 3 rows · totals checked against the sheet's sum","المحاولة ٢: اشتغل تمام · ٣ صفوف · المجموع اتراجع مع مجموع الشيت")}</div></div></div>`);
+const C4=()=>win(`${cQ()}<div class="ans">${cAns()}<div class="row"><span class="chip2">▶ ${x("Ran by itself: locked box, read-only copy of your file","اشتغل لوحده: صندوق مقفول، نسخة للقراية من ملفك")}</span><span class="lnk">${x("Show code + output","وريني الكود والنتيجة")}</span></div></div>${you(x("Now save the result next to the file","احفظ النتيجة جنب الملف"))}<div class="ask"><div class="name">${x("This code wants to WRITE a file. Allow?","الكود ده عايز يكتب ملف. أسمح؟")}</div>${sub(x("Writes: Documents\\Fleet\\top3.xlsx (new file, nothing overwritten) · no internet","هيكتب: Documents\\Fleet\\top3.xlsx (ملف جديد، مفيش حاجة هتتمسح) · لا نت"))}<div class="row" style="margin-top:8px"><span class="btn">${x("Allow once","اسمح المرة دي")}</span><span class="btn g">${x("Show code","وريني الكود")}</span><span class="btn g">${x("No","لأ")}</span></div></div>`);
+
+// ---------- X: maths solver ----------
+const xQ=()=>you(x("solve "+iso("x² − 5x + 6 = 0"),"حل "+iso("x² − 5x + 6 = 0")));
+const und=()=>`<div class="sub">💡 ${x("I understood:","فهمت:")} <span class="eq">x² − 5x + 6 = 0</span> <span class="lnk">${x("Edit","عدّل")}</span></div>`;
+const X1=()=>win(`${xQ()}<div class="ans">${und()}<div class="card">${big(`<span class="eq">x = 2 , x = 3</span>`)}${sub(x("Exact · solved by code (SymPy) · ✓ checked: both put back give 0","بالظبط · اتحلت بالكود (SymPy) · ✓ اتراجعت: الاتنين لما يترجعوا بيدّوا صفر"))}</div><span class="lnk">${x("Show steps","وريني الخطوات")}</span></div>`);
+const X2=()=>win(`${xQ()}<div class="ans">${und()}<div class="card"><ol style="margin:0;padding-inline-start:20px;display:flex;flex-direction:column;gap:6px"><li>${x("Find two numbers: product 6, sum −5 → −2 and −3","دوّر على رقمين: ضربهم ٦ وجمعهم −٥ ← −٢ و −٣")} <span class="chk">✓</span></li><li><span class="eq">(x − 2)(x − 3) = 0</span> ${x("· expand back =","· لما تفكّها =")} <span class="eq" style="font-size:15px">x² − 5x + 6</span> <span class="chk">✓</span></li><li><span class="eq">x − 2 = 0 → x = 2</span> <span class="chk">✓</span></li><li><span class="eq">x − 3 = 0 → x = 3</span> <span class="chk">✓</span></li><li>${x("Check: 2² − 10 + 6 = 0 and 3² − 15 + 6 = 0","مراجعة: ٢² − ١٠ + ٦ = ٠ و ٣² − ١٥ + ٦ = ٠")} <span class="chk">✓</span></li></ol></div>${sub(x("Every step's maths by code; the model only writes the words","حساب كل خطوة بالكود؛ الموديل بيكتب الكلام بس"))}</div>`);
+const X3=()=>win(`<div class="cols2"><div class="ans">${you(x("integral of x times e to the x","تكامل x في e أس x"))}<div class="card">${big(`<span class="eq">(x − 1)·eˣ + C</span>`)}${sub(x("✓ checked: its derivative is x·eˣ","✓ اتراجعت: تفاضلها = x·eˣ"))}</div></div><div class="mini"><h5>${x("Maths panel · edit before solving","لوحة الرياضة · عدّل قبل الحل")}</h5><div class="field eq">∫ x·eˣ dx</div><div class="row"><span class="btn g">∫</span><span class="btn g">d/dx</span><span class="btn g">lim</span><span class="btn g">[ ]</span><span class="btn g">√</span><span class="btn">${x("Solve","حل")}</span></div>${sub(x("Typed by you or filled from the chat","بتكتبها إنت أو بتتملا من الشات"))}</div></div>`);
+const X4=()=>win(`${xQ()}<div class="ans">${und()}<div class="card">${big(`<span class="eq">x = 2 , x = 3</span>`)}${sub(x("Exact · ✓ checked (put back → 0)","بالظبط · ✓ اتراجعت (لما ترجع ← صفر)"))}<div class="row" style="margin-top:8px"><span class="btn g">${x("Show steps (4)","وريني الخطوات (٤)")}</span><span class="btn g">${x("Open in maths panel","افتح في لوحة الرياضة")}</span></div></div>${you(iso("x⁵ − x + 1 = 0"))}<div class="card">${big(`<span class="eq">x ≈ −1.1673</span>`)}<div class="sub unsure">${x("Approximate: this one has no exact formula; 1 real answer, 4 complex","تقريبي: المعادلة دي ملهاش حل بالظبط بقانون؛ حل حقيقي واحد و٤ مركّبة")}</div></div></div>`);
+
+// ---------- F: files ----------
+const fQ=()=>you(x("Make an Excel of this month's crane hours with totals","اعمل إكسل بساعات الونشات الشهر ده بالمجاميع"));
+const fileCard=(ic,col,name,info)=>`<div class="file"><div class="ic" style="background:${col}">${ic}</div><div class="grow"><div class="name">${iso(name)}</div>${sub(info)}</div><span class="btn">${x("Open","افتح")}</span><span class="btn g">${x("Folder","الفولدر")}</span></div>`;
+const F1=()=>win(`${fQ()}<div class="ans">${fileCard("XLSX","#1d6f42","crane_hours_2026-12.xlsx",x("3 sheets · 14 formulas · ✓ every formula recalculated and checked","٣ شيتات · ١٤ معادلة · ✓ كل معادلة اتحسبت تاني واتراجعت"))}${you(x("And a Word letter to the client about it","وجواب وورد للعميل عنه"))}${fileCard("DOCX","#2b579a","letter_client_2026-12-05.docx",x("Arabic, right-to-left · company letterhead · 1 page","عربي، من اليمين للشمال · ورقة الشركة · صفحة واحدة"))}</div>`);
+const F2=()=>win(`${you(x("Quotation for a 100 t crane, 5 days, Kuwait","عرض سعر ونش ١٠٠ طن، ٥ أيام، الكويت"))}<div class="ask"><div class="name">${x("Check before I make the quote (template: Adrighem & Aldibiki quotation)","راجع قبل ما أعمل العرض (القالب: عرض سعر Adrighem & Aldibiki)")}</div><div class="cols2" style="margin-top:8px"><div>${sub(x("Client","العميل"))}<div class="field">${x("— pick or type —","— اختار أو اكتب —")}</div></div><div>${sub(x("Crane","الونش"))}<div class="field">Liebherr LTM 1100</div></div><div>${sub(x("Days × day rate","أيام × سعر اليوم"))}<div class="field num">${N("5 × 1,200 KWD")}</div></div><div>${sub(x("Total (by code)","الإجمالي (بالكود)"))}<div class="field num">${N("6,000.000 KWD")}</div></div></div><div class="row" style="margin-top:8px"><span class="btn">${x("Make PDF + Word","اعمل PDF + وورد")}</span><span class="btn g">${x("Edit","عدّل")}</span></div></div>`);
+const F3=()=>win(`<div class="cols2"><div class="ans">${fQ()}<div class="sub">✓ ${x("Made. Change anything by asking.","اتعمل. غيّر أي حاجة بالكلام.")}</div>${you(x("make the header gold and add a chart","خلّي العنوان دهبي وزوّد رسم بياني"))}<div class="sub">✓ ${x("Done · version 2 · Undo","اتعمل · نسخة ٢ · تراجع")}</div></div><div class="pg"><h6 style="color:#946b00">${x("Crane hours · Dec 2026","ساعات الونشات · ديسمبر ٢٠٢٦")}</h6><table style="font-size:11px"><tr><th>${x("Crane","الونش")}</th><th class="r">${x("Hours","ساعات")}</th></tr><tr><td>LTM 1100</td><td class="r">${N("162")}</td></tr><tr><td>QY50</td><td class="r">${N("140")}</td></tr><tr><td><b>${x("Total","الإجمالي")}</b></td><td class="r"><b>${N("302")}</b></td></tr></table><div style="height:40px;display:flex;align-items:end;gap:6px;margin-top:8px"><i style="width:30px;height:38px;background:#946b00;display:block"></i><i style="width:30px;height:33px;background:#0f766e;display:block"></i></div></div></div>`);
+const F4=()=>win(`${fQ()}<div class="ans">${fileCard("XLSX","#1d6f42","crane_hours_2026-12.xlsx",x("14 formulas · ✓ all checked · preview below","١٤ معادلة · ✓ كلها اتراجعت · المعاينة تحت"))}</div>${you(x("Quotation for a 100 t crane, 5 days, Kuwait","عرض سعر ونش ١٠٠ طن، ٥ أيام، الكويت"))}<div class="ask"><div class="name">${x("Money document → check the numbers first","مستند فيه فلوس ← راجع الأرقام الأول")}</div>${sub(N(x("5 days × 1,200 KWD = 6,000.000 KWD (by code) · template: A&A quotation","٥ أيام × ١٬٢٠٠ دينار = ٦٬٠٠٠٫٠٠٠ دينار (بالكود) · القالب: عرض سعر A&A")))}<div class="row" style="margin-top:8px"><span class="btn">${x("Looks right, make it","تمام، اعمله")}</span><span class="btn g">${x("Edit","عدّل")}</span></div></div>`);
+
+// ---------- M: memory ----------
+const memList=()=>`<div class="card" style="padding:4px 12px">${[[x("Prices","أسعار"),x("Day rate LTM 1100 in Kuwait: 1,200 KWD","سعر اليوم LTM 1100 في الكويت: ١٬٢٠٠ دينار"),x("from chat · 2 Dec","من الشات · ٢ ديسمبر")],[x("Clients","عملاء"),x("Al-Sayer Group: pays in 30 days, wants Arabic quotes","مجموعة الساير: بتدفع على ٣٠ يوم، عايزين العروض بالعربي"),x("you added · 28 Nov","إنت ضفته · ٢٨ نوفمبر")],[x("Preferences","تفضيلات"),x("Tea, not coffee","شاي مش قهوة"),x("from chat · 20 Nov","من الشات · ٢٠ نوفمبر")]].map(([g,t,s])=>`<div class="memrow"><span class="tag t-av">${g}</span><div class="grow">${N(t)}${sub(N(s))}</div><span class="lnk">${x("Edit","عدّل")}</span><span class="lnk" style="color:var(--coral)">${x("Delete","امسح")}</span></div>`).join("")}</div>`;
+const M1=()=>win(`<p class="mt">${x("Memory","الذاكرة")}</p><div class="row"><div class="field grow">🔍 ${x("Search what I remember…","دوّر في اللي فاكره…")}</div><span class="btn g">${x("+ Add","+ ضيف")}</span></div>${memList()}${sub(N(x("37 things remembered · stored only on this laptop","٣٧ حاجة متسجلة · محفوظة على اللابتوب ده بس")))}`,"mem");
+const M2=()=>win(`${you(x("Al-Sayer always pays after 30 days","الساير دايمًا بيدفعوا بعد ٣٠ يوم"))}<div class="ans"><div class="sub">✓ ${x("Noted.","تمام.")}</div><div class="web"><div>🧠 ${N(x("Remembered: Al-Sayer Group pays after 30 days","افتكرت: مجموعة الساير بتدفع بعد ٣٠ يوم"))}</div><div class="row"><span class="lnk">${x("Undo","تراجع")}</span><span class="lnk">${x("Edit","عدّل")}</span><span class="lnk">${x("See all","شوف الكل")}</span></div></div></div>`);
+const M3=()=>win(`${you(x("Our day rate for the LTM 1100 in Kuwait is 1,200 KWD","سعر يوم LTM 1100 عندنا في الكويت ١٬٢٠٠ دينار"))}<div class="ask"><div class="name">🧠 ${x("Remember this?","أفتكر ده؟")}</div><div>${N(x("Day rate · Liebherr LTM 1100 · Kuwait = 1,200 KWD","سعر اليوم · Liebherr LTM 1100 · الكويت = ١٬٢٠٠ دينار"))}</div><div class="row" style="margin-top:8px"><span class="btn">${x("Remember","افتكر")}</span><span class="btn g">${x("Edit first","عدّل الأول")}</span><span class="btn g">${x("No","لأ")}</span></div></div>`);
+const M4=()=>win(`${you(x("Al-Sayer always pays after 30 days. Our LTM 1100 day rate there is 1,200 KWD.","الساير دايمًا بيدفعوا بعد ٣٠ يوم. وسعر يوم الـ LTM 1100 هناك ١٬٢٠٠ دينار."))}<div class="ans"><div class="web"><div>🧠 ${N(x("Remembered: Al-Sayer Group pays after 30 days","افتكرت: مجموعة الساير بتدفع بعد ٣٠ يوم"))} <span class="lnk">${x("Undo","تراجع")}</span></div></div><div class="ask"><div>🧠 ${x("A price: remember it? (prices are used in quotes, so I ask)","سعر: أفتكره؟ (الأسعار بتدخل في العروض، فبسأل)")}</div><div class="num">${N(x("LTM 1100 · Kuwait · day rate 1,200 KWD","LTM 1100 · الكويت · سعر اليوم ١٬٢٠٠ دينار"))}</div><div class="row" style="margin-top:6px"><span class="btn">${x("Remember","افتكر")}</span><span class="btn g">${x("No","لأ")}</span></div></div>${sub(x("Everything is listed in Memory (sidebar), to see, edit or delete. “Forget all about Al-Sayer” works in chat too.","كل حاجة في الذاكرة (الشريط الجانبي)، تشوفها أو تعدّلها أو تمسحها. «انسى كل حاجة عن الساير» شغّالة في الشات كمان."))}</div>`);
+
+// ---------- K: skills ----------
+const skList=()=>`<div class="card" style="padding:4px 12px">${[[x("Crane quotation","عرض سعر ونش"),x("Quotes in KWD/EGP with our template","عروض بالدينار/الجنيه بقالبنا"),N(x("used 14×","اتستخدم ١٤ مرة"))],[x("RFQ analysis","تحليل طلب عرض سعر"),x("Reads a client's RFQ, lists what's missing","بيقرا طلب العميل ويطلّع الناقص"),N(x("used 6×","اتستخدم ٦ مرات"))],[x("Arabic book extraction","استخراج كتاب عربي"),x("Every word, in order, no summaries","كل كلمة بالترتيب من غير تلخيص"),N(x("used 3×","اتستخدم ٣ مرات"))]].map(([a,b,c])=>`<div class="memrow"><span class="toggle"><i></i></span><div class="grow"><div class="name">${a}</div>${sub(b)}</div><span class="sub">${c}</span><span class="lnk">${x("Open","افتح")}</span></div>`).join("")}</div>`;
+const K1=()=>win(`<div class="row"><p class="mt grow">${x("Skills","المهارات")}</p><span class="btn">${x("+ Add skill","+ ضيف مهارة")}</span></div>${skList()}${sub(x("Same file format as Claude's skills (SKILL.md), so one skill works in both.","نفس شكل ملفات مهارات Claude (SKILL.md)، فالمهارة الواحدة تشتغل في الاتنين."))}`,"skills");
+const K2=()=>win(`${you(x("Make a skill from how we just wrote that quote","اعمل مهارة من الطريقة اللي كتبنا بيها العرض ده"))}<div class="ask"><div class="name">${x("Draft skill: “Crane quotation”","مسودة مهارة: «عرض سعر ونش»")}</div><div class="codebox" style="margin-top:6px">---
+name: crane-quotation
+description: Write a crane rental quotation (KWD or EGP)
+---
+1. Ask for client, crane, days, site.
+2. Day rate from Memory; total by code.
+3. Use the A&amp;A quotation template.</div><div class="row" style="margin-top:8px"><span class="btn">${x("Save skill","احفظ المهارة")}</span><span class="btn g">${x("Edit","عدّل")}</span></div></div>`);
+const K3=()=>win(`${you(x("Quote for a 50 t crane, 3 days, Cairo","عرض سعر ونش ٥٠ طن، ٣ أيام، القاهرة"))}<div class="ans"><div class="row"><span class="chip2">✦ ${x("Using skill: Crane quotation","بستخدم مهارة: عرض سعر ونش")}</span><span class="lnk">${x("Change","غيّر")}</span><span class="lnk">${x("None","من غير")}</span></div><div class="card">${sub(x("Client? (the skill says to ask)","العميل مين؟ (المهارة بتقول أسأل)"))}</div></div>`);
+const K4=()=>win(`<div class="cols2"><div class="ans">${you(x("Quote for a 50 t crane, 3 days, Cairo","عرض سعر ونش ٥٠ طن، ٣ أيام، القاهرة"))}<div class="row"><span class="chip2">✦ ${x("Using skill: Crane quotation","بستخدم مهارة: عرض سعر ونش")}</span><span class="lnk">${x("Change","غيّر")}</span></div>${you(x("save this way as a skill","احفظ الطريقة دي كمهارة"))}<div class="sub">✓ ${x("Draft ready → review in Skills","المسودة جاهزة ← راجعها في المهارات")}</div></div><div class="mini"><h5>${x("Skills","المهارات")}</h5>${skList()}<div class="row"><span class="btn">${x("+ Add skill","+ ضيف مهارة")}</span><span class="btn g">${x("Import from Claude (.zip / SKILL.md)","استورد من Claude (.zip / SKILL.md)")}</span></div></div></div>`);
+
+// K like Claude (Ali's note on K4: "I want exactly like Claude")
+const KC1=()=>win(`<div class="row"><p class="mt grow">${x("Skills","المهارات")}</p><span class="btn g">${x("Upload skill (⁨.zip⁩ / ⁨SKILL.md⁩)","ارفع مهارة (⁨.zip⁩ / ⁨SKILL.md⁩)")}</span><span class="btn">${x("+ Create with AI","+ اعمل واحدة بالذكاء")}</span></div>${sub(x("Skills teach the app how to do one kind of job. It uses them by itself when a request fits.","المهارات بتعلّم التطبيق يعمل نوع شغل معيّن. بيستخدمها لوحده لما الطلب يناسبها."))}<div class="name" style="font-size:13px;margin-top:4px">${x("Your skills","مهاراتك")}</div>${skList()}<div class="name" style="font-size:13px">${x("Built in","جاهزة مع التطبيق")}</div><div class="card" style="padding:4px 12px">${[[x("Excel files (xlsx)","ملفات إكسل (xlsx)"),x("Workbooks with formulas, checked after making","ملفات بمعادلات، بتتراجع بعد ما تتعمل")],[x("Word files (docx)","ملفات وورد (docx)"),x("Letters and reports, Arabic right-to-left","جوابات وتقارير، عربي من اليمين")],[x("Skill creator","صانع المهارات"),x("Makes and tests new skills with you","بيعمل ويجرّب مهارات جديدة معاك")]].map(([a,b])=>`<div class="memrow"><span class="toggle"><i></i></span><div class="grow"><div class="name">${a}</div>${sub(b)}</div><span class="lnk">${x("Open","افتح")}</span></div>`).join("")}</div>`,"skills");
+const KC2=()=>win(`${you(x("Quote for a 50 t crane, 3 days, Cairo","عرض سعر ونش ٥٠ طن، ٣ أيام، القاهرة"))}<div class="ans"><div class="web"><div class="sub" style="color:var(--teal)">📖 ${x("Reading skill: crane-quotation","بقرا مهارة: crane-quotation")} <span class="lnk">${x("Show","اعرض")}</span></div><div class="sub" style="color:var(--teal)">📄 ${x("Reading skill file: rates.md","بقرا ملف من المهارة: rates.md")}</div></div><div class="card">${sub(x("The skill says to ask: which client is this for?","المهارة بتقول أسأل: العرض ده لمين؟"))}</div></div>${you(x("Make a skill for checking a crane every morning","اعمل مهارة لفحص الونش كل صبح"))}<div class="ans"><div class="sub" style="color:var(--teal)">📖 ${x("Reading skill: skill-creator","بقرا مهارة: skill-creator")}</div><div class="card">${sub(x("3 questions first: which cranes? what does the operator fill in? what makes it fail?","٣ أسئلة الأول: أنهي ونشات؟ السواق بيملا إيه؟ إيه اللي يخلّي الفحص يفشل؟"))}</div></div>`);
+const KC3=()=>win(`${you(x("Wire rope, hooks, hydraulics, load test. Fail if any hook has a crack.","الواير، الخطاطيف، الهيدروليك، اختبار الحمل. يفشل لو أي خطاف فيه شرخ."))}<div class="ans"><div class="sub">✓ ${x("Wrote the skill and tried it on 3 example checks: 3/3 right.","كتبت المهارة وجرّبتها على ٣ فحوصات مثال: ٣/٣ صح.")}</div><div class="file"><div class="ic" style="background:#946b00">SKILL</div><div class="grow"><div class="name">${iso("crane-daily-inspection")}</div>${sub(x("⁨SKILL.md⁩ + checklist.md · no scripts","⁨SKILL.md⁩ + checklist.md · مفيش سكريبتات"))}</div><span class="btn">${x("Save to my skills","احفظ في مهاراتي")}</span><span class="btn g">${x("View","اعرض")}</span></div>${sub(x("Same format as Claude: you can also download it as ⁨.zip⁩ and upload it to Claude.","نفس شكل Claude: تقدر كمان تنزّلها ⁨.zip⁩ وترفعها على Claude."))}</div>`);
+
+const PICKS=()=>[
+ {g:x("1 · Code runner — C4","١ · مشغّل الكود — C4"),v:[C4],u:[
+  ["C-U1",x("Reading and maths code runs by itself in a locked box: no internet, only read-only copies of files you name, 10-second and memory limits.","كود القراية والحسابات بيشتغل لوحده في صندوق مقفول: لا نت، بس نسخ للقراية من الملفات اللي بتسميها، وحد ١٠ ثواني وحد للذاكرة.")],
+  ["C-U2",x("Code that wants to write or change a file, or use the internet, asks every time: Allow once / Show code / No. A new file never replaces an old one.","الكود اللي عايز يكتب أو يغيّر ملف، أو يستخدم النت، بيسأل كل مرة: اسمح المرة دي / وريني الكود / لأ. الملف الجديد عمره ما يمسح ملف قديم.")],
+  ["C-U3",x("The answer shows one line “Ran code in the locked box” with “Show code + output”; the code is hidden until you tap.","الإجابة فيها سطر واحد «اشتغل كود في الصندوق المقفول» مع «وريني الكود والنتيجة»؛ الكود مستخبّي لحد ما تدوس.")],
+  ["C-U4",x("If the code fails, it fixes itself up to 3 tries; the details say how many tries it took.","لو الكود فشل، بيصلّح نفسه لحد ٣ محاولات؛ والتفاصيل بتقول أخد كام محاولة.")]]},
+ {g:x("2 · Maths solver — X4","٢ · حلّال الرياضة — X4"),v:[X4],u:[
+  ["X-U1",x("Short answer first, with “I understood: <equation>” and Edit, so you can fix the equation before it counts.","الإجابة القصيرة الأول، ومعاها «فهمت: <المعادلة>» وعدّل، عشان تصلّح المعادلة قبل ما تتحسب.")],
+  ["X-U2",x("“✓ checked” on every answer; “Show steps” opens the teacher-style steps, each with its own ✓.","«✓ اتراجعت» على كل إجابة؛ و«وريني الخطوات» بتفتح الخطوات زي المدرّس، كل خطوة بعلامة ✓.")],
+  ["X-U3",x("“Open in maths panel” to type or edit with buttons (∫, d/dx, lim, matrices).","«افتح في لوحة الرياضة» عشان تكتب أو تعدّل بالزراير (∫، d/dx، lim، مصفوفات).")],
+  ["X-U4",x("No exact formula → “Approximate” in coral, with how many real and complex answers. Very long exact formulas are shown as decimals, marked ≈.","مفيش حل بقانون ← «تقريبي» باللون المرجاني، ومعاه كام حل حقيقي وكام مركّب. القوانين الطويلة جدًا بتظهر كأرقام عشرية عليها ≈.")]]},
+ {g:x("3 · Word / Excel / PDF / PowerPoint — F4","٣ · وورد / إكسل / PDF / باوربوينت — F4"),v:[F4],u:[
+  ["F-U1",x("Ask in the chat → a file card (Open / Folder). Arabic right-to-left, company template when it fits.","اطلب في الشات ← كارت الملف (افتح / الفولدر). عربي من اليمين، وقالب الشركة لما يناسب.")],
+  ["F-U2",x("Excel: every formula is recalculated by code after the file is made; the card says “14 formulas ✓” or which ones failed.","إكسل: كل معادلة بتتحسب تاني بالكود بعد ما الملف يتعمل؛ والكارت بيقول «١٤ معادلة ✓» أو أنهي معادلات فشلت.")],
+  ["F-U3",x("Money documents (quotes, invoices): the numbers, computed by code, are shown first for “Looks right, make it / Edit”.","مستندات الفلوس (عروض، فواتير): الأرقام المحسوبة بالكود بتظهر الأول عشان «تمام، اعمله / عدّل».")],
+  ["F-U4",x("Files are saved in a Super App folder in Documents and never replace an existing file (a new name like “(2)” instead).","الملفات بتتحفظ في فولدر Super App جوه Documents وعمرها ما تمسح ملف موجود (اسم جديد زي «(2)» بدل كده).")]]},
+ {g:x("4 · Memory — M4","٤ · الذاكرة — M4"),v:[M4,M1],u:[
+  ["M-U1",x("Small facts are saved by themselves, with a line “🧠 Remembered … · Undo”.","الحاجات الصغيرة بتتحفظ لوحدها، بسطر «🧠 افتكرت … · تراجع».")],
+  ["M-U2",x("Prices and money facts ask first (Remember / No), because they go into quotes.","الأسعار والفلوس بتسأل الأول (افتكر / لأ)، عشان بتدخل في العروض.")],
+  ["M-U3",x("Memory screen in the sidebar: search, edit, delete, grouped (prices, clients, companies, people, preferences); deleted facts go to a trash with Undo.","شاشة الذاكرة في الشريط الجانبي: بحث وتعديل ومسح، متقسّمة (أسعار، عملاء، شركات، ناس، تفضيلات)؛ والممسوح بيروح سلة فيها تراجع.")],
+  ["M-U4",x("“Forget everything about Al-Sayer” in the chat shows the list of facts and asks before deleting.","«انسى كل حاجة عن الساير» في الشات بتوري الحاجات وتسأل قبل ما تمسح.")],
+  ["M-U5",x("Passwords, codes and card numbers are never saved, even if asked (already built and tested).","الباسوردات والأكواد وأرقام الكروت عمرها ما بتتحفظ، حتى لو اتطلب (اتعمل واتجرّب خلاص).")]]},
+ {g:x("5 · Skills — exactly like Claude (your K4 note)","٥ · المهارات — زي Claude بالظبط (ملاحظتك على K4)"),v:[KC1,KC2,KC3],u:[
+  ["K-U1",x("Skills screen like Claude's: your skills and built-in ones, each with an on/off switch; “Upload skill” takes a ⁨.zip⁩ or ⁨SKILL.md⁩ made in Claude.","شاشة مهارات زي Claude: مهاراتك والجاهزة، كل واحدة بمفتاح تشغيل/إيقاف؛ و«ارفع مهارة» بتاخد ⁨.zip⁩ أو ⁨SKILL.md⁩ معمولة في Claude.")],
+  ["K-U2",x("Used by itself like Claude: the app keeps only each skill's name and description in mind; when a request fits, it opens that skill (you see “📖 Reading skill: …” in the steps), and its extra files only if needed. No chip to pick by hand.","بتشتغل لوحدها زي Claude: التطبيق بيفتكر اسم ووصف كل مهارة بس؛ لما الطلب يناسب بيفتح المهارة (بتشوف «📖 بقرا مهارة: …» في الخطوات)، وملفاتها الزيادة بس لو محتاجها. مفيش علامة تختار بإيدك.")],
+  ["K-U3",x("“Make a skill for …” works like Claude's skill creator: it asks you a few questions, writes the skill, tries it on examples, then shows “Save to my skills”.","«اعمل مهارة لـ …» بتشتغل زي صانع المهارات في Claude: بيسألك كام سؤال، يكتب المهارة، يجرّبها على أمثلة، وبعدين «احفظ في مهاراتي».")],
+  ["K-U4",x("Same file format as Claude both ways: a skill made here downloads as ⁨.zip⁩ for Claude, and Claude's skills work here.","نفس شكل الملف بتاع Claude في الاتجاهين: المهارة اللي تتعمل هنا تتنزّل ⁨.zip⁩ لـ Claude، ومهارات Claude تشتغل هنا.")],
+  ["K-U5",x("A skill's scripts run only inside the locked code box (C4) and ask before writing files; Claude runs them in its own sandbox the same way.","السكريبتات اللي في المهارة بتشتغل جوه صندوق الكود المقفول بس (C4) وبتسأل قبل ما تكتب ملفات؛ زي ما Claude بيشغّلها في الصندوق بتاعه.")]]},
+];
+let ans={};try{ans=JSON.parse(localStorage.getItem("six2_picks")||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem("six2_picks",JSON.stringify(ans))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const CODES=()=>[...PICKS().flatMap(g=>g.u.map(u=>u[0])),"OK"];
+function pickText(){return CODES().filter(k=>ans[k]&&(ans[k].on||ans[k].note)).map(k=>(ans[k].on?k:k+" "+x("(note only)","(ملاحظة بس)"))+(ans[k].note?": "+ans[k].note.trim():"")).join("\n")}
+function bar(){const t=pickText();document.getElementById("picked").textContent=t||x("Tick each line that is right, write a note on any that isn't, then tick OK and press Copy.","علّم كل سطر صح، واكتب ملاحظة على اللي مش صح، وبعدين علّم تمام ودوس نسخ.");document.getElementById("copy").textContent=x("Copy my picks","انسخ اختياراتي")}
+const box=(c,t)=>`<div class="und" style="margin-top:10px"><label class="toggle" style="font-size:15px;align-items:flex-start"><input type="checkbox" data-c="${c}" ${ans[c]?.on?"checked":""} style="width:20px;height:20px;accent-color:#c99a1d;flex:none;margin-top:3px"><span><b class="code">${c}</b> ${t}</span></label><textarea class="note" data-n="${c}" placeholder="${x("Note (optional)","ملاحظة (اختياري)")}" style="min-height:40px">${esc(ans[c]?.note||"")}</textarea></div>`;
+function draw(){
+ document.documentElement.lang=L;document.documentElement.dir=L==="ar"?"rtl":"ltr";
+ document.getElementById("en").setAttribute("aria-pressed",L==="en");document.getElementById("ar").setAttribute("aria-pressed",L==="ar");
+ document.getElementById("h1").textContent=x("Your picks, together: what I understood","اختياراتك مع بعض: اللي فهمته");
+ document.getElementById("lead").textContent=x("C4, X4, F4, M4, and skills exactly like Claude (your note on K4). Tick each line that is right, write a note where it isn't, then tick OK. I build exactly this.","C4 وX4 وF4 وM4، والمهارات زي Claude بالظبط (ملاحظتك على K4). علّم كل سطر صح، واكتب ملاحظة لو في حاجة غلط، وبعدين علّم تمام. هبني ده بالظبط.");
+ document.getElementById("facts").innerHTML=[[x("Your picks","اختياراتك"),"C4 · X4 · F4 · M4 · K"],[x("Engines ready","المحركات الجاهزة"),x("maths, memory, skills","الرياضة، الذاكرة، المهارات")],[x("Still to build","لسه هتتبني"),x("code box, files","صندوق الكود، الملفات")],[x("Lines to check","سطور للمراجعة"),N("22")]].map(([a,b])=>`<div class="fact">${a}<b>${b}</b></div>`).join("");
+ document.getElementById("opts").innerHTML=PICKS().map(g=>`<div class="grp"><h2>${g.g}</h2><div class="lay"><div style="display:flex;flex-direction:column;gap:14px">${g.v.map(v=>v()).join("")}</div><div><div class="name">${x("What I understood","اللي فهمته")}</div>${g.u.map(u=>box(u[0],u[1])).join("")}</div></div></div>`).join("")
+  +`<div class="grp"><h2>${x("OK","تمام")}</h2>${box("OK",x("Build exactly this. Lines without a tick stay out until you say.","ابني ده بالظبط. السطور اللي مش متعلّمة مش هتتعمل لحد ما تقول."))}</div>`;
+ document.getElementById("sample").textContent=x("Crane costs, rates and client names are example numbers. The maths answers are real. “Like Claude” describes how Claude's skills behave (one file format, used by description, skill creator, upload); the look follows the Super App's own style.","تكاليف الونشات والأسعار وأسماء العملاء أرقام مثال. إجابات الرياضة حقيقية. «زي Claude» معناها طريقة شغل مهارات Claude (نفس شكل الملف، بتتختار بالوصف، صانع المهارات، الرفع)؛ والشكل على ستايل Super App نفسه.");
+ document.querySelectorAll("[data-c]").forEach(el=>el.addEventListener("change",e=>{const c=e.target.dataset.c;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()}));
+ document.querySelectorAll("[data-n]").forEach(el=>el.addEventListener("input",e=>{const c=e.target.dataset.n;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()}));
+ bar()}
+document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||x("No picks yet","لسه مفيش اختيارات");const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{const b=document.getElementById("copy");b.textContent=x("Copied ✓","اتنسخ ✓");setTimeout(bar,1500)},show)}catch(e){show()}});
+const setL=l=>{L=l;try{localStorage.setItem("six_lang",l)}catch(e){}draw()};
+document.getElementById("en").addEventListener("click",()=>setL("en"));
+document.getElementById("ar").addEventListener("click",()=>setL("ar"));
+draw();
+}
+</script>
+</body>
+</html>
