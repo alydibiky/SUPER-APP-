@@ -66,8 +66,16 @@ Rule 7 is a real bug in fend's rounding, found by sweeping one million random ca
 - **Found by the generator and fixed:** "أمتار مربعة" (feminine) unknown; "55688.0long ton" (no space) refused as plain "ton". **Test fixed openly:** asking for "t" correctly answers in "t".
 - **Mutation check:** 4 deliberate bugs (feddan 4,200.83, "ton" not refused, "بال" ignored, short vowels kept) were each caught (137 to 891 failing cases).
 
+### Money with Ali's rates (`src/money.rs`, built 2026-12-05)
+- Exact fractions (num-bigint), never floating point. Rates come only from Ali's own list (from, to, rate, day, source); none → `NoRate`, never a guess.
+- Path: the newest direct rate → else the newest opposite rate (÷) → else through EGP → else through USD. Every answer lists the rates used.
+- Rounded half away from zero to the currency's own decimals (KWD 3, others 2).
+- Reads EN/AR: "5,000 EUR to EGP", "٥ آلاف يورو بكام جنيه", "$1,250.50 in EGP", "حول 300 ريال لجنيه". Asks back instead of guessing: "1.500" (1.5 or 1,500?), "دينار" / "lira" alone, no target currency.
+- Tests: generator (expected worked out with separate i128 maths) 10k normal + 10k HARD + 10k held-out = 100 %, variety 89–99 %; 5/5 mutations caught. Bug found: two-word currencies split by extra spaces were missed.
+- Not yet: the screen where Ali keeps his rates, and the answer in the chat (mock-ups first).
+
 ### Still to do
-- Money with exchange rates that Ali enters, Hijri dates and Egypt's official holiday list, code runner. Excel extras: formulas are read as their saved results only; writing Excel files comes with the documents work.
+- Hijri dates and Egypt's official holiday list, code runner. Excel extras: formulas are read as their saved results only; writing Excel files comes with the documents work.
 - Connect the calculator to the chat as a tool (needs the chat, Phase 1).
 - A screen for it, if Ali wants one (mock-ups first).
 

@@ -2,5 +2,6 @@
 
 pub mod calc;
 pub mod dates;
+pub mod money;
 pub mod quick;
 pub mod sheets;
