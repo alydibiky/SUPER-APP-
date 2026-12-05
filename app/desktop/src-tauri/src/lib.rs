@@ -6,6 +6,7 @@ pub mod chats;
 pub mod host;
 pub mod models;
 pub mod tester;
+pub mod tester_desk;
 pub mod web_turn;
 
 use host::{find_server, EngineHost, LoadOut, ModelOut, StatusOut, DEFAULT_BUDGET_MB};
@@ -180,8 +181,61 @@ fn show_main(app: &tauri::AppHandle) {
     }
 }
 
+// ---------- T1 tester build ----------
+
+#[tauri::command]
+fn tester_info(desk: tauri::State<'_, tester_desk::TesterDesk>) -> tester_desk::InfoOut { desk.info() }
+
+#[tauri::command]
+fn tester_set_key(desk: tauri::State<'_, tester_desk::TesterDesk>, key: String) -> Result<(), String> { desk.set_key(&key) }
+
+#[tauri::command]
+fn tester_remove_key(desk: tauri::State<'_, tester_desk::TesterDesk>) -> Result<(), String> { desk.remove_key() }
+
+/// Downloading can take a while, so it runs on a worker thread.
+#[tauri::command]
+async fn tester_check(app: tauri::AppHandle) -> Result<tester_desk::CheckOut, String> {
+    tauri::async_runtime::spawn_blocking(move || app.state::<tester_desk::TesterDesk>().check()).await.map_err(|e| e.to_string())?
+}
+
+/// Use checked screens: the window reloads with them.
+#[tauri::command]
+fn tester_use(app: tauri::AppHandle, desk: tauri::State<'_, tester_desk::TesterDesk>, commit: String) -> Result<(), String> {
+    desk.use_screens(&commit)?;
+    open_screens(&app, true);
+    Ok(())
+}
+
+/// Back to the screens inside the installer.
+#[tauri::command]
+fn tester_back(app: tauri::AppHandle, desk: tauri::State<'_, tester_desk::TesterDesk>) -> Result<(), String> {
+    desk.back()?;
+    open_screens(&app, false);
+    Ok(())
+}
+
+fn open_screens(app: &tauri::AppHandle, downloaded: bool) {
+    if let (Some(w), Ok(u)) = (app.get_webview_window("main"), tauri::Url::parse(tester_desk::screens_url(downloaded))) { let _ = w.navigate(u); }
+}
+
+/// Serves the screens in use from the tester folder (only checked files inside it; see `tester::file_for`).
+#[cfg(feature = "tester")]
+fn serve_tester(root: &std::path::Path, path: &str) -> tauri::http::Response<Vec<u8>> {
+    let found = tester::active(root).and_then(|(_, dir)| tester::file_for(&dir, path));
+    match found.and_then(|f| std::fs::read(&f).ok().map(|b| (f, b))) {
+        Some((f, body)) => tauri::http::Response::builder().status(200).header("Content-Type", tester::mime(&f)).header("Content-Security-Policy", tester_desk::CSP).body(body).unwrap_or_default(),
+        None => tauri::http::Response::builder().status(404).body(Vec::new()).unwrap_or_default(),
+    }
+}
+
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(feature = "tester")]
+    let builder = builder.register_uri_scheme_protocol("tester", |ctx, req| {
+        let root = ctx.app_handle().path().app_data_dir().map(|d| d.join("tester")).unwrap_or_default();
+        serve_tester(&root, req.uri().path())
+    });
+    builder
         // Opening the app again (Start menu, shortcut) just brings the running window forward.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec![BACKGROUND_FLAG])))
@@ -229,12 +283,17 @@ pub fn run() {
             app.manage(chat::ChatDesk::with_store(chats::ChatStore::new(chats_dir)).with_web(web));
             app.manage(MeaningDesk(ModelsDesk::new(vec![superapp_engine::meaning::model()], downloads_dir.clone(), models_dir.clone(), Arc::new(superapp_engine::download::Web::default()))));
             app.manage(ModelsDesk::new(catalog, downloads_dir, models_dir, Arc::new(superapp_engine::download::Web::default())));
+            // T1: the tester folder; with checked screens in use, the window opens them (tester build only)
+            let tester_root = data.as_ref().map(|d| d.join("tester")).unwrap_or_else(|| std::path::PathBuf::from("tester"));
+            let tdesk = tester_desk::TesterDesk::new(tester_root, Box::new(tester_desk::WinStore), Arc::new(tester_desk::RealNet), tester_desk::public_key(), tester_desk::ENABLED);
+            if tdesk.info().active.is_some() { open_screens(app.handle(), true); }
+            app.manage(tdesk);
             host.log_path = data.as_ref().map(|d| d.join("logs").join("engine.log"));
             host.start();
             app.manage(host);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![engine_status, engine_try_again, models_list, model_load, model_unload, catalog_view, model_download, model_download_pause, model_pick, chat_send, chat_stop, chat_clear, chat_list, chat_open, chat_current, chat_trash, web_settings, web_set_auto, web_saved_info, web_saved_trash, meaning_view, meaning_download, meaning_download_pause])
+        .invoke_handler(tauri::generate_handler![engine_status, engine_try_again, models_list, model_load, model_unload, catalog_view, model_download, model_download_pause, model_pick, chat_send, chat_stop, chat_clear, chat_list, chat_open, chat_current, chat_trash, web_settings, web_set_auto, web_saved_info, web_saved_trash, meaning_view, meaning_download, meaning_download_pause, tester_info, tester_set_key, tester_remove_key, tester_check, tester_use, tester_back])
         .build(tauri::generate_context!())
         .expect("error while building the app")
         .run(|app, event| {

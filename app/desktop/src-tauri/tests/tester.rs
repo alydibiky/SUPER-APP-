@@ -282,3 +282,55 @@ fn which_screens_are_used() {
     assert_eq!(active(&root), None);
     let _ = std::fs::remove_dir_all(&root);
 }
+
+// ---------- the desk the screen talks to ----------
+
+use superapp_desktop_lib::tester_desk::{self, MemStore, TesterDesk};
+
+fn desk(root: &std::path::Path, enabled: bool, pk: Option<[u8; 32]>, net: FakeHub) -> TesterDesk {
+    TesterDesk::new(root.to_path_buf(), Box::new(MemStore::default()), std::sync::Arc::new(net), pk, enabled)
+}
+
+#[test]
+fn the_desk_flow_and_its_guards() {
+    let root = std::env::temp_dir().join(format!("superapp_tester_desk_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let list = format!(r#"{{"artifacts":[{}]}}"#, artifact(2, BRANCH, "2026-12-05T14:05:00Z", false, None));
+    let pk = public(&key(7));
+    // the normal installer: every tester command refuses, nothing is stored or loaded
+    let d = desk(&root, false, Some(pk), hub((200, list.clone()), (200, None, package()), (200, vec![])));
+    assert_eq!(d.set_key("ghp_aaaaaaaaaaaaaaaaaaaaaaaa"), Err("not_tester".into()));
+    assert_eq!(d.check().err().as_deref(), Some("not_tester"));
+    assert_eq!(d.use_screens("a91f0c2"), Err("not_tester".into()));
+    let i = d.info();
+    assert_eq!((i.enabled, i.has_key, i.active.clone()), (false, false, None));
+    // the tester build before the signing key exists: nothing can be accepted
+    let d = desk(&root, true, None, hub((200, list.clone()), (200, None, package()), (200, vec![])));
+    assert_eq!(d.check().err().as_deref(), Some("not_set_up"));
+    assert!(!d.info().set_up);
+    // set up
+    let d = desk(&root, true, Some(pk), hub((200, list), (200, None, package()), (200, vec![])));
+    assert_eq!(d.check().err().as_deref(), Some("no_key"));
+    for bad in ["", "short", "ghp_aaaa aaaaaaaaaaaaaaaaaaaa", "ghp_aaaaaaaaaa\naaaaaaaaaa"] { assert_eq!(d.set_key(bad), Err("bad_key".into()), "{bad:?}"); }
+    d.set_key("  github_pat_11AAAAAAAAAAAAAAAAAAAAAA  ").unwrap();
+    assert!(d.info().has_key);
+    let c = d.check().unwrap();
+    assert_eq!((c.commit.as_str(), c.files), ("a91f0c2", 3));
+    let i = d.info();
+    assert_eq!((i.active.clone(), i.ready.clone()), (None, vec!["a91f0c2".to_string()]), "checked, but not used until Ali presses Use");
+    assert!(d.use_screens("b000000").is_err());
+    d.use_screens("a91f0c2").unwrap();
+    assert_eq!(d.info().active.as_deref(), Some("a91f0c2"));
+    d.back().unwrap();
+    assert_eq!(d.info().active, None);
+    d.remove_key().unwrap();
+    assert!(!d.info().has_key);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn downloaded_screens_get_the_same_security_rule() {
+    let conf: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tauri.conf.json")).unwrap()).unwrap();
+    assert_eq!(conf["app"]["security"]["csp"].as_str(), Some(tester_desk::CSP));
+    assert_eq!(tester_desk::public_key(), None, "no signing key yet: waiting for Ali's OK");
+}

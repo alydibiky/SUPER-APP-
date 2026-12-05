@@ -25,11 +25,22 @@ superapp_tools = { path = "../../tools" }
 ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["fast"] }
 zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 sha2 = "=0.11.3"
+# The same HTTP client as the engine's downloader (MIT OR Apache-2.0), exact version.
+ureq = "=3.5.2"
 
 # Official Tauri plugins (Apache-2.0 OR MIT), exact versions: start with Windows, and one copy of the app at a time.
 [target.'cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))'.dependencies]
 tauri-plugin-autostart = "=2.7.0"
 tauri-plugin-single-instance = "=2.5.5"
+
+# Windows' own safe store for the tester's GitHub key (Microsoft's bindings, MIT OR Apache-2.0).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Credentials"] }
+
+[features]
+# T1 tester build (Ali 2026-12-05): can load newer signed screens without reinstalling.
+# The normal installer is built without it and never loads screens from outside.
+tester = []
 
 [profile.release]
 codegen-units = 1

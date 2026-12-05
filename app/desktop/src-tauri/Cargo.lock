@@ -3495,6 +3495,8 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-autostart",
  "tauri-plugin-single-instance",
+ "ureq",
+ "windows-sys 0.101.0",
  "zip",
 ]
 
