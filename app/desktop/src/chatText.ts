@@ -478,6 +478,10 @@ const isoM = (x: string) => `\u2068${x}\u2069`;
 export const moneySource = (lang: Lang, c: MoneyCard) => t(lang, "money.source", { site: isoM(c.source), day: dayText(lang, updatedDay(c.updated)) || isoM(c.updated) });
 
 /** ✓✓ when a second site shows the same rate (code checked it), else ✓ one site. */
+/** U1: "🏦 At the bank (nbe.com.eg): buy 52.55 / sell 52.75 → 78,825.00 to 79,125.00 EGP". Empty when there is none. */
+export const moneyBank = (lang: Lang, c: MoneyCard) => c.bank
+  ? t(lang, "money.bank", { site: isoM(c.bank.site), buy: moneyNum(lang, c.bank.buy), sell: moneyNum(lang, c.bank.sell), low: moneyNum(lang, c.bank.low), high: moneyNum(lang, c.bank.high), to: curShort(lang, c.to) })
+  : "";
 export const moneyCheck = (lang: Lang, c: MoneyCard) => (c.second ? t(lang, "money.two", { site: isoM(c.second) }) : t(lang, "money.one"));
 
 /** The computation exactly as code did it, with the site's own rates: "1,500.00 × 52.645284 = 78,967.93". */

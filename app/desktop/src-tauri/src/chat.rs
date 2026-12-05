@@ -470,6 +470,22 @@ impl ChatDesk {
                 });
                 card.second = money_turn::second_site(webref, &from, &to, &one);
             }
+            // U1 bank line: an Egyptian bank's buy/sell, only when one side is EGP (checked by code)
+            let foreign = if to == "EGP" && from != "EGP" { Some(from.as_str()) } else if from == "EGP" && to != "EGP" { Some(to.as_str()) } else { None };
+            if let Some(foreign) = foreign {
+                // 1 FOREIGN = mid EGP, from the rate the card used
+                let mid = superapp_tools::money::plain_number(&card.rate.replace(',', ""))
+                    .map(|r| if to == "EGP" { r } else { r.inv() });
+                if let Some(mid) = mid {
+                    emit(ChatEvent::WebStep {
+                        step: "search".into(),
+                        detail: format!("{foreign} EGP bank buy sell rate"),
+                    });
+                    if let Some((site, buy, sell)) = money_turn::find_bank(webref, foreign, &mid) {
+                        card.bank = money_turn::bank_line(&amount, &from, &to, &site, &buy, &sell);
+                    }
+                }
+            }
         }
         card.read = read;
         card.by = by.into();
@@ -478,9 +494,10 @@ impl ChatDesk {
             "money",
             "open.er-api.com",
             format!(
-                "{from}->{to} route:{} second:{} old:{} by:{by}",
+                "{from}->{to} route:{} second:{} bank:{} old:{} by:{by}",
                 card.route,
                 card.second.as_deref().unwrap_or("-"),
+                card.bank.as_ref().map_or("-", |b| b.site.as_str()),
                 card.old
             ),
         );

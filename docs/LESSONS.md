@@ -1490,3 +1490,50 @@ App:  ٢٤ جمادى الآخرة ١٤٤٨ هـ
 | brute force | تجربة كل الاحتمالات | trying every choice to prove none would work |
 | held-out set | مجموعة اختبار جديدة | test cases never used while fixing bugs |
 | preview | معاينة | the screen in a browser with example data, for pictures |
+
+## Lesson 34 — The bank's buy/sell line under the money answer (سعر البنك شراء وبيع)
+
+**1. What we built and why.**
+*Analogy:* the money changer's board shows two prices for the dollar: what he **pays you** (buy / شراء) and what he **charges you** (sell / بيع). The "market rate" on the news sits between them. You only trust a board that hangs in a **real bank**, shows prices for **the currency you asked about**, has the buy price **below** the sell price, and is **close to today's news rate**. A board from last year, or a number that's really the date, gets ignored.
+*Real explanation:* U1 on the money page (Ali's OK, 2026-12-05) had one line not built yet: "🏦 At the bank: buy 53.00 / sell 53.20 → 265,000.00 to 266,000.00 EGP". Now, when one side of the question is Egyptian pounds, the app:
+- searches `EUR EGP bank buy sell rate` (only the two codes go online, never Ali's amount);
+- keeps only results from a fixed list of Egyptian bank sites (`BANKS`: cbe.org.eg, nbe.com.eg, banquemisr.com, …); a forum or news site never counts;
+- reads the buy and sell numbers from the snippet, or opens up to 2 bank pages;
+- checks them by code, then works out Ali's amount at both prices exactly.
+If nothing passes every check, there is simply no 🏦 line. It never guesses one.
+
+**2. The key code** (`app/desktop/src-tauri/src/money_turn.rs`, `bank_quote`, shortened)
+```rust
+for start in named_at(&t, foreign) {                // each place the page names the currency
+    let end = next_other_currency.min(start + 400); // stop before another currency's prices
+    let win = &t[start..end];
+    let (Some(buy), Some(sell)) = (find(BUY), find(SELL)) else { continue };
+    let ordered = buy <= sell;                      // a bank never buys above its sell price
+    if ordered && near(&sell, &buy, 30)             // spread at most 3 %
+        && near(&buy, mid, 30) && near(&sell, mid, 30) // both within 3 % of today's rate
+    { return Some((buy, sell)); }
+}
+None                                                // anything else → no line, no guess
+```
+- `named_at` accepts the code (USD) or a clear name (US Dollar, الدولار الأمريكي), with أ/إ/آ = ا.
+- "53,10" is refused: a comma could mean thousands or decimals, so the code doesn't pick one.
+- `bank_line` then does EUR → EGP as amount × buy … amount × sell, and EGP → EUR as amount ÷ sell … amount ÷ buy (exact fractions, half-up to 2 decimals).
+
+**3. Safety.**
+- *Privacy:* only currency codes are searched. A test checks every URL sent and that the amount never appears in one.
+- *Wrong numbers:* the generator plants 6 traps: buy and sell swapped, only another currency's prices, last year's price (36 % lower), a date and a percentage after the words, no sell price, and comma decimals. Each must give **no line**. Main 10,000 + held-out 10,000, normal and HARD (Eastern digits): 40,000/40,000. A 2,500 sample runs every time.
+- *Wrong maths:* 10,000 amounts checked against whole-number arithmetic written separately in the test.
+- *Fake banks:* `nbe.com.eg.evil.com` and `fakenbe.com.eg` are refused (exact site or a real sub-site only).
+- *Bug found by the generator:* "الجنيه الإسترليني" (with إ) wasn't recognised because the name list spells it with ا. The fix treats أ/إ/آ as ا, ة as ه and ى as ي.
+- *Mutation check:* 4 planted bugs (order check removed, today's-rate check removed, window not stopped at the next currency, comma read as a decimal point) were each caught.
+- *Honest limit:* the bank sites couldn't be opened from the build server, so the reader was written for the usual "Buy 48.45 Sell 48.55" / "شراء … بيع …" wording, not one bank's exact page. If a bank shows only a table without the words, there's no line (safe), and we'll adjust after a real try on the PX13.
+
+**4. How it looks.** `docs/img/money_card_ar_light.png`:
+```
+١٬٥٠٠٫٠٠ يورو = ٧٨٬٩٦٧٫٩٣ جنيه
+🧮 محسوب بالكود: ١٬٥٠٠٫٠٠ × ٥٢٫٦٤٥٢٨٤ = ٧٨٬٩٦٧٫٩٣
+🏦 في البنك (nbe.com.eg): شراء ٥٢٫٥٥ / بيع ٥٢٫٧٥ ← من ٧٨٬٨٢٥٫٠٠ لـ ٧٩٬١٢٥٫٠٠ جنيه
+```
+(The preview's bank prices are example numbers, not a real bank's.)
+
+**5. Practice for Ali.** The bank buys the dollar at 48.45 and sells it at 48.55. You have 10,000 EGP and want dollars: which price does the bank use, and how many dollars do you get? (Answer: the **sell** price, because the bank is selling you dollars. 10,000 ÷ 48.55 = 205.97 USD.)

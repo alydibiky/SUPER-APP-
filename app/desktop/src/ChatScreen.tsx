@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { datesUseEgypt, HIJRI_QUERY, type DateCard } from "./chat";
 import { alsoMoves, dateBig, dateCopy, dateSub, differsLine, fixError, holFoot, holidayLines, hijriText, kindTag, sitesLine, whyLaptop, workingMinus, workingRange } from "./dateText";
 import { clearChat, currentChat, onChat, openChat, sendChat, stopChat, type Depth, type MoneyAsk, type MoneyCard, type MoneyFix, type SendOpts, type Source, type WebChoice } from "./chat";
-import { apply, askLine, choiceLabel, moneyAskTitle, moneyCheck, moneyHidesAnswer, moneyMaths, moneyRate, moneyRead, moneyResult, moneySource, moneySteps, busy, checkedLines, citeWarnings, copyLines, copyTag, errorLine, fromSaved, isReport, levelTag, loadingLine, marksKey, metaLine, newTurn, PLAN_MAX, planLines, privateLine, reportStats, resendOpts, savedLine, searchingTitle, shownAnswer, sourceLine, stepLines, webFailedLine, webWhy, whyLines, type Turn } from "./chatText";
+import { apply, askLine, choiceLabel, moneyAskTitle, moneyBank, moneyCheck, moneyHidesAnswer, moneyMaths, moneyRate, moneyRead, moneyResult, moneySource, moneySteps, busy, checkedLines, citeWarnings, copyLines, copyTag, errorLine, fromSaved, isReport, levelTag, loadingLine, marksKey, metaLine, newTurn, PLAN_MAX, planLines, privateLine, reportStats, resendOpts, savedLine, searchingTitle, shownAnswer, sourceLine, stepLines, webFailedLine, webWhy, whyLines, type Turn } from "./chatText";
 import { localDigits, t, type Lang } from "./i18n";
 import { getView } from "./models";
 // Every research step as lines (R7 combined, Ali's OK 2026-12-05): an "engines" step gives two lines.
@@ -94,6 +94,7 @@ function MoneyBox({ lang, c, live, onPick }: { lang: Lang; c: MoneyCard; live: b
       <div className="small mute">{moneySource(lang, c)}</div>
       {steps.length > 0 && <ul className="steps small" data-testid="money-steps">{steps.map((l, k) => <li key={k} dir={lang === "ar" ? "rtl" : "ltr"}>{l}</li>)}</ul>}
       <div className="small" data-testid="money-maths">{moneyMaths(lang, c)}</div>
+      {c.bank && <div className="small" data-testid="money-bank">{moneyBank(lang, c)}</div>}
       <div className="mute small">{t(lang, "money.foot")}</div>
     </div>
   );

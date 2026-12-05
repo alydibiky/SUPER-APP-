@@ -60,7 +60,16 @@ pub struct MoneyCard {
     /// The other ways to read it, as buttons (U2 "Change").
     #[serde(default)]
     pub others: Vec<MoneyChoice>,
+    /// U1's bank line: an Egyptian bank's buy/sell for the foreign currency, checked by code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bank: Option<BankLine>,
 }
+
+/// "At the bank [site]: buy 53.00 / sell 53.20 → 265,000.00 to 266,000.00 EGP" (U1).
+/// `buy`/`sell` are the bank's prices for 1 `foreign` in EGP, as the page wrote them (checked).
+/// `low`/`high` are Ali's amount at those two prices, in the target currency, computed by code.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
+pub struct BankLine { pub site: String, pub foreign: String, pub buy: String, pub sell: String, pub low: String, pub high: String }
 
 /// The app asks instead of guessing (U5): why, and the choices as buttons.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Default)]
@@ -234,7 +243,7 @@ pub fn card(amount: &Frac, amount_text: &str, from: &str, to: &str, rates: &[mon
     // small rates (1 EGP = 0.0203 USD) keep more decimals, so the line stays useful
     let rate = one.show(if one.n < one.d { 6 } else { 4 });
     let hops = c.used.iter().map(|(i, back)| Hop { from: rates[*i].from.clone(), to: rates[*i].to.clone(), rate: rates[*i].rate.clone(), back: *back }).collect();
-    Ok(MoneyCard { amount_text: amount_text.into(), amount: amount.show(places(from)), from: from.into(), to: to.into(), value: c.value, rate, hops, route: route.into(), source: "open.er-api.com".into(), updated: updated.into(), second: None, old: false, read: String::new(), by: String::new(), others: vec![] })
+    Ok(MoneyCard { amount_text: amount_text.into(), amount: amount.show(places(from)), from: from.into(), to: to.into(), value: c.value, rate, hops, route: route.into(), source: "open.er-api.com".into(), updated: updated.into(), second: None, old: false, read: String::new(), by: String::new(), others: vec![], bank: None })
 }
 
 /// The answer line code writes (kept in the chat history; the card shows the rest).
@@ -262,4 +271,131 @@ pub fn ask_line(a: &MoneyAsk, arabic: bool) -> String {
 pub fn cant_line(from: &str, to: &str, arabic: bool) -> String {
     if arabic { format!("مش قادر أجيب سعر {from} ← {to} دلوقتي (مفيش نت ومفيش سعر محفوظ). مش هخمّن سعر.") }
     else { format!("I can't get the {from} → {to} rate right now (no internet and no saved rate). I won't guess one.") }
+}
+
+// ---------- U1: the bank's buy/sell line ----------
+
+/// Egyptian banks whose pages the bank line trusts (the Central Bank and the big banks).
+/// Only these sites count, so a forum post or an old news story can't become "the bank's price".
+pub const BANKS: &[&str] = &["cbe.org.eg", "nbe.com.eg", "banquemisr.com", "cibeg.com", "banqueducaire.com", "alexbank.com", "qnbalahli.com", "aaib.com", "hsbc.com.eg"];
+
+/// The bank site a link belongs to (`www.` and sub-sites allowed), if it's one of `BANKS`.
+pub fn bank_site(url: &str) -> Option<&'static str> {
+    let host = url.split("//").nth(1).unwrap_or(url).split(['/', '?', '#', ':']).next()?.to_ascii_lowercase();
+    BANKS.iter().copied().find(|b| host == *b || host.ends_with(&format!(".{b}")))
+}
+
+/// Eastern digits → 0–9, Arabic decimal/thousands marks → . and , ; lower case.
+fn norm(s: &str) -> String {
+    s.chars().map(|c| match c {
+        '\u{0660}'..='\u{0669}' => char::from(b'0' + (c as u32 - 0x0660) as u8),
+        '\u{06F0}'..='\u{06F9}' => char::from(b'0' + (c as u32 - 0x06F0) as u8),
+        '\u{066B}' => '.', '\u{066C}' => ',',
+        // spelling variants: أ إ آ → ا, ة → ه, ى → ي (الإسترليني = الاسترليني)
+        'أ' | 'إ' | 'آ' => 'ا', 'ة' => 'ه', 'ى' => 'ي',
+        c => c,
+    }).filter(|c| !matches!(c, '\u{200E}' | '\u{200F}' | '\u{061C}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}'))
+    .flat_map(char::to_lowercase).collect()
+}
+
+fn is_word_char(c: char) -> bool { c.is_alphanumeric() || c == '_' }
+
+/// Places where `w` stands as a whole word in `t` (byte offsets of its start).
+fn word_at(t: &str, w: &str) -> Vec<usize> {
+    let mut out = vec![];
+    for (i, _) in t.match_indices(w) {
+        let before = t[..i].chars().next_back();
+        // Arabic "the" (ال) and "and/for" prefixes glued to the word are fine: سعر الشراء
+        let ok_before = before.is_none_or(|c| !is_word_char(c)) || t[..i].ends_with("ال") || t[..i].ends_with('و');
+        let after = t[i + w.len()..].chars().next();
+        if ok_before && after.is_none_or(|c| !is_word_char(c)) { out.push(i); }
+    }
+    out
+}
+
+/// Where the text names this currency (its code or a clear name, never "$" alone).
+fn named_at(t: &str, code: &str) -> Vec<usize> {
+    let mut at = word_at(t, &code.to_ascii_lowercase());
+    if let Some(c) = money::currency(code) {
+        for w in c.words.iter().filter(|w| w.chars().count() >= 3 && w.chars().any(char::is_alphabetic)) { at.extend(word_at(t, &norm(w))); }
+    }
+    at.sort_unstable();
+    at
+}
+
+const BUY: &[&str] = &["buy", "buying", "purchase", "شراء"];
+const SELL: &[&str] = &["sell", "selling", "sale", "بيع"];
+
+/// The first number within a few characters after a word ("buy: 53.00", "شراء ٥٣٫٠٠").
+fn number_after(t: &str, from: usize) -> Option<Frac> {
+    let rest: String = t[from..].chars().take(24).collect();
+    let start = rest.find(|c: char| c.is_ascii_digit())?;
+    if rest[..start].chars().any(char::is_alphabetic) { return None; } // another word first: not this one's number
+    let num: String = rest[start..].chars().take_while(|c| c.is_ascii_digit() || *c == '.' || *c == ',').collect();
+    let num = num.trim_end_matches(['.', ',']);
+    if num.contains(',') { return None; } // a rate is never in thousands; "53,10" could be either → skip
+    money::parse_decimal(num).ok()
+}
+
+/// Read a bank's buy and sell for 1 `foreign` (in EGP) from a page's text or a search snippet.
+/// Every check is by code, and a page that fails any of them gives nothing (never a guess):
+/// - the currency is named, and the buy and sell words come after it, before any other currency;
+/// - a number follows each word directly;
+/// - buy ≤ sell, and sell is at most 3 % above buy (a bank's spread);
+/// - both are within 3 % of today's market rate `mid` (catches the wrong currency, an old page,
+///   or a number that is really a date or a percentage).
+pub fn bank_quote(text: &str, foreign: &str, mid: &Frac) -> Option<(Frac, Frac)> {
+    let t = norm(text);
+    let others: Vec<usize> = money::CURRENCIES.iter().filter(|c| c.code != foreign && c.code != "EGP")
+        .flat_map(|c| named_at(&t, c.code)).collect();
+    for start in named_at(&t, foreign) {
+        let end = others.iter().copied().filter(|&o| o > start).min().unwrap_or(t.len()).min(start + 400);
+        let end = (start..=end).rev().find(|&i| t.is_char_boundary(i)).unwrap_or(start);
+        let win = &t[start..end];
+        let find = |words: &[&str]| words.iter().flat_map(|w| word_at(win, w).into_iter().map(move |i| (i, w.len())))
+            .filter_map(|(i, l)| number_after(win, i + l).map(|n| (i, n))).min_by_key(|x| x.0).map(|x| x.1);
+        let (Some(buy), Some(sell)) = (find(BUY), find(SELL)) else { continue };
+        let ordered = &buy.n * &sell.d <= &sell.n * &buy.d;
+        if ordered && money::near(&sell, &buy, 30) && money::near(&buy, mid, 30) && money::near(&sell, mid, 30) {
+            return Some((buy, sell));
+        }
+    }
+    None
+}
+
+/// The line itself: Ali's amount at the bank's buy and sell prices, by code.
+/// FOREIGN → EGP: amount × buy … amount × sell. EGP → FOREIGN: amount ÷ sell … amount ÷ buy.
+/// None when neither side is EGP (Egyptian banks price foreign money in pounds).
+pub fn bank_line(amount: &Frac, from: &str, to: &str, site: &str, buy: &Frac, sell: &Frac) -> Option<BankLine> {
+    let (foreign, low, high) = if to == "EGP" && from != "EGP" {
+        (from, amount.mul(buy), amount.mul(sell))
+    } else if from == "EGP" && to != "EGP" {
+        (to, money::div(amount, sell), money::div(amount, buy))
+    } else { return None };
+    let shown = |f: &Frac| { let d = places_of(f); f.show(d) };
+    Some(BankLine { site: site.into(), foreign: foreign.into(), buy: shown(buy), sell: shown(sell), low: low.show(places(to)), high: high.show(places(to)) })
+}
+
+/// A bank price is shown with the decimals it had (at least 2).
+fn places_of(f: &Frac) -> u32 {
+    // parse_decimal keeps the written decimals: "53.20" = 5320/100 → d is 1 followed by zeros
+    let d = f.d.to_string();
+    let p = if d.starts_with('1') && d[1..].chars().all(|c| c == '0') { d.len() as u32 - 1 } else { 4 };
+    p.max(2)
+}
+
+/// Look for a bank's buy/sell: search "FOREIGN EGP bank buy sell" (only the codes go online), read
+/// the snippets of bank sites, then open up to 2 bank pages. The first page that passes every check wins.
+pub fn find_bank(web: &dyn Web, foreign: &str, mid: &Frac) -> Option<(String, Frac, Frac)> {
+    let m = freesearch::search(web, &format!("{foreign} EGP bank buy sell rate"), false).ok()?;
+    let banks: Vec<_> = m.hits.iter().filter_map(|h| bank_site(&h.url).map(|b| (b, h))).collect();
+    for (b, h) in &banks {
+        if let Some((buy, sell)) = bank_quote(&format!("{} {}", h.title, h.snippet), foreign, mid) { return Some((b.to_string(), buy, sell)); }
+    }
+    for (b, h) in banks.iter().take(2) {
+        if let Some(text) = freesearch::page(web, &h.url) {
+            if let Some((buy, sell)) = bank_quote(&text, foreign, mid) { return Some((b.to_string(), buy, sell)); }
+        }
+    }
+    None
 }

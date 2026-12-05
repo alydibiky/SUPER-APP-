@@ -25,8 +25,8 @@ for (const lang of ["en", "ar"]) {
     await page.getByTestId("money-card").waitFor({ timeout: 10000 });
     await page.getByTestId("chat-stop").waitFor({ state: "detached", timeout: 10000 });
     const card = await page.getByTestId("money-card").last().innerText();
-    for (const want of lang === "ar" ? ["١٬٥٠٠٫٠٠ يورو = ٧٨٬٩٦٧٫٩٣ جنيه", "1.500", "✓✓", "محسوب بالكود", "٥٢٫٦٤٥٢٨٤", "غيّر"]
-                                     : ["1,500.00 EUR = 78,967.93 EGP", "1.500", "✓✓", "Computed by code", "52.645284", "Change"]) {
+    for (const want of lang === "ar" ? ["١٬٥٠٠٫٠٠ يورو = ٧٨٬٩٦٧٫٩٣ جنيه", "1.500", "✓✓", "محسوب بالكود", "٥٢٫٦٤٥٢٨٤", "غيّر", "في البنك", "٧٨٬٨٢٥٫٠٠"]
+                                     : ["1,500.00 EUR = 78,967.93 EGP", "1.500", "✓✓", "Computed by code", "52.645284", "Change", "At the bank", "78,825.00"]) {
       if (!card.includes(want)) fail(`${lang}/${scheme}: card misses "${want}"`);
     }
     // the plain answer line is hidden under the card: the result shows only in the card's result and maths lines

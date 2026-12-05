@@ -76,7 +76,10 @@ export interface MoneyCard {
   amount_text: string; amount: string; from: string; to: string; value: string; rate: string;
   hops: MoneyHop[]; route: "direct" | "opposite" | "via_usd" | string; source: string; updated: string;
   second?: string | null; old: boolean; read: string; by: "model" | "code" | "ali" | string; others: MoneyChoice[];
+  /** U1 bank line: an Egyptian bank's buy/sell for 1 `foreign` in EGP, and Ali's amount at both (Rust's numbers). */
+  bank?: MoneyBank | null;
 }
+export interface MoneyBank { site: string; foreign: string; buy: string; sell: string; low: string; high: string }
 export interface MoneyAsk { why: "amount" | "currency" | "target" | "unsure" | string; word: string; choices: MoneyChoice[] }
 
 /** Ali's answer to the web card: search exactly these lines, or answer without internet. */
@@ -411,7 +414,9 @@ function previewMoney(text: string, fix?: MoneyFix): ((emit: (e: ChatEvent) => v
           hops: [{ from: "USD", to: "EUR", rate: PREVIEW_RATES["USD>EUR"], back: true }, { from: "USD", to: "SAR", rate: PREVIEW_RATES["USD>SAR"], back: false }], route: "via_usd", source: "open.er-api.com", updated: "Fri, 05 Dec 2026 00:02:31 +0000", second: null, old: false, read: "", by: fix ? "ali" : "model", others: [] }
       : { amount_text: fix ? "" : "1.500", amount: fix?.amount === "1.5" ? "1.50" : "1,500.00", from: "EUR", to: "EGP", value: fix?.amount === "1.5" ? "78.97" : "78,967.93", rate: "52.6453",
           hops: [{ from: "EUR", to: "EGP", rate: PREVIEW_RATES["EUR>EGP"], back: false }], route: "direct", source: "open.er-api.com", updated: "Fri, 05 Dec 2026 00:02:31 +0000", second: "xe.com", old: /may be old|قديم/.test(text), read: fix ? "" : ar ? "سعر قطعة غيار، مش ١٫٥ يورو" : "a spare part price, not 1.5 euro", by: fix ? "ali" : "model",
-          others: fix ? [] : [{ kind: "amount", fix: { amount: "1.5", from: "EUR", to: "EGP" } }] };
+          others: fix ? [] : [{ kind: "amount", fix: { amount: "1.5", from: "EUR", to: "EGP" } }],
+          // preview example numbers (not a real bank's prices): 1,500 × 52.55 and × 52.75
+          bank: { site: "nbe.com.eg", foreign: "EUR", buy: "52.55", sell: "52.75", low: fix?.amount === "1.5" ? "78.83" : "78,825.00", high: fix?.amount === "1.5" ? "79.13" : "79,125.00" } };
     emit({ kind: "money", card });
     const line = ar ? `${card.amount} ${card.from} = ${card.value} ${card.to}` : `${card.amount} ${card.from} = ${card.value} ${card.to}`;
     emit({ kind: "token", text: line });
