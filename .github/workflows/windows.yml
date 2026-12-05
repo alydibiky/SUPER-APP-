@@ -2,9 +2,13 @@
 # Everything is pinned: llama.cpp release, test models (SHA-256), npm (package-lock), Rust crates (Cargo.lock).
 name: Windows build
 
+# Ali's free GitHub minutes are limited (2,000 a month; Windows runs cost the most), so work branches
+# don't run on every push. A run is started by hand (workflow_dispatch) once a batch of code changes is
+# ready, and always on main. Pages, notes and docs never start a run.
 on:
   push:
-    branches: ["claude/**", "main"]
+    branches: ["main"]
+    paths-ignore: ["**.md", "mockups/**", "docs/**"]
   workflow_dispatch:
 
 permissions:
