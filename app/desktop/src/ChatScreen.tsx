@@ -1,13 +1,16 @@
 // The Chat (docs/MAIN_SCREEN.md: "a plain chat like Claude, one centred column"). It only draws:
 // the plan, loading, words and timing come from the Rust chat desk; every line from chatText.ts.
 import { useEffect, useRef, useState } from "react";
-import { clearChat, currentChat, onChat, openChat, sendChat, stopChat, type Source, type WebChoice } from "./chat";
-import { apply, askLine, busy, checkedLines, errorLine, fromSaved, loadingLine, metaLine, newTurn, privateLine, shownAnswer, sourceLine, stepLine, webFailedLine, webWhy, type Turn } from "./chatText";
+import { clearChat, currentChat, onChat, openChat, sendChat, stopChat, type Depth, type SendOpts, type Source, type WebChoice } from "./chat";
+import { apply, askLine, busy, checkedLines, errorLine, fromSaved, loadingLine, metaLine, newTurn, privateLine, resendOpts, savedLine, searchingTitle, shownAnswer, sourceLine, stepLines, webFailedLine, webWhy, type Turn } from "./chatText";
 import { localDigits, t, type Lang } from "./i18n";
 import { getView } from "./models";
-// "engines" (which search sites answered, R1) and "meaning" (paragraphs chosen by meaning, R3) wait for
-// Ali's OK on their look (MOCKUPS.md, R7 combined).
-const shownSteps = (st: [string, string][] | undefined) => (st ?? []).filter(([k]) => k !== "engines" && k !== "meaning");
+// Every research step as lines (R7 combined, Ali's OK 2026-12-05): an "engines" step gives two lines.
+const shownSteps = (lang: Lang, st: [string, string][] | undefined) => (st ?? []).flatMap(([k, d]) => stepLines(lang, k, d));
+const DEPTHS: { code: Depth | null; icon: string; key: "depth.auto" | "depth.speed" | "depth.balanced" | "depth.deep" }[] = [
+  { code: null, icon: "✨", key: "depth.auto" }, { code: "speed", icon: "⚡", key: "depth.speed" },
+  { code: "balanced", icon: "⚖", key: "depth.balanced" }, { code: "deep", icon: "🔬", key: "depth.deep" },
+];
 
 /** The web sources under an answer, numbered like the answer cites them ([1], [2]). Links are copied,
  *  never opened inside the app's window (that would leave the app). */
@@ -53,6 +56,8 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
   const [turns, setTurns] = useState<Turn[]>([]);
   const [openFailed, setOpenFailed] = useState(false);
   const [draft, setDraft] = useState("");
+  // R2: Ali's tap on the depth row counts for the next question only (null = Auto: the model picks)
+  const [depth, setDepth] = useState<Depth | null>(null);
   const [names, setNames] = useState<Record<string, string>>({});
   const end = useRef<HTMLDivElement>(null);
   const sentFirst = useRef(0);
@@ -98,18 +103,22 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
 
   const send = (text: string) => {
     if (!text.trim() || working) return;
-    setTurns((ts) => [...ts, newTurn(text)]);
+    setTurns((ts) => [...ts, newTurn(text, depth ?? undefined)]);
     setDraft("");
-    sendChat(text).catch(() => setTurns((ts) => [...ts.slice(0, -1), apply(ts[ts.length - 1], { kind: "error", code: "engine", detail: "" })]));
+    const opts: SendOpts = depth ? { depth } : {};
+    setDepth(null);
+    sendChat(text, undefined, opts).catch(() => setTurns((ts) => [...ts.slice(0, -1), apply(ts[ts.length - 1], { kind: "error", code: "engine", detail: "" })]));
   };
 
   // Ali answered the web card: the same message runs again with his choice (one turn on screen).
-  const choose = (i: number, choice: WebChoice) => {
+  // "Search again now" (R6) does the same with the lines already searched, skipping the saved copies.
+  const choose = (i: number, choice: WebChoice, opts: SendOpts = {}) => {
     if (working || i !== turns.length - 1) return;
-    const text = turns[i].user;
-    setTurns((ts) => [...ts.slice(0, i), newTurn(text)]);
-    sendChat(text, choice).catch(() => setTurns((ts) => [...ts.slice(0, -1), apply(ts[ts.length - 1], { kind: "error", code: "engine", detail: "" })]));
+    const { user: text, depthPick } = turns[i]; // Ali's words exactly, and his depth pick
+    setTurns((ts) => [...ts.slice(0, i), newTurn(text, depthPick)]);
+    sendChat(text, choice, resendOpts(turns[i], opts)).catch(() => setTurns((ts) => [...ts.slice(0, -1), apply(ts[ts.length - 1], { kind: "error", code: "engine", detail: "" })]));
   };
+  const nowS = Math.floor(Date.now() / 1000);
 
   // A message typed in the box on another screen arrives here (each one once).
   useEffect(() => { if (first && first.n !== sentFirst.current) { sentFirst.current = first.n; send(first.text); } });
@@ -161,13 +170,13 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
               })()}
               {tn.web && !tn.web.sources && !tn.web.failed && busy(tn) && (
                 <div className="webcard" data-testid="web-searching">
-                  <div className="row wrap"><b>🌐 {t(lang, "web.searching")}</b><button className="ghost" onClick={() => stopChat()}>{t(lang, "chat.stop")}</button></div>
-                  <ul className="steps" aria-live="polite">{shownSteps(tn.web.steps).map(([k, d], j) => <li key={j} dir="auto">{stepLine(lang, k, d)}</li>)}</ul>
+                  <div className="row wrap"><b>🌐 {searchingTitle(lang, tn.web)}</b><button className="ghost" onClick={() => stopChat()}>{t(lang, "chat.stop")}</button></div>
+                  <ul className="steps" aria-live="polite">{shownSteps(lang, tn.web.steps).map((line, j) => <li key={j} dir={lang === "ar" ? "rtl" : "ltr"}>✓ {line}</li>)}</ul>
                 </div>
               )}
-              {tn.web?.sources && shownSteps(tn.web.steps).length > 0 && (
-                <details className="small"><summary className="mute">{t(lang, "web.stepsDone", { n: localDigits(lang, String(shownSteps(tn.web.steps).length)) })}</summary>
-                  <ul className="steps">{shownSteps(tn.web.steps).map(([k, d], j) => <li key={j} dir="auto">{stepLine(lang, k, d)}</li>)}</ul>
+              {tn.web?.sources && shownSteps(lang, tn.web.steps).length > 0 && (
+                <details className="small"><summary className="mute">{t(lang, "web.stepsDone", { n: localDigits(lang, String(shownSteps(lang, tn.web.steps).length)) })}</summary>
+                  <ul className="steps">{shownSteps(lang, tn.web.steps).map((line, j) => <li key={j} dir={lang === "ar" ? "rtl" : "ltr"}>{line}</li>)}</ul>
                 </details>
               )}
               {tn.web?.failed && <p className="warn small" data-testid="web-failed">⚠ {webFailedLine(lang, tn.web.failed)}</p>}
@@ -181,6 +190,16 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
                 </div>);
               })()}
               {tn.web?.sources && tn.web.sources.length > 0 && <Sources lang={lang} list={tn.web.sources} at={tn.web.at} />}
+              {tn.web && tn.done && savedLine(lang, tn.web.saved, nowS) && (
+                <div className="row wrap small" data-testid="web-saved">
+                  <span className={"tag " + (tn.web.saved?.stale ? "t-warn" : "t-dl")}>💾 {savedLine(lang, tn.web.saved, nowS)}</span>
+                  {(tn.web.saved?.from_saved ?? 0) > 0 && tn.web.query && (
+                    <button className="ghost" disabled={working || i !== turns.length - 1} data-testid="web-again"
+                      onClick={() => choose(i, { kind: "search", queries: tn.web!.query.split(" · ").filter(Boolean) }, { refresh: true })}>↻ {t(lang, "web.again")}</button>
+                  )}
+                  {(tn.web.saved?.from_saved ?? 0) > 0 && tn.web.saved?.fetched === 0 && <span className="mute">{t(lang, "web.fromSaved")}</span>}
+                </div>
+              )}
               {tn.ask && <p className="warn">{askLine(lang, tn.ask.code, tn.ask.detail)}</p>}
               {tn.error && (
                 <p className="warn small">{errorLine(lang, tn.error.code)}{" "}
@@ -193,6 +212,14 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
         ))}
         <div ref={end} />
       </div>
+      <div className="composewrap">
+      <div className="depthrow row wrap small" role="group" aria-label={t(lang, "depth.label")} data-testid="depth-row">
+        <span className="mute">{t(lang, "depth.label")}</span>
+        {DEPTHS.map((d) => (
+          <button key={d.key} type="button" className={"chip" + (depth === d.code ? " on" : "")} aria-pressed={depth === d.code}
+            title={t(lang, "depth.help")} onClick={() => setDepth(d.code)} data-testid={"depth-" + (d.code ?? "auto")}>{d.icon} {t(lang, d.key)}</button>
+        ))}
+      </div>
       <form className="composer" onSubmit={(e) => { e.preventDefault(); send(draft); }}>
         <textarea dir="auto" rows={2} value={draft} placeholder={t(lang, "chat.placeholder")} aria-label={t(lang, "chat.placeholder")}
           onChange={(e) => setDraft(e.target.value)}
@@ -201,6 +228,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
           ? <button type="button" className="ghost" onClick={() => stopChat()} data-testid="chat-stop">{t(lang, "chat.stop")}</button>
           : <button type="submit" className="gold" disabled={!draft.trim()} data-testid="chat-send">{t(lang, "chat.send")}</button>}
       </form>
+      </div>
     </div>
   );
 }

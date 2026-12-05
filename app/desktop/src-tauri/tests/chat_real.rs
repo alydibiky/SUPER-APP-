@@ -263,7 +263,7 @@ fn real_chat_with_web_search() {
     assert!(!find(&evs, &|e| matches!(e, ChatEvent::Searching { .. } | ChatEvent::Done { .. })), "nothing searched before Ali says yes: {evs:?}");
     let mut evs = vec![];
     chat.send_with(&host, &desk, "what is the dollar rate today", false, Some(24), Some(WebChoice::Search { query: String::new(), queries: queries.clone() }), &mut |e| evs.push(e));
-    assert!(find(&evs, &|e| matches!(e, ChatEvent::Searching { query, reason } if reason == "chosen" && *query == queries.join(" · "))), "{evs:?}");
+    assert!(find(&evs, &|e| matches!(e, ChatEvent::Searching { query, reason, .. } if reason == "chosen" && *query == queries.join(" · "))), "{evs:?}");
     assert!(matches!(evs.last().unwrap(), ChatEvent::Done { .. }), "{evs:?}");
     let log = desk.view(&[], 300, 0).log;
     assert!(log.iter().any(|l| l.kind == "web_search" && l.detail.contains("opened:")), "{log:?}");
@@ -304,7 +304,7 @@ fn real_meaning_model_in_the_chat() {
         let evs = turn(&chat, &host, &desk, "ابحث في الانترنت: سعر ونش ليبهير LTM 1100 مستعمل", false);
         let steps: Vec<(String, String)> = evs.iter().filter_map(|e| if let ChatEvent::WebStep { step, detail } = e { Some((step.clone(), detail.clone())) } else { None }).collect();
         assert!(matches!(evs.last().unwrap(), ChatEvent::Done { .. }), "{evs:?}");
-        let on = steps.iter().any(|s| s.0 == "meaning" && s.1 == "on");
+        let on = steps.iter().any(|s| s.0 == "meaning" && s.1.starts_with("on:"));
         assert_eq!(on, expect_on, "budget {budget} MB: {steps:?}");
         assert!(!steps.iter().any(|s| s.0 == "meaning" && s.1.starts_with("off")), "no failures: {steps:?}");
         let loaded: Vec<String> = host.models().into_iter().filter(|m| m.state == "loaded").map(|m| m.id).collect();

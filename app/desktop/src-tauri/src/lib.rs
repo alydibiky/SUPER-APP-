@@ -67,11 +67,16 @@ fn model_pick(desk: tauri::State<'_, ModelsDesk>, id: Option<String>) -> Result<
 /// Send Ali's message. The answer arrives word by word as "chat" events; this returns when it is finished.
 #[tauri::command]
 /// `clock`: the laptop's time as Ali sees it; `web`: his answer to the web card, if he was asked.
-async fn chat_send(app: tauri::AppHandle, text: String, has_image: bool, today: Option<String>, clock: Option<String>, web: Option<web_turn::WebChoice>) {
+/// `depth`: Ali's tap on ⚡ / ⚖ / 🔬 (speed | balanced | deep), this question only; null = Auto.
+/// `refresh`: "Search again now" (skip the saved copies once).
+#[allow(clippy::too_many_arguments)]
+async fn chat_send(app: tauri::AppHandle, text: String, has_image: bool, today: Option<String>, clock: Option<String>, web: Option<web_turn::WebChoice>, depth: Option<String>, refresh: Option<bool>) {
     let _ = tauri::async_runtime::spawn_blocking(move || {
         let (host, desk, chat) = (app.state::<EngineHost>(), app.state::<ModelsDesk>(), app.state::<chat::ChatDesk>());
         chat.set_today(today);
         chat.set_clock(clock);
+        chat.set_depth(depth.as_deref().and_then(superapp_engine::research::Depth::from_code));
+        if refresh == Some(true) { chat.search_again(); }
         chat.send_with(&host, &desk, &text, has_image, None, web, &mut |ev| { let _ = app.emit("chat", ev); });
     }).await;
 }
@@ -86,6 +91,49 @@ fn web_settings(chat: tauri::State<'_, chat::ChatDesk>) -> web_turn::SettingsOut
 fn web_set_auto(chat: tauri::State<'_, chat::ChatDesk>, on: bool) -> Result<web_turn::SettingsOut, String> {
     chat.web.settings.set_auto(on).map_err(|e| format!("{e:?}"))?;
     Ok(chat.web.settings.view())
+}
+
+/// Settings → Internet: how many saved copies (search lists and pages) and their size, on this laptop.
+#[derive(serde::Serialize)]
+struct SavedOut { count: usize, bytes: u64 }
+
+#[tauri::command]
+fn web_saved_info(chat: tauri::State<'_, chat::ChatDesk>) -> SavedOut {
+    let (count, bytes) = chat.web.cache.as_ref().map(|c| c.size()).unwrap_or((0, 0));
+    SavedOut { count, bytes }
+}
+
+/// "Move to trash…": the whole saved folder moves to `trash/` (a backup). The screen asks Ali first.
+#[tauri::command]
+fn web_saved_trash(chat: tauri::State<'_, chat::ChatDesk>, when: String) -> Result<SavedOut, String> {
+    let Some(c) = chat.web.cache.as_ref() else { return Ok(SavedOut { count: 0, bytes: 0 }) };
+    let trash = c.dir().parent().map(|p| p.join("trash")).ok_or("no folder")?;
+    c.move_to_trash(&trash, &when).map_err(|e| e.to_string())?;
+    let (count, bytes) = c.size();
+    Ok(SavedOut { count, bytes })
+}
+
+/// The meaning model (R3) has its own small list (never chosen to chat): its row for Settings.
+pub struct MeaningDesk(pub ModelsDesk);
+
+#[tauri::command]
+fn meaning_view(host: tauri::State<'_, EngineHost>, m: tauri::State<'_, MeaningDesk>) -> Option<models::ItemOut> {
+    let engine = host.models();
+    let loaded: Vec<(String, &str, Option<u64>)> = engine.iter().map(|x| (x.id.clone(), x.state, x.size_mb)).collect();
+    m.0.view(&loaded, host.budget_mb(), host.reserve_mb).items.into_iter().next()
+}
+
+/// Ali said yes (size, licence and source shown first). When the file is checked, the engine restarts
+/// so it reads the meaning model's settings (router_preset.ini).
+#[tauri::command]
+fn meaning_download(app: tauri::AppHandle, m: tauri::State<'_, MeaningDesk>) -> Result<(), String> {
+    let arrived: models::Arrived = Arc::new(move |_id: &str| app.state::<EngineHost>().try_again());
+    m.0.start_download(superapp_engine::meaning::ID, arrived).map_err(String::from)
+}
+
+#[tauri::command]
+fn meaning_download_pause(m: tauri::State<'_, MeaningDesk>) -> bool {
+    m.0.pause_download(superapp_engine::meaning::ID)
 }
 
 #[tauri::command]
@@ -178,13 +226,14 @@ pub fn run() {
             let cache = data.as_ref().map(|d| Arc::new(superapp_engine::webcache::Cache::open(d.join("web_saved"))));
             let web = web_turn::WebDesk { settings: web_turn::SettingsStore::open(web_file), cache, ..Default::default() };
             app.manage(chat::ChatDesk::with_store(chats::ChatStore::new(chats_dir)).with_web(web));
+            app.manage(MeaningDesk(ModelsDesk::new(vec![superapp_engine::meaning::model()], downloads_dir.clone(), models_dir.clone(), Arc::new(superapp_engine::download::Web::default()))));
             app.manage(ModelsDesk::new(catalog, downloads_dir, models_dir, Arc::new(superapp_engine::download::Web::default())));
             host.log_path = data.as_ref().map(|d| d.join("logs").join("engine.log"));
             host.start();
             app.manage(host);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![engine_status, engine_try_again, models_list, model_load, model_unload, catalog_view, model_download, model_download_pause, model_pick, chat_send, chat_stop, chat_clear, chat_list, chat_open, chat_current, chat_trash, web_settings, web_set_auto])
+        .invoke_handler(tauri::generate_handler![engine_status, engine_try_again, models_list, model_load, model_unload, catalog_view, model_download, model_download_pause, model_pick, chat_send, chat_stop, chat_clear, chat_list, chat_open, chat_current, chat_trash, web_settings, web_set_auto, web_saved_info, web_saved_trash, meaning_view, meaning_download, meaning_download_pause])
         .build(tauri::generate_context!())
         .expect("error while building the app")
         .run(|app, event| {

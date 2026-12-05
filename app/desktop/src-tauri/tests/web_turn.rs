@@ -92,7 +92,7 @@ impl Web for FakeWeb {
 }
 
 fn job(text: &str, queries: &[&str], route: Route, deep: bool) -> Job {
-    Job { text: text.into(), understood: "u".into(), route, queries: queries.iter().map(|s| s.to_string()).collect(), place: Some("Cairo".into()), from: Some("USD".into()), to: Some("EGP".into()), depth: if deep { Depth::Deep } else { Depth::Balanced }, names: vec![], arabic: false, rounds: if deep { 5 } else { 3 } }
+    Job { text: text.into(), understood: "u".into(), route, queries: queries.iter().map(|s| s.to_string()).collect(), place: Some("Cairo".into()), from: Some("USD".into()), to: Some("EGP".into()), depth: if deep { Depth::Deep } else { Depth::Balanced }, names: vec![], arabic: false, rounds: if deep { 5 } else { 3 }, meaning_off: "" }
 }
 type Out = (Option<Result<Found, SearchError>>, Vec<(String, String)>, usize);
 fn run(web: &dyn Web, j: &Job, answers: &[&str]) -> Out {
@@ -408,7 +408,7 @@ fn research_is_kept_in_the_saved_chat() {
     let nums = vec![CheckedNum { shown: "48.50".into(), sources: vec![1] }, CheckedNum { shown: "12.27".into(), sources: vec![] }];
     for e in [
         ChatEvent::Understood { text: "عايز سعر الدولار".into(), route: "rate".into(), deep: false, depth: "balanced".into() },
-        ChatEvent::Searching { query: "usd rate today".into(), reason: "rate".into() },
+        ChatEvent::Searching { query: "usd rate today".into(), reason: "rate".into(), depth: "balanced".into(), picked: false, rounds: 3 },
         ChatEvent::WebStep { step: "search".into(), detail: "usd rate today".into() },
         ChatEvent::Sources { query: "usd rate today".into(), at: "2026-12-04 10:42".into(), sources: src.clone() },
         ChatEvent::Token { text: "48.50 [1]".into() },
@@ -438,7 +438,7 @@ fn web_event_shapes_match_the_screen() {
     assert_eq!(j(ChatEvent::Understood { text: "u".into(), route: "search".into(), deep: true, depth: "deep".into() }), r#"{"kind":"understood","text":"u","route":"search","deep":true,"depth":"deep"}"#);
     assert_eq!(j(ChatEvent::WebStep { step: "read".into(), detail: "nbe.com.eg".into() }), r#"{"kind":"web_step","step":"read","detail":"nbe.com.eg"}"#);
     assert_eq!(j(ChatEvent::Checked { numbers: vec![CheckedNum { shown: "48.50".into(), sources: vec![1, 2] }] }), r#"{"kind":"checked","numbers":[{"shown":"48.50","sources":[1,2]}]}"#);
-    assert_eq!(j(ChatEvent::Searching { query: "q".into(), reason: "rate".into() }), r#"{"kind":"searching","query":"q","reason":"rate"}"#);
+    assert_eq!(j(ChatEvent::Searching { query: "q".into(), reason: "rate".into(), depth: "deep".into(), picked: true, rounds: 5 }), r#"{"kind":"searching","query":"q","reason":"rate","depth":"deep","picked":true,"rounds":5}"#);
     assert_eq!(j(ChatEvent::WebFailed { code: "blocked".into() }), r#"{"kind":"web_failed","code":"blocked"}"#);
     assert_eq!(serde_json::from_str::<WebChoice>(r#"{"kind":"search","queries":["a","b"]}"#).unwrap(), WebChoice::Search { query: String::new(), queries: vec!["a".into(), "b".into()] });
     assert_eq!(serde_json::from_str::<WebChoice>(r#"{"kind":"no_web"}"#).unwrap(), WebChoice::NoWeb);
@@ -453,7 +453,7 @@ fn two_sites_merge_and_say_what_each_did() {
     let f = r.unwrap().unwrap();
     let eng: Vec<&(String, String)> = steps.iter().filter(|(k, _)| k == "engines").collect();
     assert_eq!(eng.len(), 1, "{steps:?}");
-    assert_eq!(eng[0].1, "duckduckgo:6,yahoo:4|both:3");
+    assert_eq!(eng[0].1, "duckduckgo:6,yahoo:4|both:3|merged:7");
     assert_eq!(f.sources.len(), 7, "6 + 4 − 3 found by both");
     assert!(f.sources.iter().any(|s| s.url.starts_with("https://news")), "Yahoo's own page is in");
     // blocked everywhere: both refusals are shown, Wikipedia answers
@@ -561,7 +561,7 @@ fn meaning_on_and_falls_back_to_words_when_it_fails() {
     };
     let ok = |t: &[String]| -> Result<Vec<Vec<f32>>, String> { Ok(t.iter().map(|x| vec![1.0, x.len() as f32 / 1000.0]).collect()) };
     let (f, steps) = go(&ok);
-    assert!(steps.contains(&("meaning".to_string(), "on".to_string())), "{steps:?}");
+    assert!(steps.iter().any(|s| s.0 == "meaning" && s.1.starts_with("on:")), "{steps:?}");
     assert!(f.note.contains("48.50"), "the paragraphs still reach the model");
     let broken = |_: &[String]| -> Result<Vec<Vec<f32>>, String> { Err("engine stopped".into()) };
     let (g, steps) = go(&broken);

@@ -197,3 +197,18 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
 .steps { margin: 2px 0 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
 .steps li { overflow-wrap: anywhere; }
 .ok { color: var(--run); margin: 0; }
+
+/* R7 (Ali's OK 2026-12-05): depth row over the type box, saved tag under web answers */
+.composewrap { position: sticky; inset-block-end: 0; display: flex; flex-direction: column; gap: 6px; }
+.composewrap .composer { position: static; }
+.depthrow { gap: 6px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 4px 8px; backdrop-filter: var(--blur); }
+.depthrow .chip { border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; cursor: pointer; padding: 3px 10px; min-block-size: 28px; }
+.depthrow .chip.on { border-color: var(--run); background: color-mix(in srgb, var(--run) 14%, transparent); color: var(--run); box-shadow: 0 0 0 3px color-mix(in srgb, var(--run) 14%, transparent); }
+.depthrow .chip:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
+.tag.t-dl { background: var(--acc2); color: var(--acc); border-radius: 99px; padding: 1px 8px; }
+.tag.t-warn { background: color-mix(in srgb, var(--amb) 12%, transparent); color: var(--amb); border-radius: 99px; padding: 1px 8px; }
+.setrow { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-block-start: 10px; }
+.setrow .grow { flex: 1 1 16em; }
+.confirm { border: 1px solid var(--acc); background: var(--acc2); border-radius: 12px; padding: 10px 12px; margin-block-start: 8px; display: flex; flex-direction: column; gap: 8px; }
+.bar { block-size: 8px; border-radius: 99px; background: var(--line); overflow: hidden; inline-size: 100%; }
+.bar > i { display: block; block-size: 100%; background: var(--acc); }

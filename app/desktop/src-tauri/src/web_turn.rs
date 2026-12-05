@@ -178,9 +178,13 @@ pub struct Job {
     pub arabic: bool,
     /// Rounds allowed (the model's "search more" may add rounds up to this).
     pub rounds: usize,
+    /// Why the meaning model is not used, when it isn't (R3): "not_downloaded" | "no_room" | "".
+    /// Told to Ali as a step, so he always knows how the paragraphs were picked.
+    pub meaning_off: &'static str,
 }
 
-/// A step told to the screen as it happens: kind = known | search | read | round | blocked | cleaned.
+/// A step told to the screen as it happens: kind = known | search | engines | blocked | read | round |
+/// cleaned | meaning.
 pub type StepFn<'a> = dyn FnMut(&str, &str) + 'a;
 /// Ask the model (messages, max words) → its raw text. None = no answer (stopped or engine trouble).
 pub type AskFn<'a> = dyn FnMut(Vec<Msg>, u32) -> Option<String> + 'a;
@@ -250,7 +254,7 @@ pub fn research(web: &dyn Web, job: &Job, when: &str, cancel: &AtomicBool, ask: 
     let mut round = 0;
     while !lines.is_empty() && round < job.rounds {
         round += 1;
-        if round > 1 { step("round", &round.to_string()); }
+        if round > 1 { step("round", &format!("{round}/{}", job.rounds)); }
         for q in &lines { step("search", q); }
         // the lines of one round side by side
         let results: Vec<Result<freesearch::Merged, SearchError>> = std::thread::scope(|sc| {
@@ -266,7 +270,7 @@ pub fn research(web: &dyn Web, job: &Job, when: &str, cancel: &AtomicBool, ask: 
             match r {
                 Ok(m) => {
                     let parts: Vec<String> = m.engines.iter().map(|(n, o)| format!("{n}:{}", match o { Ok(k) => k.to_string(), Err(e) => e.code().to_string() })).collect();
-                    step("engines", &format!("{}|both:{}", parts.join(","), m.both));
+                    step("engines", &format!("{}|both:{}|merged:{}", parts.join(","), m.both, m.hits.len()));
                     for (n, o) in &m.engines { if *o == Err(SearchError::Blocked) && !blocked_sites.contains(n) { blocked_sites.push(n); } }
                 }
                 Err(SearchError::Blocked) => { for n in ["duckduckgo", "yahoo"] { if !blocked_sites.contains(&n) { blocked_sites.push(n); } } }
@@ -328,10 +332,14 @@ pub fn research(web: &dyn Web, job: &Job, when: &str, cancel: &AtomicBool, ask: 
     // R3: by meaning when the model is ready (measured better, tests/meaning.rs); any failure → words
     let chunks = match meaning.filter(|_| superapp_engine::meaning::USE_MEANING) {
         Some(f) => match research::best_chunks_by_meaning(&pages, &terms, &job.text, budget, f) {
-            Ok(c) => { step("meaning", "on"); c }
+            Ok(c) => { step("meaning", &format!("on:{}", c.len())); c }
             Err(e) => { step("meaning", &format!("off:{e}")); best_chunks(&pages, &terms, budget) }
         },
-        None => best_chunks(&pages, &terms, budget),
+        None => {
+            let c = best_chunks(&pages, &terms, budget);
+            if !pages.is_empty() && !asked.is_empty() { step("meaning", &format!("words:{}:{}", if job.meaning_off.is_empty() { "not_downloaded" } else { job.meaning_off }, c.len())); }
+            c
+        }
     };
     let note = research_note(&asked, &srcs, &chunks, when, deep);
     let mut texts: Vec<(usize, String)> = srcs.iter().enumerate().map(|(i, s)| (i + 1, format!("{} {}", s.0, s.2))).collect();

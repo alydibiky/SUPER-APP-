@@ -1030,7 +1030,7 @@ let chunks = match meaning {
 - **Saved searches:** only good answers are saved (no robot pages). The folder has a 200 MB limit, and "Move to trash" keeps a backup.
 - **Honest limits:** the test paragraphs are short and made up for testing (their numbers aren't facts). Real pages are longer, so the true gain must be checked on your PX13. Speed there isn't measured yet.
 
-**4. How it looks.** The screens wait for your OK on the R7 combined mock-up (https://claude.ai/artifact/3xBjK4K6XrresfaViU87aA). Until then, the engine works and the new step lines stay hidden.
+**4. How it looks.** Built after your OK: `docs/img/r7_searching_en_light.png` ("Searching · Balanced (auto) · round 1 of 3", what each site did, the merge), `docs/img/r7_chat_ar_dark.png` (depth row, "saved on this laptop", the same question again with "saved 10:42 · … ago" + "Search again now"), `docs/img/r7_settings_en_light.png` (saved searches + Move to trash, meaning model + Download, each asking first).
 ```
 question ─► DuckDuckGo + Yahoo (same time) ─► merge (both named it → higher) ─► [refused → Mojeek → Wikipedia]
    ─► notebook? fresh copy → use it (0.2 s) │ else internet, then save

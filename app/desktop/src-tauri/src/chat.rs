@@ -52,7 +52,8 @@ pub enum ChatEvent {
     /// the oldest saved time (unix seconds) and whether an old copy stood in for a failed internet.
     WebSaved { from_saved: usize, fetched: usize, oldest: u64, stale: bool },
     /// Searching the web with exactly these words (the line with Stop).
-    Searching { query: String, reason: String },
+    /// `depth`: speed | balanced | deep; `picked`: Ali chose it (else the model did); `rounds`: at most.
+    Searching { query: String, reason: String, depth: String, picked: bool, rounds: usize },
     /// The pages found; the answer that follows cites them as [1], [2]. `at`: when they were fetched.
     Sources { query: String, at: String, sources: Vec<Source> },
     /// The search could not run (offline | blocked | service): the answer comes
@@ -413,9 +414,9 @@ impl ChatDesk {
                 safe
             };
             used_web = true;
-            emit(ChatEvent::Searching { query: lines.join(" · "), reason: reason.into() });
+            emit(ChatEvent::Searching { query: lines.join(" · "), reason: reason.into(), depth: p.depth.code().into(), picked: ali_depth.is_some(), rounds: p.depth.rounds() });
             let when = self.clock.lock().unwrap().clone().or_else(|| self.today.lock().unwrap().clone()).unwrap_or_default();
-            let rjob = Job { text: text.to_string(), understood: p.understood.clone(), route: p.route, queries: lines, place: p.place.clone(), from: p.from.clone(), to: p.to.clone(), depth: p.depth, names, arabic: is_arabic(text), rounds: p.depth.rounds() };
+            let rjob = Job { text: text.to_string(), understood: p.understood.clone(), route: p.route, queries: lines, place: p.place.clone(), from: p.from.clone(), to: p.to.clone(), depth: p.depth, names, arabic: is_arabic(text), rounds: p.depth.rounds(), meaning_off: "" };
             let t_web = std::time::Instant::now();
             // R6: saved copies first (when fresh), then the internet; "Search again now" skips them
             let now_unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
@@ -424,16 +425,23 @@ impl ChatDesk {
             let webref: &dyn superapp_engine::freesearch::Web = match &sess { Some(s) => s, None => &*self.web.web };
             // R3: the meaning model, only when it is downloaded and fits without pushing the chat model out
             let now_models: Vec<(String, &str, Option<u64>)> = host.models().into_iter().map(|m| (m.id, m.state, m.size_mb)).collect();
-            let meaning_on = web_turn::meaning_fits(&now_models, host.budget_mb(), host.reserve_mb) && {
+            let fits = web_turn::meaning_fits(&now_models, host.budget_mb(), host.reserve_mb);
+            let meaning_on = fits && {
                 let l = if now_models.iter().any(|m| m.0 == superapp_engine::meaning::ID && m.1 == "loaded") { None } else { Some(host.load(superapp_engine::meaning::ID)) };
                 if let Some(l) = &l { if !l.unloaded.is_empty() { desk.log("unloaded", &l.unloaded.join(", "), format!("for:{}", superapp_engine::meaning::ID)); } }
                 l.is_none_or(|l| l.ok)
             };
+            // why not, told to Ali as a step (code decides; the screen only words it)
+            let mut rjob = rjob;
+            rjob.meaning_off = if meaning_on { "" }
+                else if !now_models.iter().any(|m| m.0 == superapp_engine::meaning::ID) { "not_downloaded" }
+                else if fits { "failed" } else { "no_room" };
             let meaning_fn = |t: &[String]| superapp_engine::meaning::embed(port, Some(superapp_engine::meaning::ID), t, std::time::Duration::from_secs(60));
             let mref: Option<&web_turn::MeaningFn> = if meaning_on { Some(&meaning_fn) } else { None };
             let found = web_turn::research(webref, &rjob, &when, &cancel, &mut ask_model, &mut |k, d| emit(ChatEvent::WebStep { step: k.into(), detail: d.into() }), mref);
             let used = sess.as_ref().map(|s| s.used()).unwrap_or_default();
-            if used.from_saved > 0 { emit(ChatEvent::WebSaved { from_saved: used.from_saved, fetched: used.fetched, oldest: used.oldest.unwrap_or(0), stale: used.stale }); }
+            // R6: tell the screen whenever the notebook was used: read from it, or saved into it
+            if sess.is_some() && (used.from_saved > 0 || used.fetched > 0) { emit(ChatEvent::WebSaved { from_saved: used.from_saved, fetched: used.fetched, oldest: used.oldest.unwrap_or(0), stale: used.stale }); }
             match found {
                 None => {
                     desk.log("web_stopped", "free", format!("why:{reason}"));

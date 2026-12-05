@@ -11,10 +11,12 @@ export type ChatEvent =
   | { kind: "ask"; code: string; detail: string }
   | { kind: "thinking"; text: string }
   | { kind: "web_ask"; reason: string; understood: string; queries: string[]; clean: string[]; private: string[] }
-  | { kind: "understood"; text: string; route: string; deep: boolean }
+  | { kind: "understood"; text: string; route: string; deep: boolean; depth?: string }
   | { kind: "web_step"; step: string; detail: string }
   | { kind: "checked"; numbers: CheckedNum[] }
-  | { kind: "searching"; query: string; reason: string }
+  | { kind: "searching"; query: string; reason: string; depth?: string; picked?: boolean; rounds?: number }
+  /** R6: the notebook on this laptop was used: read from it (from_saved) and/or saved into it (fetched). */
+  | { kind: "web_saved"; from_saved: number; fetched: number; oldest: number; stale: boolean }
   | { kind: "sources"; query: string; at: string; sources: Source[] }
   | { kind: "web_failed"; code: string }
   | { kind: "done"; model: string; finish: string; first_ms: number | null; total_ms: number; load_ms: number }
@@ -22,6 +24,9 @@ export type ChatEvent =
 
 /** One web page behind an answer. `opened`: the page itself was read, not only its short summary. */
 export interface Source { title: string; url: string; opened: boolean }
+
+/** R6: how much of a web answer came from the copies saved on this laptop. `oldest`: unix seconds. */
+export interface SavedFrom { from_saved: number; fetched: number; oldest: number; stale: boolean }
 
 /** A number from the answer and the sources ([1] = 1) whose text holds it. Empty = couldn't confirm. */
 export interface CheckedNum { shown: string; sources: number[] }
@@ -48,9 +53,42 @@ export function clock(d = new Date()): string {
   return `${today(d)} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-export async function sendChat(text: string, web?: WebChoice): Promise<void> {
-  if (inTauri()) return invoke("chat_send", { text, hasImage: false, today: today(), clock: clock(), web: web ?? null });
-  return previewAnswer(text, web);
+/** R2 + R6: how deep to search (Ali's tap, this question only; undefined = Auto) and "Search again now". */
+export type Depth = "speed" | "balanced" | "deep";
+export interface SendOpts { depth?: Depth; refresh?: boolean }
+
+export async function sendChat(text: string, web?: WebChoice, opts: SendOpts = {}): Promise<void> {
+  if (inTauri()) return invoke("chat_send", { text, hasImage: false, today: today(), clock: clock(), web: web ?? null, depth: opts.depth ?? null, refresh: opts.refresh ?? false });
+  return previewAnswer(text, web, opts);
+}
+
+// ---- Settings → Internet: saved searches (R6) and the meaning model (R3) ----
+export interface SavedInfo { count: number; bytes: number }
+let previewSaved: SavedInfo = { count: 23, bytes: 4_300_000 };
+export async function savedInfo(): Promise<SavedInfo> {
+  if (inTauri()) return invoke<SavedInfo>("web_saved_info");
+  return { ...previewSaved };
+}
+/** Moves the saved folder to the trash folder (a backup). The screen asks first. */
+export async function savedTrash(): Promise<SavedInfo> {
+  if (inTauri()) return invoke<SavedInfo>("web_saved_trash", { when: clock().replace(" ", "_") });
+  previewSaved = { count: 0, bytes: 0 };
+  return { ...previewSaved };
+}
+export interface MeaningRow { id: string; name: string; size_mb: number; licence: string; state: string; have_mb: number; eta_s: number | null; error: string }
+let previewMeaning: MeaningRow = { id: "meaning", name: "multilingual-e5-small Q8_0", size_mb: 127, licence: "MIT", state: "missing", have_mb: 0, eta_s: null, error: "" };
+export async function meaningView(): Promise<MeaningRow | null> {
+  if (inTauri()) return invoke<MeaningRow | null>("meaning_view");
+  return { ...previewMeaning };
+}
+/** Ali said yes in the screen's question first (size, source, licence). */
+export async function meaningDownload(): Promise<void> {
+  if (inTauri()) return invoke("meaning_download");
+  previewMeaning = { ...previewMeaning, state: "downloading", have_mb: 40, eta_s: 20 };
+}
+export async function meaningPause(): Promise<void> {
+  if (inTauri()) { await invoke("meaning_download_pause"); return; }
+  previewMeaning = { ...previewMeaning, state: "paused" };
 }
 
 // ---- Settings → Internet (src-tauri/src/web_turn.rs): one switch. The search is free, no key. ----
@@ -82,7 +120,7 @@ export async function clearChat(): Promise<void> {
 export interface SavedTurn {
   user: string; answer: string; thinking: string; job: string; model: string; why: string; finish: string;
   first_ms: number | null; total_ms: number; load_ms: number; ask: [string, string] | null;
-  web?: { query: string; at: string; sources: Source[]; failed: string | null; understood?: string; steps?: [string, string][]; checked?: CheckedNum[] } | null;
+  web?: { query: string; at: string; sources: Source[]; failed: string | null; understood?: string; steps?: [string, string][]; checked?: CheckedNum[]; saved?: SavedFrom | null } | null;
 }
 export interface SavedChat { id: string; title: string; created_ms: number; updated_ms: number; turns: SavedTurn[] }
 export interface ChatRow { id: string; title: string; updated_ms: number; turns: number }
@@ -141,7 +179,10 @@ const PREVIEW_WEB = /دولار|يورو|dollar|euro|weather|الجو|النها
 const PREVIEW_PRIVATE = /(?:\+?[0-9٠-٩][0-9٠-٩ ]{6,}[0-9٠-٩])|(?:(?:بـ ?)?[0-9٠-٩]{1,3}(?:[,٬][0-9٠-٩]{3})+(?: ?(?:جنيه|EGP))?)|حسن علام|Hassan Allam/g;
 
 /** Preview only: an example answer, played word by word, marked as a preview on screen. */
-async function previewAnswer(text: string, web?: WebChoice): Promise<void> {
+/** Preview only: questions searched before, with when (unix seconds), to show "saved … ago". */
+const previewNotebook = new Map<string, number>();
+
+async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {}): Promise<void> {
   const ar = /[؀-ۿ]/.test(text);
   const emit = (e: ChatEvent) => previewListeners.forEach((l) => l(e));
   previewStop = false;
@@ -160,9 +201,14 @@ async function previewAnswer(text: string, web?: WebChoice): Promise<void> {
     web = { kind: "search", queries: lines };
   }
   if (web?.kind === "search") {
-    emit({ kind: "understood", text: understood, route: "search", deep: false });
-    emit({ kind: "searching", query: web.queries.join(" · "), reason: "rate" });
-    const steps: [string, string][] = [...web.queries.map((q): [string, string] => ["search", q]), ["read", "example.com"], ["read", "example.org"]];
+    const depth = opts.depth ?? "balanced";
+    emit({ kind: "understood", text: understood, route: "search", deep: depth === "deep", depth });
+    emit({ kind: "searching", query: web.queries.join(" · "), reason: "rate", depth, picked: !!opts.depth, rounds: depth === "speed" ? 1 : depth === "deep" ? 5 : 3 });
+    const key = web.queries.join(" · ");
+    const before = opts.refresh ? undefined : previewNotebook.get(key);
+    const steps: [string, string][] = before !== undefined
+      ? [...web.queries.map((q): [string, string] => ["search", q]), ["meaning", "words:not_downloaded:2"]]
+      : [...web.queries.map((q): [string, string] => ["search", q]), ["engines", "duckduckgo:8,yahoo:8|both:5|merged:11"], ["read", "example.com"], ["read", "example.org"], ["meaning", "words:not_downloaded:2"]];
     for (const [step, detail] of steps) {
       await new Promise((r) => setTimeout(r, 350));
       if (previewStop) return emit({ kind: "error", code: "stopped", detail: "" });
@@ -173,6 +219,9 @@ async function previewAnswer(text: string, web?: WebChoice): Promise<void> {
       { title: ar ? "مصدر تجريبي (مش صفحة حقيقية)" : "Preview source (not a real page)", url: "https://example.com/preview-1", opened: true },
       { title: ar ? "مصدر تجريبي تاني" : "Another preview source", url: "https://www.example.org/preview-2", opened: true },
     ];
+    const now = Math.floor(Date.now() / 1000);
+    if (before !== undefined) emit({ kind: "web_saved", from_saved: 3, fetched: 0, oldest: before, stale: false });
+    else { previewNotebook.set(key, now); emit({ kind: "web_saved", from_saved: 0, fetched: 3, oldest: 0, stale: false }); }
     emit({ kind: "sources", query: web.queries.join(" · "), at, sources });
     searched = { query: web.queries.join(" · "), at, sources, understood, steps };
   }

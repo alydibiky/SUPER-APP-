@@ -1,11 +1,13 @@
 // The chat's state and every line it shows, in one place, from exact numbers. The screen only draws.
-import type { ChatEvent, ChatRow, CheckedNum, SavedTurn, Source } from "./chat";
+import type { ChatEvent, ChatRow, CheckedNum, SavedFrom, SavedTurn, Source } from "./chat";
 import { localDigits, t, type Key, type Lang } from "./i18n";
 import { jobLabel } from "./modelsText";
 import type { Job } from "./models";
 
 export interface Turn {
   user: string; // exactly as Ali typed it
+  /** R2: Ali's tap on the depth row for this question (kept when he answers the web card or searches again). */
+  depthPick?: "speed" | "balanced" | "deep";
   answer: string;
   thinking: string;
   job?: string;
@@ -24,10 +26,22 @@ export interface Turn {
   understood?: { text: string; route: string; deep: boolean };
   /** The web search behind this answer: the exact lines sent, when, each step, the sources, the number
    * check, or why it failed. */
-  web?: { query: string; reason?: string; at?: string; sources?: Source[]; failed?: string; steps?: [string, string][]; checked?: CheckedNum[] };
+  web?: {
+    query: string; reason?: string; at?: string; sources?: Source[]; failed?: string; steps?: [string, string][]; checked?: CheckedNum[];
+    /** R2: how deep (speed | balanced | deep), whether Ali picked it, and the most rounds it may take. */
+    depth?: string; picked?: boolean; rounds?: number;
+    /** R6: what came from (or went into) the notebook on this laptop. */
+    saved?: SavedFrom;
+  };
 }
 
-export const newTurn = (user: string): Turn => ({ user, answer: "", thinking: "", unload: [], loading: false });
+export const newTurn = (user: string, depthPick?: Turn["depthPick"]): Turn => ({ user, depthPick, answer: "", thinking: "", unload: [], loading: false });
+
+/** Options when a turn runs again (Ali answered the web card, or "Search again now"): his depth pick
+ *  for that question is kept. Found by the R7 screenshot check: the pick was lost at the card. */
+export function resendOpts(turn: Turn, opts: { refresh?: boolean } = {}): { depth?: "speed" | "balanced" | "deep"; refresh?: boolean } {
+  return turn.depthPick ? { ...opts, depth: turn.depthPick } : { ...opts };
+}
 
 /** One event changes the newest turn. Pure: the same events always give the same turn. */
 export function apply(turn: Turn, e: ChatEvent): Turn {
@@ -39,13 +53,16 @@ export function apply(turn: Turn, e: ChatEvent): Turn {
     case "thinking": return { ...turn, loading: false, thinking: turn.thinking + e.text };
     case "web_ask": return { ...turn, loading: false, webAsk: { reason: e.reason, understood: e.understood, queries: e.queries, clean: e.clean, private: e.private } };
     case "understood": return { ...turn, understood: { text: e.text, route: e.route, deep: e.deep } };
-    case "searching": return { ...turn, web: { query: e.query, reason: e.reason, steps: [] } };
+    case "searching": return { ...turn, web: { query: e.query, reason: e.reason, steps: [], depth: e.depth, picked: e.picked, rounds: e.rounds } };
+    case "web_saved": return { ...turn, web: { ...turn.web, query: turn.web?.query ?? "", saved: { from_saved: e.from_saved, fetched: e.fetched, oldest: e.oldest, stale: e.stale } } };
     case "web_step": return { ...turn, web: { ...turn.web, query: turn.web?.query ?? "", steps: [...(turn.web?.steps ?? []), [e.step, e.detail]] } };
     case "checked": return { ...turn, web: { ...turn.web, query: turn.web?.query ?? "", checked: e.numbers } };
     case "sources": return { ...turn, web: { ...turn.web, query: e.query, at: e.at, sources: e.sources } };
     case "web_failed": return { ...turn, web: { ...turn.web, query: turn.web?.query ?? "", failed: e.code } };
     case "done": return { ...turn, loading: false, model: e.model, done: { finish: e.finish, first_ms: e.first_ms, total_ms: e.total_ms, load_ms: e.load_ms } };
     case "error": return { ...turn, loading: false, error: { code: e.code, detail: e.detail } };
+    // an event this screen doesn't know yet (a newer engine) leaves the turn as it was, never blank
+    default: return turn;
   }
 }
 
@@ -115,7 +132,7 @@ export function fromSaved(s: SavedTurn): Turn {
     unload: [], loading: false,
     done: { finish: s.finish || "stop", first_ms: s.first_ms, total_ms: s.total_ms, load_ms: s.load_ms },
     ask: s.ask ? { code: s.ask[0], detail: s.ask[1] } : undefined,
-    web: s.web ? { query: s.web.query, at: s.web.at || undefined, sources: s.web.failed ? undefined : s.web.sources, failed: s.web.failed ?? undefined, steps: s.web.steps ?? [], checked: s.web.checked ?? [] } : undefined,
+    web: s.web ? { query: s.web.query, at: s.web.at || undefined, sources: s.web.failed ? undefined : s.web.sources, failed: s.web.failed ?? undefined, steps: s.web.steps ?? [], checked: s.web.checked ?? [], saved: s.web.saved ?? undefined } : undefined,
     understood: s.web?.understood ? { text: s.web.understood, route: "search", deep: false } : undefined,
   };
 }
@@ -145,9 +162,66 @@ export const webFailedLine = (lang: Lang, code: string) => t(lang, FAILED[code] 
 const STEP: Record<string, Key> = { known: "web.step.known", search: "web.step.search", read: "web.step.read", round: "web.step.round", blocked: "web.step.blocked", cleaned: "web.step.cleaned" };
 /** S3: one research step as a line ("Searching: …", "Reading nbe.com.eg"). A cleaned line names kinds, never the private words. */
 export function stepLine(lang: Lang, step: string, detail: string): string {
-  if (step === "cleaned") return t(lang, "web.step.cleaned", { list: kindsList(lang, detail.split(",").filter(Boolean)) });
-  if (step === "round") return t(lang, "web.step.round", { n: localDigits(lang, detail) });
-  return t(lang, STEP[step] ?? "web.step.search", { x: detail });
+  return stepLines(lang, step, detail).join(" · ");
+}
+
+const SITE: Record<string, string> = { duckduckgo: "DuckDuckGo", yahoo: "Yahoo", mojeek: "Mojeek", wikipedia: "Wikipedia", "wikipedia-ar": "ويكيبيديا" };
+const ENG: Record<string, Key> = { blocked: "web.eng.blocked", offline: "web.eng.offline", service: "web.eng.service" };
+const WORDS: Record<string, Key> = { not_downloaded: "web.step.wordsNot", no_room: "web.step.wordsRoom", failed: "web.step.wordsFailed" };
+const num = (x: string) => (/^\d+$/.test(x) ? Number(x) : NaN);
+
+/** One research step as one or more lines. "engines" (R1) gives what each site did, then the merge;
+ *  "meaning" (R3) says how the paragraphs were picked. Unknown or broken details fall back safely. */
+export function stepLines(lang: Lang, step: string, detail: string): string[] {
+  if (step === "cleaned") return [t(lang, "web.step.cleaned", { list: kindsList(lang, detail.split(",").filter(Boolean)) })];
+  if (step === "round") {
+    const [n, of] = detail.split("/");
+    return [of ? t(lang, "web.step.round2", { n: localDigits(lang, n), of: localDigits(lang, of) }) : t(lang, "web.step.round", { n: localDigits(lang, detail) })];
+  }
+  if (step === "engines") {
+    const [sites, ...rest] = detail.split("|");
+    const kv = Object.fromEntries(rest.map((p) => p.split(":") as [string, string]));
+    const parts = sites.split(",").filter(Boolean).map((p) => {
+      const [name, what] = p.split(":");
+      const site = SITE[name] ?? name;
+      return Number.isFinite(num(what)) ? t(lang, "web.eng.results", { site, n: num(what) }) : t(lang, ENG[what] ?? "web.eng.service", { site });
+    });
+    const out = [parts.join(" · ")];
+    if (Number.isFinite(num(kv.merged ?? "")) && Number.isFinite(num(kv.both ?? ""))) out.push(t(lang, "web.step.merged", { n: num(kv.merged), both: num(kv.both) }));
+    return out;
+  }
+  if (step === "meaning") {
+    const [how, a, b] = detail.split(":");
+    if (how === "on" && Number.isFinite(num(a))) return [t(lang, "web.step.meaningOn", { n: num(a) })];
+    if (how === "words" && Number.isFinite(num(b))) return [t(lang, WORDS[a] ?? "web.step.wordsNot", { n: num(b) })];
+    return [t(lang, "web.step.meaningOff")];
+  }
+  return [t(lang, STEP[step] ?? "web.step.search", { x: detail })];
+}
+
+const DEPTH: Record<string, Key> = { speed: "depth.speed", balanced: "depth.balanced", deep: "depth.deep" };
+/** The searching card's title: "Searching · Balanced (auto) · round 2 of 3" (round = 1 + rounds started). */
+export function searchingTitle(lang: Lang, web: NonNullable<Turn["web"]>): string {
+  if (!web.depth || !DEPTH[web.depth]) return t(lang, "web.searching");
+  const d = t(lang, DEPTH[web.depth]);
+  const depth = t(lang, web.picked ? "web.byYou" : "web.byAuto", { d });
+  const of = web.rounds ?? 1;
+  if (of <= 1) return t(lang, "web.titleOne", { depth });
+  const n = Math.min(of, 1 + (web.steps ?? []).filter(([k]) => k === "round").length);
+  return t(lang, "web.title", { depth, n, of });
+}
+
+/** R6 under an answer: "saved on this laptop", or "saved 10:42 · 2 h ago" (+ "may be old" when the
+ *  internet failed). `nowS`: unix seconds now (passed in, so tests are exact). Empty when not used. */
+export function savedLine(lang: Lang, saved: SavedFrom | undefined, nowS: number): string {
+  if (!saved || (saved.from_saved === 0 && saved.fetched === 0)) return "";
+  if (saved.from_saved === 0) return t(lang, "web.savedNew");
+  const d = new Date(saved.oldest * 1000);
+  // the time sits in a direction isolate, so "10:42" never turns around inside Arabic text
+  const time = "\u2068" + localDigits(lang, `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`) + "\u2069";
+  const h = Math.max(0, Math.floor((nowS - saved.oldest) / 3600));
+  const ago = h === 0 ? t(lang, "web.agoNow") : h < 48 ? t(lang, "web.agoH", { n: h }) : t(lang, "web.agoD", { n: Math.floor(h / 24) });
+  return t(lang, saved.stale ? "web.savedStale" : "web.savedAt", { time, ago });
 }
 
 /** S4: under the answer, which numbers were found in the sources and which couldn't be confirmed (code decides). */
@@ -183,3 +257,29 @@ export function sourceLine(lang: Lang, s: Source, at: string | undefined): strin
 
 /** The chat list's title: the saved title, or "New chat" if it is somehow empty. */
 export const rowTitle = (lang: Lang, r: ChatRow) => (r.title.trim() ? r.title : t(lang, "chat.new"));
+
+// ---- Settings → Internet (R6 saved searches, R3 meaning model) ----
+/** "4.1 MB" / "٤٫١ ميجا"; under 1 MB → "0.3 MB"; whole MB above 100. */
+export function sizeText(lang: Lang, bytes: number): string {
+  const mb = Math.max(0, bytes) / 1_000_000;
+  const shown = mb >= 100 ? String(Math.round(mb)) : (Math.round(mb * 10) / 10).toFixed(1);
+  return localDigits(lang, shown).replace(/(?<=[٠-٩])\.(?=[٠-٩])/, "٫") + (lang === "ar" ? " ميجا" : " MB");
+}
+
+/** A model size in the app's own MB (the same number the Models screen shows): "127 MB" / "١٢٧ ميجا". */
+export const mbText = (lang: Lang, mb: number) => localDigits(lang, String(Math.max(0, Math.round(mb)))) + (lang === "ar" ? " ميجا" : " MB");
+
+/** The saved-searches line: how many saved pages and their size, or "none yet". */
+export const savedSetLine = (lang: Lang, count: number, bytes: number) =>
+  count > 0 ? t(lang, "set.saved", { n: count, size: sizeText(lang, bytes) }) : t(lang, "set.savedNone");
+
+/** The meaning model's line: its name, size (MB from its file size) and state. */
+export function meaningLine(lang: Lang, m: { name: string; size_mb: number; state: string; have_mb: number }): string {
+  const size = mbText(lang, m.size_mb);
+  const have = mbText(lang, m.have_mb);
+  const state = m.state === "loaded" || m.state === "installed" || m.state === "loading" ? t(lang, "set.meaning.ready")
+    : m.state === "downloading" ? t(lang, "set.meaning.downloading", { have, size })
+    : m.state === "paused" ? t(lang, "set.meaning.paused", { have, size })
+    : m.state === "failed" ? t(lang, "set.meaning.failed") : t(lang, "set.meaning.missing");
+  return t(lang, "set.meaning", { name: m.name, size, state });
+}
