@@ -125,9 +125,10 @@ jobs:
           $env:SUPERAPP_E5_MODEL = (Resolve-Path ../../../third_party/embed/multilingual-e5-small-q8_0.gguf).Path
           cargo test -- --nocapture
 
-      - name: Build the installer
+      - name: Build the installer (work branches: the Tester build, T1; main: the normal one)
         working-directory: app/desktop
-        run: npx tauri build
+        run: |
+          if ("${{ github.ref_name }}" -eq "main") { npx tauri build } else { npx tauri build --features tester }
 
       - name: Upload the installer
         uses: actions/upload-artifact@v4

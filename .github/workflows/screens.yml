@@ -1,0 +1,43 @@
+# T1 tester build (Ali 2026-12-05): new screens without reinstalling. Builds only the screens (the web
+# part) on Linux, packs them with a signed list of every file, and uploads them as "screens". The
+# Tester installer downloads them when Ali presses "Get newest screens" and checks the signature.
+# Started by hand (Ali's GitHub minutes are limited); about 2-3 Linux minutes.
+name: Screens for the tester build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Screen tests + build
+        working-directory: app/desktop
+        run: |
+          npm ci
+          npx vitest run
+          npm run build
+
+      - name: Pack and sign (key from GitHub's secret store)
+        working-directory: app/desktop
+        env:
+          SCREENS_SIGNING_KEY: ${{ secrets.SCREENS_SIGNING_KEY }}
+        run: node scripts/screens_bundle.cjs screens.zip "${GITHUB_SHA::7}"
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: app/desktop/screens.zip
+          retention-days: 30
+          if-no-files-found: error

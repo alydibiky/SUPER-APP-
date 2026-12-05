@@ -334,3 +334,19 @@ fn downloaded_screens_get_the_same_security_rule() {
     assert_eq!(conf["app"]["security"]["csp"].as_str(), Some(tester_desk::CSP));
     assert_eq!(tester_desk::public_key(), None, "no signing key yet: waiting for Ali's OK");
 }
+
+/// End to end: a bundle made by scripts/screens_bundle.cjs (the build server's script) from the real
+/// built screens is accepted by the app's checks. Needs SUPERAPP_SCREENS_BUNDLE (the zip) and
+/// SUPERAPP_SCREENS_PUBKEY (hex); otherwise SKIPPED.
+#[test]
+fn the_build_servers_bundle_is_accepted() {
+    let (Ok(zip), Ok(hex)) = (std::env::var("SUPERAPP_SCREENS_BUNDLE"), std::env::var("SUPERAPP_SCREENS_PUBKEY")) else { println!("SKIPPED: set SUPERAPP_SCREENS_BUNDLE and SUPERAPP_SCREENS_PUBKEY"); return };
+    let mut pk = [0u8; 32];
+    for (i, b) in pk.iter_mut().enumerate() { *b = u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16).unwrap(); }
+    let bytes = std::fs::read(zip).unwrap();
+    let v = verify(&bytes, &pk, SCREENS_API).unwrap_or_else(|e| panic!("refused: {e:?}"));
+    assert!(v.files.contains_key("index.html") && v.files.len() >= 3, "{:?}", v.files.keys().collect::<Vec<_>>());
+    println!("accepted: commit {} · {} files · api {}", v.manifest.commit, v.files.len(), v.manifest.api);
+    // and the same bundle signed by another key is refused
+    assert_eq!(verify(&bytes, &public(&key(3)), SCREENS_API).err(), Some(BundleError::BadSignature));
+}
