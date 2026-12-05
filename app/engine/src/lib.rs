@@ -28,6 +28,7 @@ pub mod memory;
 pub mod probe;
 pub mod rng;
 pub mod router;
+pub mod skills;
 pub mod status;
 pub mod stream;
 pub mod supervisor;

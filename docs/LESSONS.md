@@ -1537,3 +1537,30 @@ None                                                // anything else → no line
 (The preview's bank prices are example numbers, not a real bank's.)
 
 **5. Practice for Ali.** The bank buys the dollar at 48.45 and sells it at 48.55. You have 10,000 EGP and want dollars: which price does the bank use, and how many dollars do you get? (Answer: the **sell** price, because the bank is selling you dollars. 10,000 ÷ 48.55 = 205.97 USD.)
+
+## Lesson 35 — Skills: reading Claude-format skill files and picking one (المهارات)
+
+**1. What we built and why.**
+*Analogy:* a workshop has a shelf of instruction cards: "How to write a crane quote", "How to check a crane every morning". Each card has a **title** and a **one-line "use me when…"** on top, then the steps. When a job comes in, the foreman reads only the top lines and takes the one card that clearly fits. If two cards fit about equally, he asks instead of guessing.
+*Real explanation:* `app/engine/src/skills.rs` reads a skill's `SKILL.md` in the same format Claude uses (an open format, agentskills.io), so one skill works in both places. A header between two `---` lines holds `name` and `description`, and the instructions follow. Code checks the name rule (lowercase letters, digits and hyphens, at most 64), that the description is 1–1,024 characters, that no key appears twice, and that the header is not broken. Then `pick` makes a fast first choice by words (English and Egyptian Arabic). It is **sure** only when one skill clearly wins. Otherwise it says **unsure** and lists the candidates, so the manager model or Ali decides. The screens wait for Ali's pick on the options page (K1–K4).
+
+**2. The key code** (`skills.rs`, `pick`, shortened)
+```rust
+let rare = |w| 1.0 / (how many skills use this word);   // "crane" in 3 skills counts less
+for each skill: score = Σ rare(w) for the request's words found in its name + description;
+match best two {
+    best has ≥ 2 matching words && best ≥ 2 × next  => Pick::Sure(best),
+    nothing matched                                  => Pick::None,
+    _                                                => Pick::Unsure(close ones), // never a guess
+}
+```
+- Arabic spellings are made the same first: أ/إ/آ → ا, ة → ه, ى → ي, "ال" taken off, so "الونش" and "ونش" match.
+- The "2 ×" was **measured**, not guessed: 1.5× gave 14 sure-and-wrong picks in 11,001, 2× gave 10, and 2.5× gave 5 but settled 8 % fewer on its own.
+
+**3. Safety.**
+- *Scripts:* a skill folder may contain programs. `has_scripts` finds them (.py, .ps1, .exe…, any depth; a folder too deep counts as "has scripts"), and the app must ask Ali before running anything. Reading a skill never runs it.
+- *Broken files:* a skill that is half wrong is refused whole, with the reason. **Bug found by the generator:** a file that forgot its closing `---`, with a `---` lower down, silently swallowed one line of instructions into the header. Now any line in the header that isn't `key: value` refuses the file.
+- *Size:* SKILL.md over 256 KB is refused (it can't fill memory).
+- *Tests:* reading: 10,000 + 10,000 held-out + 2,500 every run, normal and HARD (BOM, Windows line ends): 45,000/45,000. Generator fixed openly: some "bad names" it made were actually valid. Mutation check 5/5 caught. Picking, on 10 skills from Ali's work: off-topic requests ("الجو عامل ايه") picked **0** skills (2,944 tried). On-topic: **54 %** settled by words alone; **0.09–0.14 %** sure and wrong (all with a stray word from another job, e.g. "crane quotation please hooks"); the rest go to the model as "unsure" with the right skill listed 98 % of the time.
+
+**4. Practice for Ali.** Write a SKILL.md for "Turkish practice" with a name and a description that follow the rules. Then check: is `Turkish_Practice` a valid name? (No: capitals and `_` aren't allowed. Use `turkish-practice`.)
