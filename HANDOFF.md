@@ -15,6 +15,21 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-05 (night) — R4 accuracy checks + T1 tester build; GitHub minutes saved
+- **Done:**
+  - Ali's picks: A1 A3 B2 B3 B4 (note: "only if sure of both, accurate from the first time, tools to say which is more reliable") B5, T1 OK. R4 combined page published: https://claude.ai/artifact/GUf8xXSwTRXceuTvJwzTyf (MOCKUPS.md, "Waiting for Ali's OK").
+  - **Accuracy (engine, by code)** `app/engine/src/trust.rs` (4d3bd59) + wired into the chat (1943534): most reliable pages read first; each source's kind/date/reliability told to the model; ✓✓ only from 2 different sites; page dates (never from the text); more reliable value wins, both only when both high; every [n] sentence checked (number_missing / words_missing / unchecked). 120k generated + held-out 100 %, 7/7 mutations; real-engine chat 8/8. One real bug fixed: "[1][2]" after a full stop glued sentences. Lesson 26.
+  - **T1 tester build** (5f3da88 → 9dbaf13): `tester.rs` (verify signed bundle: signature, SHA-256 of every file, no extra/missing/doubled, safe paths, API level, 60 MB/3,000 files; install via .part; fetch newest "screens" artifact, key only to api.github.com, none to storage), `tester_desk.rs` (key in Windows Credential Manager, check/use/back), `tester://` screens with the same CSP, only with `--features tester`. Settings → Tester section (EN/AR, light/dark, `docs/img/tester_*`). Build side: `scripts/screens_bundle.cjs`, `.github/workflows/screens.yml` (by hand only). 32.5k bundles 100 %, 6+2 mutations caught, real dist packed by the script accepted end to end. Lesson 27.
+  - **GitHub minutes** (Ali: 1,807/2,000 used, resets 2027-01-01): `windows.yml` runs only on main (not for docs/mockups) or by hand; every commit ends with `[skip ci]`; no CI run this session. Cancelled 2 doc-only runs.
+- **Not done / blocked:**
+  - Tester window + IPC never run on Windows (no minutes spent; needs a Windows build). WinStore only compile-checked in a scratch crate.
+  - `screens.yml` with workflow_dispatch must be on main to be started by hand (or switch to a push trigger on screen paths).
+  - R4 screens (report card, plan, ✓✓, dates, "Why?", cite states) not built: wait for Ali's OK.
+  - S7/S8, R7 live check on the PX13.
+- **Waiting on Ali:** (1) OK to create the Ed25519 signing key (private half → GitHub secret SCREENS_SIGNING_KEY, never committed; public hex → `app/desktop/src-tauri/tester_public_key.txt`, now "none"). (2) OK on the R4 combined page. (3) Set a $0 Actions budget in GitHub billing (his setting). (4) OK before any Windows CI run (~20+ min each).
+- **Next step:** read Ali's answers. On key OK: make the key, put the secret, write the public hex, run the end-to-end tester test. On R4 OK: build the screens exactly as the combined page.
+- **Lesson:** "Lesson 26" and "Lesson 27" in docs/LESSONS.md.
+
 ### 2026-12-05 (end) — R7 screens built (Ali's OK); option 2 + R4/accuracy options pages published
 - **Done:**
   - R7 screens (commit 323443d): depth row (Auto/Speed/Balanced/Deep), "what each search site did" lines, saved tag + "Search again now", Settings → saved pages size + "Move to trash…", meaning model 127 MB download (asks first, progress, pause, restarts the engine). EN/AR, light/dark, screenshots `docs/img/r7_*`. Front-end 65 tests, tsc clean. Lesson 25 covers it.
