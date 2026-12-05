@@ -48,7 +48,7 @@ fn text(r: &mut R, n: usize) -> String {
 
 fn chat(r: &mut R, id: String) -> SavedChat {
     let n = 1 + r.below(6);
-    let turns: Vec<SavedTurn> = (0..n).map(|_| { let (nu, na) = (1 + r.below(20), r.below(40)); SavedTurn { date: None,
+    let turns: Vec<SavedTurn> = (0..n).map(|_| { let (nu, na) = (1 + r.below(20), r.below(40)); SavedTurn { date: None, skills: vec![], skill_made: None,
         user: text(r, nu),
         answer: text(r, na),
         thinking: if r.below(3) == 0 { text(r, 5) } else { String::new() },

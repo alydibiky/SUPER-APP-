@@ -1619,3 +1619,87 @@ for r in sols:
 - *Not done yet:* wiring into the chat (the model writes the request, Rust starts the helper), and packing Python into the installer (PyInstaller, to be proven on the PX13 against Windows Defender).
 
 **4. Practice for Ali.** Solve 2x + 3 = 7 by hand, then "put it back": does 2·2 + 3 really give 7? Now try x² = −4: what does the solver say? (Answer: x = −2i and x = 2i. There's no real answer, and the complex ones are exact.)
+
+## Lesson 38 — Skills like Claude: the AI picks, code checks (المهارات زي Claude)
+
+**1. What we built and why.**
+*Analogy:* a new engineer joins your company. On day one, you don't make him read every procedure book. You give him the **table of contents**: one line per procedure ("Crane quotation: use when a client asks for a price"). When a job comes in, **he** decides which procedure fits, opens only that one, and opens its appendix (the rate sheet) only if the steps say so. The safety officer (code) only checks that the procedure he opened really exists, and keeps the dangerous tools locked.
+*Real explanation:* your picks were AI1, K-AI and K-U1 to K-U5 (2026-12-05: "exactly like Claude").
+- **K-AI and K-U2 (`chat.rs`, `skill_step`):**
+  - Before each answer, the model sees only each switched-on skill's **name and description** and answers `{"skill": "<name>"}` or `{"skill": "none"}`.
+  - The old word match is now only a **hint** in that request.
+  - Code checks the answer is an exact, switched-on name. Only then is `SKILL.md` read (📖 "Reading skill: …").
+  - Extra files are read only if the model names them (📄), at most 3, text only, 64 KB each.
+  - Scripts are **never run**: ⏳ "they wait for the locked code box".
+- **K-U1 (`SkillsScreen.tsx` + `skills_store.rs`):**
+  - The Skills screen lists your skills and the built-in ones, each with On/Off and Show instructions.
+  - Upload takes a `.zip` or `SKILL.md` made in Claude.
+  - Remove and Replace ask first, and the old copy goes to the skills trash.
+- **K-U3:**
+  - "+ Create with AI" opens the chat with "Make a new skill". The built-in `skill-creator` skill asks a few questions, writes the skill, tries it on 3 examples, and puts it in a ```skill block.
+  - Code checks that block, and a card offers **"Save to my skills"**. Only your tap saves it.
+- **K-U4:** "Download for Claude (.zip)" saves to `Documents/Super App/Skills/<name>.zip`, never over an existing file.
+- **AI1** is now written in `CLAUDE.md` and `docs/PRINCIPLES.md`: the AI does the work, and code checks the exact things.
+
+**2. The key code** (`chat.rs`, `skill_step`, shortened)
+```rust
+let menu = names_and_descriptions_of_switched_on_skills();        // level 1: never the instructions
+let hint = skills::pick(&bags, text);                              // word match = only a hint
+let raw  = ask_model(skills::pick_messages(&menu, &hint, &history, text), 80)?;
+let name = skills::parse_pick(&raw, &names)?;                      // code: exact real name, or nothing
+let skill = store.read(&name).ok()?;                               // level 2: SKILL.md
+emit(Skill { step: "read", name });                                // 📖 on screen
+for f in parse_files(&ask_model(files_messages(..), 120)?, &readable) {
+    files.push(store.read_file(&name, &f)?);                       // level 3: only listed text files
+}
+if row.has_scripts { emit(Skill { step: "scripts_wait", .. }); }   // ⏳ never run here
+Some(skill_note(&name, &skill.body, &files))                       // what the answering model reads
+```
+- `parse_pick` accepts JSON with fences, `<think>` text, other capital letters, or spaces around it. A made-up name ("crane-quote") or a switched-off one gives **nothing**: it never guesses.
+- `skill_note` caps the instructions at 12,000 characters and says when it cut them. It also says a skill can't change the safety rules.
+
+**3. Safety.**
+- *Upload safety (`import_zip`):*
+  - **No path outside the folder:** `../`, `/abs`, `C:` and `..\` are refused.
+  - **No links:** symbolic links are refused.
+  - **Size limits:** at most 200 files and 20 MB unpacked. A file's declared size is checked first, and the real bytes are counted too, because a "zip bomb" can lie about its size.
+  - **One skill per .zip.**
+  - **Nothing half-made:** the upload is written to a temp folder, then moved into place in one step.
+  - **Mac junk is skipped:** `__MACOSX` folders and `.DS_Store` files are left out.
+- *Never deleted for good:* Replace and Remove move the old folder to `skills/.trash/`.
+- *Built-in skills* can be switched off but not replaced or removed.
+- *Bugs found by the tests and fixed:*
+  - Two removes in the same millisecond tried to use the same trash name and failed. The name now gets `-1`, `-2`…
+  - With Windows line ends, hiding the ```skill block left 4 blank lines.
+  - Older than today: on a narrow window, every screen scrolled sideways (458 px in 390 px). Fixed once in the shared layout rule.
+- *Tests:*
+  - **Store generator:** 2,500 every run + 10,000 + 10,000 held-out = **22,500/22,500**. It mixes good uploads with 11 kinds of trap, half of them HARD (BOM, Windows line ends, invisible direction marks, emoji, Arabic digits). It also proves nothing was written outside the skills folder and no temp folder was left behind.
+  - **Model-reply checker:** 22,500/22,500 across 90 different reply shapes.
+  - **Pretend-engine chat tests (4):**
+    - the pick request holds no instructions;
+    - a made-up or switched-off name loads nothing;
+    - scripts are not read and not run;
+    - with no skills on, no extra request is made.
+  - **Screen lines:** 22,500 in both languages.
+  - **Screenshots:** EN/AR, light/dark, 1280 and 390 px.
+- *Not measured yet (honest):* **how often the real models pick the right skill.** The checks above test the code around the model, not the model's own choice. That needs the PX13 with real models. Each pick and its time is written in "What the app decided" as `skill … pick_ms:…`.
+
+**4. How it looks.** `docs/img/skills_screen_ar_dark.png` (Skills screen), `docs/img/skills_creator_en_light.png` (the creator's answer with "Save to my skills"), `docs/img/skills_quote_ar_light.png` (📖 reading the skill, 📄 reading its rate file).
+```
+Ali: "عرض سعر ونش ٥٠ طن"
+  → model sees:  crane-quotation: Write a crane rental quotation…   (names + descriptions only)
+  → model says:  {"skill": "crane-quotation"}   → code: real + switched on ✓
+  → 📖 Reading skill: crane-quotation → 📄 Reading reference/rates.md → answer
+```
+
+**5. Practice for Ali.** In Claude, make a small skill (for example `turkish-practice`), download it as a `.zip`, and upload it on the Skills screen. Then ask the chat something that fits it, and watch for the 📖 line. Then switch it Off and ask again: the 📖 line should not appear.
+
+**6. New terms.**
+- skill / مهارة: an instruction file for one kind of job.
+- description / الوصف: the one line the AI reads to decide.
+- progressive loading / تحميل على مراحل: names first, the instructions only when picked, extra files only when needed.
+- zip bomb / قنبلة zip: a tiny .zip that unpacks into something huge.
+- path traversal / الخروج من الفولدر: a file name like `../x` that tries to write outside its folder.
+- trash / سلة: where removed things wait, so nothing is lost by mistake.
+- built-in / جاهزة مع التطبيق: comes inside the app.
+- hint / تلميح: a suggestion the AI may ignore.

@@ -135,6 +135,20 @@ pub enum ChatEvent {
     Date {
         card: Box<crate::date_turn::DateCard>,
     },
+    /// A skill step (K-U2): step = read (SKILL.md read) | file (an extra file read, detail = its path)
+    /// | scripts_wait (the skill has scripts; they wait for the locked code box).
+    Skill {
+        step: String,
+        name: String,
+        #[serde(default)]
+        detail: String,
+    },
+    /// The answer holds a new skill written by the skill creator (K-U3): checked by code; Ali's tap saves it.
+    SkillMade {
+        name: String,
+        description: String,
+        text: String,
+    },
     /// code: engine_not_ready | busy | empty | nothing_downloaded | nothing_fits | manual_too_big | load | engine | in_stream | stopped
     Error {
         code: String,
@@ -223,6 +237,8 @@ pub struct ChatDesk {
     money_fix: Mutex<Option<MoneyFix>>,
     /// Settings → Dates: calendar, Ali's "Egypt announced" fixes, the Hijri line (on this laptop).
     pub dates: crate::date_turn::DateStore,
+    /// Ali's skills (K-U1–U5); None in tests that don't use them.
+    pub skills: Option<crate::skills_store::SkillStore>,
 }
 
 /// One event changes the turn being saved, the same way the screen's `apply` does.
@@ -301,6 +317,12 @@ pub fn record(t: &mut SavedTurn, e: &ChatEvent) {
         ChatEvent::Money { card } => t.money = Some((**card).clone()),
         ChatEvent::MoneyAsk { ask } => t.money_ask = Some(ask.clone()),
         ChatEvent::Date { card } => t.date = Some((**card).clone()),
+        ChatEvent::Skill { step, name, detail } => t.skills.push(crate::chats::SkillStep {
+            step: step.clone(),
+            name: name.clone(),
+            detail: detail.clone(),
+        }),
+        ChatEvent::SkillMade { name, description, text } => t.skill_made = Some((name.clone(), description.clone(), text.clone())),
         ChatEvent::Error { .. } => {}
     }
 }
@@ -507,6 +529,76 @@ impl ChatDesk {
         });
         emit(ChatEvent::Token { text: line.clone() });
         self.finish_tool(desk, text, line, "money", "money", t0, emit)
+    }
+
+    pub fn with_skills(mut self, skills: crate::skills_store::SkillStore) -> Self {
+        self.skills = Some(skills);
+        self
+    }
+
+    /// 3c: skills, like Claude (K-AI). The model sees only names and descriptions and picks one or
+    /// none; code checks the pick is a real, switched-on skill. Only then are its instructions read,
+    /// and extra files only if the model asks for them. Returns the note the answering model reads.
+    pub fn skill_step(
+        &self,
+        port: u16,
+        model: &str,
+        cancel: &AtomicBool,
+        desk: &ModelsDesk,
+        text: &str,
+        emit: &mut dyn FnMut(ChatEvent),
+    ) -> Option<String> {
+        use superapp_engine::skills;
+        let store = self.skills.as_ref()?;
+        let on = store.enabled();
+        if on.is_empty() {
+            return None;
+        }
+        let t = std::time::Instant::now();
+        let menu: Vec<(String, String)> = on.iter().map(|r| (r.name.clone(), r.description.clone())).collect();
+        let names: Vec<String> = on.iter().map(|r| r.name.clone()).collect();
+        let bags: Vec<skills::Skill> = on
+            .iter()
+            .map(|r| skills::Skill { name: r.name.clone(), description: r.description.clone(), body: String::new(), extra: vec![] })
+            .collect();
+        // the word match is only a hint for the model
+        let hint: Vec<String> = match skills::pick(&bags, text) {
+            skills::Pick::Sure(i) => vec![names[i].clone()],
+            skills::Pick::Unsure(v) => v.into_iter().take(3).map(|i| names[i].clone()).collect(),
+            skills::Pick::None => vec![],
+        };
+        let ask = |msgs: Vec<Msg>, max: u32| stream::chat(port, model, &msgs, Some(max), cancel, &mut |_| {}).ok().map(|a| a.text);
+        let raw = ask(skills::pick_messages(&menu, &hint, &self.history(), text), 80)?;
+        let Some(name) = skills::parse_pick(&raw, &names) else {
+            desk.log("skill", "none", format!("pick_ms:{} hint:{}", t.elapsed().as_millis(), hint.join(",")));
+            return None;
+        };
+        let skill = store.read(&name).ok()?;
+        emit(ChatEvent::Skill { step: "read".into(), name: name.clone(), detail: String::new() });
+        let row = store.row(&name)?;
+        const TEXT: &[&str] = &["md", "txt", "csv", "json", "yaml", "yml", "tsv", "xml", "html"];
+        let readable: Vec<String> = row
+            .files
+            .iter()
+            .filter(|f| f.rsplit_once('.').is_some_and(|(_, x)| TEXT.contains(&x.to_ascii_lowercase().as_str())))
+            .cloned()
+            .collect();
+        let mut files = vec![];
+        if !readable.is_empty() && !cancel.load(Ordering::SeqCst) {
+            if let Some(r) = ask(skills::files_messages(&name, &skill.body, &readable, text), 120) {
+                for f in skills::parse_files(&r, &readable) {
+                    if let Ok(body) = store.read_file(&name, &f) {
+                        emit(ChatEvent::Skill { step: "file".into(), name: name.clone(), detail: f.clone() });
+                        files.push((f, body));
+                    }
+                }
+            }
+        }
+        if row.has_scripts {
+            emit(ChatEvent::Skill { step: "scripts_wait".into(), name: name.clone(), detail: String::new() });
+        }
+        desk.log("skill", &name, format!("pick_ms:{} files:{} hint:{}", t.elapsed().as_millis(), files.len(), hint.join(",")));
+        Some(skills::skill_note(&name, &skill.body, &files))
     }
 
     pub fn with_dates(mut self, dates: crate::date_turn::DateStore) -> Self {
@@ -1301,8 +1393,20 @@ impl ChatDesk {
         }
         self.last_web.store(used_web, Ordering::SeqCst);
         // 4: stream
+        // 3c: skills (K-AI): the model picks, code checks
+        let skill_note = self.skill_step(port, &model, &cancel, desk, text, emit);
+        if cancel.load(Ordering::SeqCst) {
+            return emit(ChatEvent::Error {
+                code: "stopped".into(),
+                detail: String::new(),
+            });
+        }
+        let note = match (web_note, skill_note) {
+            (Some(w), Some(k)) => Some(format!("{w}\n\n{k}")),
+            (w, k) => w.or(k),
+        };
         let today = self.today.lock().unwrap().clone();
-        let msgs = messages(today.as_deref(), web_note.as_deref(), &self.history(), text);
+        let msgs = messages(today.as_deref(), note.as_deref(), &self.history(), text);
         let r = stream::chat(port, &model, &msgs, max_tokens, &cancel, &mut |p| match p {
             Piece::Text(t) => emit(ChatEvent::Token { text: t.clone() }),
             Piece::Thinking(t) => emit(ChatEvent::Thinking { text: t.clone() }),
@@ -1382,6 +1486,16 @@ impl ChatDesk {
                             numbers,
                             cites,
                             copies,
+                        });
+                    }
+                }
+                // K-U3: a skill written in the answer, checked by code; only Ali's tap saves it
+                if let Some(made) = superapp_engine::skills::created_in(&a.text) {
+                    if let Ok(sk) = superapp_engine::skills::parse(&made) {
+                        emit(ChatEvent::SkillMade {
+                            name: sk.name,
+                            description: sk.description,
+                            text: made,
                         });
                     }
                 }

@@ -4,6 +4,7 @@ import type { ChatEvent, ChatRow, CheckedCite, CheckedNum, MoneyAsk, MoneyCard, 
 import { localDigits, plural, t, type Key, type Lang } from "./i18n";
 import { jobLabel } from "./modelsText";
 import type { Job } from "./models";
+import type { SkillStep } from "./skillsText";
 
 export interface Turn {
   user: string; // exactly as Ali typed it
@@ -41,6 +42,10 @@ export interface Turn {
   moneyAsk?: MoneyAsk;
   /** Hijri dates (U1–U5): the card Rust worked out. */
   date?: DateCard;
+  /** K-U2: the skill steps (the model picked, code checked): read | file | scripts_wait. */
+  skills?: SkillStep[];
+  /** K-U3: a new skill written in this answer, checked by code; "Save to my skills" keeps it. */
+  made?: { name: string; description: string; text: string };
 }
 
 export const newTurn = (user: string, depthPick?: Turn["depthPick"]): Turn => ({ user, depthPick, answer: "", thinking: "", unload: [], loading: false });
@@ -67,6 +72,8 @@ export function apply(turn: Turn, e: ChatEvent): Turn {
     case "checked": return { ...turn, web: { ...turn.web, query: turn.web?.query ?? "", checked: e.numbers, cites: e.cites ?? [], copies: e.copies ?? [] } };
     case "sources": return { ...turn, web: { ...turn.web, query: e.query, at: e.at, sources: e.sources } };
     case "web_failed": return { ...turn, web: { ...turn.web, query: turn.web?.query ?? "", failed: e.code } };
+    case "skill": return { ...turn, skills: [...(turn.skills ?? []), { step: e.step, name: e.name, detail: e.detail }] };
+    case "skill_made": return { ...turn, made: { name: e.name, description: e.description, text: e.text } };
     case "money": return { ...turn, loading: false, money: e.card };
     case "money_ask": return { ...turn, loading: false, moneyAsk: e.ask };
     case "date": return { ...turn, loading: false, date: fullCard(e.card) };
@@ -159,6 +166,8 @@ export function fromSaved(s: SavedTurn): Turn {
     understood: s.web?.understood ? { text: s.web.understood, route: "search", deep: false } : undefined,
     money: s.money ?? undefined, moneyAsk: s.money_ask ?? undefined,
     date: s.date ? fullCard(s.date) : undefined,
+    skills: s.skills?.length ? s.skills.map((k) => ({ step: k.step, name: k.name, detail: k.detail ?? "" })) : undefined,
+    made: s.skill_made ? { name: s.skill_made[0], description: s.skill_made[1], text: s.skill_made[2] } : undefined,
   };
 }
 

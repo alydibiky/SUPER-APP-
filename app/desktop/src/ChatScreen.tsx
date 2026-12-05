@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { datesUseEgypt, HIJRI_QUERY, type DateCard } from "./chat";
 import { alsoMoves, dateBig, dateCopy, dateSub, differsLine, fixError, holFoot, holidayLines, hijriText, kindTag, sitesLine, whyLaptop, workingMinus, workingRange } from "./dateText";
 import { clearChat, currentChat, onChat, openChat, sendChat, stopChat, type Depth, type MoneyAsk, type MoneyCard, type MoneyFix, type SendOpts, type Source, type WebChoice } from "./chat";
+import { saveMadeSkill } from "./skills";
+import { existsName, skillError, skillStepLine, withoutSkillBlock } from "./skillsText";
 import { apply, askLine, choiceLabel, moneyAskTitle, moneyBank, moneyCheck, moneyHidesAnswer, moneyMaths, moneyRate, moneyRead, moneyResult, moneySource, moneySteps, busy, checkedLines, citeWarnings, copyLines, copyTag, errorLine, fromSaved, isReport, levelTag, loadingLine, marksKey, metaLine, newTurn, PLAN_MAX, planLines, privateLine, reportStats, resendOpts, savedLine, searchingTitle, shownAnswer, sourceLine, stepLines, webFailedLine, webWhy, whyLines, type Turn } from "./chatText";
 import { localDigits, t, type Lang } from "./i18n";
 import { getView } from "./models";
@@ -183,6 +185,31 @@ function printReport(el: HTMLElement | null) {
   } catch { done(); }
 }
 
+/** K-U3: the skill the skill creator wrote, checked by code in Rust. Only Ali's tap saves it; a skill
+ * with the same name is replaced only after he says so (the old one goes to the skills trash). */
+function MadeSkill({ lang, made }: { lang: Lang; made: { name: string; description: string; text: string } }) {
+  const [state, setState] = useState<{ done?: boolean; ask?: string; err?: string }>({});
+  const save = (replace: boolean) => saveMadeSkill(made.text, replace).then((r) => {
+    if ("ok" in r) return setState({ done: true });
+    const n = existsName(r.err);
+    setState(n ? { ask: n } : { err: r.err });
+  });
+  return (
+    <div className="webcard" data-testid="skill-made">
+      <b dir="auto">{t(lang, "skills.made", { name: "\u2068" + made.name + "\u2069" })}</b>
+      <div className="small" dir="auto">{made.description}</div>
+      <details className="small"><summary className="mute">{t(lang, "skills.showMade")}</summary><pre className="skillbody" dir="ltr" data-testid="skill-made-text">{made.text}</pre></details>
+      {state.done ? <p className="ok small" data-testid="skill-made-saved">{t(lang, "skills.madeSaved")}</p>
+        : state.ask ? (<div className="confirm small" role="alertdialog">
+            <span>{skillError(lang, "exists:" + state.ask)}</span>
+            <div className="row wrap"><button className="gold" onClick={() => save(true)}>{t(lang, "skills.replace")}</button><button className="ghost" onClick={() => setState({})}>{t(lang, "skills.cancel")}</button></div>
+          </div>)
+        : <div className="row wrap"><button className="gold" onClick={() => save(false)} data-testid="skill-made-save">{t(lang, "skills.saveMade")}</button></div>}
+      {state.err && <p className="warn small">{skillError(lang, state.err)}</p>}
+    </div>
+  );
+}
+
 export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, onWorking }: {
   lang: Lang; first?: { text: string; n: number } | null;
   /** Open a saved chat (from the side list). n changes each time, so the same chat can be reopened. */
@@ -289,6 +316,9 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
               {tn.understood && tn.understood.text && (
                 <p className="small understood" dir="auto" data-testid="understood">💡 {t(lang, "web.understood")} {tn.understood.text}{tn.understood.deep && <span className="mute"> · {t(lang, "web.deep")}</span>}</p>
               )}
+              {tn.skills && tn.skills.length > 0 && (
+                <ul className="steps small skillsteps" data-testid="skill-steps">{tn.skills.map((k, j) => <li key={j} dir={lang === "ar" ? "rtl" : "ltr"}>{skillStepLine(lang, k)}</li>)}</ul>
+              )}
               {tn.webAsk && (() => {
                 const a = tn.webAsk;
                 const live = i === turns.length - 1 && !working;
@@ -342,7 +372,8 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
               {tn.money && <MoneyBox lang={lang} c={tn.money} live={i === turns.length - 1 && !working} onPick={(f) => pickMoney(i, f)} />}
               {tn.date && <DateBox lang={lang} c={tn.date} live={i === turns.length - 1 && !working} onWeb={() => choose(i, { kind: "search", queries: [HIJRI_QUERY] })} />}
               {tn.moneyAsk && <MoneyAskBox lang={lang} a={tn.moneyAsk} live={i === turns.length - 1 && !working} onPick={(f) => pickMoney(i, f)} />}
-              {tn.answer && !moneyHidesAnswer(tn) && <p dir="auto" className={"pre" + (tn.why?.startsWith("tool") ? " result" : "")}>{shownAnswer(lang, tn)}{busy(tn) && <span className="caret" />}</p>}
+              {tn.answer && !moneyHidesAnswer(tn) && <p dir="auto" className={"pre" + (tn.why?.startsWith("tool") ? " result" : "")}>{tn.made ? withoutSkillBlock(shownAnswer(lang, tn)) : shownAnswer(lang, tn)}{busy(tn) && <span className="caret" />}</p>}
+              {tn.made && tn.done && <MadeSkill lang={lang} made={tn.made} />}
               {tn.web?.checked && tn.web.checked.length > 0 && tn.done && (() => {
                 const c = checkedLines(lang, tn.web.checked);
                 return (<div className="small" data-testid="web-checked">

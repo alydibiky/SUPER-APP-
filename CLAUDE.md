@@ -39,7 +39,7 @@ Ali (Egyptian, Arabic and English). He is not a developer yet. He is learning to
 - **Targeted fixes, no rewrites**, unless Ali asks for a redesign.
 
 ## Quality — "ready = no mistakes"
-- **Code decides exact things, the model decides fuzzy things.** Money, measurements, cutting lists, dates, lookups in Ali's data and file safety are done by code and tested. An answer from Ali's data says where it came from, with a way to open it.
+- **The AI does the work; code checks the exact things (Ali's pick AI1, 2026-12-05).** The model understands, plans, picks tools and skills, and writes answers and files, like Claude. Code checks money, measurements, cutting lists, dates, lookups in Ali's data and file safety; on a mismatch the model is told and fixes it before Ali sees the answer. Checkers are tested. An answer from Ali's data says where it came from, with a way to open it.
 - **Every mistake Ali finds gets a test** so it can never come back. Fix first, then add the test that would have caught it.
 - **Fix the cause in the one shared place** that decides it. Never patch one screen.
 - **10,000 scenarios per feature:** a generator of 10,000 different cases that checks the details (the right number, date, name), plus:

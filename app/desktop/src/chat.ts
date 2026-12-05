@@ -26,6 +26,10 @@ export type ChatEvent =
   | { kind: "money_ask"; ask: MoneyAsk }
   /** Hijri dates (Ali's OK 2026-12-05, U1–U5): worked out in Rust (src-tauri/src/date_turn.rs). */
   | { kind: "date"; card: DateCard }
+  /** K-U2: a skill step (read | file | scripts_wait), decided by the model and checked by code in Rust. */
+  | { kind: "skill"; step: string; name: string; detail: string }
+  /** K-U3: the answer holds a new skill (checked by code); Ali's tap saves it. */
+  | { kind: "skill_made"; name: string; description: string; text: string }
   | { kind: "done"; model: string; finish: string; first_ms: number | null; total_ms: number; load_ms: number }
   | { kind: "error"; code: string; detail: string };
 
@@ -305,6 +309,7 @@ export interface SavedTurn {
   user: string; answer: string; thinking: string; job: string; model: string; why: string; finish: string;
   first_ms: number | null; total_ms: number; load_ms: number; ask: [string, string] | null;
   money?: MoneyCard | null; money_ask?: MoneyAsk | null; date?: DateCard | null;
+  skills?: { step: string; name: string; detail: string }[]; skill_made?: [string, string, string] | null;
   web?: { query: string; at: string; sources: Source[]; failed: string | null; understood?: string; depth?: string; steps?: [string, string][]; checked?: CheckedNum[]; cites?: CheckedCite[]; copies?: [number, number][]; saved?: SavedFrom | null } | null;
 }
 export interface SavedChat { id: string; title: string; created_ms: number; updated_ms: number; turns: SavedTurn[] }
@@ -483,8 +488,14 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {})
     searched = { query: web.queries.join(" · "), at, sources, understood, steps };
   }
   emit({ kind: "plan", job: ar ? "EgyptianArabic" : "General", sure: true, model: ar ? "jais" : "brain", why: "best", unload: [] });
+  // K-U2/K-U3 preview: the skill steps the real model + Rust would show (the real pick is the model's, checked by code)
+  const makeSkill = !searched && /make a (new )?skill|save this way as a skill|اعمل مهارة|احفظ الطريقة/i.test(text);
+  const quote = !searched && !makeSkill && /عرض سعر|quot/i.test(text);
+  const skillSteps: { step: string; name: string; detail: string }[] = makeSkill ? [{ step: "read", name: "skill-creator", detail: "" }]
+    : quote ? [{ step: "read", name: "crane-quotation", detail: "" }, { step: "file", name: "crane-quotation", detail: "reference/rates.md" }] : [];
+  for (const st of skillSteps) { await new Promise((r) => setTimeout(r, 250)); emit({ kind: "skill", ...st }); }
   const deep = !!searched && opts.depth === "deep";
-  const words = (deep ? PREVIEW_DEEP_ANSWER[ar ? "ar" : "en"] : searched
+  const words = (makeSkill ? PREVIEW_CREATOR[ar ? "ar" : "en"] : quote ? (ar ? "ده رد تجريبي في المعاينة باستخدام مهارة عرض سعر الونش. الرد الحقيقي هييجي من الموديل على اللابتوب." : "This is a preview answer using the crane-quotation skill. The real answer comes from the model on your laptop.") : deep ? PREVIEW_DEEP_ANSWER[ar ? "ar" : "en"] : searched
     ? (ar ? "ده رد تجريبي في المعاينة: السعر 48.50 [1] و 12.27 [2]. الرد الحقيقي هييجي من الموديل على اللابتوب." : "This is a preview answer: the rate is 48.50 [1] and 12.27 [2]. The real answer comes from the model on your laptop.")
     : (ar ? "ده رد تجريبي في المعاينة. الرد الحقيقي هييجي من الموديل على اللابتوب." : "This is a preview answer. The real answer comes from the model on your laptop.")).split(/(?<= )/);
   const t0 = performance.now();
@@ -503,9 +514,18 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {})
   const cites = deep ? PREVIEW_DEEP_CHECK.cites[ar ? "ar" : "en"] : [];
   const copies: [number, number][] = deep ? [[3, 2]] : [];
   if (checked.length && !previewStop) emit({ kind: "checked", numbers: checked, cites, copies });
-  previewKeep({ user: text, answer: said, thinking: "", job: ar ? "EgyptianArabic" : "General", model: ar ? "jais" : "brain", why: "best", finish: previewStop ? "stopped_by_you" : "stop", first_ms: first, total_ms: total, load_ms: 0, ask: null, web: searched && { ...searched, failed: null, checked, cites, copies, depth: opts.depth ?? "balanced" } });
+  const made = makeSkill && !previewStop ? PREVIEW_MADE : null;
+  if (made) emit({ kind: "skill_made", name: "crane-daily-check", description: made.split("\n")[2].slice(13), text: made });
+  previewKeep({ skills: skillSteps, skill_made: made ? ["crane-daily-check", made.split("\n")[2].slice(13), made] : null, user: text, answer: said, thinking: "", job: ar ? "EgyptianArabic" : "General", model: ar ? "jais" : "brain", why: "best", finish: previewStop ? "stopped_by_you" : "stop", first_ms: first, total_ms: total, load_ms: 0, ask: null, web: searched && { ...searched, failed: null, checked, cites, copies, depth: opts.depth ?? "balanced" } });
   emit({ kind: "done", model: ar ? "jais" : "brain", finish: previewStop ? "stopped_by_you" : "stop", first_ms: first, total_ms: total, load_ms: 0 });
 }
+
+// K-U3 preview: what the skill creator's answer looks like (a real one is written by the model).
+const PREVIEW_MADE = "---\nname: crane-daily-check\ndescription: Daily crane safety check before work. Use for فحص الونش اليومي.\n---\n1. Wire rope: broken wires, kinks, rust.\n2. Hooks: cracks, the safety latch.\n3. Hydraulics: leaks, hose damage.\n4. Load test result from the last inspection.\n5. Fail the check if any hook has a crack.\n";
+const PREVIEW_CREATOR = {
+  en: "This is a preview of the skill creator. I wrote the skill and tried it on 3 example checks: 3/3 right.\n\n```skill\n" + PREVIEW_MADE + "```\n\nPress \"Save to my skills\" below to keep it.",
+  ar: "ده عرض تجريبي لصانع المهارات. كتبت المهارة وجرّبتها على ٣ فحوصات: ٣ من ٣ صح.\n\n```skill\n" + PREVIEW_MADE + "```\n\nدوس «احفظ في مهاراتي» تحت عشان تحتفظ بيها.",
+};
 
 // ---- Settings → Tester (T1, src-tauri/src/tester_desk.rs): newer signed screens without reinstalling ----
 export interface TesterInfo { enabled: boolean; set_up: boolean; has_key: boolean; active: string | null; ready: string[]; api: number }

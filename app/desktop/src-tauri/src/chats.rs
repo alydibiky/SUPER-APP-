@@ -45,6 +45,20 @@ pub struct SavedTurn {
     /// The Hijri / holiday / working-days card (Ali's OK 2026-12-05).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub date: Option<crate::date_turn::DateCard>,
+    /// The skill steps of this answer (K-U2): read, file, scripts_wait.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skills: Vec<SkillStep>,
+    /// A skill written in this answer by the skill creator (K-U3): name, description, SKILL.md text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skill_made: Option<(String, String, String)>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct SkillStep {
+    pub step: String,
+    pub name: String,
+    #[serde(default)]
+    pub detail: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]

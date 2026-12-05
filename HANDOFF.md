@@ -15,6 +15,32 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-05 (night) — Ali's picks AI1 + skills exactly like Claude: built
+- **Done:**
+  - AI1 written into `CLAUDE.md` + `docs/PRINCIPLES.md` (the AI does the work, code checks exact things).
+  - Skills like Claude (K-AI, K-U1–U5; Lesson 38):
+    - `src-tauri/src/skills_store.rs`: safe .zip/SKILL.md import, on/off, trash, export .zip, built-in `skills/skill-creator/SKILL.md`;
+    - `engine/src/skills.rs`: pick_messages, parse_pick, files_messages, parse_files, skill_note, created_in;
+    - `chat.rs` `skill_step`: model picks by description, code checks, SKILL.md only then, files only if named, scripts never run; events `skill` / `skill_made`, saved in chats;
+    - Tauri commands `skills_*`;
+    - `SkillsScreen.tsx` + "Skills" in the side list;
+    - chat 📖/📄/⏳ lines + "Save to my skills" card (the ```skill block is hidden from the answer and shown left-to-right in the card).
+  - Fixed an older layout bug: narrow windows scrolled sideways on every screen (`styles.css` media rule).
+  - Tests:
+    - Rust all green; clippy 0.
+    - Store generator 22,500/22,500; reply checker 22,500/22,500; 4 pretend-engine chat tests.
+    - Front end 115 passed; `npm run build` OK.
+    - `scripts/shot_skills.cjs`: EN/AR, light/dark, 1280/390, all checks OK.
+- **Not done / blocked:**
+  - The real models' skill-pick rate (needs the PX13 with real models; the log line `skill <name> pick_ms:` measures it).
+  - Skill scripts wait for the code box (C).
+  - The pick adds one short model call per message while any skill is on (skill-creator is on by default): measure `pick_ms` on the PX13.
+- **Waiting on Ali:**
+  - He ticked only the AI lines for C/X/F/M, not their U-lines and not OK. Ask whether the AI lines replace the U-lines, or whether he wants all of them.
+  - C-AI note: "I want it exactly like Claude".
+- **Next step:** after his answer, build memory (M-AI + his M lines), then maths in the chat (X-AI: the model calls the solver as a tool), the code box like Claude (C-AI), and files (F-AI).
+- **Lesson:** the generator found a real bug (two removes in the same millisecond) that a hand test missed; and a slow test (71 s) was made fast (4.8 s) by fixing the test's own O(n²) checking, not by testing less.
+
 ### 2026-12-05 (end, 2) — Ali: "I want the AI to do most things, not everything is code"
 - **Done:** added section 0 "Who does the work" to the combined page (`mockups/five_tools_combined.html`, same link https://claude.ai/artifact/XWvrewPkDc6qaaWeLYu4i9): AI1 Recommended (the AI understands, plans, picks tools/skills and writes answers and files; code only checks numbers, dates, money and file safety, and the AI fixes mismatches), AI2 (AI does everything, numbers unchecked), AI3 (keep code-first). One AI-role line per group: C-AI, X-AI, F-AI, M-AI, K-AI. 30 lines to check. Checked in a browser: EN/AR, light/dark, 1280 and 390 px, no overflow, no console errors, picks copy.
 - **Not done:** nothing built from this yet; it changes CLAUDE.md's "Code decides exact things, the model decides fuzzy things", so that rule is updated only after Ali picks.

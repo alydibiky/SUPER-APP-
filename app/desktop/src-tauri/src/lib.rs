@@ -7,6 +7,7 @@ pub mod date_turn;
 pub mod host;
 pub mod models;
 pub mod memory_store;
+pub mod skills_store;
 pub mod money_turn;
 pub mod tester;
 pub mod tester_desk;
@@ -300,6 +301,60 @@ fn meaning_download_pause(m: tauri::State<'_, MeaningDesk>) -> bool {
     m.0.pause_download(superapp_engine::meaning::ID)
 }
 
+// ---------- Skills (K-U1–U5): the screen's commands. Errors come back as short codes (i18n "skills.err.*"). ----------
+
+fn skill_store(chat: &chat::ChatDesk) -> Result<&skills_store::SkillStore, String> {
+    chat.skills.as_ref().ok_or_else(|| "disk".to_string())
+}
+
+#[tauri::command]
+fn skills_list(chat: tauri::State<'_, chat::ChatDesk>) -> Vec<skills_store::SkillRow> {
+    chat.skills.as_ref().map(|s| s.list()).unwrap_or_default()
+}
+
+/// A skill's instructions, to show on the Skills screen.
+#[tauri::command]
+fn skills_read(chat: tauri::State<'_, chat::ChatDesk>, name: String) -> Result<String, String> {
+    skill_store(&chat)?.read(&name).map(|s| s.body).map_err(|e| e.code())
+}
+
+#[tauri::command]
+fn skills_set_on(chat: tauri::State<'_, chat::ChatDesk>, name: String, on: bool) -> Result<(), String> {
+    skill_store(&chat)?.set_on(&name, on).map_err(|e| e.code())
+}
+
+/// Remove = move to the skills trash (the screen asks Ali first).
+#[tauri::command]
+fn skills_remove(chat: tauri::State<'_, chat::ChatDesk>, name: String) -> Result<(), String> {
+    skill_store(&chat)?.remove(&name).map_err(|e| e.code())
+}
+
+/// Upload (K-U1): a `.zip` or a `SKILL.md` Ali picked. `replace`: only after he said yes to "Replace?".
+#[tauri::command]
+fn skills_import(chat: tauri::State<'_, chat::ChatDesk>, file_name: String, bytes: Vec<u8>, replace: bool) -> Result<String, String> {
+    let s = skill_store(&chat)?;
+    if file_name.to_ascii_lowercase().ends_with(".zip") || bytes.starts_with(b"PK") {
+        s.import_zip(&bytes, replace)
+    } else {
+        let text = String::from_utf8(bytes).map_err(|_| "bad:no_header".to_string())?;
+        s.import_md(&text, replace)
+    }
+    .map_err(|e| e.code())
+}
+
+/// "Save to my skills" under a skill-creator answer (K-U3): the text is checked again here.
+#[tauri::command]
+fn skills_save_made(chat: tauri::State<'_, chat::ChatDesk>, text: String, replace: bool) -> Result<String, String> {
+    skill_store(&chat)?.import_md(&text, replace).map_err(|e| e.code())
+}
+
+/// Download for Claude (K-U4): Documents/Super App/Skills/<name>.zip, never replacing a file.
+#[tauri::command]
+fn skills_export(app: tauri::AppHandle, chat: tauri::State<'_, chat::ChatDesk>, name: String) -> Result<String, String> {
+    let dir = app.path().document_dir().map_err(|_| "disk".to_string())?.join("Super App").join("Skills");
+    skill_store(&chat)?.export_to(&name, &dir).map(|p| p.display().to_string()).map_err(|e| e.code())
+}
+
 #[tauri::command]
 fn chat_stop(chat: tauri::State<'_, chat::ChatDesk>) -> bool {
     chat.stop()
@@ -532,10 +587,16 @@ pub fn run() {
                 .as_ref()
                 .map(|d| d.join("settings").join("dates.json"))
                 .unwrap_or_else(|| std::path::PathBuf::from("dates.json"));
+            // Ali's skills (K-U1–U5) sit in the app's folder on this laptop too.
+            let skills_dir = data
+                .as_ref()
+                .map(|d| d.join("skills"))
+                .unwrap_or_else(|| std::path::PathBuf::from("skills"));
             app.manage(
                 chat::ChatDesk::with_store(chats::ChatStore::new(chats_dir))
                     .with_web(web)
-                    .with_dates(date_turn::DateStore::open(dates_file)),
+                    .with_dates(date_turn::DateStore::open(dates_file))
+                    .with_skills(skills_store::SkillStore::new(skills_dir)),
             );
             app.manage(MeaningDesk(ModelsDesk::new(
                 vec![superapp_engine::meaning::model()],
@@ -605,7 +666,14 @@ pub fn run() {
             tester_remove_key,
             tester_check,
             tester_use,
-            tester_back
+            tester_back,
+            skills_list,
+            skills_read,
+            skills_set_on,
+            skills_remove,
+            skills_import,
+            skills_save_made,
+            skills_export
         ])
         .build(tauri::generate_context!())
         .expect("error while building the app")

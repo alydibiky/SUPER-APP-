@@ -103,7 +103,7 @@ header h1 { font-size: 22px; }
 .tag { background: var(--acc2); color: var(--acc); border-radius: 6px; padding: 0 6px; }
 
 /* Narrow windows: the sidebar folds away so nothing overflows. */
-@media (max-width: 760px) { .win { grid-template-columns: 76px 1fr; } .side { display: none; } .status { grid-column: 2; } .page { padding: 20px 16px; } .box { padding: 10px 16px 14px; } }
+@media (max-width: 760px) { .win { grid-template-columns: 76px minmax(0, 1fr); } .main, .status { min-width: 0; } .side { display: none; } .status { grid-column: 2; overflow: hidden; } .page { padding: 20px 16px; } .box { padding: 10px 16px 14px; } }
 
 /* Models screen (docs/MODELS_SCREEN.md) */
 .models { display: flex; flex-direction: column; gap: 12px; }
@@ -252,3 +252,10 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
 .tag.t-ok{background:color-mix(in srgb,var(--run) 16%,transparent);color:var(--run);border-radius:99px;padding:1px 8px}
 label.radio{display:flex;gap:8px;align-items:center;margin:4px 0;cursor:pointer}
 label.radio input{accent-color:var(--acc)}
+
+/* Skills (K-U1): one row per skill, its instructions shown on request */
+.skilllist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.skill { border-block-end: 1px solid var(--line); padding-block-end: 12px; display: flex; flex-direction: column; gap: 6px; }
+.skill:last-child { border-block-end: 0; }
+.skillbody { white-space: pre-wrap; background: var(--soft, rgba(127,127,127,.08)); border-radius: 10px; padding: 10px 12px; max-block-size: 320px; overflow: auto; margin: 0; }
+.skillsteps { color: var(--run); }
