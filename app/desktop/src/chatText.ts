@@ -1,6 +1,6 @@
 // The chat's state and every line it shows, in one place, from exact numbers. The screen only draws.
-import type { ChatEvent, ChatRow, CheckedNum, SavedFrom, SavedTurn, Source } from "./chat";
-import { localDigits, t, type Key, type Lang } from "./i18n";
+import type { ChatEvent, ChatRow, CheckedCite, CheckedNum, SavedFrom, SavedTurn, Source } from "./chat";
+import { localDigits, plural, t, type Key, type Lang } from "./i18n";
 import { jobLabel } from "./modelsText";
 import type { Job } from "./models";
 
@@ -28,6 +28,8 @@ export interface Turn {
    * check, or why it failed. */
   web?: {
     query: string; reason?: string; at?: string; sources?: Source[]; failed?: string; steps?: [string, string][]; checked?: CheckedNum[];
+    /** R4: every cited sentence checked by code (B5, C2, C3), and pages copied from another (C1): [copy, original]. */
+    cites?: CheckedCite[]; copies?: [number, number][];
     /** R2: how deep (speed | balanced | deep), whether Ali picked it, and the most rounds it may take. */
     depth?: string; picked?: boolean; rounds?: number;
     /** R6: what came from (or went into) the notebook on this laptop. */
@@ -56,7 +58,7 @@ export function apply(turn: Turn, e: ChatEvent): Turn {
     case "searching": return { ...turn, web: { query: e.query, reason: e.reason, steps: [], depth: e.depth, picked: e.picked, rounds: e.rounds } };
     case "web_saved": return { ...turn, web: { ...turn.web, query: turn.web?.query ?? "", saved: { from_saved: e.from_saved, fetched: e.fetched, oldest: e.oldest, stale: e.stale } } };
     case "web_step": return { ...turn, web: { ...turn.web, query: turn.web?.query ?? "", steps: [...(turn.web?.steps ?? []), [e.step, e.detail]] } };
-    case "checked": return { ...turn, web: { ...turn.web, query: turn.web?.query ?? "", checked: e.numbers } };
+    case "checked": return { ...turn, web: { ...turn.web, query: turn.web?.query ?? "", checked: e.numbers, cites: e.cites ?? [], copies: e.copies ?? [] } };
     case "sources": return { ...turn, web: { ...turn.web, query: e.query, at: e.at, sources: e.sources } };
     case "web_failed": return { ...turn, web: { ...turn.web, query: turn.web?.query ?? "", failed: e.code } };
     case "done": return { ...turn, loading: false, model: e.model, done: { finish: e.finish, first_ms: e.first_ms, total_ms: e.total_ms, load_ms: e.load_ms } };
@@ -132,7 +134,7 @@ export function fromSaved(s: SavedTurn): Turn {
     unload: [], loading: false,
     done: { finish: s.finish || "stop", first_ms: s.first_ms, total_ms: s.total_ms, load_ms: s.load_ms },
     ask: s.ask ? { code: s.ask[0], detail: s.ask[1] } : undefined,
-    web: s.web ? { query: s.web.query, at: s.web.at || undefined, sources: s.web.failed ? undefined : s.web.sources, failed: s.web.failed ?? undefined, steps: s.web.steps ?? [], checked: s.web.checked ?? [], saved: s.web.saved ?? undefined } : undefined,
+    web: s.web ? { query: s.web.query, at: s.web.at || undefined, sources: s.web.failed ? undefined : s.web.sources, failed: s.web.failed ?? undefined, steps: s.web.steps ?? [], checked: s.web.checked ?? [], cites: s.web.cites ?? [], copies: s.web.copies ?? [], depth: s.web.depth || undefined, saved: s.web.saved ?? undefined } : undefined,
     understood: s.web?.understood ? { text: s.web.understood, route: "search", deep: false } : undefined,
   };
 }
@@ -237,10 +239,16 @@ export function checkedLines(lang: Lang, nums: CheckedNum[] | undefined): { ok: 
   // Arabic text, and it is never turned into Arabic digits (found by a test: a lone "48.50" showed as
   // "٤٨٫٥٠" under an answer that says 48.50).
   const iso = (x: string) => `\u2068${x}\u2069`;
-  const ok = list.filter((n) => n.sources.length > 0).map((n) => `${iso(n.shown)} ${n.sources.map((k) => `[${localDigits(lang, String(k))}]`).join("")}`);
+  // U3 (R4 B2): "✓✓" when 2+ different sites hold it (copies and the same site count once), "✓" for one.
+  // Old saved chats have no count: no mark rather than a wrong one.
+  const mark = (n: CheckedNum) => (n.sites == null || n.sites <= 0 ? "" : n.sites >= 2 ? " ✓✓" : " ✓");
+  const ok = list.filter((n) => n.sources.length > 0).map((n) => `${iso(n.shown)} ${n.sources.map((k) => `[${localDigits(lang, String(k))}]`).join("")}${mark(n)}`);
   const unsure = list.filter((n) => n.sources.length === 0).map((n) => iso(n.shown));
   return { ok: ok.length ? t(lang, "web.check.ok", { list: ok.join(sep) }) : "", unsure: unsure.length ? t(lang, "web.check.unsure", { list: unsure.join(sep) }) : "" };
 }
+
+/** U3: the key under the marks, only when a mark is shown. */
+export const marksKey = (lang: Lang, nums: CheckedNum[] | undefined) => ((nums ?? []).some((n) => (n.sites ?? 0) > 0 && n.sources.length > 0) ? t(lang, "web.marks") : "");
 
 /** "nbe.com.eg" from a link; the link itself if it can't be read. */
 export function hostOf(url: string): string {
@@ -253,10 +261,125 @@ export function timeOf(lang: Lang, at: string | undefined): string {
   return m ? localDigits(lang, `${m[1].padStart(2, "0")}:${m[2]}`) : "";
 }
 
-/** Under each source: where it is, and whether the page was opened (and when). */
+const MONTHS: Record<Lang, string[]> = {
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+  ar: ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"],
+};
+/** "2024-03-05" → "5 Mar 2024" / "٥ مارس ٢٠٢٤" (in an isolate). Anything else → "" (never a guessed date). */
+export function dayText(lang: Lang, iso: string | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso ?? "");
+  if (!m) return "";
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return "";
+  return "\u2068" + localDigits(lang, `${d} ${MONTHS[lang][mo - 1]} ${y}`) + "\u2069";
+}
+
+const SKIND: Record<string, Key> = { official: "web.skind.official", maker: "web.skind.maker", market: "web.skind.market", news: "web.skind.news", reference: "web.skind.reference", forum: "web.skind.forum", unknown: "web.skind.unknown" };
+const LEVEL: Record<string, Key> = { high: "web.level.high", medium: "web.level.medium", low: "web.level.low" };
+
+/** Under each source: where it is, whether the page was opened (and when), and (R4, by code) its kind
+ *  and its own date — "date unknown" when an opened page gives none (U4). Old chats show what they have. */
 export function sourceLine(lang: Lang, s: Source, at: string | undefined): string {
   const when = timeOf(lang, at);
-  return [hostOf(s.url), s.opened ? (when ? t(lang, "web.openedAt", { time: when }) : t(lang, "web.opened")) : t(lang, "web.summaryOnly")].join(" · ");
+  const parts = [hostOf(s.url), s.opened ? (when ? t(lang, "web.openedAt", { time: when }) : t(lang, "web.opened")) : t(lang, "web.summaryOnly")];
+  if (s.kind) parts.push(t(lang, SKIND[s.kind] ?? "web.skind.unknown"));
+  const day = dayText(lang, s.date);
+  if (day) parts.push(t(lang, "web.dated", { day }));
+  else if (s.kind && s.opened) parts.push(t(lang, "web.dateUnknown"));
+  if (s.old) parts.push(t(lang, "web.oldTag"));
+  return parts.join(" · ");
+}
+
+/** U5: the reliability tag ("Reliability: high"), or "" for old chats. */
+export const levelTag = (lang: Lang, s: Source) => (s.level && LEVEL[s.level] ? t(lang, LEVEL[s.level]) : "");
+
+/** U5 "Why?": each reason code from the engine as a plain line, then the result. Unknown codes are skipped. */
+export function whyLines(lang: Lang, s: Source): string[] {
+  const out: string[] = [];
+  for (const w of s.why ?? []) {
+    const [k, v] = [w.slice(0, w.indexOf(":") < 0 ? w.length : w.indexOf(":")), w.includes(":") ? w.slice(w.indexOf(":") + 1) : ""];
+    if (k === "kind") out.push(t(lang, "web.why2.kind", { kind: t(lang, SKIND[v] ?? "web.skind.unknown") }));
+    else if (k === "date" && v === "unknown") out.push(t(lang, "web.why2.noDate"));
+    else if (k === "date" && dayText(lang, v)) out.push(t(lang, "web.why2.date", { day: dayText(lang, v) }));
+    else if (k === "old") out.push(t(lang, "web.why2.old"));
+    else if (k === "agree" && /^\d+$/.test(v)) out.push(t(lang, "web.why2.agree", { n: Number(v) }));
+  }
+  if (levelTag(lang, s)) out.push(t(lang, "web.why2.result", { level: levelTag(lang, s) }));
+  return out;
+}
+
+/** U9: "[3] is a copy of [2], so it counts once". Pairs that point at no listed source are skipped. */
+export function copyLines(lang: Lang, copies: [number, number][] | undefined, nSources: number): string[] {
+  const n = (k: number) => `[${localDigits(lang, String(k))}]`;
+  return (copies ?? []).filter(([c, o]) => c >= 1 && o >= 1 && c <= nSources && o <= nSources && c !== o).map(([c, o]) => t(lang, "web.copyOf", { copy: n(c), of: n(o) }));
+}
+
+/** The copy a source is (for its line in the list): "copy of [2]", or "". */
+export function copyTag(lang: Lang, copies: [number, number][] | undefined, k: number): string {
+  const hit = (copies ?? []).find(([c]) => c === k);
+  return hit ? t(lang, "web.copyTag", { of: `[${localDigits(lang, String(hit[1]))}]` }) : "";
+}
+
+const QUAL: Record<string, Key> = { up_to: "web.qual.up_to", about: "web.qual.about", from: "web.qual.from" };
+/** A sentence as quoted in a warning: whole if short, else cut at a word with "…". Ali's answer text, untouched otherwise. */
+export function quote(s: string, max = 140): string {
+  const one = s.replace(/\s+/g, " ").trim();
+  if ([...one].length <= max) return one;
+  const cut = [...one].slice(0, max).join("");
+  const sp = cut.lastIndexOf(" ");
+  return (sp > max * 0.6 ? cut.slice(0, sp) : cut) + "…";
+}
+
+/** U7 / U10 / U11: one warning per cited sentence that code could not back up. "ok" and "unchecked"
+ *  give none. Numbers and model names sit in isolates, so they read right inside Arabic. */
+export function citeWarnings(lang: Lang, cites: CheckedCite[] | undefined): string[] {
+  const iso = (x: string) => `\u2068${x}\u2069`;
+  const src = (c: CheckedCite) => c.cited.map((k) => `[${localDigits(lang, String(k))}]`).join("");
+  const out: string[] = [];
+  for (const c of cites ?? []) {
+    const s = iso(quote(c.sentence));
+    const [a, b] = (c.detail ?? "").split("|");
+    if (c.state === "number_missing") out.push(t(lang, "web.cite.number", { s, n: iso(a || "?"), src: src(c) }));
+    else if (c.state === "words_missing") out.push(t(lang, "web.cite.words", { s, src: src(c) }));
+    else if (c.state === "unknown_source") out.push(t(lang, "web.cite.unknown", { s, src: src(c) }));
+    else if (c.state === "other_thing" && a && b) out.push(t(lang, "web.cite.other", { s, n: iso(a), model: iso(b), src: src(c) }));
+    else if (c.state === "qualifier_dropped" && a && QUAL[b]) out.push(t(lang, "web.cite.qual", { s, src: src(c), said: t(lang, QUAL[b], { n: iso(a) }) }));
+  }
+  return out;
+}
+
+/** U1: a Deep search that found sources ends as a report card. */
+export const isReport = (turn: Turn) => turn.web?.depth === "deep" && !!turn.web.sources?.length && !turn.web.failed;
+
+/** "2 min 40 s" / "٢ د ٤٠ ث"; under a minute "40 s". */
+export function minSec(lang: Lang, ms: number): string {
+  const s = Math.max(0, Math.round((Number.isFinite(ms) ? ms : 0) / 1000));
+  const [m, r] = [Math.floor(s / 60), s % 60];
+  return m > 0 ? t(lang, "web.minSec", { m, s: r }) : t(lang, "web.sec", { s: r });
+}
+
+/** U1 header: "19 pages read · 7 used · 3 rounds · 2 min 40 s". Used = different sources the answer
+ *  cites that are in the list (code counts the [n]); rounds = rounds started (at least 1). */
+export function reportStats(lang: Lang, turn: Turn): string {
+  const list = turn.web?.sources ?? [];
+  const read = list.filter((s) => s.opened).length;
+  const used = new Set([...(turn.answer.matchAll(/\[(\d{1,3})\]/g))].map((m) => Number(m[1])).filter((k) => k >= 1 && k <= list.length)).size;
+  const rounds = Math.max(1, (turn.web?.steps ?? []).filter(([k]) => k === "round").length + 1);
+  const parts = [plural(lang, "pages", read), plural(lang, "used", used), plural(lang, "rounds", rounds)];
+  if (turn.done) parts.push(minSec(lang, turn.done.total_ms));
+  return parts.join(" · ");
+}
+
+/** U2: the lines Start sends: the ticked ones, tidied, empty and repeated ones dropped, at most 6
+ *  (the same limit as the app's back end, MAX_LINES). Ali's words otherwise untouched. */
+export const PLAN_MAX = 6;
+export function planLines(rows: { text: string; on: boolean }[]): string[] {
+  const out: string[] = [];
+  for (const r of rows) {
+    const q = r.text.replace(/\s+/g, " ").trim();
+    if (r.on && q && !out.includes(q)) out.push(q);
+  }
+  return out.slice(0, PLAN_MAX);
 }
 
 /** The chat list's title: the saved title, or "New chat" if it is somehow empty. */

@@ -212,3 +212,25 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
 .confirm { border: 1px solid var(--acc); background: var(--acc2); border-radius: 12px; padding: 10px 12px; margin-block-start: 8px; display: flex; flex-direction: column; gap: 8px; }
 .bar { block-size: 8px; border-radius: 99px; background: var(--line); overflow: hidden; inline-size: 100%; }
 .bar > i { display: block; block-size: 100%; background: var(--acc); }
+
+/* ---- R4 screens (U1–U11, Ali's OK 2026-12-05) ---- */
+.turn.report .ans { border: 1px solid color-mix(in srgb, var(--run) 35%, transparent); border-radius: 14px; padding: 10px 12px; }
+.rephead { display: flex; flex-direction: column; gap: 2px; }
+.plan { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.plan input[type="text"], .plan input:not([type]) { min-width: 0; padding: 4px 8px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--run) 30%, transparent); background: transparent; color: inherit; font: inherit; }
+.plan .row { gap: 8px; align-items: center; }
+.why { margin-top: 2px; }
+.why summary { cursor: pointer; list-style: none; }
+.why summary::-webkit-details-marker { display: none; }
+.why ul { margin: 4px 0 0; padding-inline-start: 18px; }
+.tag.lvl-high { background: color-mix(in srgb, var(--run) 16%, transparent); color: var(--run); }
+.tag.lvl-medium { background: var(--acc2); color: var(--acc); }
+.tag.lvl-low { background: color-mix(in srgb, var(--amb) 14%, transparent); color: var(--amb); }
+.warnlist { margin: 4px 0; padding-inline-start: 18px; color: var(--amb); }
+@media print {
+  body.printing * { visibility: hidden; }
+  body.printing .turn.print-me, body.printing .turn.print-me * { visibility: visible; }
+  body.printing .turn.print-me { position: absolute; inset: 0 auto auto 0; width: 100%; }
+  body.printing .noprint, body.printing .print-me button { display: none !important; }
+  body.printing details { display: block; }
+}

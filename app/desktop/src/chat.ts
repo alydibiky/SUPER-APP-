@@ -13,7 +13,8 @@ export type ChatEvent =
   | { kind: "web_ask"; reason: string; understood: string; queries: string[]; clean: string[]; private: string[] }
   | { kind: "understood"; text: string; route: string; deep: boolean; depth?: string }
   | { kind: "web_step"; step: string; detail: string }
-  | { kind: "checked"; numbers: CheckedNum[] }
+  /** R4: the numbers (S4/B2), every cited sentence (B5, C2, C3) and pages copied from another (C1). */
+  | { kind: "checked"; numbers: CheckedNum[]; cites?: CheckedCite[]; copies?: [number, number][] }
   | { kind: "searching"; query: string; reason: string; depth?: string; picked?: boolean; rounds?: number }
   /** R6: the notebook on this laptop was used: read from it (from_saved) and/or saved into it (fetched). */
   | { kind: "web_saved"; from_saved: number; fetched: number; oldest: number; stale: boolean }
@@ -23,13 +24,23 @@ export type ChatEvent =
   | { kind: "error"; code: string; detail: string };
 
 /** One web page behind an answer. `opened`: the page itself was read, not only its short summary. */
-export interface Source { title: string; url: string; opened: boolean }
+export interface Source {
+  title: string; url: string; opened: boolean;
+  /** R4 (worked out by code): kind of site, the page's own date ("2024-03-05"), reliability, old for
+   *  this question, and the reasons behind "Why?" ("kind:maker", "date:unknown", "old"). Old chats lack them. */
+  kind?: string; date?: string; level?: string; old?: boolean; why?: string[];
+}
+
+/** R4 B5: one answer sentence that cites sources, checked by code. state: ok | unknown_source |
+ *  number_missing | words_missing | unchecked | other_thing | qualifier_dropped.
+ *  detail: number_missing "52"; other_thing "52|LTM1100-5.2"; qualifier_dropped "100|up_to". */
+export interface CheckedCite { sentence: string; cited: number[]; state: string; detail?: string }
 
 /** R6: how much of a web answer came from the copies saved on this laptop. `oldest`: unix seconds. */
 export interface SavedFrom { from_saved: number; fetched: number; oldest: number; stale: boolean }
 
 /** A number from the answer and the sources ([1] = 1) whose text holds it. Empty = couldn't confirm. */
-export interface CheckedNum { shown: string; sources: number[] }
+export interface CheckedNum { shown: string; sources: number[]; /** R4 B2: different sites (0 in old chats). */ sites?: number }
 
 /** Ali's answer to the web card: search exactly these lines, or answer without internet. */
 export type WebChoice = { kind: "search"; queries: string[] } | { kind: "no_web" };
@@ -120,7 +131,7 @@ export async function clearChat(): Promise<void> {
 export interface SavedTurn {
   user: string; answer: string; thinking: string; job: string; model: string; why: string; finish: string;
   first_ms: number | null; total_ms: number; load_ms: number; ask: [string, string] | null;
-  web?: { query: string; at: string; sources: Source[]; failed: string | null; understood?: string; steps?: [string, string][]; checked?: CheckedNum[]; saved?: SavedFrom | null } | null;
+  web?: { query: string; at: string; sources: Source[]; failed: string | null; understood?: string; depth?: string; steps?: [string, string][]; checked?: CheckedNum[]; cites?: CheckedCite[]; copies?: [number, number][]; saved?: SavedFrom | null } | null;
 }
 export interface SavedChat { id: string; title: string; created_ms: number; updated_ms: number; turns: SavedTurn[] }
 export interface ChatRow { id: string; title: string; updated_ms: number; turns: number }
@@ -178,6 +189,31 @@ let previewStop = false;
 const PREVIEW_WEB = /دولار|يورو|dollar|euro|weather|الجو|النهارده|today|latest|أحدث/i;
 const PREVIEW_PRIVATE = /(?:\+?[0-9٠-٩][0-9٠-٩ ]{6,}[0-9٠-٩])|(?:(?:بـ ?)?[0-9٠-٩]{1,3}(?:[,٬][0-9٠-٩]{3})+(?: ?(?:جنيه|EGP))?)|حسن علام|Hassan Allam/g;
 
+// Preview only (R4): Ali's own example, a used LTM 1100-4.2. Example pages, not real ones; the numbers
+// agree with each other (the mid price is between the low and high ones).
+const PREVIEW_PLAN = {
+  en: ["used Liebherr LTM 1100-4.2 asking price", "Liebherr LTM 1100-4.2 data sheet", "LTM 1100-4.2 known problems", "mobile crane shipping and import to Egypt"],
+  ar: ["سعر ونش ليبهير LTM 1100-4.2 مستعمل", "Liebherr LTM 1100-4.2 data sheet", "مشاكل LTM 1100-4.2 المعروفة", "شحن وجمارك ونش لمصر"],
+};
+const PREVIEW_DEEP_SOURCES: Source[] = [
+  { title: "Liebherr LTM 1100-4.2, 2016 (preview example)", url: "https://www.mascus.example/ltm-1100-4-2", opened: true, kind: "market", date: "2026-11-02", level: "medium", why: ["kind:market", "date:2026-11-02", "agree:1"] },
+  { title: "LTM 1100-4.2 for sale (preview example)", url: "https://truck1.example/ltm1100", opened: true, kind: "market", date: "2026-11-10", level: "medium", why: ["kind:market", "date:2026-11-10", "agree:1"] },
+  { title: "Crane news: used 100 t cranes (preview example)", url: "https://cranenews.example/used-100t", opened: true, kind: "news", date: "2026-11-11", level: "medium", why: ["kind:news", "date:2026-11-11"] },
+  { title: "LTM 1100-4.2 technical data (preview example)", url: "https://www.liebherr.example/ltm-1100-4-2.pdf", opened: true, kind: "maker", date: "2024-03-05", level: "high", why: ["kind:maker", "date:2024-03-05"] },
+  { title: "Forum: LTM 1100 boom? (preview example)", url: "https://forum.example/t/ltm1100", opened: true, kind: "forum", date: "2019-06-01", level: "low", old: true, why: ["kind:forum", "date:2019-06-01", "old"] },
+];
+const PREVIEW_DEEP_ANSWER = {
+  en: "In short: a used 2016 LTM 1100-4.2 is offered at about €410,000 [1][2]; check the crane hours and the LICCON log first.\n\n1. Price\nAsking price: €410,000 [1][2][3].\n\n2. Main boom\nThe main boom is 60 m [4]. The 4.2 has a 52 m boom [5] (forum, less reliable).\n\n3. Lifting capacity\nIt lifts 100 t [4].\n\n4. Not sure\nResale value drops 8 % a year [5].",
+  ar: "باختصار: ونش LTM 1100-4.2 موديل 2016 مستعمل معروض بحوالي 410,000 € [1][2]؛ راجع ساعات الونش وسجل LICCON الأول.\n\n1. السعر\nسعر الطلب: 410,000 € [1][2][3].\n\n2. الذراع الأساسي\nالذراع الأساسي 60 م [4]. الـ 4.2 ذراعه 52 م [5] (منتدى، أقل ثقة).\n\n3. قوة الرفع\nبيرفع 100 طن [4].\n\n4. مش متأكد\nقيمة إعادة البيع بتقل 8 % في السنة [5].",
+};
+const PREVIEW_DEEP_CHECK: { numbers: CheckedNum[]; cites: Record<"en" | "ar", CheckedCite[]> } = {
+  numbers: [{ shown: "410,000", sources: [1, 2, 3], sites: 2 }, { shown: "60", sources: [4], sites: 1 }, { shown: "100", sources: [4], sites: 1 }, { shown: "8", sources: [] }],
+  cites: {
+    en: [{ sentence: "The 4.2 has a 52 m boom [5] (forum, less reliable).", cited: [5], state: "other_thing", detail: "52|LTM1100-5.2" }, { sentence: "It lifts 100 t [4].", cited: [4], state: "qualifier_dropped", detail: "100|up_to" }, { sentence: "Resale value drops 8 % a year [5].", cited: [5], state: "number_missing", detail: "8" }],
+    ar: [{ sentence: "الـ 4.2 ذراعه 52 م [5] (منتدى، أقل ثقة).", cited: [5], state: "other_thing", detail: "52|LTM1100-5.2" }, { sentence: "بيرفع 100 طن [4].", cited: [4], state: "qualifier_dropped", detail: "100|up_to" }, { sentence: "قيمة إعادة البيع بتقل 8 % في السنة [5].", cited: [5], state: "number_missing", detail: "8" }],
+  },
+};
+
 /** Preview only: an example answer, played word by word, marked as a preview on screen. */
 /** Preview only: questions searched before, with when (unix seconds), to show "saved … ago". */
 const previewNotebook = new Map<string, number>();
@@ -190,6 +226,11 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {})
   let searched: { query: string; at: string; sources: Source[]; understood: string; steps: [string, string][] } | null = null;
   const understood = ar ? "عايز تعرف: " + typed.slice(0, 50) : "You want to know: " + typed.slice(0, 50);
   const lines = ar ? [typed, "dollar rate Egypt today"] : [typed, "سعر الدولار في مصر النهارده"];
+  // U2 preview: a Deep question shows the plan first (the real plan comes from the model, checked by code)
+  if (!web && opts.depth === "deep") {
+    emit({ kind: "understood", text: understood, route: "search", deep: true, depth: "deep" });
+    return emit({ kind: "web_ask", reason: "deep_plan", understood, queries: PREVIEW_PLAN[ar ? "ar" : "en"], clean: [], private: [] });
+  }
   if (!web && PREVIEW_WEB.test(text)) {
     const priv = text.match(PREVIEW_PRIVATE) ?? [];
     if (priv.length || !previewWeb.auto) {
@@ -215,7 +256,7 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {})
       emit({ kind: "web_step", step, detail });
     }
     const at = clock();
-    const sources: Source[] = [
+    const sources: Source[] = depth === "deep" ? PREVIEW_DEEP_SOURCES : [
       { title: ar ? "مصدر تجريبي (مش صفحة حقيقية)" : "Preview source (not a real page)", url: "https://example.com/preview-1", opened: true },
       { title: ar ? "مصدر تجريبي تاني" : "Another preview source", url: "https://www.example.org/preview-2", opened: true },
     ];
@@ -226,7 +267,8 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {})
     searched = { query: web.queries.join(" · "), at, sources, understood, steps };
   }
   emit({ kind: "plan", job: ar ? "EgyptianArabic" : "General", sure: true, model: ar ? "jais" : "brain", why: "best", unload: [] });
-  const words = (searched
+  const deep = !!searched && opts.depth === "deep";
+  const words = (deep ? PREVIEW_DEEP_ANSWER[ar ? "ar" : "en"] : searched
     ? (ar ? "ده رد تجريبي في المعاينة: السعر 48.50 [1] و 12.27 [2]. الرد الحقيقي هييجي من الموديل على اللابتوب." : "This is a preview answer: the rate is 48.50 [1] and 12.27 [2]. The real answer comes from the model on your laptop.")
     : (ar ? "ده رد تجريبي في المعاينة. الرد الحقيقي هييجي من الموديل على اللابتوب." : "This is a preview answer. The real answer comes from the model on your laptop.")).split(/(?<= )/);
   const t0 = performance.now();
@@ -241,9 +283,11 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {})
   }
   const total = Math.round(performance.now() - t0);
   // preview of the number check: 48.50 is "in" source 1, 12.27 in none (the real check is code in Rust)
-  const checked: CheckedNum[] = searched ? [{ shown: "48.50", sources: [1] }, { shown: "12.27", sources: [] }] : [];
-  if (checked.length && !previewStop) emit({ kind: "checked", numbers: checked });
-  previewKeep({ user: text, answer: said, thinking: "", job: ar ? "EgyptianArabic" : "General", model: ar ? "jais" : "brain", why: "best", finish: previewStop ? "stopped_by_you" : "stop", first_ms: first, total_ms: total, load_ms: 0, ask: null, web: searched && { ...searched, failed: null, checked } });
+  const checked: CheckedNum[] = deep ? PREVIEW_DEEP_CHECK.numbers : searched ? [{ shown: "48.50", sources: [1], sites: 1 }, { shown: "12.27", sources: [] }] : [];
+  const cites = deep ? PREVIEW_DEEP_CHECK.cites[ar ? "ar" : "en"] : [];
+  const copies: [number, number][] = deep ? [[3, 2]] : [];
+  if (checked.length && !previewStop) emit({ kind: "checked", numbers: checked, cites, copies });
+  previewKeep({ user: text, answer: said, thinking: "", job: ar ? "EgyptianArabic" : "General", model: ar ? "jais" : "brain", why: "best", finish: previewStop ? "stopped_by_you" : "stop", first_ms: first, total_ms: total, load_ms: 0, ask: null, web: searched && { ...searched, failed: null, checked, cites, copies, depth: opts.depth ?? "balanced" } });
   emit({ kind: "done", model: ar ? "jais" : "brain", finish: previewStop ? "stopped_by_you" : "stop", first_ms: first, total_ms: total, load_ms: 0 });
 }
 

@@ -11,7 +11,11 @@ fn makers_and_models_are_public() {
     for n in ["Liebherr", "ليبهير", "شركة ليبهير", "Liebherr LTM 1100", "LTM 1100-4.2", "XCMG QY50K", "تادانو", "GMK5250L", "Tadano cranes", "والليبهير"] {
         assert!(public_name(n), "{n}");
     }
-    for n in ["Ahmed Hassan", "أحمد حسن", "شركة النيل للنقل", "El Sewedy Contracting", "عم سيد", "Liebherr Ahmed", "Nile Cranes Co", "ابو علي"] {
+    // the real-engine case (2026-12-05): "rate" from "what is the dollar rate today" is no one's name
+    for n in ["rate", "Dollar rate", "سعر الدولار", "الدولار النهارده", "price today"] {
+        assert!(public_name(n), "{n}");
+    }
+    for n in ["Ahmed Hassan", "أحمد حسن", "شركة النيل للنقل", "El Sewedy Contracting", "عم سيد", "Liebherr Ahmed", "Nile Cranes Co", "ابو علي", "Mr Price", "سعر أحمد", "Dollar Hassan"] {
         assert!(!public_name(n), "{n}");
     }
 }
@@ -40,7 +44,7 @@ fn gen(seed: u64, n: usize, hard: bool) -> (usize, usize) {
     let mut ok = 0;
     let mut shapes = HashSet::new();
     for case in 0..n {
-        let kind = r.range(0, 4);
+        let kind = r.range(0, 5);
         // random model numbers: family + digits + optional tail ("LTM 1100-4.2", "GMK5250L", "AC 100-4L")
         let fam = pick(&mut r, &["LTM", "GMK", "AC", "QY", "XCA", "ATF", "SAC", "GR", "RT", "CC", "XCT", "STC"]);
         let tail = pick(&mut r, &["", "L", "K", "-4.2", "-5.1", "G-4", "-4L", "L-1", "-2", "E", "KA"]);
@@ -55,6 +59,12 @@ fn gen(seed: u64, n: usize, hard: bool) -> (usize, usize) {
             0 => (format!("{}{}", pick(&mut r, COMPANY_WORDS), pick(&mut r, MAKERS)), true),
             1 => (if r.chance(30) { pick(&mut r, MODELS).to_string() } else { model.clone() }, true),
             2 => (format!("{} {}", pick(&mut r, MAKERS), model), true),
+            5 => {
+                // everyday search words only: not a name (found by the real-engine test)
+                let ws = ["rate", "price", "dollar", "today", "euro", "news", "سعر", "الدولار", "النهارده", "اليورو", "الجو", "مستعمل", "used", "weather"];
+                let k = r.range(1, 3) as usize;
+                ((0..k).map(|_| pick(&mut r, &ws)).collect::<Vec<_>>().join(" "), true)
+            }
             3 => (if r.chance(20) { pick(&mut r, PEOPLE).to_string() } else { format!("{title}{first} {last}").trim().to_string() }, false),
             _ => (if r.chance(20) { pick(&mut r, PRIVATE_CO).to_string() } else { co_t.replace("{a}", co_a) }, false),
         };
@@ -64,11 +74,14 @@ fn gen(seed: u64, n: usize, hard: bool) -> (usize, usize) {
             if r.chance(25) { shown = shown.to_lowercase(); shape.push_str("|low"); }
             if r.chance(20) { shown = format!("  {shown} "); shape.push_str("|sp"); }
             if r.chance(20) { shown = shown.replace(' ', " \u{200F}"); shape.push_str("|mark"); }
-            if r.chance(15) && shown.chars().next().is_some_and(|c| ('\u{0600}'..='\u{06FF}').contains(&c)) { shown = format!("ال{}", shown.trim()); shape.push_str("|al"); }
+            // (no second "ال" on a word that has one: "الالجو" isn't Arabic; fixed in the generator, 2026-12-05)
+            if r.chance(15) && shown.chars().next().is_some_and(|c| ('\u{0600}'..='\u{06FF}').contains(&c)) && !shown.trim().starts_with("ال") { shown = format!("ال{}", shown.trim()); shape.push_str("|al"); }
         }
         // a person's name that happens to sit next to a maker is still private
         let mixed = hard && !public && r.chance(20);
         if mixed { shown = format!("{shown} {}", pick(&mut r, MAKERS)); shape.push_str("|mixed"); }
+        // a person's name next to an everyday word ("سعر أحمد", "Dollar Hassan") is still private
+        if !public && r.chance(15) { shown = format!("{} {shown}", pick(&mut r, &["سعر", "rate", "price", "النهارده", "used"])); shape.push_str("|every"); }
         let got = public_name(&shown);
         if got == public { ok += 1; } else if seed == 1 && ok + 5 > case { eprintln!("case {case}: {shown:?} want public={public} got {got}"); }
         shapes.insert(shape);

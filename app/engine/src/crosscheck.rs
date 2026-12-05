@@ -83,6 +83,18 @@ pub fn independent_sites(found_in: &[usize], pages: &[(usize, String, String)]) 
     tops.len()
 }
 
+/// U9 on screen: each page that copies an earlier one, as (copy, original), e.g. (3, 2) =
+/// "[3] is a copy of [2]". Pages are compared in their own order; a page is named a copy once,
+/// of the first page it copies. Empty pages are never copies.
+pub fn copies(pages: &[(usize, String, String)]) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    for (j, b) in pages.iter().enumerate() {
+        if b.2.trim().is_empty() { continue; }
+        if let Some(a) = pages[..j].iter().find(|a| !a.2.trim().is_empty() && same_origin(&a.2, &b.2)) { out.push((b.0, a.0)); }
+    }
+    out
+}
+
 // ---------- C2: the exact thing ----------
 
 /// Letters before a number that are words or money, never a model's name.

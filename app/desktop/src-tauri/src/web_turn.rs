@@ -36,15 +36,20 @@ pub enum WebChoice {
     NoWeb,
 }
 
+/// The most search lines one choice may send. U2 (R4): the Deep plan card lets Ali add questions to
+/// the model's 4, up to 6 (the card stops at 6 too; found by the real-engine test: a 5th was cut).
+pub const MAX_LINES: usize = 6;
+
 impl WebChoice {
     /// The approved lines, tidied, empty ones dropped.
+    /// At most MAX_LINES lines, in Ali's order, tidied, empty ones dropped.
     pub fn lines(&self) -> Vec<String> {
         match self {
             WebChoice::NoWeb => vec![],
             WebChoice::Search { query, queries } => {
                 let mut v: Vec<String> = queries.iter().map(|q| research::tidy(q)).filter(|q| !q.is_empty()).collect();
                 if v.is_empty() && !research::tidy(query).is_empty() { v.push(research::tidy(query)); }
-                v.truncate(4);
+                v.truncate(MAX_LINES);
                 v
             }
         }

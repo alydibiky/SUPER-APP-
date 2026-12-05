@@ -327,8 +327,9 @@ fn check(s: u64) -> Result<(), String> {
 
 #[test]
 fn approved_lines_are_tidied_and_limited() {
-    let c = WebChoice::Search { query: "old".into(), queries: vec!["  a   b ".into(), "".into(), "c\nd".into(), "e".into(), "f".into(), "g".into()] };
-    assert_eq!(c.lines(), vec!["a b", "c d", "e", "f"]);
+    let c = WebChoice::Search { query: "old".into(), queries: vec!["  a   b ".into(), "".into(), "c\nd".into(), "e".into(), "f".into(), "g".into(), "h".into(), "i".into()] };
+    // U2 (R4): Ali may add questions on the Deep plan card, so up to 6 lines (was 4 before U2)
+    assert_eq!(c.lines(), vec!["a b", "c d", "e", "f", "g", "h"]);
     assert_eq!(WebChoice::Search { query: " x  y ".into(), queries: vec![] }.lines(), vec!["x y"], "the older one-line form still works");
 }
 
@@ -412,11 +413,13 @@ fn research_is_kept_in_the_saved_chat() {
         ChatEvent::WebStep { step: "search".into(), detail: "usd rate today".into() },
         ChatEvent::Sources { query: "usd rate today".into(), at: "2026-12-04 10:42".into(), sources: src.clone() },
         ChatEvent::Token { text: "48.50 [1]".into() },
-        ChatEvent::Checked { numbers: nums.clone(), cites: vec![] },
+        ChatEvent::Checked { numbers: nums.clone(), cites: vec![], copies: vec![(3, 2)] },
     ] { record(&mut t, &e); }
     let w = t.web.clone().unwrap();
     assert_eq!((w.query.as_str(), w.understood.as_str(), w.sources.clone(), w.checked.clone()), ("usd rate today", "عايز سعر الدولار", src, nums));
     assert_eq!(w.steps, vec![("search".to_string(), "usd rate today".to_string())]);
+    assert_eq!(w.copies, vec![(3, 2)], "U9: which page copies which is kept with the chat");
+    assert_eq!(w.depth, "balanced", "U1: the depth is kept, so a reopened Deep answer is still a report");
     let mut l = SavedTurn::default();
     record(&mut l, &ChatEvent::Understood { text: "explain".into(), route: "local".into(), deep: false, depth: String::new() });
     assert!(l.web.is_none(), "a laptop answer is not a web turn");
@@ -437,7 +440,8 @@ fn web_event_shapes_match_the_screen() {
     assert_eq!(j(ChatEvent::WebAsk { reason: "rate".into(), understood: "u".into(), queries: vec!["q".into()], clean: vec![], private: vec![] }), r#"{"kind":"web_ask","reason":"rate","understood":"u","queries":["q"],"clean":[],"private":[]}"#);
     assert_eq!(j(ChatEvent::Understood { text: "u".into(), route: "search".into(), deep: true, depth: "deep".into() }), r#"{"kind":"understood","text":"u","route":"search","deep":true,"depth":"deep"}"#);
     assert_eq!(j(ChatEvent::WebStep { step: "read".into(), detail: "nbe.com.eg".into() }), r#"{"kind":"web_step","step":"read","detail":"nbe.com.eg"}"#);
-    assert_eq!(j(ChatEvent::Checked { numbers: vec![CheckedNum { shown: "48.50".into(), sources: vec![1, 2], sites: 2 }], cites: vec![] }), r#"{"kind":"checked","numbers":[{"shown":"48.50","sources":[1,2],"sites":2}]}"#);
+    assert_eq!(j(ChatEvent::Checked { numbers: vec![CheckedNum { shown: "48.50".into(), sources: vec![1, 2], sites: 2 }], cites: vec![], copies: vec![] }), r#"{"kind":"checked","numbers":[{"shown":"48.50","sources":[1,2],"sites":2}]}"#);
+    assert_eq!(j(ChatEvent::Checked { numbers: vec![], cites: vec![], copies: vec![(3, 2)] }), r#"{"kind":"checked","numbers":[],"copies":[[3,2]]}"#, "U9: [copy, original] pairs");
     assert_eq!(j(ChatEvent::Searching { query: "q".into(), reason: "rate".into(), depth: "deep".into(), picked: true, rounds: 5 }), r#"{"kind":"searching","query":"q","reason":"rate","depth":"deep","picked":true,"rounds":5}"#);
     assert_eq!(j(ChatEvent::WebFailed { code: "blocked".into() }), r#"{"kind":"web_failed","code":"blocked"}"#);
     assert_eq!(serde_json::from_str::<WebChoice>(r#"{"kind":"search","queries":["a","b"]}"#).unwrap(), WebChoice::Search { query: String::new(), queries: vec!["a".into(), "b".into()] });

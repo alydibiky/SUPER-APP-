@@ -265,6 +265,25 @@ fn real_chat_with_web_search() {
     chat.send_with(&host, &desk, "what is the dollar rate today", false, Some(24), Some(WebChoice::Search { query: String::new(), queries: queries.clone() }), &mut |e| evs.push(e));
     assert!(find(&evs, &|e| matches!(e, ChatEvent::Searching { query, reason, .. } if reason == "chosen" && *query == queries.join(" · "))), "{evs:?}");
     assert!(matches!(evs.last().unwrap(), ChatEvent::Done { .. }), "{evs:?}");
+    // U2 (R4): Deep shows the plan card first, even with automatic search On; nothing is searched yet.
+    let st = SettingsStore::open(root.join("internet_deep.json"));
+    st.set_auto(true).unwrap();
+    let chat = ChatDesk::with_store(ChatStore::new(root.join("chats_deep"))).with_web(WebDesk { settings: st, web: Arc::new(Fake(false)), names: vec![], cache: None });
+    chat.set_depth(Some(superapp_engine::research::Depth::Deep));
+    let evs = turn(&chat, &host, &desk, "what is the dollar rate today", false);
+    let Some(ChatEvent::WebAsk { reason, queries, private, .. }) = evs.iter().find(|e| matches!(e, ChatEvent::WebAsk { .. })).cloned() else { panic!("{evs:?}") };
+    assert_eq!((reason.as_str(), private.len()), ("deep_plan", 0), "{evs:?}");
+    assert!(!find(&evs, &|e| matches!(e, ChatEvent::Searching { .. } | ChatEvent::Done { .. })), "nothing searched before Start: {evs:?}");
+    // Ali ticks, edits and adds questions (5 lines: more than Deep's first 4); Start searches all of them, deep
+    let mut mine = queries.clone();
+    mine.extend(["usd egp black market", "usd egp bank", "usd egp forecast", "usd egp cbe", "usd egp news"].map(String::from));
+    mine.truncate(5);
+    chat.set_depth(Some(superapp_engine::research::Depth::Deep));
+    let mut evs = vec![];
+    chat.send_with(&host, &desk, "what is the dollar rate today", false, Some(24), Some(WebChoice::Search { query: String::new(), queries: mine.clone() }), &mut |e| evs.push(e));
+    assert!(find(&evs, &|e| matches!(e, ChatEvent::Searching { query, depth, .. } if *query == mine.join(" · ") && depth == "deep")), "all of Ali's lines, kept whole: {evs:?}");
+    assert!(!find(&evs, &|e| matches!(e, ChatEvent::WebAsk { .. })), "no second card after Start: {evs:?}");
+    assert!(matches!(evs.last().unwrap(), ChatEvent::Done { .. }), "{evs:?}");
     let log = desk.view(&[], 300, 0).log;
     assert!(log.iter().any(|l| l.kind == "web_search" && l.detail.contains("opened:")), "{log:?}");
     assert!(log.iter().any(|l| l.kind == "web_failed" && l.detail.contains("offline")), "{log:?}");

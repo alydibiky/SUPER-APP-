@@ -15,6 +15,18 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-05 (day) — R4 screens built (U1–U11) after Ali's "ok"
+- **Done:**
+  - Ali answered: 1 "ok" (R4 page) · 2 "what is that" (signing key: explained in the chat, asked again) · 3 "0" ($0 Actions budget: steps given; he sets it in GitHub billing) · 4 Windows runs "I will tell u later" (none run).
+  - Screens (`ChatScreen.tsx`, `chatText.ts`, `chat.ts`, i18n EN/AR, `styles.css`): U2 plan card before every Deep search (tick/edit/add ≤ 6, Start; private 🔒 card still first); U1 report card + stats + "Save as PDF" (print CSS, only this report); U3 ✓✓/✓ + key; U4 kind + page date / "date unknown" + "old"; U5 reliability tag + "Why?"; U7/U10/U11 "⚠ Check these" warnings; U9 "[3] is a copy of [2]".
+  - Backend: `crosscheck::copies`; Checked event + saved chat carry `copies`; saved web keeps `depth` (reopened report stays a report); `WebChoice::lines` cap 4 → 6 (`MAX_LINES`), Ali's lines not truncated by depth.
+  - Fixes found by tests: 5th plan line was cut (real-engine test); "1 rounds"/"١ جولات" → plural forms (screenshot check); tiny model called "rate" a private name → `public_name` knows everyday words (real web test 8/8, was ~1 in 5 failing).
+  - Tests: front end 82/82 (new `tests/r4Text.test.ts`: 12 exact + 30k generated incl. HARD + held-out, 100 %, variety 100 %, 7/7 mutations); engine + desktop all green, clippy clean; public names 30k + held-out 100 %, mutation caught. Screenshots: `scripts/shot_r4.cjs` → `docs/img/r4_*` (EN/AR, light/dark), old shots refreshed.
+- **Not done / blocked:** "Save as PDF" not tested on Windows (needs the PX13). Full chat_real suite: last full run 7/8 before the "rate" fix; the fixed test then 8/8 alone.
+- **Waiting on Ali:** signing key OK (explained again); confirm $0 budget is set; Windows runs ("later"); money picks M1–M6.
+- **Next step:** on the PX13: try Deep → plan card → report → Save as PDF. Else Hijri dates options page.
+- **Lesson:** "Lesson 30" in docs/LESSONS.md.
+
 ### 2026-12-05 (after midnight) — no-laptop steps: plan-step bug fixed, money tool built, money options page
 - **Done:**
   - Ali: "when you finish, continue with the next steps that don't need my laptop".

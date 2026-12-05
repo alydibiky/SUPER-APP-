@@ -1259,3 +1259,57 @@ Rate 1 EUR = 53.10 EGP · NBE · 4 Dec 2026 · computed by code
 | rounding half away from zero | تقريب النص لفوق | 2.005 → 2.01 |
 | floating point | الأرقام العشرية بتاعة الكمبيوتر | the computer's fast but slightly inexact numbers, never used for money |
 | public name | اسم عام | a maker or product name, safe to search |
+
+## Lesson 30 — The research report screens: plan first, ✓✓, dates, "Why?", warnings (شاشات تقرير البحث)
+
+**1. What we built and why.**
+*Analogy:* a good engineer's site report. Before the visit, he shows you his checklist and you can cross out or add items. After it, every number has its source in brackets, each source has a date and a note on how far you can trust it, and a red box says "check these" for anything he couldn't back up. If two magazines printed the same article, he counts it once.
+*Real thing* (Ali's OK on the R4 page, U1–U11):
+- **U2 plan card:** before every Deep search (picked by you or by Auto), the app shows the questions. Untick, edit, or "+ Add a question" (up to 6), then **Start**. Nothing is searched before Start. Speed and Balanced show no plan. Private things still get the 🔒 card first.
+- **U1 report card:** a Deep answer is framed as "📄 Research report" with "5 pages read · 5 used · 2 rounds · 2 min 40 s" (counted by code), then "Save as PDF".
+- **U3:** ✓✓ = two different sites, ✓ = one site. **U9:** "[3] is a copy of [2], so it counts once".
+- **U4:** each source shows its kind and the page's own date, or "date unknown"; "old" when it's over 6 months old for a price or news question.
+- **U5:** "Reliability: high / medium / low" with **Why?** (kind, date, old, how many sites agree).
+- **U7 / U10 / U11:** "⚠ Check these" lists sentences that code couldn't back up: a number not in the page, the number belongs to another model (LTM 1100-5.2), or "up to" was dropped.
+
+**2. The key code** (`chatText.ts`, the warnings):
+```ts
+for (const c of cites ?? []) {
+  const s = iso(quote(c.sentence));              // the model's sentence, cut at a word if long, kept straight in Arabic
+  const [a, b] = (c.detail ?? "").split("|");    // e.g. "52|LTM1100-5.2" or "100|up_to" (made by code in Rust)
+  if (c.state === "other_thing" && a && b)       // the number sits next to another model in that page
+    out.push(t(lang, "web.cite.other", { s, n: iso(a), model: iso(b), src: src(c) }));
+  else if (c.state === "qualifier_dropped" && a && QUAL[b])  // only known words: up_to / about / from
+    out.push(t(lang, "web.cite.qual", { s, src: src(c), said: t(lang, QUAL[b], { n: iso(a) }) }));
+}                                                // "ok" and "unchecked" give no warning
+```
+
+**3. Safety.**
+- **Code decides, the screen only words it:** the counts, marks, dates and warnings all come from code. A date is never guessed: a broken date shows "date unknown".
+- **Nothing searched before Start;** your added questions are sent exactly as you typed them (tidied spaces only).
+- **Privacy:** the plan never skips the 🔒 private check.
+- **PDF:** the print window is the app's own. **Not tested on Windows yet** (this server is Linux): to check on the PX13.
+- **Tested:** 12 exact tests + 30,000 generated cases (10k normal, 10k HARD with extra spaces, direction marks, Arabic digits, emoji, long text; 10k held-out), 100 %, shape variety 100 %. 7 of 7 deliberate breaks caught. Real-engine test for the plan card.
+- **Bugs found:** the real-engine test found that your 5th plan question was cut (the old limit was 4; now 6). The screenshot check found "1 rounds" / "١ جولات" (now "1 round", "جولة واحدة", "صفحتين"). The tiny model called the word "rate" a private name; code now knows everyday words aren't names (real test 8/8, was failing about 1 run in 5).
+
+**4. How it looks.** `docs/img/r4_plan_ar_light.png` (plan card), `docs/img/r4_report_en_light.png` and `r4_report_ar_dark.png` (report).
+```
+📄 Research report
+5 pages read · 5 used · 1 round · 2 s
+… €410,000 [1][2][3] ✓✓ …
+⚠ Check these
+ • "It lifts 100 t [4].": [4] says "up to 100"; the answer dropped that word.
+[3] is a copy of [2], so it counts once.
+[5] forum.example · forum or social media · dated 1 Jun 2019 · old   Reliability: low  Why?
+```
+
+**5. Practice for Ali.** Three sources have the price €410,000: [1] mascus.com, [2] mascus.de, [3] a news site that copied [1] word for word. How many marks does the price get? (Answer: ✓ only. mascus.com and mascus.de are one site, and [3] is a copy of [1], so it's one voice.)
+
+**6. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| plan card | كارت الخطة | the list of questions shown before a deep search |
+| reliability | درجة الثقة | how far a source can be trusted, worked out by code |
+| citation | إشارة للمصدر [n] | the [n] after a sentence, pointing to source n |
+| qualifier | كلمة تحديد | "up to", "about", "from": words that change what a number means |
+| print stylesheet | تنسيق الطباعة | rules that say what shows when a page is printed |

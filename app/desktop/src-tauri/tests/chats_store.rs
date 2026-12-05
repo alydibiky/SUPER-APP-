@@ -63,9 +63,10 @@ fn chat(r: &mut R, id: String) -> SavedChat {
         // web sources (titles in any language, odd links), or a failed search
         web: match r.below(4) {
             0 => Some(superapp_desktop_lib::chats::SavedWeb { query: text(r, 4), at: "2026-12-04 10:42".into(), sources: (0..r.below(8)).map(|i| superapp_desktop_lib::web_turn::Source { title: text(r, 3), url: format!("https://s{i}.example/{}?a=1&b=\"2\"", r.below(99)), opened: r.below(2) == 0, kind: r.pick(&["", "maker", "forum"]).into(), date: if r.below(2) == 0 { Some("2024-03-05".into()) } else { None }, level: r.pick(&["", "high", "low"]).into(), old: r.below(3) == 0, why: if r.below(2) == 0 { vec!["kind:maker".into(), "old".into()] } else { vec![] } }).collect(), failed: None,
-                understood: text(r, 3), steps: (0..r.below(6)).map(|_| (r.pick(&["search", "read", "known", "round", "blocked", "cleaned", "engines"]).to_string(), text(r, 2))).collect(),
+                understood: text(r, 3), depth: r.pick(&["", "speed", "deep"]).into(), steps: (0..r.below(6)).map(|_| (r.pick(&["search", "read", "known", "round", "blocked", "cleaned", "engines"]).to_string(), text(r, 2))).collect(),
                 checked: (0..r.below(5)).map(|_| superapp_desktop_lib::chats::CheckedNum { shown: r.pick(&["48.50", "١٢٫٥", "1,250"]).into(), sources: (1..=r.below(3)).collect(), sites: r.below(3) }).collect(),
                 cites: (0..r.below(3)).map(|_| superapp_desktop_lib::chats::CheckedCite { sentence: text(r, 5), cited: (1..=r.below(3) + 1).collect(), state: r.pick(&["ok", "number_missing", "unchecked"]).into(), detail: r.pick(&["", "420,000"]).into() }).collect(),
+                copies: (0..r.below(3)).map(|_| (r.below(8) + 2, r.below(2) + 1)).collect(),
                 saved: if r.below(2) == 0 { None } else { Some(superapp_desktop_lib::chats::SavedFrom { from_saved: r.below(9), fetched: r.below(9), oldest: 1_800_000_000 + r.below(99_999) as u64, stale: r.below(2) == 0 }) } }),
             1 => Some(superapp_desktop_lib::chats::SavedWeb { query: text(r, 2), failed: Some(r.pick(&["offline", "blocked", "service"]).into()), ..Default::default() }),
             _ => None,

@@ -2,7 +2,7 @@
 // the plan, loading, words and timing come from the Rust chat desk; every line from chatText.ts.
 import { useEffect, useRef, useState } from "react";
 import { clearChat, currentChat, onChat, openChat, sendChat, stopChat, type Depth, type SendOpts, type Source, type WebChoice } from "./chat";
-import { apply, askLine, busy, checkedLines, errorLine, fromSaved, loadingLine, metaLine, newTurn, privateLine, resendOpts, savedLine, searchingTitle, shownAnswer, sourceLine, stepLines, webFailedLine, webWhy, type Turn } from "./chatText";
+import { apply, askLine, busy, checkedLines, citeWarnings, copyLines, copyTag, errorLine, fromSaved, isReport, levelTag, loadingLine, marksKey, metaLine, newTurn, PLAN_MAX, planLines, privateLine, reportStats, resendOpts, savedLine, searchingTitle, shownAnswer, sourceLine, stepLines, webFailedLine, webWhy, whyLines, type Turn } from "./chatText";
 import { localDigits, t, type Lang } from "./i18n";
 import { getView } from "./models";
 // Every research step as lines (R7 combined, Ali's OK 2026-12-05): an "engines" step gives two lines.
@@ -14,7 +14,7 @@ const DEPTHS: { code: Depth | null; icon: string; key: "depth.auto" | "depth.spe
 
 /** The web sources under an answer, numbered like the answer cites them ([1], [2]). Links are copied,
  *  never opened inside the app's window (that would leave the app). */
-function Sources({ lang, list, at }: { lang: Lang; list: Source[]; at?: string }) {
+function Sources({ lang, list, at, copies }: { lang: Lang; list: Source[]; at?: string; copies?: [number, number][] }) {
   const [copied, setCopied] = useState<number | null>(null);
   const copy = (i: number, url: string) => {
     try { navigator.clipboard.writeText(url).then(() => setCopied(i), () => setCopied(null)); } catch { setCopied(null); }
@@ -28,7 +28,13 @@ function Sources({ lang, list, at }: { lang: Lang; list: Source[]; at?: string }
             <span className="num">[{localDigits(lang, String(i + 1))}]</span>
             <div className="grow">
               <div dir="auto">{s.title}</div>
-              <div className="mute">{sourceLine(lang, s, at)}</div>
+              <div className="mute">{sourceLine(lang, s, at)}{copyTag(lang, copies, i + 1) && <> · <span className="tag t-warn">{copyTag(lang, copies, i + 1)}</span></>}</div>
+              {levelTag(lang, s) && (
+                <details className="why" data-testid="source-why">
+                  <summary><span className={"tag lvl-" + s.level}>{levelTag(lang, s)}</span> <u>{t(lang, "web.whyQ")}</u></summary>
+                  <ul>{whyLines(lang, s).map((w, k) => <li key={k} dir="auto">{w}</li>)}</ul>
+                </details>
+              )}
               <code className="url" dir="ltr">{s.url}</code>
             </div>
             <button className="ghost" type="button" onClick={() => copy(i, s.url)}>{copied === i ? t(lang, "web.copied") : t(lang, "web.copy")}</button>
@@ -37,6 +43,47 @@ function Sources({ lang, list, at }: { lang: Lang; list: Source[]; at?: string }
       </ol>
     </details>
   );
+}
+
+/** U2 (R4): the plan before every Deep search. Ali ticks, edits or adds questions (up to 6), then Start
+ *  sends exactly the ticked lines. Nothing is searched before Start. */
+function PlanCard({ lang, queries, live, onStart, onNo }: { lang: Lang; queries: string[]; live: boolean; onStart: (lines: string[]) => void; onNo: () => void }) {
+  const [rows, setRows] = useState(() => queries.map((q) => ({ text: q, on: true })));
+  const lines = planLines(rows);
+  const set = (k: number, v: Partial<{ text: string; on: boolean }>) => setRows((rs) => rs.map((r, j) => (j === k ? { ...r, ...v } : r)));
+  return (
+    <div className="webcard" data-testid="deep-plan">
+      <b>🗺 {t(lang, "web.plan.title")}</b>
+      <div className="mute small">{t(lang, "web.plan.help")}</div>
+      <ul className="plan">
+        {rows.map((r, k) => (
+          <li key={k} className="row">
+            <input type="checkbox" checked={r.on} disabled={!live} onChange={(e) => set(k, { on: e.target.checked })} aria-label={r.text || t(lang, "web.plan.new")} data-testid={"plan-on-" + k} />
+            <input className="grow" dir="auto" value={r.text} disabled={!live} placeholder={t(lang, "web.plan.new")} onChange={(e) => set(k, { text: e.target.value })} data-testid={"plan-text-" + k} />
+          </li>
+        ))}
+      </ul>
+      <div className="row wrap">
+        <button className="gold" disabled={!live || lines.length === 0} onClick={() => onStart(lines)} data-testid="plan-start">{t(lang, "web.plan.start")}</button>
+        <button className="ghost" disabled={!live || rows.length >= PLAN_MAX} onClick={() => setRows((rs) => [...rs, { text: "", on: true }])} data-testid="plan-add">{t(lang, "web.plan.add")}</button>
+        <button className="ghost" disabled={!live} onClick={onNo} data-testid="web-no">{t(lang, "web.noWeb")}</button>
+        {rows.length >= PLAN_MAX && <span className="mute small">{t(lang, "web.plan.max", { n: PLAN_MAX })}</span>}
+      </div>
+    </div>
+  );
+}
+
+/** U1 "Save as PDF": only this report is printed (print CSS hides the rest); the print window is the
+ *  app's own (WebView2 on Windows), where "Save as PDF" is picked. Not testable on Linux: checked on the PX13. */
+function printReport(el: HTMLElement | null) {
+  if (!el) return;
+  const done = () => { el.classList.remove("print-me"); document.body.classList.remove("printing"); window.removeEventListener("afterprint", done); };
+  try {
+    el.classList.add("print-me");
+    document.body.classList.add("printing");
+    window.addEventListener("afterprint", done);
+    window.print();
+  } catch { done(); }
 }
 
 export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, onWorking }: {
@@ -130,7 +177,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
       <div className="turns">
         {turns.length === 0 && <p className="mute center">{t(lang, "chat.empty")}</p>}
         {turns.map((tn, i) => (
-          <div key={i} className="turn">
+          <div key={i} className={"turn" + (isReport(tn) && tn.done ? " report" : "")}>
             <div className="you" dir="auto">{tn.user}</div>
             <div className="ans">
               {tn.loading && <p className="mute small">{loadingLine(lang, tn, names)}</p>}
@@ -142,6 +189,10 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
                 const a = tn.webAsk;
                 const live = i === turns.length - 1 && !working;
                 const Lines = ({ list }: { list: string[] }) => <ul className="lines">{list.map((q, k) => <li key={k}><span className="sent" dir="auto">{q}</span></li>)}</ul>;
+                if (a.reason === "deep_plan" && !a.private.length) return (
+                  <PlanCard key={a.queries.join("|")} lang={lang} queries={a.queries} live={live}
+                    onStart={(lines) => choose(i, { kind: "search", queries: lines })} onNo={() => choose(i, { kind: "no_web" })} />
+                );
                 if (a.private.length) return (
                   <div className="webcard lock" data-testid="web-private">
                     <b>🔒 {privateLine(lang, a.private)}</b>
@@ -181,15 +232,34 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
               )}
               {tn.web?.failed && <p className="warn small" data-testid="web-failed">⚠ {webFailedLine(lang, tn.web.failed)}</p>}
               {tn.thinking && <details className="small"><summary className="mute">{t(lang, "chat.showThinking")}</summary><p dir="auto" className="pre mute">{tn.thinking}</p></details>}
+              {isReport(tn) && tn.done && (
+                <div className="rephead" data-testid="report-head"><b>📄 {t(lang, "web.rep.title")}</b><div className="mute small">{reportStats(lang, tn)}</div></div>
+              )}
               {tn.answer && <p dir="auto" className={"pre" + (tn.why?.startsWith("tool") ? " result" : "")}>{shownAnswer(lang, tn)}{busy(tn) && <span className="caret" />}</p>}
               {tn.web?.checked && tn.web.checked.length > 0 && tn.done && (() => {
                 const c = checkedLines(lang, tn.web.checked);
                 return (<div className="small" data-testid="web-checked">
                   {c.ok && <p className="ok">✓ {c.ok}</p>}
                   {c.unsure && <p className="warn">⚠ {c.unsure}</p>}
+                  {marksKey(lang, tn.web.checked) && <p className="mute">{marksKey(lang, tn.web.checked)}</p>}
                 </div>);
               })()}
-              {tn.web?.sources && tn.web.sources.length > 0 && <Sources lang={lang} list={tn.web.sources} at={tn.web.at} />}
+              {tn.done && (citeWarnings(lang, tn.web?.cites).length > 0 || copyLines(lang, tn.web?.copies, tn.web?.sources?.length ?? 0).length > 0) && (
+                <div className="small" data-testid="web-warnings">
+                  {citeWarnings(lang, tn.web?.cites).length > 0 && <>
+                    <b className="warn">⚠ {t(lang, "web.warnTitle")}</b>
+                    <ul className="warnlist">{citeWarnings(lang, tn.web?.cites).map((w, k) => <li key={k} dir={lang === "ar" ? "rtl" : "ltr"}>{w}</li>)}</ul>
+                  </>}
+                  {copyLines(lang, tn.web?.copies, tn.web?.sources?.length ?? 0).map((w, k) => <p key={k} className="mute">{w}</p>)}
+                </div>
+              )}
+              {tn.web?.sources && tn.web.sources.length > 0 && <Sources lang={lang} list={tn.web.sources} at={tn.web.at} copies={tn.web.copies} />}
+              {isReport(tn) && tn.done && (
+                <div className="row wrap small noprint">
+                  <button className="ghost" onClick={(e) => printReport((e.currentTarget as HTMLElement).closest(".turn"))} data-testid="report-pdf">📄 {t(lang, "web.rep.pdf")}</button>
+                  <span className="mute">{t(lang, "web.rep.pdfHint")}</span>
+                </div>
+              )}
               {tn.web && tn.done && savedLine(lang, tn.web.saved, nowS) && (
                 <div className="row wrap small" data-testid="web-saved">
                   <span className={"tag " + (tn.web.saved?.stale ? "t-warn" : "t-dl")}>💾 {savedLine(lang, tn.web.saved, nowS)}</span>

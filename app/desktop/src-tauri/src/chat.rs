@@ -47,7 +47,9 @@ pub enum ChatEvent {
     /// One research step as it happens (S3): known | search | read | round | blocked | cleaned.
     WebStep { step: String, detail: String },
     /// Numbers in the answer, each with the sources that hold it (S4). Empty sources = couldn't confirm.
-    Checked { numbers: Vec<CheckedNum>, #[serde(default, skip_serializing_if = "Vec::is_empty")] cites: Vec<CheckedCite> },
+    Checked { numbers: Vec<CheckedNum>, #[serde(default, skip_serializing_if = "Vec::is_empty")] cites: Vec<CheckedCite>,
+        /// C1 on screen (U9): (copy, original) — "[3] is a copy of [2], counted once".
+        #[serde(default, skip_serializing_if = "Vec::is_empty")] copies: Vec<(usize, usize)> },
     /// Some sources came from the copies saved on this laptop (R6): how many, how many were fetched now,
     /// the oldest saved time (unix seconds) and whether an old copy stood in for a failed internet.
     WebSaved { from_saved: usize, fetched: usize, oldest: u64, stale: bool },
@@ -134,7 +136,7 @@ pub fn record(t: &mut SavedTurn, e: &ChatEvent) {
         ChatEvent::Token { text } => t.answer.push_str(text),
         ChatEvent::Thinking { text } => t.thinking.push_str(text),
         ChatEvent::Ask { code, detail } => t.ask = Some((code.clone(), detail.clone())),
-        ChatEvent::Searching { query, .. } => t.web.get_or_insert_with(Default::default).query = query.clone(),
+        ChatEvent::Searching { query, depth, .. } => { let w = t.web.get_or_insert_with(Default::default); w.query = query.clone(); w.depth = depth.clone(); }
         ChatEvent::Sources { at, sources, .. } => {
             let w = t.web.get_or_insert_with(Default::default);
             w.at = at.clone();
@@ -145,7 +147,7 @@ pub fn record(t: &mut SavedTurn, e: &ChatEvent) {
         ChatEvent::Understood { text, route, .. } if route != "local" => t.web.get_or_insert_with(Default::default).understood = text.clone(),
         ChatEvent::Understood { .. } => {}
         ChatEvent::WebStep { step, detail } => t.web.get_or_insert_with(Default::default).steps.push((step.clone(), detail.clone())),
-        ChatEvent::Checked { numbers, cites } => { let w = t.web.get_or_insert_with(Default::default); w.checked = numbers.clone(); w.cites = cites.clone(); }
+        ChatEvent::Checked { numbers, cites, copies } => { let w = t.web.get_or_insert_with(Default::default); w.checked = numbers.clone(); w.cites = cites.clone(); w.copies = copies.clone(); }
         ChatEvent::WebSaved { from_saved, fetched, oldest, stale } => t.web.get_or_insert_with(Default::default).saved = Some(SavedFrom { from_saved: *from_saved, fetched: *fetched, oldest: *oldest, stale: *stale }),
         ChatEvent::Done { model, finish, first_ms, total_ms, load_ms } => {
             t.model = model.clone(); t.finish = finish.clone(); t.first_ms = *first_ms; t.total_ms = *total_ms; t.load_ms = *load_ms;
@@ -397,7 +399,7 @@ impl ChatDesk {
             None => None,
         };
         // Ali's own pick wins over the model's (kept in the plan, so it survives the card)
-        let wplan = wplan.map(|mut p| { if let Some(d) = ali_depth { p.depth = d; p.queries.truncate(d.lines()); } p });
+        let wplan = wplan.map(|mut p| { if let Some(d) = ali_depth { p.depth = d; if web.is_none() { p.queries.truncate(d.lines()); } } p });
         let mut used_web = false;
         if let Some(p) = wplan.clone().filter(|p| p.route != Route::Local) {
             let reason: &'static str = if web.is_some() { "chosen" } else { code_reason.unwrap_or("model") };
@@ -407,7 +409,11 @@ impl ChatDesk {
             let lines = if web.is_some() { p.queries.clone() } else {
                 // S5: code checks every line the model wrote; S6: Off → ask every time
                 let (safe, kinds) = research::safe_queries(&p.queries, text, &names);
-                if !settings.auto || !kinds.is_empty() {
+                // U2 (R4, Ali's OK 2026-12-05): before every Deep search, the plan card (Ali ticks, edits or
+                // adds lines, then Start). Private things still get the lock card first: safety before the plan.
+                let plan_card = kinds.is_empty() && p.depth == research::Depth::Deep;
+                if !settings.auto || !kinds.is_empty() || plan_card {
+                    let reason = if plan_card { "deep_plan" } else { reason };
                     let ask = ChatEvent::WebAsk { reason: reason.into(), understood: p.understood.clone(), queries: p.queries.clone(), clean: if kinds.is_empty() { vec![] } else { safe }, private: kinds.into_iter().map(String::from).collect() };
                     *self.pending.lock().unwrap() = Some((text.to_string(), p));
                     return emit(ask);
@@ -494,7 +500,8 @@ impl ChatDesk {
                         .map(|n| CheckedNum { sites: superapp_engine::crosscheck::independent_sites(&n.sources, &pages), shown: n.shown, sources: n.sources }).collect();
                     // R4 B5: every sentence that cites [n] is checked against page n
                     let cites: Vec<CheckedCite> = superapp_engine::trust::check_cites(&a.text, texts, &[text, &today, &clock]).into_iter().map(CheckedCite::from).collect();
-                    if !numbers.is_empty() || !cites.is_empty() { emit(ChatEvent::Checked { numbers, cites }); }
+                    let copies = superapp_engine::crosscheck::copies(&pages);
+                    if !numbers.is_empty() || !cites.is_empty() || !copies.is_empty() { emit(ChatEvent::Checked { numbers, cites, copies }); }
                 }
                 emit(ChatEvent::Done { model, finish: a.finish, first_ms: a.first_ms, total_ms: a.total_ms, load_ms });
             }

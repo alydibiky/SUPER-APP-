@@ -15,6 +15,10 @@ fn copies_are_one_voice() {
     assert_eq!(independent_sites(&[1, 2], &pages), 1);
     assert_eq!(independent_sites(&[1, 3], &pages), 2);
     assert_eq!(independent_sites(&[1, 2, 3], &pages), 2);
+    // U9 on screen: "[2] is a copy of [1]"; own words are no copy; an empty page is never one
+    assert_eq!(copies(&pages), vec![(2, 1)]);
+    let more = vec![(1, "a".to_string(), String::new()), (2, "b".into(), ARTICLE.into()), (3, "c".into(), String::new()), (4, "d".into(), copy.clone()), (5, "e".into(), ARTICLE.into())];
+    assert_eq!(copies(&more), vec![(4, 2), (5, 2)], "named once, as a copy of the first page it copies");
 }
 
 #[test]

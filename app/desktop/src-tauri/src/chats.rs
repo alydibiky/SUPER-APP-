@@ -52,6 +52,9 @@ pub struct SavedWeb {
     /// What the model understood Ali wants (S1).
     #[serde(default)]
     pub understood: String,
+    /// R2 depth of this search (speed | balanced | deep): a reopened Deep answer shows as a report (U1).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub depth: String,
     /// The steps as they happened: (kind, detail), e.g. ("search", "سعر الدولار اليوم").
     #[serde(default)]
     pub steps: Vec<(String, String)>,
@@ -61,6 +64,9 @@ pub struct SavedWeb {
     /// Sentences that cite sources, checked by code (R4 B5).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cites: Vec<CheckedCite>,
+    /// C1 (U9): pages copied from another, as (copy, original).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub copies: Vec<(usize, usize)>,
     /// Sources taken from the copies saved on this laptop (R6), if any.
     #[serde(default)]
     pub saved: Option<SavedFrom>,

@@ -173,11 +173,18 @@ const MAKERS_AR: &[&str] = &[
     "كمنز", "دويتز", "اوبل", "تويوتا", "هيونداي", "كيا", "نيسان", "فولكس", "بيجو", "رينو", "شيفروليه", "فورد", "اسوس", "لينوفو", "سامسونج", "انتل",
 ];
 /// Words that only say "company" or "brand".
+/// Everyday search words (cleaned spelling): never a person's or a company's name on their own.
+const EVERYDAY: &[&str] = &[
+    "rate", "rates", "price", "prices", "cost", "exchange", "dollar", "dollars", "usd", "euro", "eur", "egp", "pound", "today", "now", "weather",
+    "temperature", "news", "latest", "used", "new", "sale", "buy", "sell", "the", "of", "in", "egypt", "cairo",
+    "سعر", "اسعار", "دولار", "يورو", "جنيه", "النهارده", "النهارد", "اليوم", "جو", "طقس", "اخبار", "مستعمل", "جديد", "بيع", "شراء", "مصر", "القاهره",
+];
 const GENERIC: &[&str] = &["شركه", "مصنع", "ماركه", "company", "co", "brand", "group", "gmbh", "ag", "ltd", "inc", "cranes", "crane", "ونش", "ونشات", "كرين"];
 
 /// A name the model gave that is a public maker or model ("Liebherr", "شركة ليبهير", "XCMG QY50K",
 /// "LTM 1100-4.2"): every word is a maker, a company word or part of a model code, and at least one
-/// is a maker or a model. Such names are never private.
+/// is a maker or a model. Such names are never private. Neither is a "name" made only of everyday
+/// search words ("rate", "سعر الدولار").
 pub fn public_name(name: &str) -> bool {
     let c = clean(name);
     let words: Vec<&str> = c.split(|ch: char| !(ch.is_alphanumeric() || ch == '-')).filter(|w| !w.is_empty()).collect();
@@ -185,6 +192,10 @@ pub fn public_name(name: &str) -> bool {
     let maker = |w: &str| crate::trust::MAKERS.contains(&w) || MAKERS_AR.contains(&w) || ["وال", "بال", "لل", "ال", "و", "ب", "ل"].iter().any(|p| w.strip_prefix(p).is_some_and(|r| MAKERS_AR.contains(&r)));
     let code = |i: usize| { let w = words[i]; w.chars().any(|ch| ch.is_ascii_digit()) && w.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '.'))
         || (w.chars().all(|ch| ch.is_ascii_alphabetic()) && (2..=5).contains(&w.len()) && words.get(i + 1).is_some_and(|n| n.starts_with(|ch: char| ch.is_ascii_digit()) && n.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '.'))) };
+    // Found by the real-engine test (2026-12-05): the small model listed "rate" (from "what is the dollar
+    // rate today") as a private name. A "name" made only of everyday search words is no one's name.
+    let everyday = |w: &str| EVERYDAY.contains(&w) || ["وال", "بال", "لل", "ال", "و", "ب", "ل"].iter().any(|p| w.strip_prefix(p).is_some_and(|r| EVERYDAY.contains(&r)));
+    if words.iter().all(|w| everyday(w)) { return true; }
     let mut strong = false;
     for (i, w) in words.iter().enumerate() {
         let generic = GENERIC.contains(w) || ["ال", "و", "ب", "لل"].iter().any(|p| w.strip_prefix(p).is_some_and(|r| GENERIC.contains(&r)));
