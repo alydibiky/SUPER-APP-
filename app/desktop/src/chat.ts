@@ -30,8 +30,23 @@ export type ChatEvent =
   | { kind: "skill"; step: string; name: string; detail: string }
   /** K-U3: the answer holds a new skill (checked by code); Ali's tap saves it. */
   | { kind: "skill_made"; name: string; description: string; text: string }
+  /** X-AI / M-AI (AI1): the AI called a tool itself (phase "call", then "done" with what it gave back). */
+  | { kind: "tool"; phase: "call" | "done"; note: ToolNote }
+  /** AI1: code looked for every number of the answer in the tools' results; on a mismatch the model fixed it. */
+  | { kind: "tool_check"; check: ToolCheck }
   | { kind: "done"; model: string; finish: string; first_ms: number | null; total_ms: number; load_ms: number }
   | { kind: "error"; code: string; detail: string };
+
+/** What one tool did (src-tauri/src/tool_box.rs). output — maths: the answers; remember: saved | already |
+ *  refused:<why>; recall: how many facts were found. */
+export interface ToolNote { tool: string; ok: boolean; input: string; output: string; kind?: string; checked?: boolean; memory_id?: number; group?: string }
+/** verdict: ok | fixed | model_says_ok | unchecked. */
+export interface ToolCheck { numbers: number; unknown: string[]; verdict: string; fix?: string }
+
+/** "Undo" under "🧠 Remembered": the fact goes to memory's trash (nothing is erased). */
+export async function memoryUndo(id: number): Promise<void> {
+  if (inTauri()) await invoke("memory_undo", { id });
+}
 
 /** One web page behind an answer. `opened`: the page itself was read, not only its short summary. */
 export interface Source {
@@ -310,6 +325,7 @@ export interface SavedTurn {
   first_ms: number | null; total_ms: number; load_ms: number; ask: [string, string] | null;
   money?: MoneyCard | null; money_ask?: MoneyAsk | null; date?: DateCard | null;
   skills?: { step: string; name: string; detail: string }[]; skill_made?: [string, string, string] | null;
+  tools?: ToolNote[]; tool_check?: ToolCheck | null;
   web?: { query: string; at: string; sources: Source[]; failed: string | null; understood?: string; depth?: string; steps?: [string, string][]; checked?: CheckedNum[]; cites?: CheckedCite[]; copies?: [number, number][]; saved?: SavedFrom | null } | null;
 }
 export interface SavedChat { id: string; title: string; created_ms: number; updated_ms: number; turns: SavedTurn[] }
@@ -397,7 +413,8 @@ const PREVIEW_DEEP_CHECK: { numbers: CheckedNum[]; cites: Record<"en" | "ar", Ch
 const PREVIEW_RATES: Record<string, string> = { "EUR>EGP": "52.645284", "USD>EUR": "0.921300", "USD>SAR": "3.750000" };
 function previewMoney(text: string, fix?: MoneyFix): ((emit: (e: ChatEvent) => void, text: string) => Promise<void>) | null {
   const ar = /[؀-ۿ]/.test(text);
-  const isMoney = fix || /1\.500|يورو.*جنيه|euro.*(pound|EGP)|دينار|ريال|riyal/i.test(text);
+  // (preview only: "remember … 1,200 دينار" is a fact to keep, not a conversion; the real app asks the model)
+  const isMoney = fix || (!/remember|افتكر/i.test(text) && /1\.500|يورو.*جنيه|euro.*(pound|EGP)|دينار|ريال|riyal/i.test(text));
   if (!isMoney) return null;
   return async (emit) => {
     const via = !!fix ? fix.to === "SAR" : /ريال|riyal/i.test(text);
@@ -494,8 +511,11 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {})
   const skillSteps: { step: string; name: string; detail: string }[] = makeSkill ? [{ step: "read", name: "skill-creator", detail: "" }]
     : quote ? [{ step: "read", name: "crane-quotation", detail: "" }, { step: "file", name: "crane-quotation", detail: "reference/rates.md" }] : [];
   for (const st of skillSteps) { await new Promise((r) => setTimeout(r, 250)); emit({ kind: "skill", ...st }); }
+  // X-AI / M-AI preview: the tools the real model calls itself (the real maths is SymPy, checked by code)
+  const pt = !searched && !makeSkill && !quote ? previewTools(text, ar) : null;
+  for (const [phase, note] of pt?.events ?? []) { await new Promise((r) => setTimeout(r, 250)); emit({ kind: "tool", phase, note }); }
   const deep = !!searched && opts.depth === "deep";
-  const words = (makeSkill ? PREVIEW_CREATOR[ar ? "ar" : "en"] : quote ? (ar ? "ده رد تجريبي في المعاينة باستخدام مهارة عرض سعر الونش. الرد الحقيقي هييجي من الموديل على اللابتوب." : "This is a preview answer using the crane-quotation skill. The real answer comes from the model on your laptop.") : deep ? PREVIEW_DEEP_ANSWER[ar ? "ar" : "en"] : searched
+  const words = (pt ? pt.answer : makeSkill ? PREVIEW_CREATOR[ar ? "ar" : "en"] : quote ? (ar ? "ده رد تجريبي في المعاينة باستخدام مهارة عرض سعر الونش. الرد الحقيقي هييجي من الموديل على اللابتوب." : "This is a preview answer using the crane-quotation skill. The real answer comes from the model on your laptop.") : deep ? PREVIEW_DEEP_ANSWER[ar ? "ar" : "en"] : searched
     ? (ar ? "ده رد تجريبي في المعاينة: السعر 48.50 [1] و 12.27 [2]. الرد الحقيقي هييجي من الموديل على اللابتوب." : "This is a preview answer: the rate is 48.50 [1] and 12.27 [2]. The real answer comes from the model on your laptop.")
     : (ar ? "ده رد تجريبي في المعاينة. الرد الحقيقي هييجي من الموديل على اللابتوب." : "This is a preview answer. The real answer comes from the model on your laptop.")).split(/(?<= )/);
   const t0 = performance.now();
@@ -514,10 +534,34 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {})
   const cites = deep ? PREVIEW_DEEP_CHECK.cites[ar ? "ar" : "en"] : [];
   const copies: [number, number][] = deep ? [[3, 2]] : [];
   if (checked.length && !previewStop) emit({ kind: "checked", numbers: checked, cites, copies });
+  if (pt?.check && !previewStop) emit({ kind: "tool_check", check: pt.check });
+  if (pt?.check?.verdict === "fixed") said += "\n\n✎ " + pt.check.fix;
   const made = makeSkill && !previewStop ? PREVIEW_MADE : null;
   if (made) emit({ kind: "skill_made", name: "crane-daily-check", description: made.split("\n")[2].slice(13), text: made });
-  previewKeep({ skills: skillSteps, skill_made: made ? ["crane-daily-check", made.split("\n")[2].slice(13), made] : null, user: text, answer: said, thinking: "", job: ar ? "EgyptianArabic" : "General", model: ar ? "jais" : "brain", why: "best", finish: previewStop ? "stopped_by_you" : "stop", first_ms: first, total_ms: total, load_ms: 0, ask: null, web: searched && { ...searched, failed: null, checked, cites, copies, depth: opts.depth ?? "balanced" } });
+  previewKeep({ tools: pt?.events.filter(([p]) => p === "done").map(([, n]) => n) ?? [], tool_check: pt?.check ?? null, skills: skillSteps, skill_made: made ? ["crane-daily-check", made.split("\n")[2].slice(13), made] : null, user: text, answer: said, thinking: "", job: ar ? "EgyptianArabic" : "General", model: ar ? "jais" : "brain", why: "best", finish: previewStop ? "stopped_by_you" : "stop", first_ms: first, total_ms: total, load_ms: 0, ask: null, web: searched && { ...searched, failed: null, checked, cites, copies, depth: opts.depth ?? "balanced" } });
   emit({ kind: "done", model: ar ? "jais" : "brain", finish: previewStop ? "stopped_by_you" : "stop", first_ms: first, total_ms: total, load_ms: 0 });
+}
+
+/** X-AI / M-AI preview (Ali's examples): "solve x² − 25x + 150 = 0", "remember LTM 1100 day rate 1,200 KWD",
+ *  and a wrong number the check catches ("…and 16"). Real answers: the model + SymPy + memory in Rust. */
+function previewTools(text: string, ar: boolean): { events: ["call" | "done", ToolNote][]; answer: string; check?: ToolCheck } | null {
+  if (/remember|افتكر/i.test(text)) {
+    const fact = "LTM 1100 day rate in Kuwait: 1,200 KWD";
+    return {
+      events: [["call", { tool: "remember", ok: false, input: fact, output: "" }], ["done", { tool: "remember", ok: true, input: fact, output: "saved", group: "prices", memory_id: 1 }]],
+      answer: ar ? "تمام، افتكرت إن سعر يوم الـ LTM 1100 في الكويت 1,200 دينار (ده عرض تجريبي)." : "Done: I'll remember the LTM 1100 day rate in Kuwait is 1,200 KWD (preview).",
+    };
+  }
+  if (!/solve|equation|حل|معادل|x²|x\^2/i.test(text)) return null;
+  const input = "solve: x^2 - 25*x + 150 = 0";
+  const wrong = /wrong|غلط/i.test(text);
+  return {
+    events: [["call", { tool: "maths", ok: false, input, output: "" }], ["done", { tool: "maths", ok: true, input, output: "x = 10 ; x = 15", kind: "exact", checked: true }]],
+    answer: wrong
+      ? (ar ? "الحلول x = 10 و x = 16 (ده عرض تجريبي)." : "The answers are x = 10 and x = 16 (preview).")
+      : (ar ? "المعادلة ليها حلّين: x = 10 و x = 15. عوّض بيهم: 10² − 25×10 + 150 = 0 ✓ (ده عرض تجريبي)." : "The equation has two answers: x = 10 and x = 15. Put them back: 10² − 25×10 + 150 = 0 ✓ (preview)."),
+    check: wrong ? { numbers: 2, unknown: ["16"], verdict: "fixed", fix: ar ? "تصحيح: x = 10 و x = 15." : "Correction: x = 10 and x = 15." } : { numbers: 6, unknown: [], verdict: "ok" },
+  };
 }
 
 // K-U3 preview: what the skill creator's answer looks like (a real one is written by the model).

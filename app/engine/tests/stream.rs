@@ -55,7 +55,7 @@ fn check(seed: u64) -> Result<(), String> {
     let (text, thinking, finish, bytes) = wire(&mut r);
     let mut rd = SseReader::default();
     let (mut got_t, mut got_k, mut got_f, mut done) = (String::new(), String::new(), String::new(), false);
-    let mut take = |ps: Vec<Piece>| for p in ps { match p { Piece::Text(t) => got_t.push_str(&t), Piece::Thinking(t) => got_k.push_str(&t), Piece::Finish(f) => got_f = f, Piece::Done => done = true, Piece::Error(e) => panic!("seed {seed}: error {e}") } };
+    let mut take = |ps: Vec<Piece>| for p in ps { match p { Piece::Text(t) => got_t.push_str(&t), Piece::Thinking(t) => got_k.push_str(&t), Piece::Finish(f) => got_f = f, Piece::Done => done = true, Piece::ToolDelta { .. } => panic!("seed {seed}: no tools here"), Piece::Error(e) => panic!("seed {seed}: error {e}") } };
     for s in strips(&mut r, &bytes) { take(rd.feed(&s)); }
     take(rd.finish());
     if got_t != text { return Err(format!("seed {seed}: text {got_t:?} != {text:?}")); }

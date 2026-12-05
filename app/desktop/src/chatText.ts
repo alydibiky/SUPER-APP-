@@ -5,6 +5,8 @@ import { localDigits, plural, t, type Key, type Lang } from "./i18n";
 import { jobLabel } from "./modelsText";
 import type { Job } from "./models";
 import type { SkillStep } from "./skillsText";
+import type { ToolCheck, ToolNote } from "./chat";
+import { addToolEvent } from "./toolsText";
 
 export interface Turn {
   user: string; // exactly as Ali typed it
@@ -46,6 +48,9 @@ export interface Turn {
   skills?: SkillStep[];
   /** K-U3: a new skill written in this answer, checked by code; "Save to my skills" keeps it. */
   made?: { name: string; description: string; text: string };
+  /** X-AI / M-AI: the tools the AI called itself, in order (done = it ran), and code's number check (AI1). */
+  tools?: { note: ToolNote; done: boolean }[];
+  toolCheck?: ToolCheck;
 }
 
 export const newTurn = (user: string, depthPick?: Turn["depthPick"]): Turn => ({ user, depthPick, answer: "", thinking: "", unload: [], loading: false });
@@ -74,6 +79,9 @@ export function apply(turn: Turn, e: ChatEvent): Turn {
     case "web_failed": return { ...turn, web: { ...turn.web, query: turn.web?.query ?? "", failed: e.code } };
     case "skill": return { ...turn, skills: [...(turn.skills ?? []), { step: e.step, name: e.name, detail: e.detail }] };
     case "skill_made": return { ...turn, made: { name: e.name, description: e.description, text: e.text } };
+    case "tool": return { ...turn, loading: false, tools: addToolEvent(turn.tools, e.phase, e.note) };
+    // the same "✎" line Rust saves in the chat file, so a reopened chat looks exactly like this one
+    case "tool_check": return { ...turn, toolCheck: e.check, answer: e.check.verdict === "fixed" ? turn.answer + "\n\n✎ " + (e.check.fix ?? "") : turn.answer };
     case "money": return { ...turn, loading: false, money: e.card };
     case "money_ask": return { ...turn, loading: false, moneyAsk: e.ask };
     case "date": return { ...turn, loading: false, date: fullCard(e.card) };
@@ -168,6 +176,8 @@ export function fromSaved(s: SavedTurn): Turn {
     date: s.date ? fullCard(s.date) : undefined,
     skills: s.skills?.length ? s.skills.map((k) => ({ step: k.step, name: k.name, detail: k.detail ?? "" })) : undefined,
     made: s.skill_made ? { name: s.skill_made[0], description: s.skill_made[1], text: s.skill_made[2] } : undefined,
+    tools: s.tools?.length ? s.tools.map((note) => ({ note, done: true })) : undefined,
+    toolCheck: s.tool_check ?? undefined,
   };
 }
 

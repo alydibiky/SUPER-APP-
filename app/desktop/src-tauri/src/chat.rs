@@ -149,6 +149,15 @@ pub enum ChatEvent {
         description: String,
         text: String,
     },
+    /// A tool the AI used (AI1, X-AI, M-AI): phase = call (asked, running) | done (with its result).
+    Tool {
+        phase: String,
+        note: crate::tool_box::ToolNote,
+    },
+    /// Code checked the answer's numbers against the tools' results (AI1).
+    ToolCheck {
+        check: crate::tool_box::ToolCheck,
+    },
     /// code: engine_not_ready | busy | empty | nothing_downloaded | nothing_fits | manual_too_big | load | engine | in_stream | stopped
     Error {
         code: String,
@@ -239,6 +248,8 @@ pub struct ChatDesk {
     pub dates: crate::date_turn::DateStore,
     /// Ali's skills (K-U1–U5); None in tests that don't use them.
     pub skills: Option<crate::skills_store::SkillStore>,
+    /// The tools the AI can call (maths, remember, recall).
+    pub tools: crate::tool_box::ToolBox,
 }
 
 /// One event changes the turn being saved, the same way the screen's `apply` does.
@@ -323,6 +334,14 @@ pub fn record(t: &mut SavedTurn, e: &ChatEvent) {
             detail: detail.clone(),
         }),
         ChatEvent::SkillMade { name, description, text } => t.skill_made = Some((name.clone(), description.clone(), text.clone())),
+        ChatEvent::Tool { phase, note } if phase == "done" => t.tools.push(note.clone()),
+        ChatEvent::Tool { .. } => {}
+        ChatEvent::ToolCheck { check } => {
+            if check.verdict == "fixed" {
+                t.answer.push_str(&format!("\n\n✎ {}", check.fix));
+            }
+            t.tool_check = Some(check.clone())
+        }
         ChatEvent::Error { .. } => {}
     }
 }
@@ -529,6 +548,96 @@ impl ChatDesk {
         });
         emit(ChatEvent::Token { text: line.clone() });
         self.finish_tool(desk, text, line, "money", "money", t0, emit)
+    }
+
+    pub fn with_tools(mut self, tools: crate::tool_box::ToolBox) -> Self {
+        self.tools = tools;
+        self
+    }
+
+    /// 4 (with tools, like Claude): the model answers and may call tools; the app runs them and gives
+    /// the results back, up to `agent::MAX_ROUNDS`. Then code checks every number of the answer against
+    /// the tools' results and Ali's words; a number it can't find goes back to the model once, which
+    /// corrects it (shown as "✎") or says it is right. With no tools, a plain answer as before.
+    #[allow(clippy::too_many_arguments)]
+    pub fn answer_with_tools(
+        &self,
+        send: &mut superapp_engine::agent::SendFn,
+        model: &str,
+        msgs: &[Msg],
+        text: &str,
+        max_tokens: Option<u32>,
+        cancel: &AtomicBool,
+        emit: &mut dyn FnMut(ChatEvent),
+    ) -> Result<stream::Answer, ChatError> {
+        use crate::tool_box::{self, ToolCheck};
+        use superapp_engine::agent::{self, Step};
+        let specs = self.tools.specs();
+        let mut values: Vec<serde_json::Value> = msgs.iter().map(|m| agent::msg(&m.role, &m.content)).collect();
+        if specs.is_empty() {
+            return send(agent::request_body(model, &values, &[], max_tokens), &mut |p| match p {
+                Piece::Text(t) => emit(ChatEvent::Token { text: t.clone() }),
+                Piece::Thinking(t) => emit(ChatEvent::Thinking { text: t.clone() }),
+                _ => {}
+            });
+        }
+        if let Some(sys) = values.first_mut().filter(|v| v["role"] == "system") {
+            sys["content"] = format!("{}\n\n{}", sys["content"].as_str().unwrap_or(""), tool_box::TOOLS_NOTE).into();
+        }
+        let now = now_ms();
+        let last_note: std::cell::RefCell<Option<tool_box::ToolNote>> = Default::default();
+        let emit_cell = std::cell::RefCell::new(&mut *emit);
+        let end = agent::run(
+            send,
+            model,
+            values.clone(),
+            &specs,
+            max_tokens,
+            &mut |c| {
+                let mut n = None;
+                let o = self.tools.exec(c, now, &mut n);
+                *last_note.borrow_mut() = n;
+                o
+            },
+            &mut |st| {
+                let mut e = emit_cell.borrow_mut();
+                match st {
+                    Step::Text(t) => e(ChatEvent::Token { text: t }),
+                    Step::Thinking(t) => e(ChatEvent::Thinking { text: t }),
+                    Step::Call(c) => e(ChatEvent::Tool { phase: "call".into(), note: tool_box::ToolNote { tool: c.name.clone(), input: tool_box::call_input(&c), ..Default::default() } }),
+                    Step::Result(c, o) => {
+                        let note = last_note.borrow_mut().take().unwrap_or(tool_box::ToolNote { tool: c.name.clone(), ok: o.ok, input: tool_box::call_input(&c), output: if o.ok { "ok".into() } else { "refused".into() }, ..Default::default() });
+                        e(ChatEvent::Tool { phase: "done".into(), note })
+                    }
+                }
+            },
+        )?;
+        let emit = emit_cell.into_inner();
+        let mut answer = stream::Answer { text: end.text.clone(), thinking: String::new(), finish: end.finish.clone(), first_ms: end.first_ms, total_ms: end.total_ms, pieces: 0, tool_calls: vec![] };
+        if end.calls.is_empty() || end.finish == "stopped_by_you" || cancel.load(Ordering::SeqCst) {
+            return Ok(answer);
+        }
+        // AI1: code checks the numbers; a mismatch goes back to the model once
+        let results: Vec<String> = end.calls.iter().filter(|(_, o)| o.ok).map(|(c, o)| format!("{} {}", c.arguments, o.content)).collect();
+        let today = self.today.lock().unwrap().clone().unwrap_or_default();
+        let (numbers, unknown) = tool_box::unknown_numbers(&end.text, &results, &[text, &today]);
+        let mut check = ToolCheck { numbers, unknown: unknown.clone(), verdict: "ok".into(), fix: String::new() };
+        if !unknown.is_empty() {
+            let mut v = values;
+            v.push(agent::msg("assistant", &end.text));
+            v.push(agent::msg("user", &tool_box::check_message(&unknown)));
+            check.verdict = match send(agent::request_body(model, &v, &[], Some(400)), &mut |_| {}) {
+                Ok(r) => match tool_box::fix_of(&superapp_engine::agent::text_calls(&r.text).0) {
+                    Some(f) => { check.fix = f.clone(); answer.text.push_str(&format!("\n\n✎ {f}")); "fixed".into() }
+                    None => "model_says_ok".into(),
+                },
+                Err(_) => "unchecked".into(),
+            };
+        }
+        if check.numbers > 0 || !check.unknown.is_empty() {
+            emit(ChatEvent::ToolCheck { check });
+        }
+        Ok(answer)
     }
 
     pub fn with_skills(mut self, skills: crate::skills_store::SkillStore) -> Self {
@@ -1407,11 +1516,15 @@ impl ChatDesk {
         };
         let today = self.today.lock().unwrap().clone();
         let msgs = messages(today.as_deref(), note.as_deref(), &self.history(), text);
-        let r = stream::chat(port, &model, &msgs, max_tokens, &cancel, &mut |p| match p {
-            Piece::Text(t) => emit(ChatEvent::Token { text: t.clone() }),
-            Piece::Thinking(t) => emit(ChatEvent::Thinking { text: t.clone() }),
-            _ => {}
-        });
+        let r = self.answer_with_tools(
+            &mut |body, on| stream::post(port, body, &cancel, on),
+            &model,
+            &msgs,
+            text,
+            max_tokens,
+            &cancel,
+            emit,
+        );
         match r {
             Ok(a) => {
                 // Ali's own words are kept exactly as typed; a stopped answer is kept as far as it got.

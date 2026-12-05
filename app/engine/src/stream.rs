@@ -20,6 +20,9 @@ pub enum Piece {
     Finish(String),
     /// The server reported an error inside the stream.
     Error(String),
+    /// Part of a tool call (the model asks the app to use a tool). Parts with the same `index` are
+    /// joined: the id and name usually come first, the arguments (JSON text) in strips.
+    ToolDelta { index: usize, id: String, name: String, args: String },
     Done,
 }
 
@@ -88,6 +91,15 @@ fn event(data: &str) -> Vec<Piece> {
         if let Some(t) = c.pointer("/delta/content").and_then(|x| x.as_str()) {
             if !t.is_empty() { out.push(Piece::Text(t.to_string())); }
         }
+        for tc in c.pointer("/delta/tool_calls").and_then(|x| x.as_array()).into_iter().flatten() {
+            let st = |p: &str| tc.pointer(p).and_then(|x| x.as_str()).unwrap_or("").to_string();
+            out.push(Piece::ToolDelta {
+                index: tc.get("index").and_then(|x| x.as_u64()).unwrap_or(0) as usize,
+                id: st("/id"),
+                name: st("/function/name"),
+                args: st("/function/arguments"),
+            });
+        }
         if let Some(f) = c.get("finish_reason").and_then(|x| x.as_str()) {
             out.push(Piece::Finish(f.to_string()));
         }
@@ -112,6 +124,16 @@ pub struct Answer {
     pub first_ms: Option<u64>,
     pub total_ms: u64,
     pub pieces: u32,
+    /// Tools the model asked for in this answer (joined from the stream's parts), in order.
+    pub tool_calls: Vec<ToolCall>,
+}
+
+/// One tool the model asked for: `arguments` is the JSON text exactly as the model wrote it.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct ToolCall {
+    pub id: String,
+    pub name: String,
+    pub arguments: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -133,7 +155,7 @@ pub fn request_body(model: &str, messages: &[Msg], max_tokens: Option<u32>) -> S
 /// Read pieces from `body` until done, cancelled or closed. `on_piece` sees each piece as it comes.
 pub fn read_answer(body: &mut dyn Read, cancel: &AtomicBool, t0: Instant, on_piece: &mut dyn FnMut(&Piece)) -> Result<Answer, ChatError> {
     let mut r = SseReader::default();
-    let mut a = Answer { text: String::new(), thinking: String::new(), finish: String::new(), first_ms: None, total_ms: 0, pieces: 0 };
+    let mut a = Answer { text: String::new(), thinking: String::new(), finish: String::new(), first_ms: None, total_ms: 0, pieces: 0, tool_calls: vec![] };
     let mut buf = [0u8; 4096];
     let mut closed = false;
     'outer: loop {
@@ -151,6 +173,14 @@ pub fn read_answer(body: &mut dyn Read, cancel: &AtomicBool, t0: Instant, on_pie
                 Piece::Finish(f) => a.finish = f.clone(),
                 Piece::Error(e) => { on_piece(&p); return Err(ChatError::InStream(e.clone())); }
                 Piece::Done => { on_piece(&p); break 'outer; }
+                Piece::ToolDelta { index, id, name, args } => {
+                    a.first_ms.get_or_insert(t0.elapsed().as_millis() as u64);
+                    while a.tool_calls.len() <= *index.min(&15) { a.tool_calls.push(ToolCall::default()); }
+                    let c = &mut a.tool_calls[*index.min(&15)];
+                    if !id.is_empty() { c.id = id.clone(); }
+                    if !name.is_empty() { c.name.push_str(name); }
+                    c.arguments.push_str(args);
+                }
             }
             on_piece(&p);
         }
@@ -163,6 +193,11 @@ pub fn read_answer(body: &mut dyn Read, cancel: &AtomicBool, t0: Instant, on_pie
 
 /// Ask the engine (on 127.0.0.1:`port`) and stream the answer. Nothing leaves this computer.
 pub fn chat(port: u16, model: &str, messages: &[Msg], max_tokens: Option<u32>, cancel: &AtomicBool, on_piece: &mut dyn FnMut(&Piece)) -> Result<Answer, ChatError> {
+    post(port, request_body(model, messages, max_tokens), cancel, on_piece)
+}
+
+/// Send any request body (e.g. one with tools, `agent::request_body`) and stream the answer.
+pub fn post(port: u16, body: String, cancel: &AtomicBool, on_piece: &mut dyn FnMut(&Piece)) -> Result<Answer, ChatError> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_connect(Some(Duration::from_secs(5)))
         .timeout_recv_body(Some(Duration::from_secs(300))) // a big model may think a while before the first word
@@ -173,7 +208,7 @@ pub fn chat(port: u16, model: &str, messages: &[Msg], max_tokens: Option<u32>, c
     let resp = agent
         .post(&format!("http://127.0.0.1:{port}/v1/chat/completions"))
         .header("Content-Type", "application/json")
-        .send(request_body(model, messages, max_tokens))
+        .send(body)
         .map_err(|e| ChatError::Engine(e.to_string()))?;
     let status = resp.status().as_u16();
     let mut body = resp.into_body().into_reader();

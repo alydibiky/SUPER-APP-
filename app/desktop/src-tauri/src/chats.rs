@@ -51,6 +51,11 @@ pub struct SavedTurn {
     /// A skill written in this answer by the skill creator (K-U3): name, description, SKILL.md text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skill_made: Option<(String, String, String)>,
+    /// The tools the AI used in this answer (maths, remember, recall), and code's number check.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tools: Vec<crate::tool_box::ToolNote>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool_check: Option<crate::tool_box::ToolCheck>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]

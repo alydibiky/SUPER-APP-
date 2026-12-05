@@ -1703,3 +1703,60 @@ Ali: "عرض سعر ونش ٥٠ طن"
 - trash / سلة: where removed things wait, so nothing is lost by mistake.
 - built-in / جاهزة مع التطبيق: comes inside the app.
 - hint / تلميح: a suggestion the AI may ignore.
+
+## Lesson 39 — The AI calls its own tools, like Claude (الذكاء الاصطناعي بيستخدم أدواته بنفسه)
+
+**1. What we built and why.**
+*Analogy:* a site engineer with a calculator and a notebook in his pocket. You ask him a hard question; **he** decides to take out the calculator, types the numbers, reads the result and explains it to you. When you tell him "Al-Sayer pays after 30 days", **he** writes it in his notebook. The site manager (code) checks the paper he hands you: if a number on it isn't from the calculator or from what you said, he sends it back to be corrected.
+*Real explanation:* your picks were AI1 + X-AI + M-AI (2026-12-05, OK).
+- **The tool loop (`engine/src/agent.rs`):** the model gets a list of tools (name, when to use it, its inputs). When it needs one it sends a "tool call"; the app runs it and gives the result back; the model reads it and continues, up to 6 rounds (the last one without tools, so it must answer). Two ways to call are understood: the engine's own `tool_calls`, and text `<tool_call>{…}</tool_call>` (hidden from the screen while it streams).
+- **Three tools (`src-tauri/src/tool_box.rs`):**
+  - `maths` → the SymPy helper (Lesson 37): exact answers, each one put back into the question to check it.
+  - `remember` → the memory store (Lesson 36): the **model** decides what is worth keeping, its group and its wording; code stores it safely.
+  - `recall` → searches memory (any Arabic spelling).
+- **Code checks the answer (AI1):** every number in the final answer must be in a tool's result, your message, or today's date. If one isn't, the model is told which ones and answers once more: either a correction (shown as **✎** under the answer) or "OK" (shown as ⚠ "the AI says it worked it out").
+- **On screen:** 🧮 "Maths: … → x = 10 ; x = 15 · ✓ checked", 🧠 "Remembered (prices): … · **Undo**", 🔎 "Looked in memory for …: 2 found", and the check line. Reopened chats show exactly the same.
+
+**2. The key code** (`chat.rs`, `answer_with_tools`, shortened)
+```rust
+let end = agent::run(send, model, messages, &self.tools.specs(), max_tokens,
+    &mut |call| self.tools.exec(call, now_ms, &mut note),   // run one tool (code checks its inputs)
+    &mut |step| show(step))?;                               // 🧮 / 🧠 / 🔎 lines live
+let results = end.calls.iter().filter(|(_, o)| o.ok).map(..);   // what the tools really said
+let (n, unknown) = unknown_numbers(&end.text, &results, &[text, &today]);
+if !unknown.is_empty() {                                    // a number from nowhere
+    let reply = send(check_message(&unknown))?;             // "these aren't in the results: fix or say OK"
+    verdict = match fix_of(&reply.text) { Some(f) => "fixed" /* ✎ f */, None => "model_says_ok" };
+}
+emit(ToolCheck { numbers: n, unknown, verdict, .. });
+```
+- Only tools on the list run; arguments must be one JSON object (if not, the model is told and can fix them).
+- The same call twice gets the earlier result back instead of running again.
+
+**3. Safety.**
+- **Passwords, secret keys and card numbers are never saved**; the model is told to tell you so, and the line on screen never shows the refused text.
+- **Undo** moves a remembered fact to memory's trash; nothing is erased.
+- The maths helper runs as a separate process with `-I` (isolated Python), a safe reader (no code runs), and a 40 s cut-off; a stuck helper is stopped.
+- Nothing is sent off the laptop by these tools.
+- *Bug found by the 10,000 generator and fixed:* when memory is full (5,000 facts) the tool said "disk problem". It now says "memory is full" to you and to the model.
+- *Tests:* 3 pretend-engine chat tests using the **real** SymPy helper and the real memory store (right answer → ✓; wrong number 16 → told → ✎ corrected; model insists → ⚠; refused input; password refused; same fact once; Arabic recall; Undo → trash). Number-check generator 2,500 every run + 10,000 + 10,000 held-out; memory-call generator the same (half HARD: Arabic digits, separators, direction marks, emoji, doubled spaces): **45,000/45,000**. Screen lines 22,500 in both languages. 2/2 mutations caught. Screenshots EN/AR, light/dark, 1280/390.
+- *Not measured yet (honest):* how often the real models call the right tool, and how long it takes, needs the PX13. Also: the correction ✎ arrives **after** the answer has streamed, so for a second you can see the wrong number before ✎ fixes it.
+
+**4. How it looks.** `docs/img/tools_maths_en_light.png`, `docs/img/tools_fixed_ar_dark.png`, `docs/img/tools_remember_en_light.png`, `docs/img/tools_phone_ar_dark.png`.
+```
+Ali: "حل x² − 25x + 150 = 0"
+  → model: maths{op: solve, expr: "x^2 - 25x + 150 = 0"}
+  → helper: x = 10 ; x = 15 (checked)      🧮 shown
+  → model explains: "x = 10 و x = 16"       → code: 16 not in results ✗
+  → model told → "تصحيح: x = 10 و x = 15"   ✎ shown
+```
+
+**5. Practice for Ali.** Find `TOOLS_NOTE` in `app/desktop/src-tauri/src/tool_box.rs`. It is the instruction that tells the model when to use each tool. Add one sentence: "Use `recall` before quoting any price." Then think: which test in `tests/tools_chat.rs` would show it changed nothing it shouldn't?
+
+**6. New terms.**
+- tool call / استدعاء أداة: the AI asking the app to run a tool for it.
+- tool result / نتيجة الأداة: what the tool gave back, which the AI reads.
+- loop / لفّة: ask → tool → read → ask again, until the answer is ready.
+- sidecar / برنامج مساعد جنب التطبيق: a small separate program (here Python) the app talks to.
+- verdict / الحكم: what code decided after checking (ok, fixed…).
+- undo / تراجع: put back what was just done.

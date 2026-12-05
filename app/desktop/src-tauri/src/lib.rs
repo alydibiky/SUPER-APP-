@@ -8,6 +8,7 @@ pub mod host;
 pub mod models;
 pub mod memory_store;
 pub mod skills_store;
+pub mod tool_box;
 pub mod money_turn;
 pub mod tester;
 pub mod tester_desk;
@@ -355,6 +356,16 @@ fn skills_export(app: tauri::AppHandle, chat: tauri::State<'_, chat::ChatDesk>, 
     skill_store(&chat)?.export_to(&name, &dir).map(|p| p.display().to_string()).map_err(|e| e.code())
 }
 
+/// "Undo" on "🧠 Remembered …" (M-AI): the fact moves to the memory trash (nothing deleted for good).
+#[tauri::command]
+fn memory_undo(chat: tauri::State<'_, chat::ChatDesk>, id: u64) -> Result<(), String> {
+    let m = chat.tools.memory.as_ref().ok_or_else(|| "disk".to_string())?;
+    m.delete(&[id]).map(|_| ()).map_err(|e| match e {
+        memory_store::MemError::NotFound => "not_found".to_string(),
+        _ => "disk".to_string(),
+    })
+}
+
 #[tauri::command]
 fn chat_stop(chat: tauri::State<'_, chat::ChatDesk>) -> bool {
     chat.stop()
@@ -587,6 +598,11 @@ pub fn run() {
                 .as_ref()
                 .map(|d| d.join("settings").join("dates.json"))
                 .unwrap_or_else(|| std::path::PathBuf::from("dates.json"));
+            // What the AI remembers (M-AI) sits in the app's folder on this laptop too.
+            let memory_file = data
+                .as_ref()
+                .map(|d| d.join("memory").join("memory.json"))
+                .unwrap_or_else(|| std::path::PathBuf::from("memory.json"));
             // Ali's skills (K-U1–U5) sit in the app's folder on this laptop too.
             let skills_dir = data
                 .as_ref()
@@ -596,7 +612,13 @@ pub fn run() {
                 chat::ChatDesk::with_store(chats::ChatStore::new(chats_dir))
                     .with_web(web)
                     .with_dates(date_turn::DateStore::open(dates_file))
-                    .with_skills(skills_store::SkillStore::new(skills_dir)),
+                    .with_skills(skills_store::SkillStore::new(skills_dir))
+                    .with_tools(tool_box::ToolBox {
+                        // X-AI: the maths helper next to the app (or the source folder while developing)
+                        maths: tool_box::MathsHelper::find(std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf()))),
+                        // M-AI: what the AI remembers, on this laptop only
+                        memory: Some(memory_store::MemoryStore::new(memory_file)),
+                    }),
             );
             app.manage(MeaningDesk(ModelsDesk::new(
                 vec![superapp_engine::meaning::model()],
@@ -673,7 +695,8 @@ pub fn run() {
             skills_remove,
             skills_import,
             skills_save_made,
-            skills_export
+            skills_export,
+            memory_undo
         ])
         .build(tauri::generate_context!())
         .expect("error while building the app")

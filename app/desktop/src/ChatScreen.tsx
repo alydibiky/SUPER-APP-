@@ -5,6 +5,8 @@ import { datesUseEgypt, HIJRI_QUERY, type DateCard } from "./chat";
 import { alsoMoves, dateBig, dateCopy, dateSub, differsLine, fixError, holFoot, holidayLines, hijriText, kindTag, sitesLine, whyLaptop, workingMinus, workingRange } from "./dateText";
 import { clearChat, currentChat, onChat, openChat, sendChat, stopChat, type Depth, type MoneyAsk, type MoneyCard, type MoneyFix, type SendOpts, type Source, type WebChoice } from "./chat";
 import { saveMadeSkill } from "./skills";
+import { memoryUndo, type ToolNote } from "./chat";
+import { canUndo, checkWarns, toolCheckLine, toolDoneLine, toolWorkingLine } from "./toolsText";
 import { existsName, skillError, skillStepLine, withoutSkillBlock } from "./skillsText";
 import { apply, askLine, choiceLabel, moneyAskTitle, moneyBank, moneyCheck, moneyHidesAnswer, moneyMaths, moneyRate, moneyRead, moneyResult, moneySource, moneySteps, busy, checkedLines, citeWarnings, copyLines, copyTag, errorLine, fromSaved, isReport, levelTag, loadingLine, marksKey, metaLine, newTurn, PLAN_MAX, planLines, privateLine, reportStats, resendOpts, savedLine, searchingTitle, shownAnswer, sourceLine, stepLines, webFailedLine, webWhy, whyLines, type Turn } from "./chatText";
 import { localDigits, t, type Lang } from "./i18n";
@@ -210,6 +212,22 @@ function MadeSkill({ lang, made }: { lang: Lang; made: { name: string; descripti
   );
 }
 
+/** X-AI / M-AI: one tool the AI called itself. A newly remembered fact has "Undo" (to memory's trash). */
+function ToolLine({ lang, note, done }: { lang: Lang; note: ToolNote; done: boolean }) {
+  const [undo, setUndo] = useState<"" | "done" | "failed">("");
+  if (!done) return <li className="mute" dir={lang === "ar" ? "rtl" : "ltr"}>{toolWorkingLine(lang, note)}</li>;
+  const warn = !note.ok;
+  return (
+    <li dir={lang === "ar" ? "rtl" : "ltr"} className={warn ? "warn" : undefined} data-testid={"tool-" + note.tool}>
+      {undo === "done" ? t(lang, "tools.remember.undone") : toolDoneLine(lang, note)}
+      {canUndo(note) && undo !== "done" && (
+        <> · <button className="link" data-testid="tool-undo" onClick={() => memoryUndo(note.memory_id!).then(() => setUndo("done"), () => setUndo("failed"))}>{t(lang, "tools.remember.undo")}</button></>
+      )}
+      {undo === "failed" && <span className="warn"> · {t(lang, "tools.remember.undoFailed")}</span>}
+    </li>
+  );
+}
+
 export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, onWorking }: {
   lang: Lang; first?: { text: string; n: number } | null;
   /** Open a saved chat (from the side list). n changes each time, so the same chat can be reopened. */
@@ -319,6 +337,9 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
               {tn.skills && tn.skills.length > 0 && (
                 <ul className="steps small skillsteps" data-testid="skill-steps">{tn.skills.map((k, j) => <li key={j} dir={lang === "ar" ? "rtl" : "ltr"}>{skillStepLine(lang, k)}</li>)}</ul>
               )}
+              {tn.tools && tn.tools.length > 0 && (
+                <ul className="steps small toolsteps" data-testid="tool-steps">{tn.tools.map((x, j) => <ToolLine key={j} lang={lang} note={x.note} done={x.done} />)}</ul>
+              )}
               {tn.webAsk && (() => {
                 const a = tn.webAsk;
                 const live = i === turns.length - 1 && !working;
@@ -374,6 +395,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
               {tn.moneyAsk && <MoneyAskBox lang={lang} a={tn.moneyAsk} live={i === turns.length - 1 && !working} onPick={(f) => pickMoney(i, f)} />}
               {tn.answer && !moneyHidesAnswer(tn) && <p dir="auto" className={"pre" + (tn.why?.startsWith("tool") ? " result" : "")}>{tn.made ? withoutSkillBlock(shownAnswer(lang, tn)) : shownAnswer(lang, tn)}{busy(tn) && <span className="caret" />}</p>}
               {tn.made && tn.done && <MadeSkill lang={lang} made={tn.made} />}
+              {tn.toolCheck && tn.done && <p className={"small " + (checkWarns(tn.toolCheck) ? "warn" : "ok")} dir={lang === "ar" ? "rtl" : "ltr"} data-testid="tool-check">{toolCheckLine(lang, tn.toolCheck)}</p>}
               {tn.web?.checked && tn.web.checked.length > 0 && tn.done && (() => {
                 const c = checkedLines(lang, tn.web.checked);
                 return (<div className="small" data-testid="web-checked">

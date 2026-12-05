@@ -15,6 +15,23 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-05 (late night) — The AI calls its own tools (AI1 + X-AI maths + M-AI memory): built
+- **Done:**
+  - Tool loop like Claude: `app/engine/src/agent.rs` (+ `stream.rs` reads streamed `tool_calls`; text `<tool_call>` fallback hidden while streaming). Tests `engine/tests/agent.rs` (20k tag-filter, loop 2,500 + 10,000 + held-out, 3/3 mutations).
+  - Tools: `src-tauri/src/tool_box.rs` (`maths` → SymPy helper process, `remember`, `recall`; number check `unknown_numbers`, `check_message`, `fix_of`). `chat.rs` `answer_with_tools`: loop → code checks numbers → one correction round (✎). Events `tool` / `tool_check`, saved in chats. `lib.rs`: tools wired at start + `memory_undo`.
+  - Screen: `src/toolsText.ts` (🧮/🧠/🔎 lines, check line, EN/AR), ChatScreen `ToolLine` with Undo, preview examples, `scripts/shot_tools.cjs`.
+  - Bugs fixed: full memory (5,000) was reported as "disk"; preview money trigger grabbed "افتكر … دينار"; phone split "x = 10" across lines.
+  - Tests: `tests/tools_chat.rs` (real helper + real memory; generators 45,000/45,000), `tests/toolsText.test.ts` (22,500). Rust all green, clippy 0, front end 122 passed, screenshots EN/AR light/dark 1280/390 OK. 2/2 mutations caught. Lesson 39.
+- **Not done / blocked:**
+  - Real models' tool-call rate and speed (PX13). Whether llama-server router mode has `--jinja` (needed for native tool calls; the text fallback works without it) — check on the PX13.
+  - ✎ arrives after streaming (the wrong number is visible for a moment). Holding the answer back until checked would slow the first word; ask Ali if he wants that.
+  - The maths helper starts a fresh Python per question (sympy import each time): measure; packing Python for Windows.
+  - C-AI (code box exactly like Claude) and F-AI (files): need the locked Windows code box.
+- **Waiting on Ali:** the unticked U-lines (C-U1–4, X-U1–4, F-U1–4, M-U1–5 — so no Memory screen yet). Whether ✎-after-streaming is OK.
+- **Next step:** C-AI: the locked code box (Windows sandbox) as a `run_code` tool in the same loop; then F-AI.
+- **Lesson:** Lesson 39 — The AI calls its own tools, like Claude.
+
+
 ### 2026-12-05 (night) — Ali's picks AI1 + skills exactly like Claude: built
 - **Done:**
   - AI1 written into `CLAUDE.md` + `docs/PRINCIPLES.md` (the AI does the work, code checks exact things).
