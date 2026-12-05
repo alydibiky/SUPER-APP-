@@ -15,6 +15,23 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-05 (late night) — Ali: "Do these 6 choices": bank line built; options page for 5; skills, memory and maths engines built
+- **Done:**
+  - Work branch `ccr-1f9ea950-txv7fj` now continues from `claude/determined-fermi-a2pehf` (the newest work).
+  - **Bank buy/sell line** (U1, already OK'd): `money_turn.rs` `bank_quote` / `bank_line` / `find_bank` (Egyptian bank sites only, buy ≤ sell, both within 3 % of today's rate, codes only sent), 🏦 line on the money card (EN/AR), screenshots refreshed. 40k generated + 4/4 mutations. Lesson 34. Commit ac37203.
+  - **Options page** for the other five (C code runner, X maths, F files, M memory, K skills; 4 options each): https://claude.ai/artifact/PhPPMYJkbFSEwpuVxfhrzk (`mockups/five_tools_options.html`, MOCKUPS.md).
+  - **Skills engine** `app/engine/src/skills.rs`: Claude-format SKILL.md reading (strict), `has_scripts`, word pick (sure only when clear; off-topic 0). 45k reads, 5/5 mutations. Lesson 35.
+  - **Memory store** `src-tauri/src/memory_store.rs`: safe writes + .bak, trash/undo, Arabic search, secrets refused, `is_price`. 22k action sequences vs a model, 5/5 mutations. Lesson 36.
+  - **Maths solver** `app/sidecar/maths/solver.py` (+ `requirements.txt`, SymPy 1.14.0): exact + checked, safe reader, 10 s limit. 30k + 20k fuzz, 4/4 mutations. Lesson 37.
+- **Not done / blocked:**
+  - **Code runner:** not started. Its locked box (no internet, read-only file copies, time/memory limits) must be built with Windows' own tools (AppContainer / job objects) and proven on Windows; a Linux-only box would give false confidence. Needs Ali's C pick, then a Windows test run (his OK for CI minutes).
+  - **Word/Excel/PDF/PowerPoint:** not started (needs the F pick; plan: python-docx / XlsxWriter / python-pptx / WeasyPrint in the sidecar, formulas re-checked after writing).
+  - Screens for skills, memory and maths wait for Ali's picks. The maths helper is not wired to the chat, and Python is not yet packed for Windows.
+  - Bank pages couldn't be opened from the build server; the reader follows the usual "Buy … Sell …" / "شراء … بيع …" wording. Try it on the PX13.
+- **Waiting on Ali:** picks on the five-tools page; earlier items (signing key "saved", PX13 tests, Windows runs).
+- **Next step:** read Ali's picks → combined page → build screens (memory and skills first, their engines are ready). Then the code runner safety design on Windows, and the file tools.
+- **Lesson:** Lessons 34, 35, 36, 37. Also learned: commit messages must not carry a model name (CLAUDE.md); a commit with one was blocked.
+
 ### 2026-12-05 (night) — Hijri dates in the chat built after Ali's OK (U1–U7)
 - **Done:**
   - Engine: `tools/src/hijri.rs` `Fixes::set_deduced` / `align` / `check` (a fix moves the neighbour months it forces, never one Ali set; "Use Egypt's date" handles day 30 of a 29-day month). `hijri_quick.rs`: two Hijri dates in a row no longer share a year; `month_year` + `quick.rs` read "working days in March 2027" / "في يونيه سنة 2033".
