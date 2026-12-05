@@ -1210,3 +1210,52 @@ Price  €410,000 [1][2][3] ✓✓ two sites      ← [3] is a copy of [2]: 3 pa
 | model code | كود الموديل | the exact name of a version, e.g. LTM 1100-4.2 |
 | qualifier | كلمة تحديد | "up to", "about", "from": words that change what a number means |
 | family | عيلة الموديل | the letters part, e.g. LTM, GMK |
+
+## Lesson 29 — Money with your own rates, and why "Liebherr" is not a secret (المال بأسعارك)
+
+**1. What we built and why.**
+*Analogy:* when you change euros at the bank, the cashier uses *today's board*, not a number he remembers, and the receipt shows the rate. Our money tool works the same way: it uses only the rates you wrote down, and every answer shows which rate, from where and from which day.
+*Real thing:* `app/tools/src/money.rs`:
+- **Exact maths:** amounts are kept as fractions (e.g. 265500/1), never as computer "floats", so 0.1 + 0.2 is exactly 0.3.
+- **Which rate:** the newest direct one (EUR→EGP). If there isn't one, the opposite one (EGP→EUR, so ÷). If there isn't one either, it goes through EGP, then USD. If there's still nothing, it says "no rate", never a guess.
+- **Rounding:** half away from zero, to the currency's own decimals (2; Kuwaiti dinar 3).
+- **Reads Arabic and English:** "٥ آلاف يورو بكام جنيه", "$1,250.50 in EGP". **Asks back** for "1.500" (1.5 or 1,500?), "دينار" alone, or no target currency.
+
+*Also fixed today:* the planning model sometimes listed "ليبهير LTM 1100" as a *private name*, so the search stopped to ask you. Now code knows makers and model numbers are public. People and private companies stay protected.
+
+**2. The key code** (`money.rs`, rounding):
+```rust
+pub fn show(&self, places: u32) -> String {
+    let ten = BigInt::from(10).pow(places);              // 2 decimals → 100
+    let two = BigInt::from(2);
+    let (n, d) = (abs(&self.n), abs(&self.d));           // the exact fraction n/d
+    let q: BigInt = (&n * &ten * &two + &d) / (&d * &two); // ×100, add ½, cut → half away from zero
+    // … then commas: 265500.00 → "265,500.00"
+}
+```
+
+**3. Safety.**
+- **Money is never invented:** no rate in your list → it says so.
+- **No silent guesses:** unclear numbers and currencies are asked back.
+- **Old rates are visible:** each answer shows the rate's day (and on the screen options, an "old" tag).
+- **Privacy:** rates stay on your laptop. Getting a rate from the internet (option M4) would follow your Internet setting.
+- **Tested:** 30,000 generated questions + held-out set, 100 %. The expected answers come from separate whole-number maths. 5/5 deliberate breaks caught (one only after I added a case with both routes, EGP and USD). The public-names fix: 30,000 cases + held-out, and the real-engine chat now passes 6/6 full runs.
+- **Bugs found:** two-word currencies split by extra spaces ("دينار  كويتي") were missed; "AC 100-4L" wasn't seen as a model number.
+
+**4. How it looks.** Options waiting for your pick: https://claude.ai/artifact/CNZrSD8ga3QXkctchG28QV
+```
+5,000 EUR to EGP
+5,000 EUR = 265,500.00 EGP
+Rate 1 EUR = 53.10 EGP · NBE · 4 Dec 2026 · computed by code
+```
+
+**5. Practice for Ali.** Your list has EUR→EGP 53.10 and SAR→EGP 12.94, and nothing else. How many SAR is 200 EUR? (Answer: through EGP: 200 × 53.10 = 10,620.00 EGP; 10,620 ÷ 12.94 = 820.711… → 820.71 SAR.)
+
+**6. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| exchange rate | سعر الصرف | how many of one currency you get for 1 of another |
+| cross rate | سعر عن طريق عملة تالتة | converting through a third currency (EUR → EGP → SAR) |
+| rounding half away from zero | تقريب النص لفوق | 2.005 → 2.01 |
+| floating point | الأرقام العشرية بتاعة الكمبيوتر | the computer's fast but slightly inexact numbers, never used for money |
+| public name | اسم عام | a maker or product name, safe to search |

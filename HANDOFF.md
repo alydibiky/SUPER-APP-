@@ -15,6 +15,17 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-05 (after midnight) — no-laptop steps: plan-step bug fixed, money tool built, money options page
+- **Done:**
+  - Ali: "when you finish, continue with the next steps that don't need my laptop".
+  - Root cause of the real-engine flake: the planning model listed "ليبهير" / "LTM 1100" as private names → the search stopped to ask. `research::public_name` drops makers/models (Latin + Arabic spellings, with ال/و/ب prefixes, "شركة"). Prompt says so too. 30k generated + held-out 100 %, mutation caught; real chat 6/6 full runs (commit 92a7690).
+  - Money with Ali's own rates (engine): `app/tools/src/money.rs` (ba1873c): exact fractions; newest direct → opposite → via EGP → via USD; half-up to currency decimals (KWD 3); EN/AR parsing; asks back (1.500, دينار alone, no target). 30k + held-out 100 %, 5/5 mutations. docs/TOOLS.md updated. Lesson 29.
+  - Options page for money screens M1–M6: https://claude.ai/artifact/CNZrSD8ga3QXkctchG28QV (MOCKUPS.md).
+- **Not done:** money not wired into the chat yet (screens wait for picks). Hijri dates + official holidays: need Egypt's official lists (never invent); code runner: needs a safety design.
+- **Waiting on Ali:** R4 page OK (incl. U9–U12), money picks M1–M6, signing key, budget, Windows runs, repo stays private.
+- **Next step:** whichever page Ali answers; else Hijri conversion (tabular, marked "± 1 day, check the official announcement") as an options question first.
+- **Lesson:** "Lesson 29" in docs/LESSONS.md.
+
 ### 2026-12-05 (late night) — Claude's own source checks (C1–C3); R4 page updated, still waiting for OK
 - **Done:**
   - Ali: "OK (note only): I want also the criteria u use in Claude" → the OK box was NOT ticked (note only). So R4 screens are still not OK'd.
