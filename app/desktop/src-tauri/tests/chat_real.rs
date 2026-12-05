@@ -21,7 +21,10 @@ const SMALL: &str = "SmolLM2-135M-Instruct-Q4_K_M.gguf";
 const BIG: &str = "SmolLM2-360M-Instruct-Q4_K_M.gguf";
 
 /// `name`: each test gets its own folder (two tests sharing one wiped each other's models on Windows CI).
-fn setup(name: &str) -> Option<(EngineHost, ModelsDesk, PathBuf)> {
+fn setup(name: &str) -> Option<(EngineHost, ModelsDesk, PathBuf)> { setup_with(name, 300, None) }
+
+/// `meaning`: also put the real meaning model (R3) in `models/meaning/`, as a finished download does.
+fn setup_with(name: &str, budget_mb: u64, meaning: Option<&str>) -> Option<(EngineHost, ModelsDesk, PathBuf)> {
     let (Ok(server), Ok(src)) = (std::env::var("SUPERAPP_REAL_LLAMA"), std::env::var("SUPERAPP_REAL_MODELS")) else {
         println!("SKIPPED: set SUPERAPP_REAL_LLAMA and SUPERAPP_REAL_MODELS");
         return None;
@@ -34,13 +37,18 @@ fn setup(name: &str) -> Option<(EngineHost, ModelsDesk, PathBuf)> {
         std::fs::create_dir_all(models.join(id)).unwrap();
         std::fs::copy(PathBuf::from(&src).join(file), models.join(id).join(file)).unwrap();
     }
+    if let Some(e5) = meaning {
+        let m = superapp_engine::meaning::model();
+        std::fs::create_dir_all(models.join(&m.id)).unwrap();
+        std::fs::copy(e5, models.join(&m.id).join(catalog::local_name(&m.files[0].path))).unwrap();
+    }
     let size = |f: &str| std::fs::metadata(PathBuf::from(&src).join(f)).unwrap().len();
     let entry = |id: &str, jobs: &str, file: &str| format!(
         r#"{{"id":"{id}","name":"{id} (test)","jobs":[{jobs}],"pinned":false,"repo":"t/{id}","commit":"{c}","licence":"Apache-2.0","licence_note":["test","تجربة"],"files":[{{"path":"{file}","size":{},"sha256":"{s}"}}]}}"#,
         size(file), c = "a".repeat(40), s = "b".repeat(64));
     let list = catalog::parse(&format!(r#"{{"models":[{},{}]}}"#, entry("brain", r#""General","Photos","Coding","Search","SecondOpinion""#, BIG), entry("jais", r#""EgyptianArabic""#, SMALL))).unwrap();
     // Room for only one of the two at a time, so the second question must swap (unload the first).
-    let mut host = EngineHost::new(Some(PathBuf::from(server)), vec!["-c".into(), "2048".into()], 300);
+    let mut host = EngineHost::new(Some(PathBuf::from(server)), vec!["-c".into(), "2048".into()], budget_mb);
     host.reserve_mb = 0;
     host.models_dir = Some(models.clone());
     host.start();
@@ -262,4 +270,47 @@ fn real_chat_with_web_search() {
     assert!(log.iter().any(|l| l.kind == "web_failed" && l.detail.contains("offline")), "{log:?}");
     host.shutdown();
     let _ = std::fs::remove_dir_all(root);
+}
+
+/// R3 through the whole real path: the real chat engine, the real meaning model (needs
+/// SUPERAPP_E5_MODEL as well), a fake web with an Arabic "near miss" page (fridges) and the English
+/// page that answers. Little memory → words, and the chat model is never pushed out; room → meaning.
+#[test]
+fn real_meaning_model_in_the_chat() {
+    use superapp_desktop_lib::chats::ChatStore;
+    use superapp_desktop_lib::web_turn::{SettingsStore, WebDesk};
+    use superapp_engine::freesearch::{Got, Web};
+    let Ok(e5) = std::env::var("SUPERAPP_E5_MODEL") else { println!("SKIPPED: set SUPERAPP_E5_MODEL too"); return };
+    struct Fake;
+    impl Web for Fake {
+        fn get(&self, url: &str) -> Result<Got, String> {
+            let body = if url.contains("duckduckgo") {
+                concat!("<div class=\"result results_links web-result \"><a class=\"result__a\" href=\"//duckduckgo.com/l/?uddg=https%3A%2F%2Ffridge.example%2Fp\">ليبهير</a><a class=\"result__snippet\">ثلاجات</a></div>",
+                        "<div class=\"result results_links web-result \"><a class=\"result__a\" href=\"//duckduckgo.com/l/?uddg=https%3A%2F%2Fcrane.example%2Fltm\">LTM 1100</a><a class=\"result__snippet\">used crane</a></div>").to_string()
+            } else if url.contains("fridge") { "<p>أسعار ثلاجات ليبهير في مصر تبدأ من 60 ألف جنيه في معارض الأجهزة المنزلية.</p>".to_string() }
+            else if url.contains("crane") { "<p>A used Liebherr LTM 1100 mobile crane from 2005 sells for about EUR 180,000, depending on its operating hours.</p>".to_string() }
+            else { String::new() };
+            Ok(Got { status: if body.is_empty() { 404 } else { 200 }, content_type: "text/html".into(), body })
+        }
+    }
+    for (budget, expect_on) in [(300u64, false), (700, true)] {
+        let Some((host, desk, root)) = setup_with(&format!("meaning{budget}"), budget, Some(&e5)) else { return };
+        let st = SettingsStore::open(root.join("internet.json"));
+        st.set_auto(true).unwrap();
+        let chat = ChatDesk::with_store(ChatStore::new(root.join("chats")))
+            .with_web(WebDesk { settings: st, web: Arc::new(Fake), names: vec![], cache: None });
+        chat.set_clock(Some("2026-12-05 10:00".into()));
+        let t0 = Instant::now();
+        let evs = turn(&chat, &host, &desk, "ابحث في الانترنت: سعر ونش ليبهير LTM 1100 مستعمل", false);
+        let steps: Vec<(String, String)> = evs.iter().filter_map(|e| if let ChatEvent::WebStep { step, detail } = e { Some((step.clone(), detail.clone())) } else { None }).collect();
+        assert!(matches!(evs.last().unwrap(), ChatEvent::Done { .. }), "{evs:?}");
+        let on = steps.iter().any(|s| s.0 == "meaning" && s.1 == "on");
+        assert_eq!(on, expect_on, "budget {budget} MB: {steps:?}");
+        assert!(!steps.iter().any(|s| s.0 == "meaning" && s.1.starts_with("off")), "no failures: {steps:?}");
+        let loaded: Vec<String> = host.models().into_iter().filter(|m| m.state == "loaded").map(|m| m.id).collect();
+        assert!(loaded.contains(&"brain".to_string()), "the chat model stays loaded: {loaded:?}");
+        assert_eq!(loaded.contains(&"meaning".to_string()), expect_on, "{loaded:?}");
+        println!("MEASURED meaning turn (budget {budget} MB, meaning {on}) in {} ms", t0.elapsed().as_millis());
+        host.shutdown();
+    }
 }

@@ -15,7 +15,7 @@ use superapp_desktop_lib::chat::{messages, record, ChatDesk, ChatEvent};
 use superapp_desktop_lib::chats::{ChatStore, CheckedNum, SavedChat, SavedTurn};
 use superapp_desktop_lib::host::EngineHost;
 use superapp_desktop_lib::models::ModelsDesk;
-use superapp_desktop_lib::web_turn::{decide, research, words_of, Found, Job, SettingsStore, Source, Step, WebChoice, WebDesk, WebSettings};
+use superapp_desktop_lib::web_turn::{decide, meaning_fits, research, words_of, Found, Job, SettingsStore, Source, Step, WebChoice, WebDesk, WebSettings};
 use superapp_engine::download::{Fetch, Opened};
 use superapp_engine::freesearch::{self, Got, Web};
 use superapp_engine::research::{Depth, Route};
@@ -99,7 +99,7 @@ fn run(web: &dyn Web, j: &Job, answers: &[&str]) -> Out {
     let mut steps = vec![];
     let mut asked = 0;
     let mut ask = |_: Vec<Msg>, _: u32| { asked += 1; answers.get(asked - 1).map(|s| s.to_string()) };
-    let r = research(web, j, "2026-12-04 10:42", &AtomicBool::new(false), &mut ask, &mut |k: &str, d: &str| steps.push((k.to_string(), d.to_string())));
+    let r = research(web, j, "2026-12-04 10:42", &AtomicBool::new(false), &mut ask, &mut |k: &str, d: &str| steps.push((k.to_string(), d.to_string())), None);
     (r, steps, asked)
 }
 
@@ -158,7 +158,7 @@ fn normal_questions_ask_the_model_only_when_pages_failed() {
     let w = AllBroken(web);
     let mut asked = 0;
     let mut ask = |_: Vec<Msg>, _: u32| { asked += 1; Some(r#"{"enough": false, "more": ["usd egp cbe"]}"#.to_string()) };
-    let f = research(&w, &job("x", &["dollar rate"], Route::Search, false), "", &AtomicBool::new(false), &mut ask, &mut |_: &str, _: &str| {}).unwrap().unwrap();
+    let f = research(&w, &job("x", &["dollar rate"], Route::Search, false), "", &AtomicBool::new(false), &mut ask, &mut |_: &str, _: &str| {}, None).unwrap().unwrap();
     assert!(asked >= 1 && f.rounds >= 2, "pages failed: the model was asked and searched again ({asked}, {})", f.rounds);
 }
 
@@ -192,7 +192,7 @@ fn blocked_offline_empty_and_stop() {
     assert!(matches!(r, Some(Err(_))), "nothing at all found: said plainly");
     let web = FakeWeb::new(Mood::Fine);
     let mut ask = |_: Vec<Msg>, _: u32| None;
-    assert!(research(&web, &job("x", &["x y"], Route::Search, false), "", &AtomicBool::new(true), &mut ask, &mut |_: &str, _: &str| {}).is_none(), "Stop");
+    assert!(research(&web, &job("x", &["x y"], Route::Search, false), "", &AtomicBool::new(true), &mut ask, &mut |_: &str, _: &str| {}, None).is_none(), "Stop");
 }
 
 #[test]
@@ -527,4 +527,44 @@ fn depth_sets_rounds_pages_and_when_to_stop() {
     let (r, _, asked) = run(&w, &job("x", &["dollar rate"], Route::Search, false), &[r#"{"enough":false,"more":["usd egp cbe"]}"#, r#"{"enough":true}"#]);
     let f = r.unwrap().unwrap();
     assert!(asked >= 1 && f.rounds >= 2, "too few sites: model asked ({asked}), searched again ({})", f.rounds);
+}
+
+#[test]
+fn meaning_model_never_pushes_the_chat_model_out() {
+    let m = |id: &str, st: &'static str, mb: Option<u64>| (id.to_string(), st, mb);
+    // not downloaded → words
+    assert!(!meaning_fits(&[m("brain", "loaded", Some(60_000))], 100_000, 4_000));
+    // downloaded, fits next to the chat model → yes
+    assert!(meaning_fits(&[m("brain", "loaded", Some(60_000)), m("meaning", "unloaded", Some(127))], 100_000, 4_000));
+    // would need to push something out → no (words instead)
+    assert!(!meaning_fits(&[m("brain", "loaded", Some(95_900)), m("meaning", "unloaded", Some(127))], 100_000, 4_000));
+    // exactly fits → yes; one MB over → no
+    assert!(meaning_fits(&[m("brain", "loaded", Some(95_873)), m("meaning", "unloaded", Some(127))], 100_000, 4_000));
+    assert!(!meaning_fits(&[m("brain", "loaded", Some(95_874)), m("meaning", "unloaded", Some(127))], 100_000, 4_000));
+    // a model still loading counts as used; an unknown size counts as too big
+    assert!(!meaning_fits(&[m("coder", "loading", None), m("meaning", "unloaded", Some(127))], 100_000, 4_000));
+    // already loaded → yes; broken → no; size unknown → no
+    assert!(meaning_fits(&[m("meaning", "loaded", Some(127))], 0, 0));
+    assert!(!meaning_fits(&[m("meaning", "failed", Some(127))], 100_000, 0));
+    assert!(!meaning_fits(&[m("meaning", "unloaded", None)], 100_000, 0));
+}
+
+#[test]
+fn meaning_on_and_falls_back_to_words_when_it_fails() {
+    let web = FakeWeb::new(Mood::Fine);
+    let j = job("dollar rate today", &["dollar rate egypt today"], Route::Search, false);
+    let go = |f: &superapp_desktop_lib::web_turn::MeaningFn| {
+        let mut steps = vec![];
+        let mut ask = |_: Vec<Msg>, _: u32| Some(r#"{"enough": true}"#.to_string());
+        let r = research(&web, &j, "", &AtomicBool::new(false), &mut ask, &mut |k: &str, d: &str| steps.push((k.to_string(), d.to_string())), Some(f));
+        (r.unwrap().unwrap(), steps)
+    };
+    let ok = |t: &[String]| -> Result<Vec<Vec<f32>>, String> { Ok(t.iter().map(|x| vec![1.0, x.len() as f32 / 1000.0]).collect()) };
+    let (f, steps) = go(&ok);
+    assert!(steps.contains(&("meaning".to_string(), "on".to_string())), "{steps:?}");
+    assert!(f.note.contains("48.50"), "the paragraphs still reach the model");
+    let broken = |_: &[String]| -> Result<Vec<Vec<f32>>, String> { Err("engine stopped".into()) };
+    let (g, steps) = go(&broken);
+    assert!(steps.contains(&("meaning".to_string(), "off:engine stopped".to_string())), "{steps:?}");
+    assert!(g.note.contains("48.50"), "words were used instead");
 }

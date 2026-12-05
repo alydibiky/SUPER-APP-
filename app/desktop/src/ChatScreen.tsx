@@ -5,8 +5,9 @@ import { clearChat, currentChat, onChat, openChat, sendChat, stopChat, type Sour
 import { apply, askLine, busy, checkedLines, errorLine, fromSaved, loadingLine, metaLine, newTurn, privateLine, shownAnswer, sourceLine, stepLine, webFailedLine, webWhy, type Turn } from "./chatText";
 import { localDigits, t, type Lang } from "./i18n";
 import { getView } from "./models";
-// "engines" (which search sites answered, R1) waits for Ali's OK on its look (MOCKUPS.md, R7 combined).
-const shownSteps = (st: [string, string][] | undefined) => (st ?? []).filter(([k]) => k !== "engines");
+// "engines" (which search sites answered, R1) and "meaning" (paragraphs chosen by meaning, R3) wait for
+// Ali's OK on their look (MOCKUPS.md, R7 combined).
+const shownSteps = (st: [string, string][] | undefined) => (st ?? []).filter(([k]) => k !== "engines" && k !== "meaning");
 
 /** The web sources under an answer, numbered like the answer cites them ([1], [2]). Links are copied,
  *  never opened inside the app's window (that would leave the app). */

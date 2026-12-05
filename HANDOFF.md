@@ -15,6 +15,23 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-05 (later) — R3 "find by meaning" built, measured, switched on (with a safe fallback to words)
+- **Done:**
+  - **Measured first** (`app/engine/tests/meaning.rs`, real e5 model, router + preset exactly as the app starts it). 10k cases from Ali's world + 2.5k held-out. Top-3 on held-out: words 80.3 % → meaning+2 % words 97.2 %; cross-language 62.0 % → 94.8 %; same-language 99.7 → 99.8 %. Half-and-half RRF was worse (93.9 %). The rule was written before the numbers. `meaning::USE_MEANING` is asserted against the measurement.
+  - Engine: `meaning.rs` (embed via `/v1/embeddings`, `cosine`, `blend`, `router_preset`, `installed_file`); `research.rs` (`scored_chunks` + `select`, so `best_chunks` is unchanged; `meaning_candidates` ≤ 64 paragraphs; `best_chunks_by_meaning`, Err → caller uses words). `catalog/meaning.json`: TwinSunsLLC/multilingual-e5-small-gguf @ b6cac961, 132,439,008 B, sha256 e011debc… (matched a real download), MIT, kept apart from Team P so it's never chosen to chat.
+  - App: `host.rs` writes `router_preset.ini` + `--models-preset` only when the model is installed (a preset for a missing model shows a broken "ghost" model; checked live). `web_turn::meaning_fits`: it is used only if it fits **without unloading anything**. `chat.rs` passes the meaning fn to `research`. New step "meaning" (on / off:reason) is hidden on screen until Ali's OK.
+  - Tests: engine meaning 10 (choosing 10k + held-out + 2.5k with a fake model; real comparison); desktop web_turn 23, chat_real 8/8 with the real engine + real e5 (300 MB → words and brain stays; 700 MB → meaning on). Mutations caught: words-instead-of-meaning, no cap, "always fits" (real test shows the chat model pushed out → "model is not loaded"). All suites green; clippy clean; front-end 52; tsc clean.
+  - CI (`windows.yml`) now downloads the e5 model (pinned, SHA-checked) and sets `SUPERAPP_E5_MODEL`. I fixed a Linux-only symlink in the test before it reached Windows.
+  - Lesson 25 written (R1, R6, R2, R3).
+- **Not done / blocked:**
+  - The screens for R7 (incl. Settings → "Meaning model 127 MB · Download…", which must ask first and then restart the engine so the preset is read) wait for Ali's OK.
+  - Speed is measured only here: ~25 ms per paragraph on 4 CPU threads (64 paragraphs ≈ 1.6 s). Not yet on the PX13.
+  - The test paragraphs are short fixtures. Real pages are longer, so the gain needs checking on real searches on the PX13.
+  - The tiny test models write poor search lines (seen in the real test); that's expected for 135M/360M stand-ins.
+- **Waiting on Ali:** OK (or changes) on the R7 combined page https://claude.ai/artifact/3xBjK4K6XrresfaViU87aA.
+- **Next step:** check the CI run for this commit. Then, after Ali's OK, task #25: the screens (depth row, engines line, saved tag + "Search again now", Settings size/trash/meaning download + engine restart), EN/AR, light/dark, screenshots. Then R4 options page.
+- **Lesson:** "Lesson 25 — Two search sites, saved answers, how deep to dig, and finding by meaning (R7: بحث أعمق وأذكى)".
+
 ### 2026-12-05 — R7 (Ali's pick from "how other apps search"): engine parts R1, R6, R2 built; screens wait for his OK
 - **Done:**
   - Ali picked **R7** ("as long as it is accurate and very thorough"). Combined page with "What I understood": https://claude.ai/artifact/3xBjK4K6XrresfaViU87aA (`mockups/web_r7_combined.html`). Not OK'd yet.

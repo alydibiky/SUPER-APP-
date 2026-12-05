@@ -213,6 +213,15 @@ impl EngineHost {
             for a in ["--models-dir", &dir.to_string_lossy(), "--models-max", "0", "--no-models-autoload"] {
                 args.push(a.to_string());
             }
+            // R3: the meaning model needs its own settings (embeddings on). Written only when it is
+            // installed: a preset for a missing model would show up as a broken model.
+            if let Some(file) = superapp_engine::meaning::installed_file(dir) {
+                let preset = dir.with_file_name("router_preset.ini");
+                if std::fs::write(&preset, superapp_engine::meaning::router_preset(&file)).is_ok() {
+                    args.push("--models-preset".to_string());
+                    args.push(preset.to_string_lossy().into_owned());
+                }
+            }
             let mut m = Manager::new(HttpRouter { port, timeout: Duration::from_secs(10), base_dir: dir.clone() }, self.budget_mb, self.reserve_mb);
             m.pinned = self.pinned.iter().cloned().collect();
             *self.manager.lock().unwrap() = Some(m);

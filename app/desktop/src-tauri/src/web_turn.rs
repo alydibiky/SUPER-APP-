@@ -184,6 +184,8 @@ pub struct Job {
 pub type StepFn<'a> = dyn FnMut(&str, &str) + 'a;
 /// Ask the model (messages, max words) → its raw text. None = no answer (stopped or engine trouble).
 pub type AskFn<'a> = dyn FnMut(Vec<Msg>, u32) -> Option<String> + 'a;
+/// R3: asks the meaning model on this laptop for fingerprints (query first, then paragraphs).
+pub type MeaningFn<'a> = superapp_engine::meaning::FingerprintFn<'a>;
 
 pub struct Found {
     pub sources: Vec<Source>,
@@ -205,8 +207,21 @@ fn host_of(url: &str) -> String {
     url.split("://").nth(1).unwrap_or(url).split(['/', '?', '#']).next().unwrap_or("").trim_start_matches("www.").to_string()
 }
 
+/// R3: may the meaning model be used now? Yes when it is loaded, or when it is downloaded and fits
+/// in memory next to what is loaded WITHOUT pushing anything out (the chat model must stay).
+/// `models`: (id, state, size in MB) as the engine lists them. Same sum as the memory planner.
+pub fn meaning_fits(models: &[(String, &str, Option<u64>)], budget_mb: u64, reserve_mb: u64) -> bool {
+    let Some((_, state, size)) = models.iter().find(|m| m.0 == superapp_engine::meaning::ID) else { return false };
+    if *state == "loaded" { return true; }
+    if *state == "failed" { return false; }
+    let Some(size) = size else { return false };
+    let used: u128 = models.iter().filter(|m| m.1 == "loaded" || m.1 == "loading").map(|m| m.2.unwrap_or(u64::MAX / 4) as u128).sum();
+    used + *size as u128 <= budget_mb.saturating_sub(reserve_mb) as u128
+}
+
 /// Research. `None` = Ali pressed Stop. An error only when nothing at all could be found.
-pub fn research(web: &dyn Web, job: &Job, when: &str, cancel: &AtomicBool, ask: &mut AskFn, step: &mut StepFn) -> Option<Result<Found, SearchError>> {
+/// `meaning`: the meaning model when it is ready (R3); None = choose paragraphs by words.
+pub fn research(web: &dyn Web, job: &Job, when: &str, cancel: &AtomicBool, ask: &mut AskFn, step: &mut StepFn, meaning: Option<&MeaningFn>) -> Option<Result<Found, SearchError>> {
     let stopped = || cancel.load(Ordering::SeqCst);
     let mut srcs: Vec<(String, String, String)> = Vec::new(); // title, url, snippet
     let mut opened: Vec<bool> = Vec::new();
@@ -309,7 +324,15 @@ pub fn research(web: &dyn Web, job: &Job, when: &str, cancel: &AtomicBool, ask: 
         return Some(Err(first_err.unwrap_or(SearchError::Service("nothing found".into()))));
     }
     let budget = job.depth.budget();
-    let chunks = best_chunks(&pages, &format!("{} {}", job.text, asked.join(" ")), budget);
+    let terms = format!("{} {}", job.text, asked.join(" "));
+    // R3: by meaning when the model is ready (measured better, tests/meaning.rs); any failure → words
+    let chunks = match meaning.filter(|_| superapp_engine::meaning::USE_MEANING) {
+        Some(f) => match research::best_chunks_by_meaning(&pages, &terms, &job.text, budget, f) {
+            Ok(c) => { step("meaning", "on"); c }
+            Err(e) => { step("meaning", &format!("off:{e}")); best_chunks(&pages, &terms, budget) }
+        },
+        None => best_chunks(&pages, &terms, budget),
+    };
     let note = research_note(&asked, &srcs, &chunks, when, deep);
     let mut texts: Vec<(usize, String)> = srcs.iter().enumerate().map(|(i, s)| (i + 1, format!("{} {}", s.0, s.2))).collect();
     for (n, t) in &pages { if let Some(x) = texts.iter_mut().find(|(k, _)| k == n) { x.1.push('\n'); x.1.push_str(t); } }

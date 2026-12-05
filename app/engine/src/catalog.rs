@@ -9,6 +9,8 @@ use crate::download;
 use std::path::{Path, PathBuf};
 
 pub const TEAM_P: &str = include_str!("../catalog/team_p.json");
+/// The meaning model for web search (R3), apart from Team P so the chooser never picks it for chat.
+pub const MEANING: &str = include_str!("../catalog/meaning.json");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileEntry {

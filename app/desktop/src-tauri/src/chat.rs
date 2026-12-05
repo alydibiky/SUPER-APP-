@@ -422,7 +422,16 @@ impl ChatDesk {
             let refresh = self.refresh_next.swap(false, Ordering::SeqCst);
             let sess = self.web.cache.as_deref().map(|c| superapp_engine::webcache::Session::new(c, &*self.web.web, now_unix, refresh));
             let webref: &dyn superapp_engine::freesearch::Web = match &sess { Some(s) => s, None => &*self.web.web };
-            let found = web_turn::research(webref, &rjob, &when, &cancel, &mut ask_model, &mut |k, d| emit(ChatEvent::WebStep { step: k.into(), detail: d.into() }));
+            // R3: the meaning model, only when it is downloaded and fits without pushing the chat model out
+            let now_models: Vec<(String, &str, Option<u64>)> = host.models().into_iter().map(|m| (m.id, m.state, m.size_mb)).collect();
+            let meaning_on = web_turn::meaning_fits(&now_models, host.budget_mb(), host.reserve_mb) && {
+                let l = if now_models.iter().any(|m| m.0 == superapp_engine::meaning::ID && m.1 == "loaded") { None } else { Some(host.load(superapp_engine::meaning::ID)) };
+                if let Some(l) = &l { if !l.unloaded.is_empty() { desk.log("unloaded", &l.unloaded.join(", "), format!("for:{}", superapp_engine::meaning::ID)); } }
+                l.is_none_or(|l| l.ok)
+            };
+            let meaning_fn = |t: &[String]| superapp_engine::meaning::embed(port, Some(superapp_engine::meaning::ID), t, std::time::Duration::from_secs(60));
+            let mref: Option<&web_turn::MeaningFn> = if meaning_on { Some(&meaning_fn) } else { None };
+            let found = web_turn::research(webref, &rjob, &when, &cancel, &mut ask_model, &mut |k, d| emit(ChatEvent::WebStep { step: k.into(), detail: d.into() }), mref);
             let used = sess.as_ref().map(|s| s.used()).unwrap_or_default();
             if used.from_saved > 0 { emit(ChatEvent::WebSaved { from_saved: used.from_saved, fetched: used.fetched, oldest: used.oldest.unwrap_or(0), stale: used.stale }); }
             match found {

@@ -983,3 +983,71 @@ question ─► model: "Understood: …" + plan (JSON) ─► code checks plan (
 | fallback | خطة بديلة | what to try when the first way fails (DuckDuckGo → Wikipedia) |
 | mutation test | اختبار التخريب | break the code on purpose to prove a test notices |
 | rate limit | حد الطلبات | a site saying "too many questions, slow down" |
+
+## Lesson 25 — Two search sites, saved answers, how deep to dig, and finding by meaning (R7: بحث أعمق وأذكى)
+
+**1. What we built and why.** Back to the yard assistant from Lesson 24. Now he does four new things (your pick R7):
+- **R1 — two phone books, not one.** He asks two search sites at once (DuckDuckGo and Yahoo). A page that both name moves up the list, like a mechanic two drivers recommend. If one site refuses, he tries a third (Mojeek), then Wikipedia.
+- **R6 — a notebook.** Every answer he gets is written down on the laptop with the time. Ask the same thing again and he reads the notebook in 0.2 s, without the internet. Rates and weather are trusted for 1 hour, search lists for 1 day, pages for 7 days. "Search again now" ignores the notebook.
+- **R2 — how hard to dig.** ⚡ Speed (1 round, 3 pages), ⚖ Balanced (up to 3 rounds, stops only when 4 pages from 4 different sites agree), 🔬 Deep (up to 5 rounds, 8 pages each). The model picks, and your tap wins.
+- **R3 — finding by meaning, not just by words.** You ask in Arabic, "سعر ونش ليبهير مستعمل", but the page that answers is in English. Matching words finds nothing in common. A small **meaning model** (127 MB, MIT) turns every paragraph into a "fingerprint" of 384 numbers. Paragraphs that mean the same thing get fingerprints that point the same way, whatever the language. It works like a librarian who understands both languages, instead of one who only matches letters.
+
+**We measured before switching it on** (10,000 made-up cases from your world: cranes, oil, Grandland, dollar, Turkish, VAT, Power Automate, tea; plus 2,500 new ones checked only at the end). How often the right paragraph was in the top 3:
+
+| | words only | by meaning (the app now) |
+|---|---|---|
+| all questions | 80.3 % | **97.2 %** |
+| Arabic question, English page (or the reverse) | 62.0 % | **94.8 %** |
+| same language | 99.7 % | 99.8 % |
+
+These numbers are from the held-out set. The rule was written **before** the numbers: switch it on only if it wins. Mixing words and meaning half-and-half was worse (93.9 %), so meaning decides and words only break near-ties.
+
+**2. The key code** (`app/engine/src/meaning.rs`, `research.rs`):
+```rust
+pub fn blend(word: &[f64], meaning: &[f32]) -> Vec<f64> {
+    let top = word.iter().cloned().fold(0.0f64, f64::max).max(1e-9);   // best word score
+    word.iter().zip(meaning)
+        .map(|(w, m)| *m as f64 + WORD_WEIGHT * (w.max(0.0) / top))      // meaning + 2 % words
+        .collect()
+}
+// in research(): any failure of the meaning model → words, never no answer
+let chunks = match meaning {
+    Some(f) => match best_chunks_by_meaning(&pages, &terms, &job.text, budget, f) {
+        Ok(c) => c,
+        Err(_) => best_chunks(&pages, &terms, budget),                     // fall back to words
+    },
+    None => best_chunks(&pages, &terms, budget),                           // not downloaded
+};
+```
+- `cosine` = how much two fingerprints point the same way (1 = same meaning).
+- At most 64 paragraphs go to the meaning model per search (about 1.6 s on the test machine), and every page keeps at least one paragraph in the running.
+- `meaning_fits` loads the meaning model only if it fits in memory **without pushing the chat model out**.
+
+**3. Safety.**
+- **Privacy:** the meaning model runs inside the same engine on your laptop (127.0.0.1). Your question and the pages never leave for this step.
+- **Download asks first:** it's a 127 MB file from a pinned commit, with its exact size and SHA-256 checked (the same safe downloader as Lesson 13). Until you download it, everything works by words, as before.
+- **Memory:** it never unloads your chat model. If there's no room, words are used. A real test proves this with the real engine.
+- **Saved searches:** only good answers are saved (no robot pages). The folder has a 200 MB limit, and "Move to trash" keeps a backup.
+- **Honest limits:** the test paragraphs are short and made up for testing (their numbers aren't facts). Real pages are longer, so the true gain must be checked on your PX13. Speed there isn't measured yet.
+
+**4. How it looks.** The screens wait for your OK on the R7 combined mock-up (https://claude.ai/artifact/3xBjK4K6XrresfaViU87aA). Until then, the engine works and the new step lines stay hidden.
+```
+question ─► DuckDuckGo + Yahoo (same time) ─► merge (both named it → higher) ─► [refused → Mojeek → Wikipedia]
+   ─► notebook? fresh copy → use it (0.2 s) │ else internet, then save
+   ─► read pages (⚡3 / ⚖4 / 🔬8) ─► enough? (⚖: 4 sites) ─► best paragraphs:
+         meaning model ready & fits? ── yes ─► meaning (+2 % words) ── fails? ─► words
+                                      └─ no ──► words
+```
+
+**5. Practice for Ali.** You ask "الدولار النهاردة بكام". There are three paragraphs: (a) an English "Today one US dollar equals 47.6 Egyptian pounds", (b) an Arabic "سعر اليورو اليوم 51.2 جنيه", (c) an Arabic "تاريخ الدولار في مصر". Which one does word-matching put first, and which one does the meaning model put first? (Answer: words like (b) or (c), because they share "اليوم"/"الدولار". Meaning picks (a), because it really answers your question, even though it's in English.)
+
+**6. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| embedding (fingerprint) | بصمة المعنى | a list of numbers that stands for what a text means |
+| cosine similarity | تشابه الاتجاه | how much two fingerprints point the same way (0 to 1) |
+| cache | النوتة / النسخة المحفوظة | answers kept on the laptop to reuse |
+| merge / fusion | دمج النتايج | putting two sites' lists into one fair list |
+| held-out set | اختبار مخبّي | test cases kept aside and checked only at the end |
+| fallback | خطة بديلة | words are used when the meaning model can't run |
+| preset | إعدادات الموديل | per-model settings the engine reads at start |

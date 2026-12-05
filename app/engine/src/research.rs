@@ -326,9 +326,9 @@ pub fn split(text: &str, size: usize) -> Vec<String> {
     out
 }
 
-/// The best paragraphs for the question from all pages, at most `budget` characters, back in page
-/// order. Each page keeps at least its best paragraph, so no source is silently dropped.
-pub fn best_chunks(pages: &[(usize, String)], question_terms: &str, budget: usize) -> Vec<Chunk> {
+/// Every paragraph of every page with its word score (shared words with the question and the search
+/// lines, a little extra for numbers and for being early in the page).
+pub fn scored_chunks(pages: &[(usize, String)], question_terms: &str) -> Vec<(f64, Chunk)> {
     let want = terms(question_terms);
     let mut all: Vec<(f64, Chunk)> = Vec::new();
     for (src, text) in pages {
@@ -341,6 +341,12 @@ pub fn best_chunks(pages: &[(usize, String)], question_terms: &str, budget: usiz
             all.push((score, Chunk { src: *src, pos, text: p }));
         }
     }
+    all
+}
+
+/// Keep the best paragraphs, at most `budget` characters, back in page order. Each page keeps at
+/// least its best paragraph, so no source is silently dropped.
+pub fn select(mut all: Vec<(f64, Chunk)>, budget: usize) -> Vec<Chunk> {
     all.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
     let mut keep: Vec<Chunk> = Vec::new();
     let mut used = 0;
@@ -358,6 +364,64 @@ pub fn best_chunks(pages: &[(usize, String)], question_terms: &str, budget: usiz
     }
     keep.sort_by_key(|c| (c.src, c.pos));
     keep
+}
+
+/// The best paragraphs by shared words (works with no meaning model).
+pub fn best_chunks(pages: &[(usize, String)], question_terms: &str, budget: usize) -> Vec<Chunk> {
+    select(scored_chunks(pages, question_terms), budget)
+}
+
+/// At most this many paragraphs are given to the meaning model per round (about 25 ms each on a
+/// 4-core test machine, so about 1.6 s).
+pub const MEANING_MAX: usize = 64;
+
+/// Which paragraphs go to the meaning model: from each page its first paragraph and its best by
+/// words, then more of the best by words, fair across pages, at most `MEANING_MAX` in all.
+pub fn meaning_candidates(all: &[(f64, Chunk)]) -> Vec<usize> {
+    let mut srcs: Vec<usize> = all.iter().map(|(_, c)| c.src).collect();
+    srcs.sort();
+    srcs.dedup();
+    let per_page = (MEANING_MAX / srcs.len().max(1)).max(2);
+    let mut keep: Vec<usize> = Vec::new();
+    for s in srcs {
+        let mut idx: Vec<usize> = (0..all.len()).filter(|&i| all[i].1.src == s).collect();
+        idx.sort_by(|&a, &b| all[b].0.partial_cmp(&all[a].0).unwrap_or(std::cmp::Ordering::Equal).then(all[a].1.pos.cmp(&all[b].1.pos)));
+        let first = (0..all.len()).find(|&i| all[i].1.src == s && all[i].1.pos == 0);
+        let mut mine: Vec<usize> = first.into_iter().collect();
+        for i in idx {
+            if mine.len() >= per_page { break; }
+            if !mine.contains(&i) { mine.push(i); }
+        }
+        keep.extend(mine);
+    }
+    if keep.len() > MEANING_MAX {
+        // too many pages for the cap: keep the best by words, still at least one per page where possible
+        keep.sort_by(|&a, &b| all[a].1.pos.cmp(&all[b].1.pos).then(all[b].0.partial_cmp(&all[a].0).unwrap_or(std::cmp::Ordering::Equal)));
+        keep.truncate(MEANING_MAX);
+    }
+    keep.sort();
+    keep
+}
+
+/// The best paragraphs chosen by meaning (R3), when the meaning model is ready. `ask` is what Ali
+/// typed; `fingerprints` asks the model (query first, then the paragraphs). Any failure of the
+/// model returns Err with the reason, and the caller uses `best_chunks` (words) instead.
+pub fn best_chunks_by_meaning(
+    pages: &[(usize, String)], question_terms: &str, ask: &str, budget: usize,
+    fingerprints: &crate::meaning::FingerprintFn,
+) -> Result<Vec<Chunk>, String> {
+    let all = scored_chunks(pages, question_terms);
+    if all.is_empty() { return Ok(vec![]); }
+    let pick = meaning_candidates(&all);
+    let mut texts = vec![crate::meaning::as_query(ask)];
+    texts.extend(pick.iter().map(|&i| crate::meaning::as_passage(&all[i].1.text)));
+    let fp = fingerprints(&texts)?;
+    if fp.len() != texts.len() { return Err("meaning model gave the wrong number of answers".into()); }
+    let words: Vec<f64> = pick.iter().map(|&i| all[i].0).collect();
+    let near: Vec<f32> = fp[1..].iter().map(|p| crate::meaning::cosine(&fp[0], p)).collect();
+    let score = crate::meaning::blend(&words, &near);
+    let chosen: Vec<(f64, Chunk)> = pick.iter().zip(score).map(|(&i, s)| (s, all[i].1.clone())).collect();
+    Ok(select(chosen, budget))
 }
 
 /// The note the answering model reads: numbered sources, the kept paragraphs, the rules.

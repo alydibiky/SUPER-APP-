@@ -23,6 +23,7 @@ pub mod research;
 pub mod webcache;
 pub mod web;
 pub mod websearch;
+pub mod meaning;
 pub mod memory;
 pub mod probe;
 pub mod rng;
