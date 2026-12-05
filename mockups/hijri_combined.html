@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hijri dates and Egypt holidays: your picks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a product mock-up page in the app's own agreed look
+   IDEA six ways to show Hijri dates and Egypt's holidays, all computed by code (engine built + tested first)
+   PICTURE each option is the app window answering one real question, numbers from the real engine
+   COLOUR N5: white glass + gold buttons by day, Nile teal-black by night, coral for "needs you"
+   TYPE IBM Plex Sans + IBM Plex Sans Arabic
+   LAYOUT one column of options, each = header + window + note; sticky picks bar at the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.12));--blue:light-dark(#2563eb,#7aa7ff);--violet:light-dark(#7c3aed,#a78bfa);--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:120px}
+[dir=rtl] body,[dir=rtl] .w{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",system-ui,sans-serif}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+.lead{max-width:70ch;color:var(--mute);margin:0}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+.lang{display:flex;gap:6px}
+button{font:inherit;cursor:pointer}
+.lang button,.chip{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px}
+.lang button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:transparent}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.fact b{display:block;font-size:20px;white-space:nowrap}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:12px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:22px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold)}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 12px;max-width:80ch}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.lang button:focus-visible,.oh input:focus-visible,.w button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* the app window */
+.w{display:grid;grid-template-columns:56px 190px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{grid-row:1/3;background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff}
+.sd{background:var(--side);color:#dcecea;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.sd .nb{background:#e9b949;color:#1a1406;border-radius:9px;text-align:center;padding:7px;font-weight:600}
+.sd small{color:#8fb3b0;margin-top:8px;font-size:12px}
+.sd span{padding:6px 8px;border-radius:7px}
+.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:18px;display:flex;flex-direction:column;gap:14px;min-height:430px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}
+.st b{color:var(--teal)}
+.mt{font-size:22px;font-weight:600;margin:0;line-height:1.2}
+.ms{color:var(--mute);margin:-8px 0 0}
+.card{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.grow{flex:1 1 12em}
+.name{font-weight:600}
+.sub{color:var(--mute);font-size:13px}
+.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;white-space:nowrap}
+.t-ok{background:var(--teal2);color:var(--teal)}.t-dl{background:var(--gold2);color:var(--gold)}.t-av{background:var(--soft);color:var(--mute);border:1px solid var(--line)}.t-warn{background:var(--coral2);color:var(--coral)}
+.btn{border:0;border-radius:9px;padding:8px 14px;min-height:38px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--gold)}
+.mem{display:flex;height:46px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--soft)}
+.mem>i{display:flex;align-items:center;padding:0 8px;font-style:normal;font-size:12px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden}
+.ghost{background:repeating-linear-gradient(135deg,var(--gold2) 0 8px,transparent 8px 16px)!important;color:var(--gold)!important;border-inline-start:2px dashed var(--gold)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-inline-end:6px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.seat{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--soft);display:flex;flex-direction:column;gap:6px}
+.seat .tag{align-self:flex-start}
+.seat h4{margin:0;font-size:13px;color:var(--mute);font-weight:500}
+.check{font-size:13px;padding:8px 10px;border-radius:9px;background:var(--teal2);color:var(--teal)}
+.check.bad{background:var(--coral2);color:var(--coral)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12px;color:var(--mute);font-weight:500}
+td.r,th.r{text-align:end}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.step{border-radius:10px;padding:8px 10px;border:1px solid var(--line);font-size:13px}
+.step.done{background:var(--teal2);color:var(--teal)}.step.now{background:var(--gold2);border-color:var(--gold);font-weight:600}
+.ask{border:1px solid var(--gold);background:var(--gold2);border-radius:12px;padding:12px}
+.scroll{overflow-x:auto}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:14px}
+@media(max-width:860px){.w{grid-template-columns:48px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(max-width:600px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.mn{padding:12px}.hide-s{display:none}table{font-size:13px}}
+.you{align-self:flex-end;background:var(--gold2);border:1px solid color-mix(in srgb,var(--gold) 35%,transparent);border-radius:14px;padding:8px 14px;max-width:80%}
+.ans{display:flex;flex-direction:column;gap:8px}
+.meta{font-size:12px;color:var(--mute)}
+.web{border:1px solid var(--teal);background:var(--teal2);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.web b{color:var(--teal)}
+.sent{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:var(--win);border:1px dashed var(--line);border-radius:8px;padding:4px 8px;direction:ltr;unicode-bidi:plaintext}
+.src{display:flex;flex-wrap:wrap;gap:6px}
+.src span{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;background:var(--win)}
+.warnc{border:1px solid var(--coral);background:var(--coral2);border-radius:12px;padding:10px 12px}
+.comp{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--win);margin-top:auto}
+.comp .ph{flex:1;color:var(--mute)}
+.globe{border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:var(--win);color:var(--ink);white-space:nowrap}
+.globe.hot{border-color:var(--teal);background:var(--teal2);color:var(--teal);box-shadow:0 0 0 4px var(--teal2)}
+.ex{font-size:12px;color:var(--coral)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.mini{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--soft)}
+.mini h5{margin:0;font-size:12px;color:var(--mute);font-weight:500}
+.toggle{display:flex;gap:8px;align-items:center;font-size:13px}
+.toggle i{width:34px;height:20px;border-radius:99px;background:var(--teal);position:relative;display:inline-block}
+.toggle i::after{content:"";position:absolute;inset-block-start:3px;inset-inline-end:3px;width:14px;height:14px;border-radius:50%;background:#fff}
+.und{border:1px solid var(--gold);background:var(--gold2);border-radius:12px;padding:12px 16px}.und li{margin:4px 0}.lay{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start;margin-top:24px}@media(max-width:900px){.lay{grid-template-columns:minmax(0,1fr)}}.chk{color:var(--teal)}.unsure{color:var(--coral)}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <div class="top">
+    <div><h1 id="h1"></h1><p class="lead" id="lead"></p></div>
+    <div class="lang" role="group" aria-label="Language"><button id="en" aria-pressed="true">English</button><button id="ar" aria-pressed="false">عربي</button></div>
+  </div>
+  <div class="facts" id="facts"></div>
+  <div id="opts"></div>
+  <p class="sample" id="sample"></p>
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy"></button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<script>
+{
+let L="en";try{L=localStorage.getItem("hij2_lang")||"en"}catch(e){}
+const x=(e,a)=>L==="ar"?a:e;
+const AR="٠١٢٣٤٥٦٧٨٩";const n=v=>L==="ar"?String(v).replace(/[0-9]/g,d=>AR[d]):String(v);
+const N=s=>s.split(/(⁨[^⁩]*⁩)/).map(p=>p.startsWith("⁨")?p:p.replace(/\d+/g,n)).join("");
+const win=(body,on)=>`<div class="w"><div class="rl"><i style="background:#946b00">S</i><i style="background:#0f766e">☰</i><i style="background:#2563eb">✦</i></div><div class="sd"><span class="nb">${x("+ New chat","+ شات جديد")}</span><small>${x("Features","المميزات")}</small><span>${x("Engine","المحرك")}</span><span>${x("Models","الموديلات")}</span><span class="${on==="set"?"on":""}">${x("Settings","الإعدادات")}</span></div><div class="mn">${body}</div><div class="st"><span><b>●</b> ${x("Engine ready","المحرك جاهز")}</span><span>${x("Computed by code","محسوب بالكود")}</span></div></div>`;
+const you=t=>`<div class="you">${t}</div>`;
+const big=t=>`<div style="font-size:22px;font-weight:600" class="num">${N(t)}</div>`;
+const H1=()=>`<div class="two"><div class="mini"><h5>${x("Internet on: Egypt's date from the web","النت شغال: تاريخ مصر من النت")}</h5>${you(x("What's the Hijri date today?","النهارده كام هجري؟"))}<div class="sub">🌐 ${x("Searched:","دوّرت على:")} <span class="sent">التاريخ الهجري اليوم مصر</span> · ${N(x("3 sites read","٣ مواقع اتقرت"))}</div><div class="card">${big(x("24 Jumada al-Akhirah 1448 AH","٢٤ جمادى الآخرة ١٤٤٨ هـ"))}<div class="sub">${N(x("Saturday 5 Dec 2026 · in Egypt [1][2]","السبت ٥ ديسمبر ٢٠٢٦ · في مصر [١][٢]"))} <span class="chk">✓✓ ${x("two sites","موقعين")}</span></div><div class="check bad" style="margin-top:8px">${N(x("The Saudi table (Umm al-Qura) says 25: Egypt started this month 1 day later.","الجدول السعودي (أم القرى) بيقول ٢٥: مصر بدأت الشهر ده بعدها بيوم."))}</div><div class="row" style="margin-top:8px"><span class="btn">${x("Use Egypt's date for this month","استخدم تاريخ مصر للشهر ده")}</span><span class="btn g">${x("Copy","انسخ")}</span></div></div><div class="src"><span>[${n(1)}] ⁨dar-alifta.org⁩ · ${x("official","رسمي")}</span><span>[${n(2)}] ⁨ahram.org.eg⁩ · ${x("news","أخبار")}</span></div></div>
+<div class="mini"><h5>${x("No internet: computed on the laptop","مفيش نت: محسوب على اللابتوب")}</h5>${you(x("What's the Hijri date today?","النهارده كام هجري؟"))}<div class="warnc">⚠ ${x("No internet now, so computed on this laptop.","مفيش نت دلوقتي، فاتحسب على اللابتوب.")}</div><div class="card">${big(x("25 Jumada al-Akhirah 1448 AH","٢٥ جمادى الآخرة ١٤٤٨ هـ"))}<div class="sub">${N(x("Saturday 5 Dec 2026 · Umm al-Qura · computed by code","السبت ٥ ديسمبر ٢٠٢٦ · أم القرى · محسوب بالكود"))}</div><div class="sub">${x("Egypt's sighting can make it 1 day different.","رؤية الهلال في مصر ممكن تخليه يفرق يوم.")}</div><div class="row" style="margin-top:8px"><span class="btn g">↻ ${x("Try the internet again","جرّب النت تاني")}</span></div></div></div></div>`;
+const H2=()=>win(`${you(x("When is 1 Ramadan 1448?","أول رمضان ١٤٤٨ إمتى؟"))}<div class="card">${big(x("Monday 8 Feb 2027","الاتنين ٨ فبراير ٢٠٢٧"))}<div class="sub">${N(x("1 Ramadan 1448 AH · 65 days from today · Umm al-Qura","١ رمضان ١٤٤٨ هـ · بعد ٦٥ يوم من النهارده · أم القرى"))}</div><div class="sub">${N(x("Expected: the real start follows the moon sighting the night before.","متوقع: البداية الحقيقية حسب رؤية الهلال الليلة اللي قبلها."))}</div></div>${you(x("And Eid al-Fitr?","والعيد الصغير؟"))}<div class="card">${big(x("Tuesday 9 Mar 2027","التلات ٩ مارس ٢٠٢٧"))}<div class="sub">${N(x("1 Shawwal 1448 AH · 94 days from today · expected","١ شوال ١٤٤٨ هـ · بعد ٩٤ يوم من النهارده · متوقع"))}</div></div>`);
+const H3=()=>win(`<p class="mt">${x("Settings → Dates","الإعدادات ← التواريخ")}</p><div class="card"><div class="name">${x("Hijri calendar","التقويم الهجري")}</div><label class="toggle" style="margin-top:8px"><input type="radio" checked> ${x("Umm al-Qura (Saudi table, 1882–2174)","أم القرى (الجدول السعودي، ١٨٨٢–٢١٧٤)")}</label><label class="toggle"><input type="radio"> ${x("Tabular (fixed 30-year cycle, never sighted)","الحسابي (دورة ثابتة ٣٠ سنة، من غير رؤية)")}</label><div class="sub" style="margin-top:6px">${N(x("Today: Umm al-Qura 25 Jumada al-Akhirah · Tabular 24 Jumada al-Akhirah","النهارده: أم القرى ٢٥ جمادى الآخرة · الحسابي ٢٤ جمادى الآخرة"))}</div></div>
+<div class="card"><div class="name">${x("Egypt announced a different start","مصر أعلنت بداية مختلفة")}</div><div class="row" style="margin-top:8px"><span>${x("Ramadan 1448 in Egypt starts","رمضان ١٤٤٨ في مصر بيبدأ")}</span><span class="btn g">${N(x("1 day earlier","قبلها بيوم"))}</span><span class="btn">${x("Same day","نفس اليوم")}</span><span class="btn g">${N(x("1 day later","بعدها بيوم"))}</span></div><div class="sub" style="margin-top:6px">${x("You set it once when Dar al-Ifta announces; every answer and holiday for that month follows it, with “Egypt announced” next to it.","بتظبطها مرة لما دار الإفتاء تعلن؛ وكل إجابة وإجازة في الشهر ده بتمشي عليها، وجنبها «مصر أعلنت».")}</div></div>`,"set");
+const rows=[["7 Jan","٧ يناير","Thu","الخميس","Coptic Christmas","عيد الميلاد المجيد",0],["25 Jan","٢٥ يناير","Mon","الاتنين","Jan 25 Revolution + Police Day","ثورة ٢٥ يناير وعيد الشرطة",0],["9–11 Mar","٩–١١ مارس","Tue–Thu","التلات–الخميس","Eid al-Fitr","عيد الفطر",1],["25 Apr","٢٥ أبريل","Sun","الأحد","Sinai Liberation Day","عيد تحرير سيناء",0],["1 May","١ مايو","Sat","السبت","Labour Day","عيد العمال",0],["3 May","٣ مايو","Mon","الاتنين","Sham el-Nessim","شم النسيم",2],["15 May","١٥ مايو","Sat","السبت","Arafat Day","وقفة عرفات",1],["16–18 May","١٦–١٨ مايو","Sun–Tue","الأحد–التلات","Eid al-Adha","عيد الأضحى",1],["6 Jun","٦ يونيو","Sun","الأحد","Islamic New Year","رأس السنة الهجرية",1],["30 Jun","٣٠ يونيو","Wed","الأربع","June 30 Revolution","ثورة ٣٠ يونيو",0],["23 Jul","٢٣ يوليو","Fri","الجمعة","July 23 Revolution","ثورة ٢٣ يوليو",0],["14 Aug","١٤ أغسطس","Sat","السبت","Prophet's Birthday","المولد النبوي الشريف",1],["6 Oct","٦ أكتوبر","Wed","الأربع","Armed Forces Day","عيد القوات المسلحة",0]];
+const H4=()=>win(`${you(x("Egypt's holidays in 2027","إجازات مصر الرسمية ٢٠٢٧"))}<div class="card scroll"><table><tr><th>${x("Date","التاريخ")}</th><th>${x("Day","اليوم")}</th><th>${x("Holiday","الإجازة")}</th><th></th></tr>${rows.map(r=>`<tr><td class="num">${x(r[0],r[1])}</td><td>${x(r[2],r[3])}</td><td>${x(r[4],r[5])}</td><td>${r[6]===1?`<span class="tag t-dl">${x("expected · moon","متوقع · هلال")}</span>`:r[6]===2?`<span class="tag t-ok">${x("Monday after Coptic Easter","الاتنين بعد عيد القيامة")}</span>`:`<span class="tag t-av">${x("fixed","ثابت")}</span>`}</td></tr>`).join("")}</table><div class="sub" style="margin-top:8px">${N(x("17 days · moon days from Umm al-Qura · the government can still move any holiday (often to a Thursday).","١٧ يوم · أيام الهلال من أم القرى · الحكومة ممكن تنقل أي إجازة (غالبًا للخميس)."))}</div></div>`);
+const H5=()=>win(`${you(x("How many working days in March 2027?","كام يوم شغل في مارس ٢٠٢٧؟"))}<div class="card">${big(x("20 working days","٢٠ يوم شغل"))}<div class="sub">${N(x("1–31 Mar 2027 · weekend Friday + Saturday (8 days) · minus Eid al-Fitr 9, 10, 11 Mar (expected) · 23 − 3 = 20","١–٣١ مارس ٢٠٢٧ · الإجازة جمعة وسبت (٨ أيام) · ناقص عيد الفطر ٩ و١٠ و١١ مارس (متوقع) · ٢٣ − ٣ = ٢٠"))}</div><div class="row" style="margin-top:8px"><span class="btn g">${x("Without holidays (23)","من غير الإجازات (٢٣)").replace(/\d+/g,n)}</span><span class="btn g">${x("Show the days","وريني الأيام")}</span></div></div>`);
+const H6=()=>win(`${you(x("What day is 10 days after 1 Jan 2027?","إيه اليوم اللي بعد ١٠ أيام من ١ يناير ٢٠٢٧؟"))}<div class="card">${big(x("Monday 11 Jan 2027","الاتنين ١١ يناير ٢٠٢٧"))}<div class="sub">${N(x("= 1 Jan 2027 + 10 days","= ١ يناير ٢٠٢٧ + ١٠ أيام"))}</div><div class="sub" style="color:var(--teal)">${N(x("Hijri: 3 Shaban 1448 AH (Umm al-Qura)","هجري: ٣ شعبان ١٤٤٨ هـ (أم القرى)"))}</div></div>`);
+const none=()=>"";
+const OPTS=()=>[
+ {c:"U1",t:x("H1 · today's Hijri date: internet first","H1 · تاريخ النهارده الهجري: النت الأول"),d:x("Your note: “via internet, then offline if there's no internet”. With internet: the app searches Egypt's date (Dar al-Ifta first), wants two sites (✓✓), and shows it. If it differs from the Saudi table, it says so and offers one tap to use Egypt's date for this month (that's H3's fix). It follows your Internet setting (asks first when Off); the search holds nothing private. No internet, or the sites disagree: computed on the laptop (Umm al-Qura) with “may be 1 day different”. Sites and the 24 in the picture are an example.","ملاحظتك: «من النت، وبعدين من غير نت لو مفيش نت». بالنت: التطبيق بيدوّر على تاريخ مصر (دار الإفتاء الأول)، وعايز موقعين (✓✓)، ويعرضه. لو بيفرق عن الجدول السعودي بيقول كده، ويديك دوسة واحدة تستخدم تاريخ مصر للشهر ده (ده تصليح H3). بيمشي على إعداد النت (بيسأل الأول لو مقفول)؛ البحث مفيهوش حاجة خاصة. مفيش نت، أو المواقع مختلفة: بيتحسب على اللابتوب (أم القرى) ومعاه «ممكن يفرق يوم». المواقع والـ٢٤ اللي في الصورة مثال."),v:H1},
+ {c:"U2",t:x("H2 · Hijri ↔ Gregorian, both ways","H2 · هجري ↔ ميلادي، في الاتجاهين"),d:x("Computed on the laptop (no internet needed), with days from today. Future moon days are “expected”. A month you fixed with H3 uses your fix.","بيتحسب على اللابتوب (مش محتاج نت)، ومعاه كام يوم من النهارده. أيام الهلال الجاية «متوقعة». الشهر اللي صلّحته بـ H3 بيمشي على تصليحك."),v:H2},
+ {c:"U3",t:x("H3 · Settings → Dates: calendar + “Egypt announced”","H3 · الإعدادات ← التواريخ: التقويم + «مصر أعلنت»"),d:x("Umm al-Qura by default, tabular as a choice. Per month: 1 day earlier / same / 1 day later. Your fixes are saved on the laptop and used everywhere (H1, H2, H4, H5), with “Egypt announced” next to the date.","أم القرى افتراضيًا، والحسابي اختيار. لكل شهر: قبلها بيوم / نفس اليوم / بعدها بيوم. تصليحاتك بتتحفظ على اللابتوب وبتتستخدم في كل حتة (H1، H2، H4، H5)، وجنب التاريخ «مصر أعلنت»."),v:H3},
+ {c:"U4",t:x("H4 · Egypt's holiday list for any year","H4 · قايمة إجازات مصر لأي سنة"),d:x("Fixed days, Sham el-Nessim, and moon days marked “expected” (or “Egypt announced” after your fix). Says the government can still move a holiday.","الأيام الثابتة، وشم النسيم، وأيام الهلال عليها «متوقع» (أو «مصر أعلنت» بعد تصليحك). وبيقول إن الحكومة ممكن تنقل إجازة."),v:H4},
+ {c:"U5",t:x("H5 · working days skip Egypt's holidays","H5 · أيام الشغل بتشيل إجازات مصر"),d:x("Working-day answers skip Friday, Saturday and the holidays, list which holidays were skipped, and give the number without holidays as a button.","إجابات أيام الشغل بتشيل الجمعة والسبت والإجازات، وبتقول أنهي إجازات اتشالت، وبتدّي الرقم من غير إجازات في زرار."),v:H5},
+ {c:"U6",t:x("Not built: H6 (Hijri line under every date answer)","مش هيتعمل: H6 (سطر هجري تحت كل إجابة تاريخ)"),d:x("You didn't pick it. Its code idea is kept in the plan if you want it later.","انت ما اخترتهوش. الفكرة متسجلة في الخطة لو عايزها بعدين."),v:none},
+ {c:"U7",t:x("Arabic and English, light and dark, tested like the rest","عربي وإنجليزي، فاتح وغامق، ومتجرّب زي الباقي"),d:x("Every line in both languages (right-to-left checked), your own words kept exactly, a 10,000-case generator for the chat answers, screenshots in light and dark.","كل سطر باللغتين (متراجع من اليمين للشمال)، كلامك بيفضل زي ما كتبته بالظبط، ومولّد ١٠٬٠٠٠ حالة لإجابات الشات، وصور فاتح وغامق."),v:none},
+ {c:"OK",t:x("OK — build exactly this","تمام — اعمل ده بالظبط"),d:x("Tick when everything above is right. Write in a note box what to change.","علّم لما كل اللي فوق يبقى صح. اكتب في خانة الملاحظة اللي عايز تغيّره."),v:none},
+];
+let ans={};try{ans=JSON.parse(localStorage.getItem("hij2_picks")||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem("hij2_picks",JSON.stringify(ans))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function pickText(){return Object.keys(ans).filter(k=>ans[k]&&(ans[k].on||ans[k].note)).sort().map(k=>(ans[k].on?k:k+" "+x("(note only)","(ملاحظة بس)"))+(ans[k].note?": "+ans[k].note.trim():"")).join("\n")}
+function bar(){const t=pickText();document.getElementById("picked").textContent=t||x("Tick each one that is right, add a note if you like, then press Copy.","علّم كل واحدة صح، واكتب ملاحظة لو حابب، وبعدين دوس نسخ.");document.getElementById("copy").textContent=x("Copy my picks","انسخ اختياراتي")}
+function draw(){
+ document.documentElement.lang=L;document.documentElement.dir=L==="ar"?"rtl":"ltr";
+ document.getElementById("en").setAttribute("aria-pressed",L==="en");document.getElementById("ar").setAttribute("aria-pressed",L==="ar");
+ document.getElementById("h1").textContent=x("Hijri dates: your picks H1 (internet first), H2, H3, H4, H5","التواريخ الهجري: اختياراتك H1 (النت الأول)، H2، H3، H4، H5");
+ document.getElementById("lead").textContent=x("What I understood, U1–U7. Tick each one that is right, then tick OK.","اللي فهمته، U1–U7. علّم كل واحدة صح، وبعدين علّم تمام.");
+ document.getElementById("facts").innerHTML=[[x("Calendar","التقويم"),x("Umm al-Qura + tabular","أم القرى + الحسابي")],[x("Reads","بيفهم"),x("Arabic, English, ١٢٣","عربي، إنجليزي، 123")],[x("Holidays","الإجازات"),N(x("17 days in 2027","١٧ يوم في ٢٠٢٧"))],[x("Tested","متجرّب"),N(x("20,000 · 100 %","٢٠٬٠٠٠ · ١٠٠٪"))]].map(([a,b])=>`<div class="fact">${a}<b>${b}</b></div>`).join("");
+ document.getElementById("opts").innerHTML=OPTS().map(o=>`<section class="opt"><div class="oh"><label><input type="checkbox" data-c="${o.c}" ${ans[o.c]?.on?"checked":""}><span class="code">${o.c}</span> ${o.t}</label>${o.rec?`<span class="rec">${x("Recommended","مُستحسن")}</span>`:""}</div><p class="od">${o.d}</p>${o.v()}<textarea class="note" data-n="${o.c}" placeholder="${x("Note (optional)","ملاحظة (اختياري)")}">${esc(ans[o.c]?.note||"")}</textarea></section>`).join("");
+ document.getElementById("sample").textContent=x("All computed dates come from the real engine. The web result in U1 (sites, “24”) is an example.","كل التواريخ المحسوبة من المحرك الحقيقي. نتيجة النت في U1 (المواقع، «٢٤») مثال.");
+ document.querySelectorAll("[data-c]").forEach(el=>el.addEventListener("change",e=>{const c=e.target.dataset.c;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()}));
+ document.querySelectorAll("[data-n]").forEach(el=>el.addEventListener("input",e=>{const c=e.target.dataset.n;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()}));
+ bar()}
+document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||x("No picks yet","لسه مفيش اختيارات");const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{const b=document.getElementById("copy");b.textContent=x("Copied ✓","اتنسخ ✓");setTimeout(bar,1500)},show)}catch(e){show()}});
+const setL=l=>{L=l;try{localStorage.setItem("hij2_lang",l)}catch(e){}draw()};
+document.getElementById("en").addEventListener("click",()=>setL("en"));
+document.getElementById("ar").addEventListener("click",()=>setL("ar"));
+draw();
+}
+</script>
+</body>
+</html>

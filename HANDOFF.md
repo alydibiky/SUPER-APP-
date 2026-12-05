@@ -22,7 +22,7 @@ Keep each entry short. A new session should know where to start within one minut
   - Options page H1–H6 published: https://claude.ai/artifact/EKx1zJp9r6JUXi9LonKJqC (logged in MOCKUPS.md). Lesson 32.
   - Signing key for T1 screens made (Ed25519). Private key sent to Ali as a file only; NOT committed. GitHub refused to let this server save the secret (403).
 - **Not done / blocked:** Hijri in the chat (waits for Ali's pick). The public key is not yet in `app/desktop/src-tauri/tester_public_key.txt`.
-- **Waiting on Ali:** save `SCREENS_SIGNING_KEY` in GitHub → Settings → Secrets and variables → Actions, then say "saved"; pick H1–H6; earlier items (PX13 tests, bank buy/sell line, $0 budget).
+- **Waiting on Ali:** save `SCREENS_SIGNING_KEY` in GitHub → Settings → Secrets and variables → Actions, then say "saved"; Ali picked H1 (internet first, offline backup), H2–H5 → OK on the combined page https://claude.ai/artifact/Bw8kAxmCztJgaqBVpotLQX; earlier items (PX13 tests, bank buy/sell line, $0 budget).
 - **Next step:** after "saved": put the public key hex (scratchpad `k/pub.hex`; if lost, make a new pair and send Ali the new private key) into `tester_public_key.txt`, run the tester tests, commit, delete the scratchpad key. After Ali's Hijri pick: combined mock-up → build in `quick.rs` + chat. Then the code runner.
 - **Lesson:** Lesson 32 — Hijri dates and Egypt's holidays by code.
 
