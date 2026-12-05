@@ -92,7 +92,7 @@ impl Web for FakeWeb {
 }
 
 fn job(text: &str, queries: &[&str], route: Route, deep: bool) -> Job {
-    Job { text: text.into(), understood: "u".into(), route, queries: queries.iter().map(|s| s.to_string()).collect(), place: Some("Cairo".into()), from: Some("USD".into()), to: Some("EGP".into()), depth: if deep { Depth::Deep } else { Depth::Balanced }, names: vec![], arabic: false, rounds: if deep { 5 } else { 3 }, meaning_off: "" }
+    Job { text: text.into(), understood: "u".into(), route, queries: queries.iter().map(|s| s.to_string()).collect(), place: Some("Cairo".into()), from: Some("USD".into()), to: Some("EGP".into()), depth: if deep { Depth::Deep } else { Depth::Balanced }, names: vec![], arabic: false, rounds: if deep { 5 } else { 3 }, meaning_off: "", today: Some((2026, 12, 5)) }
 }
 type Out = (Option<Result<Found, SearchError>>, Vec<(String, String)>, usize);
 fn run(web: &dyn Web, j: &Job, answers: &[&str]) -> Out {
@@ -404,15 +404,15 @@ fn the_sources_note_reaches_the_model_in_one_system_message() {
 #[test]
 fn research_is_kept_in_the_saved_chat() {
     let mut t = SavedTurn { user: "usd".into(), ..Default::default() };
-    let src = vec![Source { title: "NBE".into(), url: "https://nbe.com.eg".into(), opened: true }];
-    let nums = vec![CheckedNum { shown: "48.50".into(), sources: vec![1] }, CheckedNum { shown: "12.27".into(), sources: vec![] }];
+    let src = vec![Source { title: "NBE".into(), url: "https://nbe.com.eg".into(), opened: true, ..Default::default() }];
+    let nums = vec![CheckedNum { shown: "48.50".into(), sources: vec![1], sites: 1 }, CheckedNum { shown: "12.27".into(), sources: vec![], sites: 0 }];
     for e in [
         ChatEvent::Understood { text: "عايز سعر الدولار".into(), route: "rate".into(), deep: false, depth: "balanced".into() },
         ChatEvent::Searching { query: "usd rate today".into(), reason: "rate".into(), depth: "balanced".into(), picked: false, rounds: 3 },
         ChatEvent::WebStep { step: "search".into(), detail: "usd rate today".into() },
         ChatEvent::Sources { query: "usd rate today".into(), at: "2026-12-04 10:42".into(), sources: src.clone() },
         ChatEvent::Token { text: "48.50 [1]".into() },
-        ChatEvent::Checked { numbers: nums.clone() },
+        ChatEvent::Checked { numbers: nums.clone(), cites: vec![] },
     ] { record(&mut t, &e); }
     let w = t.web.clone().unwrap();
     assert_eq!((w.query.as_str(), w.understood.as_str(), w.sources.clone(), w.checked.clone()), ("usd rate today", "عايز سعر الدولار", src, nums));
@@ -437,7 +437,7 @@ fn web_event_shapes_match_the_screen() {
     assert_eq!(j(ChatEvent::WebAsk { reason: "rate".into(), understood: "u".into(), queries: vec!["q".into()], clean: vec![], private: vec![] }), r#"{"kind":"web_ask","reason":"rate","understood":"u","queries":["q"],"clean":[],"private":[]}"#);
     assert_eq!(j(ChatEvent::Understood { text: "u".into(), route: "search".into(), deep: true, depth: "deep".into() }), r#"{"kind":"understood","text":"u","route":"search","deep":true,"depth":"deep"}"#);
     assert_eq!(j(ChatEvent::WebStep { step: "read".into(), detail: "nbe.com.eg".into() }), r#"{"kind":"web_step","step":"read","detail":"nbe.com.eg"}"#);
-    assert_eq!(j(ChatEvent::Checked { numbers: vec![CheckedNum { shown: "48.50".into(), sources: vec![1, 2] }] }), r#"{"kind":"checked","numbers":[{"shown":"48.50","sources":[1,2]}]}"#);
+    assert_eq!(j(ChatEvent::Checked { numbers: vec![CheckedNum { shown: "48.50".into(), sources: vec![1, 2], sites: 2 }], cites: vec![] }), r#"{"kind":"checked","numbers":[{"shown":"48.50","sources":[1,2],"sites":2}]}"#);
     assert_eq!(j(ChatEvent::Searching { query: "q".into(), reason: "rate".into(), depth: "deep".into(), picked: true, rounds: 5 }), r#"{"kind":"searching","query":"q","reason":"rate","depth":"deep","picked":true,"rounds":5}"#);
     assert_eq!(j(ChatEvent::WebFailed { code: "blocked".into() }), r#"{"kind":"web_failed","code":"blocked"}"#);
     assert_eq!(serde_json::from_str::<WebChoice>(r#"{"kind":"search","queries":["a","b"]}"#).unwrap(), WebChoice::Search { query: String::new(), queries: vec!["a".into(), "b".into()] });
@@ -567,4 +567,44 @@ fn meaning_on_and_falls_back_to_words_when_it_fails() {
     let (g, steps) = go(&broken);
     assert!(steps.contains(&("meaning".to_string(), "off:engine stopped".to_string())), "{steps:?}");
     assert!(g.note.contains("48.50"), "words were used instead");
+}
+
+/// R4 (B3/B4 + Ali's "accurate from the first time"): from the search results the most reliable
+/// sites are read first; each page's own date is kept; the model is told each source's reliability.
+struct TrustWeb;
+impl Web for TrustWeb {
+    fn get(&self, url: &str) -> Result<Got, String> {
+        let ok = |b: String| Ok(Got { status: 200, content_type: "text/html".into(), body: b });
+        let hit = |u: &str, t: &str| format!("<div class=\"result results_links web-result \"><h2><a class=\"result__a\" href=\"//duckduckgo.com/l/?uddg={}\">{t}</a></h2><a class=\"result__snippet\">LTM 1100-4.2 price</a></div>", superapp_engine::websearch::encode(u));
+        if url.starts_with("https://html.duckduckgo.com") {
+            // search order: forum first, then an unknown blog, a marketplace, the maker
+            return ok([("https://www.reddit.com/r/cranes/comments/1", "reddit"), ("https://craneblog.example/post", "blog"), ("https://www.mascus.de/ltm-1100", "mascus"), ("https://www.liebherr.com/en/ltm-1100-4.2", "liebherr")].iter().map(|(u, t)| hit(u, t)).collect());
+        }
+        if url.starts_with("https://search.yahoo.com") || url.starts_with("https://www.mojeek.com") { return ok("<html></html>".into()); }
+        let body = if url.contains("liebherr") { r#"<html><head><meta property="article:published_time" content="2026-10-01T09:00:00Z"></head><body><p>LTM 1100-4.2 main boom 60 m.</p></body></html>"# }
+            else if url.contains("mascus") { r#"<html><head><meta name="date" content="2023-01-10"></head><body><p>LTM 1100-4.2, 2016, price EUR 410,000.</p></body></html>"# }
+            else { "<html><body><p>I heard it is 52 m and costs 300,000.</p></body></html>" };
+        ok(body.into())
+    }
+}
+
+#[test]
+fn reliable_sites_are_read_first_and_the_model_is_told_why() {
+    let mut j = job("used Liebherr LTM 1100-4.2 price", &["ltm 1100-4.2 price"], Route::Search, false);
+    j.depth = Depth::Speed; // reads 3 pages: the 3 most reliable of the 4 results
+    j.rounds = 1;
+    let (r, _, _) = run(&TrustWeb, &j, &[]);
+    let f = r.unwrap().unwrap();
+    let by = |k: &str| f.sources.iter().find(|s| s.url.contains(k)).unwrap().clone();
+    assert!(by("liebherr").opened && by("mascus").opened && by("craneblog").opened, "{:?}", f.sources);
+    assert!(!by("reddit").opened, "the forum was first in the search but is read last");
+    let l = by("liebherr");
+    assert_eq!((l.kind.as_str(), l.level.as_str(), l.date.as_deref(), l.old), ("maker", "high", Some("2026-10-01"), false));
+    let m = by("mascus");
+    assert_eq!((m.kind.as_str(), m.date.as_deref(), m.old, m.level.as_str()), ("market", Some("2023-01-10"), true, "low"), "an old price page loses a point");
+    assert_eq!(by("reddit").level, "low");
+    assert!(f.note.contains("maker's or own site · dated 2026-10-01 · reliability high"), "{}", f.note);
+    assert!(f.note.contains("marketplace · dated 2023-01-10, old · reliability low"), "{}", f.note);
+    assert!(f.note.contains("forum or social media · summary only · reliability low"), "{}", f.note);
+    assert!(f.note.contains("give the value of the more reliable source"), "{}", f.note);
 }

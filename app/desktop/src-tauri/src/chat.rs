@@ -13,7 +13,7 @@
 //!
 //! Everything stays on this computer: the engine listens on 127.0.0.1 only.
 
-use crate::chats::{now_ms, title_of, ChatRow, ChatStore, CheckedNum, SavedChat, SavedFrom, SavedTurn, StoreError};
+use crate::chats::{now_ms, title_of, ChatRow, ChatStore, CheckedCite, CheckedNum, SavedChat, SavedFrom, SavedTurn, StoreError};
 use crate::host::EngineHost;
 use crate::models::ModelsDesk;
 use crate::web_turn::{self, Job, Source, Step, WebChoice, WebDesk};
@@ -47,7 +47,7 @@ pub enum ChatEvent {
     /// One research step as it happens (S3): known | search | read | round | blocked | cleaned.
     WebStep { step: String, detail: String },
     /// Numbers in the answer, each with the sources that hold it (S4). Empty sources = couldn't confirm.
-    Checked { numbers: Vec<CheckedNum> },
+    Checked { numbers: Vec<CheckedNum>, #[serde(default, skip_serializing_if = "Vec::is_empty")] cites: Vec<CheckedCite> },
     /// Some sources came from the copies saved on this laptop (R6): how many, how many were fetched now,
     /// the oldest saved time (unix seconds) and whether an old copy stood in for a failed internet.
     WebSaved { from_saved: usize, fetched: usize, oldest: u64, stale: bool },
@@ -145,7 +145,7 @@ pub fn record(t: &mut SavedTurn, e: &ChatEvent) {
         ChatEvent::Understood { text, route, .. } if route != "local" => t.web.get_or_insert_with(Default::default).understood = text.clone(),
         ChatEvent::Understood { .. } => {}
         ChatEvent::WebStep { step, detail } => t.web.get_or_insert_with(Default::default).steps.push((step.clone(), detail.clone())),
-        ChatEvent::Checked { numbers } => t.web.get_or_insert_with(Default::default).checked = numbers.clone(),
+        ChatEvent::Checked { numbers, cites } => { let w = t.web.get_or_insert_with(Default::default); w.checked = numbers.clone(); w.cites = cites.clone(); }
         ChatEvent::WebSaved { from_saved, fetched, oldest, stale } => t.web.get_or_insert_with(Default::default).saved = Some(SavedFrom { from_saved: *from_saved, fetched: *fetched, oldest: *oldest, stale: *stale }),
         ChatEvent::Done { model, finish, first_ms, total_ms, load_ms } => {
             t.model = model.clone(); t.finish = finish.clone(); t.first_ms = *first_ms; t.total_ms = *total_ms; t.load_ms = *load_ms;
@@ -368,6 +368,7 @@ impl ChatDesk {
         // 3b: the internet (S1–S8). The model plans; code checks; Ali is asked when he must be.
         let mut web_note: Option<String> = None;
         let mut checked_texts: Option<Vec<(usize, String)>> = None;
+        let mut checked_urls: Vec<String> = Vec::new();
         let mut ask_model = |msgs: Vec<Msg>, max: u32| -> Option<String> {
             let a = stream::chat(port, &model, &msgs, Some(max), &cancel, &mut |_| {}).ok()?;
             (!a.text.trim().is_empty()).then_some(a.text)
@@ -416,7 +417,7 @@ impl ChatDesk {
             used_web = true;
             emit(ChatEvent::Searching { query: lines.join(" · "), reason: reason.into(), depth: p.depth.code().into(), picked: ali_depth.is_some(), rounds: p.depth.rounds() });
             let when = self.clock.lock().unwrap().clone().or_else(|| self.today.lock().unwrap().clone()).unwrap_or_default();
-            let rjob = Job { text: text.to_string(), understood: p.understood.clone(), route: p.route, queries: lines, place: p.place.clone(), from: p.from.clone(), to: p.to.clone(), depth: p.depth, names, arabic: is_arabic(text), rounds: p.depth.rounds(), meaning_off: "" };
+            let rjob = Job { text: text.to_string(), understood: p.understood.clone(), route: p.route, queries: lines, place: p.place.clone(), from: p.from.clone(), to: p.to.clone(), depth: p.depth, names, arabic: is_arabic(text), rounds: p.depth.rounds(), meaning_off: "", today: self.today.lock().unwrap().as_deref().and_then(superapp_engine::trust::parse_day) };
             let t_web = std::time::Instant::now();
             // R6: saved copies first (when fresh), then the internet; "Search again now" skips them
             let now_unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
@@ -450,6 +451,7 @@ impl ChatDesk {
                 Some(Ok(f)) => {
                     // U6: every search is written down (the words are Ali's own activity, on his laptop).
                     desk.log("web_search", "free", format!("why:{reason} rounds:{} results:{} opened:{} saved:{} fetched:{} ms:{} words:{}", f.rounds, f.sources.len(), f.sources.iter().filter(|s| s.opened).count(), used.from_saved, used.fetched, t_web.elapsed().as_millis(), f.asked.join(" | ")));
+                    checked_urls = f.sources.iter().map(|s| s.url.clone()).collect();
                     emit(ChatEvent::Sources { query: f.asked.join(" · "), at: when, sources: f.sources });
                     web_note = Some(match web_turn::saved_note(&used, now_unix) { Some(n) => format!("{}\n{n}", f.note), None => f.note });
                     checked_texts = Some(f.texts);
@@ -484,8 +486,13 @@ impl ChatDesk {
                     // S4: code looks for every number of the answer in the sources (Ali's own words and the date count as known)
                     let today = self.today.lock().unwrap().clone().unwrap_or_default();
                     let clock = self.clock.lock().unwrap().clone().unwrap_or_default();
-                    let numbers: Vec<CheckedNum> = research::check_numbers(&a.text, texts, &[text, &today, &clock]).into_iter().map(|n| CheckedNum { shown: n.shown, sources: n.sources }).collect();
-                    if !numbers.is_empty() { emit(ChatEvent::Checked { numbers }); }
+                    // R4 B2: ✓✓ only when 2+ different sites hold the number (the same site in two countries counts once)
+                    let urls: Vec<(usize, String)> = checked_urls.iter().cloned().enumerate().map(|(i, u)| (i + 1, u)).collect();
+                    let numbers: Vec<CheckedNum> = research::check_numbers(&a.text, texts, &[text, &today, &clock]).into_iter()
+                        .map(|n| CheckedNum { sites: superapp_engine::trust::sites_for(&n.sources, &urls), shown: n.shown, sources: n.sources }).collect();
+                    // R4 B5: every sentence that cites [n] is checked against page n
+                    let cites: Vec<CheckedCite> = superapp_engine::trust::check_cites(&a.text, texts, &[text, &today, &clock]).into_iter().map(CheckedCite::from).collect();
+                    if !numbers.is_empty() || !cites.is_empty() { emit(ChatEvent::Checked { numbers, cites }); }
                 }
                 emit(ChatEvent::Done { model, finish: a.finish, first_ms: a.first_ms, total_ms: a.total_ms, load_ms });
             }

@@ -1051,3 +1051,59 @@ question ─► DuckDuckGo + Yahoo (same time) ─► merge (both named it → h
 | held-out set | اختبار مخبّي | test cases kept aside and checked only at the end |
 | fallback | خطة بديلة | words are used when the meaning model can't run |
 | preset | إعدادات الموديل | per-model settings the engine reads at start |
+
+## Lesson 26 — Trusting a page: two sites, its own date, how reliable, and every [n] checked (R4: الدقة والثقة)
+
+**1. What we built and why.**
+*Analogy:* you're buying a used crane. A price in Liebherr's own catalogue, confirmed by two dealers, from last month, beats one man on a forum who "heard" a number in 2019. You'd also check the date on the paper and make sure the salesman's quote really is written on the sheet he shows you.
+*Real thing:* a new engine file `app/engine/src/trust.rs` does exactly this, **by code, never by the model**:
+- **B2 two sites:** a number gets ✓✓ only when 2 *different* sites hold it. `site_key` turns an address into the site's name (`de.mascus.com`, `mascus.de` → `mascus`), so the same site in two countries counts once.
+- **B3 the page's own date:** taken from the page's data (publish date, `<time>` tag, or the date in its address), never from dates written in the text, and never guessed. For prices, rates and news, a page older than 6 months is "old".
+- **B4 reliability:** each source gets points: maker/official 3, marketplace/news/encyclopedia 2, other 1, forum/social 0. It loses 1 point when old on a price question and gains 1 when another site agrees. ≥3 = high. `prefer` decides: the more reliable value wins; both are shown only when **both are high** (your note: "only if sure of both").
+- **"Accurate from the first time" (your note):** from the search results, the most reliable sites are **read first**.
+- **B5 every [n] checked:** each sentence that cites [n] must have its numbers in page n, and at least half its main words. An Arabic answer about an English page is checked by its numbers and Latin names (LICCON, Liebherr). If nothing exact can be compared, it says "unchecked" instead of pretending.
+
+**2. The key code** (`trust.rs`, which value wins):
+```rust
+pub fn prefer(claims: &[Claim]) -> Pick {
+    if claims.len() <= 1 { return Pick::Single(0); }              // nothing to choose
+    let mut order: Vec<(usize, i32)> = claims.iter().enumerate()
+        .map(|(i, c)| (i, claim_points(c))).collect();            // best source + 1 if 2 sites agree
+    order.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));      // most points first
+    let high: Vec<usize> = order.iter().filter(|o| Level::of(o.1) == Level::High).map(|o| o.0).collect();
+    if high.len() >= 2 { return Pick::Both(high); }               // sure of both → side by side
+    if order[0].1 > order[1].1 {                                  // one is clearly better → it wins
+        return Pick::Winner { best: order[0].0, others: order[1..].iter().map(|o| o.0).collect() };
+    }
+    let top = order[0].1;                                         // a tie, not both sure → "Not sure"
+    Pick::Unsure(order.iter().filter(|o| o.1 == top).map(|o| o.0).collect())
+}
+```
+
+**3. Safety.**
+- **No invented facts:** a sentence whose number isn't in the page it cites is flagged `number_missing`. A citation to a source that doesn't exist is `unknown_source`.
+- **No invented dates:** a broken date (Feb 30) or a future date is skipped. No date → "date unknown".
+- **Privacy:** everything runs on your laptop. Nothing new is sent anywhere; the same pages are just read more carefully.
+- **Old saved chats still open:** the new fields have defaults (tested with the saved-chats generator).
+- **Tested:** 4 generators × (10,000 normal + 10,000 HARD + 10,000 held-out) = 120,000 cases, all right. Variety in HARD mode is 70–100 %. 7/7 deliberate breaks were caught, plus "read most reliable first" (removed → test fails). The real-engine chat tests pass 8/8.
+- **Two bugs found while testing:** "…€410,000. [1][2] Then…" glued two sentences together (fixed). And two generator mistakes, said openly: fake addresses like "capmas.gov.co.ae", and dice that went 0–4 instead of 0–3.
+
+**4. How it looks.** The screens wait for your OK on the combined page (`mockups/r4_combined.html`). Today the model already *reads* the reliability of every source:
+```
+[1] Mascus — https://www.mascus.de/ltm-1100 (marketplace · dated 2023-01-10, old · reliability low)
+[2] Liebherr — https://www.liebherr.com/… (maker's or own site · dated 2026-10-01 · reliability high)
+[3] reddit — https://www.reddit.com/… (forum or social media · summary only · reliability low)
+Rule: give the more reliable value; the other as "another site says … (less reliable)"; both only when both are high.
+```
+
+**5. Practice for Ali.** Three sources say a used LTM 1100-4.2 costs: €410,000 (mascus.com, Nov 2026), €410,000 (mascus.de, Nov 2026), €395,000 (truck1.eu, Oct 2026). Does €410,000 get ✓✓? Which value wins? (Answer: no ✓✓, because mascus.com and mascus.de are one site. Both values are marketplace with 2 points each, so it's a tie → both go under "Not sure". A second *different* site with €410,000 would make it win.)
+
+**6. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| reliability | درجة الثقة | how much we can trust a source, worked out by code |
+| citation | استشهاد / مرجع [n] | the [n] that says which page a fact came from |
+| publish date | تاريخ النشر | the date the page itself says it was published |
+| domain / site key | اسم الموقع | the site's name without www, country or sub-site |
+| mutation check | اختبار الكسر المقصود | breaking the code on purpose to prove the tests notice |
+| tie | تعادل | two values with the same points |

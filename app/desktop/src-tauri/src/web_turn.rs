@@ -14,7 +14,8 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use superapp_engine::freesearch::{self, RealWeb, Web};
-use superapp_engine::research::{self, best_chunks, more_messages, parse_more, research_note, safe_queries, Depth, Route};
+use superapp_engine::research::{self, best_chunks, more_messages, parse_more, research_note_with, safe_queries, Depth, Route};
+use superapp_engine::trust;
 use superapp_engine::stream::Msg;
 use superapp_engine::web::{needs_web, private_parts, without_private, PrivateKind, WebReason};
 use superapp_engine::websearch::SearchError;
@@ -153,12 +154,23 @@ impl SettingsStore {
 // ---------- the research loop ----------
 
 /// One source as the screen shows it (and as the chat file keeps it).
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Clone, Default, Debug, PartialEq, Eq)]
 pub struct Source {
     pub title: String,
     pub url: String,
     /// The page itself was opened and read (not only its short summary).
     pub opened: bool,
+    /// R4 (B3/B4, worked out by code): kind of site, the page's own date, reliability and why.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub level: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub old: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub why: Vec<String>,
 }
 
 /// What one research job needs (from the model's plan, checked by code).
@@ -181,6 +193,8 @@ pub struct Job {
     /// Why the meaning model is not used, when it isn't (R3): "not_downloaded" | "no_room" | "".
     /// Told to Ali as a step, so he always knows how the paragraphs were picked.
     pub meaning_off: &'static str,
+    /// Today from Ali's laptop clock, to check page dates (R4 B3). None = dates not used.
+    pub today: Option<superapp_engine::trust::Day>,
 }
 
 /// A step told to the screen as it happens: kind = known | search | engines | blocked | read | round |
@@ -200,6 +214,14 @@ pub struct Found {
     /// Every line that was searched.
     pub asked: Vec<String>,
     pub rounds: usize,
+}
+
+/// What the model reads after a source's address: "maker site · dated 2024-03-05 · reliability high".
+/// A page that was not opened has only its short summary, and the date can't be known.
+pub fn trust_tag(t: &trust::Trust, opened: bool) -> String {
+    let kind = match t.kind { trust::Kind::Official => "official site", trust::Kind::Maker => "maker's or own site", trust::Kind::Market => "marketplace", trust::Kind::News => "news site", trust::Kind::Reference => "encyclopedia", trust::Kind::Forum => "forum or social media", trust::Kind::Unknown => "other site" };
+    let date = match (t.date, opened) { (Some(d), _) => format!("dated {:04}-{:02}-{:02}{}", d.day.0, d.day.1, d.day.2, if t.old { ", old" } else { "" }), (None, true) => "date unknown".into(), (None, false) => "summary only".into() };
+    format!("{kind} · {date} · reliability {}", t.level.code())
 }
 
 /// A search site's name → the address shown on screen.
@@ -229,6 +251,7 @@ pub fn research(web: &dyn Web, job: &Job, when: &str, cancel: &AtomicBool, ask: 
     let stopped = || cancel.load(Ordering::SeqCst);
     let mut srcs: Vec<(String, String, String)> = Vec::new(); // title, url, snippet
     let mut opened: Vec<bool> = Vec::new();
+    let mut dates: Vec<Option<trust::PageDate>> = Vec::new();
     let mut pages: Vec<(usize, String)> = Vec::new(); // source number (1-based), text
     let mut asked: Vec<String> = Vec::new();
     let mut first_err: Option<SearchError> = None;
@@ -247,6 +270,7 @@ pub fn research(web: &dyn Web, job: &Job, when: &str, cancel: &AtomicBool, ask: 
     if let Some((title, url, text)) = known {
         srcs.push((title, url, String::new()));
         opened.push(true);
+        dates.push(None);
         pages.push((1, text));
     }
     // weather from Open-Meteo is complete on its own; rates also look at the banks
@@ -289,18 +313,25 @@ pub fn research(web: &dyn Web, job: &Job, when: &str, cancel: &AtomicBool, ask: 
                     if srcs.len() < max_src && !srcs.iter().any(|(_, u, _)| *u == h.url) {
                         srcs.push((h.title.clone(), h.url.clone(), h.snippet.clone()));
                         opened.push(false);
+                        dates.push(None);
                     }
                 }
             }
         }
         // read the best new pages side by side
-        let to_read: Vec<(usize, String)> = (before..srcs.len()).take(per_round).map(|i| (i, srcs[i].1.clone())).collect();
+        // R4 (Ali: "accurate from the first time"): the most reliable sites are read first; the
+        // search order decides among equals
+        let mut new: Vec<usize> = (before..srcs.len()).collect();
+        new.sort_by_key(|&i| -trust::kind_of(&srcs[i].1, &job.text).points());
+        let to_read: Vec<(usize, String)> = new.into_iter().take(per_round).map(|i| (i, srcs[i].1.clone())).collect();
         for (_, u) in &to_read { step("read", &host_of(u)); }
-        let read: Vec<(usize, String)> = std::thread::scope(|sc| {
-            let jobs: Vec<_> = to_read.iter().map(|(i, u)| sc.spawn(move || freesearch::page(web, u).map(|t| (*i, t)))).collect();
+        let read: Vec<(usize, (String, Option<trust::PageDate>))> = std::thread::scope(|sc| {
+            let jobs: Vec<_> = to_read.iter().map(|(i, u)| sc.spawn(move || freesearch::page_dated(web, u, job.today).map(|t| (*i, t)))).collect();
             jobs.into_iter().filter_map(|j| j.join().ok().flatten()).collect()
         });
-        for (i, t) in read { opened[i] = true; pages.push((i + 1, t)); }
+        let mut read = read;
+        read.sort_by_key(|r| r.0);
+        for (i, (t, d)) in read { opened[i] = true; dates[i] = d; pages.push((i + 1, t)); }
         if stopped() { return None; }
         if round >= job.rounds || srcs.is_empty() { break; }
         // Balanced (R2, Ali: "accurate and very thorough"): enough without asking the model only when
@@ -341,10 +372,16 @@ pub fn research(web: &dyn Web, job: &Job, when: &str, cancel: &AtomicBool, ask: 
             c
         }
     };
-    let note = research_note(&asked, &srcs, &chunks, when, deep);
+    // R4 (B3/B4): every source's reliability, by code; the model is told it with each source
+    let trusts: Vec<trust::Trust> = srcs.iter().zip(&dates).map(|(s, d)| trust::trust(&s.1, *d, &job.text, job.today.unwrap_or((1970, 1, 1)))).collect();
+    let tags: Vec<String> = trusts.iter().zip(&opened).map(|(t, o)| trust_tag(t, *o)).collect();
+    let note = research_note_with(&asked, &srcs, &chunks, when, deep, &tags);
     let mut texts: Vec<(usize, String)> = srcs.iter().enumerate().map(|(i, s)| (i + 1, format!("{} {}", s.0, s.2))).collect();
     for (n, t) in &pages { if let Some(x) = texts.iter_mut().find(|(k, _)| k == n) { x.1.push('\n'); x.1.push_str(t); } }
-    let sources = srcs.into_iter().zip(opened).map(|((title, url, _), o)| Source { title, url, opened: o }).collect();
+    let sources = srcs.into_iter().zip(opened).zip(trusts).map(|(((title, url, _), o), t)| Source {
+        title, url, opened: o, kind: t.kind.code().into(), date: t.date.map(|d| format!("{:04}-{:02}-{:02}", d.day.0, d.day.1, d.day.2)),
+        level: t.level.code().into(), old: t.old, why: t.why,
+    }).collect();
     Some(Ok(Found { sources, note, texts, asked, rounds: round.max(1) }))
 }
 

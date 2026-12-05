@@ -426,11 +426,25 @@ pub fn best_chunks_by_meaning(
 
 /// The note the answering model reads: numbered sources, the kept paragraphs, the rules.
 pub fn research_note(asked: &[String], sources: &[(String, String, String)], chunks: &[Chunk], when: &str, deep: bool) -> String {
-    let mut s = format!("Web research for Ali, fetched {when}. Searched: {}.\nRules: use ONLY these sources for facts that may have changed; cite each fact as [1], [2]; copy numbers exactly as the source writes them; if the sources disagree, say so and give both; if they don't answer, say so plainly. Never invent a number, name or date.{}\n",
-        asked.join(" | "), if deep { " Write a clear report: a 2-line summary first, then short sections with headings, then what is still uncertain." } else { "" });
+    research_note_with(asked, sources, chunks, when, deep, &[])
+}
+
+/// The note with each source's reliability (R4 B3/B4, worked out by code in `trust`): `tags[i]` is
+/// shown after source i+1's address, e.g. "maker site · dated 2024-03-05 · reliability high".
+pub fn research_note_with(asked: &[String], sources: &[(String, String, String)], chunks: &[Chunk], when: &str, deep: bool, tags: &[String]) -> String {
+    let rules = if tags.is_empty() {
+        "if the sources disagree, say so and give both".to_string()
+    } else {
+        "each source shows its kind, its date and a reliability level worked out by code; if sources disagree, give the value of the more reliable source as the answer and mention the other as \"another site says … (less reliable)\"; give both side by side only when both are reliability high; prefer newer pages for prices, rates and news, and say when a source is old".to_string()
+    };
+    let mut s = format!("Web research for Ali, fetched {when}. Searched: {}.\nRules: use ONLY these sources for facts that may have changed; cite each fact as [1], [2] right after it; copy numbers exactly as the source writes them; {rules}; if they don't answer, say so plainly. Never invent a number, name or date.{}\n",
+        asked.join(" | "), if deep { " Write a clear report: a 2-line summary first (\"In short\"), then short numbered sections with headings, then a \"Not sure\" section for anything with one source only, old sources or disagreement." } else { "" });
     for (i, (title, url, snippet)) in sources.iter().enumerate() {
         let n = i + 1;
-        s.push_str(&format!("\n[{n}] {title} — {url}\n"));
+        match tags.get(i).filter(|t| !t.is_empty()) {
+            Some(t) => s.push_str(&format!("\n[{n}] {title} — {url} ({t})\n")),
+            None => s.push_str(&format!("\n[{n}] {title} — {url}\n")),
+        }
         let mine: Vec<&Chunk> = chunks.iter().filter(|c| c.src == n).collect();
         if mine.is_empty() { if !snippet.is_empty() { s.push_str(&format!("{snippet}\n")); } } else { for c in mine { s.push_str(&format!("{}\n", c.text)); } }
     }

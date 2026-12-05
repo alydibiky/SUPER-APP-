@@ -637,11 +637,18 @@ pub fn search(web: &dyn Web, query: &str, arabic: bool) -> Result<Merged, Search
 
 /// One page as plain text (web pages and plain text only; PDFs and downloads are not read here).
 pub fn page(web: &dyn Web, url: &str) -> Option<String> {
+    page_dated(web, url, None).map(|p| p.0)
+}
+
+/// A page's text and the date the page gives for itself (R4 B3; None when `today` is unknown,
+/// since a date can only be checked against today).
+pub fn page_dated(web: &dyn Web, url: &str, today: Option<crate::trust::Day>) -> Option<(String, Option<crate::trust::PageDate>)> {
     let g = web.get(url).ok()?;
     if g.status != 200 { return None; }
     if !(g.content_type.is_empty() || g.content_type.contains("html") || g.content_type.contains("text/plain")) { return None; }
     let t = page_text(&g.body, PAGE_CHARS);
-    (!t.is_empty()).then_some(t)
+    let d = today.and_then(|td| crate::trust::page_date(&g.body, url, td));
+    (!t.is_empty()).then_some((t, d))
 }
 
 /// Weather for a place name: (source title, address, text).

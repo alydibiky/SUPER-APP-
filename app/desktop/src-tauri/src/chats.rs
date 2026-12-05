@@ -58,6 +58,9 @@ pub struct SavedWeb {
     /// Numbers in the answer and the sources that hold them (S4).
     #[serde(default)]
     pub checked: Vec<CheckedNum>,
+    /// Sentences that cite sources, checked by code (R4 B5).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cites: Vec<CheckedCite>,
     /// Sources taken from the copies saved on this laptop (R6), if any.
     #[serde(default)]
     pub saved: Option<SavedFrom>,
@@ -77,6 +80,29 @@ pub struct SavedFrom {
 pub struct CheckedNum {
     pub shown: String,
     pub sources: Vec<usize>,
+    /// R4 B2: how many different sites hold it ("✓✓" from 2). Old saved chats have 0 here.
+    #[serde(default)]
+    pub sites: usize,
+}
+
+/// R4 B5: one sentence of the answer that cites sources, checked against them by code.
+/// state: "ok" | "unknown_source" | "number_missing" | "words_missing" | "unchecked".
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct CheckedCite {
+    pub sentence: String,
+    pub cited: Vec<usize>,
+    pub state: String,
+    /// For number_missing: the number as the answer wrote it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub detail: String,
+}
+
+impl From<superapp_engine::trust::CiteCheck> for CheckedCite {
+    fn from(c: superapp_engine::trust::CiteCheck) -> Self {
+        use superapp_engine::trust::CiteState as S;
+        let (state, detail) = match c.state { S::Ok => ("ok", String::new()), S::UnknownSource => ("unknown_source", String::new()), S::NumberMissing(n) => ("number_missing", n), S::WordsMissing => ("words_missing", String::new()), S::Unchecked => ("unchecked", String::new()) };
+        CheckedCite { sentence: c.sentence, cited: c.cited, state: state.into(), detail }
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
