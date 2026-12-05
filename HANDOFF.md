@@ -15,6 +15,17 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-05 (night, 4) — Maths lines X-U1–U4: steps, Edit, maths panel, approximate in coral
+- **Done:**
+  - `solver.py`: teacher steps `{say, math, ok}` for every operation, each with its own check by code (expand back, put back, remainder 0, differentiate back, second method, printed maths reads back). Steps never hide an answer. `real_count` + `complex_count` for approximate answers.
+  - Tests (`test_solver.py`): every generated case must have steps all ✓; 5 mutation tests (a wrong factor, answer, derivative, area or determinant loses its ✓); Ali's examples. 10,000 run: 53,333 cases, 0 wrong, 0 steps not ✓ (it found one real bug: the "each factor = 0" check couldn't confirm a degree-4 factor, so it now uses the exact remainder check). Held-out seeds (from 90417, 16,000 cases): still running at this commit; result added in the next commit.
+  - App: `ToolNote.maths` (`MathsDetail`, boxed) + `maths_detail()` (one shared place) + command `maths_run` (the panel solves with the helper, no AI). Screen: `src/mathsText.ts` (every line), `MathsResult` card (I understood + Edit, ✓ checked (how), Show steps (n), Open in maths panel), `MathsPanel` (ops ∫ d/dx lim det…, √ ^ π ∞, Solve, "Ask the AI about this" fills the box), 🧮 button by Send. Preview uses REAL helper results (`src/mathsPreview.ts`).
+  - Tests: `tests/mathsText.test.ts` (Ali's examples, every step word has its sentence, 2,500 panel cases half HARD, 0 wrong, 121 shapes; found a real bug: a `[[1, 2], [3, 4]]` matrix was refused). `tools_chat.rs` checks steps + counts reach the chat. Front end 144 passed, all desktop tests + clippy green. Screens `docs/img/maths_*` (English, light/dark, phone).
+- **Not done / blocked:** same as before (Windows box run, Python packing, real-model rates on the PX13).
+- **Waiting on Ali:** nothing new.
+- **Next step:** task 16 F-AI + F-U1–U4 (files). Plan: tool `make_file` (AI writes a spec: docx/xlsx/pptx/pdf, RTL, tables, Excel formulas) → Python sidecar builds it with openpyxl / python-docx / python-pptx (MIT) / reportlab (BSD); our own formula evaluator recalculates (F-U2 "14 formulas ✓"); money documents show code numbers first (F-U3); save via `save_unique` (F-U4); file card Open / Folder. Avoid fpdf2 and python-bidi (LGPL). Arabic PDF shaping needs a decision (arabic-reshaper MIT + our own simple bidi, or the WebView's print-to-PDF).
+- **Lesson:** Lesson 41 — Maths you can check.
+
 ### 2026-12-05 (night, 3) — Locked code box (C-AI + C-U1–U4 + K-U5) and hold-until-checked
 - **Done:**
   - Hold the answer until it is checked (Ali: "Yes"): text after a tool call is held, "Checking…" shows, a wrong number is never shown; the AI rewrites the whole answer if code finds a mismatch (commit bf1b0dc).

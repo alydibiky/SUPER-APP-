@@ -1,5 +1,6 @@
 // Talks to the Rust chat desk (src-tauri/src/chat.rs). The answer arrives word by word as "chat" events.
 // Outside the app (browser previews, screenshots) a clearly labelled preview plays an example instead.
+import { PREVIEW_MATHS } from "./mathsPreview";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { inTauri } from "./engine";
@@ -45,7 +46,28 @@ export type ChatEvent =
 
 /** What one tool did (src-tauri/src/tool_box.rs). output — maths: the answers; remember: saved | already |
  *  refused:<why>; recall: how many facts were found. */
-export interface ToolNote { tool: string; ok: boolean; input: string; output: string; kind?: string; checked?: boolean; memory_id?: number; group?: string; code?: CodeDetail }
+export interface ToolNote { tool: string; ok: boolean; input: string; output: string; kind?: string; checked?: boolean; memory_id?: number; group?: string; code?: CodeDetail; maths?: MathsDetail }
+/** X-U1–U4 (src-tauri/src/tool_box.rs MathsDetail): what was understood, the checked steps, the request. */
+export interface MathsReq { op: string; expr?: string; exprs?: string[]; var?: string; from?: string; to?: string; at?: string; order?: number; matrix?: string[][] }
+export interface MathsStep { say: string; math: string; ok: boolean }
+export interface MathsDetail { req: MathsReq; understood: string[]; answer: string[]; steps: MathsStep[]; real_count?: number; complex_count?: number; long_exact?: boolean }
+export interface MathsRun { ok: boolean; kind?: string; checked: boolean; refused?: string | null; detail: MathsDetail }
+
+/** X-U3: the maths panel solves with the helper directly (no AI), with the same check and steps. */
+export async function mathsRun(req: MathsReq): Promise<MathsRun> {
+  if (inTauri()) return invoke<MathsRun>("maths_run", { req });
+  const hit = previewMaths(req);
+  if (hit) return hit;
+  return { ok: false, checked: false, refused: "preview", detail: { req, understood: [], answer: [], steps: [] } };
+}
+/** Preview: the helper's real results for Ali's examples (mathsPreview.ts). */
+function previewMaths(req: MathsReq): MathsRun | null {
+  const key = (q: Record<string, unknown>) => String(q.op) + "|" + String(q.expr ?? "").replace(/\s+/g, "").replace(/\*/g, "");
+  const hit = PREVIEW_MATHS.find((p) => key(p.req) === key(req as unknown as Record<string, unknown>));
+  if (!hit) return null;
+  const r = hit.result as { ok: boolean; kind?: string; checked?: boolean; understood: string[]; answer: string[]; steps: MathsStep[]; real_count?: number; complex_count?: number; long_exact?: boolean };
+  return { ok: r.ok, kind: r.kind, checked: !!r.checked, detail: { req, understood: r.understood, answer: r.answer, steps: r.steps, real_count: r.real_count, complex_count: r.complex_count, long_exact: r.long_exact } };
+}
 /** C-U3: what "Show code + output" holds (src-tauri/src/code_tool.rs). */
 export interface CodeDetail { code: string; stdout: string; stderr: string; exit: number | null; timed_out: boolean; ms: number; tries: number; internet: boolean; saved: string[]; not_saved: string[] }
 /** C-U2: the code wants the internet or to save files: Allow once / No. files: [name, bytes]. */
@@ -575,11 +597,21 @@ function previewTools(text: string, ar: boolean): { events: ["call" | "done", To
       answer: ar ? "تمام، افتكرت إن سعر يوم الـ LTM 1100 في الكويت 1,200 دينار (ده عرض تجريبي)." : "Done: I'll remember the LTM 1100 day rate in Kuwait is 1,200 KWD (preview).",
     };
   }
+  if (/x⁵|x\^5/i.test(text)) {
+    const q = previewMaths({ op: "solve", expr: "x^5 - x + 1 = 0" })!;
+    const input = "solve: x^5 - x + 1 = 0";
+    return {
+      events: [["call", { tool: "maths", ok: false, input, output: "" }], ["done", { tool: "maths", ok: true, input, output: q.detail.answer.join(" ; "), kind: q.kind, checked: q.checked, maths: q.detail }]],
+      answer: "This equation has no exact formula, so the answer is a decimal: x ≈ -1.1673040 is its only real answer; the other 4 are complex (preview).",
+      check: { numbers: 3, unknown: [], verdict: "ok" },
+    };
+  }
   if (!/solve|equation|حل|معادل|x²|x\^2/i.test(text)) return null;
   const input = "solve: x^2 - 25*x + 150 = 0";
   const wrong = /wrong|غلط/i.test(text);
+  const md = previewMaths({ op: "solve", expr: "x^2 - 25x + 150 = 0" })!.detail;
   return {
-    events: [["call", { tool: "maths", ok: false, input, output: "" }], ["done", { tool: "maths", ok: true, input, output: "x = 10 ; x = 15", kind: "exact", checked: true }]],
+    events: [["call", { tool: "maths", ok: false, input, output: "" }], ["done", { tool: "maths", ok: true, input, output: "x = 10 ; x = 15", kind: "exact", checked: true, maths: md }]],
     answer: wrong
       ? (ar ? "الحلول x = 10 و x = 16 (ده عرض تجريبي)." : "The answers are x = 10 and x = 16 (preview).")
       : (ar ? "المعادلة ليها حلّين: x = 10 و x = 15. عوّض بيهم: 10² − 25×10 + 150 = 0 ✓ (ده عرض تجريبي)." : "The equation has two answers: x = 10 and x = 15. Put them back: 10² − 25×10 + 150 = 0 ✓ (preview)."),

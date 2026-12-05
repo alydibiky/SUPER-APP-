@@ -1814,3 +1814,47 @@ save / internet  →  card: Allow once | Show code | No   (only your tap)
 - audit hook / مراقب داخلي: Python code that is told before risky actions and can refuse them.
 - read-only copy / نسخة للقراءة بس: a copy that can be read but not changed.
 - timeout / مهلة: the most time allowed before it is stopped.
+
+## Lesson 41 — Maths you can check: steps, Edit and the maths panel (الرياضة اللي تقدر تراجعها)
+
+**1. What we built and why.**
+*Analogy:* a good teacher doesn't just say "the answer is 10". She says what she understood, writes each step on the board, and ticks each step after checking it. If she copied the question wrong, you can say "no, it's 144, not 150" before she goes on.
+*Real explanation:* you approved X-U1 to X-U4 ("build what u recommend", 2026-12-05).
+- **X-U1:** every maths answer starts with "💡 I understood: x² − 25x + 150 = 0 · Edit". Edit opens the maths panel with that equation in it.
+- **X-U2:** "Exact · ✓ checked (put back → 0)" says *how* code checked the answer. **Show steps (5)** opens teacher steps. Each step has its own ✓, and each ✓ is a real check by code (expand the factors back, put each answer back, divide with remainder 0, differentiate back, a second method). A step that fails shows a coral "⚠ not confirmed", never a ✓.
+- **X-U3:** the **maths panel** (🧮 next to Send, or "Open in maths panel"). It has buttons for Solve, d/dx, ∫, lim, Simplify, Factor, Expand, det, inverse, plus √ ^ π ∞. It is solved by code on the laptop (SymPy), with no AI and nothing sent. "Ask the AI about this" puts the question in the chat box; you press Send yourself.
+- **X-U4:** no exact formula → "Approximate: this one has no exact formula; 1 real answer, 4 complex" in coral. A very long exact formula is shown as decimals marked ≈.
+- **The rule (AI1):** the AI still explains in its own words. Code makes the numbers and the ✓ marks.
+
+**2. The key code** (`app/sidecar/maths/solver.py`, the "each factor" step):
+```python
+f = sp.factor(e)                                   # (x - 15)*(x - 10)
+steps.append(_step("factor", f"{show(f)} = 0",
+                   _zero(sp.expand(f) - e)))       # ✓ only if multiplying back gives the equation
+bases = [a.base if isinstance(a, sp.Pow) else a for a in factors]
+steps.append(_step("each_factor", " or ".join(f"{show(b)} = 0" for b in bases),
+                   all(sp.rem(sp.Poly(e, x), sp.Poly(b, x)).is_zero for b in bases)))
+                                                   # ✓ only if each factor divides it, remainder 0
+```
+- `_step(say, math, ok)`: `say` is a code word that the screen turns into an English sentence. `ok` is never just set to `True`: every step has its own check.
+- `sp.rem(...)`: the remainder of a polynomial division. 0 means the factor really is part of the equation. The 10,000 test found a case where the old check (solving each factor exactly) couldn't confirm a degree-4 factor, so it now uses this exact, fast check.
+
+**3. Safety.**
+- **A wrong ✓ would be a lie.** Mutation tests plant a wrong factor, a wrong answer, a wrong derivative, a wrong area and a wrong determinant. Each one loses its ✓.
+- **A step can never hide the answer.** If building the steps fails, the answer still shows, just without steps.
+- **The panel sends nothing.** It runs the same safe reader as before (only maths words, a 10-second limit, a separate process). "Ask the AI" only fills the box; it never sends.
+- **What you see is what was used.** A restating step ("The function: x³ + sin(x)") gets its ✓ only if the printed maths reads back as the same expression.
+
+**4. How it looks.** `docs/img/maths_steps_light.png` / `_dark` (card + 5 steps), `maths_panel_light.png` / `_dark` (Edit → 144 → x = 9, x = 16), `maths_approx_*` (coral), `maths_phone_*` (the panel as a bottom sheet on a phone).
+
+**5. Practice task.** In the panel, pick **lim**, type `(x^2-4)/(x-2)` with point `2`, and press Solve. Open the steps. Which step says straight substitution gives no value? What does the "Simplify first" step turn the expression into? (Answer: `x + 2`, so the limit is 4.)
+
+**6. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| step check | مراجعة الخطوة | code proves one step on its own |
+| factor | عامل / تحليل | a piece you multiply: (x − 10) |
+| remainder | الباقي | what is left after dividing; 0 = divides exactly |
+| mutation test | اختبار التخريب | plant a mistake on purpose; the test must catch it |
+| bottom sheet | لوحة من تحت | a panel that slides up from the bottom on a phone |
+| approximate | تقريبي | a decimal close to the true answer, not exact |

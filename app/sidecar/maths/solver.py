@@ -211,6 +211,8 @@ def op_solve(req: dict) -> dict:
             out = {"kind": "approximate" if long_exact else "exact", "understood": understood, "answer": answers, "checked": ok}
             if long_exact:
                 out["long_exact"] = True  # an exact formula exists but is too long to show
+                real = sum(1 for r in sols if abs(complex(sp.N(r, 30)).imag) < 1e-20)
+                out["real_count"], out["complex_count"] = real, len(sols) - real
             return out
         if e.is_polynomial(x):
             p = sp.Poly(e, x)
@@ -218,7 +220,7 @@ def op_solve(req: dict) -> dict:
             real = [r for r in roots if abs(sp.im(r)) < 1e-12]
             ok = all(abs(complex(p.eval(r))) < 1e-8 * max(1, max(abs(c) for c in p.all_coeffs())) for r in roots)
             return {"kind": "approximate", "understood": understood,
-                    "answer": [f"{x} ≈ {sp.N(sp.re(r), 8)}" for r in real], "complex_count": len(roots) - len(real), "checked": ok}
+                    "answer": [f"{x} ≈ {sp.N(sp.re(r), 8)}" for r in real], "real_count": len(real), "complex_count": len(roots) - len(real), "checked": ok}
         if not sols:
             return {"kind": "cant", "understood": understood, "answer": [], "checked": False}
         return {"kind": "cant", "understood": understood, "answer": [], "checked": False}
@@ -375,6 +377,206 @@ def _one_var(f) -> str:
     raise Refused("which_var", ",".join(v.name for v in s))
 
 
+# ---------- X-U2: teacher-style steps, each checked by code ----------
+# A step is {"say": <word the screen turns into a sentence>, "math": <the maths>, "ok": <code checked it>}.
+# "ok" is never assumed: every step has its own check (expand back, put back, a second method,
+# numbers at random points). The screen shows ✓ for ok and a coral ⚠ for a step that didn't pass.
+
+def _same(a, b, syms, seed=5) -> bool:
+    """a and b are the same expression: at 4 random points (or exactly, with no unknowns)."""
+    if not syms:
+        return _zero(a - b)
+    rng = random.Random(seed)
+    tried = 0
+    for pt in _points(rng, list(syms)):
+        try:
+            va, vb = _num(a, pt), _num(b, pt)
+        except (TypeError, ValueError, ZeroDivisionError):
+            continue
+        if any(v != v or abs(v) == float("inf") for v in (va, vb)):
+            continue
+        tried += 1
+        if not _close(va, vb, 1e-8):
+            return False
+    return tried > 0
+
+
+def _step(say: str, math: str, ok: bool) -> dict:
+    return {"say": say, "math": math, "ok": bool(ok)}
+
+
+def _shown(e) -> bool:
+    """The printed maths reads back as the same expression (what Ali sees is what was used)."""
+    try:
+        back = read(show(e))
+    except Refused:
+        return False
+    return _same(back, e, e.free_symbols | back.free_symbols)
+
+
+def _terms(f):
+    return list(sp.Add.make_args(f)) if isinstance(f, sp.Add) and len(f.args) <= 8 else [f]
+
+
+def _steps_solve(req: dict, out: dict) -> list:
+    exprs = req.get("exprs") or [req.get("expr", "")]
+    eqs = [equation(x) for x in exprs]
+    steps = []
+    for text, e in zip(exprs, eqs):
+        parts = tidy(text).split("=")
+        whole = read(parts[0]) - read(parts[1]) if len(parts) == 2 else read(parts[0])
+        steps.append(_step("zero_form", f"{show(e)} = 0", _same(whole, e, e.free_symbols | whole.free_symbols)))
+    if len(eqs) > 1:
+        steps.append(_step("solve_together", " ; ".join(out["answer"]), out["checked"]))
+        sols = sp.solve(eqs, sorted(set().union(*[e.free_symbols for e in eqs]), key=lambda s: s.name), dict=True)
+        steps.append(_step("put_back_all", " ; ".join(out["answer"]), bool(sols) and all(_zero(e.subs(s)) for s in sols for e in eqs)))
+        return steps
+    e = eqs[0]
+    syms = sorted(e.free_symbols, key=lambda s: s.name)
+    x = sp.Symbol(req["var"]) if req.get("var") else (syms[0] if len(syms) == 1 else None)
+    if x is None:
+        return steps
+    if out["kind"] == "approximate" and not out.get("long_exact"):
+        p = sp.Poly(e, x)
+        steps.append(_step("no_formula", f"{show(e)} = 0 · degree {p.degree()}", p.degree() >= 5 or out.get("complex_count") is not None))
+        steps.append(_step("numeric", " ; ".join(out["answer"]) or "—", out["checked"]))
+        steps.append(_step("count", f"{out.get('real_count', len(out['answer']))} real · {out.get('complex_count', 0)} complex",
+                           out.get("real_count", len(out["answer"])) + out.get("complex_count", 0) == p.degree()))
+        return steps
+    if e.is_polynomial(x):
+        p = sp.Poly(e, x)
+        f = sp.factor(e)
+        factors = [a for a in sp.Mul.make_args(f) if a.has(x)]
+        if p.degree() >= 2 and (len(factors) > 1 or isinstance(f, sp.Pow)):
+            steps.append(_step("factor", f"{show(f)} = 0", _zero(sp.expand(f) - e)))
+            bases = [a.base if isinstance(a, sp.Pow) else a for a in factors]
+            # each factor divides the equation exactly (remainder 0), so each factor = 0 gives answers
+            steps.append(_step("each_factor", " or ".join(f"{show(b)} = 0" for b in bases),
+                               all(sp.rem(sp.Poly(e, x), sp.Poly(b, x)).is_zero for b in bases)))
+        elif p.degree() == 2:
+            a, b, c = p.all_coeffs()
+            disc = sp.expand(b**2 - 4 * a * c)
+            steps.append(_step("quadratic", f"a = {show(a)}, b = {show(b)}, c = {show(c)} ; b^2 - 4ac = {show(disc)}",
+                               _zero(disc - sp.discriminant(p))))
+        elif p.degree() == 1:
+            a, b = p.all_coeffs()
+            steps.append(_step("move", f"{show(a)}*{x} = {show(-b)}", _zero(a * x + b - e)))
+    steps.append(_step("answers", " ; ".join(out["answer"]) or "—", bool(out["answer"])))
+    steps.append(_step("put_back", " ; ".join(f"{a.split(' ', 2)[2] if a.count(' ') >= 2 else a} → 0" for a in out["answer"][:6]), out["checked"]))
+    return steps
+
+
+def _steps_diff(req: dict, out: dict) -> list:
+    f = read(req["expr"])
+    x = sp.Symbol(req.get("var") or _one_var(f))
+    n = int(req.get("order", 1))
+    d = read(out["answer"][0])
+    steps = [_step("function", show(f), _shown(f))]
+    ts = _terms(f)
+    if n == 1 and len(ts) > 1:
+        parts = [(t, sp.diff(t, x)) for t in ts]
+        steps.append(_step("term_by_term", " ; ".join(f"d/d{x} ({show(t)}) = {show(dt)}" for t, dt in parts),
+                           _same(sum(dt for _, dt in parts), d, f.free_symbols | {x})))
+    steps.append(_step("simplify", show(d), _same(sp.diff(f, x, n), d, f.free_symbols | {x})))
+    steps.append(_step("num_check", show(d), out["checked"]))
+    return steps
+
+
+def _steps_integrate(req: dict, out: dict) -> list:
+    f = read(req["expr"])
+    x = sp.Symbol(req.get("var") or _one_var(f))
+    steps = [_step("integrand", show(f), _shown(f))]
+    if req.get("from") is not None and req.get("to") is not None:
+        a, b = read(str(req["from"])), read(str(req["to"]))
+        F = sp.integrate(f, x)
+        if F.has(sp.Integral):
+            steps.append(_step("numeric", out["answer"][0], out["checked"]))
+            return steps
+        steps.append(_step("antiderivative", f"F({x}) = {show(sp.simplify(F))}", _same(sp.diff(F, x), f, f.free_symbols | {x})))
+        val = sp.simplify(F.subs(x, b) - F.subs(x, a)) if a.is_finite and b.is_finite else read(out["answer"][0])
+        steps.append(_step("bounds", f"F({show(b)}) - F({show(a)}) = {show(val)}", _zero(val - read(out["answer"][0]))))
+        steps.append(_step("num_area", out["answer"][0], out["checked"]))
+        return steps
+    F = read(out["answer"][0].removesuffix(" + C"))
+    ts = _terms(sp.expand(f)) if len(_terms(f)) == 1 else _terms(f)
+    if len(ts) > 1:
+        parts = [(t, sp.integrate(t, x)) for t in ts]
+        if not any(T.has(sp.Integral) for _, T in parts):
+            steps.append(_step("term_by_term", " ; ".join(f"∫ {show(t)} d{x} = {show(T)}" for t, T in parts),
+                               all(_same(sp.diff(T, x), t, t.free_symbols | {x}) for t, T in parts)))
+    steps.append(_step("add_c", out["answer"][0], _shown(F) and _same(F, read(out["answer"][0].removesuffix(" + C")), F.free_symbols)))
+    steps.append(_step("diff_back", f"d/d{x} ({show(F)}) = {show(f)}", out["checked"]))
+    return steps
+
+
+def _steps_limit(req: dict, out: dict) -> list:
+    f = read(req["expr"])
+    x = sp.Symbol(req.get("var") or _one_var(f))
+    at = read(str(req.get("at", "0")))
+    r = read(out["answer"][0])
+    steps = []
+    direct = f.subs(x, at) if at.is_finite else sp.nan
+    if at.is_finite and direct.is_finite and not direct.has(sp.nan, sp.zoo):
+        steps.append(_step("substitute", f"{x} = {show(at)} → {show(sp.simplify(direct))}", _zero(sp.simplify(direct) - r) if r.is_finite else False))
+    elif at.is_finite:
+        steps.append(_step("undefined_form", f"{x} = {show(at)} → ?", not (direct.is_finite and not direct.has(sp.nan, sp.zoo))))
+        g = sp.cancel(sp.together(f))
+        if g != f:
+            gv = g.subs(x, at)
+            steps.append(_step("cancel", show(g), _same(g, f, f.free_symbols | {x})))
+            if gv.is_finite and not gv.has(sp.nan, sp.zoo):
+                steps.append(_step("substitute", f"{x} = {show(at)} → {show(sp.simplify(gv))}", r.is_finite and _zero(sp.simplify(gv) - r)))
+    steps.append(_step("num_check", show(r), out["checked"]))
+    return steps
+
+
+def _steps_matrix(req: dict, out: dict, op: str) -> list:
+    m = _matrix(req)
+    steps = []
+    if op == "det":
+        d = read(out["answer"][0])
+        if m.rows == 2:
+            a, b, c, e = m[0, 0], m[0, 1], m[1, 0], m[1, 1]
+            steps.append(_step("two_by_two", f"({show(a)})({show(e)}) - ({show(b)})({show(c)}) = {show(a * e - b * c)}", _zero(a * e - b * c - d)))
+        elif m.rows >= 3:
+            cof = [m[0, j] * (-1) ** j * m.minor_submatrix(0, j).det() for j in range(m.cols)]
+            steps.append(_step("first_row", " + ".join(f"({show(c)})" for c in cof) + f" = {show(sp.expand(sum(cof)))}", _zero(sum(cof) - d)))
+        steps.append(_step("second_method", show(d), out["checked"]))
+        return steps
+    if out["kind"] == "cant":
+        return [_step("det_zero", "det = 0", m.det() == 0)]
+    det = m.det()
+    steps.append(_step("det_nonzero", f"det = {show(det)}", det != 0))
+    inv = sp.Matrix([[read(v) for v in r] for r in out["matrix"]])
+    steps.append(_step("multiply_back", f"A · {out['answer'][0]} = I", sp.simplify(m * inv - sp.eye(m.rows)) == sp.zeros(m.rows)))
+    return steps
+
+
+def _steps(op: str, req: dict, out: dict) -> list:
+    if out.get("kind") == "cant" and op not in ("inverse",):
+        return []
+    if op == "solve":
+        return _steps_solve(req, out)
+    if op == "diff":
+        return _steps_diff(req, out)
+    if op == "integrate":
+        return _steps_integrate(req, out)
+    if op == "limit":
+        return _steps_limit(req, out)
+    if op in ("det", "inverse"):
+        return _steps_matrix(req, out, op)
+    if op in ("simplify", "factor", "expand"):
+        f, g = read(req["expr"]), read(out["answer"][0])
+        return [_step("start", show(f), _shown(f)), _step(op, show(g), _shown(g)), _step("num_check", show(g), _same(f, g, f.free_symbols | g.free_symbols))]
+    if op == "evaluate":
+        f = read(req["expr"])
+        s = [_step("value", out["answer"][0], _zero(read(out["answer"][0]) - f))]
+        if len(out["answer"]) > 1:
+            s.append(_step("decimal", out["answer"][1], _close(complex(sp.N(f, 30)), complex(sp.Float(out["answer"][1].removeprefix("≈ "), 30)), 1e-12)))
+        return s
+    return []
+
+
 OPS = {"solve": op_solve, "diff": op_diff, "integrate": op_integrate, "limit": op_limit, "det": op_det,
        "inverse": op_inverse, "simplify": op_simplify, "factor": op_simplify, "expand": op_simplify, "evaluate": op_evaluate}
 
@@ -386,6 +588,10 @@ def handle(req: dict) -> dict:
         if op not in OPS:
             raise Refused("unknown_op", str(op))
         out = OPS[op](req)
+        try:
+            out["steps"] = _steps(op, req, out)
+        except Exception:  # noqa: BLE001 — steps are extra: a step that can't be built never hides the answer
+            out["steps"] = []
         return {"ok": True, **out}
     except Refused as r:
         return {"ok": False, "refused": r.code, "detail": r.detail}

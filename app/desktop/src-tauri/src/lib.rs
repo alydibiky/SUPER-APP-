@@ -363,6 +363,17 @@ fn code_answer(chat: tauri::State<'_, chat::ChatDesk>, id: u64, allow: bool) -> 
     chat.code_answer(id, allow)
 }
 
+/// X-U3: the maths panel solves directly with the helper (no AI): the same check and steps as in the chat.
+/// Returns {ok, kind, checked, detail} or {ok: false, refused}.
+#[tauri::command]
+async fn maths_run(chat: tauri::State<'_, chat::ChatDesk>, req: serde_json::Value) -> Result<serde_json::Value, String> {
+    let m = chat.tools.maths.as_ref().ok_or_else(|| "no_helper".to_string())?;
+    let op = req["op"].as_str().unwrap_or("");
+    if !tool_box::MATHS_OPS.contains(&op) { return Err("unknown_op".into()); }
+    let r = m.ask(&req)?;
+    Ok(serde_json::json!({ "ok": r["ok"] == true, "kind": r["kind"], "checked": r["checked"] == true, "refused": r["refused"], "detail": tool_box::maths_detail(&req, &r) }))
+}
+
 /// "Undo" on "🧠 Remembered …" (M-AI): the fact moves to the memory trash (nothing deleted for good).
 #[tauri::command]
 fn memory_undo(chat: tauri::State<'_, chat::ChatDesk>, id: u64) -> Result<(), String> {
@@ -714,7 +725,7 @@ pub fn run() {
             skills_import,
             skills_save_made,
             skills_export,
-            memory_undo,
+            memory_undo, maths_run,
             code_answer
         ])
         .build(tauri::generate_context!())

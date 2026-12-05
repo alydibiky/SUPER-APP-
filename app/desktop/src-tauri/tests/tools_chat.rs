@@ -65,6 +65,12 @@ fn maths_tool_right_and_wrong_explanations() {
     let n = notes(&ev);
     assert_eq!(n.len(), 1);
     assert!(n[0].ok && n[0].checked && n[0].output == "x = 10 ; x = 15", "{:?}", n[0]);
+    // X-U1/X-U2: the card gets what was understood, the request (for Edit) and the checked steps
+    let md = n[0].maths.clone().expect("maths detail");
+    assert_eq!(md.understood, vec!["x^2 - 25*x + 150 = 0".to_string()]);
+    assert_eq!(md.req, json!({"op": "solve", "expr": "x^2 - 25x + 150 = 0"}));
+    assert_eq!(md.steps.iter().map(|s| s.say.as_str()).collect::<Vec<_>>(), ["zero_form", "factor", "each_factor", "answers", "put_back"]);
+    assert!(md.steps.iter().all(|s| s.ok));
     assert_eq!(check_of(&ev).unwrap().verdict, "ok");
     assert_eq!(a.text, "The answers are x = 10 and x = 15.");
     assert!(bodies[0]["tools"].as_array().unwrap().iter().any(|t| t["function"]["name"] == "maths"));
@@ -94,6 +100,12 @@ fn maths_tool_right_and_wrong_explanations() {
     assert!(bodies.last().unwrap()["messages"].as_array().unwrap().last().unwrap()["content"].as_str().unwrap().contains("16"));
     assert!(bodies.last().unwrap().get("tools").is_none());
     // the model says the number is right after all → kept, marked
+    // X-U4: no exact formula → approximate, with how many real and complex answers
+    let quintic = call("maths", json!({"op": "solve", "expr": "x^5 - x + 1 = 0"}));
+    let (_, ev, _) = turn(&desk, vec![ans("", vec![quintic]), ans("x ≈ -1.1673040 is the only real answer.", vec![])], "x^5 - x + 1 = 0");
+    let q = notes(&ev)[0].clone();
+    let qm = q.maths.unwrap();
+    assert_eq!((q.kind.as_str(), qm.real_count, qm.complex_count), ("approximate", Some(1), Some(4)));
     let det = call("maths", json!({"op": "det", "matrix": [["12", "3"], ["4", "5"]]}));
     let (_, ev, _) = turn(&desk, vec![ans("", vec![det]), ans("The determinant is 48, so the area doubles to 96.", vec![]), ans("OK", vec![])], "det");
     let c = check_of(&ev).unwrap();

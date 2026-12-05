@@ -102,7 +102,52 @@ pub struct ToolNote {
     pub group: String,
     /// run_code: the code, its output and what was saved ("Show code + output").
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub code: Option<crate::code_tool::CodeDetail>,
+    pub code: Option<Box<crate::code_tool::CodeDetail>>,
+    /// maths (X-U1–U4): what was understood, the steps with their own checks, the request (Edit / panel).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub maths: Option<Box<MathsDetail>>,
+}
+
+/// One teacher-style step (X-U2): `say` is a word the screen turns into a sentence, `ok` = code checked it.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize, Default)]
+pub struct MathsStep {
+    pub say: String,
+    pub math: String,
+    pub ok: bool,
+}
+
+/// The maths card's content (X-U1 "I understood" + Edit, X-U2 steps, X-U3 panel, X-U4 approximate).
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize, Default)]
+pub struct MathsDetail {
+    /// The request as sent to the helper (op, expr / exprs / matrix, var, from, to, at, order).
+    pub req: Value,
+    pub understood: Vec<String>,
+    pub answer: Vec<String>,
+    #[serde(default)]
+    pub steps: Vec<MathsStep>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub real_count: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub complex_count: Option<u64>,
+    /// An exact formula exists but is too long: the answers are decimals marked ≈ (X-U4).
+    #[serde(default)]
+    pub long_exact: bool,
+}
+
+/// The one place a helper result becomes the card's content (chat and maths panel both use it).
+pub fn maths_detail(req: &Value, r: &Value) -> MathsDetail {
+    let strs = |k: &str| r[k].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
+    let mut req = req.clone();
+    if let Some(o) = req.as_object_mut() { o.retain(|k, _| ["op", "expr", "exprs", "var", "from", "to", "at", "dir", "order", "matrix"].contains(&k.as_str())); }
+    MathsDetail {
+        req,
+        understood: strs("understood"),
+        answer: strs("answer"),
+        steps: serde_json::from_value(r["steps"].clone()).unwrap_or_default(),
+        real_count: r["real_count"].as_u64(),
+        complex_count: r["complex_count"].as_u64(),
+        long_exact: r["long_exact"] == true,
+    }
 }
 
 #[derive(Default)]
@@ -162,11 +207,11 @@ impl ToolBox {
                 match m.ask(&args) {
                     Ok(r) if r["ok"] == true => {
                         let ans: Vec<String> = r["answer"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default();
-                        *note = Some(ToolNote { tool: "maths".into(), ok: true, input: format!("{op}: {input}"), output: ans.join(" ; "), kind: r["kind"].as_str().unwrap_or("").into(), checked: r["checked"] == true, ..Default::default() });
+                        *note = Some(ToolNote { tool: "maths".into(), ok: true, input: format!("{op}: {input}"), output: ans.join(" ; "), kind: r["kind"].as_str().unwrap_or("").into(), checked: r["checked"] == true, maths: Some(Box::new(maths_detail(&args, &r))), ..Default::default() });
                         ToolOut::ok(r)
                     }
                     Ok(r) => {
-                        *note = Some(ToolNote { tool: "maths".into(), ok: false, input: format!("{op}: {input}"), output: r["refused"].as_str().unwrap_or("failed").into(), ..Default::default() });
+                        *note = Some(ToolNote { tool: "maths".into(), ok: false, input: format!("{op}: {input}"), output: r["refused"].as_str().unwrap_or("failed").into(), maths: Some(Box::new(maths_detail(&args, &r))), ..Default::default() });
                         ToolOut { content: r.to_string(), ok: false }
                     }
                     Err(e) => {

@@ -5,7 +5,8 @@ import { datesUseEgypt, HIJRI_QUERY, type DateCard } from "./chat";
 import { alsoMoves, dateBig, dateCopy, dateSub, differsLine, fixError, holFoot, holidayLines, hijriText, kindTag, sitesLine, whyLaptop, workingMinus, workingRange } from "./dateText";
 import { clearChat, currentChat, onChat, openChat, sendChat, stopChat, type Depth, type MoneyAsk, type MoneyCard, type MoneyFix, type SendOpts, type Source, type WebChoice } from "./chat";
 import { saveMadeSkill } from "./skills";
-import { codeAnswer, memoryUndo, type CodeAsk, type ToolNote } from "./chat";
+import { codeAnswer, mathsRun, memoryUndo, type CodeAsk, type MathsDetail, type MathsReq, type ToolNote } from "./chat";
+import { answerMaths, chatAsk, kindLine, OPS, panelFrom, panelRequest, stepLine, stepsButton, understoodMaths, type Op } from "./mathsText";
 import { canUndo, checkWarns, codeAskFiles, codeAskLine, toolCheckLine, toolDoneLine, toolWorkingLine } from "./toolsText";
 import { existsName, skillError, skillStepLine, withoutSkillBlock } from "./skillsText";
 import { apply, askLine, choiceLabel, moneyAskTitle, moneyBank, moneyCheck, moneyHidesAnswer, moneyMaths, moneyRate, moneyRead, moneyResult, moneySource, moneySteps, busy, checkedLines, citeWarnings, copyLines, copyTag, errorLine, fromSaved, isReport, levelTag, loadingLine, marksKey, metaLine, newTurn, PLAN_MAX, planLines, privateLine, reportStats, resendOpts, savedLine, searchingTitle, shownAnswer, sourceLine, stepLines, webFailedLine, webWhy, whyLines, type Turn } from "./chatText";
@@ -213,9 +214,116 @@ function MadeSkill({ lang, made }: { lang: Lang; made: { name: string; descripti
 }
 
 /** X-AI / M-AI: one tool the AI called itself. A newly remembered fact has "Undo" (to memory's trash). */
-function ToolLine({ lang, note, done }: { lang: Lang; note: ToolNote; done: boolean }) {
+/** X-U1, X-U2, X-U4: "I understood" + Edit, the answer, how it was checked (approximate in coral),
+ *  and the teacher steps each with its own ✓. Used by the chat card and the maths panel. */
+function MathsResult({ lang, kind, checked, d, onEdit, onOpen }: { lang: Lang; kind?: string; checked?: boolean; d: MathsDetail; onEdit?: () => void; onOpen?: () => void }) {
+  const [steps, setSteps] = useState(false);
+  const k = kindLine(lang, kind, checked, d);
+  return (
+    <div className="mathsres" data-testid="maths-card">
+      {d.understood.length > 0 && (
+        <div className="small" dir="auto" data-testid="maths-understood">
+          {t(lang, "maths.understood")} <span className="eq">{understoodMaths(d)}</span>
+          {onEdit && <> · <button className="link" onClick={onEdit} data-testid="maths-edit">{t(lang, "maths.edit")}</button></>}
+        </div>
+      )}
+      {d.answer.length > 0 && <div className="mathsbig eq" dir="ltr" data-testid="maths-answer">{answerMaths(d)}</div>}
+      <div className={"small " + (k.warn ? "coral" : "mute")} dir="auto" data-testid="maths-kind">{k.text}</div>
+      {(d.steps.length > 0 || onOpen) && (
+        <div className="row wrap">
+          {d.steps.length > 0 && <button className="ghost small" onClick={() => setSteps(!steps)} aria-expanded={steps} data-testid="maths-steps-btn">{stepsButton(lang, d.steps.length, steps)}</button>}
+          {onOpen && <button className="ghost small" onClick={onOpen} data-testid="maths-open">{t(lang, "maths.open")}</button>}
+        </div>
+      )}
+      {steps && (
+        <ol className="mathsteps" data-testid="maths-steps">
+          {d.steps.map((s, i) => { const l = stepLine(lang, s); return (
+            <li key={i} dir="auto"><span>{l.say}</span> {l.ok ? <span className="okmark">✓</span> : <span className="coral">{t(lang, "maths.steps.bad")}</span>}<span className="eq" dir="ltr">{l.math}</span></li>
+          ); })}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+/** X-U3: type or edit maths with buttons (∫, d/dx, lim, matrices), solved by code on the laptop (no AI). */
+function MathsPanel({ lang, start, onClose, onToChat }: { lang: Lang; start: MathsReq; onClose: () => void; onToChat: (text: string) => void }) {
+  const [f, setF] = useState(() => panelFrom(start));
+  const [res, setRes] = useState<{ kind?: string; checked: boolean; d: MathsDetail } | null>(null);
+  const [err, setErr] = useState("");
+  const [busyP, setBusy] = useState(false);
+  const box = useRef<HTMLInputElement>(null);
+  const isMatrix = f.op === "det" || f.op === "inverse";
+  const put = (s: string) => {
+    const el = box.current; const a = el?.selectionStart ?? f.expr.length; const b = el?.selectionEnd ?? f.expr.length;
+    setF({ ...f, expr: f.expr.slice(0, a) + s + f.expr.slice(b) });
+    setTimeout(() => { el?.focus(); const p = a + (s.endsWith("()") ? s.length - 1 : s.length); el?.setSelectionRange(p, p); });
+  };
+  const solve = async () => {
+    const req = panelRequest(f);
+    setErr(""); setRes(null);
+    if ("error" in req) { setErr(t(lang, req.error)); return; }
+    setBusy(true);
+    try {
+      const r = await mathsRun(req);
+      if (r.refused === "preview") setErr(t(lang, "maths.panel.preview"));
+      else if (!r.ok) setErr(t(lang, "maths.panel.refused", { why: r.refused ?? "?" }));
+      else setRes({ kind: r.kind, checked: r.checked, d: r.detail });
+    } catch (e) {
+      setErr(String(e) === "no_helper" ? t(lang, "maths.panel.noHelper") : t(lang, "maths.panel.refused", { why: String(e) }));
+    } finally { setBusy(false); }
+  };
+  return (
+    <aside className="mathspanel" role="dialog" aria-label={t(lang, "maths.panel.title")} data-testid="maths-panel" dir={lang === "ar" ? "rtl" : "ltr"}>
+      <div className="row"><b className="grow">{t(lang, "maths.panel.title")}</b><button className="ghost small" onClick={onClose} data-testid="maths-close">{t(lang, "maths.panel.close")}</button></div>
+      <div className="row wrap" role="group">
+        {OPS.map((o) => (
+          <button key={o} type="button" className={"chip" + (f.op === o ? " on" : "")} aria-pressed={f.op === o} onClick={() => { setF({ ...f, op: o as Op }); setRes(null); }} data-testid={"maths-op-" + o}>{t(lang, ("maths.op." + o) as never)}</button>
+        ))}
+      </div>
+      {isMatrix ? (
+        <label className="small mute">{t(lang, "maths.panel.matrix")}
+          <textarea dir="ltr" className="eq" rows={3} value={f.matrix} onChange={(e) => setF({ ...f, matrix: e.target.value })} data-testid="maths-matrix" />
+        </label>
+      ) : (
+        <>
+          <label className="small mute">{t(lang, "maths.panel.expr")}
+            <input ref={box} dir="ltr" className="eq" value={f.expr} onChange={(e) => setF({ ...f, expr: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") solve(); }} data-testid="maths-expr" />
+          </label>
+          <div className="row wrap">
+            {["√()", "^", "π", "∞", "(", ")", "="].map((s) => <button key={s} type="button" className="ghost small" onClick={() => put(s === "√()" ? "sqrt()" : s)} data-testid={"maths-put-" + s}>{s}</button>)}
+          </div>
+          <div className="row wrap small">
+            {f.op !== "evaluate" && <label>{t(lang, "maths.panel.var")} <input dir="ltr" className="eq tiny" value={f.v} placeholder="x" onChange={(e) => setF({ ...f, v: e.target.value })} /></label>}
+            {f.op === "integrate" && <><label>{t(lang, "maths.panel.from")} <input dir="ltr" className="eq tiny" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} data-testid="maths-from" /></label>
+              <label>{t(lang, "maths.panel.to")} <input dir="ltr" className="eq tiny" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} data-testid="maths-to" /></label></>}
+            {f.op === "limit" && <label>{t(lang, "maths.panel.at")} <input dir="ltr" className="eq tiny" value={f.at} placeholder="0" onChange={(e) => setF({ ...f, at: e.target.value })} data-testid="maths-at" /></label>}
+          </div>
+        </>
+      )}
+      <div className="row wrap">
+        <button className="gold" onClick={solve} disabled={busyP} data-testid="maths-solve">{t(lang, "maths.panel.solve")}</button>
+        {res && <button className="ghost" onClick={() => { const r = panelRequest(f); if (!("error" in r)) onToChat(chatAsk(r)); }} data-testid="maths-tochat">{t(lang, "maths.panel.toChat")}</button>}
+      </div>
+      {busyP && <p className="mute small">{t(lang, "maths.panel.working")}</p>}
+      {err && <p className="coral small" data-testid="maths-error">{err}</p>}
+      {res && <MathsResult lang={lang} kind={res.kind} checked={res.checked} d={res.d} />}
+      <p className="mute small">{t(lang, "maths.panel.sub")}</p>
+    </aside>
+  );
+}
+
+function ToolLine({ lang, note, done, onMaths }: { lang: Lang; note: ToolNote; done: boolean; onMaths?: (req: MathsReq) => void }) {
   const [undo, setUndo] = useState<"" | "done" | "failed">("");
   if (!done) return <li className="mute" dir={lang === "ar" ? "rtl" : "ltr"}>{toolWorkingLine(lang, note)}</li>;
+  if (note.tool === "maths" && note.ok && note.maths) {
+    const req = note.maths.req;
+    return (
+      <li dir={lang === "ar" ? "rtl" : "ltr"} className="mathsli" data-testid="tool-maths">
+        <MathsResult lang={lang} kind={note.kind} checked={note.checked} d={note.maths} onEdit={onMaths && (() => onMaths(req))} onOpen={onMaths && (() => onMaths(req))} />
+      </li>
+    );
+  }
   const warn = !note.ok;
   return (
     <li dir={lang === "ar" ? "rtl" : "ltr"} className={warn ? "warn" : undefined} data-testid={"tool-" + note.tool}>
@@ -278,6 +386,9 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
   // R2: Ali's tap on the depth row counts for the next question only (null = Auto: the model picks)
   const [depth, setDepth] = useState<Depth | null>(null);
   const [names, setNames] = useState<Record<string, string>>({});
+  // X-U3: the maths panel (null = closed), filled from a maths card or empty
+  const [panel, setPanel] = useState<{ req: MathsReq; n: number } | null>(null);
+  const openPanel = (req: MathsReq) => setPanel((p) => ({ req, n: (p?.n ?? 0) + 1 }));
   const end = useRef<HTMLDivElement>(null);
   const sentFirst = useRef(0);
   const onSavedRef = useRef(onSaved);
@@ -368,7 +479,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
                 <ul className="steps small skillsteps" data-testid="skill-steps">{tn.skills.map((k, j) => <li key={j} dir={lang === "ar" ? "rtl" : "ltr"}>{skillStepLine(lang, k)}</li>)}</ul>
               )}
               {tn.tools && tn.tools.length > 0 && (
-                <ul className="steps small toolsteps" data-testid="tool-steps">{tn.tools.map((x, j) => <ToolLine key={j} lang={lang} note={x.note} done={x.done} />)}</ul>
+                <ul className="steps small toolsteps" data-testid="tool-steps">{tn.tools.map((x, j) => <ToolLine key={j} lang={lang} note={x.note} done={x.done} onMaths={openPanel} />)}</ul>
               )}
               {tn.codeAsk && busy(tn) && <CodeAskCard key={tn.codeAsk.id} lang={lang} ask={tn.codeAsk} />}
               {tn.checking && !tn.toolCheck && !tn.codeAsk && busy(tn) && <p className="mute small" data-testid="tool-checking">{t(lang, "tools.checking")}</p>}
@@ -486,11 +597,13 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
         <textarea dir="auto" rows={2} value={draft} placeholder={t(lang, "chat.placeholder")} aria-label={t(lang, "chat.placeholder")}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(draft); } }} data-testid="chat-input" />
+        <button type="button" className="ghost" title={t(lang, "maths.open")} aria-label={t(lang, "maths.open")} onClick={() => openPanel({ op: "solve" })} data-testid="maths-panel-btn">🧮</button>
         {working
           ? <button type="button" className="ghost" onClick={() => stopChat()} data-testid="chat-stop">{t(lang, "chat.stop")}</button>
           : <button type="submit" className="gold" disabled={!draft.trim()} data-testid="chat-send">{t(lang, "chat.send")}</button>}
       </form>
       </div>
+      {panel && <MathsPanel key={panel.n} lang={lang} start={panel.req} onClose={() => setPanel(null)} onToChat={(text) => { setDraft(text); setPanel(null); }} />}
     </div>
   );
 }

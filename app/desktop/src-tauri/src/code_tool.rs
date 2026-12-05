@@ -131,7 +131,7 @@ impl CodeTool {
         let save = a["save"].as_bool().unwrap_or(false);
         let mut d = CodeDetail { code: code.clone(), tries: *failed + 1, internet, ..Default::default() };
         let mut n = ToolNote { tool: "run_code".into(), input: purpose.clone(), ..Default::default() };
-        let finish = |n: &mut ToolNote, d: CodeDetail, out: &str, ok: bool, note: &mut Option<ToolNote>| { n.ok = ok; n.output = out.into(); n.code = Some(d); *note = Some(n.clone()); };
+        let finish = |n: &mut ToolNote, d: CodeDetail, out: &str, ok: bool, note: &mut Option<ToolNote>| { n.ok = ok; n.output = out.into(); n.code = Some(Box::new(d)); *note = Some(n.clone()); };
         if *failed >= MAX_TRIES {
             finish(&mut n, d, "stopped", false, note);
             return ToolOut::err("3 tries failed already: don't run code again; tell Ali plainly what went wrong");

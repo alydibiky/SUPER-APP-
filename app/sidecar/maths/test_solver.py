@@ -21,7 +21,20 @@ from fractions import Fraction
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mpmath  # noqa: E402
 
-from solver import handle, run_limited  # noqa: E402
+import solver  # noqa: E402
+from solver import run_limited  # noqa: E402
+
+STEP_BAD = []
+
+
+def handle(req):
+    """X-U2: every answer the generators get must also come with steps, each passing its own check."""
+    got = solver.handle(req)
+    if got.get("ok") and got.get("kind") != "cant":
+        steps = got.get("steps") or []
+        if not steps or not all(st["ok"] for st in steps) or any(not st["math"] for st in steps):
+            STEP_BAD.append((req, steps))
+    return got
 
 N = int(os.environ.get("MATHS_N", "300"))
 FROM = int(os.environ.get("MATHS_FROM", "1"))
@@ -245,9 +258,49 @@ class Solver(unittest.TestCase):
             self.assertEqual(handle({"op": "evaluate", "expr": t}).get("refused"), "unknown_name", t)
 
     def run_gen(self, fn, n):
+        STEP_BAD.clear()
         bad = [m for m in (fn(FROM * 1_000_003 + s) for s in range(n)) if m]
-        print(f"{fn.__name__}: {n - len(bad)}/{n}")
+        print(f"{fn.__name__}: {n - len(bad)}/{n}, steps not all ✓: {len(STEP_BAD)}")
         self.assertEqual(bad[:3], [])
+        self.assertEqual(STEP_BAD[:3], [])
+
+    def test_steps_examples(self):
+        """X-U2 on Ali's own examples (the approved page): teacher steps, each with its own ✓."""
+        q = solver.handle({"op": "solve", "expr": "x^2 - 25x + 150 = 0"})
+        self.assertEqual([st["say"] for st in q["steps"]], ["zero_form", "factor", "each_factor", "answers", "put_back"])
+        self.assertTrue(all(st["ok"] for st in q["steps"]))
+        q = solver.handle({"op": "solve", "expr": "x² − 5x + 6 = 0"})
+        self.assertEqual(len(q["steps"]), 5)
+        q = solver.handle({"op": "solve", "expr": "x^5 - x + 1 = 0"})  # X-U4
+        self.assertEqual((q["real_count"], q["complex_count"]), (1, 4))
+        self.assertEqual(q["steps"][-1]["math"], "1 real · 4 complex")
+        q = solver.handle({"op": "integrate", "expr": "x*exp(x)"})
+        self.assertEqual(q["steps"][-1]["math"], "d/dx ((x - 1)*exp(x)) = x*exp(x)")
+        q = solver.handle({"op": "limit", "expr": "(x^2-1)/(x-1)", "at": "1"})
+        self.assertEqual([st["say"] for st in q["steps"]], ["undefined_form", "cancel", "substitute", "num_check"])
+
+    def test_steps_catch_mistakes(self):
+        """Mutations: a wrong step must lose its ✓ (the checks are real, not decoration)."""
+        req = {"op": "solve", "expr": "x^2 - 25x + 150 = 0"}
+        good = solver.handle(req)
+        real_factor = solver.sp.factor
+        try:  # a wrong factorisation
+            solver.sp.factor = lambda e: (solver.sp.Symbol("x") - 10) * (solver.sp.Symbol("x") - 16)
+            st = {s["say"]: s["ok"] for s in solver._steps("solve", req, good)}
+            self.assertFalse(st["factor"])
+        finally:
+            solver.sp.factor = real_factor
+        wrong = dict(good, answer=["x = 10", "x = 16"], checked=False)
+        self.assertFalse({s["say"]: s["ok"] for s in solver._steps("solve", req, wrong)}["put_back"])
+        d = solver.handle({"op": "diff", "expr": "x^3 + sin(x)"})
+        bad = dict(d, answer=["3*x^2 - cos(x)"])
+        self.assertFalse({s["say"]: s["ok"] for s in solver._steps("diff", {"op": "diff", "expr": "x^3 + sin(x)"}, bad)}["simplify"])
+        r = {"op": "integrate", "expr": "x^2", "from": "0", "to": "3"}
+        bad = dict(solver.handle(r), answer=["10"])
+        self.assertFalse({s["say"]: s["ok"] for s in solver._steps("integrate", r, bad)}["bounds"])
+        r = {"op": "det", "matrix": [[1, 2], [3, 4]]}
+        bad = dict(solver.handle(r), answer=["2"])
+        self.assertFalse({s["say"]: s["ok"] for s in solver._steps("det", r, bad)}["two_by_two"])
 
     def test_equations(self): self.run_gen(check_equation, N)
     def test_systems(self): self.run_gen(check_system, N)
