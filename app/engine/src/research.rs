@@ -95,7 +95,7 @@ const PLAN_RULES: &str = "You plan web research for Ali's private assistant. Rea
  \"queries\": [\"2 or 3 short web search lines: one in Arabic and one in English when useful; add the year or place if it matters\"],\n\
  \"place\": \"city for weather, else empty\",\n\
  \"from\": \"3-letter currency code for rate, else empty\", \"to\": \"3-letter currency code, else empty\",\n\
- \"names\": [\"every person or company name in his message, exactly as he wrote it\"],\n\
+ \"names\": [\"every person or private company (his clients, suppliers, staff) named in his message, exactly as he wrote it; not makers or brands like Liebherr, Tadano, Toyota\"],\n\
  \"depth\": \"speed\" for one simple fact or number, \"balanced\" for most questions, \"deep\" if he wants deep or detailed research or the question needs many sources}\n\
 Rules: route is local for sums, explanations, writing, his own files, and anything that does not change over time. \
 Use search for news, prices, results, new versions, facts you are not sure of, or when he asks to search. \
@@ -166,6 +166,33 @@ fn dedupe(qs: Vec<String>, max: usize) -> Vec<String> {
 }
 
 /// Does `text` contain `name` as whole words, in any spelling (أ/ا, ة/ه, case, marks)?
+/// Makers in Arabic letters, as Egyptians write them (cleaned spelling: أ→ا, ى→ي, ة→ه).
+const MAKERS_AR: &[&str] = &[
+    "ليبهير", "ليبهر", "ليبهيرر", "لبهير", "تادانو", "تدانو", "مانيتووك", "مانيتوك", "ديماج", "ديماغ", "تيريكس", "تركس", "تيركس", "ساني", "زوملايون", "زوم لايون",
+    "كاتو", "هيتاشي", "كوبلكو", "جروف", "قروف", "بالفينجر", "هياب", "فاسي", "بوتان", "مانيتو", "كاتربيلر", "كاتربلر", "كوماتسو", "سكانيا", "مرسيدس", "ايفيكو",
+    "كمنز", "دويتز", "اوبل", "تويوتا", "هيونداي", "كيا", "نيسان", "فولكس", "بيجو", "رينو", "شيفروليه", "فورد", "اسوس", "لينوفو", "سامسونج", "انتل",
+];
+/// Words that only say "company" or "brand".
+const GENERIC: &[&str] = &["شركه", "مصنع", "ماركه", "company", "co", "brand", "group", "gmbh", "ag", "ltd", "inc", "cranes", "crane", "ونش", "ونشات", "كرين"];
+
+/// A name the model gave that is a public maker or model ("Liebherr", "شركة ليبهير", "XCMG QY50K",
+/// "LTM 1100-4.2"): every word is a maker, a company word or part of a model code, and at least one
+/// is a maker or a model. Such names are never private.
+pub fn public_name(name: &str) -> bool {
+    let c = clean(name);
+    let words: Vec<&str> = c.split(|ch: char| !(ch.is_alphanumeric() || ch == '-')).filter(|w| !w.is_empty()).collect();
+    if words.is_empty() { return false; }
+    let maker = |w: &str| crate::trust::MAKERS.contains(&w) || MAKERS_AR.contains(&w) || ["وال", "بال", "لل", "ال", "و", "ب", "ل"].iter().any(|p| w.strip_prefix(p).is_some_and(|r| MAKERS_AR.contains(&r)));
+    let code = |i: usize| { let w = words[i]; w.chars().any(|ch| ch.is_ascii_digit()) && w.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '.'))
+        || (w.chars().all(|ch| ch.is_ascii_alphabetic()) && (2..=5).contains(&w.len()) && words.get(i + 1).is_some_and(|n| n.starts_with(|ch: char| ch.is_ascii_digit()) && n.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '-' || ch == '.'))) };
+    let mut strong = false;
+    for (i, w) in words.iter().enumerate() {
+        let generic = GENERIC.contains(w) || ["ال", "و", "ب", "لل"].iter().any(|p| w.strip_prefix(p).is_some_and(|r| GENERIC.contains(&r)));
+        if maker(w) || code(i) { strong = true; } else if !generic { return false; }
+    }
+    strong
+}
+
 pub fn contains_name(text: &str, name: &str) -> bool {
     let n = clean(name.trim());
     if n.chars().count() < 2 { return false; }
@@ -207,7 +234,9 @@ pub fn parse_plan(raw: &str, text: &str, code_web: Option<&str>) -> Option<Plan>
     let (from, to) = (code("from"), code("to"));
     // Only names the message really holds (the model can't add a name that is not there).
     let mut names: Vec<String> = Vec::new();
-    for n in str_list(&v, "names") { if contains_name(text, &n) && !names.iter().any(|m| clean(m) == clean(&n)) { names.push(n); } }
+    // A maker or a model ("Liebherr", "ليبهير LTM 1100") is public, not Ali's private data: kept out
+    // (found by the real-engine test: the model listed the crane's maker and the search stopped to ask).
+    for n in str_list(&v, "names") { if contains_name(text, &n) && !public_name(&n) && !names.iter().any(|m| clean(m) == clean(&n)) { names.push(n); } }
     if route == Route::Weather && place.is_none() { route = Route::Search; }
     if route == Route::Rate && (from.is_none() || to.is_none() || from == to) { route = Route::Search; }
     if route != Route::Local && queries.is_empty() { queries = vec![tidy(text)]; }

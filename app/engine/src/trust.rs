@@ -82,7 +82,7 @@ impl Kind {
 }
 
 const OFFICIAL: &[&str] = &["cbe", "nbe", "banquemisr", "capmas", "who", "worldbank", "imf", "un", "europa", "oecd", "iso", "osha", "hse", "ecb", "federalreserve", "eia", "iea", "eurostat"];
-const MAKERS: &[&str] = &[
+pub(crate) const MAKERS: &[&str] = &[
     "liebherr", "tadano", "manitowoc", "demag", "terex", "xcmg", "sany", "sanyglobal", "zoomlion", "kato", "kato-works", "hitachi", "kobelco", "grove",
     "palfinger", "hiab", "fassi", "potain", "linden-comansa", "comansa", "jlg", "genie", "manitou", "caterpillar", "cat", "komatsu", "volvoce", "scania",
     "mercedes-benz", "man", "iveco", "daf", "cummins", "deutz", "opel", "toyota", "hyundai", "kia", "nissan", "bmw", "volkswagen", "peugeot", "renault", "chevrolet", "ford",
