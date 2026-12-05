@@ -20,6 +20,11 @@ serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
 superapp-engine = { path = "../../engine" }
 superapp_tools = { path = "../../tools" }
+# T1 tester build (Ali 2026-12-05): check that downloaded screens were signed by our build server.
+# ed25519-dalek BSD-3-Clause, zip MIT (only the deflate reader GitHub's zips use), sha2 MIT OR Apache-2.0. Exact versions.
+ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["fast"] }
+zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+sha2 = "=0.11.3"
 
 # Official Tauri plugins (Apache-2.0 OR MIT), exact versions: start with Windows, and one copy of the app at a time.
 [target.'cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))'.dependencies]

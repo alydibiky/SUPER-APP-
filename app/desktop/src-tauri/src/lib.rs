@@ -5,6 +5,7 @@ pub mod chat;
 pub mod chats;
 pub mod host;
 pub mod models;
+pub mod tester;
 pub mod web_turn;
 
 use host::{find_server, EngineHost, LoadOut, ModelOut, StatusOut, DEFAULT_BUDGET_MB};
