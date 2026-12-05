@@ -15,6 +15,13 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-05 (afternoon) — money picks → combined page
+- **Done:** Ali's money picks: M2 (note: rate by web search, not by code), M5, M6 (note only: an AI model should understand, like Claude/ChatGPT). Combined page U1–U7 + OK: https://claude.ai/artifact/YUgHK8StyxHGTAY8VGzm15 (`mockups/money_combined.html`, MOCKUPS.md). U3 recommends keeping only × ÷ in code (CLAUDE.md rule); Ali decides.
+- **Not done:** nothing built for money screens until his OK.
+- **Waiting on Ali:** OK on the money page (esp. U3), signing key "OK key", $0 budget set?, Windows runs later.
+- **Next step:** on OK: route money questions through the plan step (model reads amount/from/to + what it understood), code checks the amount is in Ali's words, rate via the existing "rate" search (≥2 sites, bank buy/sell), `money.rs` computes; generator for the model's reading with pass rate per model.
+- **Lesson:** none, no code changed.
+
 ### 2026-12-05 (day) — R4 screens built (U1–U11) after Ali's "ok"
 - **Done:**
   - Ali answered: 1 "ok" (R4 page) · 2 "what is that" (signing key: explained in the chat, asked again) · 3 "0" ($0 Actions budget: steps given; he sets it in GitHub billing) · 4 Windows runs "I will tell u later" (none run).
