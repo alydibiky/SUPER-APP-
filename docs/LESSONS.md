@@ -1382,3 +1382,55 @@ open.er-api.com · updated 5 Dec 2026
 | check (of the model) | مراجعة الكود للموديل | code makes sure the model's reading is really in your words |
 | machine number | رقم مكتوب للكمبيوتر | "7.245" from a website: always a decimal point, never thousands |
 | mutation check | اختبار التخريب المقصود | break the code on purpose; a good test must fail |
+
+## Lesson 32 — Hijri dates and Egypt's holidays by code (التاريخ الهجري وإجازات مصر)
+
+**1. What we built and why.**
+*Analogy:* a printed wall calendar that has both the Gregorian and the Hijri date in each square, with the holidays in red. Nobody "guesses" what's in a square: it is printed from a table. The moon holidays are printed in pencil, because Egypt announces them after the moon sighting.
+*Real explanation:* the AI model must never guess a date. A new tools module (`app/tools/src/hijri.rs`) converts Hijri ↔ Gregorian with the official Saudi Umm al-Qura table (from the Unicode ICU4X library), reads dates you type in Arabic or English, and lists Egypt's public holidays for any year: fixed days, Sham el-Nessim (computed from the Coptic Easter), and moon days marked "expected".
+
+**2. The key code** (`app/tools/src/hijri.rs`)
+```rust
+pub fn from_hijri(h: HijriDate, calc: Calc) -> Result<Date, HijriError> {
+    if !(1..=12).contains(&h.month) || !(1..=30).contains(&h.day) {
+        return Err(bad());                       // month 13 or day 31: refused
+    }
+    let iso = match calc {                       // the library does the calendar
+        Calc::UmmAlQura => IcuDate::try_new_hijri_with_calendar(h.year, h.month, h.day,
+                               Hijri::new_umm_al_qura()).map(|x| x.to_calendar(Iso)),
+        Calc::Tabular => /* fixed 30-year cycle */ ...,
+    }.map_err(|_| bad())?;                       // 30 Shaban in a 29-day Shaban: refused
+    if to_hijri_iso(&iso, calc) != (h.year, h.month, h.day) {
+        return Err(bad());                       // safety net: never silently move a day
+    }
+    ...                                          // turn it into our normal date type
+}
+```
+- The day is **refused, never moved**: "30 Shaban 1447" doesn't become "1 Ramadan".
+- `Kind::Moon` on a holiday means "expected": Egypt's sighting can make it one day different.
+
+**3. Safety.**
+- *Wrong dates* would mean wrong deadlines and wrong pay for holiday work. So the tests check against our **own separate maths** (a textbook formula, Gauss's Easter formula) and 10 published Saudi dates, not against the library itself.
+- *Unclear text is refused:* "15/9/1447" without "هـ" or "AH" could be a Gregorian date, so the app asks instead of guessing.
+- *Honest limits:* outside 1882–2174 Umm al-Qura is only an estimate (`in_table` says so). Holidays can be moved by government decree; the answer says so.
+- Nothing is sent anywhere: it's all on the laptop, no internet.
+- **Tested:** 10,000 + 10,000 held-out cases and 2,500 on every run, 100 %. The generator found 10 real reading bugs (like "1447" read as 147, and the Egyptian "ربيع تاني" not understood), all fixed. 9 of 10 deliberate breaks were caught.
+
+**4. How it looks.** The options page with six pictures: https://claude.ai/artifact/EKx1zJp9r6JUXi9LonKJqC (`mockups/hijri_options.html`). Not in the chat yet: you pick first.
+```
+You:  When is 1 Ramadan 1448?
+App:  Monday 8 Feb 2027
+      1 Ramadan 1448 AH · 65 days from today · Umm al-Qura · expected
+```
+
+**5. Practice for Ali.** March 2027 has 31 days. Fridays and Saturdays are 8 days, and Eid al-Fitr is expected on Tue 9, Wed 10 and Thu 11 March. How many working days are there? (Answer: 31 − 8 = 23, then 23 − 3 = 20.)
+
+**6. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| Hijri calendar | التقويم الهجري | months from the moon, 354 or 355 days a year |
+| Umm al-Qura | تقويم أم القرى | Saudi Arabia's official computed Hijri table |
+| tabular calendar | التقويم الحسابي | a fixed 30-year rule, no moon sighting |
+| moon sighting | رؤية الهلال | how Egypt (Dar al-Ifta) starts each month |
+| oracle | مرجع مستقل | separate maths the tests compare against |
+| expected date | تاريخ متوقع | computed now, may move by a day when announced |

@@ -2,6 +2,7 @@
 
 pub mod calc;
 pub mod dates;
+pub mod hijri;
 pub mod money;
 pub mod quick;
 pub mod sheets;

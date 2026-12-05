@@ -15,6 +15,17 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-05 (late) — Hijri dates + Egypt holidays engine; signing key made
+- **Done:**
+  - `app/tools/src/hijri.rs`: Hijri ↔ Gregorian (Umm al-Qura + tabular, `icu_calendar` =2.4.0, Unicode-3.0), reading typed Hijri dates (AR/EN, many spellings), `egypt_holidays(year)` with Sham el-Nessim and moon days marked expected. `dates::digits_to_ascii` is now shared.
+  - Tests `tools/tests/hijri_generators.rs`: 10k + 10k held-out (ignored, run with `--ignored`) + 2.5k every run, 100 %; 10 reading bugs found and fixed; 9/10 mutations caught (survivor explained in docs/TOOLS.md).
+  - Options page H1–H6 published: https://claude.ai/artifact/EKx1zJp9r6JUXi9LonKJqC (logged in MOCKUPS.md). Lesson 32.
+  - Signing key for T1 screens made (Ed25519). Private key sent to Ali as a file only; NOT committed. GitHub refused to let this server save the secret (403).
+- **Not done / blocked:** Hijri in the chat (waits for Ali's pick). The public key is not yet in `app/desktop/src-tauri/tester_public_key.txt`.
+- **Waiting on Ali:** save `SCREENS_SIGNING_KEY` in GitHub → Settings → Secrets and variables → Actions, then say "saved"; pick H1–H6; earlier items (PX13 tests, bank buy/sell line, $0 budget).
+- **Next step:** after "saved": put the public key hex (scratchpad `k/pub.hex`; if lost, make a new pair and send Ali the new private key) into `tester_public_key.txt`, run the tester tests, commit, delete the scratchpad key. After Ali's Hijri pick: combined mock-up → build in `quick.rs` + chat. Then the code runner.
+- **Lesson:** Lesson 32 — Hijri dates and Egypt's holidays by code.
+
 ### 2026-12-05 (evening) — money in the chat built after Ali's OK
 - **Done:**
   - Ali's OK on the money page: OK, U1, U2, U5, U6; U3 "yes if it's sure it can do the maths" (maths by code); U4 note "Google gives euro → SAR" (direct rate first). Logged in MOCKUPS.md.

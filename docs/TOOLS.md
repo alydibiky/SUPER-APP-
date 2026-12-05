@@ -90,3 +90,15 @@ Rule 7 is a real bug in fend's rounding, found by sweeping one million random ca
   - 10k wrapped calculations, 10k held-out and a 2.5k sample, all 100 %;
   - 21 normal sentences with numbers, none caught;
   - a mutation check of the date guard, caught.
+
+## Hijri dates + Egypt holidays (`src/hijri.rs`), 2026-12-05
+- **Library:** `icu_calendar` 2.4.0 (Unicode-3.0, permissive, github.com/unicode-org/icu4x). Pinned exactly; Cargo.lock keeps its checksum and crates.io never deletes a published version. Also considered: `hijri_date`, `hijridate` (smaller, but icu has the official KACST Umm al-Qura table 1300–1600 AH and is maintained by Unicode).
+- **Functions:** `to_hijri`, `from_hijri`, `month_days`, `in_table`, `parse_hijri`, `show` (EN/AR), `orthodox_easter`, `egypt_holidays`, `egypt_holiday_dates` (feeds `dates::working_days_between`).
+- **Rules:**
+  - two calendars: Umm al-Qura (Saudi table; outside 1300–1600 AH only an estimate, `in_table` says so) and tabular (fixed 30-year cycle);
+  - impossible days (30 Shaban 1447, a 29-day month) refused, never moved;
+  - reading: Arabic/English month names with many spellings (Egyptian "ربيع تاني", "ذوالقعدة" joined, "Rabi us Sani", "Sha'ban", "A.H."), Arabic/Persian digits, direction marks; "15/9/1447" only with a Hijri mark (هـ / AH), else it could be a Gregorian date; no day / no year / two years / two months → refused;
+  - holidays: 7 fixed days, Sham el-Nessim = Monday after Coptic Orthodox Easter (Julian computus), moon days (New Year, Mawlid, Eid al-Fitr 3 days, Arafat, Eid al-Adha 3 days) marked `Kind::Moon` = expected; a moon holiday can fall twice in one year (Eid al-Fitr 2000) and both are listed.
+- **Tests** (`tests/hijri_generators.rs`): oracles are our own textbook maths (Reingold & Dershowitz tabular formula, Gauss Julian Easter + Julian Day Number) and published Umm al-Qura anchor dates (10 dates 1445–1447), plus checks that always hold (round trip, next day, 29/30-day months, ≤ 3 days from tabular); holidays checked by converting every day of the year independently. Main 10,000/10,000, held-out 10,000/10,000, sample 2,500 every run 100 %. Reading shapes 82 % different (aim ≥ 60 %); the whole-run signature is 31 % because calendar and holiday cases have few shapes (reported openly).
+- **Bugs the generator found (fixed in `parse_hijri`):** "1447" read as 147 (letter cleaning hit digits); "Jumada II" read as month 5; "al-" articles, "Sha'ban" apostrophe, "A.H." dots, "Akhir" (kh), Egyptian "تاني", joined "ذوالحجة", "us" article.
+- **Mutation check:** 9 of 10 deliberate breaks caught. The survivor is the extra round-trip guard in `from_hijri`: icu already refuses those days, so it can't be caught; kept as a safety net.

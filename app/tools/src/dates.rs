@@ -24,7 +24,7 @@ pub enum DateError {
 /// Egypt's weekend.
 pub const EGYPT_WEEKEND: [Weekday; 2] = [Weekday::Friday, Weekday::Saturday];
 
-fn digits_to_ascii(s: &str) -> String {
+pub(crate) fn digits_to_ascii(s: &str) -> String {
     s.chars()
         .map(|c| match c {
             '\u{0660}'..='\u{0669}' => char::from(b'0' + (c as u32 - 0x0660) as u8),
