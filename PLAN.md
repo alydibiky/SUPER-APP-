@@ -49,6 +49,7 @@ Tick items as they're done (`- [x]`). Work on the first unticked item.
 - [ ] "What happened" activity log + automatic backups.
 - [ ] Optional "Ask Claude" escalation, only with Ali's approval (strengthener #8).
 - [ ] **Maths solver:** SymPy (BSD) in the Python sidecar: equations, systems, algebra, derivatives, integrals, limits, matrices; exact when possible, "approximate" or "can't solve" otherwise. Hard problems: split → solve each step with code → check each step (put the answer back) → explain. The model shows the equation it understood before solving.
+  Progress: solver built and tested (`app/sidecar/maths/solver.py`, Lesson 37): solve/systems/diff/integrate/limit/det/inverse/simplify, every answer checked independently, safe reader (20k fuzz, nothing ran), 10 s limit; 30,000 generated + held-out 100 %, 4/4 mutations. Still to do: chat wiring, packing Python for Windows, the screens (Ali's pick X1–X4).
 - [ ] **Strength tests (one per area):** maths (easy → very hard), Egyptian/formal Arabic, documents, coding, Ali's crane work. Each runs the local models with and without tools/splitting, reports the honest pass rate per level, and shows where to ask Claude. Re-run when models change.
 
 ## Phase 2 — Knowledge (~4–6 weeks)

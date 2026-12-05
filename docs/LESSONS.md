@@ -1591,3 +1591,31 @@ std::fs::rename(&tmp, &self.path)?;                            // 3. swap in one
 - *Privacy:* nothing here goes online. Backups (Phase 1 "automatic backups") will copy this file like the others.
 
 **4. Practice for Ali.** Which of these will the memory refuse, and why? (a) "Hassan's phone 01012345678" (b) "Visa 4111 1111 1111 1111" (c) "الباسورد Nile2026". (Answer: (b) passes the card check, (c) has a password word. (a) is kept: an 11-digit phone number is not a card.)
+
+## Lesson 37 — The maths solver: exact answers by code, every one checked (حلّال الرياضة)
+
+**1. What we built and why.**
+*Analogy:* a good maths teacher never just writes the answer. After solving x² − 5x + 6 = 0, they **put 2 and 3 back** into the equation and see 0. After an integral, they **differentiate it back** and get the question again. And when an equation has no neat formula, they say "about −1.167" instead of pretending.
+*Real explanation:* `app/sidecar/maths/solver.py` is the first part of the **Python helper (sidecar)** from the stack decision. It uses SymPy (BSD licence, pinned 1.14.0 in `app/sidecar/requirements.txt`). The model's only job (later, in the chat) is to turn Ali's words into a small request like `{"op": "solve", "expr": "x² − 5x + 6 = 0"}`. Code does the maths: equations and systems, derivatives, integrals (with or without limits), limits, determinants, inverses, simplify/factor/expand. Every answer comes back as **exact**, **approximate** (said openly) or **can't**, with `checked: true/false`. The screens wait for Ali's pick (X1–X4).
+
+**2. The key code** (`solver.py`, the check after solving, shortened)
+```python
+coeffs = [complex(c) for c in sp.Poly(e, x).all_coeffs()]
+vals = [sp.N(r, 60) for r in sols]                   # each root to 60 digits
+ok = all(abs(mpmath.polyval(coeffs, v)) < 1e-9 * scale for v in vals)   # put back → ~0
+for r in sols:
+    txt = show(r)
+    if len(txt) <= 60: answers.append(f"x = {txt}")  # short exact formula: show it
+    else: answers.append(f"x ≈ {sp.N(r, 8)}")         # page-long formula: show the value, marked ≈
+```
+- The check uses mpmath (a separate number library), not the same SymPy step that found the answer.
+- A cube-root formula half a page long helps nobody, so it's shown as a decimal and the answer is labelled "approximate".
+
+**3. Safety.**
+- *The text is never run as code.* `check_tokens` lets through only numbers, single letters, known functions (sin, log, sqrt…) and maths signs. Then "xy" is split into x·y, so no new names can appear. A fuzzer tried **20,028** texts, including `__import__('os')`, `open('pwned.txt','w')` and `9^9^9^9`: 588 were read as plain maths, the rest were refused, and nothing ran (no file appeared).
+- *Can't hang the app:* sizes and powers are capped (400 characters, power ≤ 200, no power of a power), and each request runs in its own process that's stopped after 10 seconds.
+- *Bugs found by the tests and fixed:* "nu" became one unknown named "nu" (now n·u); "∫ 5 dx" was refused (now uses x); SymPy's general solver took **over 8 minutes** on some degree-5 equations (now exact roots first, then numeric: slowest 0.18 s); the "put it back" check simplified huge formulas for minutes (now 60-digit numbers).
+- *Tests* (`app/sidecar/maths/test_solver.py`): answers come from how each problem was **built** (pick roots → expand; pick a solution → make the equations; pick F → differentiate by hand rules), never from SymPy. 2,050 every run; main **15,000** + held-out **15,000**: 100 %. Mutation check 4/4 caught (one survivor showed the first safety check had no test of its own; a test was added).
+- *Not done yet:* wiring into the chat (the model writes the request, Rust starts the helper), and packing Python into the installer (PyInstaller, to be proven on the PX13 against Windows Defender).
+
+**4. Practice for Ali.** Solve 2x + 3 = 7 by hand, then "put it back": does 2·2 + 3 really give 7? Now try x² = −4: what does the solver say? (Answer: x = −2i and x = 2i. There's no real answer, and the complex ones are exact.)
