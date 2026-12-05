@@ -37,10 +37,7 @@ pub enum SheetError {
     /// The file is damaged or not really what its name says.
     Unreadable(String),
     /// Asked for a sheet that is not in the file; the real names are listed.
-    NoSuchSheet {
-        asked: String,
-        available: Vec<String>,
-    },
+    NoSuchSheet { asked: String, available: Vec<String> },
     /// A CSV that is not UTF-8 (e.g. old Arabic Windows-1256): refused rather than shown garbled.
     Encoding(String),
 }
@@ -57,12 +54,7 @@ impl Sheet {
     /// The value at a reference like "B7" (Empty when outside the used area).
     pub fn cell(&self, reference: &str) -> Option<&Value> {
         let (r, c) = parse_ref(reference)?;
-        Some(
-            self.rows
-                .get(r)
-                .and_then(|row| row.get(c))
-                .unwrap_or(&Value::Empty),
-        )
+        Some(self.rows.get(r).and_then(|row| row.get(c)).unwrap_or(&Value::Empty))
     }
 }
 
@@ -82,26 +74,13 @@ pub fn col_name(mut c: usize) -> String {
 
 /// "B7" → (6, 1) as (row, column) from 0. Lower case and "$" are allowed ("$b$7"). Max XFD1048576.
 pub fn parse_ref(reference: &str) -> Option<(usize, usize)> {
-    let t: String = reference
-        .trim()
-        .chars()
-        .filter(|c| *c != '$')
-        .collect::<String>()
-        .to_ascii_uppercase();
+    let t: String = reference.trim().chars().filter(|c| *c != '$').collect::<String>().to_ascii_uppercase();
     let split = t.find(|c: char| c.is_ascii_digit())?;
     let (letters, digits) = t.split_at(split);
-    if letters.is_empty()
-        || letters.len() > 3
-        || !letters.bytes().all(|b| b.is_ascii_uppercase())
-        || !digits.bytes().all(|b| b.is_ascii_digit())
-        || digits.starts_with('0')
-    {
+    if letters.is_empty() || letters.len() > 3 || !letters.bytes().all(|b| b.is_ascii_uppercase()) || !digits.bytes().all(|b| b.is_ascii_digit()) || digits.starts_with('0') {
         return None;
     }
-    let col = letters
-        .bytes()
-        .fold(0usize, |a, b| a * 26 + (b - b'A' + 1) as usize)
-        - 1;
+    let col = letters.bytes().fold(0usize, |a, b| a * 26 + (b - b'A' + 1) as usize) - 1;
     let row: usize = digits.parse().ok()?;
     (col <= 16_383 && (1..=1_048_576).contains(&row)).then_some((row - 1, col))
 }
@@ -127,17 +106,9 @@ pub fn excel_number(x: f64) -> String {
     } else if point as usize >= digits.len() {
         format!("{digits}{}", "0".repeat(point as usize - digits.len()))
     } else {
-        format!(
-            "{}.{}",
-            &digits[..point as usize],
-            &digits[point as usize..]
-        )
+        format!("{}.{}", &digits[..point as usize], &digits[point as usize..])
     };
-    if neg {
-        format!("-{body}")
-    } else {
-        body
-    }
+    if neg { format!("-{body}") } else { body }
 }
 
 fn check_file(path: &Path) -> Result<(), SheetError> {
@@ -147,19 +118,13 @@ fn check_file(path: &Path) -> Result<(), SheetError> {
         return Err(SheetError::NotFound(shown));
     }
     if meta.len() > MAX_FILE_BYTES {
-        return Err(SheetError::TooBig(format!(
-            "{shown}: {} MB (max {} MB)",
-            meta.len() / 1_048_576,
-            MAX_FILE_BYTES / 1_048_576
-        )));
+        return Err(SheetError::TooBig(format!("{shown}: {} MB (max {} MB)", meta.len() / 1_048_576, MAX_FILE_BYTES / 1_048_576)));
     }
     Ok(())
 }
 
 fn ext(path: &Path) -> String {
-    path.extension()
-        .map(|e| e.to_string_lossy().to_ascii_lowercase())
-        .unwrap_or_default()
+    path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default()
 }
 
 fn is_csv(path: &Path) -> bool {
@@ -170,10 +135,7 @@ fn is_csv(path: &Path) -> bool {
 pub fn sheet_names(path: &Path) -> Result<Vec<String>, SheetError> {
     check_file(path)?;
     if is_csv(path) {
-        return Ok(vec![path
-            .file_stem()
-            .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_default()]);
+        return Ok(vec![path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()]);
     }
     if !matches!(ext(path).as_str(), "xlsx" | "xlsm" | "xls" | "xlsb" | "ods") {
         return Err(SheetError::Unsupported(path.display().to_string()));
@@ -186,39 +148,21 @@ pub fn sheet_names(path: &Path) -> Result<Vec<String>, SheetError> {
 pub fn read_sheet(path: &Path, sheet: Option<&str>) -> Result<Sheet, SheetError> {
     let names = sheet_names(path)?;
     let name = match sheet {
-        None => names
-            .first()
-            .cloned()
-            .ok_or_else(|| SheetError::Unreadable("no sheets".into()))?,
-        Some(s) => names
-            .iter()
-            .find(|n| n.as_str() == s || n.trim().eq_ignore_ascii_case(s.trim()))
-            .cloned()
-            .ok_or_else(|| SheetError::NoSuchSheet {
-                asked: s.into(),
-                available: names.clone(),
-            })?,
+        None => names.first().cloned().ok_or_else(|| SheetError::Unreadable("no sheets".into()))?,
+        Some(s) => names.iter().find(|n| n.as_str() == s || n.trim().eq_ignore_ascii_case(s.trim())).cloned()
+            .ok_or_else(|| SheetError::NoSuchSheet { asked: s.into(), available: names.clone() })?,
     };
     let file = path.display().to_string();
     if is_csv(path) {
-        return Ok(Sheet {
-            file,
-            name,
-            rows: read_csv(path)?,
-        });
+        return Ok(Sheet { file, name, rows: read_csv(path)? });
     }
     let mut wb = open_workbook_auto(path).map_err(|e| SheetError::Unreadable(e.to_string()))?;
-    let range = wb
-        .worksheet_range(&name)
-        .map_err(|e| SheetError::Unreadable(e.to_string()))?;
+    let range = wb.worksheet_range(&name).map_err(|e| SheetError::Unreadable(e.to_string()))?;
     let (h, w) = range.get_size();
     if h.saturating_mul(w) > MAX_CELLS {
         return Err(SheetError::TooBig(format!("{h} rows × {w} columns")));
     }
-    let (r0, c0) = range
-        .start()
-        .map(|(r, c)| (r as usize, c as usize))
-        .unwrap_or((0, 0));
+    let (r0, c0) = range.start().map(|(r, c)| (r as usize, c as usize)).unwrap_or((0, 0));
     let mut rows = vec![Vec::new(); r0];
     for row in range.rows() {
         let mut out = vec![Value::Empty; c0];
@@ -260,10 +204,7 @@ fn convert(d: &Data) -> Value {
 fn plain_number(s: &str) -> bool {
     let t = s.strip_prefix('-').unwrap_or(s);
     let (i, f) = t.split_once('.').unwrap_or((t, "0"));
-    !i.is_empty()
-        && !f.is_empty()
-        && i.bytes().all(|b| b.is_ascii_digit())
-        && f.bytes().all(|b| b.is_ascii_digit())
+    !i.is_empty() && !f.is_empty() && i.bytes().all(|b| b.is_ascii_digit()) && f.bytes().all(|b| b.is_ascii_digit())
 }
 
 /// Split CSV text into records (RFC 4180: quotes, doubled quotes, line breaks inside quotes).
@@ -351,13 +292,8 @@ fn detect_separator(text: &str) -> char {
 fn read_csv(path: &Path) -> Result<Vec<Vec<Value>>, SheetError> {
     let bytes = std::fs::read(path).map_err(|e| SheetError::Unreadable(e.to_string()))?;
     let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&bytes); // Excel's UTF-8 mark
-    let text =
-        std::str::from_utf8(bytes).map_err(|_| SheetError::Encoding(path.display().to_string()))?;
-    let sep = if ext(path) == "tsv" {
-        '\t'
-    } else {
-        detect_separator(text)
-    };
+    let text = std::str::from_utf8(bytes).map_err(|_| SheetError::Encoding(path.display().to_string()))?;
+    let sep = if ext(path) == "tsv" { '\t' } else { detect_separator(text) };
     let records = split_csv(text, sep, usize::MAX);
     if records.iter().map(Vec::len).sum::<usize>() > MAX_CELLS {
         return Err(SheetError::TooBig(format!("more than {MAX_CELLS} cells")));
@@ -367,15 +303,7 @@ fn read_csv(path: &Path) -> Result<Vec<Vec<Value>>, SheetError> {
         .map(|rec| {
             let mut row: Vec<Value> = rec
                 .into_iter()
-                .map(|f| {
-                    if f.is_empty() {
-                        Value::Empty
-                    } else if plain_number(&f) {
-                        Value::Number(f)
-                    } else {
-                        Value::Text(f)
-                    }
-                })
+                .map(|f| if f.is_empty() { Value::Empty } else if plain_number(&f) { Value::Number(f) } else { Value::Text(f) })
                 .collect();
             while row.last() == Some(&Value::Empty) {
                 row.pop();

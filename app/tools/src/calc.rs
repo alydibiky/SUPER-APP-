@@ -38,13 +38,7 @@ pub struct CalcResult {
 }
 
 fn fail(error: &'static str, detail: impl Into<String>) -> CalcResult {
-    CalcResult {
-        ok: false,
-        value: String::new(),
-        exact: false,
-        error,
-        detail: detail.into(),
-    }
+    CalcResult { ok: false, value: String::new(), exact: false, error, detail: detail.into() }
 }
 
 struct Deadline(Instant);
@@ -80,59 +74,20 @@ fn new_context() -> fend_core::Context {
 
 /// Arabic unit words (after `arabic_key`) → fend's unit names.
 const ARABIC_UNITS: &[(&str, &str)] = &[
-    ("طن", "tonne"),
-    ("اطنان", "tonne"),
-    ("كيلوجرام", "kg"),
-    ("كيلوغرام", "kg"),
-    ("كيلوجرامات", "kg"),
-    ("كجم", "kg"),
-    ("كغ", "kg"),
-    ("جرام", "g"),
-    ("غرام", "g"),
-    ("جرامات", "g"),
-    ("جم", "g"),
-    ("ملليجرام", "mg"),
-    ("مجم", "mg"),
-    ("متر", "m"),
-    ("م", "m"),
-    ("امتار", "m"),
-    ("مترات", "m"),
-    ("سم", "cm"),
-    ("سنتيمتر", "cm"),
-    ("سنتي", "cm"),
-    ("سنتيمترات", "cm"),
-    ("مم", "mm"),
-    ("ملليمتر", "mm"),
-    ("ملليمترات", "mm"),
-    ("كيلومتر", "km"),
-    ("كيلومترات", "km"),
-    ("لتر", "L"),
-    ("لترات", "L"),
-    ("مل", "mL"),
-    ("ملليلتر", "mL"),
-    ("فدان", "feddan"),
-    ("فدادين", "feddan"),
-    ("افدنه", "feddan"),
-    ("قيراط", "qirat"),
-    ("قراريط", "qirat"),
-    ("سهم", "sahm"),
-    ("اسهم", "sahm"),
+    ("طن", "tonne"), ("اطنان", "tonne"),
+    ("كيلوجرام", "kg"), ("كيلوغرام", "kg"), ("كيلوجرامات", "kg"), ("كجم", "kg"), ("كغ", "kg"),
+    ("جرام", "g"), ("غرام", "g"), ("جرامات", "g"), ("جم", "g"), ("ملليجرام", "mg"), ("مجم", "mg"),
+    ("متر", "m"), ("م", "m"), ("امتار", "m"), ("مترات", "m"),
+    ("سم", "cm"), ("سنتيمتر", "cm"), ("سنتي", "cm"), ("سنتيمترات", "cm"),
+    ("مم", "mm"), ("ملليمتر", "mm"), ("ملليمترات", "mm"),
+    ("كيلومتر", "km"), ("كيلومترات", "km"),
+    ("لتر", "L"), ("لترات", "L"), ("مل", "mL"), ("ملليلتر", "mL"),
+    ("فدان", "feddan"), ("فدادين", "feddan"), ("افدنه", "feddan"),
+    ("قيراط", "qirat"), ("قراريط", "qirat"), ("سهم", "sahm"), ("اسهم", "sahm"),
     ("هكتار", "hectare"),
-    ("ساعه", "hours"),
-    ("ساعات", "hours"),
-    ("دقيقه", "minutes"),
-    ("دقايق", "minutes"),
-    ("دقائق", "minutes"),
-    ("ثانيه", "seconds"),
-    ("ثواني", "seconds"),
-    ("يوم", "days"),
-    ("ايام", "days"),
-    ("اسبوع", "weeks"),
-    ("اسابيع", "weeks"),
-    ("مربع", "^2"),
-    ("مربعه", "^2"),
-    ("مكعب", "^3"),
-    ("مكعبه", "^3"), // "أمتار مربعة" (found by the generator)
+    ("ساعه", "hours"), ("ساعات", "hours"), ("دقيقه", "minutes"), ("دقايق", "minutes"), ("دقائق", "minutes"),
+    ("ثانيه", "seconds"), ("ثواني", "seconds"), ("يوم", "days"), ("ايام", "days"), ("اسبوع", "weeks"), ("اسابيع", "weeks"),
+    ("مربع", "^2"), ("مربعه", "^2"), ("مكعب", "^3"), ("مكعبه", "^3"), // "أمتار مربعة" (found by the generator)
 ];
 
 fn is_invisible(c: char) -> bool {
@@ -145,19 +100,11 @@ fn is_arabic_letter(c: char) -> bool {
 fn arabic_key(word: &str) -> String {
     word.chars()
         .filter(|c| !matches!(c, '\u{064B}'..='\u{0652}' | '\u{0670}'))
-        .map(|c| match c {
-            'أ' | 'إ' | 'آ' | 'ٱ' => 'ا',
-            'ى' => 'ي',
-            'ة' => 'ه',
-            _ => c,
-        })
+        .map(|c| match c { 'أ' | 'إ' | 'آ' | 'ٱ' => 'ا', 'ى' => 'ي', 'ة' => 'ه', _ => c })
         .collect()
 }
 fn arabic_unit(key: &str) -> Option<&'static str> {
-    ARABIC_UNITS
-        .iter()
-        .find(|(k, _)| *k == key)
-        .map(|(_, v)| *v)
+    ARABIC_UNITS.iter().find(|(k, _)| *k == key).map(|(_, v)| *v)
 }
 /// One Arabic word → fend text. "بالكيلوجرام" = "to kg", "الى" = "to", "الطن" = "tonne".
 fn arabic_word(word: &str) -> Result<String, CalcResult> {
@@ -172,13 +119,7 @@ fn arabic_word(word: &str) -> Result<String, CalcResult> {
     if let Some(u) = arabic_unit(&key) {
         return Ok(u.into());
     }
-    for (prefix, to) in [
-        ("بال", true),
-        ("لل", true),
-        ("ال", false),
-        ("ب", true),
-        ("ل", true),
-    ] {
+    for (prefix, to) in [("بال", true), ("لل", true), ("ال", false), ("ب", true), ("ل", true)] {
         if let Some(u) = key.strip_prefix(prefix).and_then(arabic_unit) {
             return Ok(if to { format!("to {u}") } else { u.into() });
         }
@@ -203,14 +144,8 @@ fn translate_words(input: &str) -> Result<String, CalcResult> {
             out.push(' ');
             out.push_str(&text);
             // "م٢" / "م2" written together = square metres (only one digit, so "م٢٠" is not touched).
-            let power = chars.get(i).and_then(|c| match c {
-                '٢' | '2' => Some('2'),
-                '٣' | '3' => Some('3'),
-                _ => None,
-            });
-            let next_is_digit = chars
-                .get(i + 1)
-                .is_some_and(|c| c.is_ascii_digit() || matches!(c, '\u{0660}'..='\u{0669}'));
+            let power = chars.get(i).and_then(|c| match c { '٢' | '2' => Some('2'), '٣' | '3' => Some('3'), _ => None });
+            let next_is_digit = chars.get(i + 1).is_some_and(|c| c.is_ascii_digit() || matches!(c, '\u{0660}'..='\u{0669}'));
             if let (Some(p), false, false) = (power, next_is_digit, text.starts_with('^')) {
                 out.push('^');
                 out.push(p);
@@ -231,14 +166,7 @@ fn translate_words(input: &str) -> Result<String, CalcResult> {
     for c in out.chars() {
         let w = c.is_ascii_alphanumeric() || c == '_';
         match parts.last_mut() {
-            Some(p)
-                if w && p
-                    .chars()
-                    .next()
-                    .is_some_and(|f| f.is_ascii_alphabetic() || f == '_') =>
-            {
-                p.push(c)
-            }
+            Some(p) if w && p.chars().next().is_some_and(|f| f.is_ascii_alphabetic() || f == '_') => p.push(c),
             _ => parts.push(c.to_string()),
         }
     }
@@ -249,16 +177,12 @@ fn translate_words(input: &str) -> Result<String, CalcResult> {
             // the word before, skipping spaces
             let prev = result.iter().rposition(|x| !x.trim().is_empty());
             let prev_word = prev.map(|k| result[k].to_ascii_lowercase());
-            let unit =
-                match prev_word.as_deref() {
-                    Some("metric") => "tonne",
-                    Some("short") => "short_ton",
-                    Some("long") => "long_ton",
-                    _ => return Err(fail(
-                        "ambiguous_ton",
-                        "tonne (1000 kg) / short ton (907.18474 kg) / long ton (1016.0469088 kg)",
-                    )),
-                };
+            let unit = match prev_word.as_deref() {
+                Some("metric") => "tonne",
+                Some("short") => "short_ton",
+                Some("long") => "long_ton",
+                _ => return Err(fail("ambiguous_ton", "tonne (1000 kg) / short ton (907.18474 kg) / long ton (1016.0469088 kg)")),
+            };
             result.truncate(prev.unwrap());
             result.push(unit.to_string());
             continue;
@@ -270,13 +194,7 @@ fn translate_words(input: &str) -> Result<String, CalcResult> {
 
 pub fn calculate_with_limit(input: &str, limit: Duration) -> CalcResult {
     if input.chars().count() > MAX_INPUT_CHARS {
-        return fail(
-            "too_long_input",
-            format!(
-                "{} characters (max {MAX_INPUT_CHARS})",
-                input.chars().count()
-            ),
-        );
+        return fail("too_long_input", format!("{} characters (max {MAX_INPUT_CHARS})", input.chars().count()));
     }
     let words = match translate_words(input) {
         Ok(s) => s,
@@ -323,22 +241,9 @@ pub fn calculate_with_limit(input: &str, limit: Duration) -> CalcResult {
     // If that is not possible, refuse rather than show a doubtful number.
     if out.starts_with("approx. ") {
         let mut ctx = new_context();
-        let frac = match fend_core::evaluate_with_interrupt(
-            &format!("({clean}) to fraction"),
-            &mut ctx,
-            &deadline,
-        ) {
+        let frac = match fend_core::evaluate_with_interrupt(&format!("({clean}) to fraction"), &mut ctx, &deadline) {
             Ok(r) => r.get_main_result().trim().to_string(),
-            Err(msg) => {
-                return fail(
-                    if msg == "interrupted" {
-                        "too_slow"
-                    } else {
-                        "unsure_display"
-                    },
-                    msg,
-                )
-            }
+            Err(msg) => return fail(if msg == "interrupted" { "too_slow" } else { "unsure_display" }, msg),
         };
         // "N/D unit" (exact) or "approx. N/D" (irrational, like sqrt(2): fend's best fraction).
         let body = frac.strip_prefix("approx. ").unwrap_or(&frac);
@@ -360,13 +265,7 @@ pub fn calculate_with_limit(input: &str, limit: Duration) -> CalcResult {
     if is_complex(&value) {
         return fail("complex", value);
     }
-    CalcResult {
-        ok: true,
-        value,
-        exact,
-        error: "",
-        detail: String::new(),
-    }
+    CalcResult { ok: true, value, exact, error: "", detail: String::new() }
 }
 
 /// An answer with an imaginary part: "0 + i", "-i", "3i", "4708i/6148914691236517205".
@@ -374,9 +273,7 @@ fn is_complex(v: &str) -> bool {
     v.split_whitespace().any(|t| {
         let t = t.trim_start_matches(['+', '-']);
         let after_digits = t.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.');
-        t == "i"
-            || (after_digits.len() < t.len()
-                && (after_digits == "i" || after_digits.starts_with("i/")))
+        t == "i" || (after_digits.len() < t.len() && (after_digits == "i" || after_digits.starts_with("i/")))
     })
 }
 
@@ -385,9 +282,9 @@ fn normalize_char(c: char) -> char {
     match c {
         '\u{0660}'..='\u{0669}' => char::from(b'0' + (c as u32 - 0x0660) as u8), // ٠–٩
         '\u{06F0}'..='\u{06F9}' => char::from(b'0' + (c as u32 - 0x06F0) as u8), // ۰–۹ (Persian forms)
-        '\u{066B}' => '.',              // ٫ Arabic decimal point
-        '\u{066C}' | '\u{060C}' => ',', // ٬ ، Arabic commas
-        '\u{066A}' => '%',              // ٪
+        '\u{066B}' => '.',                                                      // ٫ Arabic decimal point
+        '\u{066C}' | '\u{060C}' => ',',                                         // ٬ ، Arabic commas
+        '\u{066A}' => '%',                                                      // ٪
         '×' => '*',
         '÷' => '/',
         '−' | '–' => '-',
@@ -475,10 +372,7 @@ fn prepare(input: &str) -> Result<String, CalcResult> {
             // "N% of X" → "(N/100) * X"
             let rest: String = chars[j..].iter().collect();
             let trimmed = rest.trim_start();
-            if let Some(after) = trimmed
-                .strip_prefix("of")
-                .filter(|a| a.starts_with(' ') || a.starts_with('('))
-            {
+            if let Some(after) = trimmed.strip_prefix("of").filter(|a| a.starts_with(' ') || a.starts_with('(')) {
                 out.push_str(&format!("({number}/100) * "));
                 let skip = rest.len() - after.len();
                 let consumed = rest[..skip].chars().count();
@@ -509,12 +403,7 @@ fn joining_sign_before(chars: &[char], start: usize) -> Option<char> {
         m -= 1;
     }
     // Something that ends a value comes before the sign: a digit, ')', '%', or a letter (a unit).
-    (m > 0
-        && (chars[m - 1].is_alphanumeric()
-            || chars[m - 1] == ')'
-            || chars[m - 1] == '%'
-            || chars[m - 1] == '.'))
-        .then_some(op)
+    (m > 0 && (chars[m - 1].is_alphanumeric() || chars[m - 1] == ')' || chars[m - 1] == '%' || chars[m - 1] == '.')).then_some(op)
 }
 
 /// A few characters around position i, to show the user which comma was refused.
@@ -529,13 +418,7 @@ fn context(chars: &[char], i: usize) -> String {
 pub fn round_fraction(text: &str, sig: u32) -> Option<String> {
     use num_bigint::BigInt;
     let (n, d) = text.split_once('/').unwrap_or((text, "1"));
-    let ok = |s: &str| {
-        !s.is_empty()
-            && s.trim_start_matches('-')
-                .chars()
-                .all(|c| c.is_ascii_digit())
-            && !s.trim_start_matches('-').is_empty()
-    };
+    let ok = |s: &str| !s.is_empty() && s.trim_start_matches('-').chars().all(|c| c.is_ascii_digit()) && !s.trim_start_matches('-').is_empty();
     if !ok(n) || !ok(d) || d.starts_with('-') {
         return None;
     }
