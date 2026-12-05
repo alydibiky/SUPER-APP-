@@ -15,6 +15,13 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-05 (end) — Ali's five-tools picks → combined page
+- **Done:** Ali picked C4, X4, F4, M4, K4 (note only: "I want exactly like Claude"). Combined page with 22 "What I understood" lines + OK: https://claude.ai/artifact/XWvrewPkDc6qaaWeLYu4i9 (`mockups/five_tools_combined.html`, MOCKUPS.md). K4's box was not ticked, so skills are planned "like Claude" (K-U1–U5), not K4's chip.
+- **Not done / blocked:** nothing built for these screens until his OK. Code runner box and file tools still not started (see the entry below).
+- **Waiting on Ali:** tick the lines + OK on the combined page; earlier items.
+- **Next step:** on OK, build in this order: memory screens (M-U1–U5; store ready), skills like Claude (K-U1–U5; engine ready, add progressive loading + upload + creator), maths in the chat (X-U1–U4; solver ready), then the Windows code box (C-U1–U4) and files (F-U1–U4).
+- **Lesson:** none, no code changed.
+
 ### 2026-12-05 (late night) — Ali: "Do these 6 choices": bank line built; options page for 5; skills, memory and maths engines built
 - **Done:**
   - Work branch `ccr-1f9ea950-txv7fj` now continues from `claude/determined-fermi-a2pehf` (the newest work).
