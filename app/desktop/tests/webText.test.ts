@@ -17,7 +17,7 @@ const KINDS = ["name", "money", "phone", "email", "national_id"];
 const FAILS = ["offline", "blocked", "service"];
 const STEPS = ["known", "search", "read", "round", "blocked", "cleaned"];
 const QUERIES = ["سعر الدولار النهارده كام؟", "  euro  rate\ntoday ", "‏الجو بكره", "latest Liebherr 😀", "سعر ١٬٢٥٠٬٠٠٠"];
-const OLD = { en: STRINGS.en["web.old"], ar: STRINGS.ar["web.old"] };
+const OLD = { en: STRINGS.en["web.old"], ar: STRINGS.ar["web.old"]! };
 
 function src(r: ReturnType<typeof rng>, n: number): Source[] {
   return Array.from({ length: n }, (_, i) => ({ title: r.pick(["NBE", "البنك الأهلي", "CBE 😀", ""]), url: r.pick([`https://www.bank${i}.example/rates?a=1&b=2`, `http://x${i}.eg`, "not a url"]), opened: r.next() < 0.5 }));

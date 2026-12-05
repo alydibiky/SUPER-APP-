@@ -2,8 +2,10 @@
 // same keys and the same {placeholders}, so a missing translation can never ship.
 export type Lang = "en" | "ar";
 
-export const STRINGS = {
-  en: {
+// Ali, 2026-12-05: "English interface only, the Arabic later, but save the already made pages".
+// So: every NEW line is written in English only; the Arabic made so far is kept (never deleted) and
+// still shown. A line with no Arabic yet shows its English, and is listed by `arabicLater()` for later.
+const EN = {
     "app.name": "Super App",
     "rail.all": "All",
     "rail.chat": "Chat",
@@ -596,8 +598,11 @@ export const STRINGS = {
     "log.restarted": "Restarted the engine so it sees {model}.",
     "log.picked": "You picked {model}.",
     "log.automatic": "Back to Automatic.",
-  },
-  ar: {
+} as const;
+
+export type Key = keyof typeof EN;
+
+const AR: Partial<Record<Key, string>> = {
     "app.name": "سوبر آب",
     "rail.all": "الكل",
     "rail.chat": "شات",
@@ -1190,10 +1195,12 @@ export const STRINGS = {
     "log.restarted": "رجّع تشغيل المحرك عشان يشوف {model}.",
     "log.picked": "اخترت {model}.",
     "log.automatic": "رجع تلقائي.",
-  },
-} as const;
+};
 
-export type Key = keyof (typeof STRINGS)["en"];
+export const STRINGS: { en: Record<Key, string>; ar: Partial<Record<Key, string>> } = { en: EN, ar: AR };
+
+/** The English lines still waiting for their Arabic (Ali: "the Arabic later"). */
+export const arabicLater = (): Key[] => (Object.keys(EN) as Key[]).filter((k) => !(k in AR));
 
 const EASTERN = "٠١٢٣٤٥٦٧٨٩";
 

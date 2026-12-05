@@ -15,6 +15,14 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-05 (late night, 2) — English interface first (Ali's rule)
+- **Done:** Ali: "English interface only, the Arabic later, but save the already made pages". `i18n.ts`: `EN` required, `AR` optional per line (falls back to English), `arabicLater()` lists lines waiting for Arabic (0 today). All 607 Arabic lines kept; `tests/i18n.test.ts` now checks none is lost (≥ 607), placeholders match, Arabic is Arabic, missing Arabic shows English. Rule written in `CLAUDE.md` ("Every change, everywhere"). Front end 124 passed.
+- **Not done / blocked:** nothing new.
+- **Waiting on Ali:** what to build next (options given in chat: C-AI code box, F-AI files, Models screen finish, Memory screen, Word/Excel/PDF).
+- **Next step:** build what Ali picks, English lines only.
+- **Lesson:** none (a rule change; no new feature).
+
+
 ### 2026-12-05 (late night) — The AI calls its own tools (AI1 + X-AI maths + M-AI memory): built
 - **Done:**
   - Tool loop like Claude: `app/engine/src/agent.rs` (+ `stream.rs` reads streamed `tool_calls`; text `<tool_call>` fallback hidden while streaming). Tests `engine/tests/agent.rs` (20k tag-filter, loop 2,500 + 10,000 + held-out, 3/3 mutations).

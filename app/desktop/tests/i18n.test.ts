@@ -1,20 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { STRINGS, localDigits, plural, t, times, type Key } from "../src/i18n";
+import { STRINGS, arabicLater, localDigits, plural, t, times, type Key } from "../src/i18n";
 
+/** How many Arabic lines existed when Ali said "the Arabic later" (2026-12-05): none may be lost. */
+const ARABIC_KEPT = 607;
 const holes = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
-describe("every line exists in English and Arabic", () => {
-  const en = Object.keys(STRINGS.en).sort();
-  const ar = Object.keys(STRINGS.ar).sort();
-  it("same keys", () => expect(ar).toEqual(en));
-  it("same {placeholders}", () => {
-    for (const k of en as Key[]) expect(holes(STRINGS.ar[k]), k).toEqual(holes(STRINGS.en[k]));
+// Ali, 2026-12-05: English interface first, the Arabic later; the Arabic already made is kept.
+describe("English for every line; the Arabic already made is kept and stays right", () => {
+  const en = Object.keys(STRINGS.en) as Key[];
+  const ar = Object.keys(STRINGS.ar) as Key[];
+  it("no Arabic line without its English line", () => { for (const k of ar) expect(k in STRINGS.en, k).toBe(true); });
+  it("the Arabic made before this change is all still here", () => expect(ar.length).toBeGreaterThanOrEqual(ARABIC_KEPT));
+  it("same {placeholders} where the Arabic exists", () => {
+    for (const k of ar) expect(holes(STRINGS.ar[k]!), k).toEqual(holes(STRINGS.en[k]));
   });
   it("no empty lines, and Arabic lines really contain Arabic", () => {
-    for (const k of en as Key[]) {
-      expect(STRINGS.en[k].trim(), k).not.toBe("");
-      if (k !== "ui.lang") expect(/[؀-ۿ]/.test(STRINGS.ar[k]), k).toBe(true);
-    }
+    for (const k of en) expect(STRINGS.en[k].trim(), k).not.toBe("");
+    for (const k of ar) if (k !== "ui.lang") expect(/[؀-ۿ]/.test(STRINGS.ar[k]!), k).toBe(true);
+  });
+  it("a line with no Arabic yet shows its English, and is listed for later", () => {
+    for (const k of arabicLater()) expect(t("ar", k)).toBe(t("en", k));
+    expect(arabicLater().every((k) => !(k in STRINGS.ar))).toBe(true);
   });
 });
 

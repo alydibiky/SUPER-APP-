@@ -148,7 +148,7 @@ describe("R7 lines generator", () => {
   it("every new key exists in both languages with the same placeholders", () => {
     for (const k of Object.keys(STRINGS.en).filter((k) => /^(depth\.|web\.(eng|saved|ago|again|fromSaved|title|by|step\.(round2|merged|meaning|words)))|set\.(saved|meaning|dl|download|pause|retry|yes|cancel)/.test(k))) {
       const ph = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join();
-      expect(ph(STRINGS.ar[k as keyof typeof STRINGS.ar]), k).toBe(ph(STRINGS.en[k as keyof typeof STRINGS.en]));
+      expect(ph(STRINGS.ar[k as keyof typeof STRINGS.en] ?? STRINGS.en[k as keyof typeof STRINGS.en]), k).toBe(ph(STRINGS.en[k as keyof typeof STRINGS.en]));
     }
   });
 });

@@ -52,7 +52,7 @@ Ali (Egyptian, Arabic and English). He is not a developer yet. He is learning to
 - **Freeze when it matters:** before a release, no new features until the list of open problems is clear.
 
 ## Every change, everywhere
-- **Arabic and English** for every user-visible line, in the same change, right-to-left checked. Placeholders (`{n}`, `{p}`…) kept exactly; checked by a test.
+- **English interface first (Ali, 2026-12-05): "English interface only, the Arabic later, but save the already made pages."** New user-visible lines are written in English only (in `i18n.ts` `EN`); the Arabic already made (607 lines) is kept, still shown, and checked by tests, never deleted. A line with no Arabic shows its English; `arabicLater()` lists them for the Arabic pass later. New screenshots and mock-ups: English only. Chat answers still understand and reply in Arabic (that is the AI, not the interface). Placeholders (`{n}`, `{p}`…) kept exactly; checked by a test.
 - **Light and dark** for every visible change.
 - **Desktop and phone:** once the phone app exists (Phase 3), every improvement goes to both in the same change, tested at both sizes.
 - **Keep the user's own words.** Show what Ali typed; only the code underneath uses the cleaned version.
