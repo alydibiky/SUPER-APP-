@@ -15,6 +15,37 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-05 (evening) — money in the chat built after Ali's OK
+- **Done:**
+  - Ali's OK on the money page: OK, U1, U2, U5, U6; U3 "yes if it's sure it can do the maths" (maths by code); U4 note "Google gives euro → SAR" (direct rate first). Logged in MOCKUPS.md.
+  - Plan step (`engine/src/research.rs`): `money: Option<MoneyRead>` (amount_text, amount, read, sure), with prompt rules. Generator updated: 10k + held-out + 2.5k pass, variety OK.
+  - `tools/src/money.rs`: reading checks (`readings`, `check_read`, `check_currency`, `FAMILIES`), `plain_number`, `near`, `positive`, `div`; 10 more currencies.
+  - New `src-tauri/src/money_turn.rs`:
+    - reads and checks; asks with buttons when unsure; Ali's Change button wins;
+    - fetches the rate from er-api: direct → opposite → via USD;
+    - ✓✓ from a second site within 0.5 %;
+    - the card; offline → saved rate "may be old", else "won't guess".
+  - Wired into `chat.rs` (Money / MoneyAsk events, saved in `chats.rs`, `money` option on `chat_send`).
+  - Screen (`chat.ts`, `chatText.ts`, `ChatScreen.tsx`, i18n EN/AR + 19 currency names, `styles.css`): Money card and ask box. Preview example = Ali's "1.500 يورو".
+  - Tests:
+    - `tests/money_turn.rs`: 8 exact tests, a whole-turn test, and 40k generated (normal, HARD, held-out) at 100 % vs an independent reference, variety 99 %; 9/9 mutations caught.
+    - `tools/tests/money_reading.rs`: 30k at 100 %.
+    - Front end: 92/92 (`tests/moneyText.test.ts`, 20k generated cards, 4/4 mutations).
+    - All Rust suites green; clippy clean.
+    - Screenshots: `scripts/shot_money.cjs` → `docs/img/money_*` (EN/AR, light/dark).
+  - Bugs found by tests:
+    - rates with 3 decimals ("7.245", "0.709") were refused;
+    - a zero amount could be converted;
+    - Arabic changed Ali's "1.500" into "١٫٥٠٠".
+- **Not done / blocked:**
+  - The bank buy/sell line (U1 mock-up) is not built.
+  - The real model's pass rate: the tiny test models wrote no readable plan (0 % read by the model, 0 % wrong, 100 % safe), so it must be measured on the PX13 with the real Brain:
+    `SUPERAPP_MONEY_N=200 cargo test --test chat_real real_money -- --ignored --nocapture`.
+  - The full chat_real suite was not re-run (only the new measurement).
+- **Waiting on Ali:** signing key "OK key"; is the $0 budget set?; Windows runs (later); on the PX13: try "قطعة الغيار بـ 1.500 يورو، يعني كام جنيه؟" and Deep → Save as PDF.
+- **Next step:** if Ali wants it, a bank buy/sell line (needs a mock-up first); else the Hijri dates options page.
+- **Lesson:** "Lesson 31" in docs/LESSONS.md.
+
 ### 2026-12-05 (afternoon) — money picks → combined page
 - **Done:** Ali's money picks: M2 (note: rate by web search, not by code), M5, M6 (note only: an AI model should understand, like Claude/ChatGPT). Combined page U1–U7 + OK: https://claude.ai/artifact/YUgHK8StyxHGTAY8VGzm15 (`mockups/money_combined.html`, MOCKUPS.md). U3 recommends keeping only × ÷ in code (CLAUDE.md rule); Ali decides.
 - **Not done:** nothing built for money screens until his OK.

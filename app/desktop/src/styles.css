@@ -234,3 +234,8 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
   body.printing .noprint, body.printing .print-me button { display: none !important; }
   body.printing details { display: block; }
 }
+
+/* Money card (U1): the result big, the rest small */
+.webcard.money .big{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.webcard.money .steps{margin:0;padding:0;list-style:none}
+.webcard.ask{border-color:color-mix(in srgb,var(--acc) 55%,transparent);background:color-mix(in srgb,var(--acc) 8%,transparent)}

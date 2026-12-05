@@ -1313,3 +1313,72 @@ for (const c of cites ?? []) {
 | citation | إشارة للمصدر [n] | the [n] after a sentence, pointing to source n |
 | qualifier | كلمة تحديد | "up to", "about", "from": words that change what a number means |
 | print stylesheet | تنسيق الطباعة | rules that say what shows when a page is printed |
+
+## Lesson 31 — Money in the chat: the model reads, code checks, the web gives the rate (الفلوس في الشات)
+
+**1. What we built and why.**
+*Analogy:* a smart assistant at the office and a strict accountant. You say "the part is 1.500 euro, how much in pounds?". The assistant understands you mean one thousand five hundred (a part price, written the European way). The accountant checks that "1.500" really is in your words and really can mean 1,500. He phones the exchange office for today's rate and does the multiplication himself, on paper. If the assistant isn't sure, nobody guesses: they ask you with buttons.
+*Real thing* (Ali's OK on the money page, U1–U6, 2026-12-05):
+- **U5 / M6:** the AI model reads the amount and the two currencies from your message and the chat (the plan step now has `amount_text`, `amount`, `read`, `sure`).
+- **Code checks the model:**
+  - `check_read`: the amount stands alone in your words, and the model's number is one way to read it ("1.500" → 1.5 or 1,500).
+  - `check_currency`: each currency is named in the message or the chat. "دينار" alone can mean Kuwaiti, Jordanian or Bahraini, so those go into **Change**.
+- **U2 / M2:** the rate comes from the web: open.er-api.com, "1 EUR = ? EGP" first (your U4 note: like typing "euro to SAR" in Google). If that fails, the opposite rate (÷); then through the US dollar. **✓✓** when a second site shows the same rate within 0.5 %.
+- **U3:** code does the × and ÷ exactly (fractions, never rounding in the middle). The card shows the computation with the site's own rate, so the numbers add up.
+- **U6:** no internet → the rate saved on the laptop, marked "may be old"; nothing saved → "I can't get the rate, I won't guess one".
+- **U1:** the Money card shows: "I read … · Change", the big result, the rate with ✓✓/✓, the site and its update day, the steps (when not direct), and "Computed by code: …".
+
+**2. The key code** (`src-tauri/src/money_turn.rs`, the model's reading checked by code):
+```rust
+let amount = money::check_read(text, &m.amount_text, &m.amount);   // in Ali's words? one way to read them?
+let cf = money::check_currency(text, chat, f, false);                // "from" named in the message or chat?
+let ct = money::check_currency(text, chat, t, true);                 // "to" (EGP may be meant without naming it)
+match (amount, cf, ct) {
+    (Ok((a, others)), Some(of), Some(ot)) if money::positive(&a) && f != t => {
+        if !m.sure { return Some(Reading::Ask(/* the model's reading first, then the others */)); }
+        return Some(Reading::Sure { amount: a, by: "model", /* + Change buttons */ });
+    }
+    (Err(money::ReadError::WrongValue), ..) => { /* ask with the real readings of his words */ }
+    _ => {}                                                          // else: code's own reading, or ask
+}
+```
+
+**3. Safety.**
+- **Privacy:** only the two currency codes go online ("latest/EUR", "1 EUR to EGP"); your amount never does. A test checks every address that was asked for.
+- **Never a made-up number:** an amount the model invents is refused (it isn't in your words). In the generator, 0 made-up amounts were used or offered.
+- **Exact maths:** code does it, with exact fractions. Rounding happens once, at the end, half away from zero, to the currency's own decimals (3 for KWD, 0 for JPY).
+- **Asks instead of guessing:** when the model says it isn't sure, or its reading fails the check.
+- **Tested:**
+  - 8 exact tests and a whole-turn test (online ✓✓, offline with a saved rate "may be old", offline with nothing → "won't guess").
+  - 40,000 generated questions (10k normal, 10k HARD with Arabic digits, direction marks and odd spaces, 2 × 10k held-out): 100 % right, against an independent whole-number reference. Shape variety 99 %.
+  - 9 of 9 deliberate breaks caught. Screen: 10 tests including 20k generated cards; 4 of 4 breaks caught.
+- **Bugs found:**
+  - The generator found that rates written with 3 decimals ("7.245 CNY", "0.709 JOD") were refused as "maybe 7,245?". Web rates are now read as machine numbers, and "0.xxx" is never thousands.
+  - A mutation check found a zero amount could be "converted"; it now isn't.
+  - The screen test found Arabic turned your "1.500" into "١٫٥٠٠"; your own words are now kept exactly.
+- **The real model, measured honestly:** the tiny test models here (135M and 360M) could not write the plan at all (0 % read by the model). But 0 % were wrong: 100 % were asked or read safely by code. The real pass rate must be measured on the PX13 with the real Brain model.
+- **Not built yet:** the bank's buy/sell line from the page (U1 mock-up, "when it differs").
+
+**4. How it looks.**
+- `docs/img/money_card_ar_light.png` / `money_card_en_dark.png`: Ali's example.
+- `money_ask_ar_dark.png`: "which dinar?" with buttons.
+- `money_via_en_dark.png`: through the US dollar, step by step.
+```
+💡 I read “1.500” as 1,500.00 euro.  Change: [1.5 euro → Egyptian pound]
+1,500.00 EUR = 78,967.93 EGP
+Rate: 1 EUR = 52.6453 EGP  ✓✓ the same rate on xe.com
+open.er-api.com · updated 5 Dec 2026
+🧮 Computed by code: 1,500.00 × 52.645284 = 78,967.93
+```
+
+**5. Practice for Ali.** The rate site says 1 USD = 0.9213 EUR and 1 USD = 3.75 SAR. How many riyals is 100 euro? (Answer: 100 ÷ 0.9213 × 3.75 = 407.03 SAR. Divide first, because the first rate goes the other way: from dollars to euros.)
+
+**6. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| exchange rate | سعر الصرف | how much of one currency buys 1 of another |
+| opposite rate | السعر العكسي | the same rate the other way round (1 ÷ it) |
+| cross rate | سعر عن طريق عملة تالتة | two rates through a third currency (here the US dollar) |
+| check (of the model) | مراجعة الكود للموديل | code makes sure the model's reading is really in your words |
+| machine number | رقم مكتوب للكمبيوتر | "7.245" from a website: always a decimal point, never thousands |
+| mutation check | اختبار التخريب المقصود | break the code on purpose; a good test must fail |

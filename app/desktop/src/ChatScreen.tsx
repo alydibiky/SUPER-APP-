@@ -1,8 +1,8 @@
 // The Chat (docs/MAIN_SCREEN.md: "a plain chat like Claude, one centred column"). It only draws:
 // the plan, loading, words and timing come from the Rust chat desk; every line from chatText.ts.
 import { useEffect, useRef, useState } from "react";
-import { clearChat, currentChat, onChat, openChat, sendChat, stopChat, type Depth, type SendOpts, type Source, type WebChoice } from "./chat";
-import { apply, askLine, busy, checkedLines, citeWarnings, copyLines, copyTag, errorLine, fromSaved, isReport, levelTag, loadingLine, marksKey, metaLine, newTurn, PLAN_MAX, planLines, privateLine, reportStats, resendOpts, savedLine, searchingTitle, shownAnswer, sourceLine, stepLines, webFailedLine, webWhy, whyLines, type Turn } from "./chatText";
+import { clearChat, currentChat, onChat, openChat, sendChat, stopChat, type Depth, type MoneyAsk, type MoneyCard, type MoneyFix, type SendOpts, type Source, type WebChoice } from "./chat";
+import { apply, askLine, choiceLabel, moneyAskTitle, moneyCheck, moneyHidesAnswer, moneyMaths, moneyRate, moneyRead, moneyResult, moneySource, moneySteps, busy, checkedLines, citeWarnings, copyLines, copyTag, errorLine, fromSaved, isReport, levelTag, loadingLine, marksKey, metaLine, newTurn, PLAN_MAX, planLines, privateLine, reportStats, resendOpts, savedLine, searchingTitle, shownAnswer, sourceLine, stepLines, webFailedLine, webWhy, whyLines, type Turn } from "./chatText";
 import { localDigits, t, type Lang } from "./i18n";
 import { getView } from "./models";
 // Every research step as lines (R7 combined, Ali's OK 2026-12-05): an "engines" step gives two lines.
@@ -69,6 +69,40 @@ function PlanCard({ lang, queries, live, onStart, onNo }: { lang: Lang; queries:
         <button className="ghost" disabled={!live} onClick={onNo} data-testid="web-no">{t(lang, "web.noWeb")}</button>
         {rows.length >= PLAN_MAX && <span className="mute small">{t(lang, "web.plan.max", { n: PLAN_MAX })}</span>}
       </div>
+    </div>
+  );
+}
+
+/** U1 (money, Ali's OK 2026-12-05): code's result with today's web rate. Every line comes from chatText.ts;
+ *  "Change" runs the same question again with Ali's pick (no model needed). */
+function MoneyBox({ lang, c, live, onPick }: { lang: Lang; c: MoneyCard; live: boolean; onPick: (f: MoneyFix) => void }) {
+  const read = moneyRead(lang, c);
+  const steps = moneySteps(lang, c);
+  return (
+    <div className="webcard money" data-testid="money-card">
+      {(read || c.read || c.others.length > 0) && (
+        <div className="small" data-testid="money-read">
+          💡 {read}{c.read && <> <span className="mute" dir="auto">({c.read})</span></>}
+          {c.others.length > 0 && <div className="row wrap"><span className="mute">{t(lang, "money.change")}</span>
+            {c.others.map((o, k) => <button key={k} className="ghost" disabled={!live} onClick={() => onPick(o.fix)} data-testid={"money-change-" + k}>{choiceLabel(lang, o)}</button>)}</div>}
+        </div>
+      )}
+      <div className="big num" data-testid="money-result">{moneyResult(lang, c)}</div>
+      <div className="small">{moneyRate(lang, c)} <span className={c.second ? "ok" : "mute"}>{moneyCheck(lang, c)}</span>{c.old && <> <span className="tag t-warn" data-testid="money-old">{t(lang, "money.old")}</span></>}</div>
+      <div className="small mute">{moneySource(lang, c)}</div>
+      {steps.length > 0 && <ul className="steps small" data-testid="money-steps">{steps.map((l, k) => <li key={k} dir={lang === "ar" ? "rtl" : "ltr"}>{l}</li>)}</ul>}
+      <div className="small" data-testid="money-maths">{moneyMaths(lang, c)}</div>
+      <div className="mute small">{t(lang, "money.foot")}</div>
+    </div>
+  );
+}
+
+/** U5: the question can be read more than one way: Ali taps the right one (never a guess). */
+function MoneyAskBox({ lang, a, live, onPick }: { lang: Lang; a: MoneyAsk; live: boolean; onPick: (f: MoneyFix) => void }) {
+  return (
+    <div className="webcard ask" data-testid="money-ask">
+      <b>❓ {moneyAskTitle(lang, a)}</b>
+      <div className="row wrap">{a.choices.map((o, k) => <button key={k} className={k === 0 ? "gold" : "ghost"} disabled={!live} onClick={() => onPick(o.fix)} data-testid={"money-choice-" + k}>{choiceLabel(lang, o)}</button>)}</div>
     </div>
   );
 }
@@ -165,6 +199,13 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
     setTurns((ts) => [...ts.slice(0, i), newTurn(text, depthPick)]);
     sendChat(text, choice, resendOpts(turns[i], opts)).catch(() => setTurns((ts) => [...ts.slice(0, -1), apply(ts[ts.length - 1], { kind: "error", code: "engine", detail: "" })]));
   };
+  // Ali tapped a money button ("Change" or a choice): the same words again, with his pick (one turn on screen)
+  const pickMoney = (i: number, fix: MoneyFix) => {
+    if (working || i !== turns.length - 1) return;
+    const { user: text } = turns[i];
+    setTurns((ts) => [...ts.slice(0, i), newTurn(text)]);
+    sendChat(text, undefined, { money: fix }).catch(() => setTurns((ts) => [...ts.slice(0, -1), apply(ts[ts.length - 1], { kind: "error", code: "engine", detail: "" })]));
+  };
   const nowS = Math.floor(Date.now() / 1000);
 
   // A message typed in the box on another screen arrives here (each one once).
@@ -235,7 +276,9 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
               {isReport(tn) && tn.done && (
                 <div className="rephead" data-testid="report-head"><b>📄 {t(lang, "web.rep.title")}</b><div className="mute small">{reportStats(lang, tn)}</div></div>
               )}
-              {tn.answer && <p dir="auto" className={"pre" + (tn.why?.startsWith("tool") ? " result" : "")}>{shownAnswer(lang, tn)}{busy(tn) && <span className="caret" />}</p>}
+              {tn.money && <MoneyBox lang={lang} c={tn.money} live={i === turns.length - 1 && !working} onPick={(f) => pickMoney(i, f)} />}
+              {tn.moneyAsk && <MoneyAskBox lang={lang} a={tn.moneyAsk} live={i === turns.length - 1 && !working} onPick={(f) => pickMoney(i, f)} />}
+              {tn.answer && !moneyHidesAnswer(tn) && <p dir="auto" className={"pre" + (tn.why?.startsWith("tool") ? " result" : "")}>{shownAnswer(lang, tn)}{busy(tn) && <span className="caret" />}</p>}
               {tn.web?.checked && tn.web.checked.length > 0 && tn.done && (() => {
                 const c = checkedLines(lang, tn.web.checked);
                 return (<div className="small" data-testid="web-checked">

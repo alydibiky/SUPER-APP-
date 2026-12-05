@@ -1,5 +1,5 @@
 // The chat's state and every line it shows, in one place, from exact numbers. The screen only draws.
-import type { ChatEvent, ChatRow, CheckedCite, CheckedNum, SavedFrom, SavedTurn, Source } from "./chat";
+import type { ChatEvent, ChatRow, CheckedCite, CheckedNum, MoneyAsk, MoneyCard, MoneyChoice, SavedFrom, SavedTurn, Source } from "./chat";
 import { localDigits, plural, t, type Key, type Lang } from "./i18n";
 import { jobLabel } from "./modelsText";
 import type { Job } from "./models";
@@ -35,6 +35,9 @@ export interface Turn {
     /** R6: what came from (or went into) the notebook on this laptop. */
     saved?: SavedFrom;
   };
+  /** U1 (money): code's result with today's web rate; U5: the question asked back with buttons. */
+  money?: MoneyCard;
+  moneyAsk?: MoneyAsk;
 }
 
 export const newTurn = (user: string, depthPick?: Turn["depthPick"]): Turn => ({ user, depthPick, answer: "", thinking: "", unload: [], loading: false });
@@ -61,6 +64,8 @@ export function apply(turn: Turn, e: ChatEvent): Turn {
     case "checked": return { ...turn, web: { ...turn.web, query: turn.web?.query ?? "", checked: e.numbers, cites: e.cites ?? [], copies: e.copies ?? [] } };
     case "sources": return { ...turn, web: { ...turn.web, query: e.query, at: e.at, sources: e.sources } };
     case "web_failed": return { ...turn, web: { ...turn.web, query: turn.web?.query ?? "", failed: e.code } };
+    case "money": return { ...turn, loading: false, money: e.card };
+    case "money_ask": return { ...turn, loading: false, moneyAsk: e.ask };
     case "done": return { ...turn, loading: false, model: e.model, done: { finish: e.finish, first_ms: e.first_ms, total_ms: e.total_ms, load_ms: e.load_ms } };
     case "error": return { ...turn, loading: false, error: { code: e.code, detail: e.detail } };
     // an event this screen doesn't know yet (a newer engine) leaves the turn as it was, never blank
@@ -86,6 +91,12 @@ export function metaLine(lang: Lang, turn: Turn, names: Record<string, string>):
   if (turn.why?.startsWith("tool_")) {
     const key: Key = turn.model === "calendar" ? "chat.tool.date" : turn.why === "tool_rounded" ? "chat.tool.rounded" : "chat.tool.exact";
     const parts = [t(lang, key)];
+    if (turn.done?.first_ms != null) parts.push(t(lang, "chat.first", { s: secs(turn.done.first_ms) }));
+    return parts.join(" · ");
+  }
+  // money (U1–U6): code did the maths with a web rate, or asked instead of guessing
+  if (turn.why?.startsWith("money")) {
+    const parts = [t(lang, turn.why === "money_ask" ? "chat.tool.moneyAsk" : "chat.tool.money")];
     if (turn.done?.first_ms != null) parts.push(t(lang, "chat.first", { s: secs(turn.done.first_ms) }));
     return parts.join(" · ");
   }
@@ -136,6 +147,7 @@ export function fromSaved(s: SavedTurn): Turn {
     ask: s.ask ? { code: s.ask[0], detail: s.ask[1] } : undefined,
     web: s.web ? { query: s.web.query, at: s.web.at || undefined, sources: s.web.failed ? undefined : s.web.sources, failed: s.web.failed ?? undefined, steps: s.web.steps ?? [], checked: s.web.checked ?? [], cites: s.web.cites ?? [], copies: s.web.copies ?? [], depth: s.web.depth || undefined, saved: s.web.saved ?? undefined } : undefined,
     understood: s.web?.understood ? { text: s.web.understood, route: "search", deep: false } : undefined,
+    money: s.money ?? undefined, moneyAsk: s.money_ask ?? undefined,
   };
 }
 
@@ -410,3 +422,82 @@ export function meaningLine(lang: Lang, m: { name: string; size_mb: number; stat
     : m.state === "failed" ? t(lang, "set.meaning.failed") : t(lang, "set.meaning.missing");
   return t(lang, "set.meaning", { name: m.name, size, state });
 }
+
+// ---------- Money (U1–U6, Ali's OK 2026-12-05): every line of the card, from Rust's exact numbers ----------
+
+const CURS = ["USD", "EUR", "EGP", "SAR", "AED", "GBP", "KWD", "QAR", "OMR", "BHD", "JOD", "CNY", "TRY", "JPY", "CHF", "CAD", "AUD", "INR", "RUB"];
+
+/** A number from Rust ("78,967.93"), in Arabic with Arabic digits and marks (٧٨٬٩٦٧٫٩٣). The value never changes. */
+export function moneyNum(lang: Lang, s: string): string {
+  if (lang !== "ar") return s;
+  return localDigits(lang, s).replace(/(?<=[٠-٩]),(?=[٠-٩])/g, "٬");
+}
+
+/** A currency's name ("Kuwaiti dinar" / "دينار كويتي"); an unknown code stays as written. */
+export function curName(lang: Lang, code: string): string {
+  return CURS.includes(code) ? t(lang, ("cur." + code) as Key) : code;
+}
+
+/** Short in a result line: the code in English (as banks write it), the name in Arabic. */
+export const curShort = (lang: Lang, code: string) => (lang === "ar" ? curName(lang, code) : code);
+
+/** A plain amount from a button ("1500", "1.5") with thousands marks for reading: "1,500", "1.5". */
+export function plainShown(amount: string): string {
+  const [i, f] = amount.split(".");
+  const g = i.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return f !== undefined ? `${g}.${f}` : g;
+}
+
+/** The big line: "1,500.00 EUR = 78,967.93 EGP". */
+export const moneyResult = (lang: Lang, c: MoneyCard) => `${moneyNum(lang, c.amount)} ${curShort(lang, c.from)} = ${moneyNum(lang, c.value)} ${curShort(lang, c.to)}`;
+
+/** "Rate: 1 EUR = 52.6453 EGP". */
+export const moneyRate = (lang: Lang, c: MoneyCard) => t(lang, "money.rate", { from: curShort(lang, c.from), rate: moneyNum(lang, c.rate), to: curShort(lang, c.to) });
+
+/** The rate site's own update time ("Fri, 05 Dec 2026 00:02:31 +0000") as a day: "2026-12-05"; unreadable → as written. */
+export function updatedDay(updated: string): string {
+  const d = new Date(updated);
+  if (!updated || Number.isNaN(d.getTime())) return updated;
+  return d.toISOString().slice(0, 10);
+}
+
+const isoM = (x: string) => `\u2068${x}\u2069`;
+
+/** "open.er-api.com · updated 5 Dec 2026" (site names kept left-to-right inside Arabic). */
+export const moneySource = (lang: Lang, c: MoneyCard) => t(lang, "money.source", { site: isoM(c.source), day: dayText(lang, updatedDay(c.updated)) || isoM(c.updated) });
+
+/** ✓✓ when a second site shows the same rate (code checked it), else ✓ one site. */
+export const moneyCheck = (lang: Lang, c: MoneyCard) => (c.second ? t(lang, "money.two", { site: isoM(c.second) }) : t(lang, "money.one"));
+
+/** The computation exactly as code did it, with the site's own rates: "1,500.00 × 52.645284 = 78,967.93". */
+export function moneyMaths(lang: Lang, c: MoneyCard): string {
+  const calc = [moneyNum(lang, c.amount), ...c.hops.map((h) => `${h.back ? "÷" : "×"} ${moneyNum(lang, h.rate)}`), "=", moneyNum(lang, c.value)].join(" ");
+  return t(lang, "money.maths", { calc });
+}
+
+/** U4: the steps when the direct rate wasn't there (the opposite rate, or through the US dollar). Empty for direct. */
+export function moneySteps(lang: Lang, c: MoneyCard): string[] {
+  if (c.route === "direct" || !c.hops.length) return [];
+  const head = t(lang, c.route === "opposite" ? "money.route.opposite" : "money.route.via_usd");
+  return [head, ...c.hops.map((h, k) => t(lang, "money.step", { k: k + 1, from: curShort(lang, h.from), rate: moneyNum(lang, h.rate), to: curShort(lang, h.to) }))];
+}
+
+/** "I read “1.500” as 1,500.00 EUR." (Ali's own words kept exactly), or who read it. */
+export function moneyRead(lang: Lang, c: MoneyCard): string {
+  if (c.by === "ali") return t(lang, "money.yourPick");
+  // Ali's own words go in untouched (found by the test: "1.500" became "١٫٥٠٠" because t() localises plain numbers)
+  const line = c.amount_text ? t(lang, "money.read", { text: isoM(c.amount_text), amount: moneyNum(lang, c.amount), cur: curName(lang, c.from) }) : "";
+  return c.by === "code" ? [line, t(lang, "money.byCode")].filter(Boolean).join(" ") : line;
+}
+
+/** A button: "1.5 euro → Egyptian pound" (the arrow follows the reading direction: ← in Arabic). */
+export const choiceLabel = (lang: Lang, ch: MoneyChoice) => `${moneyNum(lang, plainShown(ch.fix.amount))} ${curName(lang, ch.fix.from)} ${lang === "ar" ? "←" : "→"} ${curName(lang, ch.fix.to)}`;
+
+/** The question when the app asks (U5). */
+export function moneyAskTitle(lang: Lang, a: MoneyAsk): string {
+  const key = (["amount", "currency", "target"].includes(a.why) ? "money.ask." + a.why : "money.ask.unsure") as Key;
+  return t(lang, key, { word: a.why === "target" ? curName(lang, a.word) : a.word });
+}
+
+/** A money turn shows its card instead of the plain answer line (the line stays in the chat's memory). */
+export const moneyHidesAnswer = (turn: Turn) => !!(turn.money || turn.moneyAsk);

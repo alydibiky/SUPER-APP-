@@ -20,6 +20,10 @@ export type ChatEvent =
   | { kind: "web_saved"; from_saved: number; fetched: number; oldest: number; stale: boolean }
   | { kind: "sources"; query: string; at: string; sources: Source[] }
   | { kind: "web_failed"; code: string }
+  /** U1 (money, Ali's OK 2026-12-05): code's result with the web rate. */
+  | { kind: "money"; card: MoneyCard }
+  /** U5: the question can be read more than one way: buttons. */
+  | { kind: "money_ask"; ask: MoneyAsk }
   | { kind: "done"; model: string; finish: string; first_ms: number | null; total_ms: number; load_ms: number }
   | { kind: "error"; code: string; detail: string };
 
@@ -41,6 +45,19 @@ export interface SavedFrom { from_saved: number; fetched: number; oldest: number
 
 /** A number from the answer and the sources ([1] = 1) whose text holds it. Empty = couldn't confirm. */
 export interface CheckedNum { shown: string; sources: number[]; /** R4 B2: different sites (0 in old chats). */ sites?: number }
+
+/** Ali's "Change" or a choice he tapped: the amount as plain digits ("1500", "1.5") and two codes. */
+export interface MoneyFix { amount: string; from: string; to: string }
+export interface MoneyChoice { kind: "amount" | "from" | "to" | string; fix: MoneyFix }
+/** One rate used: 1 from = rate to; back: used the other way (÷). */
+export interface MoneyHop { from: string; to: string; rate: string; back: boolean }
+/** Worked out in Rust (src-tauri/src/money_turn.rs): the screen only draws it. */
+export interface MoneyCard {
+  amount_text: string; amount: string; from: string; to: string; value: string; rate: string;
+  hops: MoneyHop[]; route: "direct" | "opposite" | "via_usd" | string; source: string; updated: string;
+  second?: string | null; old: boolean; read: string; by: "model" | "code" | "ali" | string; others: MoneyChoice[];
+}
+export interface MoneyAsk { why: "amount" | "currency" | "target" | "unsure" | string; word: string; choices: MoneyChoice[] }
 
 /** Ali's answer to the web card: search exactly these lines, or answer without internet. */
 export type WebChoice = { kind: "search"; queries: string[] } | { kind: "no_web" };
@@ -66,10 +83,10 @@ export function clock(d = new Date()): string {
 
 /** R2 + R6: how deep to search (Ali's tap, this question only; undefined = Auto) and "Search again now". */
 export type Depth = "speed" | "balanced" | "deep";
-export interface SendOpts { depth?: Depth; refresh?: boolean }
+export interface SendOpts { depth?: Depth; refresh?: boolean; /** Ali's money button, this question only. */ money?: MoneyFix }
 
 export async function sendChat(text: string, web?: WebChoice, opts: SendOpts = {}): Promise<void> {
-  if (inTauri()) return invoke("chat_send", { text, hasImage: false, today: today(), clock: clock(), web: web ?? null, depth: opts.depth ?? null, refresh: opts.refresh ?? false });
+  if (inTauri()) return invoke("chat_send", { text, hasImage: false, today: today(), clock: clock(), web: web ?? null, depth: opts.depth ?? null, refresh: opts.refresh ?? false, money: opts.money ?? null });
   return previewAnswer(text, web, opts);
 }
 
@@ -131,6 +148,7 @@ export async function clearChat(): Promise<void> {
 export interface SavedTurn {
   user: string; answer: string; thinking: string; job: string; model: string; why: string; finish: string;
   first_ms: number | null; total_ms: number; load_ms: number; ask: [string, string] | null;
+  money?: MoneyCard | null; money_ask?: MoneyAsk | null;
   web?: { query: string; at: string; sources: Source[]; failed: string | null; understood?: string; depth?: string; steps?: [string, string][]; checked?: CheckedNum[]; cites?: CheckedCite[]; copies?: [number, number][]; saved?: SavedFrom | null } | null;
 }
 export interface SavedChat { id: string; title: string; created_ms: number; updated_ms: number; turns: SavedTurn[] }
@@ -214,6 +232,41 @@ const PREVIEW_DEEP_CHECK: { numbers: CheckedNum[]; cites: Record<"en" | "ar", Ch
   },
 };
 
+// Preview only: example rates (not real ones), consistent with each other: 1 USD = 0.9213 EUR = 48.5021 EGP.
+const PREVIEW_RATES: Record<string, string> = { "EUR>EGP": "52.645284", "USD>EUR": "0.921300", "USD>SAR": "3.750000" };
+function previewMoney(text: string, fix?: MoneyFix): ((emit: (e: ChatEvent) => void, text: string) => Promise<void>) | null {
+  const ar = /[؀-ۿ]/.test(text);
+  const isMoney = fix || /1\.500|يورو.*جنيه|euro.*(pound|EGP)|دينار|ريال|riyal/i.test(text);
+  if (!isMoney) return null;
+  return async (emit) => {
+    const via = !!fix ? fix.to === "SAR" : /ريال|riyal/i.test(text);
+    if (!fix && /دينار/.test(text) && !/كويت/.test(text)) {
+      emit({ kind: "plan", job: "Tool", sure: false, model: "money", why: "money_ask", unload: [] });
+      const choices = ["KWD", "JOD", "BHD"].map((c) => ({ kind: "from", fix: { amount: "1500", from: c, to: "EGP" } }));
+      emit({ kind: "money_ask", ask: { why: "currency", word: "دينار", choices } });
+      const line = ar ? "«دينار» أنهي بلد؟ اختار:" : "Which “dinar” do you mean? Pick one:";
+      emit({ kind: "token", text: line });
+      previewKeep({ user: text, answer: line, thinking: "", job: "Tool", model: "money", why: "money_ask", finish: "stop", first_ms: 3, total_ms: 3, load_ms: 0, ask: null, money_ask: { why: "currency", word: "دينار", choices } });
+      return emit({ kind: "done", model: "money", finish: "stop", first_ms: 3, total_ms: 3, load_ms: 0 });
+    }
+    emit({ kind: "plan", job: "Tool", sure: true, model: "money", why: fix ? "money_ali" : "money_model", unload: [] });
+    emit({ kind: "web_step", step: "known", detail: "open.er-api.com" });
+    await new Promise((r) => setTimeout(r, 300));
+    const amount = fix ? fix.amount : via ? "100" : "1500";
+    const card: MoneyCard = via
+      ? { amount_text: fix ? "" : "100", amount: Number(amount).toLocaleString("en-US", { minimumFractionDigits: 2 }), from: "EUR", to: "SAR", value: amount === "100" ? "407.03" : (Math.round(Number(amount) / 0.9213 * 3.75 * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: 2 }), rate: "4.0703",
+          hops: [{ from: "USD", to: "EUR", rate: PREVIEW_RATES["USD>EUR"], back: true }, { from: "USD", to: "SAR", rate: PREVIEW_RATES["USD>SAR"], back: false }], route: "via_usd", source: "open.er-api.com", updated: "Fri, 05 Dec 2026 00:02:31 +0000", second: null, old: false, read: "", by: fix ? "ali" : "model", others: [] }
+      : { amount_text: fix ? "" : "1.500", amount: fix?.amount === "1.5" ? "1.50" : "1,500.00", from: "EUR", to: "EGP", value: fix?.amount === "1.5" ? "78.97" : "78,967.93", rate: "52.6453",
+          hops: [{ from: "EUR", to: "EGP", rate: PREVIEW_RATES["EUR>EGP"], back: false }], route: "direct", source: "open.er-api.com", updated: "Fri, 05 Dec 2026 00:02:31 +0000", second: "xe.com", old: /may be old|قديم/.test(text), read: fix ? "" : ar ? "سعر قطعة غيار، مش ١٫٥ يورو" : "a spare part price, not 1.5 euro", by: fix ? "ali" : "model",
+          others: fix ? [] : [{ kind: "amount", fix: { amount: "1.5", from: "EUR", to: "EGP" } }] };
+    emit({ kind: "money", card });
+    const line = ar ? `${card.amount} ${card.from} = ${card.value} ${card.to}` : `${card.amount} ${card.from} = ${card.value} ${card.to}`;
+    emit({ kind: "token", text: line });
+    previewKeep({ user: text, answer: line, thinking: "", job: "Tool", model: "money", why: fix ? "money_ali" : "money_model", finish: "stop", first_ms: 300, total_ms: 300, load_ms: 0, ask: null, money: card });
+    emit({ kind: "done", model: "money", finish: "stop", first_ms: 300, total_ms: 300, load_ms: 0 });
+  };
+}
+
 /** Preview only: an example answer, played word by word, marked as a preview on screen. */
 /** Preview only: questions searched before, with when (unix seconds), to show "saved … ago". */
 const previewNotebook = new Map<string, number>();
@@ -231,6 +284,9 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {})
     emit({ kind: "understood", text: understood, route: "search", deep: true, depth: "deep" });
     return emit({ kind: "web_ask", reason: "deep_plan", understood, queries: PREVIEW_PLAN[ar ? "ar" : "en"], clean: [], private: [] });
   }
+  // U1–U6 preview: Ali's own example (the real reading, rate and maths are done in Rust)
+  const pm = previewMoney(text, opts.money);
+  if (pm) return pm(emit, text);
   if (!web && PREVIEW_WEB.test(text)) {
     const priv = text.match(PREVIEW_PRIVATE) ?? [];
     if (priv.length || !previewWeb.auto) {

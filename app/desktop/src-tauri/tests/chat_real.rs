@@ -333,3 +333,57 @@ fn real_meaning_model_in_the_chat() {
         host.shutdown();
     }
 }
+
+/// M6 (Ali's note: "the AI model should understand like Claude or ChatGPT would"): the honest pass rate of
+/// the real models on money phrasings. Each answer is sorted: right (the model read amount and both
+/// currencies right and code kept it), safe (the app asked, or code's own reading was right), wrong (a
+/// wrong amount or currency would be converted: must stay 0). Run with --ignored --nocapture.
+#[test]
+#[ignore = "measurement: prints the pass rate per model"]
+fn real_money_reading_pass_rate() {
+    use superapp_desktop_lib::money_turn::{self, Reading};
+    use superapp_engine::research;
+    let Some((host, _desk, root)) = setup_with("money", 600, None) else { return };
+    let n: usize = std::env::var("SUPERAPP_MONEY_N").ok().and_then(|v| v.parse().ok()).unwrap_or(30);
+    // (text, true amount as plain digits, from, to)
+    let all: Vec<(String, String, &str, &str)> = {
+        let mut r = 0x9E37_79B9_7F4A_7C15u64;
+        let mut next = |k: usize| { r ^= r << 13; r ^= r >> 7; r ^= r << 17; (r % k as u64) as usize };
+        let curs = [("يورو", "euro", "EUR"), ("دولار", "dollars", "USD"), ("ريال سعودي", "Saudi riyal", "SAR"), ("دينار كويتي", "Kuwaiti dinar", "KWD"), ("درهم", "dirham", "AED")];
+        (0..n).map(|_| {
+            let (a_ar, a_en, f) = curs[next(curs.len())];
+            let (text_amt, plain) = match next(4) { 0 => ("1.500".to_string(), "1500".to_string()), 1 => { let v = 10 + next(990); (v.to_string(), v.to_string()) } 2 => { let v = 1 + next(9); (format!("{v} آلاف"), format!("{v}000")) } _ => { let v = 1000 + next(9000); (format!("{},{:03}", v / 1000, v % 1000), v.to_string()) } };
+            let t = match next(4) { 0 => format!("{text_amt} {a_ar} يعني كام جنيه؟"), 1 => format!("how much is {text_amt} {a_en} in Egyptian pounds"), 2 => format!("القطعة بـ {text_amt} {a_ar}، تبقى كام جنيه النهارده؟"), _ => format!("convert {text_amt} {a_en} to EGP") };
+            (t, plain, f, "EGP")
+        }).collect()
+    };
+    for model in ["brain", "jais"] {
+        let l = host.load(model);
+        assert!(l.ok, "{l:?}");
+        let port = host.port().unwrap();
+        let (mut right, mut safe, mut wrong, mut no_plan) = (0, 0, 0, 0);
+        let t0 = Instant::now();
+        for (text, plain, f, t) in &all {
+            let msgs = research::plan_messages(Some("2026-12-05"), &[], text, Some("rate"));
+            let cancel = std::sync::atomic::AtomicBool::new(false);
+            let raw = superapp_engine::stream::chat(port, model, &msgs, Some(220), &cancel, &mut |_| {}).ok().map(|a| a.text);
+            let plan = raw.as_deref().and_then(|r| research::parse_plan(r, text, Some("rate")));
+            if plan.is_none() { no_plan += 1; }
+            let p = plan.unwrap_or_else(|| research::Plan { understood: String::new(), route: research::Route::Search, queries: vec![], place: None, from: None, to: None, names: vec![], depth: research::Depth::Balanced, money: None });
+            let got = money_turn::read(text, "", p.money.as_ref(), p.from.as_deref(), p.to.as_deref(), None);
+            match got {
+                Some(Reading::Sure { amount, from, to, by, .. }) => {
+                    let ok = money_turn::plain(&amount, 3) == *plain && from == *f && to == *t;
+                    if !ok { wrong += 1; println!("  WRONG [{model}] {text} → {} {from}->{to} (by {by})", money_turn::plain(&amount, 3)); }
+                    else if by == "model" { right += 1 } else { safe += 1 }
+                }
+                Some(Reading::Ask(_)) | None => safe += 1,
+            }
+        }
+        let k = all.len() as f64;
+        println!("MONEY READING [{model}] n={}: model right {:.0} % · safe (asked or code read it) {:.0} % · WRONG {:.0} % · plan unreadable {:.0} % · {:.1} s each",
+            all.len(), 100.0 * right as f64 / k, 100.0 * safe as f64 / k, 100.0 * wrong as f64 / k, 100.0 * no_plan as f64 / k, t0.elapsed().as_secs_f64() / k);
+    }
+    drop(host);
+    let _ = std::fs::remove_dir_all(root);
+}
