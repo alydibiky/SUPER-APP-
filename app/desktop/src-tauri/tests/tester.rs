@@ -145,7 +145,7 @@ fn case(r: &mut Rng, hard: bool, shape: &mut Vec<String>) -> (Vec<u8>, &'static 
             let m = manifest(&f, SCREENS_API, &commit);
             (signed(&f, &m, &k, hex), "bad_path")
         }
-        9 => { f.remove(0); let m = manifest(&f, SCREENS_API, &commit); if f.is_empty() { (signed(&f, &m, &k, hex), "file_missing") } else { (signed(&f, &m, &k, hex), "file_missing") } }
+        9 => { f.remove(0); let m = manifest(&f, SCREENS_API, &commit); (signed(&f, &m, &k, hex), "file_missing") }
         10 => { // not a zip: random bytes, or a good zip cut short
             let z = zip_of(&signed(&f, &m, &k, hex), deflate);
             let b = if r.chance(50) { (0..r.range(0, 300)).map(|_| r.range(0, 255) as u8).collect() } else { z[..z.len() / 2].to_vec() };
@@ -200,4 +200,85 @@ fn generator_full_10k_and_held_out() {
     report("tester bundles 10k normal", 10_000, run(2, 10_000, false));
     report("tester bundles 10k HARD", 10_000, run(2, 10_000, true));
     report("tester bundles held-out HARD", 10_000, run(0x7E57_2026, 10_000, true));
+}
+
+// ---------- getting the newest screens (fake GitHub) ----------
+
+struct FakeHub { list: (u16, String), download: (u16, Option<String>, Vec<u8>), storage: (u16, Vec<u8>), seen: std::sync::Mutex<Vec<(String, bool)>> }
+impl Net for FakeHub {
+    fn get(&self, url: &str, token: Option<&str>) -> Result<Reply, String> {
+        self.seen.lock().unwrap().push((url.to_string(), token.is_some()));
+        if url.starts_with("https://api.github.com/repos/alydibiky/SUPER-APP-/actions/artifacts?") { return Ok(Reply { status: self.list.0, location: None, body: self.list.1.clone().into_bytes() }); }
+        if url.starts_with("https://api.github.com/repos/alydibiky/SUPER-APP-/actions/artifacts/") { return Ok(Reply { status: self.download.0, location: self.download.1.clone(), body: self.download.2.clone() }); }
+        if url.starts_with("https://storage.example/") { return Ok(Reply { status: self.storage.0, location: None, body: self.storage.1.clone() }); }
+        Err("dns".into())
+    }
+}
+
+fn artifact(id: u64, branch: &str, at: &str, expired: bool, url: Option<&str>) -> String {
+    let u = url.map(str::to_string).unwrap_or(format!("https://api.github.com/repos/alydibiky/SUPER-APP-/actions/artifacts/{id}/zip"));
+    format!(r#"{{"id":{id},"name":"screens","expired":{expired},"created_at":"{at}","archive_download_url":"{u}","workflow_run":{{"head_branch":"{branch}","head_sha":"a91f0c2{id}"}}}}"#)
+}
+
+fn package() -> Vec<u8> {
+    let k = key(7);
+    let f = site_files();
+    let inner = zip_of(&signed(&f, &manifest(&f, SCREENS_API, "a91f0c2"), &k, true), true);
+    zip_of(&[("screens.zip".to_string(), inner)], false)
+}
+
+fn hub(list: (u16, String), download: (u16, Option<String>, Vec<u8>), storage: (u16, Vec<u8>)) -> FakeHub { FakeHub { list, download, storage, seen: Default::default() } }
+
+#[test]
+fn newest_screens_from_github() {
+    let pk = public(&key(7));
+    let b = BRANCH;
+    let list = format!(r#"{{"total_count":4,"artifacts":[{},{},{},{}]}}"#, artifact(1, b, "2026-12-05T10:00:00Z", false, None), artifact(2, b, "2026-12-05T14:05:00Z", false, None),
+        artifact(3, "main", "2026-12-05T15:00:00Z", false, None), artifact(4, b, "2026-12-05T16:00:00Z", true, None));
+    assert_eq!(newest_artifact(list.as_bytes(), b).map(|a| a.0), Some(2), "newest of this branch, not expired");
+    let evil = format!(r#"{{"artifacts":[{}]}}"#, artifact(5, b, "2026-12-05T10:00:00Z", false, Some("https://evil.example/steal")));
+    assert_eq!(newest_artifact(evil.as_bytes(), b), None, "an address that isn't GitHub's API never gets the key");
+
+    // the usual way: GitHub sends us on to its storage, which gets no key
+    let h = hub((200, list.clone()), (302, Some("https://storage.example/x?sig=1".into()), vec![]), (200, package()));
+    let v = fetch_newest(&h, Some(" ghp_test "), &pk, SCREENS_API).unwrap();
+    assert_eq!(v.manifest.commit, "a91f0c2");
+    let seen = h.seen.lock().unwrap().clone();
+    assert_eq!(seen.len(), 3);
+    for (u, with_key) in &seen { assert_eq!(*with_key, u.starts_with("https://api.github.com/"), "{u}"); }
+
+    let e = |h: &FakeHub, t: Option<&str>| fetch_newest(h, t, &pk, SCREENS_API).err().map(|e| e.code());
+    let ok_list = (200, list.clone());
+    assert_eq!(e(&hub(ok_list.clone(), (200, None, package()), (200, vec![])), Some("k")), None, "a direct answer works too");
+    assert_eq!(e(&hub(ok_list.clone(), (200, None, package()), (200, vec![])), None).as_deref(), Some("no_key"));
+    assert_eq!(e(&hub(ok_list.clone(), (200, None, package()), (200, vec![])), Some("  ")).as_deref(), Some("no_key"));
+    assert_eq!(e(&hub((401, "{}".into()), (200, None, vec![]), (200, vec![])), Some("k")).as_deref(), Some("key_refused"));
+    assert_eq!(e(&hub((404, "{}".into()), (200, None, vec![]), (200, vec![])), Some("k")).as_deref(), Some("key_refused"), "a key without access to the private repo sees 404");
+    assert_eq!(e(&hub((200, r#"{"artifacts":[]}"#.into()), (200, None, vec![]), (200, vec![])), Some("k")).as_deref(), Some("nothing_yet"));
+    assert_eq!(e(&hub(ok_list.clone(), (302, Some("http://storage.example/x".into()), vec![]), (200, package())), Some("k")).as_deref(), Some("bad_reply"), "no plain http");
+    assert_eq!(e(&hub(ok_list.clone(), (302, None, vec![]), (200, package())), Some("k")).as_deref(), Some("bad_reply"));
+    assert_eq!(e(&hub(ok_list.clone(), (302, Some("https://storage.example/x".into()), vec![]), (403, vec![])), Some("k")).as_deref(), Some("bad_reply"));
+    assert_eq!(e(&hub(ok_list.clone(), (200, None, b"not a zip".to_vec()), (200, vec![])), Some("k")).as_deref(), Some("not_zip"));
+    assert_eq!(e(&hub(ok_list.clone(), (200, None, zip_of(&[("other.zip".into(), vec![1])], false)), (200, vec![])), Some("k")).as_deref(), Some("no_manifest"));
+    assert_eq!(fetch_newest(&hub(ok_list, (200, None, package()), (200, vec![])), Some("k"), &public(&key(9)), SCREENS_API).err().map(|e| e.code()).as_deref(), Some("bad_signature"), "signed by someone else");
+}
+
+#[test]
+fn which_screens_are_used() {
+    let root = std::env::temp_dir().join(format!("superapp_tester_active_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    assert_eq!(active(&root), None);
+    assert!(set_active(&root, "a91f0c2").is_err(), "not installed yet");
+    let k = key(7);
+    let f = site_files();
+    let v = verify(&zip_of(&signed(&f, &manifest(&f, SCREENS_API, "a91f0c2"), &k, false), true), &public(&k), SCREENS_API).unwrap();
+    install(&v, &root.join("screens")).unwrap();
+    set_active(&root, "a91f0c2").unwrap();
+    assert_eq!(active(&root).map(|a| a.0).as_deref(), Some("a91f0c2"));
+    std::fs::write(root.join("active.txt"), "../../etc").unwrap();
+    assert_eq!(active(&root), None, "a tampered pointer is ignored → the installer's own screens");
+    clear_active(&root).unwrap();
+    clear_active(&root).unwrap();
+    assert_eq!(active(&root), None);
+    let _ = std::fs::remove_dir_all(&root);
 }

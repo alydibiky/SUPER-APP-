@@ -192,3 +192,115 @@ pub fn mime(path: &Path) -> &'static str {
         _ => "application/octet-stream",
     }
 }
+
+// ---------- getting the newest screens from GitHub ----------
+
+/// Ali's repository (private, so a read-only key is needed).
+pub const REPO: &str = "alydibiky/SUPER-APP-";
+/// The work branch the tester build follows.
+pub const BRANCH: &str = "claude/determined-fermi-a2pehf";
+/// The name the build server gives the screens package.
+pub const ARTIFACT: &str = "screens";
+
+/// One answer from the internet: status, the "Location" header (for redirects), body.
+pub struct Reply { pub status: u16, pub location: Option<String>, pub body: Vec<u8> }
+
+/// The internet as the tester part sees it. `token` is sent only when given.
+pub trait Net: Send + Sync {
+    fn get(&self, url: &str, token: Option<&str>) -> Result<Reply, String>;
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FetchError {
+    /// No GitHub key saved yet.
+    NoKey,
+    /// GitHub refused the key (wrong, expired, or not allowed to read this repo).
+    KeyRefused,
+    /// No screens package from this branch yet (or all expired).
+    NothingYet,
+    Offline(String),
+    BadReply(String),
+    Bundle(BundleError),
+}
+
+impl FetchError {
+    pub fn code(&self) -> String {
+        match self { Self::NoKey => "no_key".into(), Self::KeyRefused => "key_refused".into(), Self::NothingYet => "nothing_yet".into(), Self::Offline(_) => "offline".into(), Self::BadReply(_) => "bad_reply".into(), Self::Bundle(b) => b.code().into() }
+    }
+}
+
+pub fn artifacts_url() -> String { format!("https://api.github.com/repos/{REPO}/actions/artifacts?name={ARTIFACT}&per_page=30") }
+
+/// The newest unexpired screens package built from `branch`: (id, download address, commit).
+pub fn newest_artifact(json: &[u8], branch: &str) -> Option<(u64, String, String)> {
+    let v: serde_json::Value = serde_json::from_slice(json).ok()?;
+    let mut best: Option<(String, u64, String, String)> = None;
+    for a in v.get("artifacts")?.as_array()? {
+        if a.get("name").and_then(|x| x.as_str()) != Some(ARTIFACT) || a.get("expired").and_then(|x| x.as_bool()) != Some(false) { continue; }
+        let run = a.get("workflow_run");
+        if run.and_then(|r| r.get("head_branch")).and_then(|x| x.as_str()) != Some(branch) { continue; }
+        let (Some(id), Some(url), Some(at)) = (a.get("id").and_then(|x| x.as_u64()), a.get("archive_download_url").and_then(|x| x.as_str()), a.get("created_at").and_then(|x| x.as_str())) else { continue };
+        // only GitHub's own API address may receive the key
+        if !url.starts_with("https://api.github.com/") { continue; }
+        let sha = run.and_then(|r| r.get("head_sha")).and_then(|x| x.as_str()).unwrap_or("").to_string();
+        if best.as_ref().is_none_or(|b| at > b.0.as_str()) { best = Some((at.to_string(), id, url.to_string(), sha)); }
+    }
+    best.map(|b| (b.1, b.2, b.3))
+}
+
+/// GitHub's package is a zip around our bundle (`screens.zip`): the bundle's bytes.
+pub fn inner_bundle(outer: &[u8]) -> Result<Vec<u8>, BundleError> {
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(outer)).map_err(|_| BundleError::NotZip)?;
+    let mut f = z.by_name("screens.zip").map_err(|_| BundleError::NoManifest)?;
+    let mut b = Vec::new();
+    (&mut f).take(MAX_TOTAL + 1).read_to_end(&mut b).map_err(|_| BundleError::NotZip)?;
+    if b.len() as u64 > MAX_TOTAL { return Err(BundleError::TooBig); }
+    Ok(b)
+}
+
+/// Finds, downloads and checks the newest screens. The key goes only to api.github.com; GitHub then
+/// sends us on to its storage address, which gets no key (the address itself is a short-lived pass).
+pub fn fetch_newest(net: &dyn Net, token: Option<&str>, public_key: &[u8; 32], api: u32) -> Result<Verified, FetchError> {
+    let token = token.filter(|t| !t.trim().is_empty()).ok_or(FetchError::NoKey)?.trim();
+    let r = net.get(&artifacts_url(), Some(token)).map_err(FetchError::Offline)?;
+    match r.status { 200 => {} 401 | 403 => return Err(FetchError::KeyRefused), 404 => return Err(FetchError::KeyRefused), s => return Err(FetchError::BadReply(format!("list {s}"))) }
+    let (_, url, _) = newest_artifact(&r.body, BRANCH).ok_or(FetchError::NothingYet)?;
+    let d = net.get(&url, Some(token)).map_err(FetchError::Offline)?;
+    let body = match d.status {
+        200 => d.body,
+        301 | 302 | 303 | 307 | 308 => {
+            let loc = d.location.filter(|l| l.starts_with("https://")).ok_or_else(|| FetchError::BadReply("redirect".into()))?;
+            let s = net.get(&loc, None).map_err(FetchError::Offline)?;
+            if s.status != 200 { return Err(FetchError::BadReply(format!("storage {}", s.status))); }
+            s.body
+        }
+        401 | 403 | 404 => return Err(FetchError::KeyRefused),
+        s => return Err(FetchError::BadReply(format!("download {s}"))),
+    };
+    let inner = inner_bundle(&body).map_err(FetchError::Bundle)?;
+    verify(&inner, public_key, api).map_err(FetchError::Bundle)
+}
+
+// ---------- which screens are in use ----------
+
+/// The tester folder: `<data>/tester/` with `screens/<commit>/` and `active.txt`.
+pub fn active(root: &Path) -> Option<(String, PathBuf)> {
+    let c = std::fs::read_to_string(root.join("active.txt")).ok()?;
+    let c = c.trim();
+    if !safe_commit(c) { return None; }
+    let d = root.join("screens").join(c);
+    d.join("index.html").is_file().then(|| (c.to_string(), d))
+}
+
+/// Use these screens from the next window load on.
+pub fn set_active(root: &Path, commit: &str) -> std::io::Result<()> {
+    if !safe_commit(commit) || !root.join("screens").join(commit).join("index.html").is_file() { return Err(std::io::Error::other("not installed")); }
+    let tmp = root.join("active.txt.part");
+    std::fs::write(&tmp, commit)?;
+    std::fs::rename(tmp, root.join("active.txt"))
+}
+
+/// Back to the screens inside the installer (the downloaded copies stay until removed).
+pub fn clear_active(root: &Path) -> std::io::Result<()> {
+    match std::fs::remove_file(root.join("active.txt")) { Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e), _ => Ok(()) }
+}
