@@ -1107,3 +1107,59 @@ Rule: give the more reliable value; the other as "another site says … (less re
 | domain / site key | اسم الموقع | the site's name without www, country or sub-site |
 | mutation check | اختبار الكسر المقصود | breaking the code on purpose to prove the tests notice |
 | tie | تعادل | two values with the same points |
+
+## Lesson 27 — The tester build: new screens without a new installer, safely (T1: نسخة التجربة)
+
+**1. What we built and why.**
+*Analogy:* your crane's control panel software can be updated by a USB stick from the factory. But you'd never plug in *any* stick: it must carry the factory's stamp, every file must match the factory's list, and if anything is off you keep the old software. And the update can change the panel's screens, never the hydraulics.
+*Real thing:* a special **tester installer** (`--features tester`) can download the newest **screens** (the React part) that the build server made from the work branch, so you see a change in ~3 minutes instead of waiting for a whole Windows installer. The **engine** (search, models, files: the Rust part) never changes this way; if a change needs it, the app says "This needs a new installer". The normal installer has none of this: every tester command answers `not_tester`.
+- The build server **signs** a list of every file (name, size, SHA-256 fingerprint) with a private key that lives only in GitHub's secret store.
+- The app holds only the **public** half (`tester_public_key.txt`) and checks the stamp, then every file, before anything is unpacked.
+- Your GitHub key (read-only, for the private project) is kept in **Windows Credential Manager**, never in a file, and is sent only to `api.github.com`.
+
+**2. The key code** (`tester.rs`, `verify`, shortened):
+```rust
+let sig = parse_sig(&sig_bytes).ok_or(BundleError::BadSignature)?;     // the stamp file must be a real signature
+key.verify_strict(&man_bytes, &sig).map_err(|_| BundleError::BadSignature)?; // stamp matches the exact list bytes
+let m: Manifest = serde_json::from_slice(&man_bytes)?;                  // only now is the list trusted to read
+if m.api != api { return Err(BundleError::NeedsNewInstaller { .. }); }  // screens made for another engine → refuse
+for e in &m.files {
+    if !safe_path(&e.path) || !listed.insert(e.path.clone()) { return Err(BadPath(..)); } // no "../", no doubles
+    let b = raw.remove(&e.path).ok_or(FileMissing(..))?;                // listed file must be in the zip
+    if b.len() as u64 != e.size || sha256_hex(&b) != e.sha256 { return Err(FileChanged(..)); } // and unchanged
+}
+if let Some((extra, _)) = raw.into_iter().next() { return Err(ExtraFile(extra)); } // nothing sneaked in
+```
+
+**3. Safety.**
+- **Fake or changed screens:** refused (wrong stamp, one byte changed, a file added, removed, doubled, a `../` path, a link, a zip bomb over 60 MB / 3,000 files).
+- **Your GitHub key:** in Windows' safe store; sent only to `api.github.com`; when GitHub redirects the download to its storage, the key is **not** sent there (a test breaks the code on purpose to prove this is caught). Read-only, this project only.
+- **Half-written download:** unpacked to a `.part` folder and renamed only when complete.
+- **Downloaded pages can't do more than the installer's own:** the same security rule (CSP), checked equal by a test.
+- **Nothing is used by itself:** "Get newest" only downloads and checks; you press "Use them"; "Back" returns to the installer's screens.
+- **The signing key** is not made yet: that needs your OK (it's a secret). Until then the section says "not set up" and accepts nothing.
+- **Tested:** a generator of 32,500 bundles with 14 kinds of tampering: 100 % right, ~99.5 % different shapes. 6/6 deliberate breaks in the checks + 2 in the download were caught. End to end: the script packed the real 39 screen files and the app accepted them; a bundle signed by another key was refused.
+- **GitHub minutes (your warning):** the Windows build now runs only on `main` or when started by hand; the screens build is started by hand only (~2–3 Linux minutes).
+
+**4. How it looks.** Settings → Tester (only in the tester installer):
+![Tester, newer screens found, Arabic dark](img/tester_found_ar_dark.png)
+![Tester, no GitHub key yet, English light](img/tester_nokey_en_light.png)
+```
+build server ──signs list──► screens.zip ──download (key → api.github.com only)──► app
+                                                          │ check stamp + every file
+                                                          ▼
+                                   screens/<commit>/  ──"Use them"──► window reloads
+```
+
+**5. Practice for Ali.** A bundle's list says `dist/index.html` is 1,204 bytes. Someone adds one space to that file and re-zips it, but keeps the old list and stamp. Which check refuses it, and what if they also change the list? (Answer: the size/fingerprint check → `FileChanged`. If they change the list too, the stamp no longer matches → `BadSignature`, because only the build server has the private key.)
+
+**6. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| digital signature | توقيع رقمي | a stamp only the private key can make; anyone with the public key can check it |
+| private / public key | مفتاح سري / مفتاح عام | the secret half signs, the public half only checks |
+| SHA-256 fingerprint | بصمة الملف | a short code that changes completely if one byte of the file changes |
+| manifest | قائمة الملفات | the list of every file with its size and fingerprint |
+| Credential Manager | خزنة ويندوز | Windows' own safe place for passwords and keys |
+| redirect | تحويل | when a server says "get it from this other address instead" |
+| CI minutes | دقائق البناء | GitHub's free build time per month (2,000) |
