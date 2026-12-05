@@ -31,4 +31,5 @@ pub mod router;
 pub mod status;
 pub mod stream;
 pub mod supervisor;
+pub mod trust;
 pub mod winjob;
