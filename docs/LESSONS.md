@@ -1163,3 +1163,50 @@ build server ──signs list──► screens.zip ──download (key → api.g
 | Credential Manager | خزنة ويندوز | Windows' own safe place for passwords and keys |
 | redirect | تحويل | when a server says "get it from this other address instead" |
 | CI minutes | دقائق البناء | GitHub's free build time per month (2,000) |
+
+## Lesson 28 — The checks Claude itself uses: copies, the exact model, "up to" (C1–C3: معايير Claude)
+
+**1. What we built and why.**
+*Analogy:* three dealers tell you a price. But two of them just forwarded the same WhatsApp message, so that's really one opinion. One quotes a price for the 5.2 while you asked about the 4.2. And one says "100 t" when the brochure says "*up to* 100 t". A careful buyer catches all three. Now the code does too.
+*Real thing:* `app/engine/src/crosscheck.rs`, all by code:
+- **C1 copies count once:** pages are cut into runs of 8 words. If half of the shorter page's runs are in the other page, it's a copy. Copies (and the same site) are one voice for ✓✓. The same fact *in other words* is real agreement and still counts.
+- **C2 the exact model:** reads model names (LTM 1100-4.2, GMK5250L, QY25K, "الـLTM…"). A number in the answer must stand next to the asked model in the page, not next to another model of the same family.
+- **C3 "up to / about / from" kept:** if every page gives the number with "up to / about / from" (English or Arabic, before or after it), the answer must keep that kind of word.
+
+**2. The key code** (`crosscheck.rs`, C1):
+```rust
+pub fn same_origin(a: &str, b: &str) -> bool {
+    let (sa, sb) = (shingles(a), shingles(b));            // every run of 8 words, as a short code
+    let (small, big) = if sa.len() <= sb.len() { (&sa, &sb) } else { (&sb, &sa) };
+    if small.len() < MIN_RUNS { return false; }           // a title or one table row is too short to judge
+    let shared = small.iter().filter(|h| big.contains(h)).count();
+    shared as f64 >= small.len() as f64 * COPY_SHARE      // half the runs shared → it's a copy
+}
+```
+
+**3. Safety.**
+- **No false ✓✓:** a copied article can't make a number look confirmed twice.
+- **No wrong model's numbers:** a figure for the 1100-5.2 is flagged when you asked about the 4.2.
+- **No lost "up to":** "100 t" when the page says "up to 100 t" is flagged (a crane's 100 t is only at short radius, so that matters).
+- **When it can't tell, it doesn't accuse:** no model next to the number, or a different family (an engine name), means no flag.
+- **Tested:** 3 generators × (10,000 normal + 10,000 HARD + 10,000 held-out) = 90,000 cases, all right. Variety 61–100 %. 7/7 deliberate breaks caught.
+- **Bugs found while testing (all fixed):** "GMK  6300L" (two spaces) wasn't seen as a model; "ATF 100G-4" was cut to "ATF100G"; "الـGMK-5150L" (Arabic joined on) hid the model; "more." at a sentence end didn't match "more"; "from 473,000 €" (euro after the number) wasn't read as "from".
+- **Said openly:** the older B5 generator had an answer that dropped "تقريبا" (about). The new check rightly flags that, so the generator's answer now says "حوالي" (also "about"), which also tests synonyms.
+
+**4. How it looks.** Waiting for your OK: U9–U12 on https://claude.ai/artifact/GUf8xXSwTRXceuTvJwzTyf
+```
+Price  €410,000 [1][2][3] ✓✓ two sites      ← [3] is a copy of [2]: 3 pages, 2 voices
+⚠ "The 4.2 has a 52 m boom [6]" — in [6], 52 m is next to the LTM 1100-5.2
+⚠ [5] says "up to 100 t" — the answer dropped "up to"
+```
+
+**5. Practice for Ali.** A page says: "LTM 1090-4.2: max. 90 t. LTM 1100-4.2: max. 100 t." The answer says "The LTM 1100-4.2 lifts 90 t [1]." Which check fires, and what if it said "lifts 100 t [1]"? (Answer: C2, because 90 is next to the 1090-4.2. With "100 t", C2 is fine, but C3 fires: the page says "max.", so the answer should say "up to 100 t".)
+
+**6. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| independent source | مصدر مستقل | a source that didn't copy another one |
+| syndicated / copied article | مقال منقول | the same article printed on several sites |
+| model code | كود الموديل | the exact name of a version, e.g. LTM 1100-4.2 |
+| qualifier | كلمة تحديد | "up to", "about", "from": words that change what a number means |
+| family | عيلة الموديل | the letters part, e.g. LTM, GMK |

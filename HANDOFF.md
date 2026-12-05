@@ -15,6 +15,16 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-05 (late night) — Claude's own source checks (C1–C3); R4 page updated, still waiting for OK
+- **Done:**
+  - Ali: "OK (note only): I want also the criteria u use in Claude" → the OK box was NOT ticked (note only). So R4 screens are still not OK'd.
+  - Built in code (587a588): `app/engine/src/crosscheck.rs`: C1 copies count once (8-word runs, half shared → copy) used for ✓✓ in chat.rs via `independent_sites`; C2 number must sit next to the exact model asked (`codes`, `other_thing`); C3 "up to / about / from" kept (`dropped_qualifier`). New CiteState OtherThing / QualifierDropped → saved as `other_thing` / `qualifier_dropped` (detail "n|model", "n|up_to"). Model told the two rules in research.rs. 90k generated + held-out 100 %, 7/7 mutations; 5 real bugs fixed. B5 generator answer changed openly (dropped "تقريبا" → "حوالي"). Lesson 28.
+  - R4 combined page: added U9–U12 (C1, C2, C3, all criteria + 3 fuzzy ones not built), republished same link https://claude.ai/artifact/GUf8xXSwTRXceuTvJwzTyf.
+  - Real-engine chat tests: 7/9 full runs green on the new code; the 2 failures were in different tests at the tiny model's plan step (garbled plan), before any code changed today; old code 3/3. Watch it; if it repeats, make the plan step's fallback stricter.
+- **Waiting on Ali:** OK (tick the box) on the R4 page incl. U9–U12, and whether he wants U12's fuzzy criteria; signing key OK; $0 budget; Windows run OK; answer on public/private repo (I advised against it).
+- **Next step:** on OK, build R4 screens exactly as the page (incl. warning lines for other_thing / qualifier_dropped). No CI runs without Ali's OK.
+- **Lesson:** "Lesson 28" in docs/LESSONS.md.
+
 ### 2026-12-05 (night) — R4 accuracy checks + T1 tester build; GitHub minutes saved
 - **Done:**
   - Ali's picks: A1 A3 B2 B3 B4 (note: "only if sure of both, accurate from the first time, tools to say which is more reliable") B5, T1 OK. R4 combined page published: https://claude.ai/artifact/GUf8xXSwTRXceuTvJwzTyf (MOCKUPS.md, "Waiting for Ali's OK").
