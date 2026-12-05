@@ -15,6 +15,16 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-05 (night, 3) — Locked code box (C-AI + C-U1–U4 + K-U5) and hold-until-checked
+- **Done:**
+  - Hold the answer until it is checked (Ali: "Yes"): text after a tool call is held, "Checking…" shows, a wrong number is never shown; the AI rewrites the whole answer if code finds a mismatch (commit bf1b0dc).
+  - New crate `app/codebox` (fresh run folder, read-only copies in `in/`, writes only in `out/`, 10 s / 1 GB / 64 KB). Walls: Windows AppContainer + Job Object (`src/windows.rs`), Linux bubblewrap, plus `app/sidecar/codebox/runner.py` (audit hook). Tests: every escape refused, OS wall holds alone, 2,500 per run, 10,000 + held-out: 0 failures (seeds 12, 88001).
+  - `run_code` tool in the chat (`src-tauri/src/code_tool.rs`): asks every time for internet or saving (Allow once / No), saved files never replace ("(2)"), only files Ali named, 3 tries then stop, skill scripts run only in the box. Screen: "Ran code in the locked box" + "Show code + output", ask card. Tests `tests/code_chat.rs` (7), all desktop tests + clippy green, front end 130 passed. Screens `docs/img/code_*` (English, light/dark, desktop/phone).
+- **Not done / blocked:** the Windows wall is compiled (`cargo check --target x86_64-pc-windows-msvc`) but never RUN on Windows: needs the PX13 or one hand-started Windows CI run (Ali's OK; Actions minutes low). Python is not yet packed with the Windows installer (the box needs `python` on PATH or SUPERAPP_PYTHON). Real-model tool-call rates not measured (PX13).
+- **Waiting on Ali:** OK to run the Windows CI once by hand; real test on the PX13.
+- **Next step:** task 15 X-U1–U4 (maths lines: "I understood", ✓ checked + Show steps, maths panel, approximate in coral), then F-AI files, M-U lines, Phase 1 list (8 = copy-prompt card).
+- **Lesson:** Lesson 40 — The locked code box.
+
 ### 2026-12-05 (late night, 2) — English interface first (Ali's rule)
 - **Done:** Ali: "English interface only, the Arabic later, but save the already made pages". `i18n.ts`: `EN` required, `AR` optional per line (falls back to English), `arabicLater()` lists lines waiting for Arabic (0 today). All 607 Arabic lines kept; `tests/i18n.test.ts` now checks none is lost (≥ 607), placeholders match, Arabic is Arabic, missing Arabic shows English. Rule written in `CLAUDE.md` ("Every change, everywhere"). Front end 124 passed.
 - **Not done / blocked:** nothing new.

@@ -100,18 +100,24 @@ pub struct ToolNote {
     pub memory_id: Option<u64>,
     #[serde(default)]
     pub group: String,
+    /// run_code: the code, its output and what was saved ("Show code + output").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<crate::code_tool::CodeDetail>,
 }
 
 #[derive(Default)]
 pub struct ToolBox {
     pub maths: Option<MathsHelper>,
     pub memory: Option<MemoryStore>,
+    /// C-AI: the locked code box (missing on a computer where it can't be locked: then not offered).
+    pub code: Option<crate::code_tool::CodeTool>,
 }
 
 impl ToolBox {
     /// The tools this laptop has right now (a missing helper is simply not offered).
     pub fn specs(&self) -> Vec<ToolSpec> {
         let mut v = vec![];
+        if self.code.is_some() { v.push(crate::code_tool::spec()); }
         if self.maths.is_some() {
             v.push(ToolSpec { name: "maths".into(), description: "Exact maths by a computer algebra helper that checks its own answers. Use it for equations, derivatives, integrals, limits, matrices, simplifying and any calculation that is not trivial; never work these out in your head. Write maths with ^ for powers, * optional, sqrt(), pi, e, I. Then explain the steps simply.".into(), parameters: json!({
                 "type": "object",

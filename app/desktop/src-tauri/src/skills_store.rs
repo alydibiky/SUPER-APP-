@@ -141,6 +141,14 @@ impl SkillStore {
         d.join("SKILL.md").is_file().then_some(d)
     }
 
+    /// K-U5: one of a skill's own files, for the locked code box (only a real file the skill
+    /// folder lists; never a link, never outside the folder).
+    pub fn script_path(&self, name: &str, rel: &str) -> Option<PathBuf> {
+        let d = self.user_dir(name)?;
+        let rel = rel.trim().replace('\\', "/");
+        list_files(&d).contains(&rel).then(|| d.join(&rel)).filter(|p| std::fs::symlink_metadata(p).map(|m| m.file_type().is_file()).unwrap_or(false))
+    }
+
     /// Every skill: built-in first, then Ali's own by name. A folder whose SKILL.md is broken is left out.
     pub fn list(&self) -> Vec<SkillRow> {
         let off = self.state().off;

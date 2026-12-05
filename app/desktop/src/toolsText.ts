@@ -1,6 +1,6 @@
 // Every line the chat shows about the AI's own tools (X-AI maths, M-AI memory) and code's number check
 // (AI1), from i18n, so both languages are tested together. The screen only draws these lines.
-import type { ToolCheck, ToolNote } from "./chat";
+import type { CodeAsk, ToolCheck, ToolNote } from "./chat";
 import { localDigits, t, type Key, type Lang } from "./i18n";
 
 // maths, names and Ali's own words are isolated, so Arabic around them can't flip them
@@ -18,6 +18,7 @@ export function toolWorkingLine(lang: Lang, n: ToolNote): string {
   if (n.tool === "maths") return t(lang, "tools.maths.working", { input: LTR(short(n.input)) });
   if (n.tool === "remember") return t(lang, "tools.remember.working");
   if (n.tool === "recall") return t(lang, "tools.recall.working", { query: AUTO(short(n.input, 60)) });
+  if (n.tool === "run_code") return t(lang, "tools.code.working", { purpose: AUTO(short(n.input)) });
   return t(lang, "tools.other.working", { name: LTR(n.tool) });
 }
 
@@ -38,6 +39,7 @@ export function toolDoneLine(lang: Lang, n: ToolNote): string {
     if (why === "full") return t(lang, "tools.remember.full", { n: localDigits(lang, "5,000") });
     return t(lang, "tools.remember.refused");
   }
+  if (n.tool === "run_code") return codeDoneLine(lang, n);
   if (n.tool === "recall") {
     const k = Number(n.output) || 0;
     return t(lang, k ? "tools.recall.found" : "tools.recall.none", { query: AUTO(short(n.input, 60)), n: localDigits(lang, String(k)) });
@@ -45,13 +47,33 @@ export function toolDoneLine(lang: Lang, n: ToolNote): string {
   return t(lang, n.ok ? "tools.other.done" : "tools.other.failed", { name: LTR(n.tool) });
 }
 
+/** C-U3: one line for a run in the locked box; the code and output sit behind "Show code + output". */
+function codeDoneLine(lang: Lang, n: ToolNote): string {
+  const purpose = AUTO(short(n.input));
+  const tries = n.code?.tries ?? 1;
+  const extra = (s: string) => (tries > 1 ? s + " · " + t(lang, "tools.code.try", { n: localDigits(lang, String(tries)) }) : s);
+  if (n.output === "ok") return extra(t(lang, "tools.code.done", { purpose }));
+  if (n.output.startsWith("saved:")) return extra(t(lang, "tools.code.saved", { purpose, n: localDigits(lang, n.output.slice(6)) }));
+  if (n.output === "timed_out") return t(lang, "tools.code.timed_out", { purpose, n: localDigits(lang, String(tries)) });
+  if (n.output === "failed") return t(lang, "tools.code.failed", { purpose, n: localDigits(lang, String(tries)) });
+  if (n.output === "stopped") return t(lang, "tools.code.stopped");
+  const why = n.output.startsWith("refused:") ? n.output.slice(8) : "code";
+  return t(lang, (["internet", "file", "nobox", "empty"].includes(why) ? "tools.code.refused." + why : "tools.code.refused.code") as Key, { purpose });
+}
+
+/** C-U2: the question on the card, and its file lines. */
+export function codeAskLine(lang: Lang, a: CodeAsk): string {
+  return a.why === "internet" ? t(lang, "tools.code.ask.internet", { purpose: AUTO(short(a.purpose)) }) : t(lang, "tools.code.ask.save", { n: localDigits(lang, String(a.files.length)) });
+}
+export const codeAskFiles = (a: CodeAsk) => a.files.map(([name, size]) => `${LTR(name)} · ${size < 1024 ? size + " B" : Math.round(size / 1024) + " KB"}`);
+
 /** "Undo" is offered only for a fact that was newly saved in this answer and not undone yet. */
 export const canUndo = (n: ToolNote) => n.tool === "remember" && n.output === "saved" && typeof n.memory_id === "number";
 
 /** Code's check of the answer's numbers against the tools' results (AI1). */
 export function toolCheckLine(lang: Lang, c: ToolCheck): string {
   const list = c.unknown.map(LTR).join(lang === "ar" ? "، " : ", ");
-  if (c.verdict === "ok" || c.unknown.length === 0) return t(lang, "tools.check.ok", { n: localDigits(lang, String(c.numbers)) });
+  if (c.verdict === "ok" || c.unknown.length === 0) return c.numbers === 1 ? t(lang, "tools.check.ok1") : t(lang, "tools.check.ok", { n: localDigits(lang, String(c.numbers)) });
   if (c.verdict === "fixed") return t(lang, "tools.check.fixed", { list });
   if (c.verdict === "still_unknown") return t(lang, "tools.check.still", { list });
   if (c.verdict === "model_says_ok") return t(lang, "tools.check.model_ok", { list });

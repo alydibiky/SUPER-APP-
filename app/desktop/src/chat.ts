@@ -36,6 +36,8 @@ export type ChatEvent =
   | { kind: "tool_check"; check: ToolCheck }
   /** Ali's "Yes" (2026-12-05): the answer after a tool ran is held while code checks its numbers. */
   | { kind: "checking" }
+  /** C-U2: the turn waits for Ali's Allow once / No. */
+  | { kind: "code_ask"; ask: CodeAsk }
   /** The AI's rewrite after a wrong number: replaces the whole answer (the wrong one was never shown). */
   | { kind: "replace"; text: string }
   | { kind: "done"; model: string; finish: string; first_ms: number | null; total_ms: number; load_ms: number }
@@ -43,7 +45,18 @@ export type ChatEvent =
 
 /** What one tool did (src-tauri/src/tool_box.rs). output — maths: the answers; remember: saved | already |
  *  refused:<why>; recall: how many facts were found. */
-export interface ToolNote { tool: string; ok: boolean; input: string; output: string; kind?: string; checked?: boolean; memory_id?: number; group?: string }
+export interface ToolNote { tool: string; ok: boolean; input: string; output: string; kind?: string; checked?: boolean; memory_id?: number; group?: string; code?: CodeDetail }
+/** C-U3: what "Show code + output" holds (src-tauri/src/code_tool.rs). */
+export interface CodeDetail { code: string; stdout: string; stderr: string; exit: number | null; timed_out: boolean; ms: number; tries: number; internet: boolean; saved: string[]; not_saved: string[] }
+/** C-U2: the code wants the internet or to save files: Allow once / No. files: [name, bytes]. */
+export interface CodeAsk { id: number; why: "internet" | "save"; purpose: string; code: string; files: [string, number][] }
+
+/** Ali's tap on the code box's question. */
+export async function codeAnswer(id: number, allow: boolean): Promise<void> {
+  if (inTauri()) await invoke("code_answer", { id, allow });
+  else previewCodeAnswer?.(allow);
+}
+let previewCodeAnswer: ((allow: boolean) => void) | null = null;
 /** verdict: ok | fixed (rewritten before showing) | still_unknown (rewrite still has unknown numbers) | model_says_ok | unchecked. */
 export interface ToolCheck { numbers: number; unknown: string[]; verdict: string; fix?: string }
 
@@ -516,7 +529,8 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {})
     : quote ? [{ step: "read", name: "crane-quotation", detail: "" }, { step: "file", name: "crane-quotation", detail: "reference/rates.md" }] : [];
   for (const st of skillSteps) { await new Promise((r) => setTimeout(r, 250)); emit({ kind: "skill", ...st }); }
   // X-AI / M-AI preview: the tools the real model calls itself (the real maths is SymPy, checked by code)
-  const pt = !searched && !makeSkill && !quote ? previewTools(text, ar) : null;
+  const pc = !searched && !makeSkill && !quote ? previewCode(text) : null;
+  const pt = !searched && !makeSkill && !quote && !pc ? previewTools(text, ar) : pc ? await pc(emit) : null;
   for (const [phase, note] of pt?.events ?? []) { await new Promise((r) => setTimeout(r, 250)); if (phase === "call" && note === pt?.events[0][1] && pt.check) emit({ kind: "checking" }); emit({ kind: "tool", phase, note }); }
   const deep = !!searched && opts.depth === "deep";
   const words = (pt ? pt.answer : makeSkill ? PREVIEW_CREATOR[ar ? "ar" : "en"] : quote ? (ar ? "ده رد تجريبي في المعاينة باستخدام مهارة عرض سعر الونش. الرد الحقيقي هييجي من الموديل على اللابتوب." : "This is a preview answer using the crane-quotation skill. The real answer comes from the model on your laptop.") : deep ? PREVIEW_DEEP_ANSWER[ar ? "ar" : "en"] : searched
@@ -570,6 +584,34 @@ function previewTools(text: string, ar: boolean): { events: ["call" | "done", To
       ? (ar ? "الحلول x = 10 و x = 16 (ده عرض تجريبي)." : "The answers are x = 10 and x = 16 (preview).")
       : (ar ? "المعادلة ليها حلّين: x = 10 و x = 15. عوّض بيهم: 10² − 25×10 + 150 = 0 ✓ (ده عرض تجريبي)." : "The equation has two answers: x = 10 and x = 15. Put them back: 10² − 25×10 + 150 = 0 ✓ (preview)."),
     check: wrong ? { numbers: 2, unknown: ["16"], verdict: "fixed", fix: ar ? "الحلول x = 10 و x = 15 (ده عرض تجريبي)." : "The answers are x = 10 and x = 15 (preview)." } : { numbers: 6, unknown: [], verdict: "ok" },
+  };
+}
+
+/** C-AI preview (Ali's example: the average of three day rates, then a table saved as a file). The real
+ *  code is written by the model and runs in the locked box in Rust. */
+function previewCode(text: string): ((emit: (e: ChatEvent) => void) => Promise<{ events: ["call" | "done", ToolNote][]; answer: string; check?: ToolCheck }>) | null {
+  if (!/average|متوسط|run code|table|جدول/i.test(text)) return null;
+  const save = /table|جدول|save|احفظ/i.test(text);
+  const purpose = save ? "Make the day-rate table as rates.csv" : "Average of the three day rates";
+  const code = save ? "rates = {'LTM 1100': 1200, 'GMK 5250': 1350, 'AC 100': 980}\nwith open('out/rates.csv', 'w') as f:\n    f.write('crane,day rate (KWD)\\n')\n    for k, v in rates.items():\n        f.write(f'{k},{v}\\n')\nprint(len(rates), 'rows')" : "rates = [1200, 1350, 980]\nprint(sum(rates) / len(rates))";
+  return async (emit) => {
+    const call: ToolNote = { tool: "run_code", ok: false, input: purpose, output: "" };
+    emit({ kind: "checking" });
+    emit({ kind: "tool", phase: "call", note: call });
+    await new Promise((r) => setTimeout(r, 300));
+    let saved: string[] = []; let notSaved: string[] = [];
+    if (save) {
+      const allow = await new Promise<boolean>((res) => { previewCodeAnswer = res; emit({ kind: "code_ask", ask: { id: 1, why: "save", purpose, code, files: [["rates.csv", 66]] } }); });
+      previewCodeAnswer = null;
+      if (allow) saved = ["C:\\Users\\Ali\\Documents\\Super App\\Code results\\rates.csv"]; else notSaved = ["rates.csv"];
+    }
+    const stdout = save ? "3 rows\n" : "1176.6666666666667\n";
+    const done: ToolNote = { tool: "run_code", ok: true, input: purpose, output: saved.length ? "saved:1" : "ok", code: { code, stdout, stderr: "", exit: 0, timed_out: false, ms: 61, tries: 1, internet: false, saved, not_saved: notSaved } };
+    return {
+      events: [["done", done]],
+      answer: save ? (saved.length ? "I made the table with 3 cranes and saved it as rates.csv in Documents › Super App › Code results (preview)." : "I made the table with 3 cranes, but didn't save it, as you said (preview).") : "The average day rate is 1176.67 KWD (preview).",
+      check: { numbers: save ? 1 : 1, unknown: [], verdict: "ok" },
+    };
   };
 }
 

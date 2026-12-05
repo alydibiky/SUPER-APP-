@@ -5,7 +5,7 @@ import { localDigits, plural, t, type Key, type Lang } from "./i18n";
 import { jobLabel } from "./modelsText";
 import type { Job } from "./models";
 import type { SkillStep } from "./skillsText";
-import type { ToolCheck, ToolNote } from "./chat";
+import type { CodeAsk, ToolCheck, ToolNote } from "./chat";
 import { addToolEvent } from "./toolsText";
 
 export interface Turn {
@@ -53,6 +53,8 @@ export interface Turn {
   toolCheck?: ToolCheck;
   /** The answer after a tool ran is being held while code checks its numbers. */
   checking?: boolean;
+  /** C-U2: the code box's question, waiting for Ali's tap (cleared when the tool finishes). */
+  codeAsk?: CodeAsk;
 }
 
 export const newTurn = (user: string, depthPick?: Turn["depthPick"]): Turn => ({ user, depthPick, answer: "", thinking: "", unload: [], loading: false });
@@ -81,9 +83,10 @@ export function apply(turn: Turn, e: ChatEvent): Turn {
     case "web_failed": return { ...turn, web: { ...turn.web, query: turn.web?.query ?? "", failed: e.code } };
     case "skill": return { ...turn, skills: [...(turn.skills ?? []), { step: e.step, name: e.name, detail: e.detail }] };
     case "skill_made": return { ...turn, made: { name: e.name, description: e.description, text: e.text } };
-    case "tool": return { ...turn, loading: false, tools: addToolEvent(turn.tools, e.phase, e.note) };
+    case "tool": return { ...turn, loading: false, tools: addToolEvent(turn.tools, e.phase, e.note), codeAsk: e.phase === "done" ? undefined : turn.codeAsk };
     // the same "✎" line Rust saves in the chat file, so a reopened chat looks exactly like this one
     case "checking": return { ...turn, checking: true };
+    case "code_ask": return { ...turn, codeAsk: e.ask };
     case "replace": return { ...turn, answer: e.text };
     case "tool_check": return { ...turn, toolCheck: e.check, checking: false };
     case "money": return { ...turn, loading: false, money: e.card };

@@ -8,6 +8,7 @@ const LTR = (s: string) => "⁨" + s + "⁩"; // names and paths stay left-to-ri
 /** One line in the answer's steps: reading a skill, one of its files, or scripts waiting for the code box. */
 export function skillStepLine(lang: Lang, s: SkillStep): string {
   if (s.step === "file") return t(lang, "skills.step.file", { file: LTR(s.detail), name: LTR(s.name) });
+  if (s.step === "scripts_ready") return t(lang, "skills.step.scripts_ready", { name: LTR(s.name) });
   if (s.step === "scripts_wait") return t(lang, "skills.step.scripts", { name: LTR(s.name) });
   return t(lang, "skills.step.read", { name: LTR(s.name) });
 }

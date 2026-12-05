@@ -36,3 +36,6 @@ Checked 2026-12-03. Licences were read from each project's LICENSE file. Activit
 7. Phone: how often iroh needs its relay on Egyptian mobile data; Honor battery saver.
 
 No reliable open-source way was found to read AMD's VGM setting on Windows. The app will measure it instead (compare Vulkan heap, DXGI and Task Manager numbers).
+
+## Locked code box (2026-12-05, C-AI)
+- **OpenAI Codex CLI, `codex-rs/windows-sandbox-rs` and `linux-sandbox`** (Apache-2.0, commit `dba4920b862478979ea97a4cc77b9e0a4fd8b0af`): studied for how to lock a process on Windows (restricted tokens, job objects, firewall rules, ACLs). Not copied: it is ~21,000 lines and needs admin set-up for sandbox users. Our `app/codebox` uses the smaller standard route for one Python process: AppContainer + Job Object (no admin). Linux tests use bubblewrap (LGPL program, run as a separate tool, not linked into the app).

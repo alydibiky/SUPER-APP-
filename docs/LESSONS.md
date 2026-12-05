@@ -1761,3 +1761,56 @@ Ali: "حل x² − 25x + 150 = 0"
 - sidecar / برنامج مساعد جنب التطبيق: a small separate program (here Python) the app talks to.
 - verdict / الحكم: what code decided after checking (ok, fixed…).
 - undo / تراجع: put back what was just done.
+
+## Lesson 40 — The locked code box, like Claude's (صندوق الكود المقفول)
+
+**1. What we built and why.**
+*Analogy:* a lab with a glass wall. The engineer (the AI) can do any experiment inside: mix, measure, calculate. But the room has no door to the street (no internet), no window into your office (your files), a timer that switches the lights off after 10 seconds, and anything he makes stays on the bench until **you** say "take it out".
+*Real explanation:* your picks were C-AI + C-U1–U4 + K-U5 (2026-12-05, "exactly like Claude").
+- **C-AI:** the AI writes Python, calls the tool `run_code`, reads the output or the error, fixes its code and explains. Nobody writes the code by hand.
+- **C-U1:** reading and maths code runs by itself, in a fresh folder: `main.py`, `in/` (read-only **copies** of files you named), `out/` (the only place it can write), with a 10-second limit, a 1 GB limit and 64 KB of output kept.
+- **C-U2:** internet, or saving a file into your folder, asks **every time**: Allow once / Show code / No. A saved file goes to `Documents › Super App › Code results` and never replaces another ("rates (2).csv").
+- **C-U3:** one line "💻 Ran code in the locked box: …" with **Show code + output**.
+- **C-U4:** a failed run goes back to the AI with its error, up to 3 tries; then it must stop and say what went wrong.
+- **K-U5:** a skill's Python scripts can be copied into the box and run there, nowhere else.
+- **Two walls:**
+  - **The operating system** (the real wall, `app/codebox`): on Windows an **AppContainer** (the same kind of box Microsoft Store apps live in: no network unless allowed, no access to your documents) inside a **Job Object** (one process only, memory limit, killed when time is up or the app closes). On Linux (the build server) bubblewrap.
+  - **Inside Python** (`app/sidecar/codebox/runner.py`): an audit hook refuses starting programs, native code, network, and writing outside `out/`.
+
+**2. The key code** (`code_tool.rs`, shortened)
+```rust
+if *failed >= MAX_TRIES { return err("3 tries failed: tell Ali what went wrong"); }   // C-U4
+for f in files { if !named_by_ali(f, ali_texts) { return err("not a file Ali named"); } } // only his files
+if internet && !ask(CodeAsk { why: "internet", .. }) { return err("Ali said No"); }     // C-U2
+let o = self.cb.run(&code, &files, &Limits { network: internet, ..Limits::default() })?; // the locked box
+if o.ok() && save && ask(CodeAsk { why: "save", files: made, .. }) {                     // C-U2 again
+    for f in made { save_unique(&self.save_dir, &f, ..)?; }                               // never overwrite
+}
+self.cb.clean(&o);                                                                         // the run's folder goes
+if !o.ok() { *failed += 1; }   // the AI gets the error and "n tries left"
+```
+
+**3. Safety.**
+- **Your files:** the AI can copy in only a path that appears in **your own message**; copies are read-only; originals are never opened for writing.
+- **Internet / saving:** only after your tap, every time; Stop counts as No.
+- **The OS wall alone holds:** a test removes the Python wall and proves bubblewrap alone still blocks the internet, `/root`, `/etc/passwd`, `/home` and writing to `/usr`.
+- **Tests:** 10 box tests (escapes: internet ×2, reading home/other folders, writing outside, deleting an input, `os.system`, `subprocess`, `fork`, `ctypes`, `_posixsubprocess`, killing the app, adding a hook then starting a program; limits: time, 3 GB memory, output flood, even straight to the file handle); generator **2,500 every run + 10,000 + 10,000 held-out = 22,500/22,500** (half real maths with exact answers, half escapes, with Arabic comments, emoji, blank lines). 7 chat tests (runs + number check, 3 tries then stop, internet asks, save asks + "(2)" + No keeps nothing, only files you named, skill scripts only from the skill in use, never `../`). Screen lines 22,500.
+- *Found while testing:* adding a second audit hook is **not** a way out (Python never lets a new hook remove ours), so it is tested as "add a hook, then try to start a program" instead.
+- **Not tested yet (honest):** the **Windows** wall has been compiled and checked for Windows here, but it has **not run on Windows yet**. It needs one run on your PX13 (or one Windows test run with your OK, because of the GitHub minutes). Until then, on Windows the box is built but unproven. Python itself must also be packed with the app for Windows (open item).
+
+**4. How it looks.** `docs/img/code_ran_light.png` (line + Show code + output), `docs/img/code_ask_dark.png` (Save? card with the code shown), `docs/img/code_saved_light.png`.
+```
+AI: run_code{purpose, code}  →  box: fresh folder, no net, 10 s  →  output / error
+       ↑ fix (max 3 tries) ←──────── error ─┘
+save / internet  →  card: Allow once | Show code | No   (only your tap)
+```
+
+**5. Practice for Ali.** Ask the chat: "What is the average of 1200, 1350 and 980?" Open **Show code + output** and find the line that adds the numbers. Then ask: "Make the rate table and save it", tap **Show code**, and find where it writes `out/rates.csv` before you tap Allow once.
+
+**6. New terms.**
+- sandbox / صندوق مقفول: a place where a program runs without reaching the rest of the computer.
+- AppContainer / حاوية تطبيق: Windows' own sandbox for apps.
+- Job Object / مهمة ويندوز: Windows' way to limit time, memory and child programs for a group of processes.
+- audit hook / مراقب داخلي: Python code that is told before risky actions and can refuse them.
+- read-only copy / نسخة للقراءة بس: a copy that can be read but not changed.
+- timeout / مهلة: the most time allowed before it is stopped.

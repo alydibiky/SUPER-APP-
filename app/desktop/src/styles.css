@@ -261,4 +261,6 @@ label.radio input{accent-color:var(--acc)}
 .skillsteps { color: var(--run); }
 .toolsteps { color: var(--run); }
 .toolsteps li { overflow-wrap: anywhere; }
+.codebox { margin: 4px 0 2px; color: var(--ink, inherit); }
+.codepre { white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; margin: 2px 0 6px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, currentColor 7%, transparent); max-height: 320px; overflow: auto; }
 button.link { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }

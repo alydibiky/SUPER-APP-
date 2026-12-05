@@ -9,6 +9,7 @@ pub mod models;
 pub mod memory_store;
 pub mod skills_store;
 pub mod tool_box;
+pub mod code_tool;
 pub mod money_turn;
 pub mod tester;
 pub mod tester_desk;
@@ -356,6 +357,12 @@ fn skills_export(app: tauri::AppHandle, chat: tauri::State<'_, chat::ChatDesk>, 
     skill_store(&chat)?.export_to(&name, &dir).map(|p| p.display().to_string()).map_err(|e| e.code())
 }
 
+/// C-U2: Ali's tap on the code box's question (Allow once = true, No = false).
+#[tauri::command]
+fn code_answer(chat: tauri::State<'_, chat::ChatDesk>, id: u64, allow: bool) -> bool {
+    chat.code_answer(id, allow)
+}
+
 /// "Undo" on "🧠 Remembered …" (M-AI): the fact moves to the memory trash (nothing deleted for good).
 #[tauri::command]
 fn memory_undo(chat: tauri::State<'_, chat::ChatDesk>, id: u64) -> Result<(), String> {
@@ -603,6 +610,16 @@ pub fn run() {
                 .as_ref()
                 .map(|d| d.join("memory").join("memory.json"))
                 .unwrap_or_else(|| std::path::PathBuf::from("memory.json"));
+            // C-AI: the locked code box runs in the app's folder; files Ali allows go to Documents/Super App/Code results.
+            let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf()));
+            let code = code_tool::find_runner(exe_dir.clone()).map(|runner| code_tool::CodeTool {
+                cb: superapp_codebox::CodeBox {
+                    python: code_tool::python(),
+                    runner,
+                    root: data.as_ref().map(|d| d.join("codebox")).unwrap_or_else(|| std::env::temp_dir().join("superapp-codebox")),
+                },
+                save_dir: app.path().document_dir().map(|d| d.join("Super App").join("Code results")).unwrap_or_else(|_| std::path::PathBuf::from("Code results")),
+            });
             // Ali's skills (K-U1–U5) sit in the app's folder on this laptop too.
             let skills_dir = data
                 .as_ref()
@@ -618,6 +635,7 @@ pub fn run() {
                         maths: tool_box::MathsHelper::find(std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf()))),
                         // M-AI: what the AI remembers, on this laptop only
                         memory: Some(memory_store::MemoryStore::new(memory_file)),
+                        code,
                     }),
             );
             app.manage(MeaningDesk(ModelsDesk::new(
@@ -696,7 +714,8 @@ pub fn run() {
             skills_import,
             skills_save_made,
             skills_export,
-            memory_undo
+            memory_undo,
+            code_answer
         ])
         .build(tauri::generate_context!())
         .expect("error while building the app")

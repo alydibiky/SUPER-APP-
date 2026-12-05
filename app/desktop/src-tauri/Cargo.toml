@@ -19,6 +19,7 @@ tauri = { version = "=2.13.0", features = [] }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
 superapp-engine = { path = "../../engine" }
+superapp-codebox = { path = "../../codebox" }
 superapp_tools = { path = "../../tools" }
 # T1 tester build (Ali 2026-12-05): check that downloaded screens were signed by our build server.
 # ed25519-dalek BSD-3-Clause, zip MIT (only the deflate reader GitHub's zips use), sha2 MIT OR Apache-2.0. Exact versions.

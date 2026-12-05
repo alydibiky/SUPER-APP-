@@ -5,8 +5,8 @@ import { datesUseEgypt, HIJRI_QUERY, type DateCard } from "./chat";
 import { alsoMoves, dateBig, dateCopy, dateSub, differsLine, fixError, holFoot, holidayLines, hijriText, kindTag, sitesLine, whyLaptop, workingMinus, workingRange } from "./dateText";
 import { clearChat, currentChat, onChat, openChat, sendChat, stopChat, type Depth, type MoneyAsk, type MoneyCard, type MoneyFix, type SendOpts, type Source, type WebChoice } from "./chat";
 import { saveMadeSkill } from "./skills";
-import { memoryUndo, type ToolNote } from "./chat";
-import { canUndo, checkWarns, toolCheckLine, toolDoneLine, toolWorkingLine } from "./toolsText";
+import { codeAnswer, memoryUndo, type CodeAsk, type ToolNote } from "./chat";
+import { canUndo, checkWarns, codeAskFiles, codeAskLine, toolCheckLine, toolDoneLine, toolWorkingLine } from "./toolsText";
 import { existsName, skillError, skillStepLine, withoutSkillBlock } from "./skillsText";
 import { apply, askLine, choiceLabel, moneyAskTitle, moneyBank, moneyCheck, moneyHidesAnswer, moneyMaths, moneyRate, moneyRead, moneyResult, moneySource, moneySteps, busy, checkedLines, citeWarnings, copyLines, copyTag, errorLine, fromSaved, isReport, levelTag, loadingLine, marksKey, metaLine, newTurn, PLAN_MAX, planLines, privateLine, reportStats, resendOpts, savedLine, searchingTitle, shownAnswer, sourceLine, stepLines, webFailedLine, webWhy, whyLines, type Turn } from "./chatText";
 import { localDigits, t, type Lang } from "./i18n";
@@ -224,7 +224,37 @@ function ToolLine({ lang, note, done }: { lang: Lang; note: ToolNote; done: bool
         <> · <button className="link" data-testid="tool-undo" onClick={() => memoryUndo(note.memory_id!).then(() => setUndo("done"), () => setUndo("failed"))}>{t(lang, "tools.remember.undo")}</button></>
       )}
       {undo === "failed" && <span className="warn"> · {t(lang, "tools.remember.undoFailed")}</span>}
+      {note.code && (
+        <details className="codebox" data-testid="code-details">
+          <summary className="mute">{t(lang, "tools.code.show")}</summary>
+          <div className="mute small">{t(lang, "tools.code.code")}</div>
+          <pre dir="ltr" className="codepre" data-testid="code-text">{note.code.code}</pre>
+          {note.code.stdout && (<><div className="mute small">{t(lang, "tools.code.output")}</div><pre dir="auto" className="codepre" data-testid="code-out">{note.code.stdout}</pre></>)}
+          {note.code.stderr && (<><div className="mute small">{t(lang, "tools.code.errors")}</div><pre dir="ltr" className="codepre warn">{note.code.stderr}</pre></>)}
+          {note.code.saved.length > 0 && (<><div className="mute small">{t(lang, "tools.code.savedTo")}</div><ul className="lines">{note.code.saved.map((p) => <li key={p} dir="ltr">{p}</li>)}</ul></>)}
+          {note.code.not_saved.length > 0 && <div className="mute small">{t(lang, "tools.code.notSaved")}: {note.code.not_saved.join(", ")}</div>}
+        </details>
+      )}
     </li>
+  );
+}
+
+/** C-U2: the code wants the internet or to save files. Only Ali's tap lets it; the turn waits. */
+function CodeAskCard({ lang, ask }: { lang: Lang; ask: CodeAsk }) {
+  const [show, setShow] = useState(false);
+  const [sent, setSent] = useState(false);
+  const answer = (allow: boolean) => { setSent(true); codeAnswer(ask.id, allow); };
+  return (
+    <div className="webcard" role="alertdialog" data-testid="code-ask">
+      <b dir="auto">{codeAskLine(lang, ask)}</b>
+      {ask.files.length > 0 && <ul className="lines">{codeAskFiles(ask).map((f) => <li key={f} dir="ltr">{f}</li>)}</ul>}
+      {show && <pre dir="ltr" className="codepre" data-testid="code-ask-code">{ask.code}</pre>}
+      <div className="row wrap">
+        <button className="gold" disabled={sent} onClick={() => answer(true)} data-testid="code-allow">{t(lang, "tools.code.allow")}</button>
+        <button className="ghost" onClick={() => setShow(!show)} data-testid="code-show">{t(lang, show ? "tools.code.hideCode" : "tools.code.showCode")}</button>
+        <button className="ghost" disabled={sent} onClick={() => answer(false)} data-testid="code-no">{t(lang, "tools.code.no")}</button>
+      </div>
+    </div>
   );
 }
 
@@ -330,7 +360,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
             <div className="you" dir="auto">{tn.user}</div>
             <div className="ans">
               {tn.loading && <p className="mute small">{loadingLine(lang, tn, names)}</p>}
-              {!tn.loading && busy(tn) && !tn.answer && !(tn.web && !tn.web.sources && !tn.web.failed) && <p className="mute small">{t(lang, "chat.thinking")}</p>}
+              {!tn.loading && busy(tn) && !tn.answer && !tn.codeAsk && !(tn.web && !tn.web.sources && !tn.web.failed) && <p className="mute small">{t(lang, "chat.thinking")}</p>}
               {tn.understood && tn.understood.text && (
                 <p className="small understood" dir="auto" data-testid="understood">💡 {t(lang, "web.understood")} {tn.understood.text}{tn.understood.deep && <span className="mute"> · {t(lang, "web.deep")}</span>}</p>
               )}
@@ -340,7 +370,8 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
               {tn.tools && tn.tools.length > 0 && (
                 <ul className="steps small toolsteps" data-testid="tool-steps">{tn.tools.map((x, j) => <ToolLine key={j} lang={lang} note={x.note} done={x.done} />)}</ul>
               )}
-              {tn.checking && !tn.toolCheck && busy(tn) && <p className="mute small" data-testid="tool-checking">{t(lang, "tools.checking")}</p>}
+              {tn.codeAsk && busy(tn) && <CodeAskCard key={tn.codeAsk.id} lang={lang} ask={tn.codeAsk} />}
+              {tn.checking && !tn.toolCheck && !tn.codeAsk && busy(tn) && <p className="mute small" data-testid="tool-checking">{t(lang, "tools.checking")}</p>}
               {tn.webAsk && (() => {
                 const a = tn.webAsk;
                 const live = i === turns.length - 1 && !working;

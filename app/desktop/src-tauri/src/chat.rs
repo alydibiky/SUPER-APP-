@@ -162,6 +162,10 @@ pub enum ChatEvent {
     Replace {
         text: String,
     },
+    /// C-U2: the code wants the internet, or to save files into Ali's folder: Allow once / No.
+    CodeAsk {
+        ask: crate::code_tool::CodeAsk,
+    },
     /// Code checked the answer's numbers against the tools' results (AI1).
     ToolCheck {
         check: crate::tool_box::ToolCheck,
@@ -258,6 +262,11 @@ pub struct ChatDesk {
     pub skills: Option<crate::skills_store::SkillStore>,
     /// The tools the AI can call (maths, remember, recall).
     pub tools: crate::tool_box::ToolBox,
+    /// C-U2: the code box's question waiting for Ali's tap (id, where the answer goes).
+    code_ask: Mutex<Option<(u64, std::sync::mpsc::Sender<bool>)>>,
+    code_ask_n: std::sync::atomic::AtomicU64,
+    /// K-U5: the skill in use this answer, whose files run_code may copy into the box.
+    turn_skill: Mutex<Option<String>>,
 }
 
 /// One event changes the turn being saved, the same way the screen's `apply` does.
@@ -343,7 +352,7 @@ pub fn record(t: &mut SavedTurn, e: &ChatEvent) {
         }),
         ChatEvent::SkillMade { name, description, text } => t.skill_made = Some((name.clone(), description.clone(), text.clone())),
         ChatEvent::Tool { phase, note } if phase == "done" => t.tools.push(note.clone()),
-        ChatEvent::Tool { .. } | ChatEvent::Checking {} => {}
+        ChatEvent::Tool { .. } | ChatEvent::Checking {} | ChatEvent::CodeAsk { .. } => {}
         ChatEvent::Replace { text } => t.answer = text.clone(),
         ChatEvent::ToolCheck { check } => {
             t.tool_check = Some(check.clone())
@@ -592,6 +601,7 @@ impl ChatDesk {
         }
         let now = now_ms();
         let last_note: std::cell::RefCell<Option<tool_box::ToolNote>> = Default::default();
+        let code_failed = std::cell::RefCell::new(0usize); // C-U4: failed runs this answer
         let emit_cell = std::cell::RefCell::new(&mut *emit);
         // text written after a tool ran is held until code has checked its numbers
         let called = std::cell::Cell::new(false);
@@ -604,7 +614,16 @@ impl ChatDesk {
             max_tokens,
             &mut |c| {
                 let mut n = None;
-                let o = self.tools.exec(c, now, &mut n);
+                let o = match (&self.tools.code, c.name.as_str()) {
+                    (Some(ct), "run_code") => {
+                        let ali: Vec<&str> = msgs.iter().filter(|m| m.role == "user").map(|m| m.content.as_str()).chain(Some(text)).collect();
+                        let mut ask = |q: crate::code_tool::CodeAsk| self.wait_code_answer(q, cancel, &mut |e| (emit_cell.borrow_mut())(e));
+                        let skill = self.turn_skill.lock().unwrap().clone();
+                        let skill_file = |rel: &str| skill.as_deref().and_then(|s| self.skills.as_ref()?.script_path(s, rel));
+                        ct.run(c, &ali, &skill_file, &mut code_failed.borrow_mut(), &mut ask, &mut n)
+                    }
+                    _ => self.tools.exec(c, now, &mut n),
+                };
                 *last_note.borrow_mut() = n;
                 o
             },
@@ -663,6 +682,34 @@ impl ChatDesk {
         Ok(answer)
     }
 
+    /// C-U2: show Ali the code box's question and wait for his tap (Stop counts as No).
+    fn wait_code_answer(&self, mut q: crate::code_tool::CodeAsk, cancel: &AtomicBool, emit: &mut dyn FnMut(ChatEvent)) -> bool {
+        let (tx, rx) = std::sync::mpsc::channel();
+        q.id = self.code_ask_n.fetch_add(1, Ordering::SeqCst) + 1;
+        *self.code_ask.lock().unwrap() = Some((q.id, tx));
+        emit(ChatEvent::CodeAsk { ask: q });
+        let answer = loop {
+            match rx.recv_timeout(std::time::Duration::from_millis(100)) {
+                Ok(a) => break a,
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) if !cancel.load(Ordering::SeqCst) => continue,
+                Err(_) => break false,
+            }
+        };
+        *self.code_ask.lock().unwrap() = None;
+        answer
+    }
+
+    /// K-U5: the skill whose files run_code may use this answer (set by `skill_step`; tests set it directly).
+    pub fn set_turn_skill(&self, name: Option<String>) { *self.turn_skill.lock().unwrap() = name; }
+
+    /// Ali tapped Allow once (true) or No (false) on the code box's question `id`.
+    pub fn code_answer(&self, id: u64, allow: bool) -> bool {
+        match self.code_ask.lock().unwrap().as_ref() {
+            Some((i, tx)) if *i == id => tx.send(allow).is_ok(),
+            _ => false,
+        }
+    }
+
     pub fn with_skills(mut self, skills: crate::skills_store::SkillStore) -> Self {
         self.skills = Some(skills);
         self
@@ -681,6 +728,7 @@ impl ChatDesk {
         emit: &mut dyn FnMut(ChatEvent),
     ) -> Option<String> {
         use superapp_engine::skills;
+        self.set_turn_skill(None);
         let store = self.skills.as_ref()?;
         let on = store.enabled();
         if on.is_empty() {
@@ -726,11 +774,20 @@ impl ChatDesk {
                 }
             }
         }
+        let mut note = skills::skill_note(&name, &skill.body, &files);
         if row.has_scripts {
-            emit(ChatEvent::Skill { step: "scripts_wait".into(), name: name.clone(), detail: String::new() });
+            let scripts: Vec<&String> = row.files.iter().filter(|f| f.ends_with(".py")).collect();
+            if self.tools.code.is_some() && !scripts.is_empty() {
+                // K-U5: the skill's Python scripts run only inside the locked code box
+                self.set_turn_skill(Some(name.clone()));
+                emit(ChatEvent::Skill { step: "scripts_ready".into(), name: name.clone(), detail: String::new() });
+                note.push_str(&format!("\nThis skill has Python scripts: {}. To use one, call run_code with skill_files set to it (copied read-only into in/<file name>) and run it from your code, e.g. runpy.run_path('in/<file name>', run_name='__main__'). Other kinds of scripts can't run here.", scripts.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ")));
+            } else {
+                emit(ChatEvent::Skill { step: "scripts_wait".into(), name: name.clone(), detail: String::new() });
+            }
         }
         desk.log("skill", &name, format!("pick_ms:{} files:{} hint:{}", t.elapsed().as_millis(), files.len(), hint.join(",")));
-        Some(skills::skill_note(&name, &skill.body, &files))
+        Some(note)
     }
 
     pub fn with_dates(mut self, dates: crate::date_turn::DateStore) -> Self {
