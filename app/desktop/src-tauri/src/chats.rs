@@ -37,6 +37,11 @@ pub struct SavedTurn {
     /// The web search behind this answer, if any: the exact words sent, when, and the sources.
     #[serde(default)]
     pub web: Option<SavedWeb>,
+    /// The Money card (U1) or the money question asked back (U5).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub money: Option<crate::money_turn::MoneyCard>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub money_ask: Option<crate::money_turn::MoneyAsk>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]

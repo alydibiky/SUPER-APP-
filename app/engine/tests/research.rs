@@ -54,6 +54,18 @@ fn check_plan(s: u64) -> Result<String, String> {
     let mut obj = serde_json::json!({ "understood": r.pick(&["عايز سعر الدولار", "He wants the weather", "", &long_u]), "route": route, "queries": qs, "place": place, "from": from, "to": to, "names": names });
     if r.chance(60) { obj["depth"] = serde_json::json!(depth_said); }
     if r.chance(50) { obj["deep"] = serde_json::json!(deep); } else if deep { obj["depth"] = serde_json::json!("deep"); }
+    // money read (Ali's M6): sometimes given, in the shapes small models really write
+    let money_kind = r.below(5);
+    let sure_v = match r.below(4) { 0 => serde_json::json!(false), 1 => serde_json::json!("false"), 2 => serde_json::json!(true), _ => serde_json::Value::Null };
+    let long_read = "ق".repeat(300);
+    match money_kind {
+        0 => { obj["amount_text"] = serde_json::json!("1.500"); obj["amount"] = serde_json::json!("1500"); obj["read"] = serde_json::json!(r.pick(&["1.500 = ألف وخمسمية يورو", "", &long_read]) /* no comma: style 4 breaks lines after every comma, which a real model never does inside text */); }
+        1 => { obj["amount_text"] = serde_json::json!("٥ آلاف"); obj["amount"] = serde_json::json!(5000); }
+        2 => { obj["amount_text"] = serde_json::json!(""); obj["amount"] = serde_json::json!("200"); }
+        3 => { obj["amount_text"] = serde_json::json!("200"); }
+        _ => {}
+    }
+    if !sure_v.is_null() && money_kind < 2 { obj["sure"] = sure_v.clone(); }
     let json = obj.to_string();
     // what code must decide: Ali's own words or the model's "deep" win; else the model's depth; else balanced
     let said = obj.get("depth").and_then(|d| d.as_str()).and_then(Depth::from_code);
@@ -89,7 +101,20 @@ fn check_plan(s: u64) -> Result<String, String> {
     for n in &p.names { if !contains_name(text, n) { return Err(format!("seed {s}: invented name {n} for {text}")); } }
     if p.understood.chars().count() > 160 { return Err(format!("seed {s}: understood too long")); }
     if asks_deep(text) && !p.deep() { return Err(format!("seed {s}: Ali asked for deep research")); }
-    Ok(shape)
+    // money: kept only for a real rate turn with both the text and the number; "false" in any shape = not sure
+    let want_money = p.route == Route::Rate && money_kind < 2;
+    match (&p.money, want_money) {
+        (Some(m), true) => {
+            let (t, a) = if money_kind == 0 { ("1.500", "1500") } else { ("٥ آلاف", "5000") };
+            if m.amount_text != t || m.amount != a { return Err(format!("seed {s}: money read wrong {m:?}")); }
+            let want_sure = !(sure_v == serde_json::json!(false) || sure_v == serde_json::json!("false"));
+            if m.sure != want_sure { return Err(format!("seed {s}: sure {} want {want_sure}", m.sure)); }
+            if m.read.chars().count() > 160 { return Err(format!("seed {s}: read too long")); }
+        }
+        (None, false) => {}
+        (got, _) => return Err(format!("seed {s}: money {got:?}, wanted {want_money}")),
+    }
+    Ok(format!("{shape}|m{money_kind}"))
 }
 
 #[test] fn plans_10k() { let (b, v) = run(check_plan, 1, 10_000); assert_eq!(b, Vec::<String>::new()); assert!(v >= 0.6, "shape variety {v:.2}"); }
@@ -106,6 +131,10 @@ fn plan_exact_cases() {
     let p = parse_plan(r#"{"route":"local","understood":"x"}"#, "dollar rate today", Some("rate")).unwrap();
     assert_eq!(p.route, Route::Search, "rate with no currencies → a normal search, never local");
     assert_eq!(p.queries, vec!["dollar rate today".to_string()], "no lines from the model → Ali's own words");
+    let p = parse_plan(r#"{"understood":"عايز تمن القطعة بالجنيه","route":"rate","from":"EUR","to":"EGP","amount_text":"1.500","amount":"1500","read":"1.500 = ألف وخمسمية يورو","sure":true}"#, "قطعة الغيار بـ 1.500 يورو، يعني كام جنيه؟", None).unwrap();
+    assert_eq!(p.money, Some(MoneyRead { amount_text: "1.500".into(), amount: "1500".into(), read: "1.500 = ألف وخمسمية يورو".into(), sure: true }));
+    let p = parse_plan(r#"{"route":"search","amount_text":"1.500","amount":"1500"}"#, "x", None).unwrap();
+    assert_eq!(p.money, None, "no money read outside a conversion");
     assert!(contains_name("قول لشركة النيل للمقاولات", "شركة النيل للمقاولات"), "a glued Arabic prefix still counts");
     assert!(!contains_name("النيلي", "النيل"), "part of another word does not");
     assert!(asks_deep("  ابحث   بعمق عن الونش ") && asks_deep("DEEP RESEARCH crane prices") && !asks_deep("سعر الدولار"));

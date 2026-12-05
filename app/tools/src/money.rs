@@ -14,16 +14,31 @@ use num_bigint::BigInt;
 pub struct Currency { pub code: &'static str, pub places: u32, pub words: &'static [&'static str] }
 
 pub const CURRENCIES: &[Currency] = &[
-    Currency { code: "EGP", places: 2, words: &["egp", "le", "l.e", "l.e.", "ج.م", "جنيه", "جنيها", "جنيهات", "جنيه مصري", "egyptian pound", "egyptian pounds", "pound", "pounds", "ginih", "geneh", "gneh"] },
-    Currency { code: "USD", places: 2, words: &["usd", "$", "us$", "dollar", "dollars", "us dollar", "us dollars", "دولار", "دولارات", "دولار امريكي", "دولار أمريكي", "dolar"] },
+    Currency { code: "EGP", places: 2, words: &["egp", "le", "l.e", "l.e.", "ج.م", "جنيه", "جنيها", "جنيهات", "جنيه مصري", "جنيه المصري", "egyptian pound", "egyptian pounds", "pound", "pounds", "ginih", "geneh", "gneh"] },
+    Currency { code: "USD", places: 2, words: &["usd", "$", "us$", "dollar", "dollars", "us dollar", "us dollars", "دولار", "دولارات", "دولار امريكي", "دولار أمريكي", "دولار الامريكي", "dolar"] },
     Currency { code: "EUR", places: 2, words: &["eur", "€", "euro", "euros", "يورو", "uro"] },
-    Currency { code: "SAR", places: 2, words: &["sar", "riyal", "riyals", "saudi riyal", "ريال", "ريالات", "ريال سعودي", "ريال سعودى"] },
-    Currency { code: "AED", places: 2, words: &["aed", "dirham", "dirhams", "درهم", "دراهم", "درهم اماراتي"] },
-    Currency { code: "GBP", places: 2, words: &["gbp", "£", "sterling", "pound sterling", "british pound", "british pounds", "استرليني", "جنيه استرليني"] },
-    Currency { code: "KWD", places: 3, words: &["kwd", "kuwaiti dinar", "دينار كويتي"] },
-    Currency { code: "TRY", places: 2, words: &["tl", "turkish lira", "turkish liras", "ليره تركي", "ليره تركيه", "ليرة تركية"] },
+    Currency { code: "SAR", places: 2, words: &["sar", "riyal", "riyals", "saudi riyal", "ريال", "ريالات", "ريال سعودي", "ريال سعودى", "ريال السعودي"] },
+    Currency { code: "AED", places: 2, words: &["aed", "dirham", "dirhams", "درهم", "دراهم", "درهم اماراتي", "درهم الاماراتي"] },
+    Currency { code: "GBP", places: 2, words: &["gbp", "£", "sterling", "pound sterling", "british pound", "british pounds", "استرليني", "جنيه استرليني", "جنيه الاسترليني"] },
+    Currency { code: "KWD", places: 3, words: &["kwd", "kuwaiti dinar", "دينار كويتي", "دينار الكويتي"] },
+    Currency { code: "TRY", places: 2, words: &["tl", "turkish lira", "turkish liras", "ليره تركي", "ليره تركيه", "ليرة تركية", "ليره التركيه"] },
     Currency { code: "CNY", places: 2, words: &["cny", "rmb", "yuan", "يوان"] },
+    // added for the web rate (Ali's M2 note, 2026-12-05): every currency the rate site gives
+    Currency { code: "JOD", places: 3, words: &["jod", "jordanian dinar", "دينار اردني", "دينار الاردني"] },
+    Currency { code: "BHD", places: 3, words: &["bhd", "bahraini dinar", "دينار بحريني", "دينار البحريني"] },
+    Currency { code: "OMR", places: 3, words: &["omr", "omani rial", "ريال عماني", "ريال العماني"] },
+    Currency { code: "QAR", places: 2, words: &["qar", "qatari riyal", "ريال قطري", "ريال القطري"] },
+    Currency { code: "JPY", places: 0, words: &["jpy", "yen", "ين", "ين ياباني"] },
+    Currency { code: "CHF", places: 2, words: &["chf", "swiss franc", "فرنك سويسري"] },
+    Currency { code: "CAD", places: 2, words: &["cad", "canadian dollar", "دولار كندي"] },
+    Currency { code: "AUD", places: 2, words: &["aud", "australian dollar", "دولار استرالي"] },
+    Currency { code: "INR", places: 2, words: &["inr", "rupee", "rupees", "روبيه"] },
+    Currency { code: "RUB", places: 2, words: &["rub", "ruble", "rouble", "روبل"] },
 ];
+
+/// The currencies a word that names no country can mean (M6: the AI model picks one from the chat,
+/// code checks its pick is one of these). "ريال" alone is Saudi in Egypt; "pound" alone is Egyptian.
+pub const FAMILIES: &[(&str, &[&str])] = &[("دينار", &["KWD", "JOD", "BHD"]), ("dinar", &["KWD", "JOD", "BHD"]), ("dinars", &["KWD", "JOD", "BHD"]), ("ليره", &["TRY"]), ("lira", &["TRY"]), ("ريال", &["SAR", "QAR", "OMR"]), ("riyal", &["SAR", "QAR", "OMR"]), ("dollar", &["USD", "CAD", "AUD"]), ("دولار", &["USD", "CAD", "AUD"])];
 
 /// Words that would be a guess: "دينار" alone (Kuwaiti? Jordanian?) and "ليره" / "lira" alone (Turkish?
 /// Lebanese?) are asked back; "ليره تركي" is read as Turkish.
@@ -36,8 +51,8 @@ pub fn currency(code: &str) -> Option<&'static Currency> { CURRENCIES.iter().fin
 pub struct Frac { pub n: BigInt, pub d: BigInt }
 
 impl Frac {
-    fn mul(&self, o: &Frac) -> Frac { Frac { n: &self.n * &o.n, d: &self.d * &o.d } }
-    fn inv(&self) -> Frac { Frac { n: self.d.clone(), d: self.n.clone() } }
+    pub fn mul(&self, o: &Frac) -> Frac { Frac { n: &self.n * &o.n, d: &self.d * &o.d } }
+    pub fn inv(&self) -> Frac { Frac { n: self.d.clone(), d: self.n.clone() } }
     /// Rounded half away from zero to `places` decimals, with thousands commas: "1,234,567.89".
     pub fn show(&self, places: u32) -> String {
         let ten = BigInt::from(10).pow(places);
@@ -69,7 +84,8 @@ fn digit(c: char) -> Option<u32> {
 pub fn parse_decimal(text: &str) -> Result<Frac, &'static str> {
     let t: String = text.trim().chars().filter(|c| !matches!(c, ' ' | '\u{00A0}' | '\u{202F}' | '\'')).map(|c| match c { '٬' => ',', '٫' => '.', _ => c }).collect();
     if t.is_empty() || !t.chars().all(|c| digit(c).is_some() || c == ',' || c == '.') || !t.chars().any(|c| digit(c).is_some()) { return Err("not_a_number"); }
-    let groups_of_3 = |s: &str, sep: char| { let p: Vec<&str> = s.split(sep).collect(); p.len() > 1 && !p[0].is_empty() && p[0].chars().count() <= 3 && p[1..].iter().all(|g| g.chars().count() == 3) };
+    // thousands groups never start with 0 ("0.709" is a decimal, never 709: found by the money generator)
+    let groups_of_3 = |s: &str, sep: char| { let p: Vec<&str> = s.split(sep).collect(); p.len() > 1 && !p[0].is_empty() && !p[0].chars().all(|c| digit(c) == Some(0)) && p[0].chars().count() <= 3 && p[1..].iter().all(|g| g.chars().count() == 3) };
     let (int, frac): (String, String) = match (t.rfind(','), t.rfind('.')) {
         (Some(c), Some(p)) if p > c => (t[..p].replace(',', ""), t[p + 1..].to_string()),           // 1,500.50
         (Some(c), Some(_)) => (t[..c].replace('.', ""), t[c + 1..].to_string()),                    // 1.500,50
@@ -250,3 +266,136 @@ pub fn parse_ask(text: &str) -> Option<Result<Ask, AskError>> {
 }
 
 fn three_after(c: &[char], i: usize) -> bool { c.len() >= i + 3 && c[i..i + 3].iter().all(|ch| digit(*ch).is_some()) && c.get(i + 3).is_none_or(|ch| digit(*ch).is_none()) }
+
+// ---------- checking the AI model's reading (Ali's M6 note: the model understands; code checks) ----------
+
+/// Every way a written amount can be read, smallest first: "1.500" → 1.5 and 1,500; "١٬٥٠٠" → 1,500;
+/// "1,5" → 1.5. `after`: the words right after it ("5 آلاف" → ×1,000). Empty = not a number.
+pub fn readings(amount_text: &str, after: &str) -> Vec<Frac> {
+    let t: String = amount_text.trim().chars().filter(|c| !matches!(c, ' ' | '\u{00A0}' | '\u{202F}' | '\'')).map(|c| match c { '٬' => ',', '٫' => '.', _ => c }).collect();
+    if t.is_empty() || !t.chars().all(|c| digit(c).is_some() || c == ',' || c == '.') || !t.chars().next().is_some_and(|c| digit(c).is_some()) || !t.chars().last().is_some_and(|c| digit(c).is_some()) { return vec![]; }
+    let mut out: Vec<Frac> = Vec::new();
+    // dec: the decimal mark; the other mark may only group thousands (groups of 3 after the first)
+    for (dec, grp) in [('.', ','), (',', '.')] {
+        let parts: Vec<&str> = t.split(dec).collect();
+        if parts.len() > 2 { continue; }
+        let int = parts[0];
+        let g: Vec<&str> = int.split(grp).collect();
+        if g.len() > 1 && (g[0].is_empty() || g[0].chars().count() > 3 || g[1..].iter().any(|x| x.chars().count() != 3)) { continue; }
+        let frac = parts.get(1).copied().unwrap_or("");
+        if frac.contains(grp) { continue; }
+        // "1,500" is thousands only (as `parse_decimal` reads it): a comma before exactly 3 digits is
+        // never a decimal mark in practice; "1.500" stays two-way (1.5 or 1,500: the M6 example)
+        if dec == ',' && frac.chars().count() == 3 && !int.contains('.') { continue; }
+        let all: String = format!("{}{frac}", int.replace(grp, "")).chars().map(|c| char::from_digit(digit(c).unwrap(), 10).unwrap()).collect();
+        let Ok(n) = all.parse::<BigInt>() else { continue };
+        let f = Frac { n, d: BigInt::from(10).pow(frac.chars().count() as u32) };
+        if !out.iter().any(|o| same(o, &f)) { out.push(f); }
+    }
+    let next = clean(after).trim_start().split(|ch: char| !ch.is_alphanumeric()).next().unwrap_or("").to_string();
+    if let Some((_, m)) = MULT.iter().find(|(w, _)| clean(w) == next) { for f in &mut out { f.n = &f.n * BigInt::from(*m); } }
+    out.sort_by(|a, b| (&a.n * &b.d).cmp(&(&b.n * &a.d)));
+    out
+}
+
+/// Two fractions are the same amount.
+pub fn same(a: &Frac, b: &Frac) -> bool { &a.n * &b.d == &b.n * &a.d }
+
+/// Digits of any kind as ASCII, Arabic separators as "," and ".", cleaned like the rest.
+fn plain(s: &str) -> String {
+    clean(s).chars().map(|c| match digit(c) { Some(d) => char::from_digit(d, 10).unwrap(), None => match c { '٬' => ',', '٫' => '.', _ => c } }).collect()
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ReadError {
+    /// The amount the model quotes is not in Ali's message (it made it up or changed it).
+    NotInText,
+    /// The model's number is not a possible reading of what Ali wrote ("1.500" read as 15).
+    WrongValue,
+    /// Not a number.
+    Bad,
+}
+
+/// The model says Ali wrote `amount_text` and means `amount` (plain digits, "." for decimals). Code
+/// checks both: the words are really in his message, and the number is one way to read them. Ok:
+/// the amount, and the other readings (for "Change").
+pub fn check_read(text: &str, amount_text: &str, amount: &str) -> Result<(Frac, Vec<Frac>), ReadError> {
+    let (t, a) = (plain(text), plain(amount_text));
+    if a.is_empty() || !a.chars().any(|c| c.is_ascii_digit()) { return Err(ReadError::Bad); }
+    // the amount must stand alone in his words (not part of a longer number)
+    let mut at = None;
+    let mut from = 0;
+    while let Some(p) = t[from..].find(&a) {
+        let s = from + p;
+        let e = s + a.len();
+        let (pre, post) = (&t[..s], &t[e..]);
+        // not part of a longer number: no digit touching it, and no "," or "." joining it to digits
+        let mut back = pre.chars().rev();
+        let mut fwd = post.chars();
+        let (b1, b2, f1, f2) = (back.next(), back.next(), fwd.next(), fwd.next());
+        let num_side = |x: Option<char>, y: Option<char>| x.is_some_and(|c| c.is_ascii_digit()) || (matches!(x, Some(',') | Some('.')) && y.is_some_and(|c| c.is_ascii_digit()));
+        if !num_side(b1, b2) && !num_side(f1, f2) { at = Some(e); break; }
+        from = s + a.chars().next().map_or(1, char::len_utf8);
+    }
+    let Some(end) = at else { return Err(ReadError::NotInText) };
+    let all = readings(&a, &t[end..]);
+    if all.is_empty() { return Err(ReadError::Bad); }
+    // the model writes plain numbers with "." for decimals (its rules say so): read it only that way
+    // (found by the generator: "19.975" was refused as two-way by the general reader)
+    let got = plain_number(amount).ok_or(ReadError::Bad)?;
+    let Some(i) = all.iter().position(|r| same(r, &got)) else { return Err(ReadError::WrongValue) };
+    let mut others = all.clone();
+    let chosen = others.remove(i);
+    Ok((chosen, others))
+}
+
+/// A plain number as the model (or a "Change" button) writes it: digits, "." for decimals, any
+/// commas ignored. None = not that.
+pub fn plain_number(said: &str) -> Option<Frac> {
+    let said = plain(said).replace([',', ' '], "");
+    let (int, frac) = said.split_once('.').unwrap_or((&said, ""));
+    if int.is_empty() || !int.chars().all(|c| c.is_ascii_digit()) || !frac.chars().all(|c| c.is_ascii_digit()) { return None; }
+    Some(Frac { n: format!("{int}{frac}").parse().ok()?, d: BigInt::from(10).pow(frac.len() as u32) })
+}
+
+/// `a` is within `per_mille` thousandths of `b` (both positive): two rate sites agree when they
+/// differ by less than this (they update at different minutes).
+pub fn near(a: &Frac, b: &Frac, per_mille: u32) -> bool {
+    let zero = BigInt::from(0);
+    if a.n <= zero || a.d <= zero || b.n <= zero || b.d <= zero { return false; }
+    let diff = abs(&(&a.n * &b.d - &b.n * &a.d));
+    diff * BigInt::from(1000) <= &b.n * &a.d * BigInt::from(per_mille)
+}
+
+/// The amount is above zero.
+pub fn positive(a: &Frac) -> bool { (a.n > BigInt::from(0)) == (a.d > BigInt::from(0)) && a.n != BigInt::from(0) }
+
+/// a ÷ b.
+pub fn div(a: &Frac, b: &Frac) -> Frac { a.mul(&b.inv()) }
+
+/// The model's currency pick, checked: `code` is known and named in Ali's message or the recent chat
+/// (`chat`), by its own words or by a family word ("دينار" → KWD, JOD or BHD). `target`: EGP may be
+/// meant without being named ("بكام؟" in Egypt). Ok: the other currencies the same word could mean.
+pub fn check_currency(text: &str, chat: &str, code: &str, target: bool) -> Option<Vec<&'static str>> {
+    let cur = currency(code)?;
+    let words = |hay: &str| currencies_in(&clean(hay).chars().collect::<Vec<_>>());
+    for hay in [text, chat] {
+        if words(hay).iter().any(|w| w.2.as_ref().is_ok_and(|c| *c == cur.code)) { return Some(vec![]); }
+    }
+    for hay in [text, chat] {
+        let c = clean(hay);
+        for (w, fam) in FAMILIES {
+            if fam.contains(&cur.code) && has_word(&c, w) { return Some(fam.iter().copied().filter(|x| *x != cur.code).collect()); }
+        }
+    }
+    (target && cur.code == "EGP").then(Vec::new)
+}
+
+/// `w` stands as a word in cleaned `c` (an Arabic ب / ال / لل / بال / ل may be glued in front).
+fn has_word(c: &str, w: &str) -> bool {
+    let cs: Vec<char> = c.chars().collect();
+    let wc: Vec<char> = clean(w).chars().collect();
+    (0..cs.len()).any(|i| i + wc.len() <= cs.len() && cs[i..i + wc.len()] == wc[..]
+        && (i == 0 || !cs[i - 1].is_alphanumeric() || ends_with_prefix(&cs[..i]))
+        && (i + wc.len() == cs.len() || !cs[i + wc.len()].is_alphanumeric()))
+}

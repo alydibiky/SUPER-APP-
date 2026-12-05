@@ -5,6 +5,7 @@ pub mod chat;
 pub mod chats;
 pub mod host;
 pub mod models;
+pub mod money_turn;
 pub mod tester;
 pub mod tester_desk;
 pub mod web_turn;
@@ -71,14 +72,16 @@ fn model_pick(desk: tauri::State<'_, ModelsDesk>, id: Option<String>) -> Result<
 /// `clock`: the laptop's time as Ali sees it; `web`: his answer to the web card, if he was asked.
 /// `depth`: Ali's tap on ⚡ / ⚖ / 🔬 (speed | balanced | deep), this question only; null = Auto.
 /// `refresh`: "Search again now" (skip the saved copies once).
+/// `money`: Ali's money button ("Change" or a choice): his amount and currencies, this question only.
 #[allow(clippy::too_many_arguments)]
-async fn chat_send(app: tauri::AppHandle, text: String, has_image: bool, today: Option<String>, clock: Option<String>, web: Option<web_turn::WebChoice>, depth: Option<String>, refresh: Option<bool>) {
+async fn chat_send(app: tauri::AppHandle, text: String, has_image: bool, today: Option<String>, clock: Option<String>, web: Option<web_turn::WebChoice>, depth: Option<String>, refresh: Option<bool>, money: Option<money_turn::MoneyFix>) {
     let _ = tauri::async_runtime::spawn_blocking(move || {
         let (host, desk, chat) = (app.state::<EngineHost>(), app.state::<ModelsDesk>(), app.state::<chat::ChatDesk>());
         chat.set_today(today);
         chat.set_clock(clock);
         chat.set_depth(depth.as_deref().and_then(superapp_engine::research::Depth::from_code));
         if refresh == Some(true) { chat.search_again(); }
+        chat.set_money_fix(money);
         chat.send_with(&host, &desk, &text, has_image, None, web, &mut |ev| { let _ = app.emit("chat", ev); });
     }).await;
 }

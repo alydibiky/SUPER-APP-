@@ -16,6 +16,7 @@
 use crate::chats::{now_ms, title_of, ChatRow, ChatStore, CheckedCite, CheckedNum, SavedChat, SavedFrom, SavedTurn, StoreError};
 use crate::host::EngineHost;
 use crate::models::ModelsDesk;
+use crate::money_turn::{self, MoneyFix, Reading};
 use crate::web_turn::{self, Job, Source, Step, WebChoice, WebDesk};
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -62,6 +63,10 @@ pub enum ChatEvent {
     /// from the laptop and is marked "may be old".
     WebFailed { code: String },
     Done { model: String, finish: String, first_ms: Option<u64>, total_ms: u64, load_ms: u64 },
+    /// A money conversion worked out by code with a web rate (U1): the card.
+    Money { card: Box<crate::money_turn::MoneyCard> },
+    /// A money question that can be read more than one way: the app asks with buttons (U5).
+    MoneyAsk { ask: crate::money_turn::MoneyAsk },
     /// code: engine_not_ready | busy | empty | nothing_downloaded | nothing_fits | manual_too_big | load | engine | in_stream | stopped
     Error { code: String, detail: String },
 }
@@ -126,6 +131,8 @@ pub struct ChatDesk {
     refresh_next: AtomicBool,
     /// Ali's depth for the next question (R2); None = Auto.
     depth_next: Mutex<Option<research::Depth>>,
+    /// Ali tapped a money button ("Change" / a choice) for the next question.
+    money_fix: Mutex<Option<MoneyFix>>,
 }
 
 /// One event changes the turn being saved, the same way the screen's `apply` does.
@@ -152,6 +159,8 @@ pub fn record(t: &mut SavedTurn, e: &ChatEvent) {
         ChatEvent::Done { model, finish, first_ms, total_ms, load_ms } => {
             t.model = model.clone(); t.finish = finish.clone(); t.first_ms = *first_ms; t.total_ms = *total_ms; t.load_ms = *load_ms;
         }
+        ChatEvent::Money { card } => t.money = Some((**card).clone()),
+        ChatEvent::MoneyAsk { ask } => t.money_ask = Some(ask.clone()),
         ChatEvent::Error { .. } => {}
     }
 }
@@ -207,6 +216,59 @@ impl ChatDesk {
 
     /// Ali's tap on the depth row (R2) for the next question; None = Auto (the model picks).
     pub fn set_depth(&self, d: Option<research::Depth>) { *self.depth_next.lock().unwrap() = d; }
+
+    /// Ali's money button (U2 "Change", U5 choices) for the next question.
+    pub fn set_money_fix(&self, f: Option<MoneyFix>) { *self.money_fix.lock().unwrap() = f; }
+
+    /// The money step (U1–U6): Ali's question already read and checked by code. Asks with buttons, or
+    /// fetches the rate from the web (direct → opposite → via USD) and lets code do the maths.
+    fn money_turn(&self, desk: &ModelsDesk, text: &str, reading: Reading, t0: std::time::Instant, emit: &mut dyn FnMut(ChatEvent)) {
+        let arabic = is_arabic(text);
+        let (from, to, amount, amount_text, read, by, others) = match reading {
+            Reading::Ask(a) => {
+                emit(ChatEvent::Plan { job: "Tool".into(), sure: false, model: "money".into(), why: "money_ask".into(), unload: vec![] });
+                let line = money_turn::ask_line(&a, arabic);
+                emit(ChatEvent::MoneyAsk { ask: a });
+                emit(ChatEvent::Token { text: line.clone() });
+                self.last_web.store(true, Ordering::SeqCst);
+                return self.finish_tool(desk, text, line, "money", "money_ask", t0, emit);
+            }
+            Reading::Sure { amount, amount_text, from, to, read, by, others } => (from, to, amount, amount_text, read, by, others),
+        };
+        emit(ChatEvent::Plan { job: "Tool".into(), sure: true, model: "money".into(), why: format!("money_{by}"), unload: vec![] });
+        emit(ChatEvent::WebStep { step: "known".into(), detail: "open.er-api.com".into() });
+        let now_unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        let refresh = self.refresh_next.swap(false, Ordering::SeqCst);
+        let sess = self.web.cache.as_deref().map(|c| superapp_engine::webcache::Session::new(c, &*self.web.web, now_unix, refresh));
+        let webref: &dyn superapp_engine::freesearch::Web = match &sess { Some(s) => s, None => &*self.web.web };
+        let got = money_turn::fetch(webref, &from, &to);
+        let used = sess.as_ref().map(|s| s.used()).unwrap_or_default();
+        let made = got.as_ref().and_then(|(rates, route, updated)| money_turn::card(&amount, &amount_text, &from, &to, rates, route, updated).ok());
+        self.last_web.store(true, Ordering::SeqCst);
+        let Some(mut card) = made else {
+            desk.log("money_failed", "open.er-api.com", format!("{from}->{to}"));
+            emit(ChatEvent::WebFailed { code: "offline".into() });
+            let line = money_turn::cant_line(&from, &to, arabic);
+            emit(ChatEvent::Token { text: line.clone() });
+            return self.finish_tool(desk, text, line, "money", "money_none", t0, emit);
+        };
+        card.old = used.stale;
+        // ✓✓ (a second site): only when the internet answered now (a saved copy can't be checked against today's pages)
+        if !used.stale {
+            if let Some(one) = superapp_tools::money::plain_number(&card.rate.replace(',', "")) {
+                emit(ChatEvent::WebStep { step: "search".into(), detail: format!("1 {from} to {to}") });
+                card.second = money_turn::second_site(webref, &from, &to, &one);
+            }
+        }
+        card.read = read;
+        card.by = by.into();
+        card.others = others;
+        desk.log("money", "open.er-api.com", format!("{from}->{to} route:{} second:{} old:{} by:{by}", card.route, card.second.as_deref().unwrap_or("-"), card.old));
+        let line = money_turn::answer(&card, arabic);
+        emit(ChatEvent::Money { card: Box::new(card) });
+        emit(ChatEvent::Token { text: line.clone() });
+        self.finish_tool(desk, text, line, "money", "money", t0, emit)
+    }
 
     pub fn with_web(mut self, web: WebDesk) -> Self {
         self.web = web;
@@ -328,6 +390,10 @@ impl ChatDesk {
             };
             return self.finish_tool(desk, text, answer, "calculator", why, t0, emit);
         }
+        // 0a2: Ali tapped a money button ("Change" or a choice): his own pick, no model needed
+        if let Some(f) = self.money_fix.lock().unwrap().take() {
+            if let Some(r) = money_turn::read(text, "", None, None, None, Some(&f)) { return self.money_turn(desk, text, r, t0, emit); }
+        }
         // 0b: the engine isn't ready but the question needs the internet: code alone shows the card at
         // once (no model needed to ask), so Ali is never left waiting.
         let settings = self.web.settings.get();
@@ -420,6 +486,13 @@ impl ChatDesk {
                 }
                 safe
             };
+            // U1–U6: an amount to convert → the model's reading, checked by code; code does the maths
+            if p.route == Route::Rate {
+                let chat: String = self.history().iter().rev().take(6).map(|m| m.content.as_str()).collect::<Vec<_>>().join("\n");
+                if let Some(r) = money_turn::read(text, &chat, p.money.as_ref(), p.from.as_deref(), p.to.as_deref(), None) {
+                    return self.money_turn(desk, text, r, t0, emit);
+                }
+            }
             used_web = true;
             emit(ChatEvent::Searching { query: lines.join(" · "), reason: reason.into(), depth: p.depth.code().into(), picked: ali_depth.is_some(), rounds: p.depth.rounds() });
             let when = self.clock.lock().unwrap().clone().or_else(|| self.today.lock().unwrap().clone()).unwrap_or_default();
@@ -517,5 +590,5 @@ impl ChatDesk {
 /// When the model's plan can't be read (or the card was shown by code alone): a plain search of
 /// Ali's own words, deep only if he asked for it.
 fn fallback_plan(text: &str) -> Plan {
-    Plan { understood: String::new(), route: Route::Search, queries: vec![web_turn::words_of(text)], place: None, from: None, to: None, names: vec![], depth: if research::asks_deep(text) { research::Depth::Deep } else { research::Depth::Balanced } }
+    Plan { understood: String::new(), route: Route::Search, queries: vec![web_turn::words_of(text)], place: None, from: None, to: None, names: vec![], depth: if research::asks_deep(text) { research::Depth::Deep } else { research::Depth::Balanced }, money: None }
 }

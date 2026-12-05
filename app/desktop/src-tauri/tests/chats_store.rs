@@ -71,6 +71,12 @@ fn chat(r: &mut R, id: String) -> SavedChat {
             1 => Some(superapp_desktop_lib::chats::SavedWeb { query: text(r, 2), failed: Some(r.pick(&["offline", "blocked", "service"]).into()), ..Default::default() }),
             _ => None,
         },
+        // money card / money question (U1, U5), with Ali's own odd words
+        money: if r.below(4) == 0 { Some(superapp_desktop_lib::money_turn::MoneyCard { amount_text: r.pick(&["1.500", "٥ آلاف", "", "1,500"]).into(), amount: "1,500.00".into(), from: "EUR".into(), to: r.pick(&["EGP", "KWD", "JPY"]).into(), value: r.pick(&["80,505.00", "153.210", "0"]).into(), rate: "53.6700".into(),
+            hops: (0..1 + r.below(2)).map(|_| superapp_desktop_lib::money_turn::Hop { from: "USD".into(), to: "EUR".into(), rate: "0.9213".into(), back: r.below(2) == 0 }).collect(), route: r.pick(&["direct", "opposite", "via_usd"]).into(), source: "open.er-api.com".into(), updated: "Fri, 05 Dec 2026 00:02:31 +0000".into(),
+            second: if r.below(2) == 0 { Some("xe.com".into()) } else { None }, old: r.below(3) == 0, read: text(r, 4), by: r.pick(&["model", "code", "ali"]).into(),
+            others: (0..r.below(3)).map(|_| superapp_desktop_lib::money_turn::MoneyChoice { kind: r.pick(&["amount", "from", "to"]).into(), fix: superapp_desktop_lib::money_turn::MoneyFix { amount: "1.5".into(), from: "EUR".into(), to: "EGP".into() } }).collect() }) } else { None },
+        money_ask: if r.below(6) == 0 { Some(superapp_desktop_lib::money_turn::MoneyAsk { why: r.pick(&["amount", "currency", "target", "unsure"]).into(), word: text(r, 1), choices: vec![] }) } else { None },
     }}).collect();
     SavedChat { id, title: title_of(&turns[0].user), created_ms: r.below(1 << 40) as u64, updated_ms: r.below(1 << 40) as u64, turns }
 }

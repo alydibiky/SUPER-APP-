@@ -42,6 +42,22 @@ pub struct Plan {
     /// People or companies named in the message (only ones the message really contains).
     pub names: Vec<String>,
     pub depth: Depth,
+    /// Money (Ali's M6 note): how the model read a conversion ("1.500 يورو" → 1500). Code checks it
+    /// before use (`superapp_tools::money::check_read`). None = not a money conversion.
+    pub money: Option<MoneyRead>,
+}
+
+/// What the model read in a money question. Nothing here is trusted until code checks it.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct MoneyRead {
+    /// The amount exactly as Ali wrote it ("1.500", "٥", "5,000").
+    pub amount_text: String,
+    /// The number the model thinks he means, plain digits with "." for decimals ("1500").
+    pub amount: String,
+    /// One line in Ali's language: how it read anything unclear ("1.500 = 1,500 euro").
+    pub read: String,
+    /// The model itself is sure (false → the app asks Ali instead).
+    pub sure: bool,
 }
 
 impl Plan {
@@ -95,11 +111,14 @@ const PLAN_RULES: &str = "You plan web research for Ali's private assistant. Rea
  \"queries\": [\"2 or 3 short web search lines: one in Arabic and one in English when useful; add the year or place if it matters\"],\n\
  \"place\": \"city for weather, else empty\",\n\
  \"from\": \"3-letter currency code for rate, else empty\", \"to\": \"3-letter currency code, else empty\",\n\
+ \"amount_text\": \"for converting an amount of money: the amount exactly as Ali wrote it, else empty\", \"amount\": \"that amount as plain digits with . for decimals (\\\"1.500 euro\\\" for a part price means 1500; \\\"5 آلاف\\\" is 5000), else empty\",\n\
+ \"read\": \"for money: one short line in Ali's language saying how you read anything unclear (which dinar, 1.5 or 1,500), else empty\", \"sure\": true or false (false if you really can't tell what he means),\n\
  \"names\": [\"every person or private company (his clients, suppliers, staff) named in his message, exactly as he wrote it; not makers or brands like Liebherr, Tadano, Toyota\"],\n\
  \"depth\": \"speed\" for one simple fact or number, \"balanced\" for most questions, \"deep\" if he wants deep or detailed research or the question needs many sources}\n\
 Rules: route is local for sums, explanations, writing, his own files, and anything that does not change over time. \
 Use search for news, prices, results, new versions, facts you are not sure of, or when he asks to search. \
 Follow-up messages (\"and tomorrow?\", \"طب واليورو؟\") take their subject from the chat. \
+Money: \"بكام\" with no currency means Egyptian pounds; a currency named earlier in the chat counts (\"Kuwait job\" then \"200 dinar\" = KWD). \
 Never put phone numbers, money amounts, emails, ID numbers or people's names in queries.";
 
 /// The planning request: rules, today's date, the recent chat as text, a hint from code, the message.
@@ -252,7 +271,13 @@ pub fn parse_plan(raw: &str, text: &str, code_web: Option<&str>) -> Option<Plan>
     if route == Route::Rate && (from.is_none() || to.is_none() || from == to) { route = Route::Search; }
     if route != Route::Local && queries.is_empty() { queries = vec![tidy(text)]; }
     if route == Route::Local { queries.clear(); }
-    Some(Plan { understood, route, queries, place, from, to, names, depth })
+    // money read by the model; kept only with a rate route and both currencies (code checks the rest)
+    // (small models sometimes write a number or "false" as text: both read the same)
+    let s = |k: &str| match v.get(k) { Some(serde_json::Value::String(x)) => tidy(x), Some(serde_json::Value::Number(n)) => n.to_string(), _ => String::new() };
+    let sure = match v.get("sure") { Some(serde_json::Value::Bool(b)) => *b, Some(serde_json::Value::String(x)) => !matches!(x.trim().to_ascii_lowercase().as_str(), "false" | "no"), _ => true };
+    let money = (route == Route::Rate && !s("amount_text").is_empty() && !s("amount").is_empty())
+        .then(|| MoneyRead { amount_text: s("amount_text").chars().take(40).collect(), amount: s("amount").chars().take(40).collect(), read: s("read").chars().take(160).collect(), sure });
+    Some(Plan { understood, route, queries, place, from, to, names, depth, money })
 }
 
 fn kind_code(k: PrivateKind) -> &'static str {
