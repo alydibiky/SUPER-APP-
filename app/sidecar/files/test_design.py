@@ -310,6 +310,19 @@ class BrandKit(unittest.TestCase):
             shutil.rmtree(d, ignore_errors=True)
 
 
+class LongTable(unittest.TestCase):
+    def test_a_long_table_stays_inside_the_margin(self):
+        # DS-M found it: a 10-row table ended 0.1 in past the bottom margin (its 0.1 in gap wasn't counted)
+        d = tempfile.mkdtemp()
+        try:
+            rows = [["Crane", "Days", "Rate"]] + [[f"LTM {1000 + k}", 5, 1200] for k in range(9)]
+            spec = {"type": "pptx", "name": "t", "slides": [{"layout": "title", "title": "Fleet"}, {"layout": "table", "title": "Rates", "table": {"rows": rows}}]}
+            made = maker.build(spec, d)
+            self.assertNotIn("margin", [p["what"] for p in made["design"]["problems"]])
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+
 class DesignGenerator(unittest.TestCase):
     def test_sample(self):
         n = int(os.environ.get("DESIGN_N", "2500"))

@@ -21,6 +21,7 @@ export function fileInfo(lang: Lang, f: FileDetail): { text: string; warn: boole
   else if (f.formulas > 1) parts.push(t(lang, "files.info.formulas", { n: d(f.formulas) }));
   else if (f.kind === "xlsx") parts.push(t(lang, "files.info.noFormulas"));
   if (f.rtl) parts.push(t(lang, "files.info.rtl"));
+  if (f.paper) parts.push(t(lang, "files.info.look", { name: LTR(f.paper) }));
   if (f.template) parts.push(t(lang, "files.info.template", { name: LTR(f.template) }));
   if (f.tries > 1) parts.push(t(lang, "files.info.try", { n: d(f.tries) }));
   return { text: parts.join(" · "), warn: bad > 0 };
@@ -37,6 +38,7 @@ export function fileLine(lang: Lang, n: ToolNote): string {
   if (o === "formulas_failed") return t(lang, "files.formulasFailed", { n: localDigits(lang, String(n.file?.failed.length ?? 0)), t: localDigits(lang, String(n.file?.tries ?? 1)) });
   if (o === "stopped") return t(lang, "files.stopped");
   if (o === "money_no") return t(lang, "files.moneyNo");
+  if (o === "looks_stopped") return t(lang, "files.looksStopped");
   const why = o.startsWith("refused:") ? o.slice(8) : o;
   if (why === "arabic_pdf" || why === "template") return t(lang, ("files.refused." + why) as Key);
   if (why.startsWith("pdf_engine")) return t(lang, "files.refused.pdf_engine");

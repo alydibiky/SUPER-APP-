@@ -420,6 +420,12 @@ fn assistant_choose(chat: tauri::State<'_, chat::ChatDesk>, id: Option<String>, 
 #[tauri::command]
 fn assistant_answer(chat: tauri::State<'_, chat::ChatDesk>, id: u64, pick: Option<String>) -> bool { chat.assistant_answer(id, pick) }
 
+/// DS3: Ali's tap on the three looks ("use:…", "mix:…+…", "more"; None = stop).
+#[tauri::command]
+fn looks_answer(chat: tauri::State<'_, chat::ChatDesk>, id: u64, answer: Option<String>) -> bool {
+    chat.looks_answer(id, answer)
+}
+
 /// "Change" on the Save card: Ali's own fields, checked now and used when he taps Save.
 #[tauri::command]
 fn assistant_card_edit(chat: tauri::State<'_, chat::ChatDesk>, a: assistants_store::Assistant) -> Result<(), String> {
@@ -818,6 +824,7 @@ pub fn run() {
                                 // DS2: the brand kit (logo, colours, names) saved in the app's data
                                 brand: data.as_ref().map(|d| d.join("brand")),
                                 theme: Default::default(),
+                                look: Default::default(),
                             }
                         }),
                         // DS2: Ali's assistants and brand kit, in the app's data
@@ -904,7 +911,7 @@ pub fn run() {
             memory_undo, maths_run, file_open, memory_list, memory_add, memory_edit, memory_delete, memory_restore, memory_empty_trash, activity_list, backups_list, backup_now, backup_restore,
             code_answer,
             assistants_list, assistant_add, assistant_update, assistant_set_on, assistant_delete, assistant_restore,
-            brand_get, brand_set, brand_logo_set, brand_logo_get, brand_logo_remove, assistant_choose, assistant_answer, assistant_card_edit
+            brand_get, brand_set, brand_logo_set, brand_logo_get, brand_logo_remove, assistant_choose, assistant_answer, assistant_card_edit, looks_answer
         ])
         .build(tauri::generate_context!())
         .expect("error while building the app")

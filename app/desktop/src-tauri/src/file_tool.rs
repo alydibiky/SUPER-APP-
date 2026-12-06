@@ -40,6 +40,50 @@ pub struct FileTool {
     pub brand: Option<PathBuf>,
     /// DS2a: the assistant in use this answer sets the deck's theme (code sets it, not the AI).
     pub theme: std::sync::Mutex<Option<String>>,
+    /// DS3: the look Ali picked for this answer's deck (kept for the design check's retries).
+    pub look: std::sync::Mutex<Option<String>>,
+}
+
+/// DS3: one of the three looks: a picture of the real first slide made in it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
+pub struct LookView {
+    /// nile | steel | blueprint | desert | plain | brand | custom | <colours>+<style>
+    pub look: String,
+    pub label: String,
+    pub colors: Vec<String>,
+    pub fonts: Vec<String>,
+    /// data:image/svg+xml;base64,… (shown in an <img>, where it can't run anything)
+    pub picture: String,
+}
+
+/// DS3/DS3b: "Here are 3 looks for the first slide": Use this / Mix / 3 more.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
+pub struct LooksAsk {
+    pub id: u64,
+    pub looks: Vec<LookView>,
+    /// more looks are left for "3 more"
+    pub more: bool,
+    pub round: u32,
+}
+
+pub const MAX_LOOK_ROUNDS: u32 = 12;
+
+/// Ali's answer to a looks question, checked against what was offered. "use:<look>", "mix:<colours of>+<style of>",
+/// "more"; anything else (or Stop) is None.
+#[derive(Clone, Debug, PartialEq)]
+pub enum LookAnswer { Use(String), Mix(String), More }
+
+pub fn look_answer(offered: &[LookView], more: bool, a: &str) -> Option<LookAnswer> {
+    let has = |x: &str| offered.iter().any(|l| l.look == x);
+    if let Some(l) = a.strip_prefix("use:") { return has(l).then(|| LookAnswer::Use(l.to_string())); }
+    if a == "more" { return more.then_some(LookAnswer::More); }
+    let (c, st) = a.strip_prefix("mix:")?.split_once('+')?;
+    // a mix is made only from the looks on the screen: the colours of one, the style of another
+    let colour_of = |l: &str| l.split('+').next().unwrap_or("").to_string();
+    let style_of = |l: &str| { let s = l.rsplit('+').next().unwrap_or(""); if s == "brand" || s == "custom" { "plain".to_string() } else { s.to_string() } };
+    if !offered.iter().any(|l| colour_of(&l.look) == c) || !offered.iter().any(|l| style_of(&l.look) == st) { return None; }
+    if c == "custom" { return None; } // the AI's one-off colours can't be mixed
+    Some(LookAnswer::Mix(if c == st { c.to_string() } else { format!("{c}+{st}") }))
 }
 
 /// DS1 + DS5: the design brief the AI wrote (as code read it) and the design check's score.
@@ -113,6 +157,9 @@ pub struct FileDetail {
     /// DS1 + DS5: designed decks: the brief and the design check.
     #[serde(default)]
     pub design: Option<DesignView>,
+    /// DS-W: the look a Word or PDF page got ("" = a company template or none).
+    #[serde(default)]
+    pub paper: String,
 }
 
 /// The templates Ali keeps (plain files only, newest names first is not needed: sorted by name).
@@ -135,7 +182,7 @@ pub fn spec(templates: &[String]) -> ToolSpec {
     let t = if templates.is_empty() { "Ali has no company templates yet.".to_string() } else { format!("Ali's company templates (use one when it fits, by exact name): {}.", templates.join(", ")) };
     ToolSpec {
         name: "make_file".into(),
-        description: format!("Make a Word (docx), Excel (xlsx), PowerPoint (pptx) or PDF file for Ali, the way Claude does. You write all the content and the Excel formulas; code builds the file, works every formula out again and saves it in Documents/Super App (never replacing a file). Use formulas for every total so code can check them; in Word/PDF/PowerPoint tables a formula uses the table's own cells (A1 = top-left). Set money for quotes, invoices and prices: Ali sees code's numbers first. Set rtl for Arabic. PDFs can be Arabic or English (printed right to left when Arabic). After a PDF is made, code reads every page back: a word or number missing, cut off at the edge (e.g. a table with too many columns) or an empty page comes back to you to fix. PowerPoint without a template is DESIGNED (DS1): first write the design brief (design: theme nile = calm premium teal and gold, steel = site yellow and black, blueprint = technical blue, desert = warm sand and terracotta, plain = white and one blue, brand = Ali's brand kit; or your own colors {{bg, ink, accent, second}} as #RRGGBB; mood; motif mobile, tower, hook or none). Then give every slide a layout and its parts: title {{kicker, title, sub}}, big {{kicker, big: one number, title, parts: the sum}}, chart {{title = the finding, chart: {{type bar|column|line|pie, rows: [[label, number]]}}}}, process {{title, steps (2-6), highlight}}, three {{title, items: [{{value, label, icon}}] (2-4)}}, bullets {{title, bullets (at most 6, short), icon}}, table {{title, table}}, compare {{title, left/right: {{title, bullets}}}}, closing {{title, sub}}. Icons: {icons}. No two slides in a row with the same layout; a chart, icon, number, table or drawing on at least half the slides; at most 40 words a slide. Code draws it, fits every text and scores the saved deck out of 100 (text fits, words, contrast, fonts, margins, variety, visuals): under 85, or any text missing, cut, overlapping or unreadable, comes back to you to fix. {t}", icons = ICONS),
+        description: format!("Make a Word (docx), Excel (xlsx), PowerPoint (pptx) or PDF file for Ali, the way Claude does. You write all the content and the Excel formulas; code builds the file, works every formula out again and saves it in Documents/Super App (never replacing a file). Use formulas for every total so code can check them; in Word/PDF/PowerPoint tables a formula uses the table's own cells (A1 = top-left). Set money for quotes, invoices and prices: Ali sees code's numbers first. Set rtl for Arabic. PDFs can be Arabic or English (printed right to left when Arabic). After a PDF is made, code reads every page back: a word or number missing, cut off at the edge (e.g. a table with too many columns) or an empty page comes back to you to fix. PowerPoint without a template is DESIGNED (DS1): first write the design brief (design: theme nile = calm premium teal and gold, steel = site yellow and black, blueprint = technical blue, desert = warm sand and terracotta, plain = white and one blue, brand = Ali's brand kit; or your own colors {{bg, ink, accent, second}} as #RRGGBB; mood; motif mobile, tower, hook or none). Then give every slide a layout and its parts: title {{kicker, title, sub}}, big {{kicker, big: one number, title, parts: the sum as a list of its pieces}}, chart {{title = the finding, chart: {{type bar|column|line|pie, rows: [[label, number]]}}}}, process {{title, steps (2-6), highlight}}, three {{title, items: [{{value, label, icon}}] (2-4)}}, bullets {{title, bullets (at most 6, short), icon}}, table {{title, table}}, compare {{title, left/right: {{title, bullets}}}}, closing {{title, sub}}. Icons: {icons}. No two slides in a row with the same layout; a chart, icon, number, table or drawing on at least half the slides; at most 40 words a slide. Before the deck is made, Ali sees its first slide in three looks and picks one (code applies it; you don't choose again). Word and PDF made without a template get the same look (design.theme; code draws the header band with Ali's brand name, the heading colours, the total rows and the fonts). Code draws it, fits every text and scores the saved deck out of 100 (text fits, words, contrast, fonts, margins, variety, visuals): under 85, or any text missing, cut, overlapping or unreadable, comes back to you to fix. {t}", icons = ICONS),
         parameters: json!({
             "type": "object",
             "properties": {
@@ -165,9 +212,15 @@ pub fn spec(templates: &[String]) -> ToolSpec {
 
 /// Run maker.py once: spec in, report out (a new folder per call, removed after).
 pub fn build(python: &Path, maker: &Path, out: &Path, templates: &Path, browser: Option<&Path>, brand: Option<&Path>, spec: &Value) -> Result<Value, String> {
+    build_with(python, maker, out, templates, browser, brand, spec, None)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_with(python: &Path, maker: &Path, out: &Path, templates: &Path, browser: Option<&Path>, brand: Option<&Path>, spec: &Value, looks: Option<String>) -> Result<Value, String> {
     std::fs::create_dir_all(out).map_err(|e| format!("disk: {e}"))?;
     let mut cmd = Command::new(python);
     cmd.arg("-I").arg(maker).arg(out).arg(templates);
+    if let Some(l) = looks { cmd.arg(format!("--looks={l}")); }
     if let Some(b) = browser { cmd.arg(format!("--browser={}", b.display())); }
     if let Some(b) = brand.filter(|b| b.is_dir()) { cmd.arg(format!("--brand={}", b.display())); }
     let mut c = cmd
@@ -191,9 +244,45 @@ pub fn build(python: &Path, maker: &Path, out: &Path, templates: &Path, browser:
 
 static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
+/// A look name is plain letters and one "+" at most (it goes on the maker's command line).
+fn plain_look(l: &str) -> bool { !l.is_empty() && l.len() <= 40 && l.chars().all(|c| c.is_ascii_lowercase() || c == '+') && l.matches('+').count() <= 1 }
+
 impl FileTool {
+    /// DS3: the first slide in three looks; for each answer of Ali's, the next round (3 more, a mix).
+    /// Some(look) = his pick; None = he stopped; Err = the pictures couldn't be made (the deck is made
+    /// in the brief's own look, as before).
+    fn pick_look(&self, spec: &Value, choose: &mut dyn FnMut(LooksAsk) -> Option<String>) -> Result<Option<String>, String> {
+        let (mut shown, mut first): (Vec<String>, Vec<String>) = (vec![], vec![]);
+        for round in 1..=MAX_LOOK_ROUNDS {
+            let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|x| x.as_nanos()).unwrap_or(0);
+            let out = self.work.join(format!("looks-{}-{stamp}-{}", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+            let arg = format!("{};{}", shown.iter().filter(|x| plain_look(x)).cloned().collect::<Vec<_>>().join(","), first.iter().filter(|x| plain_look(x)).cloned().collect::<Vec<_>>().join(","));
+            let r = build_with(&self.python, &self.maker, &out, &self.templates, None, self.brand.as_deref(), spec, Some(arg));
+            let _ = std::fs::remove_dir_all(&out);
+            let r = r?;
+            if r["ok"] != true { return Err(r["refused"].as_str().unwrap_or("failed").to_string()); }
+            let s = |v: &Value| v.as_str().unwrap_or("").to_string();
+            let looks: Vec<LookView> = r["looks"].as_array().into_iter().flatten()
+                .map(|l| LookView { look: s(&l["look"]), label: s(&l["label"]).chars().take(80).collect(), colors: l["colors"].as_array().into_iter().flatten().map(&s).take(4).collect(), fonts: l["fonts"].as_array().into_iter().flatten().map(&s).take(2).collect(), picture: s(&l["picture"]) })
+                .filter(|l| plain_look(&l.look) && l.picture.starts_with("data:image/svg+xml;base64,") && l.picture.len() < 3_000_000)
+                .take(3).collect();
+            if looks.is_empty() { return Err("no_looks".into()); }
+            let more = r["more"] == true;
+            let answer = choose(LooksAsk { id: 0, looks: looks.clone(), more, round });
+            match answer.as_deref().and_then(|a| look_answer(&looks, more, a)) {
+                Some(LookAnswer::Use(l)) => return Ok(Some(l)),
+                Some(LookAnswer::More) => { shown.extend(looks.iter().map(|l| l.look.clone())); first.clear(); }
+                // the mix is shown first, next to this round's looks, before anything is made
+                Some(LookAnswer::Mix(m)) => { first = std::iter::once(m).chain(looks.iter().map(|l| l.look.clone())).collect(); }
+                None => return Ok(None),
+            }
+        }
+        Ok(None)
+    }
+
     /// One `make_file` call. `ask` shows Ali the money numbers and waits: true = "Looks right, make it".
-    pub fn run(&self, c: &ToolCall, failed: &mut usize, ask: &mut dyn FnMut(CodeAsk) -> bool, note: &mut Option<ToolNote>) -> ToolOut {
+    /// `choose` shows him the three looks of a designed deck and waits for his pick (DS3/DS3b).
+    pub fn run(&self, c: &ToolCall, failed: &mut usize, ask: &mut dyn FnMut(CodeAsk) -> bool, choose: &mut dyn FnMut(LooksAsk) -> Option<String>, note: &mut Option<ToolNote>) -> ToolOut {
         let mut spec: Value = serde_json::from_str(&c.arguments).unwrap_or(json!({}));
         let kind = spec["type"].as_str().unwrap_or("").to_lowercase();
         if let Some(theme) = self.theme.lock().unwrap_or_else(|e| e.into_inner()).clone() {
@@ -210,6 +299,27 @@ impl FileTool {
         if *failed >= MAX_TRIES {
             finish(&mut n, d, "stopped", false, note);
             return ToolOut::err("3 tries failed already: don't make the file again; tell Ali plainly which formulas failed and why");
+        }
+        // DS3/DS3b: every designed deck starts with Ali picking one of three looks of its first slide
+        // (his assistant's look is the first one); the retries of the same answer keep his pick
+        if kind == "pptx" && spec["template"].as_str().unwrap_or("").is_empty() && spec["slides"].as_array().is_some_and(|a| !a.is_empty()) {
+            if *failed == 0 { *self.look.lock().unwrap_or_else(|e| e.into_inner()) = None; }
+            let have = self.look.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            let look = match have {
+                Some(l) => Some(l),
+                None => match self.pick_look(&spec, choose) {
+                    Ok(Some(l)) => Some(l),
+                    Ok(None) => {
+                        finish(&mut n, d, "looks_stopped", false, note);
+                        return ToolOut::err("Ali didn't pick a look: the deck was NOT made. Ask him what he'd like, then make it again");
+                    }
+                    Err(_) => None, // no pictures: the brief's own look, as before DS3
+                },
+            };
+            if let Some(l) = look {
+                *self.look.lock().unwrap_or_else(|e| e.into_inner()) = Some(l.clone());
+                if spec.is_object() { spec["_look"] = json!(l); }
+            }
         }
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|x| x.as_nanos()).unwrap_or(0);
         let out = self.work.join(format!("make-{}-{stamp}-{}", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
@@ -240,11 +350,12 @@ impl FileTool {
         d.failed = r["failed"].as_array().into_iter().flatten().map(|f| three(f, ["where", "formula", "why"])).collect();
         d.money = r["money_lines"].as_array().into_iter().flatten().filter_map(|l| l.as_array()).map(|l| [0, 1, 2].map(|i| l.get(i).and_then(|x| x.as_str()).unwrap_or("").to_string())).collect();
         d.pages = r["pages"].as_u64().unwrap_or(0) as u32;
-        d.pictures = r["pictures"].as_array().into_iter().flatten().filter_map(|x| x.as_str()).filter(|x| x.starts_with("data:image/jpeg;base64,")).map(String::from).collect();
+        d.pictures = r["pictures"].as_array().into_iter().flatten().filter_map(|x| x.as_str()).filter(|x| x.starts_with("data:image/jpeg;base64,") || x.starts_with("data:image/svg+xml;base64,")).take(4).map(String::from).collect();
         d.checked = r["checked"].as_array().into_iter().flatten().filter_map(|x| x.as_str()).map(String::from).collect();
         d.problems = r["problems"].as_array().into_iter().flatten().map(|p| [p["page"].as_u64().unwrap_or(0).to_string(), p["what"].as_str().unwrap_or("").to_string(), p["detail"].as_str().unwrap_or("").to_string()]).collect();
         d.fixed = self.fixed.lock().unwrap_or_else(|e| e.into_inner()).clone();
         d.design = design_view(&r);
+        d.paper = r["paper"]["theme"].as_str().unwrap_or("").chars().take(80).collect();
         let built = PathBuf::from(r["path"].as_str().unwrap_or(""));
         // DOC-U2: a page problem (a word missing or cut off at the edge, an empty page) goes back to the AI first
         if !d.problems.is_empty() && *failed + 1 < MAX_TRIES {

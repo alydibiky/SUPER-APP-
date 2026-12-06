@@ -2228,3 +2228,131 @@ your message → words() → fit for each assistant (on only)
 | tie | تعادل | two assistants fit the same, so the app asks you |
 | trash | سلة المحذوفات | where deleted things wait, so Undo can bring them back |
 | atomic write | كتابة آمنة مرة واحدة | write a new copy, then swap, so a file is never half-written |
+
+## Lesson 49 — Three looks before the deck: see it first, then choose (٣ أشكال قبل العرض: شوف الأول وبعدين اختار)
+
+**1. What we built and why.**
+*Everyday analogy:* before painting a whole villa, a painter paints three small squares on one wall: gold, steel grey, blue. You look, point at one (or say "this colour with that trim"), and only then does he paint the whole villa.
+*Real explanation:*
+- **The 3 looks (DS3/DS3b):** before every designed PowerPoint, the app makes **only the first slide**, in three looks, and shows them as pictures. **Use this** makes the full deck in that look. **3 more** shows three new looks, never one you already saw. **Mix** takes the colours of one look and the style of another (stripe, grid, crane drawing, heading font). It shows the mixed slide first, before anything is made.
+- **The assistant's look comes first (DS3b):** if an assistant fits your message (Lesson 48), its look is look 1, ready with one tap. If the AI chose its own colours, those are look 1.
+- **What you see is what you get:** the picture is drawn from the **real saved .pptx** (`slide_svg.py` reads every shape, text, picture, table and chart back from the file), not from the AI's plan. The same pictures now appear on the file card (the first 4 slides).
+- **Decided in one place:** `design.looks_for()` picks the looks, and `design.apply_look()` turns your pick into the brief. Both the picture and the final deck use it. Rust only accepts an answer that matches what was on your screen.
+
+**2. The key code** (`app/sidecar/files/design.py`):
+```python
+def apply_look(spec, look):
+    d = dict(spec.get("design") or {})        # a copy: the AI's brief isn't changed in place
+    if look != "custom":                       # "custom" = the AI's own colours, kept as shown
+        d["theme"] = look                      # e.g. "nile", or a mix "nile+steel"
+        d.pop("colors", None)                  # the look's colours, not the AI's one-off ones
+        d.pop("motif", None)                   # the look's own crane drawing
+    else:
+        d["theme"] = "custom"
+    return {**spec, "design": d}               # used for the picture AND the real deck
+```
+
+**3. Safety.**
+- **Nothing is saved until you tap Use this.** Stop, or any answer that wasn't on the screen, makes nothing ("No look picked, so the deck wasn't made").
+- **Rust checks your answer** against the looks it showed. A made-up look ("use:nile; rm -rf") is refused, and a look name is only lowercase letters and one "+" before it reaches the maker's command line.
+- **The pictures can't run anything:** they are SVG drawings shown inside `<img>`, every text is escaped, and only PNG/JPEG/GIF pictures are kept inside. A test puts `<script>` and `onerror=` into a slide title and checks they come out as plain text.
+- The AI's own colours can't be mixed (they were a one-off), and every look, mixes included, is checked to keep text readable (contrast 4.5 : 1 or more).
+
+**4. How it looks.** `docs/img/looks_light.png` and `looks_dark.png` (desktop), `looks_light_390.png` and `looks_dark_390.png` (phone), `looks_mixrow_*.png` (the Mix row), `looks_mix_*.png` (your mix first) and `looks_deck_*.png` (the deck's card with its real slides).
+```
+make_file (pptx) → maker --looks → first slide × 3 → pictures → you tap
+     ├─ 3 more → 3 new looks (never repeated)
+     ├─ Mix    → "colours of A + style of B" shown first
+     └─ Use this → full deck in that look → design check → card with the real slides
+```
+
+**5. What the tests found** (before → after):
+- **"t 500" on Arabic slides (a real bug in the decks).** The new pictures showed "500 t" as "t 500" on an Arabic slide. The cause: every line of an Arabic deck was set right to left, even "500 t" or "1,200.000 KWD". PowerPoint follows the same direction rules, so the real deck had it too. Fix (`design.py` and `maker.py`): right to left only on lines that have an Arabic letter. A test keeps it.
+- **A sum given as one line crashed the maker.** `"parts": "1,200.000 × 5 days + 350.000 transport"` (text instead of a list) crashed, and would have drawn one letter per box. Fix in one place, `maker.tidy_slides()`: a list field given as one text becomes a one-item list, word for word. A test keeps it.
+- **The picture drew horizontal bars upside down.** PowerPoint draws the first bar at the bottom. Fixed in the picture.
+- **Two mistakes in my own checks, fixed in the checker and said openly here:** (a) "a line with no Arabic must be left to right" is wrong for a short wrapped piece of an Arabic line (e.g. 🏗️ alone), which correctly stays right to left. That rule is now checked on the file's paragraphs. (b) The safety check flagged the harmless *text* "onerror=" written on a slide. It now checks the picture's real structure.
+- **A table running off the bottom of the slide (found by the DS-M measurement).** A long table's rows were sized without counting the bottom margin, so the last row touched the edge. Fix in `design.lay_table`: row height = space left *minus the margin* ÷ rows. A test (`LongTable`) keeps it.
+- **Results:** slide pictures 10,000 decks (seeds 1–10,000): **0 wrong**, 608 different shapes; held-out 2,500 on new seeds (3,000,001+): **0 wrong**, 511 shapes. Rust chat tests: 3 looks → 3 more → mix → deck, Stop, a look that wasn't offered, the AI's own colours first, answers checked (all pass).
+- **DS-M, "better than before" measured, not claimed** (`measure_ds.py`, 200 decks of your kind of work, the SAME content made twice and scored by the same design check on the saved file):
+
+| | before (old plain maker) | after (designed) |
+|---|---|---|
+| average score | 72.0 | **99.9** |
+| lowest | 66 | 95 |
+| pass (85 or more) | 11 of 200 | **200 of 200** |
+| text cut, overlapping or at the edge | 200 | **0** |
+
+Your target was an average of 85 or more and 0 cut: met. (The old maker's text boxes sit too close to the slide edge, and it repeats the same layout on almost every slide; those were its two problems.)
+
+**6. Practice task.** Your "Fleet decks" assistant uses Site steel. You ask for a deck, tap **3 more**, then **Mix** with colours of Nile gold and style of Site steel. Which looks are on the first screen, which on the second, and what is first on the third? (First: Site steel, Nile gold, Blueprint. Second: Desert, Plain, "Nile gold colours, Site steel style". Third: your mix, then Desert and Plain.)
+
+**7. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| look / theme | شكل / ثيم | a set of colours, fonts, stripe or grid, and a drawing |
+| preview | معاينة | a small picture of the result before it's made |
+| SVG | صورة متجهة (SVG) | a picture made of shapes and text, sharp at any size |
+| escape (text) | تأمين النص | turning `<` and `&` into harmless text so nothing can run |
+| bidi (bidirectional) | اتجاه النص المزدوج | the rules for mixing right-to-left Arabic and left-to-right English |
+| fixture | بيانات تجربة جاهزة | ready-made real data a test or screenshot uses |
+
+## Lesson 50 — Word and PDF in the same look (الوورد والـ PDF بنفس الشكل)
+
+**1. What we built and why.**
+*Everyday analogy:* a good company prints its quotes on its own letterhead: the same colours as its trucks and its sign. A customer who saw your presentation and then gets your quote should feel it's the same company.
+*Real explanation:*
+- **DS-W:** every Word or PDF the AI makes **without a company template** now gets the deck's look, exactly like the approved mock-up's "Quote Al-Sayer.pdf": a **header band** in the look's ground colour with the title and your brand name (Arabic name on Arabic pages), **headings** in the look's colour, **table headers** underlined in the accent, **total rows** on the look's panel colour, and an accent line at the end (with your contact line, if the brand kit has one).
+- **Which look:** the assistant's look (Lesson 48) if one is in use, else the look the AI wrote in its brief, else your brand kit's colours, else Plain. A **company template keeps its own look**: code doesn't paint over your letterhead.
+- **The paper stays white** (it is printed). Code picks a heading colour that reads on white, so "Site steel" headings are steel grey, not yellow.
+- **Decided in one place:** `design.paper_look()` turns a look into page colours for both Word and PDF; `design.logo_file()` is now the one place that checks the logo for decks, Word and PDF.
+- The file card says the look: "Arabic, right-to-left · **Nile gold look**".
+
+**2. The key code** (`app/sidecar/files/design.py`):
+```python
+def paper_look(spec, brand):
+    t, notes = theme_for(...)                       # the SAME theme as the deck (one place)
+    paper = "FFFFFF"                                 # printed: the page stays white
+    head = next((c for c in (t["bg"], t["accent"], t["second"])
+                 if contrast(c, paper) >= 4.5), "14232A")   # first colour that reads on white
+    band_ink = best_ink(t["bg"], t["ink"])           # title on the band: 7 : 1 or black/white
+    small = t["accent"] if contrast(t["accent"], t["bg"]) >= 4.5 else band_ink
+    total = t["panel"]                               # total rows, as on the mock-up
+    return {"head": head, "band": t["bg"], "band_ink": band_ink, "small": small,
+            "rule": t["accent"], "total": total, "total_ink": best_ink(total, band_ink), ...}
+```
+
+**3. Safety.**
+- **Every text colour is checked** (4.5 : 1 or more), even with odd brand colours or the AI's own colours. 10,000 random looks: 0 unreadable.
+- **Your brand name and contact are text, never code.** A name like `<img onerror=…> & Co` is escaped on the PDF page (a test checks it). The PDF page also has a rule (Content-Security-Policy) that only allows pictures written inside the page itself, so nothing can be loaded from the internet.
+- **The logo is checked by its bytes**, not its name: a real PNG or JPEG up to 5 MB, a plain file in the brand folder (no shortcut/link). A "logo.png" that is really text is left out, and so is a name like `../../etc/passwd.png`.
+- **Nothing is invented:** the band shows only what is in your brand kit. No contact saved → no contact line.
+- **Your template wins:** with a company template, nothing changes (a test checks there is no band).
+
+**4. How it looks.** `docs/img/paper_pdf_nile.png`, `paper_pdf_steel.png`, `paper_pdf_blueprint.png`, `paper_pdf_desert.png` (the real PDF made by the app from your Al-Sayer quote: LTM 1100 × 5 days × 1,200.000 + 350.000 transport = 6,350.000 KWD), and the file card `docs/img/pdf_card_{light,dark}.png`, `pdf_card_phone_{light,dark}.png`.
+```
+ ┌───────────────────────────────── band (look's ground) ─┐
+ │ أدريجم والدبيكي        (brand name, accent)      [logo]│
+ │ عرض سعر · مجموعة الساير  (title, band ink)              │
+ └────────────────────────────────────────────────────────┘
+   table header ─── accent line
+   rows …
+ ▓ الإجمالي                                   6,350.000 ▓  ← panel colour
+ ════════════════ accent line ═══ contact (if saved)
+```
+
+**5. What the tests found.**
+- **My PDF test would have blamed the app for a word it never wrote.** The "missing word" test takes one word out of the page and expects the check to notice. On designed pages it could pick a word of your brand name, which the AI never wrote, so the check correctly didn't ask for it. That is an unrealistic case, fixed in the generator (not the app) and said openly: only words the AI wrote are taken out.
+- **My Word test had two holes, found by breaking the app on purpose:** with the total colours switched off it still passed (the seeds I tried had no table), and with the band switched off it crashed instead of reporting. Now it counts the total rows it expects and reports a missing band. Each deliberate break is caught.
+- **Results:** colours 10,000 looks + 2,500 held-out: **0 unreadable** (120 shapes). Word: 2,500 designed quotes read back from the saved file (every word, the band with the title and brand name, every total row on the panel colour, heading colour and font): **0 wrong**. PDF: 10,000 printed pages (two in three designed, one in three plain; 7,500 clean, 1,300 with a word taken out, 1,200 with a table too wide): **0 false alarms, 0 not caught**, 2,334 shapes; held-out 2,500 on new seeds: 2,500 on new seeds (9,000,001+): **0 false alarms, 0 not caught**, 1,264 shapes.
+
+**6. Practice task.** Your "Fleet decks" assistant uses Site steel (light grey ground, yellow accent). Ali asks it for a PDF. What colour are the headings, and why aren't they yellow? (Steel grey #5B6066: yellow on white is only about 1.6 : 1, too pale to read; the first colour that reads on white is used.)
+
+**7. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| letterhead | ورق الشركة الرسمي | paper printed with the company's name and colours |
+| header band | شريط العنوان | the coloured strip across the top of the page |
+| contrast ratio | نسبة التباين | how much darker one colour is than another (4.5 : 1 = easy to read) |
+| style (in Word) | ستايل (في الوورد) | a saved set of font and colour that every heading uses, still editable in Word |
+| Content-Security-Policy | سياسة أمان المحتوى | a rule inside a web page saying what it may load |
+

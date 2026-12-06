@@ -17,6 +17,11 @@ describe("Ali's examples", () => {
     const f = { ...quote, kind: "docx", name: "عرض سعر.docx", formulas: 0, formulas_ok: 0, rtl: true, template: "Adrighem letter.docx" };
     expect(strip(fileInfo("en", f).text)).toBe("Arabic, right-to-left · template: Adrighem letter.docx");
   });
+  it("DS-W: a designed Word or PDF names its look", () => {
+    const f = { ...quote, kind: "pdf", formulas: 2, formulas_ok: 2, rtl: true, paper: "Nile gold" };
+    expect(strip(fileInfo("en", f).text)).toBe("2 formulas · ✓ all checked · Arabic, right-to-left · Nile gold look");
+    expect(strip(fileInfo("en", { ...f, paper: "" }).text)).toBe("2 formulas · ✓ all checked · Arabic, right-to-left");
+  });
   it("a formula that couldn't be checked is coral and named", () => {
     const f = { ...quote, formulas: 14, formulas_ok: 13, failed: [["Quote!D9", "=XLOOKUP(1,A1,B1)", "#UNCHECKED XLOOKUP"]] as [string, string, string][], tries: 3 };
     expect(fileInfo("en", f)).toEqual({ text: "13 of 14 formulas checked · ⚠ 1 couldn't be checked · try 3", warn: true });

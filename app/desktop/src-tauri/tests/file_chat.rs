@@ -14,7 +14,7 @@ fn tmp(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("sa_fi
 fn desk(name: &str) -> (ChatDesk, PathBuf) {
     let d = tmp(name);
     let docs = d.join("Super App");
-    let f = FileTool { python: "python3".into(), maker: find_maker(None).expect("maker.py"), work: d.join("work"), templates: docs.join("Templates"), save_dir: docs, browser: find_browser(), fixed: Default::default(), brand: None, theme: Default::default() };
+    let f = FileTool { python: "python3".into(), maker: find_maker(None).expect("maker.py"), work: d.join("work"), templates: docs.join("Templates"), save_dir: docs, browser: find_browser(), fixed: Default::default(), brand: None, theme: Default::default(), look: Default::default() };
     (ChatDesk::default().with_tools(ToolBox { files: Some(f), ..Default::default() }), d)
 }
 fn ans(text: &str, calls: Vec<ToolCall>) -> Answer { Answer { text: text.into(), thinking: String::new(), finish: if calls.is_empty() { "stop".into() } else { "tool_calls".into() }, first_ms: Some(1), total_ms: 2, pieces: 1, tool_calls: calls } }
@@ -35,6 +35,8 @@ fn turn(d: &ChatDesk, rounds: Vec<Answer>, text: &str, allow: bool) -> (Answer, 
     let (mut ev, mut asked) = (vec![], vec![]);
     let a = d.answer_with_tools(&mut send, "m", &msgs, text, None, &AtomicBool::new(false), &mut |e| {
         if let ChatEvent::CodeAsk { ask } = &e { asked.push(ask.clone()); assert!(d.code_answer(ask.id, allow)); }
+        // DS3b: every deck asks for a look first; these tests use the first look offered
+        if let ChatEvent::LooksAsk { ask } = &e { assert!(d.looks_answer(ask.id, Some(format!("use:{}", ask.looks[0].look)))); }
         ev.push(e)
     }).unwrap();
     (a, ev, bodies, asked)
@@ -109,7 +111,8 @@ fn arabic_word_and_arabic_pdf_both_work() {
     let doc = json!({"type": "docx", "name": "عرض سعر", "rtl": true, "money": false, "blocks": [{"p": "السادة مجموعة الساير"}]});
     let (_, ev, _, _) = turn(&d, vec![ans("", vec![make(doc)]), ans("تمام.", vec![])], "اعمل عرض", true);
     assert_eq!(notes(&ev)[0].file.as_ref().unwrap().name, "عرض سعر.docx");
-    let pdf = json!({"type": "pdf", "name": "عرض", "money": false, "blocks": [{"p": "السادة مجموعة الساير"}, {"table": {"rows": [["البند", "KWD"], ["ونش LTM 1100", 6000]]}}]});
+    assert_eq!(notes(&ev)[0].file.as_ref().unwrap().paper, "Plain", "DS-W: no brief and no brand colours → the Plain look");
+    let pdf = json!({"type": "pdf", "name": "عرض", "money": false, "design": {"theme": "desert"}, "blocks": [{"p": "السادة مجموعة الساير"}, {"table": {"rows": [["البند", "KWD"], ["ونش LTM 1100", 6000]]}}]});
     let (_, ev, _, _) = turn(&d, vec![ans("", vec![make(pdf)]), ans("تمام.", vec![])], "pdf", true);
     let n = &notes(&ev)[0];
     assert_eq!(n.output, "saved");
@@ -118,6 +121,7 @@ fn arabic_word_and_arabic_pdf_both_work() {
     assert_eq!(f.pictures.len(), 1);
     assert!(f.pictures[0].starts_with("data:image/jpeg;base64,"));
     assert_eq!(f.checked, vec!["words", "numbers", "edges", "empty pages"]);
+    assert_eq!(f.paper, "Desert", "DS-W: the PDF got the brief's look");
 }
 
 #[test]
@@ -162,13 +166,104 @@ fn a_crowded_deck_goes_back_to_the_ai_then_is_designed() {
     assert_eq!(dv.theme, "Nile gold");
     assert_eq!(dv.layouts, vec!["title", "three", "chart"]);
     assert!(f.fixed.iter().any(|x| x[1] == "too_many"), "the card says what was fixed: {:?}", f.fixed);
+    // DS3: Ali was asked for a look once; the AI's second try kept his pick
+    assert_eq!(ev.iter().filter(|e| matches!(e, ChatEvent::LooksAsk { .. })).count(), 1);
+    // DS6: the card shows pictures of the real slides
+    assert_eq!(f.pictures.len(), 3);
+    assert!(f.pictures.iter().all(|p| p.starts_with("data:image/svg+xml;base64,")));
+}
+
+/// DS3: one turn where Ali's taps on the looks question are given in order (None = Stop).
+fn turn_looks(d: &ChatDesk, deck: serde_json::Value, taps: Vec<Option<&str>>) -> (Vec<ChatEvent>, Vec<superapp_desktop_lib::file_tool::LooksAsk>) {
+    let rounds = [ans("", vec![make(deck)]), ans("Done.", vec![])];
+    let mut i = 0;
+    let mut send = |_body: String, on: &mut dyn FnMut(&Piece)| -> Result<Answer, ChatError> {
+        let a = rounds[i.min(rounds.len() - 1)].clone();
+        i += 1;
+        on(&Piece::Text(a.text.clone()));
+        Ok(a)
+    };
+    let msgs = vec![Msg { role: "system".into(), content: "sys".into() }, Msg { role: "user".into(), content: "deck".into() }];
+    let (mut ev, mut asked) = (vec![], vec![]);
+    let mut taps = taps.into_iter();
+    d.answer_with_tools(&mut send, "m", &msgs, "deck", None, &AtomicBool::new(false), &mut |e| {
+        if let ChatEvent::CodeAsk { ask } = &e { assert!(d.code_answer(ask.id, true)); } // the deck has KWD: the money check asks too
+        if let ChatEvent::LooksAsk { ask } = &e {
+            asked.push(ask.clone());
+            let tap = taps.next().flatten().map(|t| t.replace("FIRST", &ask.looks[0].look).replace("SECOND", &ask.looks[1].look));
+            assert!(d.looks_answer(ask.id, tap));
+        }
+        ev.push(e)
+    }).unwrap();
+    (ev, asked)
+}
+
+fn fleet_deck() -> serde_json::Value {
+    json!({"type": "pptx", "name": "Fleet", "design": {"theme": "nile"}, "slides": [
+        {"layout": "title", "kicker": "Al-Sayer Group", "title": "Fleet plan for Kuwait 2027", "sub": "5 cranes · 1,200.000 KWD a day"},
+        {"layout": "three", "title": "Why us", "items": [{"value": "150", "label": "people", "icon": "users"}, {"value": "8", "label": "brands", "icon": "tag"}]}]})
+}
+
+#[test]
+fn three_looks_then_more_then_a_mix_then_the_deck() {
+    // DS3/DS3b: the first slide in 3 looks (the brief's look first); "3 more" shows 3 new ones; a mix
+    // (colours of one, style of another) is shown first before anything is made; Use makes the deck in it
+    let (d, _) = desk("looks");
+    let (ev, asked) = turn_looks(&d, fleet_deck(), vec![Some("more"), Some("mix:nile+steel"), Some("use:FIRST")]);
+    assert_eq!(asked.len(), 3);
+    let names = |k: usize| asked[k].looks.iter().map(|l| l.look.clone()).collect::<Vec<_>>();
+    assert_eq!(names(0), vec!["nile", "steel", "blueprint"]);
+    assert!(names(1).iter().all(|l| !names(0).contains(l)), "3 more are new: {:?}", names(1));
+    assert_eq!(names(2)[0], "nile+steel", "the mix comes first");
+    for a in &asked {
+        assert_eq!(a.looks.len(), 3);
+        assert!(a.looks.iter().all(|l| l.picture.starts_with("data:image/svg+xml;base64,") && l.colors.len() == 4 && !l.label.is_empty()));
+    }
+    let n = notes(&ev);
+    assert_eq!(n.iter().map(|x| x.output.as_str()).collect::<Vec<_>>(), vec!["saved"]);
+    let f = n[0].file.as_ref().unwrap();
+    assert_eq!(f.design.as_ref().unwrap().theme, "Nile gold colours, Site steel style");
+    assert!(std::path::Path::new(&f.path).is_file());
+}
+
+#[test]
+fn stop_on_the_looks_makes_nothing() {
+    let (d, dir) = desk("looks_stop");
+    let (ev, asked) = turn_looks(&d, fleet_deck(), vec![None]);
+    assert_eq!(asked.len(), 1);
+    let n = notes(&ev);
+    assert_eq!(n[0].output, "looks_stopped");
+    assert!(n[0].file.as_ref().unwrap().path.is_empty());
+    assert!(!dir.join("Super App").join("Fleet.pptx").exists(), "nothing saved");
+}
+
+#[test]
+fn a_look_that_was_not_offered_counts_as_stop() {
+    // only what was on the screen can be picked: anything else (or a made-up name) makes nothing
+    let (d, _) = desk("looks_bad");
+    for bad in ["use:desert", "use:nile; rm -rf", "mix:custom+steel", "mix:nile+evil", "use:", "anything"] {
+        let (ev, _) = turn_looks(&d, fleet_deck(), vec![Some(bad)]);
+        assert_eq!(notes(&ev)[0].output, "looks_stopped", "{bad}");
+    }
+}
+
+#[test]
+fn the_ais_own_colours_are_the_first_look() {
+    let (d, _) = desk("looks_custom");
+    let mut deck = fleet_deck();
+    deck["design"]["colors"] = json!({"bg": "#FFFFFF", "ink": "#111111", "accent": "#C2410C", "second": "#555555"});
+    let (ev, asked) = turn_looks(&d, deck, vec![Some("use:FIRST")]);
+    assert_eq!(asked[0].looks[0].look, "custom");
+    assert_eq!(asked[0].looks[0].colors[0], "#FFFFFF");
+    let f = notes(&ev)[0].file.clone().unwrap();
+    assert_eq!(f.design.unwrap().colors[2], "#C2410C", "the AI's colours were kept, as shown");
 }
 
 #[test]
 fn no_pdf_engine_says_why() {
     let d0 = tmp("noeng");
     let docs = d0.join("Super App");
-    let f = FileTool { python: "python3".into(), maker: find_maker(None).unwrap(), work: d0.join("work"), templates: docs.join("Templates"), save_dir: docs, browser: Some("/no/such/edge".into()), fixed: Default::default(), brand: None, theme: Default::default() };
+    let f = FileTool { python: "python3".into(), maker: find_maker(None).unwrap(), work: d0.join("work"), templates: docs.join("Templates"), save_dir: docs, browser: Some("/no/such/edge".into()), fixed: Default::default(), brand: None, theme: Default::default(), look: Default::default() };
     let d = ChatDesk::default().with_tools(ToolBox { files: Some(f), ..Default::default() });
     let pdf = json!({"type": "pdf", "name": "x", "money": false, "blocks": [{"p": "hello"}]});
     let (_, ev, bodies, _) = turn(&d, vec![ans("", vec![make(pdf)]), ans("Here it is as Word.", vec![])], "pdf", true);
@@ -197,4 +292,25 @@ fn templates_are_listed_for_the_ai() {
     let desc = bodies[0]["tools"].as_array().unwrap().iter().find(|x| x["function"]["name"] == "make_file").unwrap()["function"]["description"].as_str().unwrap().to_string();
     assert!(desc.contains("Adrighem letter.docx, Rates.xlsx."), "{desc}");
     assert!(!desc.contains("~$lock.docx") && !desc.contains(".hidden.docx") && !desc.contains("notes.txt"));
+}
+
+#[test]
+fn look_answers_are_checked_against_what_was_offered() {
+    use superapp_desktop_lib::file_tool::{look_answer, LookAnswer, LookView};
+    let lv = |l: &str| LookView { look: l.into(), ..Default::default() };
+    let offered = vec![lv("custom"), lv("brand"), lv("nile+steel")];
+    assert_eq!(look_answer(&offered, true, "use:brand"), Some(LookAnswer::Use("brand".into())));
+    assert_eq!(look_answer(&offered, true, "use:nile+steel"), Some(LookAnswer::Use("nile+steel".into())));
+    assert_eq!(look_answer(&offered, true, "use:nile"), None, "not on the screen");
+    assert_eq!(look_answer(&offered, true, "more"), Some(LookAnswer::More));
+    assert_eq!(look_answer(&offered, false, "more"), None, "no more looks left");
+    // colours of brand + style of the mix (steel); brand's own style is plain's
+    assert_eq!(look_answer(&offered, true, "mix:brand+steel"), Some(LookAnswer::Mix("brand+steel".into())));
+    assert_eq!(look_answer(&offered, true, "mix:nile+plain"), Some(LookAnswer::Mix("nile+plain".into())));
+    assert_eq!(look_answer(&offered, true, "mix:custom+steel"), None, "the AI's one-off colours can't be mixed");
+    assert_eq!(look_answer(&offered, true, "mix:desert+steel"), None, "desert isn't on the screen");
+    assert_eq!(look_answer(&offered, true, "mix:nile+nile"), None, "nile's style isn't on the screen");
+    let two = vec![lv("nile"), lv("steel")];
+    assert_eq!(look_answer(&two, true, "mix:nile+nile"), Some(LookAnswer::Mix("nile".into())), "colours and style of the same look = that look");
+    assert_eq!(look_answer(&two, true, "mix:steel+nile"), Some(LookAnswer::Mix("steel+nile".into())));
 }

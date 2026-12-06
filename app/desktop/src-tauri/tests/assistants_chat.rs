@@ -35,6 +35,8 @@ fn turn(d: &ChatDesk, rounds: Vec<Answer>, text: &str, tap: &mut dyn FnMut(&Chat
     let (mut ev, mut asked) = (vec![], vec![]);
     d.answer_with_tools(&mut send, "m", &msgs, text, None, &AtomicBool::new(false), &mut |e| {
         if let ChatEvent::CodeAsk { ask } = &e { asked.push(ask.clone()); let yes = tap(d, ask); assert!(d.code_answer(ask.id, yes)); }
+        // DS3b: every deck asks for a look first; these tests use the first look offered
+        if let ChatEvent::LooksAsk { ask } = &e { assert!(d.looks_answer(ask.id, Some(format!("use:{}", ask.looks[0].look)))); }
         ev.push(e)
     }).unwrap();
     (ev, bodies, asked)
@@ -155,7 +157,7 @@ fn code_picks_asks_when_two_fit_and_change_holds_for_the_chat() {
 fn the_assistants_look_reaches_the_powerpoint() {
     let d0 = tmp("look");
     let docs = d0.join("Super App");
-    let f = FileTool { python: "python3".into(), maker: find_maker(None).unwrap(), work: d0.join("work"), templates: docs.join("Templates"), save_dir: docs, browser: None, fixed: Default::default(), brand: None, theme: Default::default() };
+    let f = FileTool { python: "python3".into(), maker: find_maker(None).unwrap(), work: d0.join("work"), templates: docs.join("Templates"), save_dir: docs, browser: None, fixed: Default::default(), brand: None, theme: Default::default(), look: Default::default() };
     let d = ChatDesk::default().with_tools(ToolBox { files: Some(f), assistants: Some(store(&d0)), ..Default::default() });
     let (_, fleet) = two(&store(&d0));
     assert!(step(&d, "make the fleet deck", None).0.is_some());
@@ -167,6 +169,9 @@ fn the_assistants_look_reaches_the_powerpoint() {
     let n = notes(&ev);
     let dv = n[0].file.as_ref().unwrap().design.clone().expect("designed");
     assert_eq!(dv.theme, "Site steel", "{fleet}");
+    // DS3b: the assistant's look is the first of the three looks, ready with one tap
+    let first_look = ev.iter().find_map(|e| match e { ChatEvent::LooksAsk { ask } => Some(ask.looks[0].look.clone()), _ => None });
+    assert_eq!(first_look.as_deref(), Some("steel"));
     // with no assistant, the AI's own choice is used again
     d.choose_assistant(None);
     assert!(step(&d, "make the fleet deck", None).0.is_none());

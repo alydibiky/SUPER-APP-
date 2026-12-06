@@ -19,6 +19,8 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   await page.getByTestId("type-box").fill("Make a PowerPoint about our crane fleet for Al-Sayer Group");
   await page.getByTestId("type-box").press("Enter");
   await page.setViewportSize({ width, height: 900 });
+  // DS3b: every deck starts with the three looks; this script picks Nile gold
+  await page.getByTestId("looks-card").locator("figure", { hasText: "Nile gold" }).getByRole("button", { name: "Use this" }).click();
   await page.getByTestId("chat-stop").waitFor({ state: "detached", timeout: 15000 });
   const turn = clean(await page.locator(".turn").last().innerText());
   if (!turn.includes("Design check 81/100 with 2 things to fix: the AI is redesigning (try 1 of 3)")) fail(`${tag}: try 1 line: ${turn}`);

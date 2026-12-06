@@ -26,6 +26,8 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   await page.getByTestId("chat-stop").waitFor({ state: "detached", timeout: 15000 });
   const card = page.getByTestId("file-card").last();
   if (clean(await card.getByTestId("file-name").innerText()) !== "Quote Al-Sayer.pdf") fail(`${tag}: name`);
+  const info = clean(await card.innerText());
+  if (!info.includes("Arabic, right-to-left · Nile gold look")) fail(`${tag}: DS-W look line: ${info.slice(0, 200)}`);
   if ((await card.locator("[data-testid=file-pages] img").count()) !== 1) fail(`${tag}: page picture`);
   const ok = await card.locator("[data-testid=file-pages] img").evaluate((i) => i.complete && i.naturalWidth > 100);
   if (!ok) fail(`${tag}: picture not drawn`);

@@ -79,7 +79,22 @@ def theme_for(spec: dict, brand: dict | None) -> tuple[dict, list]:
     d = spec.get("design") if isinstance(spec.get("design"), dict) else {}
     notes = []
     name = str(d.get("theme") or "").lower()
-    if name == "brand" and brand and brand.get("colors"):
+    if "+" in name:
+        # DS3 "Mix": the colours of one look with the style (stripe, grid, drawing, heading font) of another
+        a, b = name.split("+", 1)
+        if a in THEMES or (a == "brand" and brand and brand.get("colors")):
+            base, _ = theme_for({"design": {"theme": a}}, brand)
+            if b in THEMES and b != a:
+                st = THEMES[b]
+                base = {k: v for k, v in base.items() if k not in STYLE_KEYS}
+                base.update({k: st[k] for k in STYLE_KEYS if k in st})
+                base["label"] = f"{look_label(a)} colours, {look_label(b)} style"
+            t = {k: v for k, v in base.items() if k not in ("panel_ink", "accent_text", "second_text", "mood")}
+            t["panel"] = t["panel"] if b == a or b not in THEMES else _mix(t["bg"], t["ink"], 0.08)
+        else:
+            notes.append(f"unknown theme {name[:20]}: used Nile gold")
+            t = dict(THEMES["nile"])
+    elif name == "brand" and brand and brand.get("colors"):
         bc = brand["colors"]
         t = dict(THEMES["plain"], label="Your brand kit", bg=bc.get("bg") or "FFFFFF", accent=bc.get("accent") or "0B5D63",
                  second=bc.get("second") or "6B7280", ink=bc.get("ink") or "")
@@ -118,6 +133,97 @@ def theme_for(spec: dict, brand: dict | None) -> tuple[dict, list]:
     t["second_text"] = t["second"] if contrast(t["second"], t["bg"]) >= 4.5 else t["ink"]
     t["mood"] = str(d.get("mood") or "")[:200]
     return t, notes
+
+
+# ---------- DS3: three looks to choose from ----------
+
+STYLE_KEYS = ("stripe", "grid", "motif", "head")
+BASE_LOOKS = ("nile", "steel", "blueprint", "desert", "plain")
+
+
+def look_label(look: str) -> str:
+    if look == "brand":
+        return "Your brand"
+    if look == "custom":
+        return "The AI's colours"
+    if "+" in look:
+        a, b = look.split("+", 1)
+        return f"{look_label(a)} colours, {look_label(b)} style"
+    return THEMES.get(look, {}).get("label", look)
+
+
+def valid_look(look: str, brand: dict | None) -> bool:
+    has_brand = bool(brand and brand.get("colors"))
+    ok = lambda x: x in THEMES or (x == "brand" and has_brand)  # noqa: E731
+    if "+" in look:
+        a, b = look.split("+", 1)
+        return ok(a) and b in THEMES and a != b
+    return ok(look)
+
+
+def _style(look: str) -> tuple:
+    st = THEMES.get(look.split("+")[-1], THEMES["plain"])
+    return tuple(st.get(k) for k in STYLE_KEYS)
+
+
+def looks_for(spec: dict, brand: dict | None, shown=(), first=(), n: int = 3) -> tuple[list, bool]:
+    """Which looks to show (DS3/DS3b): the ones asked to come first (a mix just made), then the look the
+    brief or Ali's assistant names, his brand colours, the other looks, then mixes. Never one already
+    shown. Returns (looks, more_left)."""
+    d = spec.get("design") if isinstance(spec.get("design"), dict) else {}
+    want = str(d.get("theme") or "").lower()
+    if want == "custom" or (isinstance(d.get("colors"), dict) and any(_hex(v) for v in d["colors"].values())):
+        want = "custom"
+    order = [x for x in first if valid_look(x, brand)]
+    if want == "custom" or valid_look(want, brand):
+        order.append(want)
+    if brand and brand.get("colors"):
+        order.append("brand")
+    order += list(BASE_LOOKS)
+    colours = (["brand"] if brand and brand.get("colors") else []) + list(BASE_LOOKS)
+    order += [f"{a}+{b}" for a in colours for b in BASE_LOOKS if a != b and _style(a) != _style(b)]
+    out, seen = [], set(shown)
+    for x in order:
+        if x not in seen:
+            seen.add(x)
+            out.append(x)
+    return out[:n], len(out) > n
+
+
+def apply_look(spec: dict, look: str) -> dict:
+    """The one place a picked look becomes the brief: the picture Ali saw and the deck he gets match."""
+    d = dict(spec.get("design") or {}) if isinstance(spec.get("design"), dict) else {}
+    if look != "custom":
+        d["theme"] = look
+        d.pop("colors", None)  # the look's own colours, not the AI's one-off ones
+        d.pop("motif", None)   # the look's own drawing
+    else:
+        d["theme"] = "custom"
+    return {**spec, "design": d}
+
+
+# ---------- DS-W: the same look for Word and PDF (on white paper) ----------
+
+def paper_look(spec: dict, brand: dict | None) -> dict:
+    """DS-W: the deck's look for a Word or PDF page, as on the approved mock-up (the "Quote Al-Sayer.pdf"
+    page): a header band in the look's ground colour with the title in its text colour and the brand name
+    small in its accent; white paper below (it is printed); headings in a colour that reads on white;
+    table headers underlined in the accent; total rows on the look's panel colour; a thin accent line at
+    the end. Every text colour is checked (4.5 : 1). No brief → the brand kit's look, else Plain."""
+    d = spec.get("design") if isinstance(spec.get("design"), dict) else {}
+    named = bool(str(d.get("theme") or "").strip()) or bool(d.get("colors"))
+    t, notes = theme_for(spec if named else {"design": {"theme": "brand" if brand and brand.get("colors") else "plain"}}, brand)
+    paper = "FFFFFF"
+    head = next((c for c in (t["bg"], t["accent"], t["second"]) if contrast(c, paper) >= 4.5), "14232A")
+    band_ink = best_ink(t["bg"], t["ink"])
+    small = t["accent"] if contrast(t["accent"], t["bg"]) >= 4.5 else band_ink
+    rule = t["accent"] if contrast(t["accent"], paper) >= 1.4 else head
+    total = t["panel"]
+    b = brand or {}
+    return {"label": t["label"], "paper": paper, "ink": "14232A", "head": head, "band": t["bg"], "band_ink": band_ink,
+            "small": small, "rule": rule, "total": total, "total_ink": best_ink(total, band_ink),
+            "head_font": t["head"], "body_font": t["body"], "name": b.get("name", ""), "name_ar": b.get("name_ar", ""),
+            "contact": b.get("contact", ""), "logo": b.get("logo", ""), "changed": notes}
 
 
 def _mix(a: str, b: str, k: float) -> str:
@@ -194,9 +300,11 @@ class Deck:
         for k, line in enumerate(lines):
             p = tf.paragraphs[0] if k == 0 else tf.add_paragraph()
             p.alignment = align if align is not None else (PP_ALIGN.RIGHT if self.rtl else PP_ALIGN.LEFT)
-            if self.rtl:
+            if self.rtl and ARABIC.search(line):
                 # an Arabic deck writes sums the Arabic way, right to left, like school maths; forcing them
-                # left to right was read differently by PowerPoint and LibreOffice (2026-12-06)
+                # left to right was read differently by PowerPoint and LibreOffice (2026-12-06). A line with
+                # no Arabic letter ("500 t", "1,200.000 KWD") stays left to right, on the right side: set
+                # right to left it showed as "t 500" (found by the slide pictures, DS3, 2026-12-06)
                 p._p.get_or_add_pPr().set("rtl", "1")
             r = p.add_run()
             r.text = line
@@ -242,20 +350,10 @@ class Deck:
         return pic
 
     def logo(self, s):
-        name = os.path.basename(str(self.brand.get("logo") or ""))
-        if not name or not self.brand_dir:
+        got = logo_file(self.brand, self.brand_dir)
+        if not got:
             return
-        f = os.path.join(self.brand_dir, name)
-        if not (name.lower().endswith((".png", ".jpg", ".jpeg")) and os.path.isfile(f)) or os.path.islink(f) or os.path.getsize(f) > 5_000_000:
-            return
-        try:
-            from PIL import Image
-            with Image.open(f) as im:
-                im.verify()
-            with Image.open(f) as im:
-                pw, ph = im.size
-        except Exception:  # noqa: BLE001 — a broken logo is left out, never a crash
-            return
+        f, (pw, ph), _ = got
         h = 0.55
         w = min(2.2, h * pw / max(ph, 1))
         pic = s.shapes.add_picture(f, self.In(W_IN - MARGIN - w if not self.rtl else MARGIN), self.In(0.35), self.In(w), self.In(h))
@@ -481,7 +579,9 @@ def lay_table(dk, s, i, sl, cells):
     if not cells:
         return
     nr, nc = len(cells), max(len(r) for r in cells)
-    rh = min(0.55, (H_IN - y - MARGIN) / nr)
+    # the table starts 0.1 in below the title: that 0.1 is taken off its height, or a long table ended 0.1 in
+    # past the bottom margin (found by the DS-M measurement, 2026-12-06)
+    rh = min(0.55, (H_IN - y - 0.1 - MARGIN) / nr)
     gf = s.shapes.add_table(nr, nc, dk.In(MARGIN), dk.In(y + 0.1), dk.In(W_IN - 2 * MARGIN), dk.In(rh * nr))
     gf.name = "table:main"
     tbl = gf.table
@@ -507,7 +607,7 @@ def lay_table(dk, s, i, sl, cells):
             for p in cell.text_frame.paragraphs:
                 num = c in numcols
                 p.alignment = (PP_ALIGN.LEFT if dk.rtl else PP_ALIGN.RIGHT) if num else (PP_ALIGN.RIGHT if dk.rtl else PP_ALIGN.LEFT)
-                if dk.rtl:
+                if dk.rtl and ARABIC.search("".join(r_.text for r_ in p.runs)):
                     p._p.get_or_add_pPr().set("rtl", "1")
                 for run in p.runs:
                     run.font.size = Pt(size)
@@ -624,6 +724,27 @@ def build_deck(spec: dict, path: str, table_cells, brand_dir: str | None = None)
              "fonts": [theme["head"], theme["body"]] + ([ARABIC_FONT + " (Arabic)"] if rtl and ARABIC_FONT not in (theme["head"], theme["body"]) else []),
              "motif": theme.get("motif", "none"), "layouts": dk.layouts, "changed": notes}
     return {"brief": brief, "problems": dk.problems, "charts": dk.charts}
+
+
+def logo_file(brand: dict | None, brand_dir: str | None):
+    """The brand kit's logo, checked (the one place for decks, Word and PDF): a real PNG or JPEG up to 5 MB,
+    a plain file in the brand folder (no link). → (path, (width, height), "png" | "jpeg") or None."""
+    name = os.path.basename(str((brand or {}).get("logo") or ""))
+    if not name or not brand_dir:
+        return None
+    f = os.path.join(brand_dir, name)
+    if not (name.lower().endswith((".png", ".jpg", ".jpeg")) and os.path.isfile(f)) or os.path.islink(f) or os.path.getsize(f) > 5_000_000:
+        return None
+    try:
+        from PIL import Image
+        with Image.open(f) as im:
+            im.verify()
+        with Image.open(f) as im:
+            kind = (im.format or "").lower()
+            size = im.size
+    except Exception:  # noqa: BLE001 — a broken logo is left out, never a crash
+        return None
+    return (f, size, kind) if kind in ("png", "jpeg") else None
 
 
 def load_brand(brand_dir: str | None) -> dict:

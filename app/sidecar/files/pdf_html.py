@@ -62,12 +62,32 @@ def number_columns(rows: list, head: bool) -> set:
     return out
 
 
-def html_doc(spec: dict, tables: list, rtl: bool) -> str:
-    """tables: for each table block in order, its rows of (shown text, bold) (formulas already worked out)."""
+TOTAL = re.compile(r"^\s*(grand\s+)?(sub\s*-?\s*)?total|^\s*(ال)?(إ|ا)جمال[يى]|^\s*(ال)?مجموع", re.I)
+
+
+def _band(spec: dict, look: dict, logo_url: str) -> str:
+    """DS-W: the header band of the approved mock-up: logo, brand name (small), the title."""
+    e = html.escape
+    name = look.get("name_ar") if spec.get("rtl") and look.get("name_ar") else look.get("name")
+    parts = []
+    if logo_url:
+        parts.append(f'<img class="lg" alt="" src="{e(logo_url)}">')
+    if name:
+        parts.append(f'<small dir="auto">{e(str(name)[:80])}</small>')
+    if spec.get("title"):
+        parts.append(f'<b dir="auto">{e(str(spec["title"])[:300])}</b>')
+    return f'<header class="band">{"".join(parts)}</header>' if parts else ""
+
+
+def html_doc(spec: dict, tables: list, rtl: bool, look: dict | None = None, logo_url: str = "") -> str:
+    """tables: for each table block in order, its rows of (shown text, bold) (formulas already worked out).
+    look: design.paper_look (DS-W); without it the page is the plain one of PDF-U1. logo_url: a data: picture."""
     accent = spec.get("accent") if isinstance(spec.get("accent"), str) and HEX.match(spec["accent"]) else "#946b00"
     e = html.escape
     body, ti = [], 0
-    if spec.get("title"):
+    if look:
+        body.append(_band(spec, look, logo_url))
+    elif spec.get("title"):
         body.append(f'<h1 dir="auto">{e(str(spec["title"])[:300])}</h1>')
     for b in spec.get("blocks") or []:
         if not isinstance(b, dict):
@@ -90,8 +110,13 @@ def html_doc(spec: dict, tables: list, rtl: bool) -> str:
             trs = []
             for i, row in enumerate(rows):
                 cells = [(x if isinstance(x, tuple) else (x, False)) for x in row]
-                trs.append("<tr>" + "".join(_cell(str(v), head and i == 0, j in ncols, bool(bd)) for j, (v, bd) in enumerate(cells)) + "</tr>")
+                filled = [str(v) for v, _ in cells if str(v).strip()]
+                tot = bool(look) and i > 0 and bool(filled) and (TOTAL.match(filled[0]) is not None or all(bd for v, bd in cells if str(v).strip()))
+                trs.append(("<tr class=\"tot\">" if tot else "<tr>") + "".join(_cell(str(v), head and i == 0, j in ncols, bool(bd)) for j, (v, bd) in enumerate(cells)) + "</tr>")
             body.append("<table>" + "".join(trs) + "</table>")
+    if look:
+        foot = str(look.get("contact") or "")[:160]
+        body.append('<footer class="end">' + (f'<bdi>{e(foot)}</bdi>' if foot else "") + "</footer>")
     fam = "PlexArabic,Plex" if rtl else "Plex,PlexArabic"
     css = (_font_css() +
            "@page{size:A4;margin:16mm 15mm}"
@@ -103,7 +128,19 @@ def html_doc(spec: dict, tables: list, rtl: bool) -> str:
            f"th{{font-weight:600;background:#f4efe2;border-bottom:1pt solid {accent}}}"
            "td.n,th.n{white-space:nowrap;font-variant-numeric:tabular-nums}html[dir=rtl] .n{text-align:left}html[dir=ltr] .n{text-align:right}td.b,th.b{font-weight:600}"
            "tr{break-inside:avoid}")
-    csp = "default-src 'none'; font-src file:; style-src 'unsafe-inline'"
+    if look:
+        h = {k: "#" + str(look[k]) for k in ("head", "band", "band_ink", "small", "rule", "total", "total_ink")}
+        css += ("html{-webkit-print-color-adjust:exact;print-color-adjust:exact}"
+                f".band{{background:{h['band']};color:{h['band_ink']};padding:18pt 20pt 16pt;margin:0 0 14pt;border-radius:3pt;position:relative;min-height:30pt}}"
+                f".band small{{display:block;font-size:9pt;color:{h['small']};margin-bottom:4pt}}"
+                ".band b{display:block;font-size:20pt;font-weight:600;line-height:1.25}"
+                ".band .lg{position:absolute;inset-inline-end:20pt;top:16pt;max-width:56pt;max-height:40pt}"
+                ".band:has(.lg) small,.band:has(.lg) b{margin-inline-end:70pt}"
+                f"h1{{color:{h['head']}}}h2{{color:{h['head']}}}"
+                f"th{{background:none;color:#4b5258;border-bottom:1.4pt solid {h['rule']}}}"
+                f"tr.tot td{{font-weight:600;background:{h['total']};color:{h['total_ink']};border-bottom:0}}"
+                f".end{{margin-top:16pt;border-top:2.4pt solid {h['rule']};padding-top:5pt;font-size:8.5pt;color:#4b5258}}")
+    csp = "default-src 'none'; font-src file:; img-src data:; style-src 'unsafe-inline'"
     lang, d = ("ar", "rtl") if rtl else ("en", "ltr")
     title = e(str(spec.get("title") or "")[:200])
     return (f'<!DOCTYPE html><html lang="{lang}" dir="{d}"><head><meta charset="utf-8">'

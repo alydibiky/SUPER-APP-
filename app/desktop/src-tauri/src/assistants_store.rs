@@ -381,6 +381,6 @@ impl AssistantStore {
 /// What the model is told when an assistant is in use (DS2a): how to answer and which look files get.
 pub fn note(a: &Assistant) -> String {
     let look = if a.theme == "brand" { "Ali's brand kit colours".to_string() } else { format!("the \"{}\" theme", a.theme) };
-    format!("Ali's assistant for this kind of work is in use: \"{}\". Answer the way he set for it: {}. Any PowerPoint you make uses {look} (code sets it; you don't need to choose a theme).",
+    format!("Ali's assistant for this kind of work is in use: \"{}\". Answer the way he set for it: {}. Any PowerPoint, Word or PDF you make uses {look} (code sets it; you don't need to choose a theme).",
         a.name, if a.answers.is_empty() { "as usual" } else { &a.answers })
 }

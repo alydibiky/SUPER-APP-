@@ -5,12 +5,13 @@ import { datesUseEgypt, HIJRI_QUERY, type DateCard } from "./chat";
 import { alsoMoves, dateBig, dateCopy, dateSub, differsLine, fixError, holFoot, holidayLines, hijriText, kindTag, sitesLine, whyLaptop, workingMinus, workingRange } from "./dateText";
 import { clearChat, currentChat, onChat, openChat, sendChat, stopChat, type Depth, type MoneyAsk, type MoneyCard, type MoneyFix, type SendOpts, type Source, type WebChoice } from "./chat";
 import { saveMadeSkill } from "./skills";
-import { codeAnswer, fileOpen, mathsRun, memoryUndo, setPreviewCardEdit, type CodeAsk, type FileDetail, type MathsDetail, type MathsReq, type ToolNote, type UsingChip } from "./chat";
+import { codeAnswer, fileOpen, looksAnswer, mathsRun, memoryUndo, setPreviewCardEdit, type CodeAsk, type FileDetail, type LooksAsk, type MathsDetail, type MathsReq, type ToolNote, type UsingChip } from "./chat";
 import { assistantAnswer, chooseAssistant, deleteAssistant, editCard, listAssistants, THEME_COLORS, THEMES, type Assistant } from "./assistants";
 import { asstError, cardDraft, cardRows, lookLine, splitWords, themeName } from "./assistantsText";
 import { designLine, fileIcon, fileInfo, pageCheck, pageFixed, pageProblem, fileLine, fileWorking, hasCard, moneyAskLines, moneyAskSub } from "./filesText";
 import { answerMaths, chatAsk, kindLine, OPS, panelFrom, panelRequest, stepLine, stepsButton, understoodMaths, type Op } from "./mathsText";
 import { isMemAsk, memAsk } from "./memText";
+import { canMix, lookTitle, mixAnswer, mixChoices, mixedLook, useAnswer } from "./looksText";
 import { memoryRestore } from "./memory";
 import { canUndo, checkWarns, codeAskFiles, codeAskLine, toolCheckLine, toolDoneLine, toolWorkingLine } from "./toolsText";
 import { existsName, skillError, skillStepLine, withoutSkillBlock } from "./skillsText";
@@ -330,7 +331,7 @@ function FileCard({ lang, f }: { lang: Lang; f: FileDetail }) {
   return (
     <div className="filecard" data-testid="file-card">
       {f.pictures?.length ? (
-        <div className="filepages" data-testid="file-pages">{f.pictures.slice(0, 4).map((src, i) => <img key={i} src={src} alt={t(lang, "files.pagesAlt", { n: String(i + 1) })} />)}</div>
+        <div className={"filepages" + (f.kind === "pptx" ? " slides" : "")} data-testid="file-pages">{f.pictures.slice(0, 4).map((src, i) => <img key={i} src={src} alt={t(lang, f.kind === "pptx" ? "files.slidesAlt" : "files.pagesAlt", { n: String(i + 1) })} />)}</div>
       ) : <div className="fileic" style={{ background: ic.color }} aria-hidden="true">{ic.text}</div>}
       <div className="grow">
         <div className="filename" dir="auto" data-testid="file-name">{f.name}</div>
@@ -462,6 +463,52 @@ function UsingLine({ lang, chip, live }: { lang: Lang; chip: UsingChip; live: bo
           <button role="menuitem" className="feat" onClick={() => pick(null)} data-testid="using-none">{t(lang, "using.none")}</button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** DS3/DS3b: the deck's first slide in three looks (pictures of the real slides). Nothing is made until
+ *  Ali taps Use this; Mix and 3 more show new pictures first. Rust checks the answer against the screen. */
+let lastMix = "";
+function LooksCard({ lang, ask }: { lang: Lang; ask: LooksAsk }) {
+  const [sent, setSent] = useState("");
+  const [mixing, setMixing] = useState(false);
+  const mc = mixChoices(lang, ask.looks);
+  const [col, setCol] = useState(mc.colours[0]?.[0] ?? "");
+  const [sty, setSty] = useState(mc.styles[1]?.[0] ?? mc.styles[0]?.[0] ?? "");
+  const go = (answer: string, line: string) => { setSent(line); looksAnswer(ask.id, answer); };
+  const mixFirst = lastMix !== "" && ask.looks[0]?.look === lastMix; // only right after Ali asked for this mix
+  return (
+    <div className="webcard ask lookscard" role="alertdialog" data-testid="looks-card">
+      <b>🎨 {t(lang, mixFirst ? "looks.titleMix" : "looks.title")}</b>
+      <div className="looksgrid">
+        {ask.looks.map((l, i) => (
+          <figure key={l.look} className={"lookopt" + (i === 0 ? " first" : "")} data-testid={"look-" + i}>
+            {l.picture
+              ? <img src={l.picture} alt={t(lang, "looks.alt", { n: String(i + 1), name: l.label })} />
+              : <div className="lookswatch" aria-hidden="true">{l.colors.map((c) => <span key={c} style={{ background: c }} />)}</div>}
+            <figcaption>
+              <span dir="auto" data-testid={"look-title-" + i}>{lookTitle(lang, i, l)}</span>
+              <span className="mute small" dir="ltr">{l.fonts.join(" · ")}</span>
+            </figcaption>
+            <button className={i === 0 ? "gold" : "ghost"} disabled={!!sent} onClick={() => go(useAnswer(l.look), t(lang, "looks.sent", { name: lookTitle(lang, i, l).replace(/^\d+ · /, "") }))} data-testid={"look-use-" + i}>{t(lang, "looks.use")}</button>
+          </figure>
+        ))}
+      </div>
+      {!sent && (
+        <div className="row wrap">
+          {canMix(ask.looks) && <button className="ghost" aria-expanded={mixing} onClick={() => setMixing(!mixing)} data-testid="looks-mix">{t(lang, "looks.mix")}</button>}
+          {ask.more && <button className="ghost" onClick={() => go("more", t(lang, "looks.sentMore"))} data-testid="looks-more">{t(lang, "looks.more")}</button>}
+        </div>
+      )}
+      {mixing && !sent && (
+        <div className="row wrap mixrow" data-testid="looks-mixrow">
+          <label>{t(lang, "looks.colours")} <select value={col} onChange={(e) => setCol(e.target.value)} data-testid="looks-mix-colours">{mc.colours.map(([p, n]) => <option key={p} value={p}>{n}</option>)}</select></label>
+          <label>{t(lang, "looks.style")} <select value={sty} onChange={(e) => setSty(e.target.value)} data-testid="looks-mix-style">{mc.styles.map(([p, n]) => <option key={p} value={p}>{n}</option>)}</select></label>
+          <button className="gold" onClick={() => { lastMix = mixedLook(col, sty); go(mixAnswer(col, sty), t(lang, "looks.sentMix")); }} data-testid="looks-mix-go">{t(lang, "looks.showMix")}</button>
+        </div>
+      )}
+      {sent && <p className="mute small" dir="auto" data-testid="looks-sent">{sent}</p>}
     </div>
   );
 }
@@ -649,6 +696,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
                 <ul className="steps small toolsteps" data-testid="tool-steps">{tn.tools.map((x, j) => <ToolLine key={j} lang={lang} note={x.note} done={x.done} onMaths={openPanel} />)}</ul>
               )}
               {tn.codeAsk && busy(tn) && <CodeAskCard key={tn.codeAsk.id} lang={lang} ask={tn.codeAsk} />}
+              {tn.looksAsk && busy(tn) && <LooksCard key={tn.looksAsk.id} lang={lang} ask={tn.looksAsk} />}
               {tn.checking && !tn.toolCheck && !tn.codeAsk && busy(tn) && <p className="mute small" data-testid="tool-checking">{t(lang, "tools.checking")}</p>}
               {tn.webAsk && (() => {
                 const a = tn.webAsk;

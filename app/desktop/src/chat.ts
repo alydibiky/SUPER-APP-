@@ -45,6 +45,8 @@ export type ChatEvent =
   | { kind: "using"; chip: UsingChip }
   /** DS2c: two assistants fit equally; Ali picks one (or neither) before the answer starts */
   | { kind: "assistant_ask"; id: number; options: [string, string][] }
+  /** DS3/DS3b: the deck's first slide in three looks; Ali taps Use this / Mix / 3 more. */
+  | { kind: "looks_ask"; ask: LooksAsk }
   /** The AI's rewrite after a wrong number: replaces the whole answer (the wrong one was never shown). */
   | { kind: "replace"; text: string }
   | { kind: "done"; model: string; finish: string; first_ms: number | null; total_ms: number; load_ms: number }
@@ -86,6 +88,8 @@ export interface FileDetail {
   pages?: number; pictures?: string[]; checked?: string[]; problems?: [string, string, string][]; fixed?: [string, string, string][];
   /** DS1 + DS5: a designed deck: its brief and the design check (src-tauri/src/file_tool.rs DesignView). */
   design?: DesignView | null;
+  /** DS-W: the look a Word or PDF page got ("" = a company template). */
+  paper?: string;
 }
 /** DS1 + DS5: checks are [name, points, of]; problems [slide ("0" = whole deck), what, detail]. */
 export interface DesignView {
@@ -104,6 +108,16 @@ export async function codeAnswer(id: number, allow: boolean): Promise<void> {
   else previewCodeAnswer?.(allow);
 }
 let previewCodeAnswer: ((allow: boolean) => void) | null = null;
+
+/** DS3: one look = a picture of the real first slide made in it (src-tauri/src/file_tool.rs LookView). */
+export interface LookView { look: string; label: string; colors: string[]; fonts: string[]; picture: string }
+export interface LooksAsk { id: number; looks: LookView[]; more: boolean; round: number }
+/** Ali's tap on the three looks: "use:<look>", "mix:<colours of>+<style of>", "more"; null = stop. */
+export async function looksAnswer(id: number, answer: string | null): Promise<void> {
+  if (inTauri()) await invoke("looks_answer", { id, answer });
+  else previewLooksAnswer?.(answer);
+}
+let previewLooksAnswer: ((answer: string | null) => void) | null = null;
 /** verdict: ok | fixed (rewritten before showing) | still_unknown (rewrite still has unknown numbers) | model_says_ok | unchecked. */
 export interface ToolCheck { numbers: number; unknown: string[]; verdict: string; fix?: string }
 
@@ -577,6 +591,7 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {})
   emit({ kind: "plan", job: ar ? "EgyptianArabic" : "General", sure: true, model: ar ? "jais" : "brain", why: "best", unload: [] });
   // DS2c preview: the app picks the assistant from Ali's "used when" words (real: assistants_store.rs pick)
   const usingChip = searched ? null : await previewAssistantStep(text, emit);
+  previewLookFirst = usingChip?.theme ?? ""; // DS3b: the assistant's look is the first of the three
   // K-U2/K-U3 preview: the skill steps the real model + Rust would show (the real pick is the model's, checked by code)
   const makeSkill = !searched && /make a (new )?skill|save this way as a skill|اعمل مهارة|احفظ الطريقة/i.test(text);
   const quote = !searched && !makeSkill && /عرض سعر|quot/i.test(text);
@@ -776,7 +791,7 @@ function previewPdf() {
     const allow = await new Promise<boolean>((res) => { previewCodeAnswer = res; emit({ kind: "code_ask", ask: { id: 3, why: "money", purpose: name, code: "", files: [], money } }); });
     previewCodeAnswer = null;
     const file: FileDetail = { kind: "pdf", name, path: allow ? "C:\\Users\\Ali\\Documents\\Super App\\" + name : "", size: 32898, formulas: 3, formulas_ok: 3, failed: [], money, rtl: true, template: "", tries: 2,
-      pages: 1, pictures: [PREVIEW_PAGE_1], checked: ["words", "numbers", "edges", "empty pages"], problems: [], fixed };
+      pages: 1, pictures: [PREVIEW_PAGE_1], checked: ["words", "numbers", "edges", "empty pages"], problems: [], fixed, paper: "Nile gold" };
     const done: ToolNote = { tool: "make_file", ok: allow, input: "Quote Al-Sayer", output: allow ? "saved" : "money_no", file };
     return {
       events: [["done", done]] as ["call" | "done", ToolNote][],
@@ -795,24 +810,61 @@ function previewDeck() {
     emit({ kind: "checking" });
     const call: ToolNote = { tool: "make_file", ok: false, input: "Fleet Al-Sayer", output: "" };
     emit({ kind: "tool", phase: "call", note: call });
+    // DS3/DS3b: Ali picks one of three looks of the first slide before the deck is made
+    const look = await previewLooks(emit);
+    if (!look) {
+      return { events: [["done", { ...call, output: "looks_stopped", file: { kind: "pptx", name, path: "", size: 0, formulas: 0, formulas_ok: 0, failed: [], money: [], rtl: false, template: "", tries: 1 } }]] as ["call" | "done", ToolNote][], answer: "OK, I didn't make the deck. Tell me what you'd like it to look like (preview).", check: { numbers: 0, unknown: [], verdict: "ok" } };
+    }
     await new Promise((r) => setTimeout(r, 300));
     const fixed: [string, string, string][] = [["2", "too_many", "9 bullets (this layout shows 8)"], ["2", "too_many_words", "118 words (at most 40)"]];
-    const brief = { theme: "Nile gold", mood: "heavy, trustworthy", colors: ["#0B2A2E", "#F3EFE4", "#E9B949", "#3E8F8A"], fonts: ["Segoe UI Semibold", "Segoe UI"], motif: "mobile", changed: [] as string[] };
+    const brief = { theme: look.label, mood: "heavy, trustworthy", colors: ["#0B2A2E", "#F3EFE4", "#E9B949", "#3E8F8A"], fonts: ["Segoe UI Semibold", "Segoe UI"], motif: "mobile", changed: [] as string[] };
     const tryOne: ToolNote = { ...call, output: "design_failed", file: { kind: "pptx", name, path: "", size: 0, formulas: 0, formulas_ok: 0, failed: [], money: [], rtl: false, template: "", tries: 1,
       design: { ...brief, score: 81, pass: false, checks: [], problems: fixed, layouts: ["title", "bullets"] } } };
     emit({ kind: "tool", phase: "done", note: tryOne });
     emit({ kind: "tool", phase: "call", note: call });
     await new Promise((r) => setTimeout(r, 300));
-    const file: FileDetail = { kind: "pptx", name, path: "C:\\Users\\Ali\\Documents\\Super App\\" + name, size: 61540, formulas: 2, formulas_ok: 2, failed: [], money: [], rtl: false, template: "", tries: 2, fixed,
+    const file: FileDetail = { kind: "pptx", name, path: "C:\\Users\\Ali\\Documents\\Super App\\" + name, size: 61540, formulas: 2, formulas_ok: 2, failed: [], money: [], rtl: false, template: "", tries: 2, fixed, pictures: previewLooksData()?.cards?.[look.look] ?? [],
       design: { ...brief, score: 100, pass: true, problems: [], layouts: ["title", "big", "chart", "process", "three", "table", "compare", "closing"],
         checks: [["fit", 25, 25], ["words", 15, 15], ["contrast", 15, 15], ["fonts", 10, 10], ["margins", 10, 10], ["variety", 10, 10], ["visuals", 15, 15]] } };
     const done: ToolNote = { tool: "make_file", ok: true, input: "Fleet Al-Sayer", output: "saved", file };
     return {
       events: [["done", done]] as ["call" | "done", ToolNote][],
-      answer: "Done: an 8-slide deck about your fleet for Al-Sayer Group, in Nile gold, with the quote (6,350.000 KWD) and a chart of your cranes by brand (preview).",
+      answer: "Done: an 8-slide deck about your fleet for Al-Sayer Group, in " + look.label + ", with the quote (6,350.000 KWD) and a chart of your cranes by brand (preview).",
       check: { numbers: 1, unknown: [], verdict: "ok" },
     };
   };
+}
+
+/** The preview's looks: real pictures from the real maker when the screenshot script passes them in
+ *  (scripts/shot_looks.cjs), else colour swatches. Never part of the app's real answers. */
+interface PreviewLooks { looks: LookView[]; cards?: Record<string, string[]> }
+const previewLooksData = (): PreviewLooks | undefined => (globalThis as unknown as { __SA_LOOKS?: PreviewLooks }).__SA_LOOKS;
+
+let previewLookFirst = "";
+async function previewLooks(emit: (e: ChatEvent) => void): Promise<LookView | null> {
+  const swatch = (look: string, label: string): LookView => {
+    const [a, b] = look.split("+");
+    const c = asst.THEME_COLORS[a] ?? asst.THEME_COLORS.nile;
+    return { look, label: b ? `${label}` : label, colors: [c[0], c[2], c[1], (asst.THEME_COLORS[b ?? a] ?? c)[1]], fonts: ["Segoe UI Semibold", "Segoe UI"], picture: "" };
+  };
+  const all: LookView[] = previewLooksData()?.looks ?? [["nile", "Nile gold"], ["steel", "Site steel"], ["blueprint", "Blueprint"], ["desert", "Desert"], ["plain", "Plain"], ["nile+steel", "Nile gold colours, Site steel style"]].map(([k, l]) => swatch(k, l));
+  // the same order as design.looks_for: the assistant's (or the brief's) look, then the others
+  all.sort((a, b) => Number(b.look === previewLookFirst) - Number(a.look === previewLookFirst));
+  let shown: string[] = [];
+  let round: LookView[] = all.slice(0, 3);
+  for (let r = 1; r <= 12; r++) {
+    const left = all.filter((l) => !shown.includes(l.look) && !round.some((x) => x.look === l.look));
+    const answer = await new Promise<string | null>((res) => { previewLooksAnswer = res; emit({ kind: "looks_ask", ask: { id: 100 + r, looks: round, more: left.length > 0, round: r } }); });
+    previewLooksAnswer = null;
+    if (!answer) return null;
+    if (answer.startsWith("use:")) return round.find((l) => l.look === answer.slice(4)) ?? null;
+    if (answer === "more") { shown = [...shown, ...round.map((l) => l.look)]; round = left.slice(0, 3); continue; }
+    const [c, st] = answer.slice(4).split("+");
+    const name = c === st ? c : `${c}+${st}`;
+    const mix = all.find((l) => l.look === name) ?? swatch(name, name);
+    round = [mix, ...round.filter((l) => l.look !== name)].slice(0, 3);
+  }
+  return null;
 }
 
 /** M-U1/M-U2/M-U4 preview (Ali's M4 example): a small fact saves by itself, the price asks first; "forget

@@ -83,6 +83,21 @@ def table_book(rows, name="T"):
     return Book({name: cells})
 
 
+LIST_FIELDS = ("parts", "steps", "bullets")
+
+
+def tidy_slides(spec: dict) -> None:
+    """A list field given as one text ("parts": "1,200.000 × 5 + 350.000") becomes a one-item list, word
+    for word. It crashed the maker and would have drawn one letter per box (found 2026-12-06)."""
+    for sl in spec.get("slides") or []:
+        if isinstance(sl, dict):
+            for k in LIST_FIELDS:
+                if isinstance(sl.get(k), (str, int, float)) and str(sl[k]).strip():
+                    sl[k] = [str(sl[k])]
+                elif sl.get(k) is not None and not isinstance(sl.get(k), list):
+                    sl[k] = []
+
+
 def size_check(spec):
     n = 0
     for s in spec.get("sheets") or []:
@@ -250,6 +265,92 @@ def _bidi_docx(paragraph):
         rpr.append(rtl)
 
 
+def _shade(el, fill: str):
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    pr = el.get_or_add_tcPr() if el.tag.endswith("}tc") else el.get_or_add_pPr()
+    sh = OxmlElement("w:shd")
+    sh.set(qn("w:val"), "clear")
+    sh.set(qn("w:color"), "auto")
+    sh.set(qn("w:fill"), fill)
+    pr.append(sh)
+
+
+def _docx_rule(p, color: str, side: str, size: int = 18):
+    """A coloured line on one side of a paragraph (the accent line of the mock-up)."""
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    ppr = p._p.get_or_add_pPr()
+    bdr = OxmlElement("w:pBdr")
+    ln = OxmlElement(f"w:{side}")
+    for k, v in (("val", "single"), ("sz", str(size)), ("space", "4"), ("color", color)):
+        ln.set(qn(f"w:{k}"), v)
+    bdr.append(ln)
+    ppr.append(bdr)
+    return p
+
+
+def _docx_look(d, look):
+    """DS-W: the look's fonts and heading colours in the document's own styles (Word keeps them editable)."""
+    from docx.shared import RGBColor
+    from docx.oxml.ns import qn
+    for name, font in (("Normal", look["body_font"]), ("Heading 1", look["head_font"]), ("Heading 2", look["head_font"]), ("Title", look["head_font"])):
+        try:
+            st = d.styles[name]
+        except KeyError:
+            continue
+        st.font.name = font
+        rpr = st.element.get_or_add_rPr()
+        rpr.get_or_add_rFonts().set(qn("w:cs"), "Segoe UI")  # Arabic letters: a font Windows always has
+        if name.startswith("Heading"):
+            st.font.color.rgb = RGBColor.from_string(look["head"])
+
+
+def _docx_band(d, spec, look, logo, para):
+    """The header band of the approved mock-up: a one-cell table in the look's ground colour holding the
+    logo, the brand name (small, in the accent) and the title (in the band's text colour)."""
+    from docx.shared import Inches, Pt, RGBColor
+    name = look.get("name_ar") if spec.get("rtl") and look.get("name_ar") else look.get("name")
+    if not (name or spec.get("title") or logo):
+        return
+    t = d.add_table(rows=1, cols=1)
+    cell = t.cell(0, 0)
+    _shade(cell._tc, look["band"])
+    p = cell.paragraphs[0]
+    if logo:
+        p.add_run().add_picture(logo[0], height=Inches(0.45))
+        p = cell.add_paragraph()
+    if name:
+        r = p.add_run(str(name)[:80])
+        r.font.size, r.font.color.rgb = Pt(9), RGBColor.from_string(look["small"])
+        para(p)
+        p = cell.add_paragraph()
+    if spec.get("title"):
+        r = p.add_run(str(spec["title"])[:300])
+        r.bold, r.font.size, r.font.name = True, Pt(20), look["head_font"]
+        r.font.color.rgb = RGBColor.from_string(look["band_ink"])
+        para(p)
+    d.add_paragraph()
+
+
+def _docx_table_look(t, look, header: bool):
+    """Table header underlined in the accent, total rows on the look's panel colour (as on the mock-up)."""
+    from docx.shared import RGBColor
+    from pdf_html import TOTAL
+    for i, row in enumerate(t.rows):
+        texts = [c.text for c in row.cells if c.text.strip()]
+        if i == 0 and header:
+            for c in row.cells:
+                _docx_rule(c.paragraphs[0], look["rule"], "bottom", 12)
+            continue
+        bold = all(r.bold for c in row.cells if c.text.strip() for r in c.paragraphs[0].runs)
+        if texts and (TOTAL.match(texts[0]) or bold):
+            for c in row.cells:
+                _shade(c._tc, look["total"])
+                for r in c.paragraphs[0].runs:
+                    r.bold, r.font.color.rgb = True, RGBColor.from_string(look["total_ink"])
+
+
 def make_docx(spec, path, template):
     import docx
     from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -257,13 +358,18 @@ def make_docx(spec, path, template):
     d = docx.Document(template) if template else docx.Document()
     rtl = bool(spec.get("rtl"))
     books = []
+    look, logo = paper(spec) if not template else (None, None)  # DS-W: a company template keeps its own look
+    if look:
+        _docx_look(d, look)
 
     def para(p):
         if rtl:
             _bidi_docx(p)
             p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
         return p
-    if spec.get("title"):
+    if look:
+        _docx_band(d, spec, look, logo, para)
+    elif spec.get("title"):
         para(d.add_heading(str(spec["title"])[:300], level=0))
     for b in spec.get("blocks") or []:
         if "h1" in b:
@@ -299,6 +405,12 @@ def make_docx(spec, path, template):
                         for run in p.runs:
                             run.bold = True
                     para(p)
+            if look:
+                _docx_table_look(t, look, bool(b["table"].get("header", True)))
+    if look and look.get("contact"):
+        _docx_rule(para(d.add_paragraph(str(look["contact"])[:160])), look["rule"], "top")
+    elif look:
+        _docx_rule(d.add_paragraph(), look["rule"], "top")
     d.save(path)
     return merge_books(books)
 
@@ -364,7 +476,9 @@ def make_template_pptx(spec, path, template):
 
     def rtl_para(p):
         if rtl:
-            p._p.get_or_add_pPr().set("rtl", "1")
+            # right to left only where there are Arabic letters; "500 t" stays readable, on the right
+            if ARABIC.search("".join(r.text for r in p.runs)):
+                p._p.get_or_add_pPr().set("rtl", "1")
             p._p.get_or_add_pPr().set("algn", "r")
     slides = spec.get("slides") or []
     if not slides:
@@ -411,7 +525,20 @@ def make_template_pptx(spec, path, template):
     return merge_books(books)
 
 
-def pdf_page(spec):
+def paper(spec):
+    """DS-W: the look of a Word or PDF made without a company template (design.paper_look), and the brand
+    kit's checked logo. Also kept in spec["_paper"] for the file card."""
+    import design
+    brand_dir = ENGINE.get("brand")
+    brand = design.load_brand(brand_dir)
+    look = design.paper_look(spec, brand)
+    logo = design.logo_file(brand, brand_dir)
+    spec["_paper"] = {"theme": look["label"], "colors": ["#" + look[k] for k in ("band", "head", "rule", "total")],
+                      "fonts": [look["head_font"], look["body_font"]], "logo": bool(logo), "changed": look["changed"]}
+    return look, logo
+
+
+def pdf_page(spec, look=None, logo_url=""):
     """PDF-U1: the AI's spec → (one HTML page, words that must be in the PDF, formula books)."""
     from pdf_html import html_doc, is_rtl
     books, tables = [], []
@@ -434,13 +561,21 @@ def pdf_page(spec):
     rtl = is_rtl(spec, texts)
     spec["rtl"] = rtl
     expect = [t for t in texts if not is_formula(t)] + [str(c[0]) for t in tables for row in t for c in row]
-    return html_doc(spec, tables, rtl), expect, books
+    return html_doc(spec, tables, rtl, look, logo_url), expect, books
 
 
 def make_pdf(spec, path, template):
     """Printed by the browser engine (Arabic shaped, right to left); read back by pages.py in build()."""
     from pdf_html import PrintError, print_pdf
-    page_html, expect, books = pdf_page(spec)
+    look, logo_url = None, ""
+    if not template:
+        import base64
+        look, logo = paper(spec)
+        spec["_paper"]["fonts"] = ["IBM Plex Sans", "IBM Plex Sans Arabic"]  # the page is printed with the app's own fonts
+        if logo:
+            with open(logo[0], "rb") as f:
+                logo_url = f"data:image/{logo[2]};base64," + base64.b64encode(f.read()).decode()
+    page_html, expect, books = pdf_page(spec, look, logo_url)
     spec["_expect"] = expect
     page = os.path.join(os.path.dirname(path), "_page.html")
     with open(page, "w", encoding="utf-8") as f:
@@ -472,6 +607,7 @@ def build(spec: dict, out_dir: str, templates_dir: str | None = None) -> dict:
         if kind not in TYPES:
             raise Refused("type", kind)
         size_check(spec)
+        tidy_slides(spec)
         template = None
         if spec.get("template"):
             # only a plain file name inside the templates folder (no path can reach elsewhere)
@@ -482,6 +618,13 @@ def build(spec: dict, out_dir: str, templates_dir: str | None = None) -> dict:
             if not os.path.isfile(cand) or os.path.islink(cand):
                 raise Refused("template", t)
             template = cand
+        if spec.get("_look") is not None and kind == "pptx" and not template:
+            # DS3: the look Ali picked from the three pictures (code checks it is a real look)
+            import design
+            look = str(spec.get("_look"))
+            if not design.valid_look(look, design.load_brand(ENGINE.get("brand"))) and look != "custom":
+                raise Refused("look", look[:40])
+            spec = design.apply_look(spec, look)
         name = safe_name(spec.get("name") or spec.get("title") or "", kind)
         path = os.path.join(out_dir, name)
         book = MAKERS[kind](spec, path, template)
@@ -493,6 +636,8 @@ def build(spec: dict, out_dir: str, templates_dir: str | None = None) -> dict:
             # DOC-U2/U3: read the made PDF back, page by page, before Ali sees it
             import pages as page_check
             look = page_check.check(path, spec.get("_expect") or [])
+        if kind in ("docx", "pdf") and spec.get("_paper"):
+            look["paper"] = spec["_paper"]  # DS-W: the look the page got, for the file card
         if kind == "pptx" and spec.get("_design"):
             # DS5: the saved deck is read back and scored before Ali sees it
             import design_check
@@ -506,6 +651,11 @@ def build(spec: dict, out_dir: str, templates_dir: str | None = None) -> dict:
                 res["pass"] = False
                 res["hard"] += len(made["problems"])
             look = {"design": {**res, "brief": made["brief"]}}
+            try:
+                import slide_svg
+                look["pictures"] = slide_svg.svg_data_urls(path, 4)  # DS6: the card shows the real slides
+            except Exception:  # noqa: BLE001 — no pictures is never a reason to lose the file
+                look["pictures"] = []
         return {
             "ok": True, "type": kind, "name": name, "path": path, "size": os.path.getsize(path),
             "formulas": len(ok) + len(bad), "formulas_ok": len(ok),
@@ -522,6 +672,37 @@ def build(spec: dict, out_dir: str, templates_dir: str | None = None) -> dict:
         return {"ok": False, "refused": "failed", "detail": type(ex).__name__ + ": " + str(ex)[:200]}
 
 
+def looks(spec: dict, out_dir: str, shown: list, first: list) -> dict:
+    """DS3/DS3b: the first slide made in three looks, as pictures of the real saved slides. Nothing is
+    saved for Ali: each try is built in out_dir and removed by the caller."""
+    try:
+        if not isinstance(spec, dict) or str(spec.get("type") or "").lower() != "pptx":
+            raise Refused("type")
+        size_check(spec)
+        tidy_slides(spec)
+        import design
+        import slide_svg
+        brand = design.load_brand(ENGINE.get("brand"))
+        picks, more = design.looks_for(spec, brand, shown, first)
+        slides = [x for x in (spec.get("slides") or []) if isinstance(x, dict)][:1]
+        if not slides:
+            raise Refused("no_slides")
+        out = []
+        for k, lk in enumerate(picks):
+            one = design.apply_look({**spec, "slides": slides}, lk)
+            path = os.path.join(out_dir, f"look{k}.pptx")
+            make_designed_pptx(one, path)  # the same drawing as the real deck (tables worked out the same way)
+            made = one["_design"]
+            out.append({"look": lk, "label": made["brief"]["theme"] if lk in design.THEMES or lk == "brand" else design.look_label(lk),
+                        "colors": made["brief"]["colors"], "fonts": made["brief"]["fonts"][:2],
+                        "picture": slide_svg.svg_data_urls(path, 1)[0]})
+        return {"ok": True, "looks": out, "more": more}
+    except Refused as r:
+        return {"ok": False, "refused": r.code, "detail": r.detail}
+    except Exception as ex:  # noqa: BLE001
+        return {"ok": False, "refused": "failed", "detail": type(ex).__name__ + ": " + str(ex)[:200]}
+
+
 def main() -> None:
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     for a in sys.argv[1:]:
@@ -535,6 +716,12 @@ def main() -> None:
         spec = json.loads(sys.stdin.read())
     except ValueError:
         print(json.dumps({"ok": False, "refused": "bad_spec"}))
+        return
+    lk = [a for a in sys.argv[1:] if a.startswith("--looks=")]
+    if lk:
+        # --looks=<shown,...>[;<first,...>]
+        shown, _, first = lk[0].split("=", 1)[1].partition(";")
+        print(json.dumps(looks(spec, out_dir, [x for x in shown.split(",") if x], [x for x in first.split(",") if x]), ensure_ascii=False))
         return
     print(json.dumps(build(spec, out_dir, templates), ensure_ascii=False))
 

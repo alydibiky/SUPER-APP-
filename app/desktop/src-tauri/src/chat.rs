@@ -175,6 +175,10 @@ pub enum ChatEvent {
         id: u64,
         options: Vec<(String, String)>,
     },
+    /// DS3/DS3b: the deck's first slide in three looks; Ali taps Use this / Mix / 3 more.
+    LooksAsk {
+        ask: crate::file_tool::LooksAsk,
+    },
     /// Code checked the answer's numbers against the tools' results (AI1).
     ToolCheck {
         check: crate::tool_box::ToolCheck,
@@ -371,7 +375,7 @@ pub fn record(t: &mut SavedTurn, e: &ChatEvent) {
         ChatEvent::SkillMade { name, description, text } => t.skill_made = Some((name.clone(), description.clone(), text.clone())),
         ChatEvent::Tool { phase, note } if phase == "done" => t.tools.push(note.clone()),
         ChatEvent::Using { chip } => t.using = Some(chip.clone()),
-        ChatEvent::Tool { .. } | ChatEvent::Checking {} | ChatEvent::CodeAsk { .. } | ChatEvent::AssistantAsk { .. } => {}
+        ChatEvent::Tool { .. } | ChatEvent::Checking {} | ChatEvent::CodeAsk { .. } | ChatEvent::AssistantAsk { .. } | ChatEvent::LooksAsk { .. } => {}
         ChatEvent::Replace { text } => t.answer = text.clone(),
         ChatEvent::ToolCheck { check } => {
             t.tool_check = Some(check.clone())
@@ -652,7 +656,8 @@ impl ChatDesk {
                     }
                     _ if c.name == "make_file" && self.tools.files.is_some() => {
                         let mut ask = |q: crate::code_tool::CodeAsk| self.wait_code_answer(q, cancel, &mut |e| (emit_cell.borrow_mut())(e));
-                        self.tools.files.as_ref().unwrap().run(c, &mut file_failed.borrow_mut(), &mut ask, &mut n)
+                        let mut choose = |q: crate::file_tool::LooksAsk| self.wait_choice(|id| ChatEvent::LooksAsk { ask: crate::file_tool::LooksAsk { id, ..q } }, cancel, &mut |e| (emit_cell.borrow_mut())(e));
+                        self.tools.files.as_ref().unwrap().run(c, &mut file_failed.borrow_mut(), &mut ask, &mut choose, &mut n)
                     }
                     _ if matches!(c.name.as_str(), "remember" | "forget" | "save_assistant") => {
                         // M-U2 / M-U4: a price or a forget waits for Ali's tap, through the same ask channel
@@ -737,6 +742,26 @@ impl ChatDesk {
         answer
     }
 
+    /// DS2c / DS3: show Ali a question with choices and wait for his tap (Stop counts as none).
+    fn wait_choice(&self, event: impl FnOnce(u64) -> ChatEvent, cancel: &AtomicBool, emit: &mut dyn FnMut(ChatEvent)) -> Option<String> {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let qid = self.code_ask_n.fetch_add(1, Ordering::SeqCst) + 1;
+        *self.choice_ask.lock().unwrap() = Some((qid, tx));
+        emit(event(qid));
+        let picked = loop {
+            match rx.recv_timeout(std::time::Duration::from_millis(100)) {
+                Ok(p) => break p,
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) if !cancel.load(Ordering::SeqCst) => continue,
+                Err(_) => break None,
+            }
+        };
+        *self.choice_ask.lock().unwrap() = None;
+        if cancel.load(Ordering::SeqCst) { None } else { picked }
+    }
+
+    /// DS3: Ali's tap on the looks question `id` ("use:…", "mix:…+…", "more"; None = stop).
+    pub fn looks_answer(&self, id: u64, answer: Option<String>) -> bool { self.assistant_answer(id, answer) }
+
     /// K-U5: the skill whose files run_code may use this answer (set by `skill_step`; tests set it directly).
     pub fn set_turn_skill(&self, name: Option<String>) { *self.turn_skill.lock().unwrap() = name; }
 
@@ -772,18 +797,8 @@ impl ChatDesk {
                 Pick::One(id) => (list.iter().find(|a| a.id == id).cloned(), "auto"),
                 Pick::Ask(ids) => {
                     let options: Vec<(String, String)> = ids.iter().filter_map(|i| list.iter().find(|a| &a.id == i)).map(|a| (a.id.clone(), a.name.clone())).collect();
-                    let (tx, rx) = std::sync::mpsc::channel();
-                    let qid = self.code_ask_n.fetch_add(1, Ordering::SeqCst) + 1;
-                    *self.choice_ask.lock().unwrap() = Some((qid, tx));
-                    emit(ChatEvent::AssistantAsk { id: qid, options: options.clone() });
-                    let picked = loop {
-                        match rx.recv_timeout(std::time::Duration::from_millis(100)) {
-                            Ok(p) => break p,
-                            Err(std::sync::mpsc::RecvTimeoutError::Timeout) if !cancel.load(Ordering::SeqCst) => continue,
-                            Err(_) => break None,
-                        }
-                    };
-                    *self.choice_ask.lock().unwrap() = None;
+                    let opts = options.clone();
+                    let picked = self.wait_choice(|id| ChatEvent::AssistantAsk { id, options: opts }, cancel, emit);
                     // only an assistant that was offered counts; his answer holds for this chat
                     let picked = picked.filter(|p| options.iter().any(|o| &o.0 == p));
                     if !cancel.load(Ordering::SeqCst) { *self.asst_choice.lock().unwrap() = Some(picked.clone()); }

@@ -3,6 +3,8 @@ printed by the browser engine → read back by pages.check. Three kinds of case:
   clean   — a good PDF: must give NO problem (a false alarm is a bug);
   missing — one word taken out of the printed page: must be caught;
   cut     — a table too wide for the page (13–26 columns of big numbers): must be caught.
+DS-W: two cases in three are DESIGNED (a theme, a mix, the brand kit or no brief, with a brand kit whose
+name and contact are in the header band and the end line), one in three is the plain page of PDF-U1.
 HARD mode (half the cases): extra spaces, line breaks, direction marks, Eastern digits, tatweel, emoji,
 Egyptian vs formal Arabic, mixed Arabic/English, cut-off text, long tables over several pages.
 
@@ -32,6 +34,10 @@ ITEMS = [("إيجار يومي", "Day rate"), ("نقل الونش للموقع �
          ("تأمين", "Insurance"), ("تصاريح", "Permits"), ("ساعات إضافية", "Overtime hours")]
 CUR = ["KWD", "EGP", "USD", "SAR", "د.ك", "جنيه"]
 PARA_AR_EG = ["الدفع بعد ٣٠ يوم من الفاتورة", "السعر شامل المشغل والسولار", "لو الشغل زاد عن ١٠ ساعات بنحسب ساعات إضافي", "العرض ساري لمدة أسبوعين"]
+LOOKS = ["", "nile", "steel", "blueprint", "desert", "plain", "brand", "nile+steel", "desert+blueprint", "steel+nile"]
+BRANDS = [{"name": "Adrighem and Aldibiki", "name_ar": "أدريجم والدبيكي", "contact": "Kuwait · +965 2222 3333", "colors": {"bg": "0B2A2E", "accent": "E9B949"}},
+          {"name": "Nile Lifting <Co> & Sons", "name_ar": "", "contact": "info@example.com", "colors": {"bg": "FFFFFF", "accent": "C2410C"}},
+          {"name": "", "name_ar": "", "contact": "", "colors": {}}]
 PARA_AR_FORMAL = ["يرجى السداد خلال ثلاثين يومًا من تاريخ الفاتورة", "الأسعار شاملة للمشغل والوقود", "يسري هذا العرض لمدة أربعة عشر يومًا"]
 PARA_EN = ["Payment within 30 days of the invoice.", "Prices include the operator and fuel.", "This offer is valid for 14 days.", "Overtime after 10 hours is charged per hour."]
 FMTS = [None, "#,##0", "#,##0.00", "#,##0.000", "0.00"]
@@ -102,8 +108,10 @@ def gen_spec(seed: int, hard: bool) -> tuple[dict, str]:
 WORD = re.compile(r">([^<>]*\S[^<>]*)<")
 
 
-def mutate(html_text: str, kind: str, r: random.Random) -> tuple[str, str]:
-    """missing: one word of the body taken out of the printed page."""
+def mutate(html_text: str, kind: str, r: random.Random, expect=()) -> tuple[str, str]:
+    """missing: one word of the body taken out of the printed page. Only a word the AI wrote (DS-W: the
+    brand name and contact on a designed page come from the brand kit, not from the AI's spec)."""
+    wrote = pages.letters(pages.norm(" ".join(expect)))
     body_at = html_text.index("<body>")
     head, body = html_text[:body_at], html_text[body_at:]
     if kind == "missing":
@@ -111,7 +119,7 @@ def mutate(html_text: str, kind: str, r: random.Random) -> tuple[str, str]:
         for _ in range(50):
             m = r.choice(spots)
             words = m.group(1).split()
-            cand = [w for w in words if len(pages.letters(pages.norm(w))) >= 3]
+            cand = [w for w in words if len(pages.letters(pages.norm(w))) >= 3 and (not expect or pages.letters(pages.norm(w)) in wrote)]
             if cand:
                 w = r.choice(cand)
                 text = m.group(1)
@@ -139,9 +147,21 @@ def prepare(d: str, start: int, n: int) -> dict:
             row = [r.choice(CRANES)] + [r.choice([1234567890.125, 98765432.5, 15000000]) + i for i in range(cols)]
             spec["blocks"].insert(r.randrange(len(spec["blocks"]) + 1), {"table": {"rows": [head, row]}})
             word = f"{cols}-column table"
-        html_text, expect, _ = maker.pdf_page(spec)
+        look = None
+        if seed % 3:
+            # DS-W: the designed page, as make_pdf makes it (brand kit written where maker reads it)
+            spec["design"] = {"theme": LOOKS[seed % len(LOOKS)]}
+            b = BRANDS[(seed // 3) % len(BRANDS)]
+            os.makedirs(os.path.join(d, "_brand"), exist_ok=True)
+            with open(os.path.join(d, "_brand", "brand.json"), "w", encoding="utf-8") as f:
+                json.dump(b, f)
+            maker.ENGINE["brand"] = os.path.join(d, "_brand")
+            look, _ = maker.paper(spec)
+            shape += "-" + (spec["design"]["theme"] or "none") + ("-B" if b["name"] else "")
+        html_text, expect, _ = maker.pdf_page(spec, look)
+        maker.ENGINE.pop("brand", None)
         if kind == "missing":
-            html_text, word = mutate(html_text, kind, r)
+            html_text, word = mutate(html_text, kind, r, expect)
             if not word:
                 kind = "clean"
         with open(os.path.join(d, f"case_{k:06d}.html"), "w", encoding="utf-8") as f:

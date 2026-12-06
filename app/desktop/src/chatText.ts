@@ -5,7 +5,7 @@ import { localDigits, plural, t, type Key, type Lang } from "./i18n";
 import { jobLabel } from "./modelsText";
 import type { Job } from "./models";
 import type { SkillStep } from "./skillsText";
-import type { CodeAsk, ToolCheck, ToolNote, UsingChip } from "./chat";
+import type { CodeAsk, LooksAsk, ToolCheck, ToolNote, UsingChip } from "./chat";
 import { addToolEvent } from "./toolsText";
 
 export interface Turn {
@@ -59,6 +59,8 @@ export interface Turn {
   using?: UsingChip;
   /** DS2c: two assistants fit; waiting for Ali's pick (cleared when one is in use or the answer starts). */
   asstAsk?: { id: number; options: [string, string][] };
+  /** DS3: the three looks waiting for Ali's tap (gone once the deck is made or he stops). */
+  looksAsk?: LooksAsk;
 }
 
 export const newTurn = (user: string, depthPick?: Turn["depthPick"]): Turn => ({ user, depthPick, answer: "", thinking: "", unload: [], loading: false });
@@ -87,12 +89,13 @@ export function apply(turn: Turn, e: ChatEvent): Turn {
     case "web_failed": return { ...turn, web: { ...turn.web, query: turn.web?.query ?? "", failed: e.code } };
     case "skill": return { ...turn, skills: [...(turn.skills ?? []), { step: e.step, name: e.name, detail: e.detail }] };
     case "skill_made": return { ...turn, made: { name: e.name, description: e.description, text: e.text } };
-    case "tool": return { ...turn, loading: false, tools: addToolEvent(turn.tools, e.phase, e.note), codeAsk: e.phase === "done" ? undefined : turn.codeAsk };
+    case "tool": return { ...turn, loading: false, tools: addToolEvent(turn.tools, e.phase, e.note), codeAsk: e.phase === "done" ? undefined : turn.codeAsk, looksAsk: e.phase === "done" ? undefined : turn.looksAsk };
     // the same "✎" line Rust saves in the chat file, so a reopened chat looks exactly like this one
     case "checking": return { ...turn, checking: true };
     case "code_ask": return { ...turn, codeAsk: e.ask };
     case "using": return { ...turn, using: e.chip, asstAsk: undefined };
     case "assistant_ask": return { ...turn, asstAsk: { id: e.id, options: e.options } };
+    case "looks_ask": return { ...turn, looksAsk: e.ask };
     case "replace": return { ...turn, answer: e.text };
     case "tool_check": return { ...turn, toolCheck: e.check, checking: false };
     case "money": return { ...turn, loading: false, money: e.card };
