@@ -93,10 +93,12 @@ export function toolCheckLine(lang: Lang, c: ToolCheck): string {
   if (c.numbers === 0 && c.unknown.length === 0) return "";
   const list = c.unknown.map(LTR).join(lang === "ar" ? "، " : ", ");
   if (c.verdict === "ok" || c.unknown.length === 0) return c.numbers === 1 ? t(lang, "tools.check.ok1") : t(lang, "tools.check.ok", { n: localDigits(lang, String(c.numbers)) });
-  if (c.verdict === "fixed") return t(lang, "tools.check.fixed", { list });
-  if (c.verdict === "still_unknown") return t(lang, "tools.check.still", { list });
-  if (c.verdict === "model_says_ok") return t(lang, "tools.check.model_ok", { list });
-  return t(lang, "tools.check.unchecked", { list });
+  // one number "isn't", several "aren't" (English only; the Arabic line reads right for both)
+  const many = c.unknown.length > 1 && lang === "en";
+  if (c.verdict === "fixed") return t(lang, many ? "tools.check.fixedN" : "tools.check.fixed", { list });
+  if (c.verdict === "still_unknown") return t(lang, many ? "tools.check.stillN" : "tools.check.still", { list });
+  if (c.verdict === "model_says_ok") return t(lang, many ? "tools.check.model_okN" : "tools.check.model_ok", { list });
+  return t(lang, many ? "tools.check.uncheckedN" : "tools.check.unchecked", { list });
 }
 
 /** Is this line a warning (amber) rather than a pass (green)? */

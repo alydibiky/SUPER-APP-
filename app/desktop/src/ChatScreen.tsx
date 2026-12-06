@@ -17,6 +17,8 @@ import { canMix, lookTitle, mixAnswer, mixChoices, mixedLook, useAnswer } from "
 import { memoryRestore } from "./memory";
 import { correctionAdd } from "./corrections";
 import { corrError, usedLines } from "./corrText";
+import { checkSums, claudePrompt, clientNames, mask, promptParts, suggestClaude, sumsLine, unmask, type Strength } from "./claudeText";
+import { memoryList } from "./memory";
 import { canUndo, checkWarns, codeAskFiles, codeAskLine, toolCheckLine, toolDoneLine, toolWorkingLine } from "./toolsText";
 import { existsName, skillError, skillStepLine, withoutSkillBlock } from "./skillsText";
 import { apply, askLine, choiceLabel, moneyAskTitle, moneyBank, moneyCheck, moneyHidesAnswer, moneyMaths, moneyRate, moneyRead, moneyResult, moneySource, moneySteps, busy, checkedLines, citeWarnings, copyLines, copyTag, errorLine, fromSaved, isReport, levelTag, loadingLine, marksKey, metaLine, newTurn, PLAN_MAX, planLines, privateLine, reportStats, resendOpts, savedLine, searchingTitle, shownAnswer, sourceLine, stepLines, webFailedLine, webWhy, whyLines, type Turn } from "./chatText";
@@ -674,6 +676,74 @@ function CodeAskCard({ lang, ask, onOtherFiles }: { lang: Lang; ask: CodeAsk; on
 }
 
 /** DOC-U5 (U2/U6): one file or folder chip (× removes it from the type box before Send). */
+/** Copy text; if the browser refuses, select it so Ctrl+C works (Q-U4 fallback). */
+function copyOrSelect(text: string, el: HTMLElement | null): Promise<boolean> {
+  const select = () => { if (!el) return false; const r = document.createRange(); r.selectNodeContents(el); const sel = window.getSelection(); sel?.removeAllRanges(); sel?.addRange(r); if (el instanceof HTMLTextAreaElement) el.select(); return false; };
+  try { return navigator.clipboard.writeText(text).then(() => true, select); } catch { return Promise.resolve(select()); }
+}
+
+/** Q-U3–Q-U5: the prompt for Claude (written by code, names and prices hidden by default), Copy prompt with a
+ *  select fallback, Edit, and the box for Claude's answer: code checks its sums; Save as a correction. */
+function ClaudeCard({ lang, turn, why, strength, onClose, onOpenCorrections }: { lang: Lang; turn: Turn; why: "weak" | "check" | null; strength?: Strength | null; onClose: () => void; onOpenCorrections?: () => void }) {
+  const [names, setNames] = useState<string[]>([]);
+  const [hide, setHide] = useState(true);
+  const [edit, setEdit] = useState<string | null>(null);
+  const [copied, setCopied] = useState<"" | "yes" | "select">("");
+  const [pasted, setPasted] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [err, setErr] = useState("");
+  const box = useRef<HTMLElement | null>(null);
+  useEffect(() => { memoryList("").then((v) => setNames(clientNames(v.facts))).catch(() => setNames([])); }, []);
+  const raw = claudePrompt(lang, turn, why, strength);
+  const m = hide ? mask(raw, names) : { text: raw, hidden: [] };
+  const text = edit ?? m.text;
+  const copy = () => copyOrSelect(text, box.current).then((ok) => setCopied(ok ? "yes" : "select"));
+  const back = unmask(pasted, m.hidden);
+  const sums = pasted.trim() ? sumsLine(lang, checkSums(back.text)) : null;
+  const save = () => correctionAdd(turn.user, shownAnswer(lang, turn), back.text).then(() => { setSaved(true); setErr(""); }).catch((e) => setErr(corrError(lang, String(e))));
+  return (
+    <div className="claudecard noprint" data-testid="claude-card">
+      <div className="row wrap"><b className="grow">{t(lang, "claude.title")}</b><button className="link corrbtn small" onClick={onClose} data-testid="claude-close">{t(lang, "claude.close")}</button></div>
+      <div className="mute small">{t(lang, "claude.sub")}</div>
+      <label className="switch small"><input type="checkbox" role="switch" checked={hide} onChange={(e) => { setHide(e.target.checked); setEdit(null); }} data-testid="claude-hide" /> {t(lang, "claude.hide")}</label>
+      {edit === null ? (
+        <pre className="claudeprompt" dir="auto" ref={(el) => { box.current = el; }} data-testid="claude-prompt">{promptParts(text, m.hidden).map((p, k) => p.label ? <mark key={k}>{p.text}</mark> : <span key={k}>{p.text}</span>)}</pre>
+      ) : (
+        <textarea className="claudeprompt" dir="auto" rows={12} value={edit} onChange={(e) => setEdit(e.target.value)} ref={(el) => { box.current = el; }} data-testid="claude-edit-box" />
+      )}
+      <div className="row wrap">
+        <button className="gold" onClick={copy} data-testid="claude-copy">{copied === "yes" ? "✓ " + t(lang, "claude.copied") : t(lang, "claude.copyPrompt")}</button>
+        {edit === null && <button className="ghost" onClick={() => setEdit(m.text)} data-testid="claude-edit">{t(lang, "claude.edit")}</button>}
+      </div>
+      {copied === "select" && <p className="small warn" data-testid="claude-select">{t(lang, "claude.selectNow")}</p>}
+      <textarea dir="auto" rows={3} value={pasted} onChange={(e) => { setPasted(e.target.value); setSaved(false); }} placeholder={t(lang, "claude.paste")} aria-label={t(lang, "claude.paste")} data-testid="claude-paste" />
+      {pasted.trim() && back.restored > 0 && <p className="small mute" data-testid="claude-restored">{back.restored === 1 ? t(lang, "claude.restored1") : t(lang, "claude.restored", { n: back.restored })}</p>}
+      {sums && <p className={"small " + (sums.ok ? "ok" : "warn")} data-testid="claude-sums">{sums.text}</p>}
+      {pasted.trim() && (saved
+        ? <p className="small ok" data-testid="claude-saved">{t(lang, "claude.saved")}{onOpenCorrections && <> <button className="link corrbtn" onClick={onOpenCorrections}>{t(lang, "corr.open")}</button></>}</p>
+        : <div className="row wrap"><button className="ghost" onClick={save} data-testid="claude-save">📘 {t(lang, "claude.save")}</button></div>)}
+      {err && <p className="warn small">⚠ {err}</p>}
+    </div>
+  );
+}
+
+/** Q-U2: under every finished answer: Copy and Ask Claude (Q-U1 adds the coral line when it is worth it). */
+function AnswerActions({ lang, turn, strength, onOpenCorrections }: { lang: Lang; turn: Turn; strength?: Strength | null; onOpenCorrections?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const hint = suggestClaude(lang, turn, strength);
+  return (<>
+    {hint && !open && (
+      <div className="claudehint small" data-testid="claude-hint">{hint.line.replace(/Ask Claude\?$/, "")}<button className="link corrbtn" onClick={() => setOpen(true)} data-testid="claude-hint-btn"><b>{t(lang, "claude.ask")}?</b></button></div>
+    )}
+    <div className="row wrap small answeracts noprint">
+      <button className="ghost mini" onClick={() => copyOrSelect(turn.answer, null).then(setCopied)} data-testid="answer-copy">{copied ? "✓ " + t(lang, "claude.copied") : t(lang, "claude.copy")}</button>
+      <button className="ghost mini" onClick={() => setOpen(!open)} aria-expanded={open} data-testid="claude-ask">✦ {t(lang, "claude.ask")}</button>
+    </div>
+    {open && <ClaudeCard lang={lang} turn={turn} why={hint?.why ?? null} strength={strength} onClose={() => setOpen(false)} onOpenCorrections={onOpenCorrections} />}
+  </>);
+}
+
 /** L-U1: "Correct this" under an answer → write the right answer → Save correction (on this laptop only). */
 function CorrectThis({ lang, question, wrong, onOpen }: { lang: Lang; question: string; wrong: string; onOpen?: () => void }) {
   const [open, setOpen] = useState(false);
@@ -969,6 +1039,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
                 </div>
               )}
               <p className="mute small" data-testid="chat-meta">{metaLine(lang, tn, names)}</p>
+              {tn.done && tn.answer.trim() && <AnswerActions key={"q" + i + tn.user} lang={lang} turn={tn} strength={null} onOpenCorrections={onOpenCorrections} />}
               {tn.done && tn.answer.trim() && tn.done.finish !== "stopped_by_you" && <CorrectThis key={tn.user + i} lang={lang} question={tn.user} wrong={shownAnswer(lang, tn)} onOpen={onOpenCorrections} />}
             </div>
           </div>

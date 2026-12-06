@@ -2605,3 +2605,58 @@ if wrong.iter().any(|n| plains(answer).contains(n)) { return Verdict::Contradict
 | regression test | اختبار إن الغلط مايرجعش | asking the same question again after a change to be sure it's still right |
 | trash / undo | سلة المحذوفات / تراجع | deleted items wait there so you can bring them back |
 
+## Lesson 55 — "Ask Claude" without sending anything (اسأل Claude من غير ما البرنامج يبعت حاجة)
+
+**1. What we built and why.**
+*Everyday analogy:* before you show a client's file to an outside expert, you black out the client's name and the prices with a marker, write "Client A", "R1" in their place, and keep a key on your desk. The expert answers with "Client A" and "R1"; you read the answer with your key and put the real names back. You carry the paper yourself; nobody posts it for you.
+*Real explanation* (Ali's OK Q-U1–Q-U5, 2026-12-06):
+- **Q-U1:** a coral line "… Ask Claude?" shows only when **code's check of this answer failed** (a number not in the tools' results, a web number with no source, a cited sentence that doesn't match) or when the strength tests say the laptop is below 70 % for that kind of question (that part switches on when S is built).
+- **Q-U2:** under every finished answer: **Copy** and **✦ Ask Claude**.
+- **Q-U3:** the app writes the prompt: why (weak / check failed / second opinion), your question as typed, what the laptop found (the answer + the maths tool's work + what code's check found), "Please answer step by step, with the numbers." Client names (from your Memory: clients, companies, people), prices, phone numbers and e-mails are hidden by default (Client A, R1, Phone 1, Email 1); one switch shows them. Edit lets you change the text.
+- **Q-U4:** **Copy prompt**. If Windows refuses the copy, the text is selected so Ctrl+C works. The app sends nothing and has no connection to Claude.
+- **Q-U5:** paste Claude's answer back: your names and prices are put back, **code works out every sum again** ("2 × 1,200 KWD = 2,600 is wrong: code gets 2400"), and **Save as a correction** keeps it (Lesson 54) with your real words.
+
+**2. The key code** (`src/claudeText.ts`, `mask`):
+```ts
+out = out.replace(PRICE, (m, a, b, c) => {          // "1,200 KWD", "KWD 850.5", "سعر ١٬٢٠٠"
+  const p = plainNumber(a ?? b ?? c ?? m);           // one form for every writing: "1200"
+  if (!prices.has(p)) prices.set(p, `R${prices.size + 1}`);
+  return add(prices.get(p)!, m);                      // same price → same label; the key keeps "1,200 KWD"
+});
+// the same price written bare elsewhere ("5*1200" in the maths tool) gets the same label;
+// a number with a unit after it ("1200 t") or a model name before it ("LTM 1100") stays
+```
+- Line 2: `plainNumber` makes "1,200", "1200" and "١٬٢٠٠" the same number.
+- Line 4: `add` remembers label → real text, so `unmask` can put it back in Claude's answer.
+
+**3. Safety.**
+- **Nothing is sent.** There is no network code in this feature at all; you copy and paste yourself.
+- **Hidden by default**, and the hidden parts are marked in the prompt so you can see what was hidden before you copy.
+- **The screenshot found a leak:** prices were hidden in the sentences but still written bare in the maths tool line ("5*1200 + 3*850.5") and in code's check ("2,600"). Fixed in the one place (`mask`), with a unit test and a generator case.
+- **Claude's sums are checked with exact fractions** (no rounding on the way): at first the checker used ordinary decimals, and for totals in the billions a wrong answer could pass. Now exact.
+- Said openly: totals the laptop worked out (like 9834.225) are not prices as written and stay visible, as in the mock-up; a client name that is not in your Memory is not known to code and is not hidden. Add the client to Memory ("Al-Sayer Group: …") and it is.
+
+**4. How it looks.** `docs/img/claude_card_*` (coral line, Copy / Ask Claude, the prompt with Client A, R1…R6 marked), `claude_paste_*` (Claude's answer pasted: "Your 4 hidden names and prices were put back", "✓ 3 sums checked by code", Save as a correction). Light + dark, 1280 + 390.
+```
+ answer ─▶ code's check failed? ─▶ "… Ask Claude?"      [Copy] [✦ Ask Claude]
+ prompt (written by code) ─▶ mask: Client A, R1 … ─▶ [Copy prompt] ─▶ you paste in Claude
+ Claude's answer ─▶ you paste here ─▶ unmask ─▶ code checks the sums ─▶ [Save as a correction]
+```
+
+**5. What the tests found.**
+- The sum checker put each sign on the wrong number ("a + b" worked as "a − b"); letters followed name length, not reading order; "للساير" (ل + الساير) wasn't hidden; a negative result couldn't be read; floats in the checker (above); the bare-price leak (above); a list comma ("R5, 2,600") stopped the bare price from being hidden. All fixed.
+- Also fixed on the way: "855.15, 2,600 still **isn't**" → "still **aren't**" when there are several numbers (tools check line, now tested).
+- Generators: hiding 10,000 HARD (capitals, spaces for "-", direction marks, Eastern digits, 10 currencies before/after, phones, e-mails, the maths tool repeating a price bare): **0 wrong, 72.0 % shapes**; held-out 2,500 HARD + 2,500 plain: 0 wrong. Sums 10,000 HARD (2–4 numbers, × + − *, units, Eastern digits, thousands commas, sums up to 10¹⁵): **0 wrong, 95.5 % shapes**; held-out 5,000: 0 wrong. Both proven able to fail (with the bare-price rule off: 2,224 wrong; with × not before +: 4,283 wrong).
+- Said openly: my first generators had two mistakes, fixed in the generator, not in the app: they computed the "true" sum with floats (wrong above 9 × 10¹⁵), and they looked for a hidden price's bare number even where the same number meant tonnes. The sums shape key first had a fake part (`seed % 97`); it now counts real shapes. The hiding shape key was too coarse (49.5 %); it now counts which client, spelling and number format.
+
+**6. Practice task.** Your Memory has "Kharafi National: pays in 60 days". You ask: "Kharafi wants 3 days of the LTM 1100 at 1,150 KWD a day, total?" Which parts of the prompt are hidden? (The price becomes R1. "Kharafi" alone stays visible: the name in Memory is "Kharafi National", and "National" is not a word like "Group" or "Company" that code strips. Add "Kharafi: …" to Memory, or write the full name. This is why the hidden parts are marked: look at them before you copy.)
+
+**7. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| prompt | البرومبت (الرسالة للذكاء الاصطناعي) | the text you give an AI to answer |
+| mask / redact | تخبية / تشطيب | replacing private words with labels before sharing |
+| clipboard | الحافظة | where Copy keeps text until you Paste |
+| exact fraction | كسر مضبوط | a number kept as top/bottom whole numbers, so no rounding errors |
+| second opinion | رأي تاني | asking another expert to check an answer |
+

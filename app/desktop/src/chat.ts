@@ -613,7 +613,7 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {},
   for (const st of skillSteps) { await new Promise((r) => setTimeout(r, 250)); emit({ kind: "skill", ...st }); }
   // X-AI / M-AI preview: the tools the real model calls itself (the real maths is SymPy, checked by code)
   const pc = !searched && !makeSkill && !quote ? previewCode(text) : null;
-  const pt: PreviewRun | null = !searched && !makeSkill && !quote && !pc ? previewCorr(text) ?? previewTools(text, ar) : pc ? await pc(emit) : null;
+  const pt: PreviewRun | null = !searched && !makeSkill && !quote && !pc ? previewDiscount(text) ?? previewCorr(text) ?? previewTools(text, ar) : pc ? await pc(emit) : null;
   for (const [phase, note] of pt?.events ?? []) { await new Promise((r) => setTimeout(r, 250)); if (phase === "call" && note === pt?.events[0][1] && pt.check) emit({ kind: "checking" }); emit({ kind: "tool", phase, note }); }
   const deep = !!searched && opts.depth === "deep";
   const words = (pt ? pt.answer : makeSkill ? PREVIEW_CREATOR[ar ? "ar" : "en"] : quote ? (ar ? "ده رد تجريبي في المعاينة باستخدام مهارة عرض سعر الونش. الرد الحقيقي هييجي من الموديل على اللابتوب." : "This is a preview answer using the crane-quotation skill. The real answer comes from the model on your laptop.") : deep ? PREVIEW_DEEP_ANSWER[ar ? "ar" : "en"] : searched
@@ -717,6 +717,22 @@ function previewCorr(text: string): PreviewRun | null {
     answer: `${days} days × 850.5 KWD = ${total} KWD.`,
     check: { numbers: 3, unknown: [], verdict: "ok" },
     corrections: { used, fixed: false },
+  };
+}
+
+/** Q preview (Ali's example from the combined page): the laptop works out the total with the maths tool but
+ *  gets the free-days saving wrong (2 × 1,200 is 2,400, not 2,600); code's check flags it, so the coral
+ *  "Ask Claude?" line shows. The real check is code in Rust. */
+function previewDiscount(text: string): PreviewRun | null {
+  if (!/discount/i.test(text) || !/free days/i.test(text)) return null;
+  const a = "5*1200 + 3*850.5", b = "8551.5*1.15";
+  return {
+    events: [
+      ["call", { tool: "maths", ok: false, input: a, output: "" }], ["done", { tool: "maths", ok: true, input: a, output: "8551.5", kind: "exact", checked: true }],
+      ["call", { tool: "maths", ok: false, input: b, output: "" }], ["done", { tool: "maths", ok: true, input: b, output: "9834.225", kind: "exact", checked: true }],
+    ],
+    answer: "The subtotal is 8,551.50 KWD and the total with VAT is 9,834.23 KWD. A 10 % discount saves 855.15 KWD; 2 free days save 2,600 KWD, so the free days look better, but I'm not sure about comparing the two offers.",
+    check: { numbers: 5, unknown: ["855.15", "2,600"], verdict: "still_unknown" },
   };
 }
 

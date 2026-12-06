@@ -40,6 +40,11 @@ describe("tool lines, exact", () => {
   it("the number check", () => {
     const ok: ToolCheck = { numbers: 6, unknown: [], verdict: "ok" };
     expect(toolCheckLine("en", ok)).toBe("✓ Checked by code: all 6 numbers match the tools' results.");
+    // one number "isn't", several "aren't" (found on the Ask Claude screenshot)
+    for (const verdict of ["fixed", "still_unknown", "model_says_ok", "unsure"]) {
+      expect(toolCheckLine("en", { numbers: 3, unknown: ["16"], verdict }), verdict).toMatch(/16⁩? (wasn't|isn't|still isn't)/);
+      expect(toolCheckLine("en", { numbers: 3, unknown: ["855.15", "2,600"], verdict }), verdict).toMatch(/2,600⁩? (weren't|aren't|still aren't)/);
+    }
     // an answer with no numbers ("I wrote the letter") shows no check line, never "all 0 numbers"
     expect(toolCheckLine("en", { numbers: 0, unknown: [], verdict: "ok" })).toBe("");
     expect(toolCheckLine("ar", ok)).toBe("✓ الكود راجع: كل الأرقام (٦) مطابقة لنتايج الأدوات.");

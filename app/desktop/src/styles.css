@@ -445,3 +445,13 @@ button.link.corrbtn { color: var(--acc); background: none; border: 0; padding: 0
 .switch { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
 .corrections .memedit textarea { font: inherit; color: inherit; background: var(--field, transparent); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; }
 @media (max-width: 600px) { .corrrow { flex-direction: column; gap: 6px; } .corracts { flex-direction: row; align-items: center; gap: 14px; } }
+
+/* Q (Ali's OK Q-U1–Q-U5): Copy / Ask Claude under answers, the coral hint, the prompt card */
+.answeracts { gap: 6px; margin-block-start: 4px; }
+button.mini { padding: 3px 10px; font-size: .85em; min-height: 0; }
+.claudehint { border: 1px solid var(--amb); background: color-mix(in srgb, var(--amb) 9%, transparent); border-radius: 10px; padding: 8px 12px; margin-block-start: 8px; }
+.claudehint .link { color: var(--amb); margin-inline-start: 4px; }
+.claudecard { border: 1px solid var(--acc); border-radius: 12px; padding: 12px; margin-block-start: 8px; display: flex; flex-direction: column; gap: 8px; background: light-dark(#fffaf0, #10292f); }
+.claudecard textarea { font: inherit; color: inherit; background: var(--field, transparent); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.claudeprompt { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .85em; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; border: 1px dashed var(--line); border-radius: 8px; padding: 10px; background: light-dark(#ffffff, #0b1f24); max-height: 340px; overflow: auto; }
+.claudeprompt mark { background: color-mix(in srgb, var(--acc) 28%, transparent); color: inherit; border-radius: 4px; padding: 0 3px; }
