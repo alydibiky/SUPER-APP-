@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B3 combined: the stronger brain + thinking and Arabic together</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap">
+<style>
+/* VOICE plain, honest, numbers that add up
+   IDEA no stronger model fits the laptop; the same Qwen, less squeezed, is stronger
+   PICTURE each option = the wizard's "Your AI models" screen + the GPU memory bar it gives
+   COLOUR N5: white glass + gold by day, Nile teal-black by night, coral for "doesn't fit at once"
+   TYPE IBM Plex Sans
+   LAYOUT research facts, then one column of options, sticky picks bar */
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.12));--violet:light-dark(#7c3aed,#a78bfa);--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip;padding-bottom:130px}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.08;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:22px;margin:34px 0 10px}
+.lead{max-width:72ch;color:var(--mute);margin:0}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+button{font:inherit;cursor:pointer}
+.theme{display:flex;gap:6px}
+.theme button{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px}
+.theme button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:transparent}
+table.t{width:100%;border-collapse:collapse;background:var(--win);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:15px}
+.t th,.t td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
+.t th{background:var(--soft);font-weight:600}
+.t .n{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+.t tr.us td{background:var(--gold2)}
+.scroll{overflow-x:auto}
+.say{background:var(--win);border:1px solid var(--line);border-inline-start:4px solid var(--gold);border-radius:12px;padding:12px 16px;margin-top:14px}
+.opt{margin-top:38px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:8px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:22px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold)}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 12px;max-width:80ch}
+.pair{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px}
+@media (max-width:760px){.pair{grid-template-columns:1fr}}
+.note{display:block;width:100%;margin-top:10px;min-height:60px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.oh input:focus-visible,.theme button:focus-visible,.pickbar button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* the wizard screen */
+.wiz{background:var(--glow);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.1)}
+.wc{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px;font-size:14px}
+.dots{display:flex;gap:12px;font-size:12px;color:var(--mute)}
+.dots i{font-style:normal;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid var(--line);margin-inline-end:4px}
+.dots .on{color:var(--ink);font-weight:600}.dots .on i{background:var(--gold);color:var(--ongold);border-color:var(--gold)}
+.wc h4{margin:0;font-size:19px}
+.m{border:1px solid var(--line);background:var(--soft);border-radius:10px;padding:8px 10px}
+.m .row{display:flex;gap:6px;flex-wrap:wrap;align-items:baseline}.m .row .g{flex:1}
+.sub{color:var(--mute);font-size:12.5px}
+.btn{display:inline-block;background:var(--gold);color:var(--ongold);border-radius:9px;padding:6px 12px;font-weight:600;font-size:13px}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:400}
+.nav{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+/* GPU memory bar */
+.mem{background:var(--win);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px;font-size:14px}
+.mem h4{margin:0;font-size:16px}
+.gbar{position:relative;height:30px;border-radius:8px;background:var(--soft);border:1px solid var(--line);display:flex;overflow:hidden}
+.gbar span{display:grid;place-items:center;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden}
+.gbar .b{background:light-dark(#d9b45a,#8a6a1c);color:light-dark(#1a1406,#fff4d6)}
+.gbar .j{background:light-dark(#7fc9c2,#1e6f6a);color:light-dark(#08302c,#e6fffb)}
+.gbar .over{background:repeating-linear-gradient(45deg,var(--coral2),var(--coral2) 6px,transparent 6px,transparent 12px);color:var(--coral)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--mute)}
+.ok{color:var(--teal);font-weight:600}.lo{color:var(--coral);font-weight:600}
+.score{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;font-size:13px}
+.score i{display:block;height:10px;border-radius:5px;background:var(--gold)}
+.score .full i{background:var(--violet)}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:var(--win);border-top:1px solid var(--line);backdrop-filter:blur(14px);padding:10px max(4vw,16px);display:flex;gap:12px;align-items:center;flex-wrap:wrap;z-index:9}
+.pickbar .txt{flex:1 1 20em;font-size:14px;white-space:pre-wrap}
+.pickbar button{background:var(--gold);color:var(--ongold);border:0;border-radius:10px;padding:10px 18px;font-weight:600;min-height:44px}
+#fallback{display:none;width:100%;min-height:70px;font:13px monospace;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+#fallback.show{display:block}
+.src{font-size:13px;color:var(--mute)}.src a{color:var(--teal)}
+</style>
+<style>
+.u{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:start;background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-top:8px}
+.u input{width:20px;height:20px;accent-color:#c99a1d;margin-top:3px}
+.u .note{grid-column:2;min-height:40px;margin-top:4px}
+.chat{background:var(--glow);border:1px solid var(--line);border-radius:14px;padding:14px}
+.cw{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px;font-size:14px}
+.you{justify-self:end;background:var(--gold2);border-radius:12px 12px 2px 12px;padding:8px 12px;max-width:88%;font-family:"IBM Plex Sans Arabic","IBM Plex Sans",sans-serif}
+.route{font-size:12.5px;color:var(--mute);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.route b{color:var(--ink)}
+.step{border-inline-start:3px solid var(--line);padding-inline-start:10px;display:grid;gap:4px}
+.step.brain{border-color:light-dark(#d9b45a,#8a6a1c)}.step.jais{border-color:light-dark(#7fc9c2,#1e6f6a)}
+.ans{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",sans-serif;background:var(--soft);border-radius:10px;padding:10px 12px;line-height:1.7}
+.calc{font-variant-numeric:tabular-nums;font-size:13px}
+.tl{display:flex;height:26px;border-radius:7px;overflow:hidden;border:1px solid var(--line);font-size:11.5px;font-weight:600}
+.tl span{display:grid;place-items:center;white-space:nowrap;overflow:hidden}
+.tl .sw{background:repeating-linear-gradient(45deg,var(--coral2),var(--coral2) 5px,transparent 5px,transparent 10px);color:var(--coral)}
+.tl .b{background:light-dark(#d9b45a,#8a6a1c);color:light-dark(#1a1406,#fff4d6)}
+.tl .j{background:light-dark(#7fc9c2,#1e6f6a);color:light-dark(#08302c,#e6fffb)}
+.k{font-size:12.5px;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+<div class="top"><div>
+<h1>B3: the stronger brain, and thinking + Arabic in one question</h1>
+<p class="lead">You picked <b>B3</b> (the 3.5-bit Qwen, GPU memory 64 GB for now; you'll try 96 GB later). Below: what I understood, your two questions answered, and one more choice: how a question that needs both hard thinking and Egyptian Arabic is answered.</p>
+</div><div class="theme" role="group" aria-label="Light or dark"><button data-t="light">Light</button><button data-t="dark">Dark</button><button data-t="" aria-pressed="true">System</button></div></div>
+
+<h2>1. What I understood (B3)</h2>
+<div id="ulines"></div>
+
+<h2>2. How strong is this model, compared to Claude?</h2>
+<p class="od">The 3.5-bit copy scores like the <b>full</b> Qwen (93.3 vs 93.1 on its makers' tests), so the full Qwen's scores apply.</p>
+<div class="scroll"><table class="t">
+<tr><th>Test</th><th class="n">Our Qwen (B3)</th><th class="n">Claude</th><th>Who ran it</th></tr>
+<tr><td>Independent overall score (knowledge work, coding, science, general)</td><td class="n"><b>28</b></td><td class="n">Haiku 5.5: 37 · Opus 5.5: 59 · Fable 5.2: 65</td><td>Artificial Analysis v5.0.2 (independent)</td></tr>
+<tr><td>Coding (SWE-bench Pro)</td><td class="n">62.5</td><td class="n">Opus 4.6: 53.4</td><td>Qwen (its makers), vs an early-2026 Claude</td></tr>
+<tr><td>Science questions (GPQA Diamond)</td><td class="n">91.7</td><td class="n">Opus 4.6: 91.3</td><td>Qwen, as above</td></tr>
+<tr><td>Hardest exam (HLE)</td><td class="n">35.9</td><td class="n">Opus 4.6: 40.0</td><td>Qwen, as above</td></tr>
+<tr><td>Reading photos (RealWorldQA)</td><td class="n">88.5</td><td class="n">Opus 4.6: 73.9</td><td>Qwen, as above</td></tr>
+</table></div>
+<div class="say"><b>In plain words:</b> on the independent test it is below even Claude's smallest current model (Haiku 5.5: 37) and about half of Opus 5.5 (59). On its makers' own tests it matches an early-2026 Claude in coding, science and photos. For real messy work, expect it between the two: very good at photos, maths with the tools, and your own repeated work; clearly weaker than today's Claude on brand-new hard reasoning. That gap is what "Ask Claude" is for. Our strength tests will measure it on your laptop.</div>
+
+<h2>3. A question that needs hard thinking <i>and</i> Egyptian Arabic</h2>
+<p class="od">Today the app gives each question to <b>one</b> model: an Egyptian question goes all to Jais, even when it needs hard thinking (Jais is the better Egyptian writer, the Qwen the far better thinker). The example is your real quote question; the sums are done by code.</p>
+<div id="sopts"></div>
+<p class="src">Switch times are the goal from R-U4 (about 10 s); the real times are measured on the PX13. Thinking times are not shown because they are not measured yet. Sources: <a href="https://artificialanalysis.ai/leaderboards/models">Artificial Analysis</a>, <a href="https://huggingface.co/Qwen/Qwen3.8-Flash-Next">Qwen3.8-Flash-Next card</a>, <a href="https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF">ISTA-DASLab copies</a>.</p>
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Your picks"></textarea></div>
+<script>
+{
+const U=[
+["B3-U1","The big brain becomes the 3.5-bit Qwen3.8-Flash-Next (IQ3_S, 78.7 GB download; 51.9 GB on the GPU). The 2-bit copy is removed from the list (its files, if downloaded, go to the trash only after you say yes)."],
+["B3-U2","Its 28.8 GB lookup table stays in normal memory, not on the GPU (an engine change; tested, then measured on the PX13)."],
+["B3-U3","GPU memory stays at 64 GB. Jais (20.8 GB) and the big brain (51.9 GB) don't fit together (72.7 GB), so the app switches between them by itself; the 🔀 line shows each switch and how long it took."],
+["B3-U4","The wizard shows: Jais-3 20.8 GB + Qwen3.8 78.7 GB = 99.5 GB, about 71 min on a 200 Mbit/s line (Jais first, about 15 min)."],
+["B3-U5","Later, when you set 96 GB in MyASUS: the app tests that both load and stay stable, then keeps both ready (no switching). If the Windows bug stops it, it goes back to switching by itself and tells you."],
+["B3-U6","Every new file is pinned (exact size + SHA-256) and checked after download; the strength tests run again once it is in."],
+];
+const n2=x=>x;
+// the quote: code's numbers (KWD)
+const Q={sub:"8,551.50",vat:"1,282.73",tot:"9,834.23",dTot:"8,850.80",dSave:"983.43",fTot:"7,074.23",fSave:"2,760.00"};
+const you=`<div class="you" dir="rtl">عندي عرض للساير: الـLTM 1100 خمس أيام بـ1,200 دينار في اليوم والـGrove تلات أيام بـ850.5، والضريبة 15%. إيه أحسن لينا: خصم 10% على الإجمالي ولا يومين ببلاش على الـLTM؟ واكتبلي رد للعميل بالمصري.</div>`;
+const calc=`<div class="calc">🧮 Code: subtotal ${Q.sub} · VAT ${Q.vat} · total <b>${Q.tot} KWD</b> · 10 % off → ${Q.dTot} (you give ${Q.dSave}) · 2 free days → ${Q.fTot} (you give ${Q.fSave}) ✓ checked</div>`;
+const reply=`<div class="ans" dir="rtl">أهلاً يا فندم 👋 العرض لـLTM 1100 (5 أيام) والـGrove (3 أيام) إجماليه ${Q.tot} دينار شامل الضريبة. نقدر نعمل لحضرتك خصم 10% فيبقى ${Q.dTot} دينار شامل الضريبة. لو تحب نأكد الحجز النهارده بلغني. 🙏</div>`;
+const thought=`<div class="k">Big brain's reasoning (short): for <b>you</b>, the 10 % discount costs less (${Q.dSave} vs ${Q.fSave} KWD), so offer the discount.</div>`;
+const tl=parts=>`<div class="tl">${parts.map(([c,w,t])=>`<span class="${c}" style="width:${w}%">${t}</span>`).join("")}</div>`;
+const S=[
+{code:"T1",title:"One model per question (today)",desc:"Jais answers the whole question: the thinking and the Egyptian reply. No switching, fastest. But Jais is the weaker thinker, so on hard questions the reasoning can be wrong (code still checks every number).",
+ body:`${you}<div class="route">🔀 <b>Jais-3</b> (Egyptian Arabic) answers this one</div><div class="step jais">${calc}${reply}</div>`,
+ time:tl([["j",100,"Jais: thinks + writes"]]),t64:"0 switches",t96:"0 switches"},
+{code:"T2",title:"Big brain thinks, Jais writes",rec:true,desc:"Two steps, every time a question needs both: the big brain plans and works it out (with the maths tool, code checks), then Jais writes the reply in Egyptian Arabic from the brain's result. Best thinking and best Egyptian. At 64 GB: one or two switches (about 10 s each). At 96 GB: none.",
+ body:`${you}<div class="route">🔀 Step 1: <b>Qwen3.8</b> (big brain) works it out · switched in 9.4 s (example)</div><div class="step brain">${calc}${thought}</div><div class="route">🔀 Step 2: <b>Jais-3</b> writes it in Egyptian Arabic · switched in 6.1 s (example)</div><div class="step jais">${reply}</div>`,
+ time:tl([["b",44,"Brain thinks"],["sw",12,"switch"],["j",44,"Jais writes"]]),t64:"1–2 switches (≈ 10 s each)",t96:"0 switches"},
+{code:"T3",title:"Big brain does it all, in Arabic",desc:"The big brain thinks and writes the reply itself. No switching. Strong thinking; its Arabic is good but more formal, less Egyptian than Jais.",
+ body:`${you}<div class="route">🔀 <b>Qwen3.8</b> (big brain) answers this one</div><div class="step brain">${calc}${thought}<div class="ans" dir="rtl">مرحباً، إجمالي العرض ${Q.tot} دينار شاملاً الضريبة، ويمكننا تقديم خصم 10% ليصبح ${Q.dTot} دينار. يسعدنا تأكيد الحجز.</div></div>`,
+ time:tl([["b",100,"Brain: thinks + writes"]]),t64:"0 switches (when Jais isn't loaded: 1)",t96:"0 switches"},
+{code:"T4",title:"The app decides each time",desc:"Code looks at the question first: hard (sums, several steps, a file, comparisons) + Egyptian → T2; a simple Egyptian chat → T1 (Jais alone, no switch). The 🔀 line says which it chose, and you can tap \"Answer with the big brain instead\".",
+ body:`${you}<div class="route">🔀 Hard question (sums + comparison) → <b>think with Qwen3.8, write with Jais-3</b></div><div class="step brain">${calc}${thought}</div><div class="step jais">${reply}</div><div class="you" dir="rtl" style="margin-top:6px">تمام، شكراً</div><div class="route">🔀 Simple chat → <b>Jais-3</b> alone (no switch)</div>`,
+ time:tl([["b",40,"Brain (hard part)"],["sw",12,"switch"],["j",48,"Jais writes; next simple chat stays on Jais"]]),t64:"hard: 1–2 switches · simple: 0",t96:"0 switches"},
+];
+document.getElementById("ulines").innerHTML=U.map(([c,t])=>`<div class="u"><input type="checkbox" data-c="${c}" aria-label="${c} is right"><div><span class="code">${c}</span> ${t}</div><textarea class="note" data-n="${c}" placeholder="Note for ${c} (if it's not right)"></textarea></div>`).join("")+`<div class="u"><input type="checkbox" data-c="OK" aria-label="OK"><div><b>OK: build B3 as above</b></div></div>`;
+document.getElementById("sopts").innerHTML=S.map(o=>`<section class="opt"><div class="oh"><label><input type="checkbox" data-c="${o.code}"><span class="code">${o.code}</span> ${o.title}</label>${o.rec?'<span class="rec">Recommended</span>':""}</div><p class="od">${o.desc}</p>
+<div class="pair"><div class="chat"><div class="cw">${o.body}</div></div><div class="mem"><h4>One question, start to end</h4>${o.time}<div class="legend"><span>At 64 GB: <b>${o.t64}</b></span><span>At 96 GB: <b class="ok">${o.t96}</b></span></div><h4>Thinking</h4><div class="legend"><span>${o.code==="T1"?"Jais (weaker thinker)":o.code==="T3"?"Big brain":"Big brain (strong)"}</span></div><h4>Egyptian Arabic</h4><div class="legend"><span>${o.code==="T3"?"Big brain (more formal)":"Jais (best Egyptian)"}</span></div></div></div>
+<textarea class="note" data-n="${o.code}" placeholder="Your note for ${o.code} (optional)"></textarea></section>`).join("");
+let ans={};try{ans=JSON.parse(localStorage.getItem("b3c_picks")||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem("b3c_picks",JSON.stringify(ans))}catch(e){}};
+const ALL=[...U.map(u=>u[0]),"OK",...S.map(s=>s.code)];
+const pickText=()=>ALL.filter(c=>ans[c]?.on||ans[c]?.note?.trim()).map(c=>`${ans[c]?.on?"✓":"✗"} ${c}${ans[c]?.note?.trim()?` — ${ans[c].note.trim()}`:""}`).join("\n");
+const bar=()=>{const t=pickText();document.getElementById("picked").textContent=t?`Your picks:\n${t}`:"Tick each B3 line that is right (note the ones that aren't), tick OK, pick T1–T4, then Copy my picks.";};
+document.querySelectorAll("[data-c]").forEach(b=>{const c=b.dataset.c;b.checked=!!ans[c]?.on;b.onchange=()=>{ans[c]={...(ans[c]||{}),on:b.checked};save();bar();};});
+document.querySelectorAll("[data-n]").forEach(t=>{const c=t.dataset.n;t.value=ans[c]?.note||"";t.oninput=()=>{ans[c]={...(ans[c]||{}),note:t.value};save();bar();};});
+document.getElementById("copy").onclick=async()=>{const t=pickText()||"(nothing ticked)";const fb=document.getElementById("fallback");try{await navigator.clipboard.writeText(t);document.getElementById("copy").textContent="Copied ✓";setTimeout(()=>document.getElementById("copy").textContent="Copy my picks",1500);}catch(e){fb.value=t;fb.classList.add("show");fb.focus();fb.select();}};
+document.querySelectorAll(".theme button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".theme button").forEach(x=>x.setAttribute("aria-pressed",x===b));if(b.dataset.t)document.documentElement.dataset.theme=b.dataset.t;else delete document.documentElement.dataset.theme;});
+bar();
+}
+</script>
+</body>
+</html>
