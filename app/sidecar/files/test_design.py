@@ -276,6 +276,40 @@ def run(start: int, n: int) -> dict:
     return rep
 
 
+class BrandKit(unittest.TestCase):
+    """DS2: the brand kit saved by the app reaches every designed deck; the AI can't change it."""
+
+    def test_logo_fonts_and_colours(self):
+        from PIL import Image
+        from pptx import Presentation
+        d = tempfile.mkdtemp()
+        try:
+            bd = os.path.join(d, "brand")
+            os.makedirs(bd)
+            Image.new("RGB", (400, 100), (11, 42, 46)).save(os.path.join(bd, "logo.png"))
+            with open(os.path.join(bd, "brand.json"), "w", encoding="utf-8") as h:
+                json.dump({"name": "Adrighem and Aldibiki", "contact": "+965 0000 0000", "logo": "logo.png",
+                           "colors": {"bg": "FFFFFF", "accent": "C2410C"}, "head_font": "Georgia", "body_font": "Calibri"}, h)
+            spec = {"type": "pptx", "name": "Kit", "design": {"theme": "brand", "head_font": "Segoe UI Black"},
+                    "slides": [{"layout": "title", "title": "Our crane fleet", "sub": "150 people"},
+                               {"layout": "closing", "title": "Thank you"}]}
+            made = design.build_deck(spec, os.path.join(d, "k.pptx"), lambda i, rows: [], bd)
+            self.assertEqual(made["brief"]["fonts"], ["Georgia", "Calibri"], "the brand kit's fonts win over the AI's")
+            prs = Presentation(os.path.join(d, "k.pptx"))
+            names = [sh.name for sl in prs.slides for sh in sl.shapes]
+            self.assertIn("deco:logo", names)
+            self.assertEqual(str(prs.slides[0].background.fill.fore_color.rgb), "FFFFFF")
+            # the closing slide uses the brand's contact line when the AI gave none
+            self.assertIn("+965 0000 0000", " ".join(sh.text_frame.text for sh in prs.slides[1].shapes if sh.has_text_frame))
+            # a file that is not a picture is never put in, and never crashes the deck
+            with open(os.path.join(bd, "logo.png"), "wb") as h:
+                h.write(b"not a picture")
+            design.build_deck(spec, os.path.join(d, "k2.pptx"), lambda i, rows: [], bd)
+            self.assertNotIn("deco:logo", [sh.name for sl in Presentation(os.path.join(d, "k2.pptx")).slides for sh in sl.shapes])
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+
 class DesignGenerator(unittest.TestCase):
     def test_sample(self):
         n = int(os.environ.get("DESIGN_N", "2500"))

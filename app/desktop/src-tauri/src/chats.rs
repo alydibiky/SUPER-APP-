@@ -56,6 +56,19 @@ pub struct SavedTurn {
     pub tools: Vec<crate::tool_box::ToolNote>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tool_check: Option<crate::tool_box::ToolCheck>,
+    /// DS2c: the assistant this answer used ("Using: …").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub using: Option<UsingChip>,
+}
+
+/// DS2c: "Using: Crane quotes · Gulf clients" above an answer.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct UsingChip {
+    pub id: String,
+    pub name: String,
+    pub theme: String,
+    /// auto (code picked it) | chosen (Ali's Change) | asked (Ali picked when two fitted)
+    pub how: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]

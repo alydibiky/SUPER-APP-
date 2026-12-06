@@ -166,6 +166,15 @@ pub enum ChatEvent {
     CodeAsk {
         ask: crate::code_tool::CodeAsk,
     },
+    /// DS2c: the assistant this answer uses ("Using: …" with Change). how: auto | chosen | asked
+    Using {
+        chip: crate::chats::UsingChip,
+    },
+    /// DS2c: two or more assistants fit equally; Ali picks one (or none) before the answer starts.
+    AssistantAsk {
+        id: u64,
+        options: Vec<(String, String)>,
+    },
     /// Code checked the answer's numbers against the tools' results (AI1).
     ToolCheck {
         check: crate::tool_box::ToolCheck,
@@ -269,6 +278,13 @@ pub struct ChatDesk {
     turn_skill: Mutex<Option<String>>,
     /// A-U1: "What happened" (None in tests that don't use it).
     pub activity: Option<crate::activity_store::ActivityStore>,
+    /// DS2c: Ali's choice for this chat (Change, or his answer when two fitted): None = the app picks,
+    /// Some(None) = no assistant, Some(Some(id)) = that one.
+    asst_choice: Mutex<Option<Option<String>>>,
+    /// The assistants already counted for this chat ("Used in N chats" counts a chat once).
+    asst_counted: Mutex<Vec<String>>,
+    /// DS2c: the "which assistant?" question waiting for Ali's tap.
+    choice_ask: Mutex<Option<(u64, std::sync::mpsc::Sender<Option<String>>)>>,
 }
 
 /// One event changes the turn being saved, the same way the screen's `apply` does.
@@ -354,7 +370,8 @@ pub fn record(t: &mut SavedTurn, e: &ChatEvent) {
         }),
         ChatEvent::SkillMade { name, description, text } => t.skill_made = Some((name.clone(), description.clone(), text.clone())),
         ChatEvent::Tool { phase, note } if phase == "done" => t.tools.push(note.clone()),
-        ChatEvent::Tool { .. } | ChatEvent::Checking {} | ChatEvent::CodeAsk { .. } => {}
+        ChatEvent::Using { chip } => t.using = Some(chip.clone()),
+        ChatEvent::Tool { .. } | ChatEvent::Checking {} | ChatEvent::CodeAsk { .. } | ChatEvent::AssistantAsk { .. } => {}
         ChatEvent::Replace { text } => t.answer = text.clone(),
         ChatEvent::ToolCheck { check } => {
             t.tool_check = Some(check.clone())
@@ -416,6 +433,8 @@ impl ChatDesk {
         }
         drop(h);
         *self.current.lock().unwrap() = Some(chat.clone());
+        *self.asst_choice.lock().unwrap() = None;
+        *self.asst_counted.lock().unwrap() = chat.turns.iter().filter_map(|t| t.using.as_ref().map(|u| u.id.clone())).collect();
         Ok(chat)
     }
 
@@ -635,7 +654,7 @@ impl ChatDesk {
                         let mut ask = |q: crate::code_tool::CodeAsk| self.wait_code_answer(q, cancel, &mut |e| (emit_cell.borrow_mut())(e));
                         self.tools.files.as_ref().unwrap().run(c, &mut file_failed.borrow_mut(), &mut ask, &mut n)
                     }
-                    _ if matches!(c.name.as_str(), "remember" | "forget") => {
+                    _ if matches!(c.name.as_str(), "remember" | "forget" | "save_assistant") => {
                         // M-U2 / M-U4: a price or a forget waits for Ali's tap, through the same ask channel
                         let mut ask = |q: crate::code_tool::CodeAsk| self.wait_code_answer(q, cancel, &mut |e| (emit_cell.borrow_mut())(e));
                         self.tools.exec_asking(c, now, &mut ask, &mut n)
@@ -720,6 +739,66 @@ impl ChatDesk {
 
     /// K-U5: the skill whose files run_code may use this answer (set by `skill_step`; tests set it directly).
     pub fn set_turn_skill(&self, name: Option<String>) { *self.turn_skill.lock().unwrap() = name; }
+
+    /// DS2c "Change": Ali's assistant for this chat from the next message (None = no assistant, the brief).
+    pub fn choose_assistant(&self, id: Option<String>) { *self.asst_choice.lock().unwrap() = Some(id); }
+
+    /// DS2c "Let the app pick" again.
+    pub fn auto_assistant(&self) { *self.asst_choice.lock().unwrap() = None; }
+
+    /// Ali tapped one of the assistants (or None) on the "which assistant?" question `id`.
+    pub fn assistant_answer(&self, id: u64, pick: Option<String>) -> bool {
+        match self.choice_ask.lock().unwrap().as_ref() {
+            Some((i, tx)) if *i == id => tx.send(pick).is_ok(),
+            _ => false,
+        }
+    }
+
+    /// DS2a–c: which assistant this message uses (Ali's choice for this chat, else code's pick from
+    /// his "used when" words; two equal → he is asked). Sets the files' theme and returns the note
+    /// for the model. Stop while asking counts as no assistant.
+    pub fn assistant_step(&self, text: &str, cancel: &AtomicBool, emit: &mut dyn FnMut(ChatEvent)) -> Option<String> {
+        use crate::assistants_store::{self, Pick};
+        let set_theme = |t: Option<String>| if let Some(f) = &self.tools.files { *f.theme.lock().unwrap_or_else(|e| e.into_inner()) = t; };
+        set_theme(None);
+        let store = self.tools.assistants.as_ref()?;
+        let list = store.list();
+        let choice = self.asst_choice.lock().unwrap().clone();
+        let (a, how) = match choice {
+            Some(None) => return None,
+            Some(Some(id)) => (list.iter().find(|a| a.id == id && a.on).cloned(), "chosen"),
+            None => match assistants_store::pick(&list, text) {
+                Pick::None => return None,
+                Pick::One(id) => (list.iter().find(|a| a.id == id).cloned(), "auto"),
+                Pick::Ask(ids) => {
+                    let options: Vec<(String, String)> = ids.iter().filter_map(|i| list.iter().find(|a| &a.id == i)).map(|a| (a.id.clone(), a.name.clone())).collect();
+                    let (tx, rx) = std::sync::mpsc::channel();
+                    let qid = self.code_ask_n.fetch_add(1, Ordering::SeqCst) + 1;
+                    *self.choice_ask.lock().unwrap() = Some((qid, tx));
+                    emit(ChatEvent::AssistantAsk { id: qid, options: options.clone() });
+                    let picked = loop {
+                        match rx.recv_timeout(std::time::Duration::from_millis(100)) {
+                            Ok(p) => break p,
+                            Err(std::sync::mpsc::RecvTimeoutError::Timeout) if !cancel.load(Ordering::SeqCst) => continue,
+                            Err(_) => break None,
+                        }
+                    };
+                    *self.choice_ask.lock().unwrap() = None;
+                    // only an assistant that was offered counts; his answer holds for this chat
+                    let picked = picked.filter(|p| options.iter().any(|o| &o.0 == p));
+                    if !cancel.load(Ordering::SeqCst) { *self.asst_choice.lock().unwrap() = Some(picked.clone()); }
+                    (picked.and_then(|p| list.iter().find(|a| a.id == p).cloned()), "asked")
+                }
+            },
+        };
+        let a = a?;
+        set_theme(Some(a.theme.clone()));
+        let mut counted = self.asst_counted.lock().unwrap();
+        if !counted.contains(&a.id) { counted.push(a.id.clone()); store.used(&a.id); }
+        drop(counted);
+        emit(ChatEvent::Using { chip: crate::chats::UsingChip { id: a.id.clone(), name: a.name.clone(), theme: a.theme.clone(), how: how.into() } });
+        Some(assistants_store::note(&a))
+    }
 
     /// Ali tapped Allow once (true) or No (false) on the code box's question `id`.
     pub fn code_answer(&self, id: u64, allow: bool) -> bool {
@@ -1003,6 +1082,8 @@ impl ChatDesk {
     pub fn clear(&self) {
         self.history.lock().unwrap().clear();
         *self.current.lock().unwrap() = None;
+        *self.asst_choice.lock().unwrap() = None;
+        self.asst_counted.lock().unwrap().clear();
     }
 
     pub fn history(&self) -> Vec<Msg> {
@@ -1608,17 +1689,17 @@ impl ChatDesk {
         self.last_web.store(used_web, Ordering::SeqCst);
         // 4: stream
         // 3c: skills (K-AI): the model picks, code checks
-        let skill_note = self.skill_step(port, &model, &cancel, desk, text, emit);
+        // DS2c: the assistant for this kind of work (code picks from Ali's words; two equal → he picks)
+        let asst_note = self.assistant_step(text, &cancel, emit);
+        let skill_note = if cancel.load(Ordering::SeqCst) { None } else { self.skill_step(port, &model, &cancel, desk, text, emit) };
         if cancel.load(Ordering::SeqCst) {
             return emit(ChatEvent::Error {
                 code: "stopped".into(),
                 detail: String::new(),
             });
         }
-        let note = match (web_note, skill_note) {
-            (Some(w), Some(k)) => Some(format!("{w}\n\n{k}")),
-            (w, k) => w.or(k),
-        };
+        let note = [asst_note, web_note, skill_note].into_iter().flatten().collect::<Vec<_>>();
+        let note = (!note.is_empty()).then(|| note.join("\n\n"));
         let today = self.today.lock().unwrap().clone();
         let msgs = messages(today.as_deref(), note.as_deref(), &self.history(), text);
         let r = self.answer_with_tools(

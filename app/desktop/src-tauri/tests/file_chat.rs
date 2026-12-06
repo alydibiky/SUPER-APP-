@@ -14,7 +14,7 @@ fn tmp(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("sa_fi
 fn desk(name: &str) -> (ChatDesk, PathBuf) {
     let d = tmp(name);
     let docs = d.join("Super App");
-    let f = FileTool { python: "python3".into(), maker: find_maker(None).expect("maker.py"), work: d.join("work"), templates: docs.join("Templates"), save_dir: docs, browser: find_browser(), fixed: Default::default(), brand: None };
+    let f = FileTool { python: "python3".into(), maker: find_maker(None).expect("maker.py"), work: d.join("work"), templates: docs.join("Templates"), save_dir: docs, browser: find_browser(), fixed: Default::default(), brand: None, theme: Default::default() };
     (ChatDesk::default().with_tools(ToolBox { files: Some(f), ..Default::default() }), d)
 }
 fn ans(text: &str, calls: Vec<ToolCall>) -> Answer { Answer { text: text.into(), thinking: String::new(), finish: if calls.is_empty() { "stop".into() } else { "tool_calls".into() }, first_ms: Some(1), total_ms: 2, pieces: 1, tool_calls: calls } }
@@ -168,7 +168,7 @@ fn a_crowded_deck_goes_back_to_the_ai_then_is_designed() {
 fn no_pdf_engine_says_why() {
     let d0 = tmp("noeng");
     let docs = d0.join("Super App");
-    let f = FileTool { python: "python3".into(), maker: find_maker(None).unwrap(), work: d0.join("work"), templates: docs.join("Templates"), save_dir: docs, browser: Some("/no/such/edge".into()), fixed: Default::default(), brand: None };
+    let f = FileTool { python: "python3".into(), maker: find_maker(None).unwrap(), work: d0.join("work"), templates: docs.join("Templates"), save_dir: docs, browser: Some("/no/such/edge".into()), fixed: Default::default(), brand: None, theme: Default::default() };
     let d = ChatDesk::default().with_tools(ToolBox { files: Some(f), ..Default::default() });
     let pdf = json!({"type": "pdf", "name": "x", "money": false, "blocks": [{"p": "hello"}]});
     let (_, ev, bodies, _) = turn(&d, vec![ans("", vec![make(pdf)]), ans("Here it is as Word.", vec![])], "pdf", true);

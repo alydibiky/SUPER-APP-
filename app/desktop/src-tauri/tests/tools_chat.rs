@@ -62,7 +62,7 @@ fn check_of(ev: &[ChatEvent]) -> Option<superapp_desktop_lib::tool_box::ToolChec
 #[test]
 fn maths_tool_right_and_wrong_explanations() {
     let Some(m) = helper() else { return };
-    let desk = ChatDesk::default().with_tools(ToolBox { maths: Some(m), memory: None, code: None, files: None });
+    let desk = ChatDesk::default().with_tools(ToolBox { maths: Some(m), ..Default::default() });
     let solve = call("maths", json!({"op": "solve", "expr": "x^2 - 25x + 150 = 0"}));
     // right: the explanation's numbers are the tool's
     let (a, ev, bodies) = turn(&desk, vec![ans("", vec![solve.clone()]), ans("The answers are x = 10 and x = 15.", vec![])], "حل x² − 25x + 150 = 0");
@@ -125,7 +125,7 @@ fn maths_tool_right_and_wrong_explanations() {
 #[test]
 fn memory_tools() {
     let d = tmp("mem");
-    let desk = ChatDesk::default().with_tools(ToolBox { maths: None, memory: Some(MemoryStore::new(d.join("memory.json"))), code: None, files: None });
+    let desk = ChatDesk::default().with_tools(ToolBox { memory: Some(MemoryStore::new(d.join("memory.json"))), ..Default::default() });
     let fact = "Day rate LTM 1100 in Kuwait: 1,200 KWD";
     let (_, ev, _) = turn(&desk, vec![ans("", vec![call("remember", json!({"group": "prices", "text": fact}))]), ans("Remembered.", vec![])], "LTM 1100 day rate in Kuwait is 1,200 KWD");
     let n = notes(&ev);
@@ -213,7 +213,7 @@ fn number_check_10000_and_held_out() { for s in [4, 66_001] { let f = number_gen
 
 fn memory_gen(seed: u64, n: usize) -> Vec<String> {
     let d = tmp(&format!("memgen{seed}"));
-    let desk = ChatDesk::default().with_tools(ToolBox { maths: None, memory: Some(MemoryStore::new(d.join("memory.json"))), code: None, files: None });
+    let desk = ChatDesk::default().with_tools(ToolBox { memory: Some(MemoryStore::new(d.join("memory.json"))), ..Default::default() });
     let mut r = Rng::new(seed);
     let mut saved: Vec<String> = vec![];
     let mut fails = vec![];

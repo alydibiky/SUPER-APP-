@@ -4,7 +4,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "./engine";
 
-export interface ActEvent { ms: number; kind: string; what: string; text: string; detail: string; money: boolean; path?: string; ids?: number[] }
+export interface ActEvent { ms: number; kind: string; what: string; text: string; detail: string; money: boolean; path?: string; ids?: number[]; /** DS2b: the assistant saved (Undo deletes it) */ assistant?: string }
 export interface Manifest { made_ms: number; why: string; chats: number; facts: number; skills: number; templates: number }
 export interface BackupInfo { name: string; bytes: number; manifest: Manifest }
 export const FILTERS = ["all", "files", "memory", "money", "internet", "models", "backups"] as const;

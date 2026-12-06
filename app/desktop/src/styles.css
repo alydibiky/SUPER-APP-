@@ -336,3 +336,44 @@ button.chip.on { background: var(--acc); color: light-dark(#fff, #1a1406); borde
 .designfold > div { margin-top: 3px; }
 .designfold .swatches { display: flex; gap: 4px; }
 .designfold .swatches i { width: 18px; height: 18px; border-radius: 4px; border: 1px solid var(--line); display: inline-block; }
+
+/* DS2 / DS2a–c: Assistants screen, brand kit, "Using:" chip, Save card */
+.asstgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; margin-block: 12px; }
+.asst .row { align-items: center; gap: 10px; }
+.asst .grow { flex: 1; min-inline-size: 0; }
+.asst .name { font-weight: 600; }
+.asst.off { opacity: .6; }
+.asst .badge { inline-size: 44px; block-size: 44px; border-radius: 10px; display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
+.asst dl.brief, .asstbrief { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; margin: 0; font-size: 13px; }
+.asstbrief > div { display: contents; }
+.asst dl.brief dt, .asstbrief dt { color: var(--mute); }
+.asst dl.brief dd, .asstbrief dd { margin: 0; overflow-wrap: anywhere; }
+.swatches { display: inline-flex; gap: 3px; margin-inline-end: 6px; vertical-align: -3px; }
+.swatches i { inline-size: 14px; block-size: 14px; border-radius: 4px; border: 1px solid var(--line); display: inline-block; }
+.tag.t-off { background: var(--soft); color: var(--mute); border-radius: 99px; padding: 1px 8px; }
+button.tag { border: 0; cursor: pointer; font: inherit; font-size: 12px; }
+.asstform { display: flex; flex-direction: column; gap: 8px; }
+.asstform label, .brandkit label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--mute); }
+.asstform input, .asstform textarea, .asstform select, .brandkit select, .brandkit .hex { font: inherit; font-size: 14px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px; }
+.looks { gap: 6px; }
+.look { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 99px; padding: 4px 10px; background: var(--card); color: var(--ink); font-size: 13px; cursor: pointer; }
+.look.on { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc) inset; }
+.brandkit { margin-block-start: 16px; }
+.brandgrid { display: grid; grid-template-columns: 180px 1fr; gap: 14px; align-items: start; }
+.logobox { border: 1px dashed var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; align-items: center; min-block-size: 110px; justify-content: center; }
+.logobox img { max-inline-size: 150px; max-block-size: 60px; object-fit: contain; }
+.colorpick .row { gap: 6px; align-items: center; }
+.colorpick input[type="color"] { inline-size: 34px; block-size: 30px; border: 1px solid var(--line); border-radius: 7px; background: none; padding: 0; }
+.brandkit .hex { inline-size: 90px; }
+.colors { gap: 12px; }
+.usingline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-block: 2px 6px; position: relative; }
+.usingchip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--acc2); color: var(--ink); border-radius: 99px; padding: 2px 10px 2px 6px; }
+.usingchip .sw { inline-size: 10px; block-size: 10px; border-radius: 50%; }
+.usingmenu { position: absolute; inset-block-start: 100%; inset-inline-start: 0; z-index: 5; display: flex; flex-direction: column; min-inline-size: 240px; background: light-dark(#ffffff, #0f2a30); border: 1px solid var(--line); border-radius: 12px; padding: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
+.asstcard .asstform { margin-block: 4px; }
+.usingmenu .feat { color: light-dark(#14262a, #e8efe9); text-align: start; }
+.usingmenu .feat:hover, .usingmenu .feat.on { background: var(--acc2); color: light-dark(#14262a, #ffffff); }
+@media (max-width: 640px) {
+  .asstgrid { grid-template-columns: 1fr; }
+  .brandgrid { grid-template-columns: 1fr; }
+}

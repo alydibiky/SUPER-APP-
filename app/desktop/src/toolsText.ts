@@ -20,6 +20,7 @@ export function toolWorkingLine(lang: Lang, n: ToolNote): string {
   if (n.tool === "forget") return t(lang, "tools.forget.working", { what: AUTO(short(n.input, 60)) });
   if (n.tool === "recall") return t(lang, "tools.recall.working", { query: AUTO(short(n.input, 60)) });
   if (n.tool === "run_code") return t(lang, "tools.code.working", { purpose: AUTO(short(n.input)) });
+  if (n.tool === "save_assistant") return t(lang, "tools.save_assistant.working");
   return t(lang, "tools.other.working", { name: LTR(n.tool) });
 }
 
@@ -50,6 +51,12 @@ export function toolDoneLine(lang: Lang, n: ToolNote): string {
     if (n.output === "none") return t(lang, "facts.forgetNone", { what: AUTO(short(n.input, 60)) });
     return t(lang, "tools.other.failed", { name: LTR(n.tool) });
   }
+  if (n.tool === "save_assistant") {
+    // DS2b: saved only after Ali's Save; Not now saves nothing
+    if (n.output === "saved") return t(lang, "tools.save_assistant.saved", { name: AUTO(short(n.input, 60)) });
+    if (n.output === "not_now") return t(lang, "tools.save_assistant.not_now");
+    return t(lang, "tools.save_assistant.refused", { why: n.output.replace(/^refused:/, "") });
+  }
   if (n.tool === "recall") {
     const k = Number(n.output) || 0;
     return t(lang, k ? "tools.recall.found" : "tools.recall.none", { query: AUTO(short(n.input, 60)), n: localDigits(lang, String(k)) });
@@ -78,7 +85,7 @@ export function codeAskLine(lang: Lang, a: CodeAsk): string {
 export const codeAskFiles = (a: CodeAsk) => a.files.map(([name, size]) => `${LTR(name)} · ${size < 1024 ? size + " B" : Math.round(size / 1024) + " KB"}`);
 
 /** "Undo" is offered only for a fact that was newly saved in this answer and not undone yet. */
-export const canUndo = (n: ToolNote) => (n.tool === "remember" && n.output === "saved" && typeof n.memory_id === "number") || (n.tool === "forget" && n.output === "forgot" && (n.forgot?.length ?? 0) > 0);
+export const canUndo = (n: ToolNote) => (n.tool === "save_assistant" && n.output === "saved" && !!n.group) || (n.tool === "remember" && n.output === "saved" && typeof n.memory_id === "number") || (n.tool === "forget" && n.output === "forgot" && (n.forgot?.length ?? 0) > 0);
 
 /** Code's check of the answer's numbers against the tools' results (AI1). "" = nothing to show
  *  (an answer with no numbers in it, e.g. "I wrote the letter"). */

@@ -37,6 +37,9 @@ pub struct Event {
     /// Undo: the memory facts this event saved (to the trash) or forgot (put back).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ids: Vec<u64>,
+    /// Undo (DS2b): the assistant this event saved (Undo moves it to the assistants' trash).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub assistant: Option<String>,
 }
 
 /// The laptop's own date and time for `ms`: ("2026-12-05", "0915", "2026-12", days since 1970).
@@ -128,6 +131,7 @@ pub fn from_note(n: &crate::tool_box::ToolNote, ms: u64) -> Option<Event> {
             let price = crate::memory_store::is_price(&n.input);
             Some(Event { money: price, ids: n.memory_id.into_iter().collect(), ..ev("memory", "remembered", n.input.clone(), if price { "you tapped Remember".into() } else { String::new() }) })
         }
+        ("save_assistant", "saved") => Some(Event { assistant: Some(n.group.clone()), ..ev("memory", "assistant_saved", n.input.clone(), "you tapped Save".into()) }),
         ("remember", "price_no") => Some(Event { money: true, ..ev("memory", "price_no", n.input.clone(), "you tapped No".into()) }),
         ("forget", "forgot") => Some(Event { ids: n.forgot.clone(), ..ev("memory", "forgot", n.input.clone(), format!("{} facts, in the Memory trash", n.forgot.len())) }),
         ("run_code", o) if o.starts_with("saved:") => {

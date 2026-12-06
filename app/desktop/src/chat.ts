@@ -1,5 +1,6 @@
 // Talks to the Rust chat desk (src-tauri/src/chat.rs). The answer arrives word by word as "chat" events.
 // Outside the app (browser previews, screenshots) a clearly labelled preview plays an example instead.
+import * as asst from "./assistants";
 import { PREVIEW_MATHS } from "./mathsPreview";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -40,6 +41,10 @@ export type ChatEvent =
   | { kind: "checking" }
   /** C-U2: the turn waits for Ali's Allow once / No. */
   | { kind: "code_ask"; ask: CodeAsk }
+  /** DS2c: the assistant this answer uses ("Using: …" with Change); how: auto | chosen | asked */
+  | { kind: "using"; chip: UsingChip }
+  /** DS2c: two assistants fit equally; Ali picks one (or neither) before the answer starts */
+  | { kind: "assistant_ask"; id: number; options: [string, string][] }
   /** The AI's rewrite after a wrong number: replaces the whole answer (the wrong one was never shown). */
   | { kind: "replace"; text: string }
   | { kind: "done"; model: string; finish: string; first_ms: number | null; total_ms: number; load_ms: number }
@@ -47,6 +52,7 @@ export type ChatEvent =
 
 /** What one tool did (src-tauri/src/tool_box.rs). output — maths: the answers; remember: saved | already |
  *  refused:<why>; recall: how many facts were found. */
+export interface UsingChip { id: string; name: string; theme: string; how: string }
 export interface ToolNote { tool: string; ok: boolean; input: string; output: string; kind?: string; checked?: boolean; memory_id?: number; forgot?: number[]; group?: string; code?: CodeDetail; maths?: MathsDetail; file?: FileDetail }
 /** X-U1–U4 (src-tauri/src/tool_box.rs MathsDetail): what was understood, the checked steps, the request. */
 export interface MathsReq { op: string; expr?: string; exprs?: string[]; var?: string; from?: string; to?: string; at?: string; order?: number; matrix?: string[][] }
@@ -72,7 +78,7 @@ function previewMaths(req: MathsReq): MathsRun | null {
 /** C-U3: what "Show code + output" holds (src-tauri/src/code_tool.rs). */
 export interface CodeDetail { code: string; stdout: string; stderr: string; exit: number | null; timed_out: boolean; ms: number; tries: number; internet: boolean; saved: string[]; not_saved: string[] }
 /** C-U2: the code wants the internet or to save files: Allow once / No. files: [name, bytes]. */
-export interface CodeAsk { id: number; why: "internet" | "save" | "money" | "price" | "forget"; purpose: string; code: string; files: [string, number][]; money?: [string, string, string][]; /** M-U2/M-U4: [group, text, id] */ facts?: [string, string, string][] }
+export interface CodeAsk { id: number; why: "internet" | "save" | "money" | "price" | "forget" | "assistant"; purpose: string; code: string; files: [string, number][]; money?: [string, string, string][]; /** M-U2/M-U4: [group, text, id] */ facts?: [string, string, string][] }
 /** F-U1–U4 (src-tauri/src/file_tool.rs FileDetail): the file card. failed: [where, formula, why]; money: [label, value, cell]. */
 export interface FileDetail {
   kind: string; name: string; path: string; size: number; formulas: number; formulas_ok: number; failed: [string, string, string][]; money: [string, string, string][]; rtl: boolean; template: string; tries: number;
@@ -383,7 +389,7 @@ export interface SavedTurn {
   first_ms: number | null; total_ms: number; load_ms: number; ask: [string, string] | null;
   money?: MoneyCard | null; money_ask?: MoneyAsk | null; date?: DateCard | null;
   skills?: { step: string; name: string; detail: string }[]; skill_made?: [string, string, string] | null;
-  tools?: ToolNote[]; tool_check?: ToolCheck | null;
+  tools?: ToolNote[]; tool_check?: ToolCheck | null; using?: UsingChip | null;
   web?: { query: string; at: string; sources: Source[]; failed: string | null; understood?: string; depth?: string; steps?: [string, string][]; checked?: CheckedNum[]; cites?: CheckedCite[]; copies?: [number, number][]; saved?: SavedFrom | null } | null;
 }
 export interface SavedChat { id: string; title: string; created_ms: number; updated_ms: number; turns: SavedTurn[] }
@@ -472,7 +478,8 @@ const PREVIEW_RATES: Record<string, string> = { "EUR>EGP": "52.645284", "USD>EUR
 function previewMoney(text: string, fix?: MoneyFix): ((emit: (e: ChatEvent) => void, text: string) => Promise<void>) | null {
   const ar = /[؀-ۿ]/.test(text);
   // (preview only: "remember … 1,200 دينار" is a fact to keep, not a conversion; the real app asks the model)
-  const isMoney = fix || (!/remember|افتكر/i.test(text) && /1\.500|يورو.*جنيه|euro.*(pound|EGP)|دينار|ريال|riyal/i.test(text));
+  // (also preview only: a quote "عرض سعر … 1,200 دينار" is work for an assistant, not a conversion)
+  const isMoney = fix || (!/remember|افتكر|عرض سعر|quote/i.test(text) && /1\.500|يورو.*جنيه|euro.*(pound|EGP)|دينار|ريال|riyal/i.test(text));
   if (!isMoney) return null;
   return async (emit) => {
     const via = !!fix ? fix.to === "SAR" : /ريال|riyal/i.test(text);
@@ -522,6 +529,11 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {})
     emit({ kind: "understood", text: understood, route: "search", deep: true, depth: "deep" });
     return emit({ kind: "web_ask", reason: "deep_plan", understood, queries: PREVIEW_PLAN[ar ? "ar" : "en"], clean: [], private: [] });
   }
+  // DS2b preview: "when I'm doing X, use Y and answer Z" → the Save card (real: the model's save_assistant + Rust)
+  if (!web && /when i'?m doing|لما (أ|ا)عمل/i.test(text)) {
+    emit({ kind: "plan", job: ar ? "EgyptianArabic" : "General", sure: true, model: ar ? "jais" : "brain", why: "best", unload: [] });
+    return previewSaveAssistant(text, emit, ar);
+  }
   // U1–U6 preview: Ali's own example (the real reading, rate and maths are done in Rust)
   const pm = previewMoney(text, opts.money);
   if (pm) return pm(emit, text);
@@ -563,6 +575,8 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {})
     searched = { query: web.queries.join(" · "), at, sources, understood, steps };
   }
   emit({ kind: "plan", job: ar ? "EgyptianArabic" : "General", sure: true, model: ar ? "jais" : "brain", why: "best", unload: [] });
+  // DS2c preview: the app picks the assistant from Ali's "used when" words (real: assistants_store.rs pick)
+  const usingChip = searched ? null : await previewAssistantStep(text, emit);
   // K-U2/K-U3 preview: the skill steps the real model + Rust would show (the real pick is the model's, checked by code)
   const makeSkill = !searched && /make a (new )?skill|save this way as a skill|اعمل مهارة|احفظ الطريقة/i.test(text);
   const quote = !searched && !makeSkill && /عرض سعر|quot/i.test(text);
@@ -602,9 +616,56 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {})
   }
   const made = makeSkill && !previewStop ? PREVIEW_MADE : null;
   if (made) emit({ kind: "skill_made", name: "crane-daily-check", description: made.split("\n")[2].slice(13), text: made });
-  previewKeep({ tools: pt?.events.filter(([p]) => p === "done").map(([, n]) => n) ?? [], tool_check: pt?.check ?? null, skills: skillSteps, skill_made: made ? ["crane-daily-check", made.split("\n")[2].slice(13), made] : null, user: text, answer: said, thinking: "", job: ar ? "EgyptianArabic" : "General", model: ar ? "jais" : "brain", why: "best", finish: previewStop ? "stopped_by_you" : "stop", first_ms: first, total_ms: total, load_ms: 0, ask: null, web: searched && { ...searched, failed: null, checked, cites, copies, depth: opts.depth ?? "balanced" } });
+  previewKeep({ using: usingChip, tools: pt?.events.filter(([p]) => p === "done").map(([, n]) => n) ?? [], tool_check: pt?.check ?? null, skills: skillSteps, skill_made: made ? ["crane-daily-check", made.split("\n")[2].slice(13), made] : null, user: text, answer: said, thinking: "", job: ar ? "EgyptianArabic" : "General", model: ar ? "jais" : "brain", why: "best", finish: previewStop ? "stopped_by_you" : "stop", first_ms: first, total_ms: total, load_ms: 0, ask: null, web: searched && { ...searched, failed: null, checked, cites, copies, depth: opts.depth ?? "balanced" } });
   emit({ kind: "done", model: ar ? "jais" : "brain", finish: previewStop ? "stopped_by_you" : "stop", first_ms: first, total_ms: total, load_ms: 0 });
 }
+
+/** DS2c preview: a simpler word match than Rust's (whole words, any capitals); two equal → Ali is asked. */
+async function previewAssistantStep(text: string, emit: (e: ChatEvent) => void): Promise<UsingChip | null> {
+  const choice = asst.previewChoice;
+  const list = (await asst.listAssistants()).filter((a) => a.on);
+  if (choice === null) return null;
+  let a = choice ? list.find((x) => x.id === choice) : undefined;
+  let how = "chosen";
+  if (!a) {
+    const low = " " + text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ") + " ";
+    const fit = (x: asst.Assistant) => x.used_when.filter((w) => low.includes(" " + w.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim())).reduce((n, w) => n + w.split(/\s+/).length, 0);
+    const scored = list.map((x) => [fit(x), x] as const).filter(([n]) => n > 0).sort((p, q) => q[0] - p[0]);
+    if (!scored.length) return null;
+    const top = scored.filter(([n]) => n === scored[0][0]).map(([, x]) => x);
+    if (top.length > 1) {
+      const pick = await new Promise<string | null>((res) => { asst.setPreviewAssistantAnswer(res); emit({ kind: "assistant_ask", id: 1, options: top.slice(0, 3).map((x) => [x.id, x.name]) }); });
+      asst.setPreviewAssistantAnswer(null);
+      a = top.find((x) => x.id === pick);
+      how = "asked";
+      if (!a) return null;
+    } else { a = top[0]; how = "auto"; }
+  }
+  const chip = { id: a.id, name: a.name, theme: a.theme, how };
+  emit({ kind: "using", chip });
+  return chip;
+}
+
+/** DS2b preview: Ali's mock-up example → the Save card; Save keeps it in the preview list. */
+async function previewSaveAssistant(text: string, emit: (e: ChatEvent) => void, ar: boolean): Promise<void> {
+  const draft = { name: "Crane quotes · Gulf clients", theme: "nile", answers: "Formal Arabic, KWD with 3 decimals", used_when: ["quote", "عرض سعر", "Gulf clients", "عملاء الخليج"] };
+  emit({ kind: "tool", phase: "call", note: { tool: "save_assistant", ok: false, input: draft.name, output: "" } });
+  const facts: [string, string, string][] = [["name", draft.name, ""], ["theme", draft.theme, ""], ["answers", draft.answers, ""], ["used_when", draft.used_when.join(" · "), ""]];
+  const yes = await new Promise<boolean>((res) => { previewCodeAnswer = res; emit({ kind: "code_ask", ask: { id: 7, why: "assistant", purpose: draft.name, code: "", files: [], facts } }); });
+  previewCodeAnswer = null;
+  const mine = previewCardEdit ?? draft;
+  previewCardEdit = null;
+  const r = yes ? await asst.addAssistant({ ...mine, id: "", on: true, uses: 0, created_ms: Date.now() }) : null;
+  const note: ToolNote = yes && r && "ok" in r ? { tool: "save_assistant", ok: true, input: mine.name, output: "saved", group: r.ok } : { tool: "save_assistant", ok: true, input: draft.name, output: "not_now" };
+  emit({ kind: "tool", phase: "done", note });
+  const said = note.output === "saved" ? (ar ? `تمام، حفظت المساعد «${mine.name}». هستخدمه لوحدي لما تكتب كلمة من كلماته (معاينة).` : `Saved “${mine.name}”. I'll use it by myself when your message has one of its words (preview).`) : (ar ? "تمام، مش هحفظه (معاينة)." : "OK, not saved (preview).");
+  emit({ kind: "token", text: said });
+  previewKeep({ tools: [note], tool_check: null, user: text, answer: said, thinking: "", job: ar ? "EgyptianArabic" : "General", model: ar ? "jais" : "brain", why: "best", finish: "stop", first_ms: 40, total_ms: 80, load_ms: 0, ask: null, web: null });
+  emit({ kind: "done", model: ar ? "jais" : "brain", finish: "stop", first_ms: 40, total_ms: 80, load_ms: 0 });
+}
+/** DS2b "Change" in the preview: Ali's own fields (the app sends them to Rust instead). */
+export let previewCardEdit: { name: string; theme: string; answers: string; used_when: string[] } | null = null;
+export const setPreviewCardEdit = (a: typeof previewCardEdit) => { previewCardEdit = a; };
 
 /** X-AI / M-AI preview (Ali's examples): "solve x² − 25x + 150 = 0", "remember LTM 1100 day rate 1,200 KWD",
  *  and a wrong number the check catches ("…and 16"). Real answers: the model + SymPy + memory in Rust. */

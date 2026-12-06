@@ -5,7 +5,9 @@ import { datesUseEgypt, HIJRI_QUERY, type DateCard } from "./chat";
 import { alsoMoves, dateBig, dateCopy, dateSub, differsLine, fixError, holFoot, holidayLines, hijriText, kindTag, sitesLine, whyLaptop, workingMinus, workingRange } from "./dateText";
 import { clearChat, currentChat, onChat, openChat, sendChat, stopChat, type Depth, type MoneyAsk, type MoneyCard, type MoneyFix, type SendOpts, type Source, type WebChoice } from "./chat";
 import { saveMadeSkill } from "./skills";
-import { codeAnswer, fileOpen, mathsRun, memoryUndo, type CodeAsk, type FileDetail, type MathsDetail, type MathsReq, type ToolNote } from "./chat";
+import { codeAnswer, fileOpen, mathsRun, memoryUndo, setPreviewCardEdit, type CodeAsk, type FileDetail, type MathsDetail, type MathsReq, type ToolNote, type UsingChip } from "./chat";
+import { assistantAnswer, chooseAssistant, deleteAssistant, editCard, listAssistants, THEME_COLORS, THEMES, type Assistant } from "./assistants";
+import { asstError, cardDraft, cardRows, lookLine, splitWords, themeName } from "./assistantsText";
 import { designLine, fileIcon, fileInfo, pageCheck, pageFixed, pageProblem, fileLine, fileWorking, hasCard, moneyAskLines, moneyAskSub } from "./filesText";
 import { answerMaths, chatAsk, kindLine, OPS, panelFrom, panelRequest, stepLine, stepsButton, understoodMaths, type Op } from "./mathsText";
 import { isMemAsk, memAsk } from "./memText";
@@ -380,9 +382,9 @@ function ToolLine({ lang, note, done, onMaths }: { lang: Lang; note: ToolNote; d
   const warn = !note.ok;
   return (
     <li dir={lang === "ar" ? "rtl" : "ltr"} className={warn ? "warn" : undefined} data-testid={"tool-" + note.tool}>
-      {undo === "done" ? t(lang, note.tool === "forget" ? "facts.forgetUndone" : "tools.remember.undone") : toolDoneLine(lang, note)}
+      {undo === "done" ? t(lang, note.tool === "forget" ? "facts.forgetUndone" : note.tool === "save_assistant" ? "tools.save_assistant.undone" : "tools.remember.undone") : toolDoneLine(lang, note)}
       {canUndo(note) && undo !== "done" && (
-        <> · <button className="link" data-testid="tool-undo" onClick={() => (note.tool === "forget" ? Promise.all((note.forgot ?? []).map(memoryRestore)) : memoryUndo(note.memory_id!)).then(() => setUndo("done"), () => setUndo("failed"))}>{t(lang, "tools.remember.undo")}</button></>
+        <> · <button className="link" data-testid="tool-undo" onClick={() => (note.tool === "forget" ? Promise.all((note.forgot ?? []).map(memoryRestore)) : note.tool === "save_assistant" ? deleteAssistant(note.group!) : memoryUndo(note.memory_id!)).then(() => setUndo("done"), () => setUndo("failed"))}>{t(lang, "tools.remember.undo")}</button></>
       )}
       {undo === "failed" && <span className="warn"> · {t(lang, "tools.remember.undoFailed")}</span>}
       {note.code && (
@@ -400,11 +402,91 @@ function ToolLine({ lang, note, done, onMaths }: { lang: Lang; note: ToolNote; d
   );
 }
 
+/** DS2b: "Save this as an assistant?" — Save, Change (edit the fields first), Not now. Nothing is saved
+ *  before Save; Ali's own changes are checked by Rust and used instead of the AI's draft. */
+function AssistantCard({ lang, ask }: { lang: Lang; ask: CodeAsk }) {
+  const [sent, setSent] = useState(false);
+  const [edit, setEdit] = useState<null | { name: string; theme: string; answers: string; words: string }>(null);
+  const [err, setErr] = useState("");
+  const answer = (allow: boolean) => { setSent(true); codeAnswer(ask.id, allow); };
+  const save = async () => {
+    if (!edit) return answer(true);
+    const a = { id: "", name: edit.name, theme: edit.theme, answers: edit.answers, used_when: splitWords(edit.words), on: true, uses: 0, created_ms: 0 };
+    const r = await editCard(a);
+    if ("err" in r) return setErr(asstError(lang, r.err));
+    setPreviewCardEdit({ name: a.name, theme: a.theme, answers: a.answers, used_when: a.used_when }); // browser preview only; the app uses Rust's copy
+    answer(true);
+  };
+  const d = cardDraft(ask);
+  return (
+    <div className="webcard ask asstcard" role="alertdialog" data-testid="asst-card">
+      <b>⭐ {t(lang, "card.title")}</b>
+      {edit ? (
+        <div className="asstform">
+          <label>{t(lang, "asst.name")}<input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} dir="auto" data-testid="card-name" /></label>
+          <label>{t(lang, "asst.look")}<select value={edit.theme} onChange={(e) => setEdit({ ...edit, theme: e.target.value })} data-testid="card-theme">{THEMES.map((th) => <option key={th} value={th}>{themeName(lang, th)}</option>)}</select></label>
+          <label>{t(lang, "asst.answers")}<input value={edit.answers} onChange={(e) => setEdit({ ...edit, answers: e.target.value })} dir="auto" /></label>
+          <label>{t(lang, "asst.usedWhen")}<input value={edit.words} onChange={(e) => setEdit({ ...edit, words: e.target.value })} dir="auto" data-testid="card-words" /></label>
+        </div>
+      ) : (
+        <dl className="brief asstbrief" data-testid="asst-card-rows">{cardRows(lang, ask).map(([k, v]) => <div key={k}><dt>{k}</dt><dd dir="auto">{v}</dd></div>)}</dl>
+      )}
+      {err && <p className="warn small">{err}</p>}
+      <div className="row wrap">
+        <button className="gold" disabled={sent} onClick={save} data-testid="card-save">{t(lang, "card.save")}</button>
+        {!edit && <button className="ghost" disabled={sent} onClick={() => setEdit({ name: d.name, theme: d.theme, answers: d.answers, words: d.used_when.join(", ") })} data-testid="card-change">{t(lang, "card.change")}</button>}
+        <button className="ghost" disabled={sent} onClick={() => answer(false)} data-testid="card-notnow">{t(lang, "card.notNow")}</button>
+      </div>
+    </div>
+  );
+}
+
+/** DS2c: "Using: Crane quotes · Gulf clients · Change". Change picks another assistant (or none, or
+ *  let the app choose) for this chat, from the next message. */
+function UsingLine({ lang, chip, live }: { lang: Lang; chip: UsingChip; live: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [list, setList] = useState<Assistant[]>([]);
+  const [next, setNext] = useState("");
+  const pick = (id: string | null, auto = false, name = "") => {
+    chooseAssistant(id, auto).then(() => { setOpen(false); setNext(auto ? t(lang, "using.nextAuto") : id ? t(lang, "using.next", { name }) : t(lang, "using.nextNone")); });
+  };
+  return (
+    <div className="usingline small" data-testid="using">
+      <span className="usingchip" title={lookLine(lang, chip.theme)}><span className="sw" style={{ background: (THEME_COLORS[chip.theme] ?? THEME_COLORS.nile)[1] }} />{t(lang, "using.line", { name: "⁨" + chip.name + "⁩" })}</span>
+      {live && <> · <button className="link" onClick={() => { setOpen(!open); listAssistants().then((l) => setList(l.filter((a) => a.on))); }} data-testid="using-change">{t(lang, "using.change")}</button></>}
+      {next && <span className="mute"> · {next}</span>}
+      {open && (
+        <div className="usingmenu" role="menu" data-testid="using-menu">
+          {list.map((a) => <button key={a.id} role="menuitem" className={"feat" + (a.id === chip.id ? " on" : "")} onClick={() => pick(a.id, false, a.name)} dir="auto">{a.name}</button>)}
+          <button role="menuitem" className="feat" onClick={() => pick(null, true)}>{t(lang, "using.auto")}</button>
+          <button role="menuitem" className="feat" onClick={() => pick(null)} data-testid="using-none">{t(lang, "using.none")}</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** DS2c: two assistants fit equally; the answer waits for Ali's pick. */
+function WhichAssistant({ lang, ask }: { lang: Lang; ask: { id: number; options: [string, string][] } }) {
+  const [sent, setSent] = useState(false);
+  const go = (pick: string | null) => { setSent(true); assistantAnswer(ask.id, pick); };
+  return (
+    <div className="webcard ask" role="alertdialog" data-testid="asst-which">
+      <b>⭐ {t(lang, "using.which")}</b>
+      <div className="row wrap">
+        {ask.options.map(([id, name], i) => <button key={id} className={i === 0 ? "gold" : "ghost"} disabled={sent} onClick={() => go(id)} dir="auto" data-testid={"asst-which-" + id}>{name}</button>)}
+        <button className="ghost" disabled={sent} onClick={() => go(null)} data-testid="asst-which-none">{t(lang, "using.neither")}</button>
+      </div>
+    </div>
+  );
+}
+
 /** C-U2: the code wants the internet or to save files. Only Ali's tap lets it; the turn waits. */
 function CodeAskCard({ lang, ask }: { lang: Lang; ask: CodeAsk }) {
   const [show, setShow] = useState(false);
   const [sent, setSent] = useState(false);
   const answer = (allow: boolean) => { setSent(true); codeAnswer(ask.id, allow); };
+  if (ask.why === "assistant") return <AssistantCard lang={lang} ask={ask} />;
   if (isMemAsk(ask)) {
     // M-U2 (a price: remember it?) and M-U4 (forget these facts?): nothing changes before this tap
     const m = memAsk(lang, ask);
@@ -558,6 +640,8 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
               {tn.understood && tn.understood.text && (
                 <p className="small understood" dir="auto" data-testid="understood">💡 {t(lang, "web.understood")} {tn.understood.text}{tn.understood.deep && <span className="mute"> · {t(lang, "web.deep")}</span>}</p>
               )}
+              {tn.asstAsk && busy(tn) && !tn.using && <WhichAssistant key={tn.asstAsk.id} lang={lang} ask={tn.asstAsk} />}
+              {tn.using && <UsingLine lang={lang} chip={tn.using} live={i === turns.length - 1 && !working} />}
               {tn.skills && tn.skills.length > 0 && (
                 <ul className="steps small skillsteps" data-testid="skill-steps">{tn.skills.map((k, j) => <li key={j} dir={lang === "ar" ? "rtl" : "ltr"}>{skillStepLine(lang, k)}</li>)}</ul>
               )}

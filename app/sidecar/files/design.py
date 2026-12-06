@@ -98,6 +98,11 @@ def theme_for(spec: dict, brand: dict | None) -> tuple[dict, list]:
         t["head"] = d["head_font"]
     if d.get("body_font") in BODY_FONTS:
         t["body"] = d["body_font"]
+    # DS2: the brand kit's fonts win over the AI's choice (the AI never changes the brand kit)
+    if brand and brand.get("head_font") in HEAD_FONTS:
+        t["head"] = brand["head_font"]
+    if brand and brand.get("body_font") in BODY_FONTS:
+        t["body"] = brand["body_font"]
     if d.get("motif") in MOTIFS:
         t["motif"] = d["motif"]
     # code keeps every text readable, whatever colours were asked for
@@ -636,4 +641,5 @@ def load_brand(brand_dir: str | None) -> dict:
     cols = b.get("colors") if isinstance(b.get("colors"), dict) else {}
     return {"name": str(b.get("name") or "")[:80], "name_ar": str(b.get("name_ar") or "")[:80],
             "contact": str(b.get("contact") or "")[:160], "logo": os.path.basename(str(b.get("logo") or "")),
-            "colors": {k: _hex(v) for k, v in cols.items() if k in ("bg", "ink", "accent", "second") and _hex(v)}}
+            "colors": {k: _hex(v) for k, v in cols.items() if k in ("bg", "ink", "accent", "second") and _hex(v)},
+            "head_font": str(b.get("head_font") or ""), "body_font": str(b.get("body_font") or "")}

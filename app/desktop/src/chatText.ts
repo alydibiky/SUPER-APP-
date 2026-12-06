@@ -5,7 +5,7 @@ import { localDigits, plural, t, type Key, type Lang } from "./i18n";
 import { jobLabel } from "./modelsText";
 import type { Job } from "./models";
 import type { SkillStep } from "./skillsText";
-import type { CodeAsk, ToolCheck, ToolNote } from "./chat";
+import type { CodeAsk, ToolCheck, ToolNote, UsingChip } from "./chat";
 import { addToolEvent } from "./toolsText";
 
 export interface Turn {
@@ -55,6 +55,10 @@ export interface Turn {
   checking?: boolean;
   /** C-U2: the code box's question, waiting for Ali's tap (cleared when the tool finishes). */
   codeAsk?: CodeAsk;
+  /** DS2c: the assistant this answer uses ("Using: …"). */
+  using?: UsingChip;
+  /** DS2c: two assistants fit; waiting for Ali's pick (cleared when one is in use or the answer starts). */
+  asstAsk?: { id: number; options: [string, string][] };
 }
 
 export const newTurn = (user: string, depthPick?: Turn["depthPick"]): Turn => ({ user, depthPick, answer: "", thinking: "", unload: [], loading: false });
@@ -87,6 +91,8 @@ export function apply(turn: Turn, e: ChatEvent): Turn {
     // the same "✎" line Rust saves in the chat file, so a reopened chat looks exactly like this one
     case "checking": return { ...turn, checking: true };
     case "code_ask": return { ...turn, codeAsk: e.ask };
+    case "using": return { ...turn, using: e.chip, asstAsk: undefined };
+    case "assistant_ask": return { ...turn, asstAsk: { id: e.id, options: e.options } };
     case "replace": return { ...turn, answer: e.text };
     case "tool_check": return { ...turn, toolCheck: e.check, checking: false };
     case "money": return { ...turn, loading: false, money: e.card };
@@ -185,6 +191,7 @@ export function fromSaved(s: SavedTurn): Turn {
     made: s.skill_made ? { name: s.skill_made[0], description: s.skill_made[1], text: s.skill_made[2] } : undefined,
     tools: s.tools?.length ? s.tools.map((note) => ({ note, done: true })) : undefined,
     toolCheck: s.tool_check ?? undefined,
+    using: s.using ?? undefined,
   };
 }
 

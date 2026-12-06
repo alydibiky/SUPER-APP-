@@ -2163,3 +2163,68 @@ AI brief → design.py draws → saved .pptx → design_check.py reads it → sc
 | motif | عنصر متكرر / موتيف | one picture idea repeated through the deck (hook, boom) |
 | hard problem | مشكلة لازم تتصلح | a mistake that always sends the file back, whatever the score |
 | right-to-left (RTL) | من اليمين للشمال | the direction Arabic lines are read |
+
+## Lesson 48 — Assistants and the brand kit: the same look for the same kind of work (مساعدين وهوية الشركة: نفس الشكل لنفس نوع الشغل)
+
+**1. What we built and why.**
+*Everyday analogy:* in a print shop, each regular customer has a folder: their colours, their logo and how they like things written. When that customer walks in, the worker opens their folder first and doesn't ask again. An **assistant** is that folder for a kind of work (Crane quotes · Gulf clients, Fleet decks). The **brand kit** is your company's stamp, used in every file.
+*Real explanation:*
+- **The Assistants screen (DS2a):** each assistant has a **look** (Nile gold, Site steel, Blueprint, Desert, Plain, or Your brand colours), how it **answers** (e.g. "Formal Arabic, KWD with 3 decimals") and the words it is **used when** (quote, عرض سعر, Kuwait). The brand kit (logo, company names in English and Arabic, contact line, 4 colours, 2 fonts) is saved once.
+- **In chat (DS2b):** you can also just say "When I make quotes for Gulf clients, use Nile gold and formal Arabic". The AI fills a **Save this as an assistant?** card. Code checks every field first. You tap **Save**, **Change** or **Not now**. A save goes to "What happened" with **Undo**.
+- **Picking (DS2c):** code, not the AI, reads your message and picks the assistant whose words fit best. The chat shows **Using: Crane quotes · Gulf clients · Change**. If two fit equally, it asks you which one before answering. The look you picked is **forced** onto the PowerPoint: code overrides the AI's theme.
+
+**2. The key code** (`src-tauri/src/assistants_store.rs`, the picker):
+```rust
+pub fn pick(list: &[Assistant], message: &str) -> Pick {
+    let mw = words(message);                      // cleaned words: Arabic folded, "ال" removed, plural → singular
+    let mut scored: Vec<(usize, &Assistant)> = list.iter()
+        .filter(|a| a.on)                         // a switched-off assistant is never picked
+        .map(|a| (fit(a, &mw), a))                // fit = how many of your words its phrases cover
+        .filter(|s| s.0 > 0).collect();
+    scored.sort_by_key(|b| std::cmp::Reverse(b.0)); // best first
+    match scored.as_slice() {
+        [] => Pick::None,                          // nothing fits → no assistant, the AI designs
+        [best, rest @ ..] if rest.first().is_none_or(|r| r.0 < best.0)
+            => Pick::One(best.1.id.clone()),       // one clear winner → "Using: …"
+        [best, ..] => Pick::Ask(scored.iter().take_while(|s| s.0 == best.0) // a tie → ask Ali
+            .take(3).map(|s| s.1.id.clone()).collect()),                 // (up to 3 choices)
+    }
+}
+```
+
+**3. Safety.**
+- **Nothing is saved without your tap.** The AI only drafts the card; Save, Change and Not now are yours.
+- **Code checks every field** before the card shows (name, look, answer length, at most 20 words). A field that looks like a password or key is refused (`secret:…`), the same check memory uses.
+- **Two assistants can't have the same name.** Otherwise the app would keep asking "which one?" forever. Rust refuses `exists` on add, change and put-back.
+- **Delete asks first, then offers Undo.** Deleted assistants go to a trash folder, never straight out.
+- **The logo:** only PNG/JPEG up to 5 MB, checked from its bytes, not its file name. The old logo is kept as `logo-old.*`.
+- Files are written to a `.new` copy first, then swapped in, so a power cut can't leave half a file.
+- Everything stays on the laptop (`<data>/assistants/`, `<data>/brand/`).
+
+**4. How it looks.** `docs/img/assistants_light.png`, `assistants_dark.png` and `assistants_*_390.png` (phone) show the screen. `assistant_card_light/dark.png` shows the Save card. `assistant_using_light/dark.png` shows the "Using:" chip with Change, `assistant_which_light/dark.png` the "which one?" question, and `assistant_chat_phone_light/dark.png` the whole flow on a phone.
+```
+your message → words() → fit for each assistant (on only)
+     ├─ none fits → the AI designs freely
+     ├─ one best  → "Using: X · Change" → X's look forced into the file, X's answer style given to the AI
+     └─ a tie     → "Which assistant?" → your tap → same as above
+```
+
+**5. What the tests taught us** (before → after):
+- **"theses" didn't match "thesis".** Fixed by our own small plural → singular step. A test keeps "these" ≠ "thesis". (The same run also showed a generator bug that wrote "thesiss"; that was fixed in the generator, said openly.)
+- **The score counted nested phrases twice** ("quote" inside "Gulf quote"). Now it counts your message's words covered, once each.
+- **"Quotes" and "quote" were both kept** as separate words. Now duplicates are found by their singular form.
+- **The preview** (screenshots outside the app) took your assistant sentence for a money question. Checked: the real Rust money reader returns nothing for both messages, so the bug was only in the preview. Fixed there.
+- **Light mode:** the Change menu's text was nearly invisible (it reused the dark sidebar's pale text). It now has its own colours in both modes.
+- **Results:** 10,000 cases (seed 1): 0 wrong. Another 10,000 (seed 20,001): 0 wrong. Held-out 2,500 (seed 9,000,001, run only after the fixes): 0 wrong. 138 of 144 shapes seen (96 %, HARD mode included: Eastern digits, joined و/ب/ل, direction marks, mixed Arabic/English). Chat tests: 5/5, including "the look reaches the PowerPoint".
+
+**6. Practice task.** You have two assistants: "Crane quotes" (used when: quote, Kuwait) and "Fleet decks" (used when: fleet, PowerPoint). You type "Make a PowerPoint quote". What does the app do? (Both fit one word each, so it's a tie: it asks "Which assistant?" with both, and waits for your tap.) And for "Kuwait quote in PowerPoint"? (Crane quotes covers 2 words and Fleet decks covers 1, so it uses Crane quotes without asking.)
+
+**7. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| assistant | مساعد | a saved look + answer style for one kind of work |
+| brand kit | هوية الشركة | logo, names, colours and fonts used in every file |
+| match / fit | تطابق | how many of your words an assistant's words cover |
+| tie | تعادل | two assistants fit the same, so the app asks you |
+| trash | سلة المحذوفات | where deleted things wait, so Undo can bring them back |
+| atomic write | كتابة آمنة مرة واحدة | write a new copy, then swap, so a file is never half-written |

@@ -38,6 +38,8 @@ pub struct FileTool {
     pub fixed: std::sync::Mutex<Vec<[String; 3]>>,
     /// DS2: the brand kit folder (brand.json + logo), used by designed decks.
     pub brand: Option<PathBuf>,
+    /// DS2a: the assistant in use this answer sets the deck's theme (code sets it, not the AI).
+    pub theme: std::sync::Mutex<Option<String>>,
 }
 
 /// DS1 + DS5: the design brief the AI wrote (as code read it) and the design check's score.
@@ -192,8 +194,15 @@ static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 impl FileTool {
     /// One `make_file` call. `ask` shows Ali the money numbers and waits: true = "Looks right, make it".
     pub fn run(&self, c: &ToolCall, failed: &mut usize, ask: &mut dyn FnMut(CodeAsk) -> bool, note: &mut Option<ToolNote>) -> ToolOut {
-        let spec: Value = serde_json::from_str(&c.arguments).unwrap_or(json!({}));
+        let mut spec: Value = serde_json::from_str(&c.arguments).unwrap_or(json!({}));
         let kind = spec["type"].as_str().unwrap_or("").to_lowercase();
+        if let Some(theme) = self.theme.lock().unwrap_or_else(|e| e.into_inner()).clone() {
+            if spec.is_object() {
+                if !spec["design"].is_object() { spec["design"] = json!({}); }
+                spec["design"]["theme"] = json!(theme);
+                if let Some(d) = spec["design"].as_object_mut() { d.remove("colors"); } // the assistant's look, not a one-off mix
+            }
+        }
         if *failed == 0 { self.fixed.lock().unwrap_or_else(|e| e.into_inner()).clear(); } // a new answer
         let mut n = ToolNote { tool: "make_file".into(), input: spec["name"].as_str().unwrap_or("").chars().take(120).collect(), ..Default::default() };
         let mut d = FileDetail { kind: kind.clone(), tries: *failed + 1, template: spec["template"].as_str().unwrap_or("").into(), ..Default::default() };

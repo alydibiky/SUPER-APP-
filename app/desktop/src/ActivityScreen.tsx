@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { FILTERS, activityList, backupNow, backupRestore, backupsList, type ActEvent, type BackupInfo } from "./activity";
 import { actAction, actIcon, actLine, actTime, backupError, backupLast, backupRow, byDay, dayHeading, restoreAsk } from "./actText";
 import { fileOpen, memoryUndo } from "./chat";
+import { deleteAssistant } from "./assistants";
 import { memoryRestore } from "./memory";
 import { t, type Key, type Lang } from "./i18n";
 
@@ -27,8 +28,8 @@ export function ActivityScreen({ lang }: { lang: Lang }) {
   const key = (e: ActEvent) => `${e.ms}-${e.what}-${e.text}`;
   const act = (e: ActEvent) => {
     const a = actAction(e);
-    const p = a === "open" ? fileOpen(e.path!, false) : a === "undo" ? Promise.all((e.ids ?? []).map(memoryUndo)) : a === "putback" ? Promise.all((e.ids ?? []).map(memoryRestore)) : Promise.resolve();
-    Promise.resolve(p).then(() => a !== "open" && setDone((d) => ({ ...d, [key(e)]: a === "undo" ? t(lang, "happened.undone") : t(lang, "happened.putBack") })), () => setDone((d) => ({ ...d, [key(e)]: t(lang, "happened.failed") })));
+    const p = a === "open" ? fileOpen(e.path!, false) : a === "undo" && e.assistant ? deleteAssistant(e.assistant) : a === "undo" ? Promise.all((e.ids ?? []).map(memoryUndo)) : a === "putback" ? Promise.all((e.ids ?? []).map(memoryRestore)) : Promise.resolve();
+    Promise.resolve(p).then(() => a !== "open" && setDone((d) => ({ ...d, [key(e)]: a === "undo" ? t(lang, e.assistant ? "happened.asstUndone" : "happened.undone") : t(lang, "happened.putBack") })), () => setDone((d) => ({ ...d, [key(e)]: t(lang, "happened.failed") })));
   };
   const now = () => { setBusy(true); setMsg(null); backupNow().then(() => { setMsg({ ok: t(lang, "backup.made") }); reload(); }, (e) => setMsg({ err: backupError(lang, String(e)) })).finally(() => setBusy(false)); };
   const restore = (b: BackupInfo) => { setBusy(true); setMsg(null); backupRestore(b.name).then(() => { setAsk(null); setPick(false); setMsg({ ok: t(lang, "backup.restored") }); reload(); }, (e) => { setAsk(null); setMsg({ err: backupError(lang, String(e)) }); }).finally(() => setBusy(false)); };

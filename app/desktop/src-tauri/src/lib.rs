@@ -9,6 +9,7 @@ pub mod models;
 pub mod memory_store;
 pub mod backup_store;
 pub mod activity_store;
+pub mod assistants_store;
 pub mod backup_desk;
 pub mod skills_store;
 pub mod tool_box;
@@ -366,6 +367,68 @@ fn skills_export(app: tauri::AppHandle, chat: tauri::State<'_, chat::ChatDesk>, 
 fn code_answer(chat: tauri::State<'_, chat::ChatDesk>, id: u64, allow: bool) -> bool {
     chat.code_answer(id, allow)
 }
+
+// DS2 / DS2a–c: the Assistants screen, the brand kit, the chat's "Using:" chip and Save card.
+// Errors come back as short codes (AsstError::code): the screen words them.
+fn asst(chat: &chat::ChatDesk) -> Result<&assistants_store::AssistantStore, String> { chat.tools.assistants.as_ref().ok_or_else(|| "disk".to_string()) }
+
+#[tauri::command]
+fn assistants_list(chat: tauri::State<'_, chat::ChatDesk>) -> Result<Vec<assistants_store::Assistant>, String> { Ok(asst(&chat)?.list()) }
+
+#[tauri::command]
+fn assistant_add(chat: tauri::State<'_, chat::ChatDesk>, a: assistants_store::Assistant) -> Result<String, String> {
+    asst(&chat)?.add(a, now_ms_u64()).map_err(|e| e.code())
+}
+
+#[tauri::command]
+fn assistant_update(chat: tauri::State<'_, chat::ChatDesk>, a: assistants_store::Assistant) -> Result<(), String> { asst(&chat)?.update(a).map_err(|e| e.code()) }
+
+#[tauri::command]
+fn assistant_set_on(chat: tauri::State<'_, chat::ChatDesk>, id: String, on: bool) -> Result<(), String> { asst(&chat)?.set_on(&id, on).map_err(|e| e.code()) }
+
+/// Delete (the screen asks first): to the assistants' trash.
+#[tauri::command]
+fn assistant_delete(chat: tauri::State<'_, chat::ChatDesk>, id: String) -> Result<(), String> { asst(&chat)?.delete(&id).map_err(|e| e.code()) }
+
+/// Put a deleted assistant back (the screen's "Undo").
+#[tauri::command]
+fn assistant_restore(chat: tauri::State<'_, chat::ChatDesk>, id: String) -> Result<(), String> { asst(&chat)?.restore(&id).map_err(|e| e.code()) }
+
+#[tauri::command]
+fn brand_get(chat: tauri::State<'_, chat::ChatDesk>) -> Result<assistants_store::Brand, String> { Ok(asst(&chat)?.brand()) }
+
+#[tauri::command]
+fn brand_set(chat: tauri::State<'_, chat::ChatDesk>, b: assistants_store::Brand) -> Result<assistants_store::Brand, String> { asst(&chat)?.set_brand(b).map_err(|e| e.code()) }
+
+#[tauri::command]
+fn brand_logo_set(chat: tauri::State<'_, chat::ChatDesk>, bytes: Vec<u8>) -> Result<String, String> { asst(&chat)?.set_logo(&bytes).map_err(|e| e.code()) }
+
+#[tauri::command]
+fn brand_logo_get(chat: tauri::State<'_, chat::ChatDesk>) -> Result<Option<Vec<u8>>, String> { Ok(asst(&chat)?.logo()) }
+
+#[tauri::command]
+fn brand_logo_remove(chat: tauri::State<'_, chat::ChatDesk>) -> Result<(), String> { asst(&chat)?.remove_logo().map_err(|e| e.code()) }
+
+/// "Change" on the "Using:" chip: this chat's assistant from the next message (id None = no assistant;
+/// auto = let the app pick again).
+#[tauri::command]
+fn assistant_choose(chat: tauri::State<'_, chat::ChatDesk>, id: Option<String>, auto: bool) {
+    if auto { chat.auto_assistant() } else { chat.choose_assistant(id) }
+}
+
+/// Ali's tap when two assistants fitted (None = no assistant).
+#[tauri::command]
+fn assistant_answer(chat: tauri::State<'_, chat::ChatDesk>, id: u64, pick: Option<String>) -> bool { chat.assistant_answer(id, pick) }
+
+/// "Change" on the Save card: Ali's own fields, checked now and used when he taps Save.
+#[tauri::command]
+fn assistant_card_edit(chat: tauri::State<'_, chat::ChatDesk>, a: assistants_store::Assistant) -> Result<(), String> {
+    let a = assistants_store::check(a).map_err(|e| e.code())?;
+    *chat.tools.assistant_edit.lock().unwrap_or_else(|e| e.into_inner()) = Some(a);
+    Ok(())
+}
+
+fn now_ms_u64() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64) }
 
 /// F-U1: "Open" / "Folder" on a file card (only files the app saved in Documents/Super App).
 #[tauri::command]
@@ -754,8 +817,12 @@ pub fn run() {
                                 fixed: Default::default(),
                                 // DS2: the brand kit (logo, colours, names) saved in the app's data
                                 brand: data.as_ref().map(|d| d.join("brand")),
+                                theme: Default::default(),
                             }
                         }),
+                        // DS2: Ali's assistants and brand kit, in the app's data
+                        assistants: data.as_ref().map(|d| assistants_store::AssistantStore::new(d.join("assistants"), d.join("brand"))),
+                        assistant_edit: Default::default(),
                     }),
             );
             app.manage(MeaningDesk(ModelsDesk::new(
@@ -835,7 +902,9 @@ pub fn run() {
             skills_save_made,
             skills_export,
             memory_undo, maths_run, file_open, memory_list, memory_add, memory_edit, memory_delete, memory_restore, memory_empty_trash, activity_list, backups_list, backup_now, backup_restore,
-            code_answer
+            code_answer,
+            assistants_list, assistant_add, assistant_update, assistant_set_on, assistant_delete, assistant_restore,
+            brand_get, brand_set, brand_logo_set, brand_logo_get, brand_logo_remove, assistant_choose, assistant_answer, assistant_card_edit
         ])
         .build(tauri::generate_context!())
         .expect("error while building the app")

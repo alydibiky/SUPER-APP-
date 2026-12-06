@@ -8,6 +8,7 @@ import { SettingsScreen } from "./SettingsScreen";
 import { SkillsScreen } from "./SkillsScreen";
 import { MemoryScreen } from "./MemoryScreen";
 import { ActivityScreen } from "./ActivityScreen";
+import { AssistantsScreen } from "./AssistantsScreen";
 import { localDigits, plural, t, times, type Key, type Lang } from "./i18n";
 
 type Theme = "system" | "light" | "dark";
@@ -152,7 +153,9 @@ export function App() {
             onSaved={(id) => { setChatId(id); setChatTick((n) => n + 1); }} onWorking={setChatBusy} />
         </div>
         <div className="page" key={place + feature} hidden={place === "chat"}>
-          {place === "all" && feature === "models" ? (
+          {place === "assistants" ? (
+            <AssistantsScreen lang={lang} />
+          ) : place === "all" && feature === "models" ? (
             <ModelsScreen lang={lang} status={status} onManual={setManual} />
           ) : place === "all" && feature === "skills" ? (
             <SkillsScreen lang={lang} onCreate={() => { setToChat({ text: t(lang, "skills.createMsg"), n: (toChat?.n ?? 0) + 1 }); setPlace("chat"); }} />

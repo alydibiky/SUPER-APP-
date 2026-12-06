@@ -172,6 +172,10 @@ pub struct ToolBox {
     pub code: Option<crate::code_tool::CodeTool>,
     /// F-AI: Word / Excel / PowerPoint / PDF files (missing if the maker isn't next to the app).
     pub files: Option<crate::file_tool::FileTool>,
+    /// DS2: Ali's assistants and brand kit.
+    pub assistants: Option<crate::assistants_store::AssistantStore>,
+    /// DS2b: Ali's own changes on the Save card ("Change"), used instead of the AI's draft when he taps Save.
+    pub assistant_edit: std::sync::Mutex<Option<crate::assistants_store::Assistant>>,
 }
 
 impl ToolBox {
@@ -194,6 +198,18 @@ impl ToolBox {
                     "matrix": { "type": "array", "items": { "type": "array", "items": { "type": "string" } } }
                 },
                 "required": ["op"]
+            }) });
+        }
+        if self.assistants.is_some() {
+            v.push(ToolSpec { name: "save_assistant".into(), description: "Make an assistant for one kind of Ali's work when he tells you how to work for it (\"when I'm doing X, use Y theme and answer Z way\", \"لما أعمل X استخدم Y ورد بطريقة Z\"). Code shows Ali a Save card; it is saved only if he taps Save, and the app then uses it by itself whenever his message has one of the used_when words. Write the fields in his language. Not for one-off requests.".into(), parameters: json!({
+                "type": "object",
+                "properties": {
+                    "name": { "type": "string", "description": "Short, e.g. \"Crane quotes · Gulf clients\" (at most 60 characters)" },
+                    "theme": { "type": "string", "enum": crate::assistants_store::THEMES, "description": "nile = Nile gold (calm, premium), steel = Site steel (safety yellow), blueprint = technical, desert = warm sand, plain = white, brand = Ali's brand kit colours" },
+                    "answers": { "type": "string", "description": "How to answer, in his words: language, tone, units, what to always ask" },
+                    "used_when": { "type": "array", "items": { "type": "string" }, "description": "1 to 20 short words or phrases from his message that mean this kind of work, in Arabic and English" }
+                },
+                "required": ["name", "theme", "answers", "used_when"]
             }) });
         }
         if self.memory.is_some() {
@@ -268,6 +284,45 @@ impl ToolBox {
                         ToolOut::ok(json!({ "forgotten": k, "more_left": found.len() - listed.len(), "note": "moved to the Memory trash; Ali can Undo" }))
                     }
                     Err(e) => { n.output = format!("refused:{}", e.code()); *note = Some(n); ToolOut::err(&format!("not forgotten: {e:?}")) }
+                }
+            }
+            "save_assistant" if self.assistants.is_some() => {
+                let store = self.assistants.as_ref().unwrap();
+                let draft = crate::assistants_store::Assistant {
+                    name: s("name"), theme: s("theme"), answers: s("answers"),
+                    used_when: args.get("used_when").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()).unwrap_or_default(),
+                    ..Default::default()
+                };
+                let mut n = ToolNote { tool: "save_assistant".into(), input: draft.name.clone(), ..Default::default() };
+                let draft = match crate::assistants_store::check(draft) {
+                    Ok(d) => d,
+                    Err(e) => { n.output = format!("refused:{}", e.code()); *note = Some(n); return ToolOut::err(&format!("not shown to Ali: {} — fix that field and call again", e.code())); }
+                };
+                *self.assistant_edit.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                let facts = vec![
+                    ["name".to_string(), draft.name.clone(), String::new()],
+                    ["theme".to_string(), draft.theme.clone(), String::new()],
+                    ["answers".to_string(), draft.answers.clone(), String::new()],
+                    ["used_when".to_string(), draft.used_when.join(" · "), String::new()],
+                ];
+                if !ask(q("assistant", draft.name.clone(), facts)) {
+                    n.ok = true;
+                    n.output = "not_now".into();
+                    *note = Some(n);
+                    return ToolOut::ok(json!({ "saved": false, "note": "Ali tapped Not now: nothing was saved. Don't ask again in this chat." }));
+                }
+                // his own changes on the card win; they are checked again like the draft
+                let chosen = self.assistant_edit.lock().unwrap_or_else(|e| e.into_inner()).take().unwrap_or(draft);
+                match store.add(chosen.clone(), now_ms) {
+                    Ok(id) => {
+                        n.ok = true;
+                        n.output = "saved".into();
+                        n.input = chosen.name.clone();
+                        n.group = id.clone();
+                        *note = Some(n);
+                        ToolOut::ok(json!({ "saved": true, "name": chosen.name, "used_when": chosen.used_when, "note": "saved; the app uses it by itself from now on. Tell Ali in one short line." }))
+                    }
+                    Err(e) => { n.output = format!("refused:{}", e.code()); *note = Some(n); ToolOut::err(&format!("not saved: {}", e.code())) }
                 }
             }
             _ => self.exec(c, now_ms, note),
