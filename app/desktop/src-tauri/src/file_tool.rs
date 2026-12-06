@@ -42,6 +42,9 @@ pub struct FileTool {
     pub theme: std::sync::Mutex<Option<String>>,
     /// DS3: the look Ali picked for this answer's deck (kept for the design check's retries).
     pub look: std::sync::Mutex<Option<String>>,
+    /// DOC-U4: the app's tools folder (`<data>/tools`), where LibreOffice is unpacked after Ali's OK.
+    /// Looked up at every file, so a copy downloaded a minute ago is used at once. None = never look.
+    pub tools: Option<PathBuf>,
 }
 
 /// DS3: one of the three looks: a picture of the real first slide made in it.
@@ -160,6 +163,10 @@ pub struct FileDetail {
     /// DS-W: the look a Word or PDF page got ("" = a company template or none).
     #[serde(default)]
     pub paper: String,
+    /// DOC-U4: why a Word file has no page pictures: "office_missing" (the card offers LibreOffice),
+    /// "office_slow" / "office_failed" (LibreOffice is there but couldn't draw it); "" = pictured.
+    #[serde(default)]
+    pub office: String,
 }
 
 /// The templates Ali keeps (plain files only, newest names first is not needed: sorted by name).
@@ -212,34 +219,41 @@ pub fn spec(templates: &[String]) -> ToolSpec {
 
 /// Run maker.py once: spec in, report out (a new folder per call, removed after).
 pub fn build(python: &Path, maker: &Path, out: &Path, templates: &Path, browser: Option<&Path>, brand: Option<&Path>, spec: &Value) -> Result<Value, String> {
-    build_with(python, maker, out, templates, browser, brand, spec, None)
+    build_with(python, maker, out, templates, browser, brand, spec, None, None)
 }
 
 #[allow(clippy::too_many_arguments)]
-fn build_with(python: &Path, maker: &Path, out: &Path, templates: &Path, browser: Option<&Path>, brand: Option<&Path>, spec: &Value, looks: Option<String>) -> Result<Value, String> {
+fn build_with(python: &Path, maker: &Path, out: &Path, templates: &Path, browser: Option<&Path>, brand: Option<&Path>, spec: &Value, looks: Option<String>, office: Option<&Path>) -> Result<Value, String> {
     std::fs::create_dir_all(out).map_err(|e| format!("disk: {e}"))?;
     let mut cmd = Command::new(python);
     cmd.arg("-I").arg(maker).arg(out).arg(templates);
     if let Some(l) = looks { cmd.arg(format!("--looks={l}")); }
     if let Some(b) = browser { cmd.arg(format!("--browser={}", b.display())); }
     if let Some(b) = brand.filter(|b| b.is_dir()) { cmd.arg(format!("--brand={}", b.display())); }
+    if let Some(o) = office { cmd.arg(format!("--office={}", o.display())); }
+    run_json(cmd, &spec.to_string(), WAIT).map_err(|e| if e == "slow" { "the file maker took too long".into() } else if e == "no_answer" { "the file maker gave no answer".into() } else { e })
+}
+
+/// Start a Python helper, send `input` on stdin, wait at most `wait`, read one JSON answer from stdout.
+/// Shared by the file maker (make_file) and your-own-files (own_file). Errors: "slow", "no_answer", or start/send.
+pub fn run_json(mut cmd: Command, input: &str, wait: Duration) -> Result<Value, String> {
     let mut c = cmd
         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
         .spawn().map_err(|e| format!("start: {e}"))?;
-    c.stdin.take().ok_or("no stdin")?.write_all(spec.to_string().as_bytes()).map_err(|e| format!("send: {e}"))?;
+    c.stdin.take().ok_or("no stdin")?.write_all(input.as_bytes()).map_err(|e| format!("send: {e}"))?;
     let mut stdout = c.stdout.take().ok_or("no stdout")?;
     let reader = std::thread::spawn(move || { let mut s = String::new(); let _ = std::io::Read::read_to_string(&mut stdout, &mut s); s });
     let t0 = Instant::now();
     loop {
         match c.try_wait() {
             Ok(Some(_)) => break,
-            Ok(None) if t0.elapsed() > WAIT => { let _ = c.kill(); let _ = c.wait(); return Err("the file maker took too long".into()); }
+            Ok(None) if t0.elapsed() > wait => { let _ = c.kill(); let _ = c.wait(); return Err("slow".into()); }
             Ok(None) => std::thread::sleep(Duration::from_millis(20)),
             Err(e) => return Err(e.to_string()),
         }
     }
     let s = reader.join().unwrap_or_default();
-    serde_json::from_str(s.trim()).map_err(|_| "the file maker gave no answer".to_string())
+    serde_json::from_str(s.trim()).map_err(|_| "no_answer".to_string())
 }
 
 static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -257,7 +271,7 @@ impl FileTool {
             let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|x| x.as_nanos()).unwrap_or(0);
             let out = self.work.join(format!("looks-{}-{stamp}-{}", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
             let arg = format!("{};{}", shown.iter().filter(|x| plain_look(x)).cloned().collect::<Vec<_>>().join(","), first.iter().filter(|x| plain_look(x)).cloned().collect::<Vec<_>>().join(","));
-            let r = build_with(&self.python, &self.maker, &out, &self.templates, None, self.brand.as_deref(), spec, Some(arg));
+            let r = build_with(&self.python, &self.maker, &out, &self.templates, None, self.brand.as_deref(), spec, Some(arg), None);
             let _ = std::fs::remove_dir_all(&out);
             let r = r?;
             if r["ok"] != true { return Err(r["refused"].as_str().unwrap_or("failed").to_string()); }
@@ -323,7 +337,8 @@ impl FileTool {
         }
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|x| x.as_nanos()).unwrap_or(0);
         let out = self.work.join(format!("make-{}-{stamp}-{}", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
-        let r = build(&self.python, &self.maker, &out, &self.templates, self.browser.as_deref(), self.brand.as_deref(), &spec);
+        let office = self.tools.as_deref().and_then(crate::office::find).map(|(p, _)| p);
+        let r = build_with(&self.python, &self.maker, &out, &self.templates, self.browser.as_deref(), self.brand.as_deref(), &spec, None, office.as_deref());
         let clean = || { let _ = std::fs::remove_dir_all(&out); };
         let r = match r {
             Ok(r) => r,
@@ -356,6 +371,7 @@ impl FileTool {
         d.fixed = self.fixed.lock().unwrap_or_else(|e| e.into_inner()).clone();
         d.design = design_view(&r);
         d.paper = r["paper"]["theme"].as_str().unwrap_or("").chars().take(80).collect();
+        d.office = r["office"].as_str().filter(|o| ["office_missing", "office_slow", "office_failed"].contains(o)).unwrap_or("").into();
         let built = PathBuf::from(r["path"].as_str().unwrap_or(""));
         // DOC-U2: a page problem (a word missing or cut off at the edge, an empty page) goes back to the AI first
         if !d.problems.is_empty() && *failed + 1 < MAX_TRIES {

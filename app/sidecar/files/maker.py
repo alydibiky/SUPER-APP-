@@ -17,7 +17,7 @@ A cell may be a number, text, a formula ("=B2*C2"), null, or {"v": ..., "bold": 
 Tables in Word, PDF and PowerPoint may use formulas too: A1 is the table's top-left cell. Code works
 every formula out (formulas.py); the document shows code's value, and the report lists what failed.
 
-Usage: python -I maker.py <out_dir> [templates_dir] [--browser=<Edge/Chromium exe>]
+Usage: python -I maker.py <out_dir> [templates_dir] [--browser=<Edge/Chromium exe>] [--office=<LibreOffice soffice>]
        (writes <out_dir>/<safe name>, nothing else; PDFs are printed by that browser engine)
 """
 from __future__ import annotations
@@ -290,6 +290,20 @@ def _docx_rule(p, color: str, side: str, size: int = 18):
     return p
 
 
+def _cs(run, size=None, bold=None):
+    """Word keeps a second size and bold for Arabic letters (szCs, bCs): set both, or Arabic stays 11 pt, not bold."""
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    rpr = run._r.get_or_add_rPr()
+    if bold:
+        rpr.append(OxmlElement("w:bCs"))
+    if size is not None:
+        el = OxmlElement("w:szCs")
+        el.set(qn("w:val"), str(int(size.pt * 2)))
+        rpr.append(el)
+    return run
+
+
 def _docx_look(d, look):
     """DS-W: the look's fonts and heading colours in the document's own styles (Word keeps them editable)."""
     from docx.shared import RGBColor
@@ -323,25 +337,83 @@ def _docx_band(d, spec, look, logo, para):
     if name:
         r = p.add_run(str(name)[:80])
         r.font.size, r.font.color.rgb = Pt(9), RGBColor.from_string(look["small"])
+        _cs(r, Pt(9))
         para(p)
         p = cell.add_paragraph()
     if spec.get("title"):
         r = p.add_run(str(spec["title"])[:300])
         r.bold, r.font.size, r.font.name = True, Pt(20), look["head_font"]
         r.font.color.rgb = RGBColor.from_string(look["band_ink"])
+        _cs(r, Pt(20), True)
         para(p)
     d.add_paragraph()
+
+
+def _borders(pr, tag: str, sides: dict):
+    """Table or cell borders: side → (colour, eighths of a point) or None for no line."""
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    for old in pr.findall(qn(f"w:{tag}")):
+        pr.remove(old)
+    box = OxmlElement(f"w:{tag}")
+    for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        if side not in sides:
+            continue
+        el = OxmlElement(f"w:{side}")
+        v = sides[side]
+        el.set(qn("w:val"), "single" if v else "nil")
+        if v:
+            el.set(qn("w:sz"), str(v[1]))
+            el.set(qn("w:color"), v[0])
+            el.set(qn("w:space"), "0")
+        box.append(el)
+    pr.append(box)
+
+
+def _docx_widths(d, t):
+    """Column widths from the text in them, like a browser's table: a column gets at least its longest word
+    (so a number like 1,200.000 or ١٠٠ is never broken across lines) and the rest is shared by how much text
+    each column holds. Found by the page pictures (DOC-U4): equal widths broke "١٠٠" in two."""
+    from docx.shared import Emu
+    sec = d.sections[-1]
+    room = int(sec.page_width - sec.left_margin - sec.right_margin)
+    rows = [[c.text for c in r.cells] for r in t.rows]
+    n = max(len(r) for r in rows)
+    def wide(w: str) -> float:
+        # bold 11 pt, in characters of 7 pt: capitals and W/M are wider ("KWD" in a header broke as "KW / D")
+        return sum(1.6 if ch in "MWmw@%" else 1.35 if ch.isupper() else 1.0 for ch in w)
+    word = [max((wide(w) for r in rows if i < len(r) for w in r[i].split()), default=1) for i in range(n)]
+    text = [max((len(r[i]) for r in rows if i < len(r)), default=1) for i in range(n)]
+    char = 7 * 12700                                  # about one character at 11 pt, in EMU
+    least = [int((w + 3) * char) for w in word]       # the longest word on one line, plus the cell's padding
+    want = [max(lo, (min(tx, 40) + 2) * char) for lo, tx in zip(least, text)]
+    if sum(least) >= room:                            # too many columns: share the page by the least widths
+        widths = [int(lo * room / sum(least)) for lo in least]
+    else:                                             # each column its longest word, the rest by how much text it has
+        spare, extra = room - sum(least), [w - lo for w, lo in zip(want, least)]
+        widths = [int(lo + (spare * e / sum(extra) if sum(extra) else spare / n)) for lo, e in zip(least, extra)]
+    t.autofit = False
+    for r in t.rows:
+        for i, c in enumerate(r.cells):
+            if i < len(widths):
+                c.width = Emu(widths[i])
+    for i, col in enumerate(t.columns):
+        if i < len(widths):
+            col.width = Emu(widths[i])
 
 
 def _docx_table_look(t, look, header: bool):
     """Table header underlined in the accent, total rows on the look's panel colour (as on the mock-up)."""
     from docx.shared import RGBColor
     from pdf_html import TOTAL
+    # thin light lines between rows, none at the sides (as on the PDF), instead of Word's black grid
+    _borders(t._tbl.tblPr, "tblBorders", {"top": None, "left": None, "right": None, "insideV": None,
+                                           "bottom": ("D5DBDD", 4), "insideH": ("D5DBDD", 4)})
     for i, row in enumerate(t.rows):
         texts = [c.text for c in row.cells if c.text.strip()]
         if i == 0 and header:
             for c in row.cells:
-                _docx_rule(c.paragraphs[0], look["rule"], "bottom", 12)
+                _borders(c._tc.get_or_add_tcPr(), "tcBorders", {"bottom": (look["rule"], 12)})
             continue
         bold = all(r.bold for c in row.cells if c.text.strip() for r in c.paragraphs[0].runs)
         if texts and (TOTAL.match(texts[0]) or bold):
@@ -349,11 +421,11 @@ def _docx_table_look(t, look, header: bool):
                 _shade(c._tc, look["total"])
                 for r in c.paragraphs[0].runs:
                     r.bold, r.font.color.rgb = True, RGBColor.from_string(look["total_ink"])
+                    _cs(r, bold=True)
 
 
 def make_docx(spec, path, template):
     import docx
-    from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.oxml import OxmlElement
     d = docx.Document(template) if template else docx.Document()
     rtl = bool(spec.get("rtl"))
@@ -361,11 +433,18 @@ def make_docx(spec, path, template):
     look, logo = paper(spec) if not template else (None, None)  # DS-W: a company template keeps its own look
     if look:
         _docx_look(d, look)
+        from docx.shared import Mm
+        for sec in d.sections:  # A4 with 2 cm margins, as the PDFs (Egypt and the Gulf print on A4)
+            sec.page_width, sec.page_height = Mm(210), Mm(297)
+            sec.left_margin = sec.right_margin = Mm(20)
+            sec.top_margin = sec.bottom_margin = Mm(18)
 
     def para(p):
         if rtl:
+            # Right to left. No alignment is set on purpose: in a right-to-left paragraph Word and LibreOffice
+            # read "right" as "end", which put Arabic text on the LEFT (found by the page pictures, DOC-U4).
+            # Left unset, the paragraph starts at the right edge, as Arabic should.
             _bidi_docx(p)
-            p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
         return p
     if look:
         _docx_band(d, spec, look, logo, para)
@@ -404,7 +483,9 @@ def make_docx(spec, path, template):
                     if style.get("bold") or (r == 1 and b["table"].get("header", True)):
                         for run in p.runs:
                             run.bold = True
+                            _cs(run, bold=True)
                     para(p)
+            _docx_widths(d, t)  # every table: columns sized by their content (equal widths split numbers)
             if look:
                 _docx_table_look(t, look, bool(b["table"].get("header", True)))
     if look and look.get("contact"):
@@ -636,6 +717,22 @@ def build(spec: dict, out_dir: str, templates_dir: str | None = None) -> dict:
             # DOC-U2/U3: read the made PDF back, page by page, before Ali sees it
             import pages as page_check
             look = page_check.check(path, spec.get("_expect") or [])
+        if kind == "docx":
+            # DOC-U4: the saved Word file's pages, drawn by LibreOffice and read back like a PDF
+            if ENGINE.get("office"):
+                import office_pages
+                try:
+                    look = office_pages.check_docx(ENGINE["office"], path)
+                except office_pages.OfficeError as ex:
+                    look = {"office": str(ex)}
+            else:
+                look = {"office": "office_missing"}  # the card offers LibreOffice (asks before any download)
+        if kind == "pptx" and template:
+            try:
+                import slide_svg
+                look["pictures"] = slide_svg.svg_data_urls(path, 4)  # a company-template deck is pictured too
+            except Exception:  # noqa: BLE001 — no pictures is never a reason to lose the file
+                pass
         if kind in ("docx", "pdf") and spec.get("_paper"):
             look["paper"] = spec["_paper"]  # DS-W: the look the page got, for the file card
         if kind == "pptx" and spec.get("_design"):
@@ -708,6 +805,8 @@ def main() -> None:
     for a in sys.argv[1:]:
         if a.startswith("--browser="):
             ENGINE["browser"] = a.split("=", 1)[1]
+        if a.startswith("--office="):
+            ENGINE["office"] = a.split("=", 1)[1]
         if a.startswith("--brand="):
             ENGINE["brand"] = a.split("=", 1)[1]
     out_dir = args[0]

@@ -15,6 +15,8 @@ pub mod skills_store;
 pub mod tool_box;
 pub mod code_tool;
 pub mod file_tool;
+pub mod office;
+pub mod own_tool;
 pub mod money_turn;
 pub mod tester;
 pub mod tester_desk;
@@ -419,6 +421,29 @@ fn assistant_choose(chat: tauri::State<'_, chat::ChatDesk>, id: Option<String>, 
 /// Ali's tap when two assistants fitted (None = no assistant).
 #[tauri::command]
 fn assistant_answer(chat: tauri::State<'_, chat::ChatDesk>, id: u64, pick: Option<String>) -> bool { chat.assistant_answer(id, pick) }
+
+/// DOC-U4: is LibreOffice there (the app's own copy or one Ali has), and is a download running?
+#[tauri::command]
+fn office_status(desk: tauri::State<'_, office::OfficeDesk>) -> office::OfficeStatus {
+    desk.status()
+}
+
+/// DOC-U4 "Get it": read the size and checksum LibreOffice publishes (a few KB), for Ali's yes or no.
+#[tauri::command]
+async fn office_offer(desk: tauri::State<'_, office::OfficeDesk>) -> Result<office::Offer, String> {
+    desk.ask()
+}
+
+/// DOC-U4 "Download": only the offer Ali saw; progress arrives as "office" events.
+#[tauri::command]
+fn office_get(app: tauri::AppHandle, desk: tauri::State<'_, office::OfficeDesk>, seen: office::Offer) -> Result<(), String> {
+    desk.start(&seen, Box::new(move |ev| { let _ = app.emit("office", ev); }))
+}
+
+#[tauri::command]
+fn office_cancel(desk: tauri::State<'_, office::OfficeDesk>) {
+    desk.cancel()
+}
 
 /// DS3: Ali's tap on the three looks ("use:…", "mix:…+…", "more"; None = stop).
 #[tauri::command]
@@ -825,6 +850,8 @@ pub fn run() {
                                 brand: data.as_ref().map(|d| d.join("brand")),
                                 theme: Default::default(),
                                 look: Default::default(),
+                                // DOC-U4: LibreOffice (unpacked here after Ali's OK, or the one he has)
+                                tools: data.as_ref().map(|d| d.join("tools")),
                             }
                         }),
                         // DS2: Ali's assistants and brand kit, in the app's data
@@ -832,6 +859,11 @@ pub fn run() {
                         assistant_edit: Default::default(),
                     }),
             );
+            // DOC-U4: LibreOffice for Word page pictures, unpacked into <data>/tools only after Ali's OK
+            app.manage(office::OfficeDesk::new(
+                data.as_ref().map(|d| d.join("tools")).unwrap_or_else(|| std::env::temp_dir().join("superapp-tools")),
+                Arc::new(superapp_engine::download::Web::default()),
+            ));
             app.manage(MeaningDesk(ModelsDesk::new(
                 vec![superapp_engine::meaning::model()],
                 downloads_dir.clone(),
@@ -911,7 +943,7 @@ pub fn run() {
             memory_undo, maths_run, file_open, memory_list, memory_add, memory_edit, memory_delete, memory_restore, memory_empty_trash, activity_list, backups_list, backup_now, backup_restore,
             code_answer,
             assistants_list, assistant_add, assistant_update, assistant_set_on, assistant_delete, assistant_restore,
-            brand_get, brand_set, brand_logo_set, brand_logo_get, brand_logo_remove, assistant_choose, assistant_answer, assistant_card_edit, looks_answer
+            brand_get, brand_set, brand_logo_set, brand_logo_get, brand_logo_remove, assistant_choose, assistant_answer, assistant_card_edit, looks_answer, office_status, office_offer, office_get, office_cancel
         ])
         .build(tauri::generate_context!())
         .expect("error while building the app")

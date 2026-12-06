@@ -15,3 +15,5 @@ reportlab==5.0.1     # BSD-3-Clause, reportlab.com — no longer makes PDFs (arc
 # part of Windows 11; not shipped by us). Pages are read back and pictured with:
 pypdfium2==5.14.0    # BSD-3-Clause OR Apache-2.0, github.com/pypdfium2-team/pypdfium2 (PDFium inside: BSD-3-Clause, Google)
 # Fonts in files/fonts/: IBM Plex Sans + IBM Plex Sans Arabic 5.3.0 (@fontsource), SIL OFL 1.1, licence files kept next to them.
+# DOC-U5 (Ali's tick 2026-12-06): your own PDF files read, merged, split, re-ordered and form-filled (files/own_files.py).
+pypdf==6.17.0        # BSD-3-Clause, github.com/py-pdf/pypdf

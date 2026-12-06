@@ -8,6 +8,8 @@ import { saveMadeSkill } from "./skills";
 import { codeAnswer, fileOpen, looksAnswer, mathsRun, memoryUndo, setPreviewCardEdit, type CodeAsk, type FileDetail, type LooksAsk, type MathsDetail, type MathsReq, type ToolNote, type UsingChip } from "./chat";
 import { assistantAnswer, chooseAssistant, deleteAssistant, editCard, listAssistants, THEME_COLORS, THEMES, type Assistant } from "./assistants";
 import { asstError, cardDraft, cardRows, lookLine, splitWords, themeName } from "./assistantsText";
+import { askLine as officeAsk, failLine, officeLine, progressLine, type OfficeStep } from "./officeText";
+import { officeCancel, officeGet, officeOffer, officeStatus, onOffice, type Offer, type OfficeEvent } from "./office";
 import { designLine, fileIcon, fileInfo, pageCheck, pageFixed, pageProblem, fileLine, fileWorking, hasCard, moneyAskLines, moneyAskSub } from "./filesText";
 import { answerMaths, chatAsk, kindLine, OPS, panelFrom, panelRequest, stepLine, stepsButton, understoodMaths, type Op } from "./mathsText";
 import { isMemAsk, memAsk } from "./memText";
@@ -319,6 +321,44 @@ function MathsPanel({ lang, start, onClose, onToChat }: { lang: Lang; start: Mat
   );
 }
 
+/** DOC-U4: "Get LibreOffice" → the size and licence → Download / Not now → progress → ready. Asks first, always. */
+function OfficeOffer({ lang, why }: { lang: Lang; why: string }) {
+  const [step, setStep] = useState<OfficeStep>("offer");
+  const [offer, setOffer] = useState<Offer | null>(null);
+  const [ev, setEv] = useState<OfficeEvent | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    let off: (() => void) | null = null;
+    let live = true;
+    onOffice((e) => { if (!live) return; setEv(e); setStep(e.phase === "ready" ? "ready" : e.phase === "failed" ? "failed" : "downloading"); if (e.phase === "failed") setErr(e.error); })
+      .then((f) => { if (live) off = f; else f(); });
+    officeStatus().then((s) => { if (live && s.busy) setStep("downloading"); });
+    return () => { live = false; off?.(); };
+  }, []);
+  const line = officeLine(lang, why);
+  if (step === "hidden" || !line) return null;
+  const ask = () => { setErr(""); setStep("reading"); officeOffer().then((o) => { setOffer(o); setStep("ask"); }, (e) => { setErr(String(e)); setStep("failed"); }); };
+  const go = () => { if (!offer) return; setStep("downloading"); setEv({ phase: "downloading", have: 0, total: offer.size, error: "" }); officeGet(offer).catch((e) => { setErr(String(e)); setStep("failed"); }); };
+  return (
+    <div className="officeoffer small" data-testid="office-offer" dir="auto">
+      {step === "offer" && <><div className="mute">{line}</div>{why === "office_missing" && <button className="ghost" onClick={ask} data-testid="office-get">{t(lang, "office.get")}</button>}</>}
+      {step === "reading" && <div className="mute">{t(lang, "office.reading")}</div>}
+      {step === "ask" && offer && (
+        <><div data-testid="office-ask">{officeAsk(lang, offer)}</div>
+          <div className="row"><button className="gold" onClick={go} data-testid="office-download">{t(lang, "office.download")}</button>
+            <button className="ghost" onClick={() => setStep("hidden")} data-testid="office-notnow">{t(lang, "office.notNow")}</button></div></>
+      )}
+      {step === "downloading" && ev && (
+        <><div data-testid="office-progress">{progressLine(lang, ev)}</div>
+          <progress max={ev.total || 1} value={ev.have} />
+          <button className="ghost" onClick={() => { officeCancel(); }} data-testid="office-cancel">{t(lang, "office.cancel")}</button></>
+      )}
+      {step === "ready" && <div className="check" data-testid="office-ready">{t(lang, "office.ready")}</div>}
+      {step === "failed" && <><div className="coral" data-testid="office-failed">{failLine(lang, err)}</div><button className="ghost" onClick={ask} data-testid="office-retry">{t(lang, "office.tryAgain")}</button></>}
+    </div>
+  );
+}
+
 /** F-U1: the file card: icon, name, what code checked, Open / Folder. */
 function FileCard({ lang, f }: { lang: Lang; f: FileDetail }) {
   const [err, setErr] = useState("");
@@ -344,6 +384,7 @@ function FileCard({ lang, f }: { lang: Lang; f: FileDetail }) {
         {dl && <div className={"small " + (dl.warn ? "coral" : "check")} dir="auto" data-testid="file-design">{dl.text}</div>}
         {f.design && f.design.problems.length > 0 && <ul className={"small lines " + (dl?.warn ? "coral" : "mute")} data-testid="file-design-problems">{f.design.problems.slice(0, 5).map((x, i) => <li key={i} dir="auto">{pageProblem(lang, x)}</li>)}</ul>}
         {fixed && <div className="small mute" dir="auto" data-testid="file-fixed">{fixed}</div>}
+        {f.office && <OfficeOffer lang={lang} why={f.office} />}
         {f.design && (
           <details className="small designfold" data-testid="file-brief">
             <summary>{t(lang, "files.design.title")}</summary>

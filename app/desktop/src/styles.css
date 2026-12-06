@@ -396,3 +396,8 @@ button.tag { border: 0; cursor: pointer; font: inherit; font-size: 12px; }
 .filepages.slides { flex-wrap: wrap; max-inline-size: 260px; }
 .filepages.slides img { width: 124px; }
 @media (max-width: 640px) { .filepages.slides { max-inline-size: 100%; } .filepages.slides img { width: calc(50% - 3px); } }
+
+/* DOC-U4: the LibreOffice offer on a Word file's card */
+.officeoffer { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.officeoffer .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.officeoffer progress { width: 100%; max-width: 320px; height: 8px; accent-color: var(--gold, #c9a227); }

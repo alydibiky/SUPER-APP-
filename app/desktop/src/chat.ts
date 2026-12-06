@@ -90,6 +90,8 @@ export interface FileDetail {
   design?: DesignView | null;
   /** DS-W: the look a Word or PDF page got ("" = a company template). */
   paper?: string;
+  /** DOC-U4: why a Word file has no page pictures ("office_missing" → the card offers LibreOffice). */
+  office?: string;
 }
 /** DS1 + DS5: checks are [name, points, of]; problems [slide ("0" = whole deck), what, detail]. */
 export interface DesignView {
@@ -763,7 +765,7 @@ function previewFile(text: string) {
       previewCodeAnswer = null;
     }
     const file: FileDetail = word
-      ? { kind: "docx", name, path: "C:\\Users\\Ali\\Documents\\Super App\\" + name, size: 36922, formulas: 0, formulas_ok: 0, failed: [], money: [], rtl: true, template: "Adrighem letter.docx", tries: 1 }
+      ? { kind: "docx", name, path: "C:\\Users\\Ali\\Documents\\Super App\\" + name, size: 36922, formulas: 0, formulas_ok: 0, failed: [], money: [], rtl: true, template: "Adrighem letter.docx", tries: 1, office: "office_missing" }
       : { kind: "xlsx", name, path: allow ? "C:\\Users\\Ali\\Documents\\Super App\\" + name : "", size: 5126, formulas: 5, formulas_ok: 5, failed: [], money: PREVIEW_MONEY, rtl: false, template: "", tries: 1 };
     const done: ToolNote = { tool: "make_file", ok: allow, input: name.replace(/\.\w+$/, ""), output: allow ? "saved" : "money_no", file };
     return {

@@ -157,7 +157,7 @@ fn code_picks_asks_when_two_fit_and_change_holds_for_the_chat() {
 fn the_assistants_look_reaches_the_powerpoint() {
     let d0 = tmp("look");
     let docs = d0.join("Super App");
-    let f = FileTool { python: "python3".into(), maker: find_maker(None).unwrap(), work: d0.join("work"), templates: docs.join("Templates"), save_dir: docs, browser: None, fixed: Default::default(), brand: None, theme: Default::default(), look: Default::default() };
+    let f = FileTool { python: "python3".into(), maker: find_maker(None).unwrap(), work: d0.join("work"), templates: docs.join("Templates"), save_dir: docs, browser: None, fixed: Default::default(), brand: None, theme: Default::default(), look: Default::default(), tools: None };
     let d = ChatDesk::default().with_tools(ToolBox { files: Some(f), assistants: Some(store(&d0)), ..Default::default() });
     let (_, fleet) = two(&store(&d0));
     assert!(step(&d, "make the fleet deck", None).0.is_some());

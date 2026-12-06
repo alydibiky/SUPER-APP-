@@ -2356,3 +2356,128 @@ def paper_look(spec, brand):
 | style (in Word) | ستايل (في الوورد) | a saved set of font and colour that every heading uses, still editable in Word |
 | Content-Security-Policy | سياسة أمان المحتوى | a rule inside a web page saying what it may load |
 
+
+## Lesson 51 — Word pages as pictures, and LibreOffice only after your yes (صفحات الوورد كصور، وLibreOffice بس بعد موافقتك)
+
+**1. What we built and why.**
+*Everyday analogy:* a tailor doesn't hand over a suit straight from the pattern on paper. He puts it on the dummy first and looks at it. Until now the app made Word files "on paper" only: code read the words back from the file, but nobody looked at the **page**.
+*Real explanation:*
+- **DOC-U4:** after a Word file is saved, **LibreOffice** (a free office program, used unchanged as a separate program) opens a **copy** without a window and prints it to PDF. The same page check as for PDFs (Lesson 46) then reads it: every word there, nothing past the page edge, no empty page. It also makes small page pictures for the file card.
+- **Looking at the pages found a real bug in every Arabic Word file since Lesson 42:** the Arabic paragraphs sat on the **left**. In Word, "align right" on a right-to-left paragraph means "align to the end", and the end of an Arabic line is the left. Fixed: on right-to-left paragraphs the app no longer sets an alignment, so Word starts them on the right.
+- Also found and fixed: the Arabic title was small and not bold (Word keeps a separate size and bold for Arabic text: `szCs`, `bCs`). Tables had black grid lines (now light lines, with the header underlined in the look's colour). Equal column widths split "100" across two lines (each column now gets at least its longest word). Pages are now A4.
+- **LibreOffice isn't on Ali's laptop yet, and it's ~350 MB.** So the card on a Word file says why there are no pictures, with a **Get LibreOffice** button. The app reads the real size and checksum from LibreOffice's website, then asks: "Download LibreOffice 26.8.3? 357 MB, free (MPL-2.0 licence)…" → **Download / Not now**. Progress shows, Cancel works, and every failure is said in plain words.
+
+**2. The key code** (`app/desktop/src-tauri/src/office.rs`, `OfficeDesk::start`):
+```rust
+pub fn start(&self, seen: &Offer, emit: Emit) -> Result<(), String> {
+    let offer = self.offer.lock().unwrap().clone();       // the offer that was SHOWN to Ali
+    if offer.as_ref() != Some(seen) { return Err("not_asked".into()); } // any other → refused
+    // in the background:
+    //  1. download: resume, exact size, SHA-256 must match LibreOffice's own .meta4 file
+    //  2. verify: Windows signature must be Valid AND from "The Document Foundation"
+    //  3. unpack: msiexec /a into tools/libreoffice.new (nothing installed in Windows)
+    //  4. soffice found inside? → rename .new to libreoffice (old copy kept until then)
+    //  5. the installer is deleted
+}
+```
+- Line 2–3: the app can only download **exactly** what Ali saw: same version, size and checksum. A changed offer is refused.
+- Steps 1–2: two locks. A file that is changed on the way fails the checksum. A file that isn't really LibreOffice's fails the signature.
+- Step 4: if unpacking breaks halfway, the old working copy stays.
+
+**3. Safety.**
+- **Nothing is downloaded before your yes.** A test proves no folder and no byte exist before Download is tapped.
+- **No space surprise:** it needs 4 × the download free (unpacking) and checks that before starting.
+- **Your file is never touched:** LibreOffice works on a copy in a temporary folder, with its own throw-away settings (never yours), no network and a 90-second limit. A test checks the saved file's fingerprint (SHA-256) is the same after, and that nothing else is left in your folder.
+- **Without LibreOffice nothing breaks:** the file is still made and checked by code. Only the pictures are missing, and the card says so.
+- **Licence:** MPL-2.0 allows commercial use of the program as it is; the app doesn't change or ship LibreOffice's code, it downloads the official installer only when you ask.
+- **Said openly — not tested here:** the real download, the Windows signature check and `msiexec` unpacking can only run on Windows. Here they are replaced by stand-ins in the tests (`tests/office.rs`). They must be tried on the PX13.
+
+**4. How it looks.** The card: `docs/img/office_ask_{light,dark}.png`, `office_ask_phone_{light,dark}.png`, `office_progress_light.png`, `office_ready_{light,dark}.png`, `office_failed_light.png`. The real Word page drawn by LibreOffice: `docs/img/office_word_page.png` (Al-Sayer quote: LTM 1100 × 5 days × 1,200.000 = 6,000.000 + 350.000 transport = **6,350.000 KWD**, Arabic on the right).
+```
+ [DOCX] Letter Al-Sayer.docx
+        Arabic, right-to-left · template: Adrighem letter.docx
+        No page pictures yet: Word pages are drawn by LibreOffice (free)…  [Get LibreOffice]
+          → Download LibreOffice 26.8.3? 357 MB, free (MPL-2.0)…  [Download] [Not now]
+          → Downloading: 179 MB of 357 MB (50%)  ▓▓▓▓▓░░░░░  [Cancel]
+          → ✓ LibreOffice is ready: new Word files get page pictures and a page check.
+```
+
+**5. What the tests found.**
+- The alignment bug above (found by the page pictures, not by reading the file — that's why pictures matter).
+- **Seed 15 "missing 100":** a false alarm caused by the app, not the check. Equal column widths split "١٠٠" across two lines. Fixed in the maker (widths by content), not in the test.
+- **My own test mistakes, said openly:** in the Python generator a check had dead code that never ran (removed). In `tests/office.rs` one assertion compared the status with itself and could never fail; it now checks "not the app's copy" before the download and "the app's copy" after.
+- **Results:** first 10,000 Word files: 10 wrong, all "KWD" split as "KW / D" (a real layout bug, fixed: capitals are wider and cell padding counts). Full re-run of 10,000 + held-out 2,500 on the fixed code: results to be added.
+
+**6. Practice task.** The download stopped at 200 MB of 357 MB because the Wi-Fi dropped. What does the card say, and what happens when you tap Try again? (The connection line. The app asks the size again; the downloader continues from 200 MB because the part already downloaded is kept, and the whole file is still checked by SHA-256 at the end.)
+
+**7. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| headless | من غير شاشة | a program running with no window |
+| right-to-left (bidi) | من اليمين للشمال | text direction for Arabic; in Word "right" means "end" on such a paragraph |
+| checksum (SHA-256) | بصمة الملف | a long number made from the file; one changed byte changes it |
+| digital signature | توقيع رقمي | proof that a file comes from who it says (here The Document Foundation) |
+| unpack (msiexec /a) | فك الملفات | taking the files out of the installer without installing in Windows |
+| licence (MPL-2.0) | الرخصة | the rules for using the program; this one allows commercial use as it is |
+
+## Lesson 52 — Your own files: a new copy every time, checked against the original (ملفاتك: نسخة جديدة كل مرة، ومتراجعة على الأصل)
+
+**1. What we built and why.**
+*Everyday analogy:* a good office clerk never writes on your original contract. They photocopy it, write on the copy, then hold the copy next to the original and check that only what you asked for changed.
+*Real explanation:*
+- **DOC-U5 (engine part):** `app/sidecar/files/own_files.py` does six jobs on Ali's own PDF and Word files: **read** (pages, text, form fields, {{blanks}}), **merge**, **split**, **pages** (keep / re-order / turn PDF pages), **fill** (a PDF form or a Word file's `{{name}}` / `«name»` blanks), and **replace** (change words in a Word file).
+- **The AI decides what; code does it and checks it** (Ali's rule AI1). After each job, code reads the new file back and compares it with the originals: same pages in the asked order, every filled value there, and every other word exactly the same. If anything differs, the new file is deleted and the AI is told why, so Ali never opens a wrong copy.
+- **Word splits words into pieces** ("runs"). `{{client}}` can be stored as `{{cli` + `ent}}`. The code joins the pieces, finds the words, and puts the new text in the first piece, so the bold and the font stay the same.
+- **Arabic in a PDF form:** the form's own font can't draw Arabic. The PDF reader inside Edge then showed "مجموعة الساير" as "رياسلا ةعومجم". Now Arabic values are printed onto the page by the app's browser engine, joined and right to left, exactly inside the box. That box stops being editable, like a form filled in by hand.
+- **Which files the AI may touch** (`own_tool.rs`): only files Ali gave the chat, or files directly in Documents/Super App, found by name only. "../", full paths, folders and shortcuts (links) are refused.
+- **How Ali gives the file** (📎, drop, recent files, naming it) is his pick: options page https://claude.ai/artifact/RqyeYecMNDW3MHsR9ZoNY4. That screen and the chat tool wait for his pick.
+
+**2. The key code** (`own_files.py`, `run`):
+```python
+before = {f: sha(f) for f in files}            # fingerprint of every original
+made = op_merge(files, out_dir)                # …or split / pages / fill / replace
+untouched = all(sha(f) == h for f, h in before.items())
+problems = [p for _, bad in made for p in bad]  # each job checked its own result
+if not untouched: problems.append("the original changed")
+if problems:
+    for path in made_paths: os.remove(path)     # a wrong copy is never left for Ali
+    return {"ok": False, "refused": "check_failed", "detail": ...}
+```
+- Line 1: a SHA-256 fingerprint of each original before anything runs.
+- Line 4: the same fingerprint after. One changed byte would be caught.
+- Lines 6–8: any problem → the new file is removed and the AI is told why.
+
+**3. Safety.**
+- **Never replaces a file:** the new copy is "Quote (edited).pdf", then "Quote (edited) 2.pdf" if that name is taken. A test puts a file with that name in the folder first and checks it's untouched.
+- **Only real files:** a file is judged by its first bytes, not its name. A program renamed "x.pdf" is refused. A password-locked PDF is refused as "locked" (the app never guesses passwords). The limit is 100 MB and 2,000 pages.
+- **No half copies:** Word parts the code can't copy safely (charts, embedded files, footnotes, comments) are refused for merge/split, with the reason.
+- **PDF words are not edited** (a PDF has no paragraphs to change safely). The AI is told to make a new PDF instead.
+- **Nothing leaves the laptop**, and nothing extra appears in Ali's folder: temporary files go to a temp folder that is removed.
+
+**4. How it looks.** The options page above shows each way on the real chat window, with Ali's examples: merge 1 + 2 = 3 pages; 7 days × 1,200.000 = 8,400.000 + 350.000 = 8,750.000 KWD; split 12 = 4 + 8 pages.
+```
+ you ─ Quote Al-Sayer.pdf + Terms.pdf ─▶ own_file(merge) ─▶ Quote Al-Sayer (merged).pdf
+                                            │ checks: 3 pages = 1 + 2, each page's words = its source page
+                                            │ originals' fingerprints unchanged
+                                            └─ wrong? → copy deleted, AI told why
+```
+
+**5. What the tests found.**
+- **Turned pages read differently:** after turning a page, its words come out in a different order, so my first check called correct pages wrong. Fixed in the app's check: it compares each page's words, not their order.
+- **Arabic form values drawn backwards** in Edge's PDF reader. Fixed by printing them with the browser engine (above). The check reads them back the way pages.py reads Arabic (both directions).
+- **Locked PDFs said "failed" instead of "locked"** when only read. Found by a unit test; the generator had no locked case, so one was added. Fixed in the one place every job passes through.
+- **The app's own run (python3 -I) couldn't find its helper files**, so merged PDFs had no page pictures. The in-process generator couldn't see this; the Rust test that runs the real command did. Fixed the same way maker.py does it.
+- **Breaking the app on purpose:** a value never printed, a page dropped from a merge, and a find-and-replace that ignores split runs were each caught by the generator.
+- **Results:** 400 cases (27 shapes, 100 must-refuse): 0 wrong. The 10,000 + held-out 2,500 runs: results to be added.
+
+**6. Practice task.** Ali gives "Letter Al-Sayer.docx" and says "change 5 days to 7 days". In the file, "5 days" is stored as two runs: "5 da" (bold) and "ys". What does the new copy contain, and is "7 days" bold? (Yes: "7 days" goes into the first run, which is bold, and the second run becomes empty. Everything else is checked to be word for word the same, and the original isn't touched.)
+
+**7. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| run (in Word) | قطعة نص | a piece of text with one formatting; one word can be split over several |
+| form field | خانة في الفورم | a box in a PDF you can type into |
+| placeholder / blank | فراغ للملء | a spot like {{client}} waiting for a value |
+| fingerprint (SHA-256) | بصمة الملف | a number made from the file; one changed byte changes it |
+| flatten | تثبيت على الصفحة | turning a typed box into printed text on the page |
+| symbolic link (shortcut) | اختصار | a file that points to another file; never followed here |
