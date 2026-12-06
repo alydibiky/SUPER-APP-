@@ -26,7 +26,7 @@ pub mod tester;
 pub mod tester_desk;
 pub mod web_turn;
 
-use host::{find_server, EngineHost, LoadOut, ModelOut, StatusOut, DEFAULT_BUDGET_MB};
+use host::{find_server, EngineHost, LoadOut, ModelOut, StatusOut};
 use models::{ModelsDesk, ViewOut};
 use std::sync::Arc;
 use tauri::{Emitter, Manager};
@@ -1003,10 +1003,12 @@ pub fn run() {
                 .split_whitespace()
                 .map(String::from)
                 .collect();
-            let budget = std::env::var("SUPERAPP_BUDGET_GB")
-                .ok()
-                .and_then(|v| v.trim().parse::<u64>().ok())
-                .map_or(DEFAULT_BUDGET_MB, |g| g * 1024);
+            // B3: plan with the GPU memory Windows reports (64 GB now: the brain and Jais take turns;
+            // 96 GB later: both stay loaded), not a fixed number.
+            let budget = superapp_engine::hardware::engine_budget_mb(
+                std::env::var("SUPERAPP_BUDGET_GB").ok().and_then(|v| v.trim().parse::<u64>().ok()),
+                superapp_engine::hardware::gpu_mb(),
+            );
             let mut host = EngineHost::new(program, extra, budget);
             // Models live in the app's own folder (everything inside the app). SUPERAPP_MODELS_DIR is for development.
             host.models_dir = std::env::var("SUPERAPP_MODELS_DIR")
@@ -1023,6 +1025,7 @@ pub fn run() {
             // The model list is built into the app and checked by tests; if it ever failed to read, the screen shows an empty list.
             let catalog = superapp_engine::catalog::parse(superapp_engine::catalog::TEAM_P)
                 .unwrap_or_default();
+            host.catalog = catalog.clone();
             if host.pinned.is_empty() {
                 host.pinned = catalog
                     .iter()

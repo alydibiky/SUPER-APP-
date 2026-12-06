@@ -521,3 +521,8 @@ button.mini { padding: 3px 10px; font-size: .85em; min-height: 0; }
   .wizdots { gap: 10px; font-size: 12px; }
   .wizdots li:not(.on) { font-size: 0; gap: 0; }
 }
+
+/* T2 (Ali's pick 2026-12-06): the big brain's work under step 1, before Jais's reply */
+.workbox { background: var(--card); border: 1px solid var(--line); border-inline-start: 3px solid var(--mute); border-radius: 10px; padding: 6px 12px; margin: 2px 0 6px; }
+.workbox summary { cursor: pointer; }
+.workbox .pre { color: var(--mute); font-size: 12.5px; line-height: 1.55; margin-top: 4px; }

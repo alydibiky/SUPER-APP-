@@ -8,5 +8,6 @@ export default defineConfig({
   clearScreen: false,
   server: { port: 1420, strictPort: true },
   build: { target: "es2022", outDir: "dist" },
-  test: { include: ["tests/**/*.test.ts"] },
+  // 30 s: the 10,000-case generators can pass 5 s on a busy machine (found 2026-12-06 while the Rust suites ran)
+  test: { include: ["tests/**/*.test.ts"], testTimeout: 30_000 },
 });

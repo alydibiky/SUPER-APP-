@@ -17,7 +17,7 @@ type R = ReturnType<typeof rng>;
 const JOBS: Job[] = ["General", "EgyptianArabic", "Coding", "Search", "Photos", "SecondOpinion"];
 const STATES: ItemState[] = ["loaded", "loading", "installed", "downloading", "failed", "paused", "missing"];
 const ERRORS = ["no_space", "checksum", "size", "network", "disk", "move", "weird_new_code"];
-const NAMES = ["Qwen3.8-Flash-Next GSQ-RCO Q2_0 + vision", "Jais-3-MoVA-36B-A4B Q4_K_M", "Gemma 4 31B", "Model عربي 7B", "x", "A very long model name that goes on and on Q8_0"];
+const NAMES = ["Qwen3.8-Flash-Next GSQ-RCO IQ3_S + vision", "Jais-3-MoVA-36B-A4B Q4_K_M", "Gemma 4 31B", "Model عربي 7B", "x", "A very long model name that goes on and on Q8_0"];
 
 function randomView(r: R): View {
   const n = r.int(1, 8);
@@ -161,11 +161,12 @@ describe("the preview uses the real model list", () => {
   const v = previewView();
   it("six models, real sizes (MB, rounded up) that add up", () => {
     expect(v.items.map((x) => x.id)).toEqual(["brain", "jais", "search", "rerank", "coder", "gemma"]);
-    expect(v.items.map((x) => x.size_mb)).toEqual([64213, 21332, 4082, 610, 20963, 18619]);
+    // B3 (2026-12-06): the 3.5-bit brain, 84,525,205,664 bytes = 80,610 MB (was 64,213 with Q2_0)
+    expect(v.items.map((x) => x.size_mb)).toEqual([80610, 21332, 4082, 610, 20963, 18619]);
     expect(v.preview).toBe(true);
   });
-  it("only the Brain is pinned; the reranker helps Search", () => {
-    expect(v.items.filter((x) => x.pinned).map((x) => x.id)).toEqual(["brain"]);
+  it("nothing is pinned (B3-U3: the brain and Jais take turns at 64 GB); the reranker helps Search", () => {
+    expect(v.items.filter((x) => x.pinned).map((x) => x.id)).toEqual([]);
     expect(itemRole("en", v.items[3], v.items)).toBe("Helps Search in your files sort the results");
   });
   it("the first suggestion is Egyptian Arabic (Jais) only when it is missing; else Coding", () => {

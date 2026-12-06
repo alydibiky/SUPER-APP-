@@ -201,6 +201,9 @@ If even 64 GB fails: Qwen3.8-27B as thinker (22 GB) + Nemotron 3.5 Bolt 2-bit (2
 Ali won't sell the Super App, so licence limits for *selling* don't apply. The Qwen Community License allows internal/personal use.
 **Exception:** anything that serves **other people** (Attune users, Gmail auto-replies to users, the Attune-agents link in FULL_PLAN §10–11) must use Apache/MIT models. Giving a third party the model's outputs ends the "internal use" exemption.
 
+### B3 — what the app uses now (Ali's pick, 2026-12-06)
+The brain is **Qwen3.8-Flash-Next GSQ-RCO IQ3_S + vision** (`app/engine/catalog/team_p.json`, files 54,817,524,224 + 28,800,138,432 + 907,543,008 bytes = 78.7 GB; same commit ed59f92…). Its second file holds only the per-layer lookup table (`per_layer_token_embd.weight`), kept in normal memory by `override-tensor = per_layer_token_embd=CPU`, so 51.9 GB goes on the GPU. Not pinned: at 64 GB GPU memory the brain and Jais take turns; at 96 GB both stay. Egyptian questions: the brain thinks, Jais writes, code checks the numbers (T2, Lesson 59). The table below is the earlier research.
+
 ### Team P: "Personal max" ⭐ new recommendation
 | Role | Model | Size | Notes |
 |---|---|---|---|

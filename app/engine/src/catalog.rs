@@ -12,6 +12,9 @@ pub const TEAM_P: &str = include_str!("../catalog/team_p.json");
 /// The meaning model for web search (R3), apart from Team P so the chooser never picks it for chat.
 pub const MEANING: &str = include_str!("../catalog/meaning.json");
 
+/// Engine settings the app sets itself; a model list may never set them.
+const ENGINE_KEYS_APP_SETS: [&str; 10] = ["model", "m", "mmproj", "host", "port", "alias", "a", "api-key", "load-on-startup", "embeddings"];
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileEntry {
     pub path: String,
@@ -31,6 +34,9 @@ pub struct Model {
     pub licence: String,
     pub licence_note: [String; 2], // English, Arabic
     pub files: Vec<FileEntry>,
+    /// Extra engine settings for this model only (llama.cpp argument → value), written into the
+    /// engine's preset file. B3-U2: the brain keeps its big lookup table in normal memory.
+    pub engine: Vec<(String, String)>,
 }
 
 impl Model {
@@ -111,6 +117,25 @@ pub fn parse(text: &str) -> Result<Vec<Model>, String> {
                 if main.iter().filter(|m| m.ends_with(&tag)).count() != 1 { return Err(e(&format!("part {k} of {n} missing or doubled"))); }
             }
         }
+        let mut engine = Vec::new();
+        if let Some(map) = m.get("engine") {
+            for (k, v) in map.as_object().ok_or_else(|| e("engine must be a map"))? {
+                let v = v.as_str().ok_or_else(|| e(&format!("engine {k}: value is not text")))?;
+                // keys are plain llama.cpp argument names; never one the app itself sets (which model,
+                // where, which port): those would point the engine at the wrong file or the wrong door
+                if k.is_empty() || !k.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-') || k.starts_with('-') {
+                    return Err(e(&format!("engine key {k}: lower-case letters, digits or '-'")));
+                }
+                if ENGINE_KEYS_APP_SETS.iter().any(|x| k == x || k.starts_with("models-") || k.starts_with("hf-")) {
+                    return Err(e(&format!("engine key {k}: the app sets this itself")));
+                }
+                // one line, nothing that could start a new section or a comment in the preset file
+                if v.trim().is_empty() || v.trim() != v || v.chars().any(|c| c.is_control() || c == '[' || c == ']' || c == ';' || c == '#') {
+                    return Err(e(&format!("engine {k}: value must be one plain line")));
+                }
+                engine.push((k.clone(), v.to_string()));
+            }
+        }
         out.push(Model {
             id: id.clone(),
             name: s("name").ok_or_else(|| e("no name"))?,
@@ -122,6 +147,7 @@ pub fn parse(text: &str) -> Result<Vec<Model>, String> {
             licence: s("licence").ok_or_else(|| e("no licence"))?,
             licence_note: [note[0].clone(), note[1].clone()],
             files,
+            engine,
         });
     }
     for m in &out {
@@ -174,4 +200,38 @@ pub fn move_in(model: &Model, downloads_dir: &Path, models_dir: &Path) -> Result
     std::fs::create_dir_all(models_dir).map_err(|e| e.to_string())?;
     std::fs::rename(&from, &to).map_err(|e| e.to_string())?;
     Ok(to)
+}
+
+/// The engine's preset file (`--models-preset`), one section per installed model. Each section names
+/// the model's own files (so an old file left in the folder can never be loaded by mistake) and adds
+/// its `engine` settings. Models not installed get no section: llama.cpp would list them as broken.
+/// The meaning model's section (R3) is added by the caller. "" when nothing is installed.
+pub fn router_presets(models: &[Model], models_dir: &Path) -> String {
+    let path = |m: &Model, f: &FileEntry| models_dir.join(&m.id).join(local_name(&f.path)).to_string_lossy().replace('\\', "/");
+    let mut out = String::new();
+    for m in models.iter().filter(|m| is_installed(m, models_dir)) {
+        out.push_str(&format!("[{}]\n", m.id));
+        // the main file: part 1 of a split model, else the one file that is not the vision file
+        let main = m.files.iter().find(|f| local_name(&f.path).contains("-00001-of-"))
+            .or_else(|| m.files.iter().find(|f| !local_name(&f.path).starts_with("mmproj")));
+        let vision = m.files.iter().find(|f| local_name(&f.path).starts_with("mmproj"));
+        for (k, f) in [("model", main), ("mmproj", vision)] {
+            // A path llama.cpp's preset reader would cut short is left out: the engine still finds the
+            // files in the model's own folder by itself.
+            if let Some(p) = f.map(|f| path(m, f)).filter(|p| ini_safe(p)) {
+                out.push_str(&format!("{k} = {p}\n"));
+            }
+        }
+        for (k, v) in &m.engine {
+            out.push_str(&format!("{k} = {v}\n"));
+        }
+        out.push('\n');
+    }
+    out
+}
+
+/// A value llama.cpp's preset reader keeps whole: one line, no `;` or `#` (they start a comment
+/// there, even in the middle of a line), no space at either end.
+pub fn ini_safe(v: &str) -> bool {
+    !v.is_empty() && v.trim() == v && !v.chars().any(|c| c.is_control() || c == ';' || c == '#')
 }

@@ -7,7 +7,7 @@ import { gb } from "../src/format";
 import { localDigits } from "../src/i18n";
 import type { ItemState } from "../src/models";
 import type { Row, WizModel } from "../src/wizard";
-import { canChat, firstLine, gpuName, guideSteps, minutesLeft, modelsButton, rowNeed, rowValue, shortName, totalBar } from "../src/wizardText";
+import { canChat, firstLine, gpuName, totalLine, guideSteps, minutesLeft, modelsButton, rowNeed, rowValue, shortName, totalBar } from "../src/wizardText";
 
 function rng(seed: number) {
   let a = seed >>> 0;
@@ -17,7 +17,7 @@ const pick = <T,>(r: () => number, xs: T[]) => xs[Math.floor(r() * xs.length)];
 const int = (r: () => number, lo: number, hi: number) => lo + Math.floor(r() * (hi - lo + 1));
 
 const NAMES: [string, string][] = [
-  ["Jais-3-MoVA-36B-A4B Q4_K_M", "Jais-3"], ["Qwen3.8-Flash-Next GSQ-RCO Q2_0 + vision", "Qwen3.8"], ["Gemma 4 31B Q4_K_M + vision", "Gemma"],
+  ["Jais-3-MoVA-36B-A4B Q4_K_M", "Jais-3"], ["Qwen3.8-Flash-Next GSQ-RCO IQ3_S + vision", "Qwen3.8"], ["Gemma 4 31B Q4_K_M + vision", "Gemma"],
   ["  Jais-3 ", "Jais-3"], ["Llama-3.3-70B", "Llama-3.3"], ["Mistral-7B", "Mistral"], ["phi", "phi"], ["Qwen3-Embedding-4B Q8_0", "Qwen3"],
 ];
 const GPUS: [string, string][] = [
@@ -114,7 +114,9 @@ describe("W: wizard lines", () => {
   });
   it("the mock-up example, with the real list's sizes", () => {
     const jais: WizModel = { id: "jais", name: "Jais-3-MoVA-36B-A4B Q4_K_M", job: "EgyptianArabic", size_mb: 21_332, licence: "Apache-2.0", note_en: "", note_ar: "", state: "missing", have_mb: 0, eta_s: null, error: "" };
-    const brain: WizModel = { ...jais, id: "brain", name: "Qwen3.8-Flash-Next GSQ-RCO Q2_0 + vision", job: "General", size_mb: 64_213 };
+    const brain: WizModel = { ...jais, id: "brain", name: "Qwen3.8-Flash-Next GSQ-RCO IQ3_S + vision", job: "General", size_mb: 80_610 };
+    // B3: both together 101,942 MB = 99.6 GB (exact bytes 106,893,225,600 / 2^30 = 99.55)
+    expect(totalLine("en", jais.size_mb + brain.size_mb)).toBe("Total 99.6 GB");
     expect(firstLine("en", [jais, brain])).toBe("Jais-3 first (20.8 GB), so you can chat in about 15 min on a 200 Mbit/s line; the big brain keeps downloading in the background.");
     expect(minutesLeft(jais)).toBe(15);
     expect(guideSteps("en", 64)[2]).toBe("Find “Memory Allocated to GPU” and choose 64 GB.");

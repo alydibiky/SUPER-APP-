@@ -1,15 +1,16 @@
 {
-  "note": "Team P (docs/MODELS.md). Read from the Hugging Face API on 2026-12-03: every file pinned to a commit, with its exact size and SHA-256. Re-read with app/engine/catalog/README.md before changing.",
+  "note": "Team P (docs/MODELS.md). Read from the Hugging Face API on 2026-12-03 (the brain switched to IQ3_S on 2026-12-06, Ali's pick B3): every file pinned to a commit, with its exact size and SHA-256. Re-read with app/engine/catalog/README.md before changing.",
   "models": [
     {
-      "id": "brain", "name": "Qwen3.8-Flash-Next GSQ-RCO Q2_0 + vision",
-      "jobs": ["General", "Photos"], "pinned": true,
+      "id": "brain", "name": "Qwen3.8-Flash-Next GSQ-RCO IQ3_S + vision",
+      "jobs": ["General", "Photos"], "pinned": false,
       "repo": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF", "commit": "ed59f92082b1e93c0e96d60a8b11aab089b52f09",
       "licence": "Qwen Community 1.0 (base model; the quant repo says Apache-2.0)",
+      "engine": {"override-tensor": "per_layer_token_embd=CPU"},
       "licence_note": ["Free for your own use. Not for a paid AI work-assistant product.", "مجاني لاستخدامك الشخصي. مش لمنتج مساعد شغل مدفوع."],
       "files": [
-        {"path": "Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf", "size": 37623740192, "sha256": "69820c02ec7d0b45ef2ebb19d6620299db749fe2aded7f39f93c6b88b199b720"},
-        {"path": "Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf", "size": 28800138432, "sha256": "316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113"},
+        {"path": "IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf", "size": 54817524224, "sha256": "4c1eb2ceb4915e1192f4f386021897bde56a97f40a0bb78bb86465e0f7d2aca3"},
+        {"path": "IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf", "size": 28800138432, "sha256": "316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113"},
         {"path": "mmproj-Qwen3.8-Flash-Next-BF16.gguf", "size": 907543008, "sha256": "b1a82259702816a5330d7bd7607cd9676b11780e79ff7348c21103ff3ce49bd0"}
       ]
     },

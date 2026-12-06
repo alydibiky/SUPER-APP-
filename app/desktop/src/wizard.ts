@@ -19,7 +19,7 @@ export interface WizardFile { done: boolean; name: string; done_ms: number }
 // ---- preview stand-in (not a real laptop): the mock-up's example, with the real model list's sizes ----
 const PREVIEW_MODELS: WizModel[] = [
   { id: "jais", name: "Jais-3-MoVA-36B-A4B Q4_K_M", job: "EgyptianArabic", size_mb: 21_332, licence: "Apache-2.0", note_en: "Free, also for business use.", note_ar: "مجاني، وكمان للشغل التجاري.", state: "missing", have_mb: 0, eta_s: null, error: "" },
-  { id: "brain", name: "Qwen3.8-Flash-Next GSQ-RCO Q2_0 + vision", job: "General", size_mb: 64_213, licence: "Qwen Community 1.0 (base model; the quant repo says Apache-2.0)", note_en: "Free for your own use. Not for a paid AI work-assistant product.", note_ar: "مجاني لاستخدامك الشخصي. مش لمنتج مساعد شغل مدفوع.", state: "missing", have_mb: 0, eta_s: null, error: "" },
+  { id: "brain", name: "Qwen3.8-Flash-Next GSQ-RCO IQ3_S + vision", job: "General", size_mb: 80_610, licence: "Qwen Community 1.0 (base model; the quant repo says Apache-2.0)", note_en: "Free for your own use. Not for a paid AI work-assistant product.", note_ar: "مجاني لاستخدامك الشخصي. مش لمنتج مساعد شغل مدفوع.", state: "missing", have_mb: 0, eta_s: null, error: "" },
 ];
 let preview = { done: false, name: "", gpu_mb: 4096, models: PREVIEW_MODELS.map((m) => ({ ...m })), queue: false };
 

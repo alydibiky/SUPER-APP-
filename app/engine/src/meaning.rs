@@ -27,7 +27,10 @@ pub fn installed_file(models_dir: &Path) -> Option<PathBuf> {
 /// on and mean pooling (as the model card says). Written only when the model is installed: a preset
 /// for a missing model would show up as a broken model.
 pub fn router_preset(file: &Path) -> String {
-    format!("[{ID}]\nmodel = {}\nembeddings = true\npooling = mean\nctx-size = 2048\nbatch-size = 512\nubatch-size = 512\n", file.to_string_lossy().replace('\\', "/"))
+    let path = file.to_string_lossy().replace('\\', "/");
+    // a path the preset reader would cut short (`;` or `#`) is left out: the engine finds the file in its folder
+    let model = if crate::catalog::ini_safe(&path) { format!("model = {path}\n") } else { String::new() };
+    format!("[{ID}]\n{model}embeddings = true\npooling = mean\nctx-size = 2048\nbatch-size = 512\nubatch-size = 512\n")
 }
 
 /// Asks the meaning model for fingerprints of texts, in order (the query first, then paragraphs).

@@ -1,4 +1,5 @@
 // The chat's state and every line it shows, in one place, from exact numbers. The screen only draws.
+import { shortName } from "./wizardText";
 import type { AttachView } from "./attach";
 import { fullCard, type DateCard } from "./chat";
 import type { ChatEvent, ChatRow, CheckedCite, CheckedNum, MoneyAsk, MoneyCard, MoneyChoice, SavedFrom, SavedTurn, Source } from "./chat";
@@ -25,6 +26,10 @@ export interface Turn {
   loadMs?: number;
   /** R-U3: the big brain offered instead ("Answer with the big brain instead"). */
   other?: string;
+  /** T2 (Ali's pick 2026-12-06): step 1, the big brain worked it out (its work, its switch time). */
+  think?: { model: string; loadMs: number; text: string };
+  /** T2: code's number check of Jais's reply: ok | fixed | brain | load. */
+  writer?: string;
   unload: string[];
   loading: boolean;
   done?: { finish: string; first_ms: number | null; total_ms: number; load_ms: number };
@@ -85,7 +90,11 @@ export function apply(turn: Turn, e: ChatEvent): Turn {
   switch (e.kind) {
     case "plan": return { ...turn, job: e.job, sure: e.sure, model: e.model, why: e.why, unload: e.unload };
     case "loading": return { ...turn, loading: true, model: e.model };
-    case "route": return { ...turn, loading: false, model: e.model, loadMs: e.load_ms, other: e.other ?? undefined };
+    case "route": return e.step === 1
+      ? { ...turn, loading: false, think: { model: e.model, loadMs: e.load_ms, text: "" } }
+      : { ...turn, loading: false, model: e.model, loadMs: e.load_ms, other: e.other ?? undefined };
+    case "work": return { ...turn, loading: false, think: { model: turn.think?.model ?? "", loadMs: turn.think?.loadMs ?? 0, text: e.all ? e.text : (turn.think?.text ?? "") + e.text } };
+    case "writer": return { ...turn, writer: e.state };
     case "token": return { ...turn, loading: false, answer: turn.answer + e.text };
     case "ask": return { ...turn, loading: false, ask: { code: e.code, detail: e.detail } };
     case "thinking": return { ...turn, loading: false, thinking: turn.thinking + e.text };
@@ -158,7 +167,8 @@ export function metaLine(lang: Lang, turn: Turn, names: Record<string, string>):
   if (turn.why === "manual") parts.push(t(lang, "chat.yourPick"));
   if (turn.done?.first_ms != null) parts.push(t(lang, "chat.first", { s: secs(turn.done.first_ms) }));
   // the load time is said once, before the answer, by routeLine (R-U1)
-  if (turn.done && turn.done.load_ms > 0 && !routeLine(lang, turn, names)) parts.push(t(lang, "chat.loaded", { s: secs(turn.done.load_ms) }));
+  // (T2: the step lines say the switch times)
+  if (turn.done && turn.done.load_ms > 0 && !routeLine(lang, turn, names) && !turn.think) parts.push(t(lang, "chat.loaded", { s: secs(turn.done.load_ms) }));
   if (turn.done?.finish === "stopped_by_you") parts.push(t(lang, "chat.stopped"));
   if (turn.done?.finish === "length") parts.push(t(lang, "chat.cut"));
   if (turn.web?.sources) parts.push(t(lang, "web.meta", { n: turn.web.sources.filter((s) => s.opened).length }));
@@ -172,6 +182,8 @@ const ROUTE_JOBS = ["General", "EgyptianArabic", "Coding", "Search", "Photos", "
 export function routeLine(lang: Lang, turn: Turn, names: Record<string, string>): string {
   // one source for the number, so a live chat and the same chat reopened always say the same
   const ms = turn.loadMs ?? turn.done?.load_ms ?? 0;
+  // T2: a two-step answer has its own two lines (twoStepLines)
+  if (turn.think) return "";
   if (!turn.model || !(ms > 0) || turn.why?.match(/^(tool_|hijri|money)/)) return "";
   const name = names[turn.model] ?? turn.model;
   const job = turn.job && ROUTE_JOBS.includes(turn.job) ? turn.job : "General";
@@ -182,6 +194,27 @@ export function routeLine(lang: Lang, turn: Turn, names: Record<string, string>)
   // a switch always took some time: never "loaded in 0.0 s"
   return t(lang, "route.line", { who, role, s: secs(Math.max(ms, 100)) });
 }
+
+/** T2: the two step lines, "🔀 Step 1: Qwen3.8 (big brain) works it out · switched in 9.4 s" and
+ * "🔀 Step 2: Jais-3 writes it in Egyptian Arabic · …". Always shown for a two-step answer (Ali sees
+ * who did what); the switch time only when a load happened. Step 2 waits until Jais has come in. */
+export function twoStepLines(lang: Lang, turn: Turn, names: Record<string, string>): [string, string] | null {
+  if (!turn.think) return null;
+  const short = (id: string) => shortName(names[id] ?? id);
+  const sw = (ms: number) => (ms > 0 ? t(lang, "route.switched", { s: secs(Math.max(ms, 100)) }) : "");
+  const one = t(lang, "route.step1", { model: short(turn.think.model) }) + sw(turn.think.loadMs);
+  const two = turn.model && turn.model !== turn.think.model && turn.writer !== "load" ? t(lang, "route.step2", { model: short(turn.model) }) + sw(turn.loadMs ?? 0) : "";
+  return [one, two];
+}
+
+/** T2: code's check of Jais's reply, in one line ("" when all was fine). */
+export function writerLine(lang: Lang, turn: Turn): string {
+  return turn.writer && turn.writer !== "ok" ? t(lang, ("chat.writer." + turn.writer) as Key) : "";
+}
+
+/** The big brain's work as Ali reads it: without the RESULT marker anywhere in a line (the code reads it;
+ * found by the generator: a marker in the middle of a line was shown). Same rule as Rust's `shown_work`. */
+export const workText = (text: string) => text.split("\n").map((l) => l.replace(/\s*RESULT:\s*/g, (_m, at: number) => (at === 0 ? "" : " "))).join("\n").trim();
 
 /** R-U3: the "Answer with the big brain instead" button, only after a whole answer from another model. */
 export const offerBrain = (turn: Turn): string | null =>
@@ -218,6 +251,7 @@ export function fromSaved(s: SavedTurn): Turn {
     ...(s.files?.length ? { files: s.files } : {}),
     user: s.user, answer: s.answer, thinking: s.thinking, job: s.job || undefined, sure: true, model: s.model || undefined, why: s.why || undefined,
     unload: [], loading: false, loadMs: s.load_ms, other: s.other ?? undefined,
+    ...(s.think ? { think: { model: s.think.model, loadMs: s.think.load_ms, text: s.think.text } } : {}), ...(s.writer ? { writer: s.writer } : {}),
     done: { finish: s.finish || "stop", first_ms: s.first_ms, total_ms: s.total_ms, load_ms: s.load_ms },
     ask: s.ask ? { code: s.ask[0], detail: s.ask[1] } : undefined,
     web: s.web ? { query: s.web.query, at: s.web.at || undefined, sources: s.web.failed ? undefined : s.web.sources, failed: s.web.failed ?? undefined, steps: s.web.steps ?? [], checked: s.web.checked ?? [], cites: s.web.cites ?? [], copies: s.web.copies ?? [], depth: s.web.depth || undefined, saved: s.web.saved ?? undefined } : undefined,

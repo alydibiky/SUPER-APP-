@@ -11,7 +11,7 @@ function rng(seed: number) {
   return { next, int: (lo: number, hi: number) => lo + Math.floor(next() * (hi - lo + 1)), pick: <T,>(xs: readonly T[]) => xs[Math.floor(next() * xs.length)] };
 }
 const WORDS = ["Hi", " there", "مرحبا", " يا علي", "\n", "😀", " 100", " طن", "{n}", " كده", "", "Qwen3.8"];
-const NAMES: Record<string, string> = { brain: "Qwen3.8-Flash-Next GSQ-RCO Q2_0 + vision", jais: "Jais-3-MoVA-36B-A4B Q4_K_M" };
+const NAMES: Record<string, string> = { brain: "Qwen3.8-Flash-Next GSQ-RCO IQ3_S + vision", jais: "Jais-3-MoVA-36B-A4B Q4_K_M" };
 const CODES = ["engine_not_ready", "busy", "empty", "nothing_downloaded", "nothing_fits", "manual_too_big", "load", "engine", "in_stream", "brand_new"];
 
 function check(seed: number): string[] {
@@ -72,7 +72,7 @@ describe("exact rules", () => {
   it("a stopped answer says so; an unknown error still reads well", () => {
     let tn = apply(newTurn("x"), { kind: "plan", job: "General", sure: true, model: "brain", why: "manual", unload: [] });
     tn = apply(tn, { kind: "done", model: "brain", finish: "stopped_by_you", first_ms: 245, total_ms: 300, load_ms: 420 });
-    expect(metaLine("en", tn, NAMES)).toBe("Everyday questions (the Brain) · Qwen3.8-Flash-Next GSQ-RCO Q2_0 + vision · your pick · first word in 0.2 s · stopped by you");
+    expect(metaLine("en", tn, NAMES)).toBe("Everyday questions (the Brain) · Qwen3.8-Flash-Next GSQ-RCO IQ3_S + vision · your pick · first word in 0.2 s · stopped by you");
     // R-U1 (2026-12-06): the load time moved to the line before the answer, said once
     expect(routeLine("en", tn, NAMES)).toContain("loaded in 0.4 s");
     expect(metaLine("ar", tn, NAMES)).toContain("Qwen3.8-Flash-Next");

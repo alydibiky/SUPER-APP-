@@ -10,6 +10,16 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use superapp_engine::jobs::clean;
 
+/// T2 step 1: which big brain worked it out, how long its switch took, and its work.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct SavedThink {
+    pub model: String,
+    #[serde(default)]
+    pub load_ms: u64,
+    #[serde(default)]
+    pub text: String,
+}
+
 /// One question and its answer, with what the screen shows under it.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
 pub struct SavedTurn {
@@ -34,6 +44,12 @@ pub struct SavedTurn {
     /// R-U3: the big brain offered for "Answer with the big brain instead" (None = it answered, or a tool did).
     #[serde(default)]
     pub other: Option<String>,
+    /// T2: step 1 of a two-step answer (the big brain worked it out, then Jais wrote the reply).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub think: Option<SavedThink>,
+    /// T2: code's number check of Jais's reply: ok | fixed | brain | load ("" = one step).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub writer: String,
     /// The calculator or calendar asked instead of guessing: (code, detail).
     #[serde(default)]
     pub ask: Option<(String, String)>,

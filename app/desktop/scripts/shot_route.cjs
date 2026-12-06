@@ -1,4 +1,4 @@
-// R (Ali's OK R-U1–R-U3, 2026-12-06): the switch line before the answer ("🔀 Arabic question → the Arabic
+// R (Ali's OK R-U1–R-U3, 2026-12-06; Arabic part changed by T2 the same day): the switch line before the answer ("🔀 Arabic question → the Arabic
 // expert (…) · loaded in 6.1 s"), the model line after it, and "Answer with the big brain instead" (this one
 // question only, then back to automatic). Preview stand-ins (load times are examples until the PX13 measures).
 // English, light + dark, 1280 + 390. Usage: npm run dev (port 1420), then NODE_PATH=$(npm root -g) node scripts/shot_route.cjs
@@ -28,30 +28,21 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   let turn = page.locator(".turn").last();
   if (await turn.getByTestId("chat-route").count()) fail(`${tag}: switch line with no switch`);
   if (await turn.getByTestId("chat-brain").count()) fail(`${tag}: brain offered to the brain`);
-  // 2. Arabic: switch to the Arabic expert → R-U1 line before, R-U2 after, R-U3 button
+  // 2. Arabic: T2 (Ali's pick 2026-12-06) — two step lines instead of the one-model line, no offer
   await ask(page, "chat-input", Q);
   turn = page.locator(".turn").last();
+  if (await turn.getByTestId("chat-route").count()) fail(`${tag}: one-model line on a two-step answer`);
+  if (!(await turn.getByTestId("chat-step1").count()) || !(await turn.getByTestId("chat-step2").count())) fail(`${tag}: step lines missing`);
+  if (await turn.getByTestId("chat-brain").count()) fail(`${tag}: brain offered after the brain thought`);
+  // 3. English again: Jais is in memory now → the switch line back to the big brain
+  await ask(page, "chat-input", "And what is a jib?");
+  turn = page.locator(".turn").last();
   const route = clean(await turn.getByTestId("chat-route").innerText());
-  if (!/^🔀 Arabic question → the Arabic expert \(.+\) · loaded in 6\.1 s$/.test(route)) fail(`${tag}: route: ${route}`);
+  if (!/^🔀 Everyday question → the big brain \(.+\) · loaded in 9\.4 s$/.test(route)) fail(`${tag}: route: ${route}`);
   const meta = clean(await turn.getByTestId("chat-meta").innerText());
   if (/loaded in/.test(meta)) fail(`${tag}: load time said twice: ${meta}`);
-  if (clean(await turn.getByTestId("chat-brain").innerText()) !== "Answer with the big brain instead") fail(`${tag}: button`);
   await sideways(page, tag);
   await turn.screenshot({ path: `${out}/route_switch_${tag}.png` });
-  // 3. the tap: same question, new turn, the big brain, "Your pick", no offer on it
-  await turn.getByTestId("chat-brain").click();
-  await page.getByTestId("chat-stop").waitFor({ state: "detached", timeout: 15000 });
-  turn = page.locator(".turn").last();
-  if (clean(await turn.locator(".you").innerText()) !== Q) fail(`${tag}: question not kept word for word`);
-  const again = clean(await turn.getByTestId("chat-route").innerText());
-  if (!/^🔀 Your pick → .+ · loaded in 9\.4 s$/.test(again)) fail(`${tag}: again: ${again}`);
-  if (await turn.getByTestId("chat-brain").count()) fail(`${tag}: brain offered again`);
-  await turn.screenshot({ path: `${out}/route_brain_${tag}.png` });
-  // 4. the next question is automatic again (this one question only)
-  await ask(page, "chat-input", "طب والخصم؟ ازاي أحسبه");
-  turn = page.locator(".turn").last();
-  const back = clean(await turn.getByTestId("chat-route").innerText());
-  if (!back.startsWith("🔀 Arabic question → the Arabic expert")) fail(`${tag}: not back to automatic: ${back}`);
   await page.close();
 }
 await browser.close();

@@ -80,3 +80,20 @@ fn laptop_check_held_out() {
         assert!(bad.is_empty(), "seed {seed}: {:?}", &bad[..bad.len().min(4)]);
     }
 }
+
+/// B3: the memory plan follows the GPU memory Windows reports; Ali's setting wins; never a guess
+/// above the 64 GB the wizard asks for.
+#[test]
+fn engine_budget_follows_the_gpu() {
+    use superapp_engine::hardware::engine_budget_mb as b;
+    assert_eq!(b(None, Some(65_536)), 65_536);
+    assert_eq!(b(None, Some(98_304)), 98_304, "96 GB later: the plan grows by itself");
+    assert_eq!(b(None, Some(4_096)), 4_096, "too low is shown as too low (the wizard's guide), not hidden");
+    assert_eq!(b(None, None), 65_536);
+    assert_eq!(b(None, Some(0)), 65_536, "a 0 read is not known");
+    assert_eq!(b(Some(80), Some(65_536)), 81_920);
+    // the real numbers: at 64 GB the brain (GPU part 52,279 MB) and Jais (21,332 MB) take turns; at 96 GB both fit
+    let usable = |gb: u64| b(None, Some(gb * 1024)) - 4 * 1024;
+    assert!(52_279 <= usable(64) && 52_279 + 21_332 > usable(64));
+    assert!(52_279 + 21_332 <= usable(96));
+}

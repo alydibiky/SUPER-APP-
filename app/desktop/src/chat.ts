@@ -13,7 +13,11 @@ export type ChatEvent =
   | { kind: "plan"; job: string; sure: boolean; model: string; why: string; unload: string[] }
   | { kind: "loading"; model: string }
   /** R-U1/R-U3: the model answering, its load time (0 = no switch) and the big brain to offer instead. */
-  | { kind: "route"; model: string; job: string; load_ms: number; other: string | null }
+  | { kind: "route"; model: string; job: string; load_ms: number; other: string | null; step?: number }
+  /** T2 (Ali's pick 2026-12-06): the big brain's work in step 1 (all = replaces what was there). */
+  | { kind: "work"; text: string; all: boolean }
+  /** T2: code's number check of Jais's reply: ok | fixed | brain | load. */
+  | { kind: "writer"; state: string }
   | { kind: "token"; text: string }
   | { kind: "ask"; code: string; detail: string }
   | { kind: "thinking"; text: string }
@@ -412,6 +416,8 @@ export interface SavedTurn {
   first_ms: number | null; total_ms: number; load_ms: number; ask: [string, string] | null;
   /** R-U3: the big brain offered instead (null = it answered). */
   other?: string | null;
+  /** T2: step 1 (the big brain's work) and code's check of Jais's reply. */
+  think?: { model: string; load_ms: number; text: string } | null; writer?: string;
   money?: MoneyCard | null; money_ask?: MoneyAsk | null; date?: DateCard | null;
   skills?: { step: string; name: string; detail: string }[]; skill_made?: [string, string, string] | null;
   tools?: ToolNote[]; tool_check?: ToolCheck | null; using?: UsingChip | null;
@@ -549,13 +555,29 @@ const previewNotebook = new Map<string, number>();
 // Load times are stand-ins (6.1 s Jais, 9.4 s brain) until the PX13 measures the real ones (R-U4).
 let previewInMemory = "brain";
 const PREVIEW_LOAD: Record<string, number> = { jais: 6100, brain: 9400 };
-async function previewRoute(ar: boolean, opts: SendOpts, emit: (e: ChatEvent) => void): Promise<void> {
+/** T2: true when the answer is two steps (an Egyptian question, no pick of Ali's): the brain thinks first. */
+async function previewRoute(ar: boolean, opts: SendOpts, emit: (e: ChatEvent) => void): Promise<boolean> {
   const job = ar ? "EgyptianArabic" : "General";
-  const model = opts.model ?? (ar ? "jais" : "brain");
+  const two = ar && !opts.model;
+  const model = opts.model ?? (ar && !two ? "jais" : "brain");
   const swap = model !== previewInMemory;
   emit({ kind: "plan", job, sure: true, model, why: opts.model ? "manual" : "best", unload: swap ? [previewInMemory] : [] });
   if (swap) { emit({ kind: "loading", model }); await new Promise((r) => setTimeout(r, 400)); previewInMemory = model; }
-  emit({ kind: "route", model, job, load_ms: swap ? PREVIEW_LOAD[model] ?? 5000 : 0, other: model === "brain" ? null : "brain" });
+  emit({ kind: "route", model, job, load_ms: swap ? PREVIEW_LOAD[model] ?? 5000 : 0, other: two || model === "brain" ? null : "brain", step: two ? 1 : 0 });
+  return two;
+}
+
+// T2 preview: Ali's own example (the Al-Sayer quote; the sums are code's, as in the mock-up)
+const T2_WORK = "Subtotal 8,551.50 KWD. VAT 15% = 1,282.73. Total 9,834.23.\n10% off: 8,850.80 (you give 983.43).\nRESULT: total 9,834.23 KWD; with 10% off 8,850.80 KWD (you give 983.43).";
+const T2_REPLY = "أهلاً يا فندم 🙏 إجمالي العرض ٩٬٨٣٤٫٢٣ دينار شامل الضريبة، ولو حابين خصم ١٠٪ يبقى ٨٬٨٥٠٫٨٠ دينار (يعني بنتنازل عن ٩٨٣٫٤٣). نأكد الحجز؟";
+/** T2 step 1 → step 2 in the preview: the brain's work, the switch to Jais, then Jais's reply. */
+async function previewTwoStep(text: string, emit: (e: ChatEvent) => void): Promise<[string, string]> {
+  const mine = /خصم\s*(10|١٠)/.test(text);
+  const work = mine ? T2_WORK : "Preview: the big brain's working shows here (the real one comes from the model on your laptop).\nRESULT: —";
+  for (const w of work.split(/(?<= )/)) { if (previewStop) return ["", work]; await new Promise((r) => setTimeout(r, 15)); emit({ kind: "work", text: w, all: false }); }
+  emit({ kind: "loading", model: "jais" }); await new Promise((r) => setTimeout(r, 400)); previewInMemory = "jais";
+  emit({ kind: "route", model: "jais", job: "EgyptianArabic", load_ms: PREVIEW_LOAD.jais, other: null, step: 2 });
+  return [mine ? T2_REPLY : "", work];
 }
 
 async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {}, files: AttachView[] = []): Promise<void> {
@@ -618,7 +640,8 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {},
     emit({ kind: "sources", query: web.queries.join(" · "), at, sources });
     searched = { query: web.queries.join(" · "), at, sources, understood, steps };
   }
-  await previewRoute(ar, opts, emit);
+  const two = await previewRoute(ar, opts, emit);
+  const [t2Reply, t2Work] = two ? await previewTwoStep(text, emit) : ["", ""];
   // DS2c preview: the app picks the assistant from Ali's "used when" words (real: assistants_store.rs pick)
   const usingChip = searched ? null : await previewAssistantStep(text, emit);
   previewLookFirst = usingChip?.theme ?? ""; // DS3b: the assistant's look is the first of the three
@@ -633,7 +656,7 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {},
   const pt: PreviewRun | null = !searched && !makeSkill && !quote && !pc ? previewDiscount(text) ?? previewCorr(text) ?? previewTools(text, ar) : pc ? await pc(emit) : null;
   for (const [phase, note] of pt?.events ?? []) { await new Promise((r) => setTimeout(r, 250)); if (phase === "call" && note === pt?.events[0][1] && pt.check) emit({ kind: "checking" }); emit({ kind: "tool", phase, note }); }
   const deep = !!searched && opts.depth === "deep";
-  const words = (pt ? pt.answer : makeSkill ? PREVIEW_CREATOR[ar ? "ar" : "en"] : quote ? (ar ? "ده رد تجريبي في المعاينة باستخدام مهارة عرض سعر الونش. الرد الحقيقي هييجي من الموديل على اللابتوب." : "This is a preview answer using the crane-quotation skill. The real answer comes from the model on your laptop.") : deep ? PREVIEW_DEEP_ANSWER[ar ? "ar" : "en"] : searched
+  const words = (t2Reply ? t2Reply : pt ? pt.answer : makeSkill ? PREVIEW_CREATOR[ar ? "ar" : "en"] : quote ? (ar ? "ده رد تجريبي في المعاينة باستخدام مهارة عرض سعر الونش. الرد الحقيقي هييجي من الموديل على اللابتوب." : "This is a preview answer using the crane-quotation skill. The real answer comes from the model on your laptop.") : deep ? PREVIEW_DEEP_ANSWER[ar ? "ar" : "en"] : searched
     ? (ar ? "ده رد تجريبي في المعاينة: السعر 48.50 [1] و 12.27 [2]. الرد الحقيقي هييجي من الموديل على اللابتوب." : "This is a preview answer: the rate is 48.50 [1] and 12.27 [2]. The real answer comes from the model on your laptop.")
     : (ar ? "ده رد تجريبي في المعاينة. الرد الحقيقي هييجي من الموديل على اللابتوب." : "This is a preview answer. The real answer comes from the model on your laptop.")).split(/(?<= )/);
   const t0 = performance.now();
@@ -660,10 +683,11 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {},
     emit({ kind: "tool_check", check: pt.check });
   }
   if (pt?.corrections && !previewStop) emit({ kind: "corrections", ...pt.corrections });
+  if (two && !previewStop) emit({ kind: "writer", state: "ok" });
   const made = makeSkill && !previewStop ? PREVIEW_MADE : null;
   if (made) emit({ kind: "skill_made", name: "crane-daily-check", description: made.split("\n")[2].slice(13), text: made });
-  previewKeep({ ...(pt?.corrections ? { corrections: pt.corrections.used, corrections_fixed: pt.corrections.fixed } : {}), using: usingChip, tools: pt?.events.filter(([p]) => p === "done").map(([, n]) => n) ?? [], tool_check: pt?.check ?? null, skills: skillSteps, skill_made: made ? ["crane-daily-check", made.split("\n")[2].slice(13), made] : null, user: text, answer: said, thinking: "", job: ar ? "EgyptianArabic" : "General", model: ar ? "jais" : "brain", why: "best", finish: previewStop ? "stopped_by_you" : "stop", first_ms: first, total_ms: total, load_ms: 0, ask: null, web: searched && { ...searched, failed: null, checked, cites, copies, depth: opts.depth ?? "balanced" } });
-  emit({ kind: "done", model: ar ? "jais" : "brain", finish: previewStop ? "stopped_by_you" : "stop", first_ms: first, total_ms: total, load_ms: 0 });
+  previewKeep({ ...(pt?.corrections ? { corrections: pt.corrections.used, corrections_fixed: pt.corrections.fixed } : {}), using: usingChip, tools: pt?.events.filter(([p]) => p === "done").map(([, n]) => n) ?? [], tool_check: pt?.check ?? null, skills: skillSteps, skill_made: made ? ["crane-daily-check", made.split("\n")[2].slice(13), made] : null, user: text, answer: said, thinking: "", job: ar ? "EgyptianArabic" : "General", model: ar && !opts.model ? "jais" : opts.model ?? "brain", why: opts.model ? "manual" : "best", finish: previewStop ? "stopped_by_you" : "stop", first_ms: first, total_ms: total, load_ms: two ? PREVIEW_LOAD.jais : 0, ask: null, ...(two ? { think: { model: "brain", load_ms: 0, text: t2Work }, writer: "ok" } : {}), web: searched && { ...searched, failed: null, checked, cites, copies, depth: opts.depth ?? "balanced" } });
+  emit({ kind: "done", model: ar && !opts.model ? "jais" : opts.model ?? "brain", finish: previewStop ? "stopped_by_you" : "stop", first_ms: first, total_ms: total, load_ms: two ? PREVIEW_LOAD.jais : 0 });
 }
 
 /** DS2c preview: a simpler word match than Rust's (whole words, any capitals); two equal → Ali is asked. */

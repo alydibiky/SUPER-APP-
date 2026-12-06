@@ -164,6 +164,8 @@ pub struct EngineHost {
     /// Folder with the GGUF model files (router mode). None = plain single-server mode (tests).
     pub models_dir: Option<PathBuf>,
     pub pinned: Vec<String>,
+    /// The model list, for each model's engine settings.
+    pub catalog: Vec<superapp_engine::catalog::Model>,
     /// The engine's own messages are saved here (`<app data>/logs/engine.log`), so a crash can be explained.
     pub log_path: Option<PathBuf>,
     port: Mutex<Option<u16>>,
@@ -186,6 +188,7 @@ impl EngineHost {
             reserve_mb: DEFAULT_RESERVE_MB,
             models_dir: None,
             pinned: Vec::new(),
+            catalog: Vec::new(),
             log_path: None,
             port: Mutex::new(None),
             manager: Mutex::new(None),
@@ -213,11 +216,17 @@ impl EngineHost {
             for a in ["--models-dir", &dir.to_string_lossy(), "--models-max", "0", "--no-models-autoload"] {
                 args.push(a.to_string());
             }
-            // R3: the meaning model needs its own settings (embeddings on). Written only when it is
-            // installed: a preset for a missing model would show up as a broken model.
+            // Per-model engine settings (one shared file, written fresh at every start): the meaning
+            // model's (R3, embeddings on) and each installed model's own files and settings from the
+            // model list (B3-U2: the brain keeps its lookup table in normal memory). A model that is
+            // not installed gets no section: llama.cpp would list it as broken.
+            let mut ini = superapp_engine::catalog::router_presets(&self.catalog, dir);
             if let Some(file) = superapp_engine::meaning::installed_file(dir) {
+                ini.push_str(&superapp_engine::meaning::router_preset(&file));
+            }
+            if !ini.is_empty() {
                 let preset = dir.with_file_name("router_preset.ini");
-                if std::fs::write(&preset, superapp_engine::meaning::router_preset(&file)).is_ok() {
+                if std::fs::write(&preset, ini).is_ok() {
                     args.push("--models-preset".to_string());
                     args.push(preset.to_string_lossy().into_owned());
                 }

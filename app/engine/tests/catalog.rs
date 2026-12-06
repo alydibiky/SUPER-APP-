@@ -14,10 +14,15 @@ fn team_p_is_valid_and_adds_up() {
     assert_eq!(ids, ["brain", "jais", "search", "rerank", "coder", "gemma"]);
     let gb = |id: &str| ms.iter().find(|m| m.id == id).unwrap().total_bytes();
     // real sizes from Hugging Face, the same numbers the Models screen shows
-    assert_eq!(gb("brain"), 37_623_740_192 + 28_800_138_432 + 907_543_008); // 67.3 GB
+    // B3 (2026-12-06): the 3.5-bit brain, 78.7 GB; part 2 (26.8 GB) is the lookup table kept off the GPU
+    assert_eq!(gb("brain"), 54_817_524_224 + 28_800_138_432 + 907_543_008);
+    assert_eq!(ms[0].size_mb(), 80_610);
+    assert_eq!(ms[0].engine, vec![("override-tensor".to_string(), "per_layer_token_embd=CPU".to_string())]);
+    assert!(ms[1..].iter().all(|m| m.engine.is_empty()), "only the brain has its own engine settings");
     assert_eq!(gb("jais"), 22_368_019_936);
     assert_eq!(gb("search") + gb("rerank"), 4_918_813_408); // 4.9 GB together
-    assert_eq!(ms.iter().filter(|m| m.pinned).map(|m| m.id.as_str()).collect::<Vec<_>>(), ["brain"]);
+    // B3-U3: with 64 GB of GPU memory the brain and Jais take turns, so the brain may be unloaded
+    assert!(ms.iter().all(|m| !m.pinned), "a pinned brain would keep Jais out at 64 GB");
     let team = team(&ms);
     for j in ALL_JOBS { assert!(team.iter().any(|(k, v)| *k == j && !v.is_empty()), "no model for {j:?}"); }
     assert_eq!(team.iter().find(|(j, _)| *j == Job::Photos).unwrap().1, ["brain", "gemma"]);
@@ -25,7 +30,8 @@ fn team_p_is_valid_and_adds_up() {
 }
 
 // ---------- 10,000 broken lists ----------
-const BREAKS: usize = 16;
+fn pick<'a>(r: &mut Rng, xs: &[&'a str]) -> &'a str { xs[r.range(0, xs.len() as u64 - 1) as usize] }
+const BREAKS: usize = 20;
 fn case(seed: u64, _hard: bool) -> Result<String, String> {
     let mut r = Rng::new(seed);
     let mut v: serde_json::Value = serde_json::from_str(TEAM_P).unwrap();
@@ -60,6 +66,11 @@ fn case(seed: u64, _hard: bool) -> Result<String, String> {
         13 => { m["id"] = r#"Brain/../x"#.into(); }
         14 => { m["repo"] = "no-slash".into(); }
         15 => { m["files"][fi]["path"] = "model.bin".into(); }
+        // B3-U2: engine settings may never point at another file, start a new section or hide a comment
+        16 => { m["engine"] = serde_json::json!({ pick(&mut r, &["model", "m", "mmproj", "port", "host", "models-dir", "hf-repo", "alias", "api-key", "Override-Tensor", "--ot", "o t", ""]): "x" }); }
+        17 => { m["engine"] = serde_json::json!({ "override-tensor": pick(&mut r, &["a=CPU\n[jais]", "a=CPU ; x", "a=CPU#x", "[x]", " a=CPU", "", "a=CPU\r", "a]"]) }); }
+        18 => { m["engine"] = serde_json::json!({ "override-tensor": 5 }); }
+        19 => { m["engine"] = serde_json::json!(["override-tensor"]); }
         _ => applied = false,
     }
     let txt = v.to_string();
@@ -161,7 +172,90 @@ fn online_links_match_hugging_face() {
 /// Found by the generator (2026-12-03): a list with only "part 2 of 2" was accepted.
 #[test]
 fn lone_part_is_refused() {
-    let t = TEAM_P.replace(r#"{"path": "Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf", "size": 37623740192, "sha256": "69820c02ec7d0b45ef2ebb19d6620299db749fe2aded7f39f93c6b88b199b720"},"#, "");
+    let t = TEAM_P.replace(r#"{"path": "IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf", "size": 54817524224, "sha256": "4c1eb2ceb4915e1192f4f386021897bde56a97f40a0bb78bb86465e0f7d2aca3"},"#, "");
     assert_ne!(t, TEAM_P);
     assert!(parse(&t).unwrap_err().contains("part 1 of 1"));
+}
+
+// ---------- B3-U2: the engine's preset file ----------
+/// A second, separate reader with llama.cpp's own preset rules (common/preset.cpp, b12966): a value
+/// ends at spaces followed by `;`, `#` or the line end. What it reads must be exactly what we meant.
+fn read_like_llama(ini: &str) -> Vec<(String, Vec<(String, String)>)> {
+    let mut out: Vec<(String, Vec<(String, String)>)> = Vec::new();
+    for line in ini.split('\n') {
+        let l = line.trim_start_matches([' ', '\t']);
+        if l.is_empty() || l.starts_with(';') || l.starts_with('#') { continue; }
+        if let Some(rest) = l.strip_prefix('[') { out.push((rest.split(']').next().unwrap().trim().to_string(), vec![])); continue; }
+        let (k, v) = l.split_once('=').expect("key = value");
+        let cut = v.find([';', '#']).unwrap_or(v.len());
+        out.last_mut().expect("a section first").1.push((k.trim().to_string(), v[..cut].trim().to_string()));
+    }
+    out
+}
+
+#[test]
+fn router_presets_10k_folders() {
+    let ms = parse(TEAM_P).unwrap();
+    let base = std::env::temp_dir().join(format!("sa_preset_{}", std::process::id()));
+    let names = ["models", "Super App/models", "Ali #1/models", "a;b/models", "نماذج/models", "x y  z/models", "C#/m"];
+    let mut shapes = HashSet::new();
+    let (mut bad, n) = (Vec::new(), 10_000u64);
+    for seed in 1..=n {
+        let mut r = Rng::new(seed);
+        let dir = base.join(seed.to_string()).join(names[r.range(0, names.len() as u64 - 1) as usize]);
+        // a stand-in with the real ids and file names (tiny files with the listed sizes would be 100 GB):
+        // the same list, sizes 1..9 bytes
+        let mut small = ms.clone();
+        let mut want_installed = Vec::new();
+        for m in small.iter_mut() {
+            for f in m.files.iter_mut() { f.size = r.range(1, 9); }
+            if m.files.len() > 1 && r.chance(30) { m.files.reverse(); } // parts listed out of order
+            let state = r.range(0, 3); // 0 none, 1 half, 2/3 all
+            for (i, f) in m.files.iter().enumerate() {
+                if state == 0 || (state == 1 && i == 0) { continue; }
+                let p = dir.join(&m.id).join(local_name(&f.path));
+                std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+                std::fs::write(&p, vec![0u8; f.size as usize]).unwrap();
+            }
+            if state >= 2 { want_installed.push(m.id.clone()); }
+        }
+        // an old file left in the brain's folder must never be the one loaded
+        if r.chance(25) { let d = dir.join("brain"); std::fs::create_dir_all(&d).unwrap(); std::fs::write(d.join("Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf"), b"old").unwrap(); }
+        let ini = router_presets(&small, &dir);
+        let got = read_like_llama(&ini);
+        // the test's own rule, apart from the code's: a path with ; or # would be cut by llama.cpp
+        let safe = !dir.to_string_lossy().contains([';', '#']);
+        shapes.insert(format!("{}{safe}{}", want_installed.len(), want_installed.contains(&"brain".to_string())));
+        let ids: Vec<&str> = got.iter().map(|(s, _)| s.as_str()).collect();
+        if ids != want_installed.iter().map(String::as_str).collect::<Vec<_>>() { bad.push(format!("seed {seed}: sections {ids:?} want {want_installed:?}")); }
+        for (id, kv) in &got {
+            let m = small.iter().find(|m| &m.id == id).unwrap();
+            let get = |k: &str| kv.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone());
+            let main = m.files.iter().find(|f| { let n = local_name(&f.path); !n.starts_with("mmproj") && (m.files.len() < 3 || n.contains("-00001-of-")) }).unwrap();
+            let want_model = safe.then(|| dir.join(&m.id).join(local_name(&main.path)).to_string_lossy().into_owned());
+            if get("model") != want_model { bad.push(format!("seed {seed} {id}: model {:?} want {want_model:?}", get("model"))); }
+            if let Some(p) = get("model") { if !std::path::Path::new(&p).is_file() { bad.push(format!("seed {seed}: {p} is not a file")); } }
+            let vision = m.files.iter().find(|f| local_name(&f.path).starts_with("mmproj"));
+            if get("mmproj").is_some() != (vision.is_some() && safe) { bad.push(format!("seed {seed} {id}: mmproj")); }
+            for (k, v) in &m.engine { if get(k).as_deref() != Some(v.as_str()) { bad.push(format!("seed {seed} {id}: {k} lost")); } }
+            if kv.len() != usize::from(get("model").is_some()) + usize::from(get("mmproj").is_some()) + m.engine.len() { bad.push(format!("seed {seed} {id}: extra lines {kv:?}")); }
+        }
+        let _ = std::fs::remove_dir_all(base.join(seed.to_string())); // a case with nothing installed made no folder
+    }
+    println!("router presets 10k: {} wrong, {} shapes", bad.len(), shapes.len());
+    assert!(bad.is_empty(), "{:?}", &bad[..bad.len().min(6)]);
+    assert!(shapes.len() >= 12, "{shapes:?}");
+}
+
+#[test]
+fn brain_preset_exact_text() {
+    // what the engine gets for the installed brain (sizes shrunk; same names)
+    let mut ms = parse(TEAM_P).unwrap();
+    ms.truncate(1);
+    for f in ms[0].files.iter_mut() { f.size = 1; }
+    let dir = std::env::temp_dir().join(format!("sa_brainini_{}", std::process::id())).join("models");
+    for f in &ms[0].files { let p = dir.join("brain").join(local_name(&f.path)); std::fs::create_dir_all(p.parent().unwrap()).unwrap(); std::fs::write(p, b"x").unwrap(); }
+    let d = dir.to_string_lossy().replace('\\', "/");
+    assert_eq!(router_presets(&ms, &dir), format!("[brain]\nmodel = {d}/brain/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf\nmmproj = {d}/brain/mmproj-Qwen3.8-Flash-Next-BF16.gguf\noverride-tensor = per_layer_token_embd=CPU\n\n"));
+    std::fs::remove_dir_all(dir.parent().unwrap()).unwrap();
 }

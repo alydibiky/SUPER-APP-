@@ -52,6 +52,19 @@ pub fn need_for(models_mb: u64) -> Need {
 }
 
 /// Read this laptop now. `disk`: the folder the models go to.
+/// B3: how much graphics memory the engine may plan with. Ali's own setting (SUPERAPP_BUDGET_GB, for
+/// testing) wins; else what Windows reports for the GPU (64 GB now, 96 GB later: then the brain and Jais
+/// both stay loaded by themselves); else, when it can't be read, the 64 GB the wizard asks for.
+/// Never a guess bigger than the target: a plan that is too big makes a load fail halfway.
+pub fn engine_budget_mb(setting_gb: Option<u64>, gpu_mb: Option<u64>) -> u64 {
+    setting_gb.map(|g| g * 1024).or(gpu_mb.filter(|m| *m > 0)).unwrap_or(GPU_TARGET_GB * 1024)
+}
+
+/// Only the GPU part of `read` (quick: a few registry values).
+pub fn gpu_mb() -> Option<u64> {
+    gpu().map(|(_, m)| m)
+}
+
 pub fn read(disk: &Path) -> Hw {
     let (gpu_name, gpu_mb) = gpu().map(|(n, m)| (Some(n), Some(m))).unwrap_or((None, None));
     Hw { ram_mb: ram_mb(), gpu_name, gpu_mb, free_mb: crate::download::free_space(disk).map(|b| b / (1024 * 1024)) }

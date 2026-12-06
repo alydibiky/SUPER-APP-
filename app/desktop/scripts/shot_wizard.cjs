@@ -58,7 +58,7 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   // 3. Your AI models: sizes + licences, nothing downloading until the tap
   const first = clean(await page.getByTestId("wiz-first").innerText());
   if (first !== "Jais-3 first (20.8 GB), so you can chat in about 15 min on a 200 Mbit/s line; the big brain keeps downloading in the background.") fail(`${tag}: first ${first}`);
-  if (clean(await page.getByTestId("wiz-total").innerText()) !== "Total 83.5 GB") fail(`${tag}: total`);
+  if (clean(await page.getByTestId("wiz-total").innerText()) !== "Total 99.6 GB") fail(`${tag}: total`);
   const ms = clean(await page.getByTestId("wiz-models").innerText());
   if (!ms.includes("Licence: Apache-2.0") && !ms.includes("Apache-2.0")) fail(`${tag}: licence ${ms}`);
   if (!ms.includes("Qwen Community 1.0")) fail(`${tag}: brain licence`);

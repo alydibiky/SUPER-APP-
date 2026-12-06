@@ -2825,3 +2825,62 @@ Welcome ─▶ Laptop check ─(GPU low)─▶ guide step 1…4 ─▶ restart �
 | registry | الريجستري | Windows' own settings book, where it writes the graphics card's details |
 | download queue | طابور التحميل | files fetched one after the other, in order |
 | tolerance | هامش السماح | how far under the line still counts as OK |
+
+## Lesson 59 — A stronger brain that fits, and "the big brain thinks, Jais writes" (موديل أقوى بيكفّي، و"العقل الكبير يفكّر، وجيس يكتب")
+
+**1. What we built and why.**
+*Everyday analogy:* a big quotation for a client. The chief engineer works out the numbers (crane size, days, VAT, discount) on his calculator. Then the office secretary, who writes the best Egyptian Arabic, writes the letter to the client **from the engineer's sheet**. Before it goes out, the accountant checks that every number in the letter is exactly the number on the sheet. If the secretary rounded one, it goes back to her once with "this number is wrong". If it is still wrong, the engineer's own sheet is sent instead.
+*Real explanation* (Ali's picks B3 + B3-U3 + T2, 2026-12-06):
+- **B3:** the big brain is now the **3.5-bit IQ3_S** version of Qwen3.8-Flash-Next (78.7 GB; test average 93.3 vs 89.1 for the old 2-bit Q2_0). Its second file (26.8 GB) is one big **lookup table**. The engine keeps it in normal memory (`override-tensor = per_layer_token_embd=CPU`), so only **51.9 GB** goes on the GPU. That fits in the 64 GB you set in MyASUS.
+- **B3-U3:** at 64 GB the brain (51.9) and Jais (20.8) don't fit together, so they **take turns by themselves**. The memory planner now plans with the GPU memory Windows reports (64 GB now, 96 GB later: then both stay loaded with no change). The brain is no longer "pinned" (a pinned model can never be unloaded, so it would keep Jais out).
+- **T2:** an Egyptian Arabic question now has **two steps**: 🔀 Step 1, the big brain works it out (tools, code's checks), with its work shown under the line; 🔀 Step 2, Jais writes the reply in Egyptian Arabic from that work; **code checks every number**. Your own model pick still wins (then one model answers).
+
+**2. The key code** (`app/engine/src/two_step.rs`, `check`):
+```rust
+let got: Vec<String> = numbers(reply).into_iter().map(|n| n.plain).collect(); // "٩٬٨٣٤٫٢٣" → "9834.23"
+for n in numbers(&result_part(work)) {            // the brain's RESULT line
+    if !got.contains(&n.plain) { c.missing.push(n.shown); }   // Jais lost a result number
+}
+let k = known(&[question, work]);                // every number Ali wrote or the brain worked out
+for n in numbers(reply) {
+    if !k.contains(&n.plain) { c.new.push(n.shown); }        // Jais changed, rounded or added one
+}
+```
+- `numbers`/`plain` are the app's one shared number reader (the web check uses it too): Arabic and Persian digits, ٫ ٬ and commas, trailing zeros.
+- On a mismatch `fix_message` tells Jais the exact numbers (once); still wrong → the brain's own answer, and the screen says so.
+- B3-U2 (`catalog::router_presets`): one section per installed model in the engine's preset file: its own file (part 1), its vision file, and its `engine` settings from the model list.
+
+**3. Safety.**
+- **Money numbers:** Jais can never round 9,834.23 to 9,834 unnoticed. Code compares every number, and a wrong reply never stays on screen.
+- **Your pick wins:** if you choose a model, it answers alone.
+- **Engine file:** a value with `;` or `#` would be cut by llama.cpp's reader (found in its source), so such a path is left out (the engine still finds the files in the model's folder). A model list can't set the engine's own settings (model, port, host…); a test of 10,000 broken lists checks that.
+- **Old files:** the preset names the exact files, so an old 2-bit file left in the brain's folder can never be loaded by mistake. Nothing is deleted without your yes.
+- **Memory:** the plan uses the GPU memory Windows reports. If it can't be read, the app uses 64 GB, never a bigger guess (too big a plan makes a load fail halfway).
+
+**4. How it looks.** `docs/img/t2_light_1280.png`, `t2_dark_1280.png`, `t2_light_390.png`, `t2_dark_390.png` (your Al-Sayer quote: step 1, the brain's working, step 2 · switched in 6.1 s (example), Jais's reply in Egyptian Arabic).
+```
+Ali (Egyptian) ─▶ 🔀 Step 1: big brain works it out (tools, code checks) ── RESULT: 9,834.23 · 8,850.80 · 983.43
+               ─▶ (switch: brain out, Jais in — 64 GB only)
+               ─▶ 🔀 Step 2: Jais writes in Egyptian Arabic ─▶ code: every number kept? ─ yes ─▶ shown
+                                                                        └ no ─▶ told once ─▶ fixed ✓ / brain's own answer ⚠
+```
+
+**5. What the tests found.**
+- T2 number check: **10,000 HARD** replies (Arabic/Persian digits, ٫ ٬, thousands commas, decimal commas, direction marks, emoji, line breaks; correct, dropped, changed, rounded, added) against a separate calculation: **0 wrong, 83 % shapes**; held-out 10,000: 0. **Bug found:** the check counted the pieces of a decimal (726.45 → "45") as known numbers, so a new "45" slipped through. Now only real dates give their parts. 5 deliberate bugs, all caught.
+- Screen lines: 10,000 HARD event orders: **0 wrong, 83.4 % shapes**; held-out 7,500: 0. **Found:** the RESULT marker showed when the brain wrote it mid-line (fixed in Rust and on screen); the switch time was said twice (step line + the line under the answer: fixed, test added). One deliberate bug survived at first because "Jais came in but gave no answer" was missing from the generator; added, now all 5 caught.
+- Engine preset file: 10,000 random folders (some installed, half-installed, out-of-order parts, paths with `#`, `;`, Arabic, spaces, old 2-bit files) read back with a second reader that follows llama.cpp's own rules: 0 wrong. 4 deliberate bugs caught. Said openly: my first test used the code's own "safe" check (a bug there would fool both), and my first mutation script had a quoting error. Both fixed.
+- Model list: 10,000 + 10,000 held-out broken lists (4 new kinds for the engine settings) all right.
+- Chat with a pretend engine: Jais keeps the numbers → shown; rounds them → told once → fixed; still wrong → the brain's answer; can't load → the brain's answer; a saved chat keeps both steps.
+- Said openly: the wizard's total is **99.6 GB** (exact bytes / 2^30 = 99.55), not the 99.5 the combined page said (I added rounded parts there). One vitest run timed out at 5 s while the Rust tests ran at the same time; the limit is now 30 s in one place (the checks are unchanged).
+- **Not measured yet (needs the PX13):** the IQ3_S speed, that the lookup table really stays off the GPU, the real switch times (~10 s?), and Jais's real pass rate on the number check.
+
+**6. Practice task.** The brain's RESULT line says "total 12,450.00 EGP; deposit 3,112.50". Jais writes "الإجمالي ١٢٤٥٠ جنيه والعربون ٣١١٢٫٥". Does code accept it? (Yes: ١٢٤٥٠ = 12450 and ٣١١٢٫٥ = 3112.50 in plain form; nothing missing, nothing new.)
+
+**7. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| quantization (3.5-bit) | ضغط الموديل | storing the model's numbers in fewer bits so it fits; less squeezed = smarter |
+| lookup table (embedding) | جدول البحث | a big table the model reads a few rows from per word; it can live in normal memory |
+| preset file | ملف الإعدادات المسبقة | the engine's per-model settings file |
+| two-step answer | إجابة على خطوتين | one model thinks, another writes |
+| unpinned | مش مثبّت | a model the memory plan may unload to make room |

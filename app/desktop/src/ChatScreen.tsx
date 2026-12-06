@@ -21,7 +21,7 @@ import { checkSums, claudePrompt, clientNames, mask, promptParts, suggestClaude,
 import { memoryList } from "./memory";
 import { canUndo, checkWarns, codeAskFiles, codeAskLine, toolCheckLine, toolDoneLine, toolWorkingLine } from "./toolsText";
 import { existsName, skillError, skillStepLine, withoutSkillBlock } from "./skillsText";
-import { apply, askLine, choiceLabel, moneyAskTitle, moneyBank, moneyCheck, moneyHidesAnswer, moneyMaths, moneyRate, moneyRead, moneyResult, moneySource, moneySteps, busy, checkedLines, citeWarnings, copyLines, copyTag, errorLine, fromSaved, isReport, levelTag, loadingLine, marksKey, metaLine, offerBrain, routeLine, newTurn, PLAN_MAX, planLines, privateLine, reportStats, resendOpts, savedLine, searchingTitle, shownAnswer, sourceLine, stepLines, webFailedLine, webWhy, whyLines, type Turn } from "./chatText";
+import { apply, askLine, choiceLabel, moneyAskTitle, moneyBank, moneyCheck, moneyHidesAnswer, moneyMaths, moneyRate, moneyRead, moneyResult, moneySource, moneySteps, busy, checkedLines, citeWarnings, copyLines, copyTag, errorLine, fromSaved, isReport, levelTag, loadingLine, marksKey, metaLine, offerBrain, routeLine, newTurn, PLAN_MAX, planLines, privateLine, reportStats, resendOpts, savedLine, searchingTitle, shownAnswer, sourceLine, stepLines, twoStepLines, webFailedLine, workText, writerLine, webWhy, whyLines, type Turn } from "./chatText";
 import { localDigits, t, type Lang } from "./i18n";
 import { getView } from "./models";
 import { strengthView, type StrengthView } from "./strength";
@@ -933,9 +933,19 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
               {tn.user}
             </div>
             <div className="ans">
-              {tn.loading && <p className="mute small">{loadingLine(lang, tn, names)}</p>}
+              {tn.loading && !tn.think && <p className="mute small">{loadingLine(lang, tn, names)}</p>}
               {routeLine(lang, tn, names) && <p className="mute small routeline" dir="auto" data-testid="chat-route">{routeLine(lang, tn, names)}</p>}
-              {!tn.loading && busy(tn) && !tn.answer && !tn.codeAsk && !(tn.web && !tn.web.sources && !tn.web.failed) && <p className="mute small">{t(lang, "chat.thinking")}</p>}
+              {tn.think && (() => {
+                // T2: step 1 (the big brain works it out, its work below), then step 2 (Jais writes)
+                const [one, two] = twoStepLines(lang, tn, names)!;
+                return (<>
+                  <p className="mute small routeline" dir="auto" data-testid="chat-step1">{one}</p>
+                  {tn.think.text && <details open className="small workbox" data-testid="chat-work"><summary className="mute">{t(lang, "chat.work")}</summary><p dir="auto" className="pre">{workText(tn.think.text)}</p></details>}
+                  {tn.loading && <p className="mute small">{loadingLine(lang, tn, names)}</p>}
+                  {two && <p className="mute small routeline" dir="auto" data-testid="chat-step2">{two}</p>}
+                </>);
+              })()}
+              {!tn.loading && busy(tn) && !tn.answer && !tn.think?.text && !tn.codeAsk && !(tn.web && !tn.web.sources && !tn.web.failed) && <p className="mute small">{t(lang, "chat.thinking")}</p>}
               {tn.understood && tn.understood.text && (
                 <p className="small understood" dir="auto" data-testid="understood">💡 {t(lang, "web.understood")} {tn.understood.text}{tn.understood.deep && <span className="mute"> · {t(lang, "web.deep")}</span>}</p>
               )}
@@ -1004,6 +1014,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
               {tn.date && <DateBox lang={lang} c={tn.date} live={i === turns.length - 1 && !working} onWeb={() => choose(i, { kind: "search", queries: [HIJRI_QUERY] })} />}
               {tn.moneyAsk && <MoneyAskBox lang={lang} a={tn.moneyAsk} live={i === turns.length - 1 && !working} onPick={(f) => pickMoney(i, f)} />}
               {tn.answer && !moneyHidesAnswer(tn) && <p dir="auto" className={"pre" + (tn.why?.startsWith("tool") ? " result" : "")}>{tn.made ? withoutSkillBlock(shownAnswer(lang, tn)) : shownAnswer(lang, tn)}{busy(tn) && <span className="caret" />}</p>}
+              {writerLine(lang, tn) && <p className={"small " + (tn.writer === "fixed" ? "mute" : "warn")} data-testid="chat-writer">{tn.writer === "fixed" ? "✓ " : "⚠ "}{writerLine(lang, tn)}</p>}
               {tn.made && tn.done && <MadeSkill lang={lang} made={tn.made} />}
               {tn.toolCheck && tn.done && toolCheckLine(lang, tn.toolCheck) && <p className={"small " + (checkWarns(tn.toolCheck) ? "warn" : "ok")} dir={lang === "ar" ? "rtl" : "ltr"} data-testid="tool-check">{toolCheckLine(lang, tn.toolCheck)}</p>}
               {tn.web?.checked && tn.web.checked.length > 0 && tn.done && (() => {

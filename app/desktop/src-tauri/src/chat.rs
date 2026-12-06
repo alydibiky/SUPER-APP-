@@ -123,6 +123,18 @@ pub enum ChatEvent {
         job: String,
         load_ms: u64,
         other: Option<String>,
+        /// T2: 0 = one model answers; 1 = the big brain works it out; 2 = Jais writes the reply.
+        step: u8,
+    },
+    /// T2: the big brain's work in step 1, as it comes (`all`: replaces what was there).
+    Work {
+        text: String,
+        all: bool,
+    },
+    /// T2: code's number check of Jais's reply: ok | fixed (told once, fixed) | brain (still wrong:
+    /// the brain's own answer is shown) | load (Jais could not answer: the brain's own answer).
+    Writer {
+        state: String,
     },
     Done {
         model: String,
@@ -322,6 +334,9 @@ pub fn record(t: &mut SavedTurn, e: &ChatEvent) {
             t.why = why.clone();
         }
         ChatEvent::Loading { model } => t.model = model.clone(),
+        ChatEvent::Route { model, load_ms, step: 1, .. } => {
+            t.think = Some(crate::chats::SavedThink { model: model.clone(), load_ms: *load_ms, text: String::new() })
+        }
         ChatEvent::Route {
             model,
             load_ms,
@@ -332,6 +347,11 @@ pub fn record(t: &mut SavedTurn, e: &ChatEvent) {
             t.load_ms = *load_ms;
             t.other = other.clone();
         }
+        ChatEvent::Work { text, all } => {
+            let w = t.think.get_or_insert_with(Default::default);
+            if *all { w.text = text.clone() } else { w.text.push_str(text) }
+        }
+        ChatEvent::Writer { state } => t.writer = state.clone(),
         ChatEvent::Token { text } => t.answer.push_str(text),
         ChatEvent::Thinking { text } => t.thinking.push_str(text),
         ChatEvent::Ask { code, detail } => t.ask = Some((code.clone(), detail.clone())),
@@ -1343,6 +1363,82 @@ impl ChatDesk {
         })
     }
 
+    /// T2 step 2, part 1: load Jais (unloading the brain if the memory plan says so). None = it couldn't
+    /// load (the brain's own answer is used); Some(ms) = how long the switch took (0 = already loaded).
+    fn load_writer(&self, host: &EngineHost, desk: &ModelsDesk, writer: &str, emit: &mut dyn FnMut(ChatEvent)) -> Option<u64> {
+        if host.models().iter().any(|m| m.id == writer && m.state == "loaded") {
+            return Some(0);
+        }
+        emit(ChatEvent::Loading { model: writer.to_string() });
+        let l = host.load(writer);
+        if !l.ok {
+            desk.log("answer_failed", writer, format!("write step load: {} {}", l.error, l.detail));
+            return None;
+        }
+        if let Some(a) = &self.activity {
+            a.record(crate::activity_store::Event { ms: now_ms(), kind: "models".into(), what: "model".into(), text: writer.to_string(), detail: format!("loaded in {:.1} s", l.took_ms as f64 / 1000.0), ..Default::default() });
+        }
+        if !l.unloaded.is_empty() {
+            desk.log("unloaded", &l.unloaded.join(", "), format!("for:{writer}"));
+        }
+        Some(l.took_ms)
+    }
+
+    /// T2 step 2, part 2: Jais writes the reply in Egyptian Arabic from the brain's work (streamed),
+    /// and code checks every number. A mismatch goes back to Jais once, with the exact numbers; still
+    /// wrong → the brain's own answer. `loaded`: None = Jais couldn't load → the brain's own answer.
+    /// Returns (reply, state ok | fixed | brain | load, finish).
+    #[allow(clippy::too_many_arguments)]
+    pub fn write_reply(
+        &self,
+        port: u16,
+        writer: &str,
+        job: &str,
+        question: &str,
+        work: &str,
+        loaded: Option<u64>,
+        max_tokens: Option<u32>,
+        cancel: &AtomicBool,
+        emit: &mut dyn FnMut(ChatEvent),
+    ) -> (String, &'static str, String) {
+        use superapp_engine::two_step;
+        let brain_own = |emit: &mut dyn FnMut(ChatEvent), state: &'static str| {
+            let t = two_step::shown_work(work);
+            // the work becomes the reply: shown once, as the answer
+            emit(ChatEvent::Work { text: String::new(), all: true });
+            emit(ChatEvent::Replace { text: t.clone() });
+            (t, state, "stop".to_string())
+        };
+        let Some(load_ms) = loaded else { return brain_own(emit, "load") };
+        emit(ChatEvent::Route { model: writer.to_string(), job: job.to_string(), load_ms, other: None, step: 2 });
+        let today = self.today.lock().unwrap().clone();
+        let msgs = two_step::writer_messages(today.as_deref(), &self.history(), question, work);
+        let r = stream::chat(port, writer, &msgs, max_tokens, cancel, &mut |p| {
+            if let Piece::Text(t) = p { emit(ChatEvent::Token { text: t.clone() }) }
+        });
+        let r = match r {
+            Ok(r) if !r.text.trim().is_empty() || r.finish == "stopped_by_you" => r,
+            _ => return brain_own(emit, "load"),
+        };
+        if r.finish == "stopped_by_you" || cancel.load(Ordering::SeqCst) {
+            return (r.text, "ok", r.finish);
+        }
+        let c = two_step::check(question, work, &r.text);
+        if c.ok() {
+            return (r.text, "ok", r.finish);
+        }
+        let mut again = msgs;
+        again.push(Msg { role: "assistant".into(), content: r.text.clone() });
+        again.push(Msg { role: "user".into(), content: two_step::fix_message(&c) });
+        match stream::chat(port, writer, &again, max_tokens, cancel, &mut |_| {}) {
+            Ok(f) if !f.text.trim().is_empty() && two_step::check(question, work, &f.text).ok() => {
+                emit(ChatEvent::Replace { text: f.text.clone() });
+                (f.text, "fixed", f.finish)
+            }
+            _ => brain_own(emit, "brain"),
+        }
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn turn(
         &self,
@@ -1500,25 +1596,32 @@ impl ChatDesk {
         // R-U3: Ali's one-question pick wins over the automatic choice (and over his chat pick)
         let once = self.model_next.lock().unwrap().take();
         let view = desk.view_for(&loaded, host.budget_mb(), host.reserve_mb, once.as_deref());
+        // T2: the big brain's plan, for an Egyptian question it works out first
+        let brain_plan = view.plans.iter().find(|p| p.job == "General").filter(|p| p.model.is_some()).cloned();
         let Some(plan) = view.plans.into_iter().find(|p| p.job == job) else {
             return emit(ChatEvent::Error {
                 code: "nothing_downloaded".into(),
                 detail: job,
             });
         };
-        let Some(model) = plan.model.clone() else {
+        let Some(mut model) = plan.model.clone() else {
             desk.log("answer_failed", "", format!("{job}: {}", plan.error));
             return emit(ChatEvent::Error {
                 code: plan.error.into(),
                 detail: job,
             });
         };
+        // T2 (Ali's pick): an Egyptian Arabic question → the big brain thinks (step 1), Jais writes (step 2).
+        // Ali's own model pick (for this question or the chat) wins: then one model answers.
+        let writer = superapp_engine::two_step::thinker(&job, &model, brain_plan.as_ref().and_then(|p| p.model.as_deref()), plan.why == "manual")
+            .map(|b| std::mem::replace(&mut model, b));
+        let unload = match (&writer, &brain_plan) { (Some(_), Some(b)) => b.unload.clone(), _ => plan.unload.clone() };
         emit(ChatEvent::Plan {
             job: job.clone(),
             sure: d.sure,
             model: model.clone(),
             why: plan.why.into(),
-            unload: plan.unload.clone(),
+            unload,
         });
         // 3: load (the host's manager unloads per the memory plan)
         let mut load_ms = 0;
@@ -1552,7 +1655,8 @@ impl ChatDesk {
             model: model.clone(),
             job: job.clone(),
             load_ms,
-            other: brain.filter(|b| b != &model),
+            other: if writer.is_some() { None } else { brain.filter(|b| b != &model) },
+            step: if writer.is_some() { 1 } else { 0 },
         });
         // 3b: the internet (S1–S8). The model plans; code checks; Ali is asked when he must be.
         let mut web_note: Option<String> = None;
@@ -1864,7 +1968,8 @@ impl ChatDesk {
         // L-U3: Ali's corrections whose question fits this one (code picks; the AI is given them as examples)
         let fixes = self.corrections_for(text);
         let corr_note = crate::corrections_store::note(&fixes.iter().collect::<Vec<_>>());
-        let note = [asst_note, corr_note, web_note, skill_note].into_iter().flatten().collect::<Vec<_>>();
+        let two_note = writer.as_ref().map(|_| superapp_engine::two_step::brain_note());
+        let note = [asst_note, corr_note, web_note, skill_note, two_note].into_iter().flatten().collect::<Vec<_>>();
         let note = (!note.is_empty()).then(|| note.join("\n\n"));
         let today = self.today.lock().unwrap().clone();
         let msgs = messages(today.as_deref(), note.as_deref(), &self.history(), text);
@@ -1880,7 +1985,12 @@ impl ChatDesk {
                 if let ChatEvent::Tool { phase, note } = &e {
                     if phase == "done" { tool_texts.push(format!("{} {}", note.input, note.output)); }
                 }
-                emit(e)
+                // T2: in step 1 the brain's words are its work (shown under its line), not the reply
+                match e {
+                    ChatEvent::Token { text } if writer.is_some() => emit(ChatEvent::Work { text, all: false }),
+                    ChatEvent::Replace { text } if writer.is_some() => emit(ChatEvent::Work { text, all: true }),
+                    e => emit(e),
+                }
             },
         );
         match r {
@@ -1895,8 +2005,30 @@ impl ChatDesk {
                     };
                     let mut text_now = a.text.clone();
                     let ev = self.check_corrections(&fixes, &mut text_now, &tool_texts, &mut rewrite);
-                    if text_now != a.text { a.text = text_now.clone(); emit(ChatEvent::Replace { text: text_now }); }
+                    if text_now != a.text {
+                        a.text = text_now.clone();
+                        emit(if writer.is_some() { ChatEvent::Work { text: text_now, all: true } } else { ChatEvent::Replace { text: text_now } });
+                    }
                     if let Some(e) = ev { emit(e); }
+                }
+                // T2 step 2: Jais writes the reply from the brain's work; code checks every number
+                let mut answered_by = model.clone();
+                if let Some(w) = writer.as_ref() {
+                    if a.finish == "stopped_by_you" || cancel.load(Ordering::SeqCst) {
+                        // stopped while the brain worked: what it had is the answer
+                        a.text = superapp_engine::two_step::shown_work(&a.text);
+                        emit(ChatEvent::Work { text: String::new(), all: true });
+                        emit(ChatEvent::Replace { text: a.text.clone() });
+                    } else {
+                        let loaded = self.load_writer(host, desk, w, emit);
+                        let (reply, state, finish) = self.write_reply(port, w, &job, text, &a.text, loaded, max_tokens, &cancel, emit);
+                        // the meta line names who wrote what Ali reads: Jais, or the brain when its own answer is shown
+                        if state == "ok" || state == "fixed" { answered_by = w.clone(); }
+                        if let Some(ms) = loaded { load_ms = ms; }
+                        a.text = reply;
+                        a.finish = finish;
+                        emit(ChatEvent::Writer { state: state.into() });
+                    }
                 }
                 // Ali's own words are kept exactly as typed; a stopped answer is kept as far as it got.
                 let mut h = self.history.lock().unwrap();
@@ -1911,7 +2043,7 @@ impl ChatDesk {
                 drop(h);
                 desk.log(
                     "answered",
-                    &model,
+                    &answered_by,
                     format!(
                         "job:{job} why:{} first_ms:{} load_ms:{load_ms}",
                         plan.why,
@@ -1984,7 +2116,7 @@ impl ChatDesk {
                     }
                 }
                 emit(ChatEvent::Done {
-                    model,
+                    model: answered_by,
                     finish: a.finish,
                     first_ms: a.first_ms,
                     total_ms: a.total_ms,

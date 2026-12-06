@@ -90,29 +90,33 @@ fn real_chat_job_model_swap_stream_stop() {
     assert!(finish == "stop" || finish == "length", "{finish}");
     println!("MEASURED brain: load {load_ms} ms, question → first word {} ms, whole answer {total_ms} ms: {answer:?}", first_ms.unwrap());
 
-    // 2. Egyptian Arabic → Jais. Only one fits, so the Brain is unloaded first (the plan says so).
+    // 2. Egyptian Arabic → T2 (Ali's pick, 2026-12-06): the brain (already loaded) works it out, then Jais
+    // writes the reply. Only one fits, so the brain is unloaded for Jais (the plan says so).
     let evs = turn(&chat, &host, &desk, "عايز اعرف ازاي الونش بيشتغل", false);
     let ChatEvent::Plan { job, model, unload, .. } = &evs[0] else { panic!("{evs:?}") };
-    assert_eq!((job.as_str(), model.as_str(), unload.clone()), ("EgyptianArabic", "jais", vec!["brain".to_string()]));
-    // R-U1: the switch line's facts; R-U3: the big brain is offered (Jais answered)
-    assert!(evs.iter().any(|e| matches!(e, ChatEvent::Route { model, load_ms, other, .. } if model == "jais" && *load_ms > 0 && other.as_deref() == Some("brain"))), "{evs:?}");
+    assert_eq!((job.as_str(), model.as_str(), unload.clone()), ("EgyptianArabic", "brain", vec![]));
+    assert!(evs.iter().any(|e| matches!(e, ChatEvent::Route { model, step: 1, load_ms: 0, other: None, .. } if model == "brain")), "{evs:?}");
+    assert!(evs.iter().any(|e| matches!(e, ChatEvent::Work { .. })), "the brain's work is shown under step 1: {evs:?}");
+    assert!(evs.iter().any(|e| matches!(e, ChatEvent::Route { model, step: 2, load_ms, other: None, .. } if model == "jais" && *load_ms > 0)), "{evs:?}");
+    assert!(evs.iter().any(|e| matches!(e, ChatEvent::Writer { .. })), "{evs:?}");
     let ChatEvent::Done { first_ms, load_ms, .. } = evs.last().unwrap() else { panic!("{evs:?}") };
-    println!("MEASURED swap brain → jais: load {load_ms} ms, first word {} ms", first_ms.unwrap());
+    println!("MEASURED T2 brain → jais: jais load {load_ms} ms, first word {} ms", first_ms.unwrap());
     let loaded: Vec<String> = host.models().into_iter().filter(|m| m.state == "loaded").map(|m| m.id).collect();
     assert_eq!(loaded, vec!["jais".to_string()]);
 
-    // 3. Same job again: already loaded, no Loading step.
-    let evs = turn(&chat, &host, &desk, "و كمان ايه اللي ممكن يبوظ فيه", false);
+    // 3. English: the brain comes back (a switch); asked again: already loaded, no Loading step.
+    let evs = turn(&chat, &host, &desk, "Name one part of a crane.", false);
+    assert!(evs.iter().any(|e| matches!(e, ChatEvent::Loading { model } if model == "brain")), "{evs:?}");
+    let evs = turn(&chat, &host, &desk, "Name one more part.", false);
     assert!(!evs.iter().any(|e| matches!(e, ChatEvent::Loading { .. })), "{evs:?}");
-    assert!(evs.iter().any(|e| matches!(e, ChatEvent::Route { load_ms: 0, .. })), "no switch = no switch line: {evs:?}");
+    assert!(evs.iter().any(|e| matches!(e, ChatEvent::Route { load_ms: 0, step: 0, .. })), "no switch = no switch line: {evs:?}");
 
-    // 3b. R-U3: "Answer with the big brain instead" — this one question only, then back to automatic.
+    // 3b. R-U3: Ali's one-question pick wins over T2: the brain alone answers the Arabic question.
     chat.set_model_once(Some("brain".into()));
     let evs = turn(&chat, &host, &desk, "و كمان ايه اللي ممكن يبوظ فيه", false);
     assert!(matches!(&evs[0], ChatEvent::Plan { model, why, .. } if model == "brain" && why == "manual"), "{evs:?}");
-    assert!(evs.iter().any(|e| matches!(e, ChatEvent::Route { model, other: None, .. } if model == "brain")), "{evs:?}");
-    let evs = turn(&chat, &host, &desk, "و كمان ايه اللي ممكن يبوظ فيه", false);
-    assert!(matches!(&evs[0], ChatEvent::Plan { model, .. } if model == "jais"), "{evs:?}");
+    assert!(evs.iter().any(|e| matches!(e, ChatEvent::Route { model, other: None, step: 0, .. } if model == "brain")), "{evs:?}");
+    assert!(!evs.iter().any(|e| matches!(e, ChatEvent::Writer { .. } | ChatEvent::Work { .. })), "{evs:?}");
 
     // 4. Ali's own pick wins: English, but he chose Jais.
     desk.pick(Some("jais".into())).unwrap();
@@ -127,7 +131,7 @@ fn real_chat_job_model_swap_stream_stop() {
 
     // History: Ali's words exactly as typed, one answer each.
     let h = chat.history();
-    assert_eq!(h.len(), 14);
+    assert_eq!(h.len(), 14); // 7 questions (T2 changed which ones: still one reply each)
     assert_eq!(h[2].content, "عايز اعرف ازاي الونش بيشتغل");
     // The decisions are written down.
     let log = desk.view(&[], 300, 0).log;
@@ -163,7 +167,7 @@ fn event_shapes_match_the_screen() {
     assert_eq!(j(ChatEvent::Token { text: "عا".into() }), r#"{"kind":"token","text":"عا"}"#);
     assert_eq!(j(ChatEvent::Loading { model: "jais".into() }), r#"{"kind":"loading","model":"jais"}"#);
     assert_eq!(j(ChatEvent::Done { model: "b".into(), finish: "stop".into(), first_ms: Some(5), total_ms: 9, load_ms: 0 }), r#"{"kind":"done","model":"b","finish":"stop","first_ms":5,"total_ms":9,"load_ms":0}"#);
-    assert_eq!(j(ChatEvent::Route { model: "jais".into(), job: "EgyptianArabic".into(), load_ms: 6100, other: Some("brain".into()) }), r#"{"kind":"route","model":"jais","job":"EgyptianArabic","load_ms":6100,"other":"brain"}"#);
+    assert_eq!(j(ChatEvent::Route { model: "jais".into(), job: "EgyptianArabic".into(), load_ms: 6100, other: Some("brain".into()), step: 0 }), r#"{"kind":"route","model":"jais","job":"EgyptianArabic","load_ms":6100,"other":"brain","step":0}"#);
     assert_eq!(j(ChatEvent::Error { code: "busy".into(), detail: String::new() }), r#"{"kind":"error","code":"busy","detail":""}"#);
     assert_eq!(j(ChatEvent::Plan { job: "General".into(), sure: true, model: "b".into(), why: "best".into(), unload: vec![] }), r#"{"kind":"plan","job":"General","sure":true,"model":"b","why":"best","unload":[]}"#);
 }
