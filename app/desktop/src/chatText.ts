@@ -196,7 +196,7 @@ export function loadingLine(lang: Lang, turn: Turn, names: Record<string, string
 const ERR: Record<string, Key> = {
   engine_not_ready: "chat.err.engine_not_ready", busy: "chat.err.busy", empty: "chat.err.empty", nothing_downloaded: "chat.err.nothing_downloaded",
   nothing_fits: "chat.err.nothing_fits", manual_too_big: "chat.err.manual_too_big", load: "chat.err.load", engine: "chat.err.engine", in_stream: "chat.err.engine",
-  stopped: "chat.err.stopped",
+  stopped: "chat.err.stopped", busy_test: "chat.err.busy_test",
 };
 
 export const errorLine = (lang: Lang, code: string) => t(lang, ERR[code] ?? "chat.err.engine");

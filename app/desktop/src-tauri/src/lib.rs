@@ -4,6 +4,7 @@
 pub mod chat;
 pub mod chats;
 pub mod corrections_store;
+pub mod strength_store;
 pub mod date_turn;
 pub mod host;
 pub mod models;
@@ -142,6 +143,11 @@ async fn chat_send(
             chat.search_again();
         }
         chat.set_money_fix(money);
+        // S-U3: while the strength test runs the engine is busy with it; the chat says so instead of waiting
+        if app.try_state::<StrengthDesk>().is_some_and(|s| s.store.progress.lock().unwrap().is_some()) {
+            let _ = app.emit("chat", chat::ChatEvent::Error { code: "busy_test".into(), detail: String::new() });
+            return;
+        }
         // R-U3: only a model on the list, and only for this one question
         chat.set_model_once(model.filter(|m| desk.catalog.iter().any(|c| &c.id == m && c.helper_of.is_none())));
         chat.send_with(&host, &desk, &text, has_image, None, web, &mut |ev| {
@@ -596,6 +602,71 @@ async fn corrections_recheck(app: tauri::AppHandle) -> Result<(usize, usize, usi
         if r.2 > 0 && r.0 + r.1 == 0 { let _ = s.clear_checked_with(); return Err("busy".into()); }
         Ok(r)
     }).await.map_err(|_| "disk".to_string())?
+}
+
+// S (S-U1–S-U5): strength tests. They run on a separate chat desk with only the maths and code tools and no
+// internet, so Ali's chats, memory, files and corrections are never touched; code grades every answer.
+pub struct StrengthDesk {
+    pub store: Arc<strength_store::StrengthStore>,
+    pub sandbox: Arc<chat::ChatDesk>,
+}
+
+/// The models on this laptop now (not helpers), as the tests and the "run again" reminder see them.
+fn strength_models(desk: &ModelsDesk) -> Vec<String> {
+    superapp_engine::catalog::installed(&desk.catalog, &desk.models_dir).into_iter().map(|(id, _)| id)
+        .filter(|id| desk.catalog.iter().any(|m| &m.id == id && m.helper_of.is_none())).collect()
+}
+
+#[tauri::command]
+fn strength_view(app: tauri::AppHandle) -> Result<strength_store::StrengthView, String> {
+    let sd = app.try_state::<StrengthDesk>().ok_or("disk")?;
+    Ok(sd.store.view(&strength_models(&app.state::<ModelsDesk>()), env!("CARGO_PKG_VERSION")))
+}
+
+/// S-U3 / S-U4: the screen asked first. "auto" = Run again; "compare" = every model, with and without tools.
+#[tauri::command]
+fn strength_run(app: tauri::AppHandle, kind: String) -> Result<(), String> {
+    let sd = app.try_state::<StrengthDesk>().ok_or("disk")?;
+    let host = app.state::<EngineHost>();
+    if host.port().is_none() || host.status().state != "ready" { return Err("no_engine".into()); }
+    let models = match kind.as_str() { "auto" => vec!["auto".to_string()], "compare" => strength_models(&app.state::<ModelsDesk>()), _ => return Err("kind".into()) };
+    if models.is_empty() { return Err("no_models".into()); }
+    {
+        let mut p = sd.store.progress.lock().unwrap();
+        if p.is_some() { return Err("running".into()); }
+        *p = Some(strength_store::Progress { kind: kind.clone(), done: 0, total: 1, model: String::new() });
+    }
+    sd.store.cancel.store(false, std::sync::atomic::Ordering::SeqCst);
+    let (store, sandbox) = (sd.store.clone(), sd.sandbox.clone());
+    std::thread::Builder::new().name("strength".into()).spawn(move || {
+        let (host, desk) = (app.state::<EngineHost>(), app.state::<ModelsDesk>());
+        let t0 = std::time::Instant::now();
+        let seed = chats::now_ms();
+        let mut ask = |q: &superapp_engine::strength::Question, m: &str, tools: bool| {
+            let fixed = (m != "auto").then_some(m);
+            let text = strength_store::asked(q);
+            if tools { sandbox.answer_once(&host, &desk, &text, fixed) } else { sandbox.quick_answer_with(&host, &desk, &text, None, fixed) }
+        };
+        let (results, finished) = strength_store::run(&kind, seed, strength_store::PER_CELL, &models, &mut ask,
+            &mut |p| *store.progress.lock().unwrap() = Some(p), &store.cancel);
+        let mut now = strength_models(&desk);
+        now.sort();
+        let run = strength_store::Run { kind: kind.clone(), at_ms: chats::now_ms(), took_ms: t0.elapsed().as_millis() as u64, models: now,
+            version: env!("CARGO_PKG_VERSION").into(), seed, per_cell: strength_store::PER_CELL, finished, results };
+        let total = run.results.first().map(|r| r.with_tools.cells.iter().flatten().fold((0, 0), |s, c| (s.0 + c.right, s.1 + c.total))).unwrap_or((0, 0));
+        let _ = store.add(run);
+        if let Some(a) = &app.state::<chat::ChatDesk>().activity {
+            a.record(activity_store::Event { ms: chats::now_ms(), kind: "models".into(), what: "strength".into(), text: if kind == "auto" { "Run again".into() } else { "Compare models".into() },
+                detail: format!("{} of {} right with tools{}", total.0, total.1, if finished { "" } else { " (stopped)" }), ..Default::default() });
+        }
+        *store.progress.lock().unwrap() = None;
+    }).map_err(|_| "no_thread".to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+fn strength_stop(app: tauri::AppHandle) -> bool {
+    app.try_state::<StrengthDesk>().is_some_and(|s| { s.store.cancel.store(true, std::sync::atomic::Ordering::SeqCst); s.store.progress.lock().unwrap().is_some() })
 }
 
 // A-U1–U4: "What happened" and the Backups card.
@@ -1055,6 +1126,18 @@ pub fn run() {
                 open_screens(app.handle(), true);
             }
             app.manage(tdesk);
+            // S: the strength tests' own desk (maths + code tools only, its own work folders, no internet)
+            let strength_file = data.as_ref().map(|d| d.join("strength").join("strength.json")).unwrap_or_else(|| std::path::PathBuf::from("strength.json"));
+            let work = data.as_ref().map(|d| d.join("strength-work")).unwrap_or_else(|| std::env::temp_dir().join("superapp-strength"));
+            let sandbox = chat::ChatDesk::default().with_tools(tool_box::ToolBox {
+                maths: tool_box::MathsHelper::find(exe_dir.clone()),
+                code: code_tool::find_runner(exe_dir.clone()).map(|runner| code_tool::CodeTool {
+                    cb: superapp_codebox::CodeBox { python: code_tool::python(), runner, root: work.join("codebox") },
+                    save_dir: work.join("results"),
+                }),
+                ..Default::default()
+            });
+            app.manage(StrengthDesk { store: Arc::new(strength_store::StrengthStore::new(strength_file)), sandbox: Arc::new(sandbox) });
             host.log_path = data.as_ref().map(|d| d.join("logs").join("engine.log"));
             host.start();
             app.manage(host);
@@ -1123,7 +1206,7 @@ pub fn run() {
             skills_import,
             skills_save_made,
             skills_export,
-            memory_undo, maths_run, file_open, memory_list, memory_add, memory_edit, memory_delete, memory_restore, memory_empty_trash, corrections_list, correction_add, correction_edit, correction_on, correction_delete, correction_restore, corrections_recheck, activity_list, backups_list, backup_now, backup_restore,
+            memory_undo, maths_run, file_open, memory_list, memory_add, memory_edit, memory_delete, memory_restore, memory_empty_trash, corrections_list, correction_add, correction_edit, correction_on, correction_delete, correction_restore, corrections_recheck, strength_view, strength_run, strength_stop, activity_list, backups_list, backup_now, backup_restore,
             code_answer,
             assistants_list, assistant_add, assistant_update, assistant_set_on, assistant_delete, assistant_restore,
             brand_get, brand_set, brand_logo_set, brand_logo_get, brand_logo_remove, assistant_choose, assistant_answer, assistant_card_edit, looks_answer, office_status, office_offer, office_get, office_cancel

@@ -455,3 +455,24 @@ button.mini { padding: 3px 10px; font-size: .85em; min-height: 0; }
 .claudecard textarea { font: inherit; color: inherit; background: var(--field, transparent); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
 .claudeprompt { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .85em; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; border: 1px dashed var(--line); border-radius: 8px; padding: 10px; background: light-dark(#ffffff, #0b1f24); max-height: 340px; overflow: auto; }
 .claudeprompt mark { background: color-mix(in srgb, var(--acc) 28%, transparent); color: inherit; border-radius: 4px; padding: 0 3px; }
+
+/* S (Ali's OK S-U1–S-U5): the Strength tests table; green from 90 %, coral below 70 % */
+.strwrap { overflow-x: auto; max-width: 100%; }
+.strtable { border-collapse: collapse; width: 100%; font-size: 14px; }
+.strtable th { font-weight: 500; font-size: 12px; color: var(--mute); text-align: start; padding: 6px 8px; border-block-end: 1px solid var(--line); white-space: nowrap; }
+.strtable td { padding: 9px 8px; border-block-end: 1px solid var(--line); white-space: nowrap; }
+.strtable .num { text-align: end; font-variant-numeric: tabular-nums; }
+.strtable .ok { color: var(--run); font-weight: 600; }
+.strtable .weak { color: var(--amb); font-weight: 600; }
+.strweak { border: 1px solid var(--amb); background: color-mix(in srgb, var(--amb) 9%, transparent); border-radius: 10px; padding: 10px 14px; }
+.strstale { border: 1px solid var(--gold, #b8860b); border-radius: 10px; padding: 8px 12px; }
+.strength progress { width: 180px; }
+.strength .row { justify-content: flex-start; flex-wrap: wrap; }
+.strength .row .gold { margin-inline-start: 0; }
+.strtable .strmodel { white-space: normal; min-width: 140px; max-width: 220px; }
+@media (max-width: 600px) {
+  .strtable { font-size: 12.5px; }
+  .strtable td, .strtable th { padding: 7px 3px; }
+  .strtable td:first-child { white-space: normal; }
+  .strtable .lvword { display: none; }
+}

@@ -1237,6 +1237,11 @@ impl ChatDesk {
     /// corrections given), with no history and nothing saved. None = the engine or model isn't ready, or
     /// the chat is busy (the re-check waits for a quiet moment).
     pub fn quick_answer(&self, host: &EngineHost, desk: &ModelsDesk, text: &str, note: Option<&str>) -> Option<String> {
+        self.quick_answer_with(host, desk, text, note, None)
+    }
+
+    /// The same, with `model` fixed for this one question (S-U4 "Compare models", without tools).
+    pub fn quick_answer_with(&self, host: &EngineHost, desk: &ModelsDesk, text: &str, note: Option<&str>, model: Option<&str>) -> Option<String> {
         if self.busy.swap(true, Ordering::SeqCst) { return None; }
         let out = (|| {
             let port = host.port().filter(|_| host.status().state == "ready")?;
@@ -1244,7 +1249,7 @@ impl ChatDesk {
             let job = format!("{:?}", d.job);
             let engine = host.models();
             let loaded: Vec<(String, &str, Option<u64>)> = engine.iter().map(|m| (m.id.clone(), m.state, m.size_mb)).collect();
-            let model = desk.view(&loaded, host.budget_mb(), host.reserve_mb).plans.into_iter().find(|p| p.job == job)?.model?;
+            let model = desk.view_for(&loaded, host.budget_mb(), host.reserve_mb, model).plans.into_iter().find(|p| p.job == job)?.model?;
             if !engine.iter().any(|m| m.id == model && m.state == "loaded") && !host.load(&model).ok { return None; }
             let today = self.today.lock().unwrap().clone();
             let msgs = messages(today.as_deref(), note, &[], text);
@@ -1253,6 +1258,23 @@ impl ChatDesk {
         })();
         self.busy.store(false, Ordering::SeqCst);
         out
+    }
+
+    /// S (strength tests, with tools): the whole answer pipeline on this desk, no internet, the model fixed
+    /// for this question when given; returns the final text (after any checks) and forgets the question.
+    /// Used on a separate desk with only the maths and code tools, so Ali's chats, memory and files are never touched.
+    pub fn answer_once(&self, host: &EngineHost, desk: &ModelsDesk, text: &str, model: Option<&str>) -> Option<String> {
+        self.set_model_once(model.map(str::to_string));
+        let mut answer = String::new();
+        let mut failed = false;
+        self.send_with(host, desk, text, false, Some(1200), Some(WebChoice::NoWeb), &mut |e| match e {
+            ChatEvent::Token { text } => answer.push_str(&text),
+            ChatEvent::Replace { text } => answer = text,
+            ChatEvent::Error { .. } | ChatEvent::WebAsk { .. } => failed = true,
+            _ => {}
+        });
+        self.clear();
+        (!failed && !answer.trim().is_empty()).then_some(answer)
     }
 
     /// L-U3: the corrections that fit this message (and the one before it, for a follow-up), at most 3.

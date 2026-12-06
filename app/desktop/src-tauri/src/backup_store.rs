@@ -20,7 +20,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
 /// The folders under the app's data folder that hold Ali's own data.
-pub const PARTS: &[&str] = &["chats", "settings", "memory", "skills", "corrections", "assistants", "brand"];
+pub const PARTS: &[&str] = &["chats", "settings", "memory", "skills", "corrections", "assistants", "brand", "strength"];
 /// A single file bigger than this is left out (and named in the manifest), so a stray huge file can't fill the disk.
 pub const MAX_FILE: u64 = 200 * 1024 * 1024;
 

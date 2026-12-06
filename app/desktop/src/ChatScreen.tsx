@@ -24,6 +24,8 @@ import { existsName, skillError, skillStepLine, withoutSkillBlock } from "./skil
 import { apply, askLine, choiceLabel, moneyAskTitle, moneyBank, moneyCheck, moneyHidesAnswer, moneyMaths, moneyRate, moneyRead, moneyResult, moneySource, moneySteps, busy, checkedLines, citeWarnings, copyLines, copyTag, errorLine, fromSaved, isReport, levelTag, loadingLine, marksKey, metaLine, offerBrain, routeLine, newTurn, PLAN_MAX, planLines, privateLine, reportStats, resendOpts, savedLine, searchingTitle, shownAnswer, sourceLine, stepLines, webFailedLine, webWhy, whyLines, type Turn } from "./chatText";
 import { localDigits, t, type Lang } from "./i18n";
 import { getView } from "./models";
+import { strengthView, type StrengthView } from "./strength";
+import { strengthFor } from "./strengthText";
 import { attachAddRecent, attachPending, attachPick, attachRecent, attachRemove, onAttach, onDragOver, type AttachView, type OwnDetail, type RecentView } from "./attach";
 import { chipLine, chipTag, madeLine, ownDone, ownLines, ownWorking, typeLines, useFilesAsk } from "./ownText";
 // Every research step as lines (R7 combined, Ali's OK 2026-12-05): an "engines" step gives two lines.
@@ -801,6 +803,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
   // R2: Ali's tap on the depth row counts for the next question only (null = Auto: the model picks)
   const [depth, setDepth] = useState<Depth | null>(null);
   const [names, setNames] = useState<Record<string, string>>({});
+  const [strength, setStrength] = useState<StrengthView | null>(null);
   // X-U3: the maths panel (null = closed), filled from a maths card or empty
   const [panel, setPanel] = useState<{ req: MathsReq; n: number } | null>(null);
   const openPanel = (req: MathsReq) => setPanel((p) => ({ req, n: (p?.n ?? 0) + 1 }));
@@ -823,6 +826,8 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
 
   useEffect(() => {
     getView().then((v) => setNames(Object.fromEntries(v.items.map((x) => [x.id, x.name])))).catch(() => {});
+    // S-U2: the latest real strength test (none = no "weak" suggestion; the example numbers are never used)
+    strengthView().then(setStrength).catch(() => {});
     let off: (() => void) | undefined;
     let alive = true;
     onChat((e) => {
@@ -1054,7 +1059,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
                     onClick={() => brainAgain(i)} data-testid="chat-brain">{t(lang, "route.brain")}</button>
                 </p>
               )}
-              {tn.done && tn.answer.trim() && <AnswerActions key={"q" + i + tn.user} lang={lang} turn={tn} strength={null} onOpenCorrections={onOpenCorrections} />}
+              {tn.done && tn.answer.trim() && <AnswerActions key={"q" + i + tn.user} lang={lang} turn={tn} strength={strengthFor(lang, strength, tn.user, tn.job)} onOpenCorrections={onOpenCorrections} />}
               {tn.done && tn.answer.trim() && tn.done.finish !== "stopped_by_you" && <CorrectThis key={tn.user + i} lang={lang} question={tn.user} wrong={shownAnswer(lang, tn)} onOpen={onOpenCorrections} />}
             </div>
           </div>

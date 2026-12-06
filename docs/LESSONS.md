@@ -2713,3 +2713,58 @@ question ─▶ job ─▶ model ─▶ already in memory? ── yes ─▶ ans
 | fallback / stand-in | البديل | the model used when the right one isn't there |
 | one-shot override | اختيار لمرة واحدة | your choice for one question only |
 | event | حدث | a small message from Rust to the screen ("route", "done") |
+
+## Lesson 57 — Strength tests: how strong is the laptop, honestly? (اختبارات القوة: اللابتوب قوي قد إيه بصراحة؟)
+
+**1. What we built and why.**
+*Everyday analogy:* before you send a new crane operator to a big job, you test him: easy lifts first, then harder ones, and you write down how many he got right at each level. You don't trust his word; the load cell (the scale on the hook) decides. Where he is weak, you send a senior operator instead.
+*Real explanation* (Ali's OK S-U1–S-U5, 2026-12-06):
+- **S-U1:** the **Strength tests** screen: Maths, Egyptian Arabic, Documents, Coding, Crane work × levels 1 (easy) to 5 (very hard), the share right **with tools**.
+- **S-U2:** below 70 % is coral, and that is where the chat's coral line suggests **Ask Claude** (Lesson 55). It uses only a **real** run, never the example numbers.
+- **S-U3:** **Run again** (≈ 40 min, asks first, Stop any time; the chat waits meanwhile) and a 🔔 reminder when the models or the app changed since the last run.
+- **S-U4:** **Compare models**: each model, with tools · without tools.
+- **S-U5:** the questions are made new each run from random parts, like our 10,000-case tests (100 questions, each asked with and without tools = 200 answers). The numbers on the screen are **examples until the first real run on the PX13**, and the screen says so.
+
+**2. The key code** (`app/engine/src/strength.rs`, `grade`):
+```rust
+let marked = final_part(answer);                 // the text after "Answer:" / "الإجابة:" if there is one
+let given = signed_numbers(marked.unwrap_or(answer)); // "−3", "١٬٧٠٠", "6,350.00" → "-3", "1700", "6350"
+let kept = if marked.is_some() { /* drop numbers copied from the question */ } else { all };
+let k = q.numbers.len();                          // how many results (x and y = 2)
+for g in &kept[kept.len() - k..] {                // the LAST k numbers must be exactly the results,
+    match want.iter().position(|e| same(e, g)) {  // each counted once (x = 9, y = 9 needs two nines)
+        Some(i) => { want.remove(i); } None => return false }
+}
+```
+- The model answers (AI1); **code grades**. "Maybe 33? No wait, 43" is wrong, even though 33 appears.
+- The Arabic area must also answer **in Arabic** (half the letters or more).
+
+**3. Safety.**
+- The tests run on a **separate chat desk** with only the maths and code tools, **no internet**, its own work folder: your chats, memory, files and corrections are never touched.
+- The chat says "the strength test is running" instead of waiting silently; Stop keeps only what was really asked (nothing is invented).
+- Results are saved like the other stores (`.tmp` + `.bak`), last 10 runs, and in the backups.
+- Example numbers are marked on the screen and never used to decide anything.
+
+**4. How it looks.** `docs/img/strength_example_*` (the mock-up's table), `strength_ask_*` (asks first), `strength_running_*` (progress + Stop), `strength_run_*` (after a run: reminder, Compare models), `strength_without_*` (without tools). Light + dark, 1280 + 390.
+```
+[Run again] ─▶ asks first ─▶ 100 new questions ─▶ each asked with tools and without
+   ─▶ code grades every answer ─▶ table (coral < 70 %) ─▶ the chat's "Ask Claude?" uses it
+```
+
+**5. What the tests found.**
+- The grader had **four real holes**, each found by the 10,000-case generator: a change of mind to a number from the question passed; "x = 9" passed for x = 9, y = 9; "Maybe 7, 6? No wait, it is 7" passed; "it is −9" was read as 9. All fixed.
+- The **second calculation** (a separate Python script that works every answer out again from the question text, and really runs the coding questions) found a real bug in my question maker: "0.10 t of rigging" was added as 1 t. Fixed; now 2,500 questions, 0 different.
+- The screen's area/level guess (which cell a chat question belongs to) first put Arabic crane questions under Crane work and read words *inside* a document as the question: fixed. Said openly: the guess is now 250/250 on the generator's own questions, which it was tuned on; real chat questions will be rougher. It only decides whether the coral hint shows.
+- Grader: 10,000 HARD right answers + 32,319 wrong ones: **0 wrong, 67.9 % shapes**; held-out 7,500: 0. Proven to fail with each rule off (94, 15, 1,986, 3 wrong). Runner: 10,100 answers through the tables, exact (fails with tools/without mixed up). Said openly: two generator fixes (a near miss equal to the other result; English digits expected on Arabic screens in the R test).
+- **Not measured yet:** the real models' scores. Those come from the first run on the PX13.
+
+**6. Practice task.** Your Coding row shows 61 % at level 4. You ask the chat: "What does this print? def f(n): return n if n < 2 else f(n-1)+f(n-2); print(f(20))". Will the coral "Ask Claude?" line show? (Yes once a real run exists: the guess says Coding, level 4 (it has `def`), and 61 % < 70 %. Before the first real run: no, because example numbers never decide anything.)
+
+**7. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| benchmark / strength test | اختبار قوة | many questions with known answers to measure a model |
+| grader | المصحّح | code that marks each answer right or wrong |
+| pass rate | نسبة النجاح | the share of answers that were right |
+| held-out set | أسئلة محجوزة | new questions kept aside, used only after the fixes |
+| oracle | مرجع الحساب | a second, separate way to work out the right answer |

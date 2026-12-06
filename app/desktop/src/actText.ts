@@ -6,7 +6,7 @@ import { localDigits, t, type Key, type Lang } from "./i18n";
 const ISO = (s: string) => "⁨" + s + "⁩";
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const ICON: Record<string, string> = { file_made: "📄", code_saved: "📄", remembered: "🧠", price_no: "🧠", forgot: "🧠", corrected: "📘", assistant_saved: "⭐", web: "🌐", model: "🤖", backup: "🛟", restore: "🛟" };
+const ICON: Record<string, string> = { file_made: "📄", code_saved: "📄", remembered: "🧠", price_no: "🧠", forgot: "🧠", corrected: "📘", strength: "💪", assistant_saved: "⭐", web: "🌐", model: "🤖", backup: "🛟", restore: "🛟" };
 const KNOWN = Object.keys(ICON);
 
 export const actIcon = (e: ActEvent) => ICON[e.what] ?? "•";

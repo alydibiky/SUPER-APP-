@@ -31,6 +31,7 @@ pub mod rng;
 pub mod router;
 pub mod skills;
 pub mod status;
+pub mod strength;
 pub mod stream;
 pub mod supervisor;
 pub mod trust;
