@@ -89,6 +89,12 @@ Candidates exist but most are either too big for a comfortable fit (DeepSeek V4-
 ### Inferences
 - Inkling 2 Mini could be a "tiny fast helper" model, but no quality data was found to rank it.
 - DeepSeek V4-Flash at 3-bit would leave almost no room for context in a 96 GB GPU allocation; not recommended as default.
+- **Checked 2026-12-06 (Ali asked "can DeepSeek V4-Flash-0731 run on my laptop?"):**
+  - Parameters **284B** total / 13B active (HF model pages), not 304B.
+  - Smallest 2-bit file: bullerwins `IQ2_XS-Experts-Q8_0` = **87.90 GB / 81.86 GiB**; it leaves ~14 GiB of a 96 GB carveout, so the 10.15 GiB DSpark drafter (speed-up) does NOT also fit. Quality loss is large: KLD 0.60, same top word 75 % vs 84 % for the 3-bit mix (bullerwins table) — more than "a little weaker". [bullerwins GGUF](https://huggingface.co/bullerwins/DeepSeek-V4-Flash-0731-GGUF)
+  - Strix Halo reports are 3-bit (~97–106 GiB) on Linux-style setups (ROCm toolbox, GTT 124 GiB): 11.45 → 15.28 tok/s with DSpark, ~14.1 without; author later said the post was written with an AI and others disputed the numbers. [unsloth discussion #38](https://huggingface.co/unsloth/DeepSeek-V4-Flash-0731-GGUF/discussions/38). German write-up: mainline llama.cpp 11.94 tok/s, fork + DSpark 24–28. [huppiflupp](https://github.com/huppiflupp/strix-halo-deepseek-v4). No Windows and no 2-bit measurement found.
+  - Windows >64 GB loads: LM Studio #1790 still open (last comment 17 Jun 2026, no fix). But one user loads 87.2 GB and 101.79 GB models on Windows with llama-server Vulkan after a **fixed 112 GiB pagefile on C:** (driver 32.0.32015.16001). [Shawn206115/strix-halo-windows-llm](https://github.com/Shawn206115/strix-halo-windows-llm)
+  - Verdict: possible but unproven on Windows; needs the pagefile fix and a load test on the PX13 itself; not the first model to install.
 
 ### Gaps
 - No Mistral or GLM "Air"-sized Oct–Dec 2026 release found in search.
