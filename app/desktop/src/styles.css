@@ -312,3 +312,18 @@ button.link { background: none; border: 0; padding: 0; color: inherit; text-deco
 .memasklist { margin: 6px 0 8px; }
 button.coralbtn { color: var(--amb); border-color: var(--amb); }
 @media (max-width: 600px) { .memrow { flex-wrap: wrap; gap: 6px 14px; } .memrow .grow { flex-basis: 100%; } }
+
+/* What happened + Backups (A-U1–U5) */
+.activity .search { flex: 1; background: transparent; color: inherit; border: 1px solid var(--line); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-block: 10px; }
+button.chip { font: inherit; font-size: 13px; border: 1px solid var(--line); background: transparent; color: inherit; border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+button.chip.on { background: var(--acc); color: light-dark(#fff, #1a1406); border-color: transparent; }
+.actday h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--mute); margin: 12px 0 2px; }
+.actrow { display: grid; grid-template-columns: 46px 24px minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 8px 0; border-block-end: 1px solid var(--line); }
+.actday:last-child .actrow:last-child { border-block-end: 0; }
+.actrow time { color: var(--mute); font-size: 13px; font-variant-numeric: tabular-nums; padding-top: 2px; }
+.actrow .link { color: var(--acc); text-decoration: none; white-space: nowrap; }
+.backups { margin-block-start: 12px; }
+.backups h2 { margin: 0 0 4px; font-size: 16px; }
+.backuplist .link { color: var(--acc); text-decoration: none; }
+@media (max-width: 600px) { .actrow { grid-template-columns: 40px 22px minmax(0, 1fr); } .actrow > .link, .actrow > .mute.small:last-child { grid-column: 3; justify-self: start; } }

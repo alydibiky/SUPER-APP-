@@ -15,6 +15,20 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-06 (2) — A built: "What happened" + backups every morning (A-U1–U5)
+- **Done:** Ali ticked every line of the combined page + OK. Group A is built and tested:
+  - `src-tauri/src/activity_store.rs`: one JSONL file per local month, kept 12 months; `from_note` = the one place a tool result becomes a log line; the chat also logs model loads and web look-ups.
+  - `src-tauri/src/backup_desk.rs`: daily backup at 09:15 local time (`jiff` 1.1.0, MIT/Unlicense) or the first 5-minute check after it; a backup before every screen update (the update is refused if it fails); 14 days + 8 weeks, older deleted; every backup logged.
+  - Commands `activity_list`, `backups_list`, `backup_now`, `backup_restore` (`lib.rs`).
+  - Front end: `src/activity.ts`, `src/actText.ts`, `src/ActivityScreen.tsx`, sidebar "What happened" (`feat-activity`).
+  - Tests: `src-tauri/tests/activity_store.rs` (7, incl. a 120-day timer run and a 2,500-case filter generator, 0 wrong, 84 shapes), `tests/actText.test.ts` (6, incl. a 2,500-case generator, 0 wrong, 43 shapes). `scripts/shot_activity.cjs` → `docs/img/activity_*` (light/dark, 1280/390, all checks OK).
+  - Lesson 45; PLAN ticked; MOCKUPS records Ali's OK.
+- **Not done / blocked:** not tried on the PX13 yet (real Documents path, a real 09:15). No Windows CI (Ali: "not now").
+- **Waiting on Ali:** the Arabic-in-PDF choice (explained again simply in chat, P1 recommended).
+- **Note:** the mock-up said restore sends newer facts "to the trash". In truth restore replaces memory, and today's data is kept in the "before restore" backup; the screen says that.
+- **Next step:** task L (corrections store, "Correct this", Corrections screen, "📘 Used 1 of your corrections" chip, a test per correction, in backups), then Q, R, S, W.
+- **Lesson:** Lesson 45 — "What happened" and backups every morning.
+
 ### 2026-12-06 — Phase 1 picks combined (waiting for Ali's OK)
 - **Done:** Ali picked A4, W4, Q4, L4, S4 and R4 (all Recommended). The combined page with "What I understood" lines (A-U1–5, W-U1–5, Q-U1–5, L-U1–5, S-U1–5, R-U1–4 + OK) is published: https://claude.ai/artifact/WPGjioi34USVzLCW4faNQc (`mockups/phase1_combined.html`). It was checked at 1280 light and 390 dark, with no errors and no sideways scroll. Logged in MOCKUPS.md.
 - **Not done / blocked:** nothing for these screens is built until Ali's OK. The backup engine is already built and tested (previous entry).

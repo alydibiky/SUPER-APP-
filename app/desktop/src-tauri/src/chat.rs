@@ -267,6 +267,8 @@ pub struct ChatDesk {
     code_ask_n: std::sync::atomic::AtomicU64,
     /// K-U5: the skill in use this answer, whose files run_code may copy into the box.
     turn_skill: Mutex<Option<String>>,
+    /// A-U1: "What happened" (None in tests that don't use it).
+    pub activity: Option<crate::activity_store::ActivityStore>,
 }
 
 /// One event changes the turn being saved, the same way the screen's `apply` does.
@@ -565,6 +567,12 @@ impl ChatDesk {
         self.finish_tool(desk, text, line, "money", "money", t0, emit)
     }
 
+    /// A-U1: write what the AI's tools did into "What happened".
+    pub fn with_activity(mut self, a: crate::activity_store::ActivityStore) -> Self {
+        self.activity = Some(a);
+        self
+    }
+
     pub fn with_tools(mut self, tools: crate::tool_box::ToolBox) -> Self {
         self.tools = tools;
         self
@@ -646,6 +654,7 @@ impl ChatDesk {
                     Step::Call(c) => { if !called.replace(true) { e(ChatEvent::Checking {}) } e(ChatEvent::Tool { phase: "call".into(), note: tool_box::ToolNote { tool: c.name.clone(), input: tool_box::call_input(&c), ..Default::default() } }) }
                     Step::Result(c, o) => {
                         let note = last_note.borrow_mut().take().unwrap_or(tool_box::ToolNote { tool: c.name.clone(), ok: o.ok, input: tool_box::call_input(&c), output: if o.ok { "ok".into() } else { "refused".into() }, ..Default::default() });
+                        if let (Some(a), Some(ev)) = (&self.activity, crate::activity_store::from_note(&note, now)) { a.record(ev); }
                         e(ChatEvent::Tool { phase: "done".into(), note })
                     }
                 }
@@ -1294,6 +1303,9 @@ impl ChatDesk {
                 });
             }
             load_ms = l.took_ms;
+            if let Some(a) = &self.activity {
+                a.record(crate::activity_store::Event { ms: crate::chats::now_ms(), kind: "models".into(), what: "model".into(), text: model.clone(), detail: format!("loaded in {:.1} s", l.took_ms as f64 / 1000.0), ..Default::default() });
+            }
             if !l.unloaded.is_empty() {
                 desk.log("unloaded", &l.unloaded.join(", "), format!("for:{model}"));
             }
@@ -1561,6 +1573,9 @@ impl ChatDesk {
                     // U6: every search is written down (the words are Ali's own activity, on his laptop).
                     desk.log("web_search", "free", format!("why:{reason} rounds:{} results:{} opened:{} saved:{} fetched:{} ms:{} words:{}", f.rounds, f.sources.len(), f.sources.iter().filter(|s| s.opened).count(), used.from_saved, used.fetched, t_web.elapsed().as_millis(), f.asked.join(" | ")));
                     checked_urls = f.sources.iter().map(|s| s.url.clone()).collect();
+                    if let Some(a) = &self.activity {
+                        a.record(crate::activity_store::Event { ms: crate::chats::now_ms(), kind: "internet".into(), what: "web".into(), text: text.chars().take(200).collect(), detail: format!("{} sources, numbers checked", f.sources.len()), ..Default::default() });
+                    }
                     emit(ChatEvent::Sources {
                         query: f.asked.join(" · "),
                         at: when,

@@ -26,6 +26,8 @@ superapp_tools = { path = "../../tools" }
 ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["fast"] }
 zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 sha2 = "=0.11.3"
+# Local time for the daily 09:15 backup (A-U3): jiff (Unlicense OR MIT), the version the tools crate already uses, with the system time zone.
+jiff = { version = "=1.1.0", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
 # The same HTTP client as the engine's downloader (MIT OR Apache-2.0), exact version.
 ureq = "=3.5.2"
 

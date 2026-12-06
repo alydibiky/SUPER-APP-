@@ -2015,3 +2015,50 @@ let before = self.make("before_restore", now, label)?;           // back up NOW 
 | fingerprint (SHA-256 hash) | بصمة الملف | a short code that changes if one byte changes |
 | manifest | قايمة المحتويات | the list of files inside the backup |
 | retention | مدة الاحتفاظ | how many old backups are kept |
+
+## Lesson 45 — "What happened" and backups every morning (سجل "إيه اللي حصل" ونسخة احتياطية كل صبح)
+
+**1. What we built and why.**
+*Analogy:* a site office keeps a daily logbook (دفتر يومية): every crane that went out, every quote sent, every price written down, with the time. At 09:15 the clerk photocopies the important files into a dated envelope. If the boss asks "who changed this price?", he opens the logbook; if a file is ruined, he opens yesterday's envelope.
+*Real explanation:* this is what you approved (A-U1–U5):
+- `activity_store.rs` writes one line per thing the app did, into one file per month (`data/activity/2026-12.jsonl`). Lines older than 12 months are deleted automatically.
+- `from_note` is the **one shared place** that turns a tool's result (file made, fact remembered, facts forgotten, file saved by code) into a log line. The chat also writes a line when a model loads and when it looks something up on the internet.
+- `backup_desk.rs` makes a backup at 09:15 every day (or the first time the laptop is on after 09:15) and before every screen update. It keeps 14 days + 8 weeks and deletes the older ones by itself, and it logs each backup.
+- "What happened" in the sidebar shows it all newest first, by day, with the chips All / Files / Memory / Money / Internet / Models / Backups, search, and Open / Undo / Put back. The Backups card has "Back up now" and "Restore…" (asks first).
+
+**2. The key code** (the daily rule, `backup_desk.rs`, and the screen's buttons, `actText.ts`):
+```rust
+pub const DAILY_AT: &str = "0915";                       // Ali's time (A-U3)
+pub fn daily_due(now: (&str, &str), last: Option<&str>) -> bool {
+    now.1 >= DAILY_AT && last != Some(now.0)             // after 09:15, and none made today yet
+}
+```
+```ts
+export function actAction(e: ActEvent) {
+  if (e.path) return "open";                                  // a saved file → Open
+  if (e.what === "remembered" && e.ids?.length) return "undo"; // a new fact → Undo (to the trash)
+  if (e.what === "forgot" && e.ids?.length) return "putback";  // forgotten facts → Put back
+  return null;                                                // nothing to undo (e.g. a backup)
+}
+```
+- `now` is the laptop's **local** time (the `jiff` library, MIT), so 09:15 is Cairo's 09:15, not London's.
+- `last != Some(today)`: a laptop that was asleep at 09:15 still backs up when it wakes, once.
+
+**3. Safety.**
+- Everything stays on the laptop: the log in the app's folder, backups in Documents › Super App › Backups. Nothing is sent.
+- If the backup before an update fails, the update is **refused** ("backup_failed"), so an update can never happen without a way back.
+- Restore asks first and backs up today before changing anything. Correction of the mock-up's wording: restoring **replaces** memory with the old backup's memory; today's facts are not lost, they are in the "before restore" backup, and the screen says so.
+- A damaged log line is skipped, not a crash. Automatic deletion only touches backups older than the rule and log months older than 12.
+
+**4. How it looks.** `docs/img/activity_light.png`, `activity_dark.png`, `activity_memory_light.png` (Memory chip), `activity_restore_light.png` (the Restore ask), `activity_phone_dark.png` (phone width).
+
+**5. Practice task.** The laptop was closed from Thursday 18:00 to Saturday 11:00. How many daily backups are made, and when? (One, on Saturday soon after 11:00, at the first check once the laptop and the app are on again; the check runs every 5 minutes. Friday has none because the laptop was off.)
+
+**6. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| activity log | سجل الأحداث | a list of everything the app did, with the time |
+| timer / background thread | مؤقت / خيط شغال في الخلفية | code that wakes up every few minutes by itself |
+| local time | التوقيت المحلي | the laptop's own clock and time zone |
+| filter chip | زرار فلتر | a small button that shows only one kind of line |
+| retention | مدة الاحتفاظ | how long old things are kept before deletion |

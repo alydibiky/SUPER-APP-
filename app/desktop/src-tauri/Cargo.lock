@@ -3574,6 +3574,7 @@ name = "superapp-desktop"
 version = "0.1.0"
 dependencies = [
  "ed25519-dalek",
+ "jiff 1.1.0",
  "serde",
  "serde_json",
  "sha2",

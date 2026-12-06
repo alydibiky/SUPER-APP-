@@ -8,6 +8,8 @@ pub mod host;
 pub mod models;
 pub mod memory_store;
 pub mod backup_store;
+pub mod activity_store;
+pub mod backup_desk;
 pub mod skills_store;
 pub mod tool_box;
 pub mod code_tool;
@@ -428,6 +430,27 @@ fn memory_empty_trash(chat: tauri::State<'_, chat::ChatDesk>) -> Result<usize, S
     mem(&chat)?.empty_trash().map_err(|e| e.code())
 }
 
+// A-U1–U4: "What happened" and the Backups card.
+#[tauri::command]
+fn activity_list(app: tauri::AppHandle, filter: String, query: String) -> Vec<activity_store::Event> {
+    app.try_state::<Arc<backup_desk::BackupDesk>>().and_then(|b| b.activity.as_ref().map(|a| a.list(&filter, &query, 500))).unwrap_or_default()
+}
+#[tauri::command]
+fn backups_list(app: tauri::AppHandle) -> Vec<backup_store::BackupInfo> {
+    app.try_state::<Arc<backup_desk::BackupDesk>>().map(|b| b.backups.list()).unwrap_or_default()
+}
+#[tauri::command]
+async fn backup_now(app: tauri::AppHandle) -> Result<backup_store::BackupInfo, String> {
+    let b = app.try_state::<Arc<backup_desk::BackupDesk>>().ok_or("disk")?.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || b.make("now", chats::now_ms()).map_err(|e| backup_desk::error_code(&e))).await.map_err(|_| "disk".to_string())?
+}
+/// Restore: the screen asked first; today's data is backed up before anything changes.
+#[tauri::command]
+async fn backup_restore(app: tauri::AppHandle, name: String) -> Result<String, String> {
+    let b = app.try_state::<Arc<backup_desk::BackupDesk>>().ok_or("disk")?.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || b.restore(&name, chats::now_ms()).map_err(|e| backup_desk::error_code(&e))).await.map_err(|_| "disk".to_string())?
+}
+
 #[tauri::command]
 fn chat_stop(chat: tauri::State<'_, chat::ChatDesk>) -> bool {
     chat.stop()
@@ -509,6 +532,10 @@ fn tester_use(
     desk: tauri::State<'_, tester_desk::TesterDesk>,
     commit: String,
 ) -> Result<(), String> {
+    // A-U3: a backup before every update; if it can't be made, the update waits (nothing is changed)
+    if let Some(b) = app.try_state::<Arc<backup_desk::BackupDesk>>() {
+        b.make("before_update", chats::now_ms()).map_err(|_| "backup_failed".to_string())?;
+    }
     desk.use_screens(&commit)?;
     open_screens(&app, true);
     Ok(())
@@ -680,8 +707,30 @@ pub fn run() {
                 .as_ref()
                 .map(|d| d.join("skills"))
                 .unwrap_or_else(|| std::path::PathBuf::from("skills"));
+            // A-U1: "What happened", and the backups (A-U3/U4): Ali's data only, into Documents/Super App/Backups
+            let activity_dir = data.as_ref().map(|d| d.join("activity")).unwrap_or_else(|| std::path::PathBuf::from("activity"));
+            let docs_dir = app.path().document_dir().map(|d| d.join("Super App")).unwrap_or_else(|_| std::path::PathBuf::from("Super App"));
+            if let Some(d) = data.as_ref() {
+                let desk = Arc::new(backup_desk::BackupDesk::new(
+                    backup_store::Backups { data: d.clone(), templates: docs_dir.join("Templates"), dir: docs_dir.join("Backups") },
+                    Some(activity_store::ActivityStore::new(activity_dir.clone())),
+                ));
+                // the daily timer: checks every 5 minutes (a laptop that was off at 09:15 backs up when the app runs);
+                // the 12-month rule for the log (A-U5) is applied at the same time
+                let timer = desk.clone();
+                let log_dir = activity_dir.clone();
+                std::thread::spawn(move || loop {
+                    std::thread::sleep(std::time::Duration::from_secs(60));
+                    let now = chats::now_ms();
+                    timer.tick(now);
+                    activity_store::ActivityStore::new(log_dir.clone()).prune(&activity_store::local(now).2);
+                    std::thread::sleep(std::time::Duration::from_secs(240));
+                });
+                app.manage(desk);
+            }
             app.manage(
                 chat::ChatDesk::with_store(chats::ChatStore::new(chats_dir))
+                    .with_activity(activity_store::ActivityStore::new(activity_dir))
                     .with_web(web)
                     .with_dates(date_turn::DateStore::open(dates_file))
                     .with_skills(skills_store::SkillStore::new(skills_dir))
@@ -780,7 +829,7 @@ pub fn run() {
             skills_import,
             skills_save_made,
             skills_export,
-            memory_undo, maths_run, file_open, memory_list, memory_add, memory_edit, memory_delete, memory_restore, memory_empty_trash,
+            memory_undo, maths_run, file_open, memory_list, memory_add, memory_edit, memory_delete, memory_restore, memory_empty_trash, activity_list, backups_list, backup_now, backup_restore,
             code_answer
         ])
         .build(tauri::generate_context!())
