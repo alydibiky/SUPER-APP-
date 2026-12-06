@@ -15,6 +15,23 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-06 — Phase 1 picks combined (waiting for Ali's OK)
+- **Done:** Ali picked A4, W4, Q4, L4, S4 and R4 (all Recommended). The combined page with "What I understood" lines (A-U1–5, W-U1–5, Q-U1–5, L-U1–5, S-U1–5, R-U1–4 + OK) is published: https://claude.ai/artifact/WPGjioi34USVzLCW4faNQc (`mockups/phase1_combined.html`). It was checked at 1280 light and 390 dark, with no errors and no sideways scroll. Logged in MOCKUPS.md.
+- **Not done / blocked:** nothing for these screens is built until Ali's OK. The backup engine is already built and tested (previous entry).
+- **Waiting on Ali:**
+  - OK on the combined page (A-U5's 12 months is my suggestion);
+  - Arabic PDF (P1 recommended);
+  - one hand-started Windows CI run (he said no Windows runs until he says so).
+- **Next step:** after his OK, build in this order:
+  1. activity-log store + "What happened" screen + Backups card, with the daily timer (A);
+  2. corrections store + "Correct this" + Corrections screen + test per correction (L);
+  3. the Ask Claude prompt card (Q);
+  4. the router switch line (R);
+  5. the strength-test runner + screen (S);
+  6. the wizard (W).
+  A, L and Q can be fully tested here; R, S and W need the PX13 for the real numbers.
+- **Lesson:** none, no code changed.
+
 ### 2026-12-05 (night, 6) — Memory screen + asks (M-U1–U5), backup engine, Phase 1 options page
 - **Done:**
   - Files work (previous entry) committed after the full Rust run: all green, clippy clean (`5947f2a`). Python `__pycache__` was committed by mistake and removed; it is now in `.gitignore` (`11bcfea`).

@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phase 1 screens: combined</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a product mock-up page in the app's own agreed look
+   IDEA code runner, maths solver, files, memory, skills: 4 looks each, exact parts by code
+   PICTURE each option is the app window answering one real question, numbers from the real engine
+   COLOUR N5: white glass + gold buttons by day, Nile teal-black by night, coral for "needs you"
+   TYPE IBM Plex Sans + IBM Plex Sans Arabic
+   LAYOUT one column of options, each = header + window + note; sticky picks bar at the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.12));--blue:light-dark(#2563eb,#7aa7ff);--violet:light-dark(#7c3aed,#a78bfa);--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:120px}
+[dir=rtl] body,[dir=rtl] .w{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",system-ui,sans-serif}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+.lead{max-width:70ch;color:var(--mute);margin:0}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+.lang{display:flex;gap:6px}
+button{font:inherit;cursor:pointer}
+.lang button,.chip{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px}
+.lang button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:transparent}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.fact b{display:block;font-size:20px;white-space:nowrap}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:12px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:22px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold)}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 12px;max-width:80ch}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.lang button:focus-visible,.oh input:focus-visible,.w button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* the app window */
+.w{display:grid;grid-template-columns:56px 190px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{grid-row:1/3;background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff}
+.sd{background:var(--side);color:#dcecea;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.sd .nb{background:#e9b949;color:#1a1406;border-radius:9px;text-align:center;padding:7px;font-weight:600}
+.sd small{color:#8fb3b0;margin-top:8px;font-size:12px}
+.sd span{padding:6px 8px;border-radius:7px}
+.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:18px;display:flex;flex-direction:column;gap:14px;min-height:430px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}
+.st b{color:var(--teal)}
+.mt{font-size:22px;font-weight:600;margin:0;line-height:1.2}
+.ms{color:var(--mute);margin:-8px 0 0}
+.card{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.grow{flex:1 1 12em}
+.name{font-weight:600}
+.sub{color:var(--mute);font-size:13px}
+.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;white-space:nowrap}
+.t-ok{background:var(--teal2);color:var(--teal)}.t-dl{background:var(--gold2);color:var(--gold)}.t-av{background:var(--soft);color:var(--mute);border:1px solid var(--line)}.t-warn{background:var(--coral2);color:var(--coral)}
+.btn{border:0;border-radius:9px;padding:8px 14px;min-height:38px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--gold)}
+.mem{display:flex;height:46px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--soft)}
+.mem>i{display:flex;align-items:center;padding:0 8px;font-style:normal;font-size:12px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden}
+.ghost{background:repeating-linear-gradient(135deg,var(--gold2) 0 8px,transparent 8px 16px)!important;color:var(--gold)!important;border-inline-start:2px dashed var(--gold)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-inline-end:6px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.seat{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--soft);display:flex;flex-direction:column;gap:6px}
+.seat .tag{align-self:flex-start}
+.seat h4{margin:0;font-size:13px;color:var(--mute);font-weight:500}
+.check{font-size:13px;padding:8px 10px;border-radius:9px;background:var(--teal2);color:var(--teal)}
+.check.bad{background:var(--coral2);color:var(--coral)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12px;color:var(--mute);font-weight:500}
+td.r,th.r{text-align:end}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.step{border-radius:10px;padding:8px 10px;border:1px solid var(--line);font-size:13px}
+.step.done{background:var(--teal2);color:var(--teal)}.step.now{background:var(--gold2);border-color:var(--gold);font-weight:600}
+.ask{border:1px solid var(--gold);background:var(--gold2);border-radius:12px;padding:12px}
+.scroll{overflow-x:auto}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:14px}
+@media(max-width:860px){.w{grid-template-columns:48px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(max-width:600px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.mn{padding:12px}.hide-s{display:none}table{font-size:13px}}
+.you{align-self:flex-end;background:var(--gold2);border:1px solid color-mix(in srgb,var(--gold) 35%,transparent);border-radius:14px;padding:8px 14px;max-width:80%}
+.ans{display:flex;flex-direction:column;gap:8px}
+.meta{font-size:12px;color:var(--mute)}
+.web{border:1px solid var(--teal);background:var(--teal2);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.web b{color:var(--teal)}
+.sent{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:var(--win);border:1px dashed var(--line);border-radius:8px;padding:4px 8px;direction:ltr;unicode-bidi:plaintext}
+.src{display:flex;flex-wrap:wrap;gap:6px}
+.src span{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;background:var(--win)}
+.warnc{border:1px solid var(--coral);background:var(--coral2);border-radius:12px;padding:10px 12px}
+.comp{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--win);margin-top:auto}
+.comp .ph{flex:1;color:var(--mute)}
+.globe{border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:var(--win);color:var(--ink);white-space:nowrap}
+.globe.hot{border-color:var(--teal);background:var(--teal2);color:var(--teal);box-shadow:0 0 0 4px var(--teal2)}
+.ex{font-size:12px;color:var(--coral)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.mini{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--soft)}
+.mini h5{margin:0;font-size:12px;color:var(--mute);font-weight:500}
+.toggle{display:flex;gap:8px;align-items:center;font-size:13px}
+.toggle i{width:34px;height:20px;border-radius:99px;background:var(--teal);position:relative;display:inline-block}
+.toggle i::after{content:"";position:absolute;inset-block-start:3px;inset-inline-end:3px;width:14px;height:14px;border-radius:50%;background:#fff}
+.und{border:1px solid var(--gold);background:var(--gold2);border-radius:12px;padding:12px 16px}.und li{margin:4px 0}.lay{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start;margin-top:24px}@media(max-width:900px){.lay{grid-template-columns:minmax(0,1fr)}}.chk{color:var(--teal)}.unsure{color:var(--coral)}
+</style>
+<style>
+.grp{margin-top:56px;padding-top:18px;border-top:2px solid var(--line)}
+.grp h2{font-size:clamp(24px,3vw,32px);margin:0 0 6px}
+.grp .gd{color:var(--mute);max-width:80ch;margin:0}
+.codebox{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:light-dark(#0f2226,#03090b);color:#d7ece8;border-radius:10px;padding:10px 12px;direction:ltr;text-align:left;white-space:pre;overflow-x:auto}
+.eq{font-family:"Cambria Math","STIX Two Math",Georgia,serif;font-size:20px;direction:ltr;unicode-bidi:isolate}
+.file{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--win)}
+.file .ic{width:44px;height:54px;border-radius:6px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:12px;flex:none}
+.pg{border:1px solid var(--line);background:#fff;color:#111;border-radius:6px;padding:14px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.pg h6{margin:0 0 6px;font-size:14px}
+.memrow{display:flex;gap:10px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line)}
+.memrow .grow{flex:1}
+.lnk{color:var(--teal);text-decoration:underline;cursor:pointer;white-space:nowrap}
+.field{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--win)}
+.cols2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}@media(max-width:700px){.cols2{grid-template-columns:minmax(0,1fr)}}
+.chip2{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--teal);background:var(--teal2);color:var(--teal);border-radius:999px;padding:3px 10px;font-size:12px}
+</style>
+<style>
+.tl{display:flex;flex-direction:column}
+.tl .ev{display:grid;grid-template-columns:52px 26px minmax(0,1fr) auto;gap:8px;align-items:start;padding:8px 2px;border-bottom:1px solid var(--line)}
+.tl .ev:last-child{border-bottom:0}
+.tl time{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+.day{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);margin:10px 0 2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;background:var(--win)}
+.chips span.on{background:var(--gold);color:var(--ongold);border-color:transparent}
+.wiz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:900px){.wiz{grid-template-columns:minmax(0,1fr)}}
+.ws{border:1px solid var(--line);border-radius:12px;background:var(--win);padding:12px;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.ws h4{margin:0;font-size:15px}
+.dots{display:flex;gap:5px}.dots i{width:22px;height:5px;border-radius:9px;background:var(--line)}.dots i.on{background:var(--gold)}
+.prompt{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;white-space:pre-wrap;background:var(--win);border:1px dashed var(--line);border-radius:10px;padding:10px 12px;direction:ltr;text-align:left}
+.prompt mark{background:var(--gold2);color:inherit;border-radius:4px;padding:0 3px}
+.pct{font-variant-numeric:tabular-nums;font-weight:600}
+td.lo{color:var(--coral)}td.hi{color:var(--teal)}
+.hb{display:flex;align-items:center;gap:8px;font-size:13px}.hb .bar{flex:1}.hb .bar i.lo{background:var(--coral)}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <div class="top">
+    <div><h1 id="h1"></h1><p class="lead" id="lead"></p></div>
+  </div>
+  <div class="facts" id="facts"></div>
+  <div id="opts"></div>
+  <p class="sample" id="sample"></p>
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<script>
+{
+const side=(on)=>`<div class="sd"><span class="nb">+ New chat</span><small>Chats</small><span class="${on?"":"on"}">Quote Al-Sayer</span><span>Fleet costs</span><small>Features</small><span>Models</span><span>Skills</span><span class="${on==="mem"?"on":""}">Memory</span><span class="${on==="log"?"on":""}">What happened</span><span class="${on==="lrn"?"on":""}">Corrections</span><span class="${on==="str"?"on":""}">Strength tests</span><span>Settings</span></div>`;
+const win=(body,on)=>`<div class="w"><div class="rl"><i style="background:#946b00">S</i><i style="background:#0f766e">☰</i><i style="background:#2563eb">✦</i></div>${side(on)}<div class="mn">${body}</div><div class="st"><span>Engine <b>ready</b></span><span>Models ready</span><span>Everything on this laptop</span></div></div>`;
+const you=t=>`<div class="you">${t}</div>`;
+const sub=t=>`<div class="sub">${t}</div>`;
+const mt=(t,s)=>`<p class="mt">${t}</p>${s?`<p class="ms sub">${s}</p>`:""}`;
+
+// ---------- A: What happened + backups (example day: 5 Dec) ----------
+const EV=[["10:42","📄","Made <b>Quote Al-Sayer.xlsx</b> · 5 formulas ✓ · total 9,834.23 KWD (you tapped Looks right)","Open"],
+ ["10:40","🧠","Remembered <b>LTM 1100 · Kuwait · day rate 1,200 KWD</b> (you tapped Remember)","Undo"],
+ ["10:39","🧠","Remembered <b>Al-Sayer Group pays after 30 days</b>","Undo"],
+ ["10:12","🌐","Looked up the KWD → EGP rate: 2 sources, numbers checked","Open"],
+ ["09:15","🛟","Backup ✓ · 12 chats, 37 facts, 4 skills · 3.2 MB",""]];
+const ev=(e)=>`<div class="ev"><time>${e[0]}</time><span>${e[1]}</span><div>${e[2]}</div>${e[3]?`<span class="lnk">${e[3]}</span>`:"<span></span>"}</div>`;
+const tl=(list=EV)=>`<div class="tl"><div class="day">Today · 5 Dec</div>${list.map(ev).join("")}<div class="day">Yesterday · 4 Dec</div>${ev(["17:05","🤖","Switched to the Arabic expert (Jais-3) for an Egyptian question · 6.1 s",""])}${ev(["09:15","🛟","Backup ✓ · 12 chats, 35 facts, 4 skills · 3.1 MB",""])}</div>`;
+const chips=(on="All")=>`<div class="chips">${["All","Files","Memory","Money","Internet","Models","Backups"].map(c=>`<span class="${c===on?"on":""}">${c}</span>`).join("")}</div>`;
+const BK=()=>`<div class="card"><div class="row"><div class="grow"><div class="name">🛟 Backups</div>${sub("Last: today 09:15 · 12 chats, 37 facts, 4 skills, your templates · 3.2 MB · every day at 09:15 and before every update · keeps the last 14 days + 8 weeks")}${sub("Saved in Documents › Super App › Backups (another folder or a USB disk can be added)")}</div><span class="btn g">Back up now</span><span class="btn g">Restore…</span></div></div><div class="ask"><b>Restore the backup of 4 Dec 09:15?</b>${sub("Today's memory and chats are backed up first (so nothing is lost), then the 4 Dec copy comes back. 2 facts remembered since then will go to the trash.")}<div class="row" style="margin-top:8px"><span class="btn">Restore</span><span class="btn g">Cancel</span></div></div>`;
+const A1=()=>win(`${mt("What happened","Everything the app did, newest first")}${tl()}`,"log");
+const A2=()=>win(`${mt("What happened")}<div class="row"><div class="field grow">🔍 Search what happened…</div></div>${chips("Memory")}<div class="tl">${[EV[1],EV[2]].map(ev).join("")}</div>${sub("Tap a line to see the details: what went in, what came out, what you tapped")}`,"log");
+const A3=()=>win(`${mt("What happened")}<div class="grid3"><div class="seat"><h4>Today</h4><b>1 file made</b></div><div class="seat"><h4>Remembered</h4><b>2 facts</b></div><div class="seat"><h4>Internet</h4><b>1 look-up</b></div><div class="seat"><h4>Backup</h4><b>✓ 09:15</b></div></div>${tl(EV.slice(0,3))}`,"log");
+const A4=()=>win(`${mt("What happened","Everything the app did, newest first · kept on this laptop")}${chips()}${tl()}${BK()}`,"log");
+
+// ---------- W: first-run wizard (3 screens) ----------
+const WS=(i,h,body)=>`<div class="ws"><div class="dots">${[1,2,3].map(k=>`<i class="${k<=i?"on":""}"></i>`).join("")}</div><h4>${h}</h4>${body}</div>`;
+const W_1=()=>WS(1,"1 · Welcome",`${sub("Super App runs on this laptop. Your files, chats and memory stay here.")}<div class="row"><span class="btn">English</span><span class="btn g">عربي</span></div><div class="field">Your name: Ali</div><span class="btn">Next</span>`);
+const W_2=(guide)=>WS(2,"2 · Laptop check",`<table><tr><td>Memory (RAM)</td><td class="r num">128 GB ✓</td></tr><tr><td>Graphics</td><td class="r">Radeon 8060S ✓</td></tr><tr><td>GPU memory</td><td class="r num ${guide?"lo":""}">${guide?"4 GB ⚠":"64 GB ✓"}</td></tr><tr><td>Free disk</td><td class="r num">612 GB ✓</td></tr></table>${guide?`<div class="warnc">GPU memory is a Windows setting, so the app can't change it. <b>I'll guide you:</b> 1. Open MyASUS 2. Customization 3. “Memory allocated to GPU” → 64 GB 4. Restart. <span class="lnk">Show me step 1</span></div>`:""}<span class="btn">Next</span>`);
+const W_3=(bg)=>WS(3,"3 · Your AI models",`<table><tr><td>Jais-3 (Arabic, fast)</td><td class="r num">22.4 GB</td></tr><tr><td>gpt-oss-120b (big brain)</td><td class="r num">63.4 GB</td></tr><tr><th>Total</th><th class="r num">85.8 GB</th></tr></table>${sub("Apache-2.0 licences · downloads resume if the internet drops · each file checked")}${bg?`<div class="bar"><i style="width:26%"></i></div>${sub("Jais-3 first (22.4 GB), so you can chat in about 15 min on a 200 Mbit/s line; the big brain keeps downloading in the background")}<span class="btn">Start chatting</span>`:`<span class="btn">Download 85.8 GB</span>`}`);
+const W1=()=>`<div class="wiz">${W_1()}${W_2(false)}${W_3(false)}</div>`;
+const W2=()=>`<div class="ws"><h4>Set up Super App · 2 of 4 done</h4><table><tr><td>✓ Language: English</td></tr><tr><td>✓ Laptop check: 128 GB, Radeon 8060S</td></tr><tr><td>◻ Download models (85.8 GB) <span class="btn g">Start</span></td></tr><tr><td>◻ Try your first question</td></tr></table></div>`;
+const W3=()=>win(`<div class="ans"><div class="card">👋 Hi Ali. I'm Super App, and I run on this laptop. I checked it: 128 GB memory and a Radeon 8060S, very good. To answer well I need two models (85.8 GB in all). Download them now?</div><div class="row"><span class="btn">Yes, download</span><span class="btn g">Tell me more</span></div></div>`);
+const W4=()=>`<div class="wiz">${W_1()}${W_2(true)}${W_3(true)}</div>`;
+
+// ---------- Q: Ask Claude (copy the prompt, no connection) ----------
+const P=(hide)=>`<div class="prompt">I'm solving a crane quotation. The laptop's AI was not sure.
+
+Question: For ${hide?"<mark>Client A</mark>":"<mark>Al-Sayer Group</mark>"}, LTM 1100 for 5 days at ${hide?"<mark>rate R1</mark>":"<mark>1,200 KWD</mark>"} and Grove GMK for 3 days at ${hide?"<mark>rate R2</mark>":"<mark>850.5 KWD</mark>"}, VAT 15 %. Is a 10 % discount on the subtotal better than 2 free days on the LTM 1100?
+
+What the laptop found: subtotal 8,551.50, VAT 1,282.73, total 9,834.23. It could not compare the two discounts.
+
+Please answer step by step, with the numbers.</div>`;
+const qAns=()=>`${you("Al-Sayer: is a 10% discount better than 2 free days on the LTM?")}<div class="card">The total now is 9,834.23 KWD. I'm not sure about comparing the two offers.</div>`;
+const Q1=()=>win(`${qAns()}<div class="row"><span class="lnk">Copy</span><span class="lnk">Ask Claude</span></div><div class="ask"><b>Ask Claude: copy this prompt and paste it in Claude</b>${P(false)}<div class="row" style="margin-top:8px"><span class="btn">Copy prompt</span></div></div>`);
+const Q2=()=>win(`${qAns()}<div class="warnc">This one is hard for the laptop (business maths, level 4: 74 % right in the strength test). <b>Ask Claude?</b> I'll write the prompt; you copy it.<div class="row" style="margin-top:8px"><span class="btn">Write the prompt</span><span class="btn g">No</span></div></div>`);
+const Q3=()=>win(`${mt("Prompt for Claude","Check it before you copy · nothing is sent by the app")}<div class="toggle"><i></i> Hide client names and prices (they become Client A, R1, R2)</div>${P(true)}<div class="row"><span class="btn">Copy prompt</span><span class="btn g">Edit</span></div>`);
+const Q4=()=>win(`${qAns()}<div class="warnc">Hard for the laptop (business maths, level 4: 74 %). <b>Ask Claude?</b></div><div class="ask"><b>Prompt for Claude</b>${sub("Nothing is sent by the app. Copy it, paste it in Claude, then paste Claude's answer back here.")}<div class="toggle"><i></i> Hide client names and prices</div>${P(true)}<div class="row" style="margin-top:8px"><span class="btn">Copy prompt</span><span class="btn g">Edit</span></div><div class="field" style="margin-top:8px">Paste Claude's answer here (the app checks its numbers, and you can save it as a correction)…</div></div>`);
+
+// ---------- L: learning from corrections ----------
+const lQ=()=>`${you("Day rate for the Grove GMK in Kuwait?")}<div class="card">The Grove GMK day rate in Kuwait is 900 KWD.</div>`;
+const L1=()=>win(`${lQ()}<div class="row"><span class="lnk">Copy</span><span class="lnk">Correct this</span></div><div class="ask"><b>What's the right answer?</b><div class="field">850.5 KWD per day, from the Al-Sayer quote of 2 Dec</div><div class="row" style="margin-top:8px"><span class="btn">Save correction</span><span class="btn g">Cancel</span></div>${sub("Saved corrections are shown to the AI next time a similar question comes.")}</div>`);
+const L2=()=>win(`${lQ()}<div class="row"><span class="btn g">👍</span><span class="btn g">👎</span></div><div class="chips"><span>Wrong number</span><span>Wrong language</span><span>Too long</span><span>Missed something</span></div>`);
+const LIST=()=>`<div class="card" style="padding:4px 12px">${[["Grove GMK day rate in Kuwait → 850.5 KWD, not 900","5 Dec · used 1 time","on"],["Quotes to Al-Sayer: Arabic, on the A&A letterhead","28 Nov · used 3 times","on"],["“ونش ٥٠ طن” means the XCMG QY50, not the Liebherr","20 Nov · used 0 times","off"]].map(([t,s,o])=>`<div class="memrow"><div class="grow">${t}${sub(s)}</div><span class="toggle">${o==="on"?"<i></i>":"<i style='background:var(--line)'></i>"}</span><span class="lnk">Edit</span><span class="lnk" style="color:var(--coral)">Delete</span></div>`).join("")}</div>`;
+const L3=()=>win(`${mt("Corrections","What you taught the app · 3 saved")}${LIST()}`,"lrn");
+const L4=()=>win(`${lQ()}<div class="row"><span class="lnk">Correct this</span></div><div class="ask"><b>What's the right answer?</b><div class="field">850.5 KWD per day, from the Al-Sayer quote of 2 Dec</div><div class="row" style="margin-top:8px"><span class="btn">Save correction</span><span class="btn g">Cancel</span></div></div>${you("And the Grove for 3 days?")}<div class="card">3 days × 850.5 KWD = 2,551.50 KWD.</div><div class="row"><span class="chip2">📘 Used 1 of your corrections</span><span class="chip2">✓ checked by code</span></div>${sub("Every correction also becomes a test, so the same mistake is checked on every update. All corrections: sidebar → Corrections (on/off, edit, delete).")}`);
+
+// ---------- S: strength tests (example numbers until they run on the PX13) ----------
+const LV=["1 easy","2","3","4","5 very hard"];
+const ROWS=[["Maths",[100,98,91,74,41]],["Egyptian Arabic",[97,93,85,70,55]],["Documents",[100,96,90,82,66]],["Coding",[99,94,83,61,38]],["Crane work",[100,97,92,80,63]]];
+const cell=v=>`<td class="r pct ${v<70?"lo":v>=90?"hi":""}">${v} %</td>`;
+const S1=()=>win(`${mt("Strength tests","Share right per level · gpt-oss-120b with tools · example numbers")}<div class="scroll"><table><tr><th>Area</th>${LV.map(l=>`<th class="r">${l}</th>`).join("")}</tr>${ROWS.map(([a,v])=>`<tr><td>${a}</td>${v.map(cell).join("")}</tr>`).join("")}</table></div>`,"str");
+const S2=()=>win(`${mt("Strength tests","Level 4 (hard) · example numbers")}${ROWS.map(([a,v])=>`<div class="hb"><span style="width:9em">${a}</span><div class="bar"><i class="${v[3]<70?"lo":""}" style="width:${v[3]}%"></i></div><span class="pct">${v[3]} %</span></div>`).join("")}`,"str");
+const S3=()=>win(`${mt("Strength tests","Maths, all levels · with tools vs without · example numbers")}<table><tr><th>Model</th><th class="r">Without tools</th><th class="r">With tools</th></tr><tr><td>gpt-oss-120b</td><td class="r pct">58 %</td><td class="r pct hi">81 %</td></tr><tr><td>Jais-3</td><td class="r pct lo">39 %</td><td class="r pct">72 %</td></tr></table>`,"str");
+const S4=()=>win(`${mt("Strength tests","Share right per level · with tools · example numbers until run on the PX13")}<div class="scroll"><table><tr><th>Area</th>${LV.map(l=>`<th class="r">${l}</th>`).join("")}</tr>${ROWS.map(([a,v])=>`<tr><td>${a}</td>${v.map(cell).join("")}</tr>`).join("")}</table></div><div class="warnc">Below 70 % (coral): the app suggests <b>Ask Claude</b> for these questions (Maths 5, Egyptian Arabic 5, Documents 5, Coding 4–5, Crane work 5).</div><div class="row"><span class="btn">Run again (≈ 40 min)</span><span class="btn g">Compare models</span><span class="lnk">Without tools: 58 % maths</span></div>`,"str");
+
+// ---------- R: router + model team ----------
+const rQ=()=>you("ازاي أحسب ضريبة القيمة المضافة على عرض السعر؟");
+const R1=()=>win(`${rQ()}<div class="card" dir="rtl">ضريبة القيمة المضافة = المجموع × ١٥٪ …</div>${sub("Egyptian Arabic (the Arabic expert) · Jais-3")}`);
+const R2=()=>win(`${mt("Model team","Who answers what")}<div class="grid3"><div class="seat"><h4>Manager</h4><b>Qwen3.6-35B</b><span class="tag t-ok">loaded · 22 GB</span></div><div class="seat"><h4>Big brain</h4><b>gpt-oss-120b</b><span class="tag t-ok">loaded · 63.4 GB</span></div><div class="seat"><h4>Arabic expert</h4><b>Jais-3</b><span class="tag t-av">sleeping · 22.4 GB</span></div></div>`);
+const R3=()=>win(`${rQ()}<div class="sub">🔀 Arabic question → switching to the Arabic expert (Jais-3)… 6.1 s</div><div class="card" dir="rtl">ضريبة القيمة المضافة = المجموع × ١٥٪ …</div>`);
+const R4=()=>win(`${rQ()}<div class="sub">🔀 Arabic question → the Arabic expert (Jais-3) · loaded in 6.1 s</div><div class="card" dir="rtl">ضريبة القيمة المضافة = المجموع × ١٥٪ …</div>${sub("Egyptian Arabic (the Arabic expert) · Jais-3 · <span class='lnk'>Answer with the big brain instead</span>")}`);
+
+const G=[
+ {g:"1 · “What happened” log + backups — A4",v:A4,u:[
+  ["A-U1","“What happened” in the sidebar: everything the app did, newest first, grouped by day, with Open / Undo on a line where it makes sense."],
+  ["A-U2","Filter chips: All · Files · Memory · Money · Internet · Models · Backups."],
+  ["A-U3","Backups run by themselves every day at 09:15 and before every update, into Documents › Super App › Backups. They keep the last 14 days + 8 weeks; older ones are deleted automatically."],
+  ["A-U4","“Back up now”; “Restore…” asks first and backs up today before restoring, so a restore can be undone."],
+  ["A-U5","The log stays on this laptop and keeps the last 12 months (my suggestion; tell me another number if you like)."]]},
+ {g:"2 · Installer + first-run wizard — W4",v:W4,u:[
+  ["W-U1","One Windows installer. The first time, 3 screens: Welcome (language, your name) → Laptop check (memory, graphics, GPU memory, free disk) → Your AI models."],
+  ["W-U2","If GPU memory is too low, the app can't change that Windows setting itself, so it guides you step by step in MyASUS from inside the app, then checks again."],
+  ["W-U3","Models: sizes and licences shown; nothing downloads before you tap; downloads resume if the internet drops and every file is checked."],
+  ["W-U4","The Arabic model (22.4 GB) comes first so you can start chatting; the big brain (63.4 GB) keeps downloading in the background."],
+  ["W-U5","The wizard can be opened again later from Settings."]]},
+ {g:"3 · Ask Claude (copy the prompt) — Q4",v:Q4,u:[
+  ["Q-U1","Suggested only when the laptop is weak at that kind of question (below 70 % in the strength tests) or code's check failed."],
+  ["Q-U2","Also there on any answer (“Ask Claude” next to Copy)."],
+  ["Q-U3","The app writes the prompt: your question, what the laptop found, and “answer step by step”. Client names and prices are hidden by default (Client A, R1); one switch shows them."],
+  ["Q-U4","“Copy prompt” (with a select-the-text fallback). The app sends nothing and has no connection to Claude."],
+  ["Q-U5","Paste Claude's answer back: code checks its numbers, and you can save it as a correction (group 4)."]]},
+ {g:"4 · Learning from corrections — L4",v:L4,u:[
+  ["L-U1","“Correct this” under every answer → you write the right answer → Save correction."],
+  ["L-U2","“Corrections” in the sidebar: everything you taught it, with on/off, Edit, Delete."],
+  ["L-U3","Next time a similar question comes, the AI is given your correction, and the answer shows “📘 Used 1 of your corrections”."],
+  ["L-U4","Every correction also becomes a test that runs on every update, so the same mistake can't come back."],
+  ["L-U5","Corrections stay on this laptop and are in the backups."]]},
+ {g:"5 · Strength tests — S4",v:S4,u:[
+  ["S-U1","“Strength tests” screen: a table of Maths, Egyptian Arabic, Documents, Coding and Crane work × levels 1 (easy) to 5 (very hard), share right with tools."],
+  ["S-U2","Coral below 70 %: that is where the app suggests Ask Claude (group 3)."],
+  ["S-U3","“Run again” (about 40 min, runs on the laptop, asks first) and a reminder after a model changes."],
+  ["S-U4","“Compare models”: each model with and without tools."],
+  ["S-U5","Questions are generated like our 10,000-case tests. The numbers on this page are examples until the first real run on the PX13."]]},
+ {g:"6 · Which model answers — R4",v:R4,u:[
+  ["R-U1","Before the answer, only when the app switches model: “🔀 Arabic question → the Arabic expert (Jais-3) · loaded in 6.1 s”."],
+  ["R-U2","After the answer: which model answered (as today)."],
+  ["R-U3","“Answer with the big brain instead”: one tap answers this one question again with the other model."],
+  ["R-U4","Goal: a switch takes about 10 s or less, measured on the PX13 before I call it done."]]},
+];
+let ans={};try{ans=JSON.parse(localStorage.getItem("p1c_picks")||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem("p1c_picks",JSON.stringify(ans))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ORDER=G.flatMap(g=>g.u.map(u=>u[0])).concat(["OK"]);
+function pickText(){return Object.keys(ans).filter(k=>ans[k]&&(ans[k].on||ans[k].note)).sort((a,b)=>ORDER.indexOf(a)-ORDER.indexOf(b)).map(k=>(ans[k].on?k:k+" (note only)")+(ans[k].note?": "+ans[k].note.trim():"")).join("\n")}
+function bar(){const t=pickText();document.getElementById("picked").textContent=t||"Tick each line that is right, write a note where it isn't, then tick OK and press Copy.";document.getElementById("copy").textContent="Copy my picks"}
+const line=([c,t])=>`<li><label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" data-c="${c}" ${ans[c]?.on?"checked":""} style="flex:none;width:20px;height:20px;margin-top:3px;accent-color:#c99a1d"><span><span class="code">${c}</span> ${t}</span></label><textarea class="note" data-n="${c}" placeholder="Note (optional)" style="min-height:40px">${esc(ans[c]?.note||"")}</textarea></li>`;
+document.getElementById("h1").textContent="Phase 1 screens: your picks combined";
+document.getElementById("lead").textContent="You picked A4, W4, Q4, L4, S4 and R4. Here is each one with what I understood. Tick each line that is right, write a note where it isn't, then tick OK. I build exactly this.";
+document.getElementById("facts").innerHTML=[["Your picks","A4 · W4 · Q4 · L4 · S4 · R4"],["Already built","backup engine (tested)"],["Lines to check","29"],["Language","English first"]].map(([a,b])=>`<div class="fact">${a}<b>${b}</b></div>`).join("");
+document.getElementById("opts").innerHTML=G.map(g=>`<div class="grp"><h2>${g.g}</h2><div class="lay"><div>${g.v()}</div><div class="und"><b>What I understood</b><ul style="list-style:none;padding:0;margin:8px 0 0;display:flex;flex-direction:column;gap:10px">${g.u.map(line).join("")}</ul></div></div></div>`).join("")+`<div class="grp"><h2>OK</h2>${line(["OK","Build exactly this (the lines I ticked, with my notes)."])}</div>`;
+document.getElementById("sample").textContent="Quote numbers are your real Al-Sayer example (total 9,834.23 KWD). Model sizes are real (22.4 + 63.4 = 85.8 GB). Strength-test percentages and the 6.1 s switch are example numbers until they run on the PX13.";
+document.querySelectorAll("[data-c]").forEach(el=>el.addEventListener("change",e=>{const c=e.target.dataset.c;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()}));
+document.querySelectorAll("[data-n]").forEach(el=>el.addEventListener("input",e=>{const c=e.target.dataset.n;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()}));
+document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||"No picks yet";const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{const b=document.getElementById("copy");b.textContent="Copied ✓";setTimeout(bar,1500)},show)}catch(e){show()}});
+bar();
+}
+</script>
+</body>
+</html>
