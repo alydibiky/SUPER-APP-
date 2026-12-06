@@ -41,7 +41,7 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   await sideways(page, tag);
   await shot(page, "2check", tag);
   await page.getByTestId("wiz-show").click();
-  for (const [i, want] of ["Press the Start button, type MyASUS and open it.", "Open Customization.", "Find “Memory allocated to GPU” and choose 64 GB.", "Restart the laptop. Then open Super App and press Check again."].entries()) {
+  for (const [i, want] of ["Press the Start button, type MyASUS and open it.", "Open Device Settings, then General, then Power & Performance.", "Find “Memory Allocated to GPU” and choose 64 GB.", "Restart the laptop. Then open Super App and press Check again."].entries()) {
     const s = clean(await page.getByTestId("wiz-onestep").innerText());
     if (s !== want) fail(`${tag}: step ${i + 1}: ${s}`);
     if (i === 0) await shot(page, "2step1", tag);

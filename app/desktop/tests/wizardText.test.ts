@@ -117,7 +117,11 @@ describe("W: wizard lines", () => {
     const brain: WizModel = { ...jais, id: "brain", name: "Qwen3.8-Flash-Next GSQ-RCO Q2_0 + vision", job: "General", size_mb: 64_213 };
     expect(firstLine("en", [jais, brain])).toBe("Jais-3 first (20.8 GB), so you can chat in about 15 min on a 200 Mbit/s line; the big brain keeps downloading in the background.");
     expect(minutesLeft(jais)).toBe(15);
-    expect(guideSteps("en", 64)[2]).toBe("Find “Memory allocated to GPU” and choose 64 GB.");
+    expect(guideSteps("en", 64)[2]).toBe("Find “Memory Allocated to GPU” and choose 64 GB.");
+    // ASUS's own help page (asus.com/support/FAQ/1051790): MyASUS → Device Settings → General → Power & Performance.
+    // The first version said "Customization" (wrong, found 2026-12-06); this keeps it from coming back.
+    expect(guideSteps("en", 64)[1]).toBe("Open Device Settings, then General, then Power & Performance.");
+    expect(guideSteps("en", 64).join(" ")).not.toMatch(/Customi[sz]ation/);
     expect(rowValue("en", { key: "gpu_mem", mb: 4096, name: null, state: "low", need_mb: 65_536 })).toBe("4 GB");
     expect(rowNeed("en", { key: "gpu_mem", mb: 4096, name: null, state: "low", need_mb: 65_536 })).toBe("Needs 64 GB");
     expect(gpuName("AMD Radeon(TM) 8060S Graphics")).toBe("AMD Radeon 8060S Graphics");

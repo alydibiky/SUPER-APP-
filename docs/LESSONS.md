@@ -2775,7 +2775,7 @@ for g in &kept[kept.len() - k..] {                // the LAST k numbers must be 
 *Everyday analogy:* before a crane goes to a site, the yard checks it: oil, hydraulic pressure, the load chart. If the pressure is set too low, the mechanic doesn't guess; he shows the operator exactly which valve to turn, then measures again. Only then does the crane drive out, the small truck with the tools first, the big counterweights after.
 *Real explanation* (Ali's OK W-U1–W-U5, 2026-12-06):
 - **W-U1:** the first time the app opens, 3 screens: **Welcome** (English / عربي, your name) → **Laptop check** (memory, graphics, GPU memory, free disk, read from Windows) → **Your AI models**.
-- **W-U2:** GPU memory is a Windows/MyASUS setting the app can't change. When it is too low, the app guides you **one step at a time** (Start → MyASUS → Customization → "Memory allocated to GPU" → 64 GB → restart), then **Check again** reads it afresh.
+- **W-U2:** GPU memory is a Windows/MyASUS setting the app can't change. When it is too low, the app guides you **one step at a time** (Start → MyASUS → Device Settings → General → Power & Performance → "Memory Allocated to GPU" → 64 GB → restart; the path from ASUS's own help page. The first version said "Customization": wrong, fixed the same day, and a test now stops it coming back), then **Check again** reads it afresh.
 - **W-U3:** sizes and licences are shown first; **nothing downloads before you tap**; downloads resume and every file is checked (the same Models desk as the Models screen).
 - **W-U4:** the **Arabic model first** (so you can chat in about 15 min on a 200 Mbit/s line), then the big brain in the background.
 - **W-U5:** **Settings → Open the setup wizard again**.
