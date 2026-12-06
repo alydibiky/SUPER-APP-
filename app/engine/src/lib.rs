@@ -16,6 +16,7 @@ pub mod backoff;
 pub mod catalog;
 pub mod choose;
 pub mod download;
+pub mod hardware;
 pub mod health;
 pub mod http;
 pub mod jobs;

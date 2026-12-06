@@ -10,7 +10,7 @@ import { builtText, commitText, KEY_ADDRESS, screensNow, testerError } from "./t
 import { mbText, meaningLine, savedSetLine } from "./chatText";
 import { t, type Lang } from "./i18n";
 
-export function SettingsScreen({ lang }: { lang: Lang }) {
+export function SettingsScreen({ lang, onWizard }: { lang: Lang; onWizard?: () => void }) {
   const [s, setS] = useState<WebSettings | null>(null);
   const [saved, setSaved] = useState<SavedInfo | null>(null);
   const [meaning, setMeaning] = useState<MeaningRow | null>(null);
@@ -34,6 +34,15 @@ export function SettingsScreen({ lang }: { lang: Lang }) {
   return (
     <div className="settings" data-testid="settings">
       <h1>{t(lang, "set.title")}</h1>
+      {onWizard && (
+        <section className="card" aria-labelledby="set-wiz">
+          <h2 id="set-wiz">🧭 {t(lang, "set.wizard")}</h2>
+          <div className="row wrap">
+            <span className="mute">{t(lang, "set.wizardSub")}</span>
+            <button className="ghost" onClick={onWizard} data-testid="set-wizard">{t(lang, "set.wizardOpen")}</button>
+          </div>
+        </section>
+      )}
       <section className="card" aria-labelledby="set-net">
         <h2 id="set-net">🌐 {t(lang, "set.internet")}</h2>
         <div className="row wrap">

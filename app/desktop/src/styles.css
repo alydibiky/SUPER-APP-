@@ -476,3 +476,48 @@ button.mini { padding: 3px 10px; font-size: .85em; min-height: 0; }
   .strtable td:first-child { white-space: normal; }
   .strtable .lvword { display: none; }
 }
+
+/* W: first-run wizard (Ali's OK W-U1–W-U5) */
+.wizard { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; background: var(--winbg); overflow: auto; }
+.wizcard { inline-size: min(720px, 100%); background: var(--mainbg); backdrop-filter: var(--blur); border: 1px solid var(--line); border-radius: 18px; padding: 24px 28px; display: grid; gap: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.12); }
+.wizcard h1 { margin: 0; font-size: 24px; }
+.wizcard p { margin: 0; }
+.wizdots { list-style: none; margin: 0; padding: 0; display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--mute); }
+.wizdots li { display: flex; align-items: center; gap: 6px; }
+.wizdots i { font-style: normal; inline-size: 22px; block-size: 22px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line); font-size: 12px; }
+.wizdots li.on { color: var(--ink); font-weight: 600; }
+.wizdots li.on i { background: var(--acc); color: var(--onacc); border-color: var(--acc); }
+.wizdots li.done i { background: var(--acc2); color: var(--acc); border-color: var(--acc2); }
+.wizfield { display: grid; gap: 6px; }
+.wizfield > span { font-size: 13px; color: var(--mute); }
+.wizfield input { font: inherit; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); max-inline-size: 360px; }
+.wizcard .ghost.on { border-color: var(--acc); background: var(--acc2); color: var(--ink); font-weight: 600; }
+.wiznav { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-block-start: 6px; }
+.wiznav .row { gap: 8px; }
+.wizcard .row .gold { margin-inline-start: 0; }
+.wizrows { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.wizrows li { display: grid; grid-template-columns: 1fr auto 24px; gap: 4px 12px; align-items: center; padding: 10px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
+.wizrows li em { font-style: normal; text-align: center; font-weight: 700; color: var(--run); }
+.wizrows li.low { border-color: color-mix(in srgb, var(--amb) 55%, var(--line)); }
+.wizrows li.low em, .wizrows li.low b { color: var(--amb); }
+.wizrows li.unknown em { color: var(--mute); }
+.wizrows li small { grid-column: 1 / -1; color: var(--amb); font-size: 12px; }
+.wizguide { border-radius: 12px; padding: 12px 14px; display: grid; gap: 8px; background: color-mix(in srgb, var(--amb) 10%, transparent); border: 1px solid color-mix(in srgb, var(--amb) 45%, transparent); }
+.wizguide ol { margin: 0; padding-inline-start: 22px; display: grid; gap: 3px; }
+.wizguide .gold { justify-self: start; }
+.wizonestep { font-size: 17px; font-weight: 600; }
+.wizwarn { color: var(--amb); }
+.wizmodels { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.wizmodels li { padding: 10px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); display: grid; gap: 3px; }
+.wizmodels li .row { gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.wizmodels li .chip { justify-self: start; margin-block-start: 3px; }
+.wizmodels .grow { flex: 1; }
+.wiztotal { font-size: 13px; color: var(--mute); gap: 8px; flex-wrap: wrap; }
+.wiztotal b { color: var(--ink); }
+.wizfirst { font-size: 14px; }
+@media (max-width: 600px) {
+  .wizard { padding: 10px; place-items: start center; }
+  .wizcard { padding: 16px; border-radius: 14px; }
+  .wizdots { gap: 10px; font-size: 12px; }
+  .wizdots li:not(.on) { font-size: 0; gap: 0; }
+}

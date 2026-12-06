@@ -5,6 +5,7 @@ pub mod chat;
 pub mod chats;
 pub mod corrections_store;
 pub mod strength_store;
+pub mod wizard;
 pub mod date_turn;
 pub mod host;
 pub mod models;
@@ -669,6 +670,77 @@ fn strength_stop(app: tauri::AppHandle) -> bool {
     app.try_state::<StrengthDesk>().is_some_and(|s| { s.store.cancel.store(true, std::sync::atomic::Ordering::SeqCst); s.store.progress.lock().unwrap().is_some() })
 }
 
+// W (W-U1–W-U5): the first-run wizard. Its file sits in <data>/settings (so it is in the backups); the
+// models it fetches go through the Models desk (resume + every file checked), the Arabic one first.
+pub struct WizardDesk {
+    pub store: wizard::WizardStore,
+    pub queue: Arc<std::sync::atomic::AtomicBool>,
+    pub stop: Arc<std::sync::atomic::AtomicBool>,
+}
+
+fn wizard_models(app: &tauri::AppHandle) -> Vec<wizard::ModelOut> {
+    let (host, desk) = (app.state::<EngineHost>(), app.state::<ModelsDesk>());
+    let loaded: Vec<(String, &str, Option<u64>)> = host.models().iter().map(|m| (m.id.clone(), m.state, m.size_mb)).collect();
+    let v = desk.view(&loaded, host.budget_mb(), host.reserve_mb);
+    wizard::order(&desk.catalog).into_iter().filter_map(|id| {
+        let it = v.items.iter().find(|i| i.id == id)?;
+        let state = match it.state { "loaded" | "loading" => "installed", s => s };
+        Some(wizard::ModelOut { id: it.id.clone(), name: it.name.clone(), job: it.jobs.first().cloned().unwrap_or_default(), size_mb: it.size_mb,
+            licence: it.licence.clone(), note_en: it.note_en.clone(), note_ar: it.note_ar.clone(), state: state.into(), have_mb: it.have_mb, eta_s: it.eta_s, error: it.error.clone() })
+    }).collect()
+}
+
+/// W-U1/W-U2: also "Check again" after Ali changed the GPU memory in MyASUS.
+#[tauri::command]
+async fn wizard_view(app: tauri::AppHandle) -> Result<wizard::WizardView, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let wd = app.try_state::<WizardDesk>().ok_or("disk")?;
+        let models = wizard_models(&app);
+        let hw = superapp_engine::hardware::read(&app.state::<ModelsDesk>().models_dir);
+        Ok(wizard::view(&wd.store.load(), &hw, models, wd.queue.load(std::sync::atomic::Ordering::SeqCst)))
+    }).await.map_err(|_| "disk".to_string())?
+}
+
+#[tauri::command]
+fn wizard_save(app: tauri::AppHandle, name: String, done: bool) -> Result<wizard::WizardFile, String> {
+    app.try_state::<WizardDesk>().ok_or("disk")?.store.save(&name, done, chats::now_ms())
+}
+
+/// W-U3/W-U4: Ali tapped "Download". The Arabic model first, then the big brain, one after the other.
+#[tauri::command]
+fn wizard_download(app: tauri::AppHandle) -> Result<(), String> {
+    use std::sync::atomic::Ordering::SeqCst;
+    let wd = app.try_state::<WizardDesk>().ok_or("disk")?;
+    if wd.queue.swap(true, SeqCst) { return Err("already_running".into()); }
+    wd.stop.store(false, SeqCst);
+    let (queue, stop) = (wd.queue.clone(), wd.stop.clone());
+    let ids = wizard::order(&app.state::<ModelsDesk>().catalog);
+    let a = app.clone();
+    std::thread::Builder::new().name("wizard-queue".into()).spawn(move || {
+        let desk = a.state::<ModelsDesk>();
+        let b = a.clone();
+        let arrived: models::Arrived = Arc::new(move |_id: &str| b.state::<EngineHost>().try_again());
+        let r = wizard::run_queue(&ids, &mut |id| desk.start_download(id, arrived.clone()).map_err(String::from),
+            &mut |id| desk.download_state(id).map_or((false, None), |d| (d.running, d.error)), &|| stop.load(SeqCst), std::time::Duration::from_millis(500));
+        if stop.load(SeqCst) { for id in &ids { desk.pause_download(id); } }
+        let _ = r;
+        queue.store(false, SeqCst);
+    }).map_err(|_| { wd.queue.store(false, SeqCst); "no_thread".to_string() })?;
+    Ok(())
+}
+
+/// Pause the wizard's downloads (they resume from where they stopped).
+#[tauri::command]
+fn wizard_pause(app: tauri::AppHandle) -> bool {
+    let Some(wd) = app.try_state::<WizardDesk>() else { return false };
+    wd.stop.store(true, std::sync::atomic::Ordering::SeqCst);
+    let desk = app.state::<ModelsDesk>();
+    // every one is paused (not only the first that answers)
+    let mut paused = false;
+    for id in wizard::order(&desk.catalog) { paused |= desk.pause_download(&id); }
+    paused
+}
+
 // A-U1–U4: "What happened" and the Backups card.
 #[tauri::command]
 fn activity_list(app: tauri::AppHandle, filter: String, query: String) -> Vec<activity_store::Event> {
@@ -1137,6 +1209,8 @@ pub fn run() {
                 }),
                 ..Default::default()
             });
+            let wizard_file = data.as_ref().map(|d| d.join("settings").join("wizard.json")).unwrap_or_else(|| std::path::PathBuf::from("wizard.json"));
+            app.manage(WizardDesk { store: wizard::WizardStore::new(wizard_file), queue: Default::default(), stop: Default::default() });
             app.manage(StrengthDesk { store: Arc::new(strength_store::StrengthStore::new(strength_file)), sandbox: Arc::new(sandbox) });
             host.log_path = data.as_ref().map(|d| d.join("logs").join("engine.log"));
             host.start();
@@ -1206,7 +1280,7 @@ pub fn run() {
             skills_import,
             skills_save_made,
             skills_export,
-            memory_undo, maths_run, file_open, memory_list, memory_add, memory_edit, memory_delete, memory_restore, memory_empty_trash, corrections_list, correction_add, correction_edit, correction_on, correction_delete, correction_restore, corrections_recheck, strength_view, strength_run, strength_stop, activity_list, backups_list, backup_now, backup_restore,
+            memory_undo, maths_run, file_open, memory_list, memory_add, memory_edit, memory_delete, memory_restore, memory_empty_trash, corrections_list, correction_add, correction_edit, correction_on, correction_delete, correction_restore, corrections_recheck, strength_view, strength_run, strength_stop, wizard_view, wizard_save, wizard_download, wizard_pause, activity_list, backups_list, backup_now, backup_restore,
             code_answer,
             assistants_list, assistant_add, assistant_update, assistant_set_on, assistant_delete, assistant_restore,
             brand_get, brand_set, brand_logo_set, brand_logo_get, brand_logo_remove, assistant_choose, assistant_answer, assistant_card_edit, looks_answer, office_status, office_offer, office_get, office_cancel

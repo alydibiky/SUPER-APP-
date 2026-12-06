@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { getStatus, tryAgain, type EngineEvent, type EngineStatus } from "./engine";
+import { getStatus, inTauri, tryAgain, type EngineEvent, type EngineStatus } from "./engine";
 import { gb, percent } from "./format";
 import { ModelsScreen } from "./ModelsScreen";
 import { ChatScreen } from "./ChatScreen";
 import { ChatList } from "./ChatList";
 import { SettingsScreen } from "./SettingsScreen";
+import { Wizard } from "./Wizard";
+import { wizardView } from "./wizard";
 import { SkillsScreen } from "./SkillsScreen";
 import { MemoryScreen } from "./MemoryScreen";
 import { CorrectionsScreen } from "./CorrectionsScreen";
@@ -79,6 +81,12 @@ export function App() {
   const [chatId, setChatId] = useState<string | null>(null);
   const [chatTick, setChatTick] = useState(0);
   const [chatBusy, setChatBusy] = useState(false);
+  // W-U1: the first-run wizard (null = closed). W-U5: Settings opens it again. Previews show it only when asked.
+  const [wiz, setWiz] = useState<number | null>(null);
+  useEffect(() => {
+    if (!inTauri() && !(window as unknown as { __previewWizard?: boolean }).__previewWizard) return;
+    wizardView().then((v) => { if (!v.done) setWiz(0); }).catch(() => {});
+  }, []);
   // The type box on every screen: Enter sends the message to the Chat and opens it.
   const fromBox = () => { if (boxText.trim()) { setToChat({ text: boxText, n: (toChat?.n ?? 0) + 1 }); setBoxText(""); setPlace("chat"); } };
 
@@ -118,6 +126,7 @@ export function App() {
 
   return (
     <div className="win">
+      {wiz !== null && <Wizard lang={lang} setLang={setLang} start={wiz} onClose={(chat) => { setWiz(null); if (chat) setPlace("chat"); }} />}
       <nav className="rail">
         <div className="logo" aria-hidden="true">S</div>
         {railBtn("all", t(lang, "rail.all"), I.all)}
@@ -175,7 +184,7 @@ export function App() {
           ) : place === "all" && feature === "activity" ? (
             <ActivityScreen lang={lang} />
 ) : place === "all" && feature === "settings" ? (
-            <SettingsScreen lang={lang} />
+            <SettingsScreen lang={lang} onWizard={() => setWiz(0)} />
           ) : place === "all" ? (
             <>
               <header>

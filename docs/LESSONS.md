@@ -2768,3 +2768,60 @@ for g in &kept[kept.len() - k..] {                // the LAST k numbers must be 
 | pass rate | نسبة النجاح | the share of answers that were right |
 | held-out set | أسئلة محجوزة | new questions kept aside, used only after the fixes |
 | oracle | مرجع الحساب | a second, separate way to work out the right answer |
+
+## Lesson 58 — The first-run wizard: check the laptop, then fetch the models (أول تشغيل: نفحص اللابتوب، وبعدين نجيب الموديلات)
+
+**1. What we built and why.**
+*Everyday analogy:* before a crane goes to a site, the yard checks it: oil, hydraulic pressure, the load chart. If the pressure is set too low, the mechanic doesn't guess; he shows the operator exactly which valve to turn, then measures again. Only then does the crane drive out, the small truck with the tools first, the big counterweights after.
+*Real explanation* (Ali's OK W-U1–W-U5, 2026-12-06):
+- **W-U1:** the first time the app opens, 3 screens: **Welcome** (English / عربي, your name) → **Laptop check** (memory, graphics, GPU memory, free disk, read from Windows) → **Your AI models**.
+- **W-U2:** GPU memory is a Windows/MyASUS setting the app can't change. When it is too low, the app guides you **one step at a time** (Start → MyASUS → Customization → "Memory allocated to GPU" → 64 GB → restart), then **Check again** reads it afresh.
+- **W-U3:** sizes and licences are shown first; **nothing downloads before you tap**; downloads resume and every file is checked (the same Models desk as the Models screen).
+- **W-U4:** the **Arabic model first** (so you can chat in about 15 min on a 200 Mbit/s line), then the big brain in the background.
+- **W-U5:** **Settings → Open the setup wizard again**.
+
+**2. The key code** (`app/engine/src/hardware.rs`, `check`):
+```rust
+let judge = |have: Option<u64>, want: u64| match have {
+    None => "unknown",                         // Windows didn't say: shown as "Not known", never guessed
+    Some(h) if h * 100 >= want * 98 => "ok",   // 2 % slack: Windows reports 63.9 GB for a 64 GB setting
+    Some(_) => "low",
+};
+Row { key: "gpu_mem", mb: hw.gpu_mb, state: judge(hw.gpu_mb, need.gpu_mb), .. }
+// disk: room for what is still to come + 10 %
+Need { ram_mb: 96 * 1024, gpu_mb: GPU_TARGET_GB * 1024, disk_mb: left + left / 10 }
+```
+- Windows says the numbers (installed memory; the graphics card's name and memory from the "Display adapters" list); **code** decides ok / low.
+- `GPU_TARGET_GB = 64` lives in one place; the guide's "choose 64 GB" comes from it.
+- The queue (`wizard::run_queue`) starts one model, waits until it has **arrived and been checked**, then starts the next; it stops at the first failure.
+
+**3. Safety.**
+- Nothing is downloaded, changed or sent by itself: the download needs your tap, Pause stops it, and Continue resumes from the saved part.
+- The app never touches the Windows/BIOS setting; it only reads it and guides you.
+- Your name stays on this laptop (`settings/wizard.json`, in the backups, `.tmp` + `.bak`); it is cut to 60 characters and extra spaces are removed, nothing else.
+- Every downloaded file is checked (size + SHA-256) before it is used; a damaged file is thrown away.
+
+**4. How it looks.** `docs/img/wizard_1welcome_*`, `wizard_2check_*` (4 GB ⚠ and the guide), `wizard_2step1_*` (one step at a time), `wizard_2fixed_*` (after Check again: 63.9 GB ✓), `wizard_3models_*` (before the tap), `wizard_3downloading_*` (Arabic first), `wizard_settings_*`. Light + dark, 1280 + 390.
+```
+Welcome ─▶ Laptop check ─(GPU low)─▶ guide step 1…4 ─▶ restart ─▶ Check again ✓
+        ─▶ Your AI models ─(tap Download)─▶ Jais-3 ✓ ─▶ big brain (background) ─▶ Start chatting
+```
+
+**5. What the tests found.**
+- Laptop check: **10,000 HARD laptops** (not known, exactly at the line, a hair under, 0 MB, huge and tiny disks) against a second calculation in bytes: **0 wrong, 76.7 % shapes**; held-out 7,500: 0. Four deliberate bugs (slack 97 %, disk `>` instead of `>=`, 5 % margin, "not known" shown as low) were each caught (1,610 / 1,972 / 1,968 / 2,093 wrong).
+- Wizard lines: **10,000 HARD cases**: 0 wrong, 90.8 % shapes; held-out 7,500: 0. Eight deliberate bugs all caught. Two of them were **not** caught at first (a leftover time on a *paused* download; "Needs 64 GB" instead of "Needs 64 GB free" on the disk line), so the generator got those cases. Said openly: my first test expected short names that broke my own rule ("Mistral-7B" → "Mistral", because 7B is a size), and the shape key was widened with the model's name and the queue state (5,041 → 9,076).
+- The queue, with a stand-in internet: one after the other; already-installed models skipped; a damaged first file stops the queue (the brain never starts); Pause keeps the part.
+- Clippy suggested `any()` for "pause every model", but that stops at the first one, so the second download would keep going. Written as a plain loop instead.
+- Said openly, the numbers differ from the mock-up: the real list's sizes are Jais-3 **20.8 GB**, big brain **62.7 GB**, total **83.5 GB** (the mock-up said 22.4 / 63.4 / 85.8; the app counts 1 GB = 1024 MB like the Models screen), and the big brain's licence is **Qwen Community 1.0** (shown with its note), not Apache-2.0.
+- **Not measured yet:** the real readings on the PX13's Windows (memory, the Radeon's GPU memory, the disk) and the real installer's first run.
+
+**6. Practice task.** Windows reports GPU memory as 62,000 MB. Does the wizard say ✓ or ⚠? (Target 64 × 1024 = 65,536 MB; 98 % of that is 64,225 MB; 62,000 is below, so ⚠ and the guide shows.)
+
+**7. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| first-run wizard | معالج أول تشغيل | screens that set the app up the first time |
+| GPU memory (VRAM) | ذاكرة كارت الشاشة | memory set aside for the graphics chip, where the models run |
+| registry | الريجستري | Windows' own settings book, where it writes the graphics card's details |
+| download queue | طابور التحميل | files fetched one after the other, in order |
+| tolerance | هامش السماح | how far under the line still counts as OK |

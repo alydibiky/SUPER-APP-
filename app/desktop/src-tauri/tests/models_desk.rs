@@ -290,3 +290,49 @@ fn brain_and_one_question_pick() {
     assert_eq!(desk.view(&[], 96 * 1024, 4096).manual.as_deref(), Some("coder"));
     std::fs::remove_dir_all(root).unwrap();
 }
+
+/// W-U4: the wizard's queue fetches one model after the other through the same desk (resume + checks),
+/// in the order given, and stops at the first failure (nothing after it starts).
+#[test]
+fn wizard_queue_one_after_the_other() {
+    use superapp_desktop_lib::wizard::run_queue;
+    let (desk, root) = setup("wq", None, false);
+    let (got, arrived) = arrived_counter();
+    let ids = vec!["coder".to_string(), "brain".to_string()];
+    let never = || false;
+    let r = run_queue(&ids, &mut |id| desk.start_download(id, arrived.clone()).map_err(String::from),
+        &mut |id| desk.download_state(id).map_or((false, None), |d| (d.running, d.error)), &never, Duration::from_millis(5));
+    assert_eq!(r, Ok(ids.clone()));
+    assert_eq!(*got.lock().unwrap(), ids, "the first one arrived before the second started");
+    // Again: both already there, nothing downloads.
+    let r = run_queue(&ids, &mut |id| desk.start_download(id, arrived.clone()).map_err(String::from),
+        &mut |id| desk.download_state(id).map_or((false, None), |d| (d.running, d.error)), &never, Duration::from_millis(5));
+    assert_eq!(r, Ok(ids.clone()));
+    assert_eq!(got.lock().unwrap().len(), 2);
+    std::fs::remove_dir_all(root).unwrap();
+
+    // A wrong checksum on the first: the queue stops there and the brain never starts.
+    let (desk, root) = setup("wqbad", None, true);
+    let (got, arrived) = arrived_counter();
+    let r = run_queue(&ids, &mut |id| desk.start_download(id, arrived.clone()).map_err(String::from),
+        &mut |id| desk.download_state(id).map_or((false, None), |d| (d.running, d.error)), &never, Duration::from_millis(5));
+    assert_eq!(r, Err(("coder".to_string(), "checksum".to_string())));
+    assert!(got.lock().unwrap().is_empty());
+    assert!(desk.download_state("brain").is_none(), "nothing after a failure starts");
+    std::fs::remove_dir_all(root).unwrap();
+
+    // Stop pressed: the queue ends and the slow download can be paused (it resumes later).
+    let (desk, root) = setup("wqstop", Some(Duration::from_millis(2)), false);
+    let (_, arrived) = arrived_counter();
+    let stop = std::sync::atomic::AtomicBool::new(false);
+    let mut polls = 0;
+    let r = run_queue(&ids, &mut |id| desk.start_download(id, arrived.clone()).map_err(String::from),
+        &mut |id| { polls += 1; if polls == 3 { stop.store(true, Ordering::SeqCst); } desk.download_state(id).map_or((false, None), |d| (d.running, d.error)) },
+        &|| stop.load(Ordering::SeqCst), Duration::from_millis(5));
+    assert_eq!(r, Ok(vec![]));
+    assert!(desk.pause_download("coder"));
+    let d = wait(&desk, "coder");
+    assert!(d.error.is_none() && d.have < d.total, "paused part-way, the part kept");
+    assert!(desk.download_state("brain").is_none());
+    std::fs::remove_dir_all(root).unwrap();
+}

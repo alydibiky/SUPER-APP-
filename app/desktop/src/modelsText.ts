@@ -40,7 +40,7 @@ export function etaText(lang: Lang, secs: number): string {
 const FAIL: Record<string, Key> = { no_space: "fail.no_space", checksum: "fail.checksum", size: "fail.size", network: "fail.network", disk: "fail.disk", move: "fail.move" };
 
 /** The status chip of one model. */
-export function stateChip(lang: Lang, it: Item): { text: string; tone: Tone } {
+export function stateChip(lang: Lang, it: Pick<Item, "state" | "have_mb" | "size_mb" | "eta_s" | "error">): { text: string; tone: Tone } {
   switch (it.state) {
     case "loaded": return { text: t(lang, "st.loaded"), tone: "ok" };
     case "loading": return { text: t(lang, "st.loading"), tone: "work" };
@@ -88,7 +88,7 @@ export function suggestion(view: View, hidden: string[]): { job: Job; item: Item
 }
 
 export const askLine = (lang: Lang, job: Job, it: Item) => t(lang, "ask.q", { job: jobLabel(lang, job), model: it.name, size: gb(it.size_mb) });
-export const licenceLine = (lang: Lang, it: Item) => t(lang, "ask.licence", { licence: it.licence, note: lang === "ar" ? it.note_ar : it.note_en });
+export const licenceLine = (lang: Lang, it: Pick<Item, "licence" | "note_en" | "note_ar">) => t(lang, "ask.licence", { licence: it.licence, note: lang === "ar" ? it.note_ar : it.note_en });
 
 /** One line of "What the app decided". */
 export function logLine(lang: Lang, d: Decision, items: Item[]): string {

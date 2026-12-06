@@ -17,7 +17,7 @@ sha2 = "=0.11.3"
 # Windows only: a "job object" so Windows itself closes the AI server if the app dies or is killed.
 # Microsoft's official bindings (MIT OR Apache-2.0), exact version.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_JobObjects", "Win32_System_Threading"] }
+windows-sys = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_SystemInformation", "Win32_System_Registry"] }
 
 [[bin]]
 name = "fake_llama"
