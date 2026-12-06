@@ -2109,3 +2109,57 @@ for word, shown in tokens(expected):      # every word the AI wrote
 | baseline | خط السطر | the invisible line letters sit on |
 | escape (text) | تأمين النص | making text safe so it can't act as code |
 | false alarm | إنذار كاذب | a check that complains when nothing is wrong |
+
+## Lesson 47 — Slides with a designer and an art director (شرائح ليها مصمم ومدير فني)
+
+**1. What we built and why.**
+*Analogy:* a print shop has two people. The **designer** gets your words and lays them out: picks the colours, a big number here, a chart there, a crane drawing on the cover. Then the **art director** holds every finished sheet up to the light with a ruler: does the text fit? Can you read it on that colour? Are two pages in a row the same? Is every number from your quote still there? If a sheet fails, it goes back to the designer. You only see sheets that passed.
+*Real explanation:* you said OK to DS1–DS6 and DS-M. This part builds the designer and the art director for PowerPoint:
+- `design.py` (the designer). The AI writes a **design brief**: theme, mood, 3 colours, 2 fonts, a motif (boom, hook, tower) and the order of layouts. Code then draws each slide from a **layout library** (title, big number, chart, process, three facts, comparison, table, closing). Charts are real, editable PowerPoint charts made from the numbers. Icons are Lucide (ISC licence); the crane drawings were made for the app.
+- `design_check.py` (the art director). It reads the **saved file** back and scores it out of 100: fit 25, words 15, contrast 15, fonts 10, margins 10, variety 10, visuals 15. A deck goes back to the AI if it scores under 85 **or** has a "hard" problem: a missing word or number, wrong chart numbers, text overlapping, text that doesn't fit, unreadable colours, too many items, or more than 40 words on a slide. All of this happens within the same 3 tries.
+- The file card shows the score and a **Design** fold with the brief (colours as swatches, fonts, motif, layouts).
+
+**2. The key code** (`design_check.py`, the score, simplified):
+```python
+WEIGHTS = {"fit": 25, "words": 15, "contrast": 15, "fonts": 10,
+           "margins": 10, "variety": 10, "visuals": 15}
+share = {k: sum(ok) / n for k, ok in per.items()}   # share of slides that passed each check
+share["visuals"] = min(1.0, share["visuals"] / 0.5)  # half the slides with a visual is enough
+score = round(sum(WEIGHTS[k] * share[k] for k in WEIGHTS))
+hard = [p for p in problems if p["what"] in HARD]    # a reader would see these at once
+ok = score >= 85 and not hard                        # else: back to the AI with the list
+```
+- `per[k]` holds one True/False per slide, so 1 bad slide in 10 costs a tenth of that check's points.
+- `HARD` problems fail the deck even at a score of 98. The 10,000-case run showed why: a slide of 60 words still scored 96.
+
+**3. Safety.**
+- The checker reads the **file itself**, not the AI's plan. What it scores is what you will open.
+- Every word and number the AI wrote must be in the file, and every chart must hold exactly the AI's numbers. Code compares them, so a chart can't quietly show a wrong price.
+- Brand colours that are hard to read are never used for text. Code picks black or white ink (contrast 7:1 or more) and says so in the brief ("changed").
+- A list longer than a layout holds is **reported** (`too_many`), never cut without saying.
+- The logo is read only from the app's brand folder, only png/jpg up to 5 MB, and checked to be a real picture.
+
+**4. How it looks.** `docs/img/deck_nile_slides.png` and `deck_steel_arabic_slides.png` show whole decks (both 100/100). `deck_arabic_sum_and_closing.png` shows the Arabic sum and the new closing slide. `deck_card_light.png`, `deck_card_dark.png`, `deck_card_phone_light.png` and `deck_card_phone_dark.png` show the file card.
+```
+AI brief → design.py draws → saved .pptx → design_check.py reads it → score ≥ 85 and no hard problem?
+                                                                         no → back to the AI (try 2, 3)
+                                                                         yes → file card: score + Design fold
+```
+
+**5. What the 10,000 test decks taught us** (before → after):
+- **A 2-slide deck, title then closing, "looked the same twice".** The closing layout really was a copy of the title layout, so the checker was right. Fix: the closing slide got its own look, a tall accent bar beside the words.
+- **A slide with 41–80 words passed with a score of 92–98.** Fix: more than 40 words is now a hard problem.
+- **Arabic sums.** We tried to force "1,200.000 × 5 أيام = 6,000.000" to read left to right. PowerPoint and LibreOffice disagreed, and the hidden marks garbled it. Fix: on Arabic slides, sums are written the normal Arabic way, right to left like school maths. Both programs read that the same way. The old code is kept in `archive/rtl_sum_ltr/`.
+- **Results:** 10,000 decks: 10 wrong → 0 wrong. A held-out 2,500 on new seeds, run only after the fixes: 8 wrong → 0 wrong (the first held-out run, seeds 3,000,001+, also had the two bugs; the new one, seeds 4,000,001+, was never looked at before). Clean decks average 99.7, lowest 85.
+
+**6. Practice task.** You ask for a 6-slide deck. The AI makes slides 3 and 4 both "three facts". What does the checker report, how many points does the deck lose, and does it go back to the AI? (It reports `same_layout` on slide 4. Variety loses 1/6 of its 10 points, about 2. That is not hard, so if everything else passes the score is about 98 and the deck is shown, with "same layout" listed on the card.)
+
+**7. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| design brief | ملخص التصميم | the short plan: mood, colours, fonts, motif, layout order |
+| layout | تخطيط الشريحة | where the title, number, chart and pictures sit |
+| contrast ratio | نسبة التباين | how much darker the text is than what's behind it (4.5 : 1 or more) |
+| motif | عنصر متكرر / موتيف | one picture idea repeated through the deck (hook, boom) |
+| hard problem | مشكلة لازم تتصلح | a mistake that always sends the file back, whatever the score |
+| right-to-left (RTL) | من اليمين للشمال | the direction Arabic lines are read |

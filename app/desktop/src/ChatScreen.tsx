@@ -6,7 +6,7 @@ import { alsoMoves, dateBig, dateCopy, dateSub, differsLine, fixError, holFoot, 
 import { clearChat, currentChat, onChat, openChat, sendChat, stopChat, type Depth, type MoneyAsk, type MoneyCard, type MoneyFix, type SendOpts, type Source, type WebChoice } from "./chat";
 import { saveMadeSkill } from "./skills";
 import { codeAnswer, fileOpen, mathsRun, memoryUndo, type CodeAsk, type FileDetail, type MathsDetail, type MathsReq, type ToolNote } from "./chat";
-import { fileIcon, fileInfo, pageCheck, pageFixed, pageProblem, fileLine, fileWorking, hasCard, moneyAskLines, moneyAskSub } from "./filesText";
+import { designLine, fileIcon, fileInfo, pageCheck, pageFixed, pageProblem, fileLine, fileWorking, hasCard, moneyAskLines, moneyAskSub } from "./filesText";
 import { answerMaths, chatAsk, kindLine, OPS, panelFrom, panelRequest, stepLine, stepsButton, understoodMaths, type Op } from "./mathsText";
 import { isMemAsk, memAsk } from "./memText";
 import { memoryRestore } from "./memory";
@@ -323,6 +323,7 @@ function FileCard({ lang, f }: { lang: Lang; f: FileDetail }) {
   const info = fileInfo(lang, f);
   const pc = pageCheck(lang, f);
   const fixed = pageFixed(lang, f);
+  const dl = f.design ? designLine(lang, f.design) : null;
   const open = (folder: boolean) => { setErr(""); fileOpen(f.path, folder).catch((e) => setErr(t(lang, "files.openFailed", { why: String(e) }))); };
   return (
     <div className="filecard" data-testid="file-card">
@@ -337,7 +338,19 @@ function FileCard({ lang, f }: { lang: Lang; f: FileDetail }) {
         )}
         {pc && <div className={"small " + (pc.warn ? "coral" : "check")} dir="auto" data-testid="file-pagecheck">{pc.text}</div>}
         {pc?.warn && <ul className="small coral lines" data-testid="file-problems">{(f.problems ?? []).slice(0, 5).map((x, i) => <li key={i} dir="auto">{pageProblem(lang, x)}</li>)}</ul>}
+        {dl && <div className={"small " + (dl.warn ? "coral" : "check")} dir="auto" data-testid="file-design">{dl.text}</div>}
+        {f.design && f.design.problems.length > 0 && <ul className={"small lines " + (dl?.warn ? "coral" : "mute")} data-testid="file-design-problems">{f.design.problems.slice(0, 5).map((x, i) => <li key={i} dir="auto">{pageProblem(lang, x)}</li>)}</ul>}
         {fixed && <div className="small mute" dir="auto" data-testid="file-fixed">{fixed}</div>}
+        {f.design && (
+          <details className="small designfold" data-testid="file-brief">
+            <summary>{t(lang, "files.design.title")}</summary>
+            <div dir="auto">{t(lang, "files.design.brief", { theme: f.design.theme, mood: f.design.mood || "–" })}</div>
+            <div className="swatches">{f.design.colors.slice(0, 5).map((c) => <i key={c} style={{ background: c }} title={c} />)}</div>
+            <div dir="auto">{t(lang, "files.design.fonts2", { f: f.design.fonts.join(", ") })} · {t(lang, "files.design.motif", { m: f.design.motif })}</div>
+            <div dir="auto">{t(lang, "files.design.layouts", { l: f.design.layouts.join(" → ") })}</div>
+            {f.design.changed.length > 0 && <div dir="auto">{t(lang, "files.design.changed", { c: f.design.changed.join("; ") })}</div>}
+          </details>
+        )}
         {err && <div className="small coral">{err}</div>}
       </div>
       <button className="gold" onClick={() => open(false)} data-testid="file-open">{t(lang, "files.open")}</button>

@@ -78,6 +78,13 @@ export interface FileDetail {
   kind: string; name: string; path: string; size: number; formulas: number; formulas_ok: number; failed: [string, string, string][]; money: [string, string, string][]; rtl: boolean; template: string; tries: number;
   /** DOC-U2/U3: pages, small pictures of the first pages, what code checked, problems left, problems fixed on earlier tries ([page, what, detail]). */
   pages?: number; pictures?: string[]; checked?: string[]; problems?: [string, string, string][]; fixed?: [string, string, string][];
+  /** DS1 + DS5: a designed deck: its brief and the design check (src-tauri/src/file_tool.rs DesignView). */
+  design?: DesignView | null;
+}
+/** DS1 + DS5: checks are [name, points, of]; problems [slide ("0" = whole deck), what, detail]. */
+export interface DesignView {
+  score: number; pass: boolean; checks: [string, number, number][]; problems: [string, string, string][];
+  theme: string; mood: string; colors: string[]; fonts: string[]; motif: string; layouts: string[]; changed: string[];
 }
 
 /** F-U1: Open the file, or show it in its folder (only files the app saved in Documents › Super App). */
@@ -635,7 +642,7 @@ function previewTools(text: string, ar: boolean): { events: ["call" | "done", To
  *  code is written by the model and runs in the locked box in Rust. */
 function previewCode(text: string): ((emit: (e: ChatEvent) => void) => Promise<{ events: ["call" | "done", ToolNote][]; answer: string; check?: ToolCheck }>) | null {
   if (/pays after|forget|انسى/i.test(text)) return previewMemory(text);
-  if (/excel|xlsx|word|docx|pdf|ملف/i.test(text)) return previewFile(text);
+  if (/excel|xlsx|word|docx|pdf|powerpoint|pptx|ملف|عرض شرائح/i.test(text)) return previewFile(text);
   if (!/average|متوسط|run code|table|جدول/i.test(text)) return null;
   const save = /table|جدول|save|احفظ/i.test(text);
   const purpose = save ? "Make the day-rate table as rates.csv" : "Average of the three day rates";
@@ -668,6 +675,7 @@ function previewFile(text: string) {
   const word = /word|docx/i.test(text);
   const pdf = /pdf/i.test(text);
   if (pdf) return previewPdf();
+  if (/powerpoint|pptx|deck|slides|عرض شرائح/i.test(text)) return previewDeck();
   const name = word ? "Letter Al-Sayer.docx" : "Quote Al-Sayer.xlsx";
   return async (emit: (e: ChatEvent) => void) => {
     emit({ kind: "checking" });
@@ -713,6 +721,35 @@ function previewPdf() {
       events: [["done", done]] as ["call" | "done", ToolNote][],
       answer: allow ? "Done: the quote for Al-Sayer Group as a PDF, 6,350.000 KWD (preview)." : "OK, I didn't make it. What should I change (preview)?",
       check: { numbers: allow ? 1 : 0, unknown: [], verdict: "ok" },
+    };
+  };
+}
+
+/** DS1 + DS5 preview: Ali's fleet deck from the real design engine (app/sidecar/files/design.py, Nile gold).
+ *  Try 1 put 9 long bullets on one slide (caught by the design check on the saved file, sent back); try 2 is
+ *  the deck Ali sees: score 100, with its brief in the "Design" fold. Real: Rust + Python. */
+function previewDeck() {
+  const name = "Fleet Al-Sayer.pptx";
+  return async (emit: (e: ChatEvent) => void) => {
+    emit({ kind: "checking" });
+    const call: ToolNote = { tool: "make_file", ok: false, input: "Fleet Al-Sayer", output: "" };
+    emit({ kind: "tool", phase: "call", note: call });
+    await new Promise((r) => setTimeout(r, 300));
+    const fixed: [string, string, string][] = [["2", "too_many", "9 bullets (this layout shows 8)"], ["2", "too_many_words", "118 words (at most 40)"]];
+    const brief = { theme: "Nile gold", mood: "heavy, trustworthy", colors: ["#0B2A2E", "#F3EFE4", "#E9B949", "#3E8F8A"], fonts: ["Segoe UI Semibold", "Segoe UI"], motif: "mobile", changed: [] as string[] };
+    const tryOne: ToolNote = { ...call, output: "design_failed", file: { kind: "pptx", name, path: "", size: 0, formulas: 0, formulas_ok: 0, failed: [], money: [], rtl: false, template: "", tries: 1,
+      design: { ...brief, score: 81, pass: false, checks: [], problems: fixed, layouts: ["title", "bullets"] } } };
+    emit({ kind: "tool", phase: "done", note: tryOne });
+    emit({ kind: "tool", phase: "call", note: call });
+    await new Promise((r) => setTimeout(r, 300));
+    const file: FileDetail = { kind: "pptx", name, path: "C:\\Users\\Ali\\Documents\\Super App\\" + name, size: 61540, formulas: 2, formulas_ok: 2, failed: [], money: [], rtl: false, template: "", tries: 2, fixed,
+      design: { ...brief, score: 100, pass: true, problems: [], layouts: ["title", "big", "chart", "process", "three", "table", "compare", "closing"],
+        checks: [["fit", 25, 25], ["words", 15, 15], ["contrast", 15, 15], ["fonts", 10, 10], ["margins", 10, 10], ["variety", 10, 10], ["visuals", 15, 15]] } };
+    const done: ToolNote = { tool: "make_file", ok: true, input: "Fleet Al-Sayer", output: "saved", file };
+    return {
+      events: [["done", done]] as ["call" | "done", ToolNote][],
+      answer: "Done: an 8-slide deck about your fleet for Al-Sayer Group, in Nile gold, with the quote (6,350.000 KWD) and a chart of your cranes by brand (preview).",
+      check: { numbers: 1, unknown: [], verdict: "ok" },
     };
   };
 }

@@ -752,6 +752,8 @@ pub fn run() {
                                 // PDF-U1: Microsoft Edge's engine prints PDFs (part of Windows 11)
                                 browser: file_tool::find_browser(),
                                 fixed: Default::default(),
+                                // DS2: the brand kit (logo, colours, names) saved in the app's data
+                                brand: data.as_ref().map(|d| d.join("brand")),
                             }
                         }),
                     }),

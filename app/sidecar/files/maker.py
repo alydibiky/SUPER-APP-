@@ -9,6 +9,10 @@ One JSON spec in (stdin), one JSON report out (stdout). The spec is DATA, never 
    "blocks": [{"h1": "..."}, {"h2": "..."}, {"p": "..."}, {"bullets": ["..."]},
               {"table": {"rows": [[...]], "header": true}}],                                 # docx, pdf
    "slides": [{"title": "...", "bullets": ["..."], "table": {"rows": [[...]]}, "notes": "..."}]}  # pptx
+   pptx design (DS1, design.py): "design": {"theme": "nile|steel|blueprint|desert|plain|brand", "mood", "motif",
+   "colors": {"bg", "ink", "accent", "second"}}; each slide may set "layout" (title, big, chart, process, three,
+   bullets, table, compare, closing) with its parts: kicker, sub, big + parts, chart {type, rows}, steps,
+   items [{value, label, icon}], left/right {title, bullets}.
 A cell may be a number, text, a formula ("=B2*C2"), null, or {"v": ..., "bold": true, "fmt": "#,##0"}.
 Tables in Word, PDF and PowerPoint may use formulas too: A1 is the table's top-left cell. Code works
 every formula out (formulas.py); the document shows code's value, and the report lists what failed.
@@ -171,7 +175,18 @@ def all_texts(spec) -> list:
         if "table" in b:
             out += [cell_raw(c)[0] for r in b["table"].get("rows") or [] for c in r]
     for sl in spec.get("slides") or []:
-        out += [sl.get("title") or ""] + (sl.get("bullets") or [])
+        if not isinstance(sl, dict):
+            continue
+        out += [sl.get(k) or "" for k in ("title", "kicker", "sub", "big")] + (sl.get("bullets") or [])
+        out += [str(x) for x in (sl.get("parts") or []) + (sl.get("steps") or [])]
+        for it in sl.get("items") or []:
+            if isinstance(it, dict):
+                out += [str(it.get("value") or ""), str(it.get("label") or "")]
+        for side in ("left", "right"):
+            if isinstance(sl.get(side), dict):
+                out += [sl[side].get("title") or ""] + [str(x) for x in (sl[side].get("bullets") or [])]
+        ch = sl.get("chart") if isinstance(sl.get("chart"), dict) else {}
+        out += [str(r[0]) for r in (ch.get("rows") or []) if isinstance(r, (list, tuple)) and r]
         if sl.get("table"):
             out += [cell_raw(c)[0] for r in sl["table"].get("rows") or [] for c in r]
     return [t for t in out if isinstance(t, str)]
@@ -307,6 +322,40 @@ def merge_books(books):
 
 
 def make_pptx(spec, path, template):
+    """DS1/DS4: without a template of Ali's, the design engine draws every slide (design.py)."""
+    if not template:
+        return make_designed_pptx(spec, path)
+    return make_template_pptx(spec, path, template)
+
+
+def make_designed_pptx(spec, path):
+    import design
+    if not [x for x in (spec.get("slides") or []) if isinstance(x, dict)]:
+        raise Refused("empty")
+    books = []
+
+    def table_cells(i, rows):
+        if not rows:
+            return []
+        book = table_book(rows, f"Slide{i + 1}")
+        books.append(book)
+        sheet = list(book.sheets)[0]
+        ncol = max(len(r) for r in rows)
+        out = []
+        for r, row in enumerate(rows, 1):
+            line = []
+            for c in range(1, ncol + 1):
+                raw, style = cell_raw(row[c - 1]) if c <= len(row) else (None, {})
+                line.append(cell_text(book, sheet, r, c, raw, style))
+            out.append(line)
+        spec.setdefault("_cells", []).extend(x for ln in out for x in ln)
+        return out
+    made = design.build_deck(spec, path, table_cells, ENGINE.get("brand"))
+    spec["_design"] = made
+    return merge_books(books)
+
+
+def make_template_pptx(spec, path, template):
     from pptx import Presentation
     from pptx.util import Inches, Pt
     prs = Presentation(template) if template else Presentation()
@@ -444,6 +493,19 @@ def build(spec: dict, out_dir: str, templates_dir: str | None = None) -> dict:
             # DOC-U2/U3: read the made PDF back, page by page, before Ali sees it
             import pages as page_check
             look = page_check.check(path, spec.get("_expect") or [])
+        if kind == "pptx" and spec.get("_design"):
+            # DS5: the saved deck is read back and scored before Ali sees it
+            import design_check
+            made = spec["_design"]
+            expect = [t for t in texts if not is_formula(t)] + [str(x) for x in spec.get("_cells") or []]
+            res = design_check.check_deck(path, expect, made["charts"])
+            for pr in made["problems"]:
+                pr["hard"] = True  # the engine could not draw something as written
+            res["problems"] = made["problems"] + res["problems"]
+            if made["problems"]:
+                res["pass"] = False
+                res["hard"] += len(made["problems"])
+            look = {"design": {**res, "brief": made["brief"]}}
         return {
             "ok": True, "type": kind, "name": name, "path": path, "size": os.path.getsize(path),
             "formulas": len(ok) + len(bad), "formulas_ok": len(ok),
@@ -465,6 +527,8 @@ def main() -> None:
     for a in sys.argv[1:]:
         if a.startswith("--browser="):
             ENGINE["browser"] = a.split("=", 1)[1]
+        if a.startswith("--brand="):
+            ENGINE["brand"] = a.split("=", 1)[1]
     out_dir = args[0]
     templates = args[1] if len(args) > 1 else None
     try:

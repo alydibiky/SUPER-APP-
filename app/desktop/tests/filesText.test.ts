@@ -1,8 +1,8 @@
 // F-U1–U4: the file card and money check lines (src/filesText.ts), Ali's examples + a generator.
 import { describe, expect, it } from "vitest";
-import type { FileDetail, ToolNote } from "../src/chat";
+import type { DesignView, FileDetail, ToolNote } from "../src/chat";
 import { STRINGS } from "../src/i18n";
-import { fileIcon, fileInfo, fileLine, hasCard, moneyAskLines, pageCheck, pageFixed, pageProblem } from "../src/filesText";
+import { designLine, designProblem, DESIGN_WHATS, fileIcon, fileInfo, fileLine, hasCard, moneyAskLines, pageCheck, pageFixed, pageProblem } from "../src/filesText";
 
 const strip = (s: string) => s.replace(/[\u2068\u2069]/g, "");
 const quote: FileDetail = { kind: "xlsx", name: "Quote Al-Sayer.xlsx", path: "C:\\Users\\Ali\\Documents\\Super App\\Quote Al-Sayer.xlsx", size: 5126, formulas: 5, formulas_ok: 5, failed: [], money: [["Total", "9,834.23", "D6"]], rtl: false, template: "", tries: 1 };
@@ -110,5 +110,68 @@ describe("page check (DOC-U2/U3)", () => {
       if (fx.length && !pageFixed("en", f).startsWith("✎")) bad++;
     }
     expect(bad).toBe(0);
+  });
+});
+
+// DS1 + DS5: the design lines of a designed deck's file card (Ali's OK 2026-12-06)
+
+const dv = (x: Partial<DesignView> = {}): DesignView => ({ score: 100, pass: true, checks: [], problems: [], theme: "Nile gold", mood: "calm", colors: ["#0B2A2E"], fonts: ["Segoe UI"], motif: "mobile", layouts: ["title"], changed: [], ...x });
+const plain = (s: string) => s.replace(/[⁨⁩]/g, "");
+
+describe("DS5 design lines (Ali's fleet deck)", () => {
+  it("passed, with small things, and low after 3 tries", () => {
+    expect(designLine("en", dv())).toEqual({ text: "✓ Design check 100/100 · Nile gold", warn: false });
+    expect(designLine("en", dv({ score: 94, problems: [["3", "margin", "text:title"]] })).text).toBe("✓ Design check 94/100 · Nile gold · 1 small thing:");
+    expect(designLine("en", dv({ score: 91, problems: [["3", "margin", "a"], ["4", "same_layout", ""]] })).text).toBe("✓ Design check 91/100 · Nile gold · 2 small things:");
+    expect(designLine("en", dv({ score: 72, pass: false }))).toEqual({ text: "⚠ Design check 72/100 after 3 tries (85 needed):", warn: true });
+  });
+  it("every problem in plain words", () => {
+    expect(plain(designProblem("en", ["2", "too_many_words", "118 words (at most 40)"]))).toBe("slide 2: too many words (118 words (at most 40))");
+    expect(plain(designProblem("en", ["2", "too_many", "9 bullets (this layout shows 8)"]))).toBe("slide 2: 9 bullets (this layout shows 8)");
+    expect(plain(designProblem("en", ["5", "contrast", "title 2.1 : 1 (needs 3)"]))).toBe("slide 5: text hard to read (title 2.1 : 1 (needs 3))");
+    expect(plain(designProblem("en", ["0", "missing", "Kuwait"]))).toBe("“Kuwait” is missing or cut off");
+    expect(plain(designProblem("en", ["4", "brand_new_thing", ""]))).toBe("slide 4: brand_new_thing");
+    for (const w of DESIGN_WHATS) expect(designProblem("en", ["1", w, "x"])).not.toContain("files.design");
+  });
+  it("the retry line", () => {
+    const n = { tool: "make_file", ok: false, input: "Fleet", output: "design_failed", file: { kind: "pptx", name: "Fleet.pptx", path: "", size: 0, formulas: 0, formulas_ok: 0, failed: [], money: [], rtl: false, template: "", tries: 1, design: dv({ score: 81, pass: false, problems: [["2", "too_many", "x"], ["2", "too_many_words", "y"]] }) } } as ToolNote;
+    expect(fileLine("en", n)).toBe("🎨 Design check 81/100 with 2 things to fix: the AI is redesigning (try 1 of 3)…");
+  });
+  it("fixed earlier: design problems are named in plain words too", () => {
+    const f = { ...quote, fixed: [["2", "too_many_words", "118 words (at most 40)"]] } as FileDetail;
+    expect(plain(pageFixed("en", f))).toBe("✎ Fixed before showing you: slide 2: too many words (118 words (at most 40))");
+  });
+});
+
+describe("generator: 2,500 random design results, every line right", () => {
+  it("score, mark, counts and words", () => {
+    let s = 5;
+    const r = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648);
+    const whats = [...DESIGN_WHATS, "missing", "brand_new_thing"];
+    const bad: string[] = [];
+    const shapes = new Set<string>();
+    for (let i = 0; i < 2500; i++) {
+      const score = Math.floor(r() * 101);
+      const pass = score >= 85 && r() < 0.9;
+      const k = Math.floor(r() * 6);
+      const probs = Array.from({ length: k }, () => [String(Math.floor(r() * 20)), whats[Math.floor(r() * whats.length)], r() < 0.5 ? "" : "Al-Sayer ‏الساير 12 words"] as [string, string, string]);
+      const theme = ["Nile gold", "Site steel", "Blueprint", "Desert", "Plain", "Custom", "Your brand kit"][Math.floor(r() * 7)];
+      const lang = r() < 0.5 ? "en" : "ar";
+      const d = dv({ score, pass, problems: probs, theme });
+      const l = designLine(lang as "en", d);
+      const digits = lang === "ar" ? (x: number) => String(x).replace(/\d/g, (c) => "٠١٢٣٤٥٦٧٨٩"[+c]) : String;
+      if (!l.text.includes(digits(score))) bad.push(`score ${i}`);
+      if (l.warn !== !pass) bad.push(`warn ${i}`);
+      if (pass && !l.text.includes(theme)) bad.push(`theme ${i}`);
+      if (pass && k > 0 && !l.text.includes(digits(k)) && k !== 1) bad.push(`count ${i}`);
+      for (const p of probs) {
+        const line = designProblem(lang as "en", p);
+        if (line.includes("files.design") || line.includes("{")) bad.push(`key ${i} ${p[1]}`);
+        if (p[1] !== "missing" && p[1] !== "fonts" && p[1] !== "same_layout" && !line.includes(digits(Number(p[0])))) bad.push(`slide ${i} ${p[1]}`);
+      }
+      shapes.add(`${pass}-${Math.min(k, 3)}-${lang}-${probs.map((p) => p[1]).sort().join(",").slice(0, 30)}`);
+    }
+    console.log(`design lines generator: 2,500 cases, ${bad.length} wrong, ${shapes.size} shapes`);
+    expect(bad.slice(0, 5)).toEqual([]);
   });
 });

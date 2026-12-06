@@ -15,6 +15,15 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-06 (6) — Designed PowerPoint: design brief, layouts, charts, crane art, design check (DS1/DS1b/DS4/DS5)
+- **Done:** Ali's OK on every DS line. New `app/sidecar/files/design.py` (themes nile/steel/blueprint/desert/plain/brand/custom, brief, 8 layouts, native editable charts, Lucide 1.75.0 icons (ISC) + crane SVGs in `files/art/`, logo from the brand folder, RTL mirroring), `fit.py` (text-fit estimate), `design_check.py` (score /100: fit 25, words 15, contrast 15, fonts 10, margins 10, variety 10, visuals 15; pass 85; HARD problems always back to the AI). `maker.py` uses it when there is no template; the template path is unchanged. Rust `file_tool.rs`: `design_failed` retry within the 3 tries, `DesignView` on the card, `--brand=` folder (`<data>/brand`). Card: score line, problems, Design fold with swatches (EN only, light/dark, phone). Tests: Python 11 (incl. 2,500-deck sample), vitest 176, cargo 21 suites, clippy clean. Generator `test_design.py`: 10,000 decks 10 wrong → 0; held-out 2,500 (seeds 4,000,001+) 0 wrong; clean average 99.7, min 85; 308 shapes.
+- **Bugs the generator found (fixed in the shared place):** closing slide was the title slide's twin (now has its own accent bar); 41–80 words on a slide passed (now hard over 40). Arabic sums forced left-to-right rendered differently in LibreOffice vs PowerPoint; now plain RTL like Arabic school maths (old code in `archive/rtl_sum_ltr/`).
+- **Not done:** DS2 brand kit + Assistants screen/store, chat Save card, "Using:" chip (DS2a–c); DS3 three looks (DS3b); DS4b picture model (find a commercial-safe licence, measure on PX13, ask before download); DS5b vision check (PX13); DS-M 200-file before→after; design for Word/PDF; D2 (DOC-U4), D3 (DOC-U5); L, Q, R/S/W.
+- **To check on the PX13:** open a designed Arabic deck in real PowerPoint (sum lines, chart order, table columns right to left, Segoe UI Arabic).
+- **Waiting on Ali:** nothing.
+- **Next step:** DS2: brand kit (`<data>/brand/brand.json` + logo) and the Assistants store (look + answer style + "used when" words), then the screens from `mockups/design_combined/`.
+- **Lesson:** Lesson 47 — Slides with a designer and an art director. Also: a renderer can ignore a direction flag; trust the picture, not the XML.
+
 ### 2026-12-06 (5) — Creative design: Ali ticked all DS lines; combined page waiting for his OK
 - **Done:** combined page `mockups/design_combined/index.html` → https://claude.ai/artifact/UU99M2uq9myC7qj9f6Pzd2 (localStorage `designc_picks`), with his DS2 note turned into DS2a Assistants screen, DS2b "say it in chat" Save card (Undo in What happened), DS2c auto-pick with a "Using: …" chip. Checked 1280 light / 390 dark, no errors. MOCKUPS logged.
 - **Waiting on Ali:** ticks + OK on the combined page.

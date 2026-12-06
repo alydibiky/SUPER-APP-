@@ -1,6 +1,6 @@
 // Every line of the file card and the money check (F-U1–U4, Ali's word 2026-12-05), decided here so it
 // is tested; the screen only draws them. File names are isolated so Arabic names can't flip the line.
-import type { CodeAsk, FileDetail, ToolNote } from "./chat";
+import type { CodeAsk, DesignView, FileDetail, ToolNote } from "./chat";
 import { localDigits, t, type Key, type Lang } from "./i18n";
 
 const LTR = (s: string) => "⁨" + s + "⁩";
@@ -30,6 +30,10 @@ export function fileInfo(lang: Lang, f: FileDetail): { text: string; warn: boole
 export function fileLine(lang: Lang, n: ToolNote): string {
   const o = n.output;
   if (o === "pages_failed") return t(lang, (n.file?.problems?.length === 1 ? "files.pagesFailed1" : "files.pagesFailed"), { n: localDigits(lang, String(n.file?.problems?.length ?? 0)), t: localDigits(lang, String(n.file?.tries ?? 1)) });
+  if (o === "design_failed") {
+    const n2 = n.file?.design?.problems.length ?? 0;
+    return t(lang, "files.designFailed", { score: localDigits(lang, String(n.file?.design?.score ?? 0)), n: localDigits(lang, String(n2)), t: localDigits(lang, String(n.file?.tries ?? 1)) });
+  }
   if (o === "formulas_failed") return t(lang, "files.formulasFailed", { n: localDigits(lang, String(n.file?.failed.length ?? 0)), t: localDigits(lang, String(n.file?.tries ?? 1)) });
   if (o === "stopped") return t(lang, "files.stopped");
   if (o === "money_no") return t(lang, "files.moneyNo");
@@ -49,7 +53,26 @@ export const moneyAskLines = (a: CodeAsk) => (a.money ?? []).map(([label, value]
 export const moneyAskSub = (lang: Lang, a: CodeAsk) => t(lang, "files.ask.sub", { name: LTR(a.purpose) });
 
 /** DOC-U2/U3: one problem found on the made pages, in plain words. */
+/** DS5: what the design check found, in plain words ([slide, what, detail]). */
+export const DESIGN_WHATS = ["too_much_text", "too_many_words", "too_many", "overlap", "margin", "contrast", "same_layout", "fonts", "chart_numbers", "chart_not_number", "chart_empty", "table_too_long"] as const;
+export function designProblem(lang: Lang, [slide, what, detail]: [string, string, string]): string {
+  const s = localDigits(lang, slide);
+  const known = (DESIGN_WHATS as readonly string[]).includes(what);
+  if (what === "missing") return t(lang, "files.page.missing", { w: LTR(detail) });
+  if (!known) return t(lang, "files.design.other", { what: LTR(what), s });
+  return t(lang, `files.design.${what}` as Key, { s, d: LTR(detail) });
+}
+
+/** DS5: "✓ Design check 96/100 · Nile gold", or coral when the deck was saved below the mark after 3 tries. */
+export function designLine(lang: Lang, d: DesignView): { text: string; warn: boolean } {
+  const score = localDigits(lang, String(d.score));
+  if (!d.pass) return { text: t(lang, "files.design.low", { score }), warn: true };
+  const small = d.problems.length;
+  return { text: t(lang, small ? (small === 1 ? "files.design.ok1" : "files.design.okn") : "files.design.ok", { score, theme: d.theme, n: localDigits(lang, String(small)) }), warn: false };
+}
+
 export function pageProblem(lang: Lang, [page, what, detail]: [string, string, string]): string {
+  if ((DESIGN_WHATS as readonly string[]).includes(what)) return designProblem(lang, [page, what, detail]);
   const p = localDigits(lang, page);
   if (what === "missing") return t(lang, "files.page.missing", { w: LTR(detail) });
   if (what === "edge") return t(lang, "files.page.edge", { p });

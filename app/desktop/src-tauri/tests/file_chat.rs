@@ -14,7 +14,7 @@ fn tmp(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("sa_fi
 fn desk(name: &str) -> (ChatDesk, PathBuf) {
     let d = tmp(name);
     let docs = d.join("Super App");
-    let f = FileTool { python: "python3".into(), maker: find_maker(None).expect("maker.py"), work: d.join("work"), templates: docs.join("Templates"), save_dir: docs, browser: find_browser(), fixed: Default::default() };
+    let f = FileTool { python: "python3".into(), maker: find_maker(None).expect("maker.py"), work: d.join("work"), templates: docs.join("Templates"), save_dir: docs, browser: find_browser(), fixed: Default::default(), brand: None };
     (ChatDesk::default().with_tools(ToolBox { files: Some(f), ..Default::default() }), d)
 }
 fn ans(text: &str, calls: Vec<ToolCall>) -> Answer { Answer { text: text.into(), thinking: String::new(), finish: if calls.is_empty() { "stop".into() } else { "tool_calls".into() }, first_ms: Some(1), total_ms: 2, pieces: 1, tool_calls: calls } }
@@ -139,10 +139,36 @@ fn a_cut_off_pdf_goes_back_to_the_ai_then_is_fixed() {
 }
 
 #[test]
+fn a_crowded_deck_goes_back_to_the_ai_then_is_designed() {
+    // DS5: one slide with 9 long bullets (a wall of text, and more bullets than the layout shows) is
+    // caught by the design check on the saved file; the AI splits it and Ali sees the designed deck
+    let (d, _) = desk("deck");
+    let wall: Vec<String> = (0..9).map(|i| format!("Point {i}: our cranes from 20 to 500 tonnes are inspected before every single lift on site")).collect();
+    let bad = json!({"type": "pptx", "name": "Fleet", "design": {"theme": "nile"}, "slides": [
+        {"layout": "title", "title": "Our crane fleet", "sub": "150 people"},
+        {"layout": "bullets", "title": "Why us", "bullets": wall}]});
+    let good = json!({"type": "pptx", "name": "Fleet", "design": {"theme": "nile", "mood": "calm, premium"}, "slides": [
+        {"layout": "title", "title": "Our crane fleet", "sub": "150 people"},
+        {"layout": "three", "title": "Why us", "items": [{"value": "150", "label": "people", "icon": "users"}, {"value": "8", "label": "brands", "icon": "tag"}]},
+        {"layout": "chart", "title": "XCMG is our largest brand", "chart": {"type": "bar", "rows": [["XCMG", 6], ["Sany", 5]]}}]});
+    let (_, ev, bodies, _) = turn(&d, vec![ans("", vec![make(bad)]), ans("", vec![make(good)]), ans("Done.", vec![])], "fleet deck", true);
+    let n = notes(&ev);
+    assert_eq!(n.iter().map(|x| x.output.as_str()).collect::<Vec<_>>(), vec!["design_failed", "saved"]);
+    let back = bodies[1].to_string();
+    assert!(back.contains("design_problems") && back.contains("too_many"), "{back}");
+    let f = n[1].file.as_ref().unwrap();
+    let dv = f.design.as_ref().expect("the card has the design check");
+    assert!(dv.pass && dv.score >= 85, "{dv:?}");
+    assert_eq!(dv.theme, "Nile gold");
+    assert_eq!(dv.layouts, vec!["title", "three", "chart"]);
+    assert!(f.fixed.iter().any(|x| x[1] == "too_many"), "the card says what was fixed: {:?}", f.fixed);
+}
+
+#[test]
 fn no_pdf_engine_says_why() {
     let d0 = tmp("noeng");
     let docs = d0.join("Super App");
-    let f = FileTool { python: "python3".into(), maker: find_maker(None).unwrap(), work: d0.join("work"), templates: docs.join("Templates"), save_dir: docs, browser: Some("/no/such/edge".into()), fixed: Default::default() };
+    let f = FileTool { python: "python3".into(), maker: find_maker(None).unwrap(), work: d0.join("work"), templates: docs.join("Templates"), save_dir: docs, browser: Some("/no/such/edge".into()), fixed: Default::default(), brand: None };
     let d = ChatDesk::default().with_tools(ToolBox { files: Some(f), ..Default::default() });
     let pdf = json!({"type": "pdf", "name": "x", "money": false, "blocks": [{"p": "hello"}]});
     let (_, ev, bodies, _) = turn(&d, vec![ans("", vec![make(pdf)]), ans("Here it is as Word.", vec![])], "pdf", true);
@@ -170,5 +196,5 @@ fn templates_are_listed_for_the_ai() {
     let (_, _, bodies, _) = turn(&d, vec![ans("Hi", vec![])], "hi", true);
     let desc = bodies[0]["tools"].as_array().unwrap().iter().find(|x| x["function"]["name"] == "make_file").unwrap()["function"]["description"].as_str().unwrap().to_string();
     assert!(desc.contains("Adrighem letter.docx, Rates.xlsx."), "{desc}");
-    assert!(!desc.contains("lock") && !desc.contains("hidden") && !desc.contains("notes.txt"));
+    assert!(!desc.contains("~$lock.docx") && !desc.contains(".hidden.docx") && !desc.contains("notes.txt"));
 }

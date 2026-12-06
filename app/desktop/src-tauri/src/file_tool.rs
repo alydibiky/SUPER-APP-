@@ -36,6 +36,46 @@ pub struct FileTool {
     pub browser: Option<PathBuf>,
     /// Page problems of earlier tries in this answer, shown as "fixed before showing you".
     pub fixed: std::sync::Mutex<Vec<[String; 3]>>,
+    /// DS2: the brand kit folder (brand.json + logo), used by designed decks.
+    pub brand: Option<PathBuf>,
+}
+
+/// DS1 + DS5: the design brief the AI wrote (as code read it) and the design check's score.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
+pub struct DesignView {
+    pub score: u32,
+    pub pass: bool,
+    /// [name, points, of]: fit, words, contrast, fonts, margins, variety, visuals
+    pub checks: Vec<(String, f64, u32)>,
+    /// [slide ("0" = the whole deck), what, detail]
+    pub problems: Vec<[String; 3]>,
+    pub theme: String,
+    pub mood: String,
+    pub colors: Vec<String>,
+    pub fonts: Vec<String>,
+    pub motif: String,
+    pub layouts: Vec<String>,
+    /// what code changed in the brief (e.g. a text colour that couldn't be read)
+    pub changed: Vec<String>,
+}
+
+pub fn design_view(r: &Value) -> Option<DesignView> {
+    let d = r.get("design")?;
+    let b = &d["brief"];
+    let strs = |v: &Value| -> Vec<String> { v.as_array().into_iter().flatten().filter_map(|x| x.as_str()).map(|x| x.chars().take(200).collect()).collect() };
+    Some(DesignView {
+        score: d["score"].as_u64().unwrap_or(0).min(100) as u32,
+        pass: d["pass"] == true,
+        checks: d["checks"].as_array().into_iter().flatten().map(|c| (c["name"].as_str().unwrap_or("").to_string(), c["points"].as_f64().unwrap_or(0.0), c["of"].as_u64().unwrap_or(0) as u32)).collect(),
+        problems: d["problems"].as_array().into_iter().flatten().take(40).map(|p| [p["slide"].as_u64().unwrap_or(0).to_string(), p["what"].as_str().unwrap_or("").to_string(), p["detail"].as_str().unwrap_or("").chars().take(120).collect()]).collect(),
+        theme: b["theme"].as_str().unwrap_or("").into(),
+        mood: b["mood"].as_str().unwrap_or("").chars().take(200).collect(),
+        colors: strs(&b["colors"]),
+        fonts: strs(&b["fonts"]),
+        motif: b["motif"].as_str().unwrap_or("").into(),
+        layouts: strs(&b["layouts"]),
+        changed: strs(&b["changed"]),
+    })
 }
 
 /// The file card (saved with the chat).
@@ -68,6 +108,9 @@ pub struct FileDetail {
     /// Problems found on earlier tries that the AI fixed before Ali saw the file.
     #[serde(default)]
     pub fixed: Vec<[String; 3]>,
+    /// DS1 + DS5: designed decks: the brief and the design check.
+    #[serde(default)]
+    pub design: Option<DesignView>,
 }
 
 /// The templates Ali keeps (plain files only, newest names first is not needed: sorted by name).
@@ -82,13 +125,15 @@ pub fn templates(dir: &Path) -> Vec<String> {
     v
 }
 
+pub const ICONS: &str = "award, banknote, building-2, calendar, chart-column, circle-check, clock, construction, factory, file-text, fuel, gauge, globe, handshake, hard-hat, mail, map-pin, package, phone, route, ruler, settings, shield-check, star, tag, target, timer, trending-up, truck, users, weight, wrench";
+
 pub fn spec(templates: &[String]) -> ToolSpec {
     let cell = json!({ "description": "number, text, a formula like \"=B2*C2\", null, or {\"v\": value, \"bold\": true, \"fmt\": \"#,##0.00\"}" });
     let rows = json!({ "type": "array", "items": { "type": "array", "items": cell } });
     let t = if templates.is_empty() { "Ali has no company templates yet.".to_string() } else { format!("Ali's company templates (use one when it fits, by exact name): {}.", templates.join(", ")) };
     ToolSpec {
         name: "make_file".into(),
-        description: format!("Make a Word (docx), Excel (xlsx), PowerPoint (pptx) or PDF file for Ali, the way Claude does. You write all the content and the Excel formulas; code builds the file, works every formula out again and saves it in Documents/Super App (never replacing a file). Use formulas for every total so code can check them; in Word/PDF/PowerPoint tables a formula uses the table's own cells (A1 = top-left). Set money for quotes, invoices and prices: Ali sees code's numbers first. Set rtl for Arabic. PDFs can be Arabic or English (printed right to left when Arabic). After a PDF is made, code reads every page back: a word or number missing, cut off at the edge (e.g. a table with too many columns) or an empty page comes back to you to fix. {t}"),
+        description: format!("Make a Word (docx), Excel (xlsx), PowerPoint (pptx) or PDF file for Ali, the way Claude does. You write all the content and the Excel formulas; code builds the file, works every formula out again and saves it in Documents/Super App (never replacing a file). Use formulas for every total so code can check them; in Word/PDF/PowerPoint tables a formula uses the table's own cells (A1 = top-left). Set money for quotes, invoices and prices: Ali sees code's numbers first. Set rtl for Arabic. PDFs can be Arabic or English (printed right to left when Arabic). After a PDF is made, code reads every page back: a word or number missing, cut off at the edge (e.g. a table with too many columns) or an empty page comes back to you to fix. PowerPoint without a template is DESIGNED (DS1): first write the design brief (design: theme nile = calm premium teal and gold, steel = site yellow and black, blueprint = technical blue, desert = warm sand and terracotta, plain = white and one blue, brand = Ali's brand kit; or your own colors {{bg, ink, accent, second}} as #RRGGBB; mood; motif mobile, tower, hook or none). Then give every slide a layout and its parts: title {{kicker, title, sub}}, big {{kicker, big: one number, title, parts: the sum}}, chart {{title = the finding, chart: {{type bar|column|line|pie, rows: [[label, number]]}}}}, process {{title, steps (2-6), highlight}}, three {{title, items: [{{value, label, icon}}] (2-4)}}, bullets {{title, bullets (at most 6, short), icon}}, table {{title, table}}, compare {{title, left/right: {{title, bullets}}}}, closing {{title, sub}}. Icons: {icons}. No two slides in a row with the same layout; a chart, icon, number, table or drawing on at least half the slides; at most 40 words a slide. Code draws it, fits every text and scores the saved deck out of 100 (text fits, words, contrast, fonts, margins, variety, visuals): under 85, or any text missing, cut, overlapping or unreadable, comes back to you to fix. {t}", icons = ICONS),
         parameters: json!({
             "type": "object",
             "properties": {
@@ -104,7 +149,12 @@ pub fn spec(templates: &[String]) -> ToolSpec {
                     "widths": { "type": "array", "items": { "type": "number" } },
                     "formats": { "type": "object", "description": "column letter → Excel number format" } } } },
                 "blocks": { "type": "array", "description": "docx/pdf: {\"h1\"}, {\"h2\"}, {\"p\"}, {\"bullets\": [..]}, {\"table\": {\"rows\": [[..]]}}", "items": { "type": "object" } },
-                "slides": { "type": "array", "description": "pptx: {\"title\", \"bullets\": [..], \"table\": {\"rows\"}, \"notes\"}", "items": { "type": "object" } }
+                "design": { "type": "object", "description": "pptx design brief: {theme, mood, motif, colors}", "properties": {
+                    "theme": { "type": "string", "enum": ["nile", "steel", "blueprint", "desert", "plain", "brand", "custom"] },
+                    "mood": { "type": "string" },
+                    "motif": { "type": "string", "enum": ["mobile", "tower", "hook", "none"] },
+                    "colors": { "type": "object", "description": "{bg, ink, accent, second} as #RRGGBB" } } },
+                "slides": { "type": "array", "description": "pptx: {\"layout\", \"title\", parts of that layout, \"notes\"}", "items": { "type": "object" } }
             },
             "required": ["type", "name"]
         }),
@@ -112,11 +162,12 @@ pub fn spec(templates: &[String]) -> ToolSpec {
 }
 
 /// Run maker.py once: spec in, report out (a new folder per call, removed after).
-pub fn build(python: &Path, maker: &Path, out: &Path, templates: &Path, browser: Option<&Path>, spec: &Value) -> Result<Value, String> {
+pub fn build(python: &Path, maker: &Path, out: &Path, templates: &Path, browser: Option<&Path>, brand: Option<&Path>, spec: &Value) -> Result<Value, String> {
     std::fs::create_dir_all(out).map_err(|e| format!("disk: {e}"))?;
     let mut cmd = Command::new(python);
     cmd.arg("-I").arg(maker).arg(out).arg(templates);
     if let Some(b) = browser { cmd.arg(format!("--browser={}", b.display())); }
+    if let Some(b) = brand.filter(|b| b.is_dir()) { cmd.arg(format!("--brand={}", b.display())); }
     let mut c = cmd
         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
         .spawn().map_err(|e| format!("start: {e}"))?;
@@ -153,7 +204,7 @@ impl FileTool {
         }
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|x| x.as_nanos()).unwrap_or(0);
         let out = self.work.join(format!("make-{}-{stamp}-{}", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
-        let r = build(&self.python, &self.maker, &out, &self.templates, self.browser.as_deref(), &spec);
+        let r = build(&self.python, &self.maker, &out, &self.templates, self.browser.as_deref(), self.brand.as_deref(), &spec);
         let clean = || { let _ = std::fs::remove_dir_all(&out); };
         let r = match r {
             Ok(r) => r,
@@ -184,6 +235,7 @@ impl FileTool {
         d.checked = r["checked"].as_array().into_iter().flatten().filter_map(|x| x.as_str()).map(String::from).collect();
         d.problems = r["problems"].as_array().into_iter().flatten().map(|p| [p["page"].as_u64().unwrap_or(0).to_string(), p["what"].as_str().unwrap_or("").to_string(), p["detail"].as_str().unwrap_or("").to_string()]).collect();
         d.fixed = self.fixed.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        d.design = design_view(&r);
         let built = PathBuf::from(r["path"].as_str().unwrap_or(""));
         // DOC-U2: a page problem (a word missing or cut off at the edge, an empty page) goes back to the AI first
         if !d.problems.is_empty() && *failed + 1 < MAX_TRIES {
@@ -194,6 +246,18 @@ impl FileTool {
             self.fixed.lock().unwrap_or_else(|e| e.into_inner()).extend(probs.iter().cloned());
             finish(&mut n, d, "pages_failed", false, note);
             return ToolOut { content: json!({ "ok": false, "page_problems": probs, "next": format!("the made pages were checked and these words are missing, cut off at the page edge, or a page is empty: shorten long lines, split wide tables (fewer columns or shorter cells), then call make_file again ({left} tries left)") }).to_string(), ok: false };
+        }
+        // DS5: a deck that fails the design check (score under 85, or text missing, cut, overlapping or
+        // unreadable) goes back to the AI with the list, within the same tries
+        if let Some(dv) = d.design.clone().filter(|dv| !dv.pass) {
+            if *failed + 1 < MAX_TRIES {
+                *failed += 1;
+                clean();
+                let left = MAX_TRIES - *failed;
+                self.fixed.lock().unwrap_or_else(|e| e.into_inner()).extend(dv.problems.iter().cloned());
+                finish(&mut n, d, "design_failed", false, note);
+                return ToolOut { content: json!({ "ok": false, "design_score": dv.score, "design_problems": dv.problems, "next": format!("the saved deck was checked like a designer would: score {}/100 (85 needed) and these problems (slide, what, detail). too_much_text / too_many_words: shorten or split the slide; overlap / margin: use the layouts as given; contrast: pick colours that read; same_layout: use a different layout; visuals: add a chart, icon, big number or drawing; missing: a word you wrote isn't in the deck. Fix them and call make_file again ({left} tries left)", dv.score) }).to_string(), ok: false };
+            }
         }
         // F-U2: a failed formula goes back to the AI first (its last try is saved, with the failures shown)
         if !d.failed.is_empty() && *failed + 1 < MAX_TRIES {
