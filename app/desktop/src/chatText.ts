@@ -64,6 +64,8 @@ export interface Turn {
   asstAsk?: { id: number; options: [string, string][] };
   /** DS3: the three looks waiting for Ali's tap (gone once the deck is made or he stops). */
   looksAsk?: LooksAsk;
+  /** L-U3: Ali's corrections this answer used (code-checked), and whether code made it rewrite once. */
+  corrections?: { used: [number, string][]; fixed: boolean };
 }
 
 export const newTurn = (user: string, depthPick?: Turn["depthPick"], files?: AttachView[]): Turn => ({ user, depthPick, answer: "", thinking: "", unload: [], loading: false, ...(files?.length ? { files } : {}) });
@@ -100,6 +102,7 @@ export function apply(turn: Turn, e: ChatEvent): Turn {
     case "assistant_ask": return { ...turn, asstAsk: { id: e.id, options: e.options } };
     case "looks_ask": return { ...turn, looksAsk: e.ask };
     case "replace": return { ...turn, answer: e.text };
+    case "corrections": return { ...turn, corrections: { used: e.used, fixed: e.fixed } };
     case "tool_check": return { ...turn, toolCheck: e.check, checking: false };
     case "money": return { ...turn, loading: false, money: e.card };
     case "money_ask": return { ...turn, loading: false, moneyAsk: e.ask };
@@ -199,6 +202,7 @@ export function fromSaved(s: SavedTurn): Turn {
     tools: s.tools?.length ? s.tools.map((note) => ({ note, done: true })) : undefined,
     toolCheck: s.tool_check ?? undefined,
     using: s.using ?? undefined,
+    corrections: s.corrections?.length || s.corrections_fixed ? { used: s.corrections ?? [], fixed: !!s.corrections_fixed } : undefined,
   };
 }
 

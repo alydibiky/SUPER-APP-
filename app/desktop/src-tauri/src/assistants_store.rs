@@ -129,7 +129,7 @@ pub fn words(s: &str) -> Vec<String> {
 }
 
 /// English singular: quotes → quote, boxes → box, theses / thesis → thes (both sides the same way).
-fn singular(x: &str) -> &str {
+pub fn singular(x: &str) -> &str {
     let n = x.len();
     if !x.is_ascii() { return x; }
     if n > 5 && x.ends_with("is") { return &x[..n - 2]; }
@@ -140,7 +140,7 @@ fn singular(x: &str) -> &str {
 
 /// A message word matches a "used when" word: the same after folding (English singular/plural too), or
 /// with one or two joined Arabic letters in front (و ب ل ف ك: "لعرض" → "عرض", "وبالسعر" → "سعر").
-fn word_fits(w: &str, p: &str) -> bool {
+pub fn word_fits(w: &str, p: &str) -> bool {
     if w == p { return true; }
     if w.is_ascii() && p.is_ascii() { return singular(w) == singular(p); }
     if !w.chars().next().is_some_and(|c| ('\u{0600}'..='\u{06FF}').contains(&c)) { return false; }

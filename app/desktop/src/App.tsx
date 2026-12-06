@@ -7,12 +7,13 @@ import { ChatList } from "./ChatList";
 import { SettingsScreen } from "./SettingsScreen";
 import { SkillsScreen } from "./SkillsScreen";
 import { MemoryScreen } from "./MemoryScreen";
+import { CorrectionsScreen } from "./CorrectionsScreen";
 import { ActivityScreen } from "./ActivityScreen";
 import { AssistantsScreen } from "./AssistantsScreen";
 import { localDigits, plural, t, times, type Key, type Lang } from "./i18n";
 
 type Theme = "system" | "light" | "dark";
-type Feature = "engine" | "models" | "skills" | "memory" | "activity" | "settings";
+type Feature = "engine" | "models" | "skills" | "memory" | "corrections" | "activity" | "settings";
 type Place = "all" | "chat" | "assistants" | "adrighem" | "attune" | "study" | "life" | "ai";
 
 const PROJECTS: { id: Place; key: Key; ini: Key; color: string }[] = [
@@ -38,6 +39,7 @@ const I = {
   activity: <path d="M5 6h14M5 12h14M5 18h9" />,
   skills: <path d="M6 4h9l3 3v13H6zM9 10h6M9 14h6M9 18h3" />,
   memory: <path d="M12 4a5 5 0 0 0-5 5c0 2 1 3 2 4v3h6v-3c1-1 2-2 2-4a5 5 0 0 0-5-5zM10 20h4" />,
+  corrections: <path d="M5 5h10v14H5zM8 9h4M8 12h4M15 13l2 2 4-5" />,
   settings: <path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM19 12l2-1.2-2-3.5-2.3.6-1.4-1.1L15 4.5h-4l-.4 2.3-1.4 1.1-2.3-.6-2 3.5L5 12l-1.9 1.2 2 3.5 2.3-.6 1.4 1.1.4 2.3h4l.4-2.3 1.4-1.1 2.3.6 2-3.5z" />,
 };
 const Icon = ({ d }: { d: React.ReactNode }) => (
@@ -138,6 +140,7 @@ export function App() {
         <button className={"feat" + (place === "all" && feature === "models" ? " on" : "")} aria-current={place === "all" && feature === "models"} onClick={() => { setFeature("models"); setPlace("all"); }} data-testid="feat-models"><Icon d={I.models} />{t(lang, "feat.models")}</button>
         <button className={"feat" + (place === "all" && feature === "skills" ? " on" : "")} aria-current={place === "all" && feature === "skills"} onClick={() => { setFeature("skills"); setPlace("all"); }} data-testid="feat-skills"><Icon d={I.skills} />{t(lang, "feat.skills")}</button>
         <button className={"feat" + (place === "all" && feature === "memory" ? " on" : "")} aria-current={place === "all" && feature === "memory"} onClick={() => { setFeature("memory"); setPlace("all"); }} data-testid="feat-memory"><Icon d={I.memory} />{t(lang, "feat.memory")}</button>
+        <button className={"feat" + (place === "all" && feature === "corrections" ? " on" : "")} aria-current={place === "all" && feature === "corrections"} onClick={() => { setFeature("corrections"); setPlace("all"); }} data-testid="feat-corrections"><Icon d={I.corrections} />{t(lang, "feat.corrections")}</button>
         <button className={"feat" + (place === "all" && feature === "activity" ? " on" : "")} aria-current={place === "all" && feature === "activity"} onClick={() => { setFeature("activity"); setPlace("all"); }} data-testid="feat-activity"><Icon d={I.activity} />{t(lang, "feat.activity")}</button>
         <button className={"feat" + (place === "all" && feature === "settings" ? " on" : "")} aria-current={place === "all" && feature === "settings"} onClick={() => { setFeature("settings"); setPlace("all"); }} data-testid="feat-settings"><Icon d={I.settings} />{t(lang, "feat.settings")}</button>
         <h3>{t(lang, "side.sessions")}</h3>
@@ -150,6 +153,7 @@ export function App() {
         <div className="page" hidden={place !== "chat"}>
           <ChatScreen lang={lang} first={toChat} open={chatOpen} fresh={chatFresh} onOpenModels={() => { setFeature("models"); setPlace("all"); }}
             onOpenSettings={() => { setFeature("settings"); setPlace("all"); }}
+            onOpenCorrections={() => { setFeature("corrections"); setPlace("all"); }}
             onSaved={(id) => { setChatId(id); setChatTick((n) => n + 1); }} onWorking={setChatBusy} />
         </div>
         <div className="page" key={place + feature} hidden={place === "chat"}>
@@ -161,6 +165,8 @@ export function App() {
             <SkillsScreen lang={lang} onCreate={() => { setToChat({ text: t(lang, "skills.createMsg"), n: (toChat?.n ?? 0) + 1 }); setPlace("chat"); }} />
           ) : place === "all" && feature === "memory" ? (
             <MemoryScreen lang={lang} />
+          ) : place === "all" && feature === "corrections" ? (
+            <CorrectionsScreen lang={lang} />
           ) : place === "all" && feature === "activity" ? (
             <ActivityScreen lang={lang} />
 ) : place === "all" && feature === "settings" ? (

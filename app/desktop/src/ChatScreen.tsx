@@ -15,6 +15,8 @@ import { answerMaths, chatAsk, kindLine, OPS, panelFrom, panelRequest, stepLine,
 import { isMemAsk, memAsk } from "./memText";
 import { canMix, lookTitle, mixAnswer, mixChoices, mixedLook, useAnswer } from "./looksText";
 import { memoryRestore } from "./memory";
+import { correctionAdd } from "./corrections";
+import { corrError, usedLines } from "./corrText";
 import { canUndo, checkWarns, codeAskFiles, codeAskLine, toolCheckLine, toolDoneLine, toolWorkingLine } from "./toolsText";
 import { existsName, skillError, skillStepLine, withoutSkillBlock } from "./skillsText";
 import { apply, askLine, choiceLabel, moneyAskTitle, moneyBank, moneyCheck, moneyHidesAnswer, moneyMaths, moneyRate, moneyRead, moneyResult, moneySource, moneySteps, busy, checkedLines, citeWarnings, copyLines, copyTag, errorLine, fromSaved, isReport, levelTag, loadingLine, marksKey, metaLine, newTurn, PLAN_MAX, planLines, privateLine, reportStats, resendOpts, savedLine, searchingTitle, shownAnswer, sourceLine, stepLines, webFailedLine, webWhy, whyLines, type Turn } from "./chatText";
@@ -672,6 +674,31 @@ function CodeAskCard({ lang, ask, onOtherFiles }: { lang: Lang; ask: CodeAsk; on
 }
 
 /** DOC-U5 (U2/U6): one file or folder chip (× removes it from the type box before Send). */
+/** L-U1: "Correct this" under an answer → write the right answer → Save correction (on this laptop only). */
+function CorrectThis({ lang, question, wrong, onOpen }: { lang: Lang; question: string; wrong: string; onOpen?: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [right, setRight] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [err, setErr] = useState("");
+  const save = () => correctionAdd(question, wrong, right).then(() => { setSaved(true); setOpen(false); setErr(""); }).catch((e) => setErr(corrError(lang, String(e))));
+  if (saved) return (
+    <p className="small ok noprint" data-testid="corr-saved">{t(lang, "corr.saved")}{onOpen && <> <button className="link corrbtn" onClick={onOpen} data-testid="corr-open">{t(lang, "corr.open")}</button></>}</p>
+  );
+  if (!open) return <div className="noprint"><button className="link corrbtn small" onClick={() => setOpen(true)} data-testid="corr-this">✎ {t(lang, "corr.correct")}</button></div>;
+  return (
+    <div className="corrcard noprint" data-testid="corr-card">
+      <b>{t(lang, "corr.what")}</b>
+      <input dir="auto" value={right} maxLength={2000} autoFocus placeholder={t(lang, "corr.hint")} onChange={(e) => setRight(e.target.value)}
+        onKeyDown={(e) => { if (e.key === "Enter" && right.trim()) save(); if (e.key === "Escape") setOpen(false); }} aria-label={t(lang, "corr.what")} data-testid="corr-input" />
+      {err && <p className="warn small" data-testid="corr-card-err">⚠ {err}</p>}
+      <div className="row wrap">
+        <button className="gold" disabled={!right.trim()} onClick={save} data-testid="corr-save">{t(lang, "corr.save")}</button>
+        <button className="ghost" onClick={() => { setOpen(false); setErr(""); }} data-testid="corr-cancel">{t(lang, "corr.cancel")}</button>
+      </div>
+    </div>
+  );
+}
+
 function Chip({ lang, c, onRemove }: { lang: Lang; c: AttachView; onRemove?: () => void }) {
   return (
     <span className="chip filechip on" data-testid="attach-chip">
@@ -682,7 +709,7 @@ function Chip({ lang, c, onRemove }: { lang: Lang; c: AttachView; onRemove?: () 
   );
 }
 
-export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, onWorking }: {
+export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorrections, onSaved, onWorking }: {
   lang: Lang; first?: { text: string; n: number } | null;
   /** Open a saved chat (from the side list). n changes each time, so the same chat can be reopened. */
   open?: { id: string; n: number } | null;
@@ -692,6 +719,8 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
   /** Settings → Internet (from the "add your key" card). */
   /** No longer used by the chat (the search needs no key now); kept so App.tsx stays unchanged. */
   onOpenSettings?: () => void;
+  /** L-U2: "See all corrections" after Save correction. */
+  onOpenCorrections?: () => void;
   /** A turn finished and was saved: the list refreshes and marks the open chat. */
   onSaved?: (current: string | null) => void;
   onWorking?: (busy: boolean) => void;
@@ -933,7 +962,14 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
                   {["nothing_downloaded", "nothing_fits", "manual_too_big"].includes(tn.error.code) && <button className="ghost" onClick={onOpenModels}>{t(lang, "chat.openModels")}</button>}
                 </p>
               )}
+              {tn.done && usedLines(lang, tn.corrections).length > 0 && (
+                <div className="corrline small" data-testid="corr-used">
+                  {usedLines(lang, tn.corrections).map((l, k) => <span key={k} className="chip corr">{l}</span>)}
+                  {tn.toolCheck?.verdict === "ok" && <span className="chip ok">{t(lang, "corr.checkedByCode")}</span>}
+                </div>
+              )}
               <p className="mute small" data-testid="chat-meta">{metaLine(lang, tn, names)}</p>
+              {tn.done && tn.answer.trim() && tn.done.finish !== "stopped_by_you" && <CorrectThis key={tn.user + i} lang={lang} question={tn.user} wrong={shownAnswer(lang, tn)} onOpen={onOpenCorrections} />}
             </div>
           </div>
         ))}

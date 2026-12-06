@@ -179,6 +179,12 @@ pub enum ChatEvent {
     LooksAsk {
         ask: crate::file_tool::LooksAsk,
     },
+    /// L-U3: Ali's corrections this answer used (code-checked): [id, question]; `fixed`: the first answer
+    /// repeated a corrected mistake and was rewritten.
+    Corrections {
+        used: Vec<(u64, String)>,
+        fixed: bool,
+    },
     /// Code checked the answer's numbers against the tools' results (AI1).
     ToolCheck {
         check: crate::tool_box::ToolCheck,
@@ -291,6 +297,8 @@ pub struct ChatDesk {
     turn_files: Mutex<Vec<crate::attach::AttachView>>,
     /// DS2c: the "which assistant?" question waiting for Ali's tap.
     choice_ask: Mutex<Option<(u64, std::sync::mpsc::Sender<Option<String>>)>>,
+    /// L (L-U1–U5): Ali's corrections, given to the AI when they fit (None in tests that don't use them).
+    pub corrections: Option<crate::corrections_store::CorrectionStore>,
 }
 
 /// One event changes the turn being saved, the same way the screen's `apply` does.
@@ -381,6 +389,10 @@ pub fn record(t: &mut SavedTurn, e: &ChatEvent) {
         ChatEvent::Replace { text } => t.answer = text.clone(),
         ChatEvent::ToolCheck { check } => {
             t.tool_check = Some(check.clone())
+        }
+        ChatEvent::Corrections { used, fixed } => {
+            t.corrections = used.clone();
+            t.corrections_fixed = *fixed;
         }
         ChatEvent::Error { .. } => {}
     }
@@ -592,6 +604,12 @@ impl ChatDesk {
         });
         emit(ChatEvent::Token { text: line.clone() });
         self.finish_tool(desk, text, line, "money", "money", t0, emit)
+    }
+
+    /// L: Ali's corrections (on this laptop, in the backups).
+    pub fn with_corrections(mut self, c: crate::corrections_store::CorrectionStore) -> Self {
+        self.corrections = Some(c);
+        self
     }
 
     /// A-U1: write what the AI's tools did into "What happened".
@@ -1190,6 +1208,57 @@ impl ChatDesk {
         self.busy.store(false, Ordering::SeqCst);
     }
 
+    /// L-U4: one correction's question asked again, the way a chat would (same model choice, its
+    /// corrections given), with no history and nothing saved. None = the engine or model isn't ready, or
+    /// the chat is busy (the re-check waits for a quiet moment).
+    pub fn quick_answer(&self, host: &EngineHost, desk: &ModelsDesk, text: &str, note: Option<&str>) -> Option<String> {
+        if self.busy.swap(true, Ordering::SeqCst) { return None; }
+        let out = (|| {
+            let port = host.port().filter(|_| host.status().state == "ready")?;
+            let d = detect(text, false);
+            let job = format!("{:?}", d.job);
+            let engine = host.models();
+            let loaded: Vec<(String, &str, Option<u64>)> = engine.iter().map(|m| (m.id.clone(), m.state, m.size_mb)).collect();
+            let model = desk.view(&loaded, host.budget_mb(), host.reserve_mb).plans.into_iter().find(|p| p.job == job)?.model?;
+            if !engine.iter().any(|m| m.id == model && m.state == "loaded") && !host.load(&model).ok { return None; }
+            let today = self.today.lock().unwrap().clone();
+            let msgs = messages(today.as_deref(), note, &[], text);
+            let cancel = AtomicBool::new(false);
+            stream::chat(port, &model, &msgs, Some(800), &cancel, &mut |_| {}).ok().map(|a| superapp_engine::agent::text_calls(&a.text).0).filter(|t| !t.trim().is_empty())
+        })();
+        self.busy.store(false, Ordering::SeqCst);
+        out
+    }
+
+    /// L-U3: the corrections that fit this message (and the one before it, for a follow-up), at most 3.
+    pub fn corrections_for(&self, text: &str) -> Vec<crate::corrections_store::Correction> {
+        self.corrections.as_ref().map(|s| {
+            let all = s.list();
+            let before = self.history().iter().rev().find(|m| m.role == "user").map(|m| m.content.clone());
+            crate::corrections_store::relevant(&all, text, before.as_deref()).into_iter().cloned().collect()
+        }).unwrap_or_default()
+    }
+
+    /// L-U3 (AI1): code reads `answer` against the corrections given. If it repeats a corrected mistake (and
+    /// uses none), `rewrite` gets the fix message once and its answer replaces `answer`. The used ones are
+    /// counted; → the "📘 Used N of your corrections" event (None when none was used or fixed).
+    pub fn check_corrections(&self, fixes: &[crate::corrections_store::Correction], answer: &mut String, tool_texts: &[String], rewrite: &mut dyn FnMut(String) -> Option<String>) -> Option<ChatEvent> {
+        use crate::corrections_store::{fix_message, verdict, Verdict};
+        if fixes.is_empty() { return None; }
+        let v: Vec<Verdict> = fixes.iter().map(|c| verdict(c, answer, tool_texts)).collect();
+        let mut fixed = false;
+        if v.contains(&Verdict::Contradicts) && !v.contains(&Verdict::Used) {
+            let bad: Vec<&crate::corrections_store::Correction> = fixes.iter().zip(&v).filter(|(_, x)| **x == Verdict::Contradicts).map(|(c, _)| c).collect();
+            if let Some(f) = rewrite(fix_message(&bad)).filter(|f| !f.trim().is_empty()) {
+                *answer = f;
+                fixed = true;
+            }
+        }
+        let used: Vec<(u64, String)> = fixes.iter().filter(|c| verdict(c, answer, tool_texts) == Verdict::Used).map(|c| (c.id, c.question.chars().take(120).collect())).collect();
+        if let Some(s) = &self.corrections { s.mark_used(&used.iter().map(|u| u.0).collect::<Vec<_>>(), crate::chats::now_ms()); }
+        (!used.is_empty() || fixed).then_some(ChatEvent::Corrections { used, fixed })
+    }
+
     /// A turn answered by code (calculator or calendar): keep it in the history, log it, say done.
     #[allow(clippy::too_many_arguments)]
     fn finish_tool(
@@ -1735,10 +1804,14 @@ impl ChatDesk {
                 detail: String::new(),
             });
         }
-        let note = [asst_note, web_note, skill_note].into_iter().flatten().collect::<Vec<_>>();
+        // L-U3: Ali's corrections whose question fits this one (code picks; the AI is given them as examples)
+        let fixes = self.corrections_for(text);
+        let corr_note = crate::corrections_store::note(&fixes.iter().collect::<Vec<_>>());
+        let note = [asst_note, corr_note, web_note, skill_note].into_iter().flatten().collect::<Vec<_>>();
         let note = (!note.is_empty()).then(|| note.join("\n\n"));
         let today = self.today.lock().unwrap().clone();
         let msgs = messages(today.as_deref(), note.as_deref(), &self.history(), text);
+        let mut tool_texts: Vec<String> = vec![];
         let r = self.answer_with_tools(
             &mut |body, on| stream::post(port, body, &cancel, on),
             &model,
@@ -1746,10 +1819,28 @@ impl ChatDesk {
             text,
             max_tokens,
             &cancel,
-            emit,
+            &mut |e| {
+                if let ChatEvent::Tool { phase, note } = &e {
+                    if phase == "done" { tool_texts.push(format!("{} {}", note.input, note.output)); }
+                }
+                emit(e)
+            },
         );
         match r {
-            Ok(a) => {
+            Ok(mut a) => {
+                // L-U3 (AI1): code reads the answer against the corrections given; a repeated mistake goes back once
+                if !fixes.is_empty() && a.finish != "stopped_by_you" && !cancel.load(Ordering::SeqCst) {
+                    let mut rewrite = |fix: String| {
+                        let mut again = msgs.clone();
+                        again.push(Msg { role: "assistant".into(), content: a.text.clone() });
+                        again.push(Msg { role: "user".into(), content: fix });
+                        stream::chat(port, &model, &again, max_tokens, &cancel, &mut |_| {}).ok().map(|f| superapp_engine::agent::text_calls(&f.text).0)
+                    };
+                    let mut text_now = a.text.clone();
+                    let ev = self.check_corrections(&fixes, &mut text_now, &tool_texts, &mut rewrite);
+                    if text_now != a.text { a.text = text_now.clone(); emit(ChatEvent::Replace { text: text_now }); }
+                    if let Some(e) = ev { emit(e); }
+                }
                 // Ali's own words are kept exactly as typed; a stopped answer is kept as far as it got.
                 let mut h = self.history.lock().unwrap();
                 h.push(Msg {

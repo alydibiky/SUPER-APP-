@@ -4,6 +4,9 @@ import type { ActEvent, BackupInfo } from "../src/activity";
 import { activityList } from "../src/activity";
 import { actAction, actLine, backupError, backupLast, backupRow, byDay, dayHeading, restoreAsk } from "../src/actText";
 import { STRINGS } from "../src/i18n";
+import store from "../src-tauri/src/activity_store.rs?raw";
+import lib from "../src-tauri/src/lib.rs?raw";
+import chatRs from "../src-tauri/src/chat.rs?raw";
 
 const strip = (s: string) => s.replace(/[\u2068\u2069]/g, "");
 const at = (d: string, hm: string) => Date.parse(`${d}T${hm}:00`);
@@ -80,5 +83,21 @@ describe("generator: every line shown once, under the right day, newest first", 
     }
     console.log(`activity lines generator: 2,500 cases, ${bad.length} wrong, ${shapes.size} shapes`);
     expect(bad.slice(0, 3)).toEqual([]);
+  });
+});
+
+describe("every event Rust records has its own line", () => {
+  it("found by reading the Rust sources (L: a saved correction was missing at first)", () => {
+    const whats = new Set<string>();
+    for (const src of [store, lib, chatRs]) {
+      for (const m of src.matchAll(/what: "([a-z_]+)"\.into\(\)/g)) whats.add(m[1]);
+      for (const m of src.matchAll(/ev\("[a-z]+", "([a-z_]+)"/g)) whats.add(m[1]);
+    }
+    expect(whats.size).toBeGreaterThan(8);
+    for (const w of whats) {
+      const l = actLine("en", e(w, "x")).main;
+      expect(l, w).not.toBe(actLine("en", e("zzz_unknown", "x")).main);
+      expect(l, w).not.toMatch(/\{\w+\}/);
+    }
   });
 });

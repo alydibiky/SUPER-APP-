@@ -426,3 +426,22 @@ button.tag { border: 0; cursor: pointer; font: inherit; font-size: 12px; }
   .clipmenu { min-inline-size: 0; inline-size: min(330px, calc(100vw - 110px)); max-block-size: 55vh; }
   .dropzone { inset: 48px 0 0; font-size: 16px; }
 }
+
+/* L (Ali's OK L-U1–L-U5): "Correct this" under answers, the 📘 chip, and the Corrections screen */
+.corrline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-block-start: 4px; }
+.chip.corr { background: color-mix(in srgb, var(--acc) 16%, transparent); color: inherit; border: 1px solid color-mix(in srgb, var(--acc) 45%, transparent); }
+button.link.corrbtn { color: var(--acc); background: none; border: 0; padding: 0; cursor: pointer; font: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.corrcard { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-block-start: 8px; display: flex; flex-direction: column; gap: 8px; background: light-dark(#ffffff, #10292f); }
+.corrcard input { font: inherit; color: inherit; background: var(--field, transparent); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+.corrrow { display: flex; align-items: flex-start; gap: 14px; padding: 10px 0; border-block-end: 1px solid var(--line); }
+.corrrow:last-child { border-block-end: 0; }
+.corrrow.off .corrq, .corrrow.off .corrright { opacity: .55; }
+.corrrow > .grow { display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.corrwrong s { color: var(--amb); text-decoration-thickness: 1px; }
+.corrbad { color: var(--amb); }
+.corracts { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.corracts .link { color: var(--acc); text-decoration: none; white-space: nowrap; background: none; border: 0; cursor: pointer; font: inherit; padding: 0; }
+.corracts .link.memdel { color: var(--amb); }
+.switch { display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.corrections .memedit textarea { font: inherit; color: inherit; background: var(--field, transparent); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; }
+@media (max-width: 600px) { .corrrow { flex-direction: column; gap: 6px; } .corracts { flex-direction: row; align-items: center; gap: 14px; } }

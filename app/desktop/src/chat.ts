@@ -6,6 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { PREVIEW_PAGE_1 } from "./previewPages";
 import { inTauri } from "./engine";
+import { previewCorrections } from "./corrections";
 import { previewTake, type AttachView, type OwnDetail } from "./attach";
 
 export type ChatEvent =
@@ -50,6 +51,8 @@ export type ChatEvent =
   | { kind: "looks_ask"; ask: LooksAsk }
   /** The AI's rewrite after a wrong number: replaces the whole answer (the wrong one was never shown). */
   | { kind: "replace"; text: string }
+  /** L-U3: Ali's corrections this answer used (code-checked): [id, question]; fixed: rewritten once by code's check. */
+  | { kind: "corrections"; used: [number, string][]; fixed: boolean }
   | { kind: "done"; model: string; finish: string; first_ms: number | null; total_ms: number; load_ms: number }
   | { kind: "error"; code: string; detail: string };
 
@@ -410,6 +413,8 @@ export interface SavedTurn {
   tools?: ToolNote[]; tool_check?: ToolCheck | null; using?: UsingChip | null;
   /** DOC-U5 (U6): the files and folders given with this message (names only). */
   files?: AttachView[];
+  /** L-U3: "📘 Used N of your corrections". */
+  corrections?: [number, string][]; corrections_fixed?: boolean;
   web?: { query: string; at: string; sources: Source[]; failed: string | null; understood?: string; depth?: string; steps?: [string, string][]; checked?: CheckedNum[]; cites?: CheckedCite[]; copies?: [number, number][]; saved?: SavedFrom | null } | null;
 }
 export interface SavedChat { id: string; title: string; created_ms: number; updated_ms: number; turns: SavedTurn[] }
@@ -608,7 +613,7 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {},
   for (const st of skillSteps) { await new Promise((r) => setTimeout(r, 250)); emit({ kind: "skill", ...st }); }
   // X-AI / M-AI preview: the tools the real model calls itself (the real maths is SymPy, checked by code)
   const pc = !searched && !makeSkill && !quote ? previewCode(text) : null;
-  const pt = !searched && !makeSkill && !quote && !pc ? previewTools(text, ar) : pc ? await pc(emit) : null;
+  const pt: PreviewRun | null = !searched && !makeSkill && !quote && !pc ? previewCorr(text) ?? previewTools(text, ar) : pc ? await pc(emit) : null;
   for (const [phase, note] of pt?.events ?? []) { await new Promise((r) => setTimeout(r, 250)); if (phase === "call" && note === pt?.events[0][1] && pt.check) emit({ kind: "checking" }); emit({ kind: "tool", phase, note }); }
   const deep = !!searched && opts.depth === "deep";
   const words = (pt ? pt.answer : makeSkill ? PREVIEW_CREATOR[ar ? "ar" : "en"] : quote ? (ar ? "ده رد تجريبي في المعاينة باستخدام مهارة عرض سعر الونش. الرد الحقيقي هييجي من الموديل على اللابتوب." : "This is a preview answer using the crane-quotation skill. The real answer comes from the model on your laptop.") : deep ? PREVIEW_DEEP_ANSWER[ar ? "ar" : "en"] : searched
@@ -637,9 +642,10 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {},
     emit({ kind: "token", text: said });
     emit({ kind: "tool_check", check: pt.check });
   }
+  if (pt?.corrections && !previewStop) emit({ kind: "corrections", ...pt.corrections });
   const made = makeSkill && !previewStop ? PREVIEW_MADE : null;
   if (made) emit({ kind: "skill_made", name: "crane-daily-check", description: made.split("\n")[2].slice(13), text: made });
-  previewKeep({ using: usingChip, tools: pt?.events.filter(([p]) => p === "done").map(([, n]) => n) ?? [], tool_check: pt?.check ?? null, skills: skillSteps, skill_made: made ? ["crane-daily-check", made.split("\n")[2].slice(13), made] : null, user: text, answer: said, thinking: "", job: ar ? "EgyptianArabic" : "General", model: ar ? "jais" : "brain", why: "best", finish: previewStop ? "stopped_by_you" : "stop", first_ms: first, total_ms: total, load_ms: 0, ask: null, web: searched && { ...searched, failed: null, checked, cites, copies, depth: opts.depth ?? "balanced" } });
+  previewKeep({ ...(pt?.corrections ? { corrections: pt.corrections.used, corrections_fixed: pt.corrections.fixed } : {}), using: usingChip, tools: pt?.events.filter(([p]) => p === "done").map(([, n]) => n) ?? [], tool_check: pt?.check ?? null, skills: skillSteps, skill_made: made ? ["crane-daily-check", made.split("\n")[2].slice(13), made] : null, user: text, answer: said, thinking: "", job: ar ? "EgyptianArabic" : "General", model: ar ? "jais" : "brain", why: "best", finish: previewStop ? "stopped_by_you" : "stop", first_ms: first, total_ms: total, load_ms: 0, ask: null, web: searched && { ...searched, failed: null, checked, cites, copies, depth: opts.depth ?? "balanced" } });
   emit({ kind: "done", model: ar ? "jais" : "brain", finish: previewStop ? "stopped_by_you" : "stop", first_ms: first, total_ms: total, load_ms: 0 });
 }
 
@@ -692,6 +698,28 @@ export const setPreviewCardEdit = (a: typeof previewCardEdit) => { previewCardEd
 
 /** X-AI / M-AI preview (Ali's examples): "solve x² − 25x + 150 = 0", "remember LTM 1100 day rate 1,200 KWD",
  *  and a wrong number the check catches ("…and 16"). Real answers: the model + SymPy + memory in Rust. */
+/** L preview (Ali's example from the combined page): before a correction, the Grove GMK 900 rate comes out
+ *  wrong (1,200 KWD); once Ali saved "850.5 KWD per day", a Grove question uses it, the maths is code's, and
+ *  "📘 Used 1 of your corrections" shows. The real pick and check are code in Rust (corrections_store.rs). */
+type PreviewRun = { events: ["call" | "done", ToolNote][]; answer: string; check?: ToolCheck; corrections?: { used: [number, string][]; fixed: boolean } };
+function previewCorr(text: string): PreviewRun | null {
+  if (!/grove/i.test(text)) return null;
+  const fix = previewCorrections().find((c) => /grove/i.test(c.question) && /850[.,٫]5/.test(c.right));
+  const days = Number((text.match(/\bfor\s+(\d+)\s*days?\b/i) ?? [])[1] ?? 0);
+  if (!fix) return { events: [], answer: days ? `${days} days × 1,200 KWD = ${(days * 1200).toLocaleString("en-US")} KWD (preview).` : "The Grove GMK 900 day rate in Kuwait is 1,200 KWD (preview)." };
+  const used: [number, string][] = [[fix.id, fix.question]];
+  if (!days) return { events: [], answer: "850.5 KWD per day, from the Al-Sayer quote of 2 Dec.", corrections: { used, fixed: false } };
+  const total = (days * 850.5).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const input = `${days}*850.5`;
+  const md = { req: { op: "calc", expr: input }, understood: [input], answer: [total.replace(/,/g, "")], steps: [] };
+  return {
+    events: [["call", { tool: "maths", ok: false, input, output: "" }], ["done", { tool: "maths", ok: true, input, output: total.replace(/,/g, ""), kind: "exact", checked: true, maths: md }]],
+    answer: `${days} days × 850.5 KWD = ${total} KWD.`,
+    check: { numbers: 3, unknown: [], verdict: "ok" },
+    corrections: { used, fixed: false },
+  };
+}
+
 function previewTools(text: string, ar: boolean): { events: ["call" | "done", ToolNote][]; answer: string; check?: ToolCheck } | null {
   if (/remember|افتكر/i.test(text)) {
     const fact = "LTM 1100 day rate in Kuwait: 1,200 KWD";

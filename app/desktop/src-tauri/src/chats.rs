@@ -62,6 +62,11 @@ pub struct SavedTurn {
     /// DOC-U5: the files and folders Ali gave with this message (chips; paths stay on this laptop).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub files: Vec<crate::attach::AttachView>,
+    /// L-U3: Ali's corrections this answer used ([id, question]); `corrections_fixed`: rewritten once by code's check.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub corrections: Vec<(u64, String)>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub corrections_fixed: bool,
 }
 
 /// DS2c: "Using: Crane quotes · Gulf clients" above an answer.

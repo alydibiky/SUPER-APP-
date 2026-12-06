@@ -3,6 +3,7 @@
 
 pub mod chat;
 pub mod chats;
+pub mod corrections_store;
 pub mod date_turn;
 pub mod host;
 pub mod models;
@@ -531,6 +532,69 @@ fn memory_empty_trash(chat: tauri::State<'_, chat::ChatDesk>) -> Result<usize, S
     mem(&chat)?.empty_trash().map_err(|e| e.code())
 }
 
+// L-U1–U5: Ali's corrections. Errors come back as short codes (CorrError::code): the screen words them.
+fn corr(chat: &chat::ChatDesk) -> Result<&corrections_store::CorrectionStore, String> { chat.corrections.as_ref().ok_or_else(|| "disk".to_string()) }
+
+/// What the corrections were last re-checked with: the app's version + the models on this laptop.
+fn corrections_with(host: &EngineHost) -> String {
+    let mut ids: Vec<String> = host.models().into_iter().map(|m| m.id).collect();
+    ids.sort();
+    format!("{} · {}", env!("CARGO_PKG_VERSION"), ids.join(", "))
+}
+
+#[derive(serde::Serialize)]
+struct CorrectionsView { items: Vec<corrections_store::Correction>, checked_with: String, now_with: String }
+
+#[tauri::command]
+fn corrections_list(app: tauri::AppHandle) -> Result<CorrectionsView, String> {
+    let chat = app.state::<chat::ChatDesk>();
+    let s = corr(&chat)?;
+    let m = s.load().map_err(|e| e.code())?;
+    let mut items = m.items;
+    items.sort_by(|a, b| b.updated_ms.cmp(&a.updated_ms).then(b.id.cmp(&a.id)));
+    Ok(CorrectionsView { items, checked_with: m.checked_with, now_with: corrections_with(&app.state::<EngineHost>()) })
+}
+/// L-U1 "Save correction": Ali's question, the answer that was wrong, his right answer.
+#[tauri::command]
+fn correction_add(chat: tauri::State<'_, chat::ChatDesk>, question: String, wrong: String, right: String) -> Result<u64, String> {
+    let id = corr(&chat)?.add(&question, &wrong, &right, chats::now_ms()).map_err(|e| e.code())?;
+    if let Some(a) = &chat.activity {
+        a.record(activity_store::Event { ms: chats::now_ms(), kind: "memory".into(), what: "corrected".into(), text: question.trim().chars().take(200).collect(), detail: right.trim().chars().take(200).collect(), ..Default::default() });
+    }
+    Ok(id)
+}
+#[tauri::command]
+fn correction_edit(chat: tauri::State<'_, chat::ChatDesk>, id: u64, question: String, right: String) -> Result<(), String> {
+    corr(&chat)?.edit(id, &question, &right, chats::now_ms()).map_err(|e| e.code())
+}
+#[tauri::command]
+fn correction_on(chat: tauri::State<'_, chat::ChatDesk>, id: u64, on: bool) -> Result<(), String> {
+    corr(&chat)?.set_on(id, on).map_err(|e| e.code())
+}
+/// Delete = to the trash (Undo with correction_restore).
+#[tauri::command]
+fn correction_delete(chat: tauri::State<'_, chat::ChatDesk>, id: u64) -> Result<(), String> {
+    corr(&chat)?.delete(id).map_err(|e| e.code())
+}
+#[tauri::command]
+fn correction_restore(chat: tauri::State<'_, chat::ChatDesk>, id: u64) -> Result<(), String> {
+    corr(&chat)?.restore(id).map_err(|e| e.code())
+}
+/// L-U4: every switched-on correction's question is asked again; code's verdict says pass / fail.
+/// → [passed, failed, no answer]. "busy" when a chat is answering (try again in a moment).
+#[tauri::command]
+async fn corrections_recheck(app: tauri::AppHandle) -> Result<(usize, usize, usize), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (host, desk, chat) = (app.state::<EngineHost>(), app.state::<ModelsDesk>(), app.state::<chat::ChatDesk>());
+        if host.port().is_none() || host.status().state != "ready" { return Err("no_engine".to_string()); }
+        let s = corr(&chat)?;
+        let with = corrections_with(&host);
+        let r = s.recheck(&with, chats::now_ms(), &mut |c, note| chat.quick_answer(&host, &desk, &c.question, note.as_deref()).map(|a| (a, vec![]))).map_err(|e| e.code())?;
+        if r.2 > 0 && r.0 + r.1 == 0 { let _ = s.clear_checked_with(); return Err("busy".into()); }
+        Ok(r)
+    }).await.map_err(|_| "disk".to_string())?
+}
+
 // A-U1–U4: "What happened" and the Backups card.
 #[tauri::command]
 fn activity_list(app: tauri::AppHandle, filter: String, query: String) -> Vec<activity_store::Event> {
@@ -865,6 +929,10 @@ pub fn run() {
                 },
                 save_dir: app.path().document_dir().map(|d| d.join("Super App").join("Code results")).unwrap_or_else(|_| std::path::PathBuf::from("Code results")),
             });
+            let corrections_file = data
+                .as_ref()
+                .map(|d| d.join("corrections").join("corrections.json"))
+                .unwrap_or_else(|| std::path::PathBuf::from("corrections.json"));
             // Ali's skills (K-U1–U5) sit in the app's folder on this laptop too.
             let skills_dir = data
                 .as_ref()
@@ -897,6 +965,8 @@ pub fn run() {
                     .with_web(web)
                     .with_dates(date_turn::DateStore::open(dates_file))
                     .with_skills(skills_store::SkillStore::new(skills_dir))
+                    // L-U5: Ali's corrections, on this laptop only (and in the backups)
+                    .with_corrections(corrections_store::CorrectionStore::new(corrections_file))
                     .with_tools(tool_box::ToolBox {
                         // X-AI: the maths helper next to the app (or the source folder while developing)
                         maths: tool_box::MathsHelper::find(std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf()))),
@@ -985,6 +1055,21 @@ pub fn run() {
             host.log_path = data.as_ref().map(|d| d.join("logs").join("engine.log"));
             host.start();
             app.manage(host);
+            // L-U4: after an update (a new app version or other models), every correction is asked again once,
+            // in a quiet moment when the engine is ready and no chat is answering; the screen shows the result.
+            let h = app.handle().clone();
+            std::thread::spawn(move || loop {
+                std::thread::sleep(std::time::Duration::from_secs(120));
+                let (host, desk, chat) = (h.state::<EngineHost>(), h.state::<ModelsDesk>(), h.state::<chat::ChatDesk>());
+                let Some(s) = chat.corrections.as_ref() else { return };
+                if host.port().is_none() || host.status().state != "ready" { continue; }
+                let with = corrections_with(&host);
+                if s.checked_with() == with { continue; }
+                if !s.list().iter().any(|c| c.on) { continue; }
+                let r = s.recheck(&with, chats::now_ms(), &mut |c, note| chat.quick_answer(&host, &desk, &c.question, note.as_deref()).map(|a| (a, vec![])));
+                // a chat was answering (nothing could be asked): forget the stamp, try again later
+                if let Ok((0, 0, n)) = r { if n > 0 { let _ = s.clear_checked_with(); } }
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -1035,7 +1120,7 @@ pub fn run() {
             skills_import,
             skills_save_made,
             skills_export,
-            memory_undo, maths_run, file_open, memory_list, memory_add, memory_edit, memory_delete, memory_restore, memory_empty_trash, activity_list, backups_list, backup_now, backup_restore,
+            memory_undo, maths_run, file_open, memory_list, memory_add, memory_edit, memory_delete, memory_restore, memory_empty_trash, corrections_list, correction_add, correction_edit, correction_on, correction_delete, correction_restore, corrections_recheck, activity_list, backups_list, backup_now, backup_restore,
             code_answer,
             assistants_list, assistant_add, assistant_update, assistant_set_on, assistant_delete, assistant_restore,
             brand_get, brand_set, brand_logo_set, brand_logo_get, brand_logo_remove, assistant_choose, assistant_answer, assistant_card_edit, looks_answer, office_status, office_offer, office_get, office_cancel

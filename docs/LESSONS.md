@@ -2544,3 +2544,64 @@ if let Some((_, p, _)) = labels(given).iter().find(|(l, _, _)| l.to_lowercase() 
 | file picker (dialog) | نافذة اختيار الملفات | Windows' own window for choosing files |
 | path | مسار الملف | the full address of a file, like C:\Users\Ali\… |
 | subfolder | فولدر جوه فولدر | a folder inside another folder |
+
+## Lesson 54 — Teaching the app with your corrections (تعليم البرنامج بتصحيحاتك)
+
+**1. What we built and why.**
+*Everyday analogy:* a new employee keeps a small notebook. When the boss says "no, the Grove is 850.5 KWD a day, not 1,200", he writes it down. Next time a customer asks about the Grove, he opens the notebook first. Every few weeks the boss quizzes him on the notebook to make sure he still remembers.
+*Real explanation* (Ali's OK L-U1–L-U5, 2026-12-06, combined Phase 1 page):
+- **L-U1:** "✎ Correct this" under every finished answer → "What's the right answer?" → **Save correction**. The app keeps your question, the wrong answer and your right answer, exactly as typed.
+- **L-U2:** "Corrections" in the sidebar: every correction with **On**, **Edit**, **Delete** (to the trash, with **Undo**).
+- **L-U3:** a similar question later → **code** picks the corrections whose question fits (same key words in English or Arabic, at most 3; a follow-up like "And the Grove for 3 days?" also looks at the question before it). The AI is given them as examples. Then **code reads the answer**: your right number is there → "📘 Used 1 of your corrections". Only the old wrong number is there → the AI is told once and rewrites before you see it.
+- **L-U4:** every correction is also a test. After an update (a new app version or other models), each question is asked again in a quiet moment; the screen shows ✓ passed / ✗ failed (with what the AI said). "Test all again" asks first (~40 s per question).
+- **L-U5:** stays on the laptop (`<data>/corrections/corrections.json`) and is in the backups. This change also put the **assistants and brand kit** into the backups (they were missing).
+
+**2. The key code** (`src-tauri/src/corrections_store.rs`, `verdict`):
+```rust
+let q = plains(&c.question);                                          // numbers already in the question
+let right: Vec<String> = plains(&c.right).into_iter().filter(|n| !q.contains(n)).collect();
+let wrong: Vec<String> = plains(&c.wrong).into_iter()
+    .filter(|n| !right.contains(n) && !q.contains(n)).collect();      // only the wrong answer's own numbers
+let mut seen = plains(answer);
+for t in tool_texts { seen.extend(plains(t)); }                       // "3*850.5" in the maths tool counts
+if right.iter().any(|n| seen.contains(n)) { return Verdict::Used; }
+if wrong.iter().any(|n| plains(answer).contains(n)) { return Verdict::Contradicts; }
+```
+- `plains` turns every way of writing a number into one form: "1,200", "1200", "١٬٢٠٠" → "1200"; "850.50" → "850.5".
+- Line 1: the question's own numbers (like "900" in "GMK 900") never count as proof.
+- The last two lines: your number seen → used; only the old wrong number → contradicts (rewrite once).
+
+**3. Safety.**
+- **Never stored:** text that looks like a password, a code or a card number is refused (the same check as Memory).
+- **Safe file:** written to `.tmp` then renamed; the copy before is kept as `.bak`; a broken file is never overwritten.
+- **The right model:** a correction about "LTM 1100" is **not** given for a question about "LTM 1300" (same series, other number). Without this rule the 10,000-case generator showed the sibling model being given; with it, 0.
+- **Honest chip:** "📘 Used" shows only when code saw your number in the answer (or in the maths tool's input), never just because the correction was given.
+- **The re-check waits** while a chat is answering and never runs during your work; if nothing could be asked, it tries again later.
+
+**4. How it looks.** `docs/img/corr_card_*` (the card under the 1,200 KWD answer), `corr_used_*` ("3 days × 850.5 KWD = 2,551.50 KWD." with "📘 Used 1 of your corrections" and "✓ checked by code"), `corr_screen_*` (passed, failed with the AI's words, off). Light + dark, 1280 + 390.
+```
+ answer ─▶ [✎ Correct this] ─▶ "850.5 KWD per day…" ─▶ corrections.json (+ backups)
+ new question ─▶ code picks (≤ 3) ─▶ AI answers ─▶ code reads: used? contradicts? ─▶ 📘 chip / one rewrite
+ update ─▶ each question asked again ─▶ ✓ / ✗ on the Corrections screen
+```
+
+**5. What the tests found.**
+- **Re-check bug:** a correction with no numbers ("who signs the KOC permit") passed its test even when the AI repeated the mistake. Now such a test passes only when your own words are in the answer (test `recheck_pass_fail_and_no_answer`).
+- **Sibling model** (above): found by the generator; fixed in `relevant` (`models`, `other_model`).
+- **Wording:** "these 1 questions" → "this question" (test fixed to the exact sentence).
+- **"What happened"** had no line for a saved correction; a new test now reads every event type Rust records and checks each has its own line (it fails if the line is taken away).
+- Generator: **10,000** cases (Arabic/English, Egyptian/formal, follow-ups, 0–5 other corrections, the sibling model, HARD: double spaces, line breaks, direction marks, Eastern digits, capitals, emoji, plurals): **0 wrong, 99.9 % different shapes**. Held-out 2,500 (HARD) + 2,500 (plain): 0 wrong. Proven able to fail: with the sibling rule switched off it fails at once.
+- Limit said openly: if the AI writes only a total made from the old wrong number (3 × 1,200 = 3,600) without the 1,200 itself, code can't tell; the answer is shown with no 📘 chip.
+- Not measured yet: the real models on the PX13 (how often they follow a correction).
+
+**6. Practice task.** You corrected "Who signs the KOC permit?" → "The site safety officer, never the driver". A week later the AI answers "The safety officer signs it." Does the test pass? (Yes: your own words "site"/"safety"/"officer" are mostly there. If it said "The driver signs it", it fails and the screen shows that sentence in coral.)
+
+**7. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| correction | تصحيح | the right answer you give after a wrong one |
+| example (few-shot) | مثال بيتعلم منه | a past question + right answer given to the AI before it answers |
+| verdict | حكم | what code decides after reading the answer: used / contradicts / unclear |
+| regression test | اختبار إن الغلط مايرجعش | asking the same question again after a change to be sure it's still right |
+| trash / undo | سلة المحذوفات / تراجع | deleted items wait there so you can bring them back |
+
