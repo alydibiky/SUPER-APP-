@@ -7,6 +7,7 @@ pub mod date_turn;
 pub mod host;
 pub mod models;
 pub mod memory_store;
+pub mod backup_store;
 pub mod skills_store;
 pub mod tool_box;
 pub mod code_tool;
@@ -392,6 +393,41 @@ fn memory_undo(chat: tauri::State<'_, chat::ChatDesk>, id: u64) -> Result<(), St
     })
 }
 
+// M-U3: the Memory screen. Errors come back as short codes (MemError::code): the screen words them.
+fn mem(chat: &chat::ChatDesk) -> Result<&memory_store::MemoryStore, String> { chat.tools.memory.as_ref().ok_or_else(|| "disk".to_string()) }
+
+#[tauri::command]
+fn memory_list(chat: tauri::State<'_, chat::ChatDesk>, query: String) -> Result<memory_store::MemoryView, String> {
+    mem(&chat)?.view(&query).map_err(|e| e.code())
+}
+/// "+ Add" on the Memory screen: Ali typed it himself, so no price question (he is the one deciding).
+#[tauri::command]
+fn memory_add(chat: tauri::State<'_, chat::ChatDesk>, group: String, text: String) -> Result<(), String> {
+    match mem(&chat)?.add(&group, &text, "ali", chats::now_ms()) {
+        Ok(memory_store::Added::New(_)) => Ok(()),
+        Ok(memory_store::Added::Already(_)) => Err("same".into()),
+        Err(e) => Err(e.code()),
+    }
+}
+#[tauri::command]
+fn memory_edit(chat: tauri::State<'_, chat::ChatDesk>, id: u64, group: String, text: String) -> Result<(), String> {
+    mem(&chat)?.edit(id, &group, &text, chats::now_ms()).map_err(|e| e.code())
+}
+/// Delete = to the trash (Undo with memory_restore).
+#[tauri::command]
+fn memory_delete(chat: tauri::State<'_, chat::ChatDesk>, ids: Vec<u64>) -> Result<usize, String> {
+    mem(&chat)?.delete(&ids).map_err(|e| e.code())
+}
+#[tauri::command]
+fn memory_restore(chat: tauri::State<'_, chat::ChatDesk>, id: u64) -> Result<(), String> {
+    mem(&chat)?.restore(id).map_err(|e| e.code())
+}
+/// For good: the screen asks first.
+#[tauri::command]
+fn memory_empty_trash(chat: tauri::State<'_, chat::ChatDesk>) -> Result<usize, String> {
+    mem(&chat)?.empty_trash().map_err(|e| e.code())
+}
+
 #[tauri::command]
 fn chat_stop(chat: tauri::State<'_, chat::ChatDesk>) -> bool {
     chat.stop()
@@ -744,7 +780,7 @@ pub fn run() {
             skills_import,
             skills_save_made,
             skills_export,
-            memory_undo, maths_run, file_open,
+            memory_undo, maths_run, file_open, memory_list, memory_add, memory_edit, memory_delete, memory_restore, memory_empty_trash,
             code_answer
         ])
         .build(tauri::generate_context!())

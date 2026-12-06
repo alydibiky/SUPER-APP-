@@ -15,6 +15,30 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-05 (night, 6) — Memory screen + asks (M-U1–U5), backup engine, Phase 1 options page
+- **Done:**
+  - Files work (previous entry) committed after the full Rust run: all green, clippy clean (`5947f2a`). Python `__pycache__` was committed by mistake and removed; it is now in `.gitignore` (`11bcfea`).
+  - M-U2: a fact with a number + currency asks first ("A price: remember it?" Remember / No) through the shared ask channel (`CodeAsk.why = "price"`, new `CodeAsk.facts`). Secrets, repeats and bad groups never ask. `ToolBox::exec_asking` in `tool_box.rs`; chat routing in `chat.rs`.
+  - M-U4: new tool `forget`. Code finds the facts, Ali sees the list ("Forget these 2 facts about Al-Sayer?" Forget them / Keep). Only "Forget them" moves them to the trash; Undo on the line (`ToolNote.forgot`). An empty forget is refused.
+  - M-U3: Memory screen in the sidebar (`src/MemoryScreen.tsx`, `src/memory.ts`, `src/memText.ts`): groups, search, + Add, Edit, Delete → trash with Undo, Trash with Put back, Empty the trash asks. Commands `memory_list/add/edit/delete/restore/empty_trash` (`MemError::code`, new `MemError::Same`, `MemoryStore::view`). New i18n keys use `facts.*` (`mem.*` was already model memory).
+  - Tests: `tests/memory_chat.rs` (6). Its generator ran 2,500 remember calls through the chat per run; also 10,000 (0 wrong, 376 shapes) and held-out 2,500 from 900001 (0 wrong, 331 shapes). `tests/memText.test.ts` covers Ali's examples plus a 2,500-case generator (0 wrong). The first shape count (60) only counted 5 flags, so the HARD features were added to it (said openly). Screens: `docs/img/memory_*`.
+  - Backups engine `src-tauri/src/backup_store.rs` + `tests/backup_store.rs` (4):
+    - backs up Ali's data only (chats, settings, memory, skills, Templates; never models, cache or logs);
+    - never overwrites a backup; a SHA-256 manifest is checked before any restore;
+    - a restore backs up *now* first and can be undone;
+    - `../` entries are refused;
+    - `prune` keeps 14 daily + 8 weekly.
+    It is not wired to a screen or a timer yet: that waits for Ali's pick A1–A4.
+  - Found by the full run: `tests/tools_chat.rs` hung for 17 min. It remembers prices, which now wait for Ali's tap, and its helper never answered. The helper now answers "Remember" (the No / no-ask cases live in `memory_chat.rs`). In the app, Stop ends such a wait. Lesson: when a tool starts asking, every test helper that drives the chat must answer `CodeAsk`.
+  - Options page for the Phase 1 screens without a mock-up (English only): https://claude.ai/artifact/WWnf7HuSRkmaGvgA4cx87X (`mockups/phase1_options.html`). Groups: A log + backups, W wizard, Q Ask Claude copy-prompt, L corrections, S strength tests, R router line. Recommended: A4 W4 Q4 L4 S4 R4.
+- **Not done / blocked:** Memory, Files and Code are not yet run on the PX13 with the real model. Models screen finish, router and strength tests need the PX13. Arabic PDF waits for Ali.
+- **Waiting on Ali:**
+  - his picks on the Phase 1 options page;
+  - Arabic PDF (P1 recommended);
+  - OK for one hand-started Windows CI run.
+- **Next step:** if Ali has picked, build his picks (combined mock-up + "What I understood" first). If not, invisible Phase 1 work: the activity-log store (events from tools, files, memory, backups) and a daily backup timer behind a setting that stays off until the pick.
+- **Lesson:** Lesson 43 — Memory you control.
+
 ### 2026-12-05 (night, 5) — Files like Claude (F-AI + F-U1–U4)
 - **Done:**
   - Maths held-out run (from the previous entry): 16,000 new cases, 0 wrong, every step ✓.

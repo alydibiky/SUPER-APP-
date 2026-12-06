@@ -170,7 +170,7 @@ impl FileTool {
         }
         // F-U3: money → Ali sees code's numbers before anything is saved
         if r["money"] == true {
-            let q = CodeAsk { id: 0, why: "money".into(), purpose: d.name.clone(), code: String::new(), files: vec![], money: d.money.clone() };
+            let q = CodeAsk { id: 0, why: "money".into(), purpose: d.name.clone(), code: String::new(), files: vec![], money: d.money.clone(), facts: vec![] };
             if !ask(q) {
                 clean();
                 finish(&mut n, d, "money_no", false, note);

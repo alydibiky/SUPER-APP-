@@ -627,6 +627,11 @@ impl ChatDesk {
                         let mut ask = |q: crate::code_tool::CodeAsk| self.wait_code_answer(q, cancel, &mut |e| (emit_cell.borrow_mut())(e));
                         self.tools.files.as_ref().unwrap().run(c, &mut file_failed.borrow_mut(), &mut ask, &mut n)
                     }
+                    _ if matches!(c.name.as_str(), "remember" | "forget") => {
+                        // M-U2 / M-U4: a price or a forget waits for Ali's tap, through the same ask channel
+                        let mut ask = |q: crate::code_tool::CodeAsk| self.wait_code_answer(q, cancel, &mut |e| (emit_cell.borrow_mut())(e));
+                        self.tools.exec_asking(c, now, &mut ask, &mut n)
+                    }
                     _ => self.tools.exec(c, now, &mut n),
                 };
                 *last_note.borrow_mut() = n;

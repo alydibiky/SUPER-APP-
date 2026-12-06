@@ -629,6 +629,7 @@ function previewTools(text: string, ar: boolean): { events: ["call" | "done", To
 /** C-AI preview (Ali's example: the average of three day rates, then a table saved as a file). The real
  *  code is written by the model and runs in the locked box in Rust. */
 function previewCode(text: string): ((emit: (e: ChatEvent) => void) => Promise<{ events: ["call" | "done", ToolNote][]; answer: string; check?: ToolCheck }>) | null {
+  if (/pays after|forget|انسى/i.test(text)) return previewMemory(text);
   if (/excel|xlsx|word|docx|ملف/i.test(text)) return previewFile(text);
   if (!/average|متوسط|run code|table|جدول/i.test(text)) return null;
   const save = /table|جدول|save|احفظ/i.test(text);
@@ -679,6 +680,33 @@ function previewFile(text: string) {
       answer: word ? "I wrote the letter to Al-Sayer Group in Arabic on your letterhead (preview)." : allow ? "Done: the quote for Al-Sayer Group comes to 9,834.23 KWD with VAT (preview)." : "OK, I didn't make it. What should I change (preview)?",
       check: { numbers: !word && allow ? 1 : 0, unknown: [], verdict: "ok" },
     };
+  };
+}
+
+/** M-U1/M-U2/M-U4 preview (Ali's M4 example): a small fact saves by itself, the price asks first; "forget
+ *  everything about Al-Sayer" lists the facts and asks. Real: the model + memory_store.rs in Rust. */
+function previewMemory(text: string) {
+  const forget = /forget|انسى/i.test(text);
+  return async (emit: (e: ChatEvent) => void) => {
+    emit({ kind: "checking" });
+    const events: ["call" | "done", ToolNote][] = [];
+    if (forget) {
+      emit({ kind: "tool", phase: "call", note: { tool: "forget", ok: false, input: "Al-Sayer", output: "" } });
+      const facts: [string, string, string][] = [["clients", "Al-Sayer Group pays after 30 days", "2"], ["prices", "LTM 1100 · Kuwait (Al-Sayer) · day rate 1,200 KWD", "3"]];
+      const yes = await new Promise<boolean>((res) => { previewCodeAnswer = res; emit({ kind: "code_ask", ask: { id: 4, why: "forget", purpose: "Al-Sayer", code: "", files: [], facts } }); });
+      previewCodeAnswer = null;
+      events.push(["done", { tool: "forget", ok: true, input: "Al-Sayer", output: yes ? "forgot" : "kept", forgot: yes ? [2, 3] : [] }]);
+      return { events, answer: yes ? "Done: I forgot both facts about Al-Sayer. They are in the Memory trash if you need them back (preview)." : "OK, I kept them (preview).", check: { numbers: 0, unknown: [], verdict: "ok" } as ToolCheck };
+    }
+    const small = "Al-Sayer Group pays after 30 days";
+    const price = "LTM 1100 · Kuwait · day rate 1,200 KWD";
+    events.push(["done", { tool: "remember", ok: true, input: small, output: "saved", group: "clients", memory_id: 2 }]);
+    emit({ kind: "tool", phase: "done", note: events[0][1] });
+    emit({ kind: "tool", phase: "call", note: { tool: "remember", ok: false, input: price, output: "" } });
+    const yes = await new Promise<boolean>((res) => { previewCodeAnswer = res; emit({ kind: "code_ask", ask: { id: 3, why: "price", purpose: price, code: "", files: [], facts: [["prices", price, ""]] } }); });
+    previewCodeAnswer = null;
+    events.push(["done", yes ? { tool: "remember", ok: true, input: price, output: "saved", group: "prices", memory_id: 3 } : { tool: "remember", ok: false, input: price, output: "price_no", group: "prices" }]);
+    return { events: events.slice(1), answer: yes ? "Got it: Al-Sayer pays after 30 days, and the LTM 1100 day rate there is 1,200 KWD (preview)." : "Got it: Al-Sayer pays after 30 days. I didn't keep the price, as you said (preview).", check: { numbers: yes ? 3 : 1, unknown: [], verdict: "ok" } as ToolCheck };
   };
 }
 

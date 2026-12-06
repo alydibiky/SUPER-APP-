@@ -44,7 +44,11 @@ fn turn(desk: &ChatDesk, rounds: Vec<Answer>, text: &str) -> (Answer, Vec<ChatEv
     };
     let msgs = vec![Msg { role: "system".into(), content: "sys".into() }, Msg { role: "user".into(), content: text.into() }];
     let mut ev = vec![];
-    let a = desk.answer_with_tools(&mut send, "m", &msgs, text, None, &AtomicBool::new(false), &mut |e| ev.push(e)).unwrap();
+    // M-U2: a price to remember now asks Ali first; these tests answer "Remember" (no-answer cases: memory_chat.rs)
+    let a = desk.answer_with_tools(&mut send, "m", &msgs, text, None, &AtomicBool::new(false), &mut |e| {
+        if let ChatEvent::CodeAsk { ask } = &e { assert!(desk.code_answer(ask.id, true)); }
+        ev.push(e)
+    }).unwrap();
     (a, ev, bodies)
 }
 

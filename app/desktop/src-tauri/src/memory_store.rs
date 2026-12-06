@@ -1,6 +1,6 @@
 //! Memory (FULL_PLAN §6): what the app remembers about Ali's prices, clients, companies, people and
 //! preferences. Kept only on this laptop, in one file, and Ali can see, edit and delete everything.
-//! The screens wait for Ali's pick (M1–M4 on the five-tools options page); this is the store under them.
+//! The Memory screen (M-U3) and the chat's asks (M-U2 prices, M-U4 forget) sit on this store.
 //!
 //! Exact parts by code:
 //! - one JSON file, written to `memory.json.tmp` then renamed, the previous copy kept as `memory.json.bak`;
@@ -47,9 +47,15 @@ pub enum MemError {
     Secret(&'static str),
     Full,
     NotFound,
+    /// The same fact (spelling variants and spaces ignored) is already saved.
+    Same,
     Unreadable(String),
     Disk(String),
 }
+
+/// What the Memory screen shows (M-U3): the facts that match, the trash (newest first), how many in all.
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+pub struct MemoryView { pub facts: Vec<Fact>, pub trash: Vec<Fact>, pub total: usize }
 
 /// What `add` did.
 #[derive(Debug, PartialEq, Eq)]
@@ -102,6 +108,9 @@ pub fn is_price(text: &str) -> bool {
     let pad = padded(text);
     superapp_tools::money::CURRENCIES.iter().any(|cur| has_phrase(&pad, cur.code) || cur.words.iter().any(|w| w.chars().any(char::is_alphabetic) && has_phrase(&pad, w)))
 }
+
+/// The same fact (Arabic spelling variants and spaces ignored): what `add` keeps once.
+pub fn same_fact(a: &str, b: &str) -> bool { same(a, b) }
 
 fn same(a: &str, b: &str) -> bool { clean(a).split_whitespace().collect::<Vec<_>>() == clean(b).split_whitespace().collect::<Vec<_>>() }
 
@@ -159,7 +168,7 @@ impl MemoryStore {
     pub fn edit(&self, id: u64, group: &str, text: &str, now_ms: u64) -> Result<(), MemError> {
         let t = Self::checked(group, text)?;
         let mut m = self.load()?;
-        if m.facts.iter().any(|f| f.id != id && same(&f.text, &t)) { return Err(MemError::Unreadable("the same fact is already saved".into())); }
+        if m.facts.iter().any(|f| f.id != id && same(&f.text, &t)) { return Err(MemError::Same); }
         let f = m.facts.iter_mut().find(|f| f.id == id).ok_or(MemError::NotFound)?;
         f.group = group.into();
         f.text = t;
@@ -197,6 +206,13 @@ impl MemoryStore {
         Ok(n)
     }
 
+    /// The Memory screen's list (M-U3).
+    pub fn view(&self, query: &str) -> Result<MemoryView, MemError> {
+        let m = self.load()?;
+        let facts = self.search(query)?;
+        Ok(MemoryView { facts, trash: m.trash.into_iter().rev().collect(), total: m.facts.len() })
+    }
+
     /// Facts whose text has every word of `query` (Arabic spelling variants match), newest first.
     /// Empty query = all. Also used by "forget everything about X": the screen lists these and asks.
     pub fn search(&self, query: &str) -> Result<Vec<Fact>, MemError> {
@@ -204,5 +220,21 @@ impl MemoryStore {
         let mut out: Vec<Fact> = self.load()?.facts.into_iter().filter(|f| { let h = clean(&f.text); words.iter().all(|w| h.contains(w.as_str())) }).collect();
         out.sort_by(|a, b| b.updated_ms.cmp(&a.updated_ms).then(b.id.cmp(&a.id)));
         Ok(out)
+    }
+}
+
+impl MemError {
+    /// A short code for the screen (memText.ts `memError`).
+    pub fn code(&self) -> String {
+        match self {
+            MemError::Empty => "empty".into(),
+            MemError::TooLong(_) => "long".into(),
+            MemError::BadGroup(_) => "group".into(),
+            MemError::Secret(k) => format!("secret:{k}"),
+            MemError::Full => "full".into(),
+            MemError::NotFound => "not_found".into(),
+            MemError::Same => "same".into(),
+            MemError::Unreadable(_) | MemError::Disk(_) => "disk".into(),
+        }
     }
 }

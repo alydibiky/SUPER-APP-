@@ -1908,3 +1908,110 @@ def value(self, sheet, row, col, depth=0):
 | template | قالب | your company's file with the letterhead and styles |
 | right-to-left (RTL) | من اليمين للشمال | how Arabic pages run |
 | letter shaping | تشكيل الحروف | joining Arabic letters (ب → بـ) so a PDF shows them right |
+
+## Lesson 43 — Memory you control: the Memory screen, prices ask first, "forget" asks (الذاكرة اللي إنت متحكم فيها)
+
+**1. What we built and why.**
+*Analogy:* a good office assistant keeps a notebook about your clients. Small things ("Al-Sayer pays after 30 days") they just write down, and tell you. A **price**, which will end up in a quotation, they read back to you first: "Write this down: LTM 1100, Kuwait, 1,200 KWD?" When you say "forget everything about Al-Sayer", they show you the pages first and tear them out only when you say yes, and they keep them in a drawer in case you change your mind. Passwords never go in the notebook.
+*Real explanation:* you approved M-U1–M-U5 (2026-12-05).
+- **M-U1:** small facts are saved by the AI with `remember`, with a line "🧠 Remembered … · Undo". This was built before.
+- **M-U2:** if the fact has **a number and a currency** (KWD, EGP, $, دينار, جنيه …), code stops and shows you the card "A price: remember it?" with **Remember / No**. **No** means it is not saved, and the AI is told so.
+- **M-U3:** **Memory** in the sidebar. It shows every fact, grouped (Prices, Clients, Companies, People, Preferences, Other), with:
+  - **search**;
+  - **+ Add** (what you type yourself is saved without the price question: you are the one deciding);
+  - **Edit**, and **Delete** (to the trash, with **Undo**);
+  - a **Trash** with Put back, and "Empty the trash", which asks first.
+- **M-U4:** a new tool, `forget`. Code finds the matching facts (any Arabic spelling) and shows the list: "Forget these 2 facts about Al-Sayer?" with **Forget them / Keep**. Nothing is deleted before your tap, and even then the facts only go to the trash (Undo on the line).
+- **M-U5:** passwords, codes, keys and card numbers are never saved. They are refused *before* any question, so you are never asked "remember your password?".
+
+**2. The key code** (`src-tauri/src/tool_box.rs`, `exec_asking`, the price question, a little simplified):
+```rust
+"remember" => {
+    let fresh = !text.is_empty() && GROUPS.contains(&group.as_str())   // a real, storable fact
+        && secret_kind(&text).is_none()                                // never ask about a password
+        && !already_saved(&text);                                      // the same fact: no question
+    if fresh && is_price(&text) && !ask(price_card(&text)) {           // a price: wait for Ali's tap
+        note.output = "price_no";                                      // the line says "you tapped No"
+        return ToolOut::err("Ali tapped No: this price was NOT remembered.");
+    }
+    self.exec(c, now_ms, note)                                         // otherwise: the normal safe save
+}
+```
+- `secret_kind`: passwords, keys and card numbers (the bank-card check is the Luhn sum) are caught first.
+- `is_price`: a number **and** a currency in the same fact; "120 tons" or "30 days" is not a price.
+- `ask(...)`: the same waiting channel as the code box and the money file: the chat stops until you tap.
+
+**3. Safety.**
+- **Data:** everything stays in one file on this laptop (`memory.json`), written safely (temp file → rename, the previous copy kept as `.bak`).
+- **Nothing is lost by one tap:** Delete and Forget go to the trash, and only "Empty the trash" deletes for good, after its own question.
+- **An empty "forget"** is refused. "Forget everything" at once is only possible on the Memory screen, where you see the list.
+- **Your words are kept as typed:** the card shows the fact exactly as it will be saved (tested on 2,500 random facts).
+- **Money:** a price only becomes "known" after your yes, so a quote can't use a rate you never confirmed.
+
+**4. How it looks.**
+- `docs/img/memory_screen_*`: the Memory screen, as on the approved M1 page.
+- `memory_price_*`: the price question in the chat.
+- `memory_forget_*`: the forget list.
+- `memory_edit_*`, `memory_trash_*`, `memory_phone_*`, `memory_chat_phone_*`.
+
+**5. Practice task.** Which of these would ask "A price: remember it?" and which would just be saved?
+- (a) "Grove GMK day rate 850.5 KWD"
+- (b) "Hassan works 6 days a week"
+- (c) "PIN 4321"
+- (d) "حسن بياخد ٣٠٠٠ جنيه"
+
+Answers: (a) and (d) ask, because each has a number and a currency. (b) is just saved: 6 days is not money. (c) is refused and never saved.
+
+**6. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| fact | معلومة | one thing the app remembers |
+| trash | سلة المحذوفات | where deleted facts wait, so Undo can bring them back |
+| undo | تراجع | put back what was just deleted |
+| confirmation | تأكيد | the question before something important happens |
+| query | كلمات البحث | the words used to find facts |
+
+## Lesson 44 — Backups you can trust (نسخ احتياطية تقدر تعتمد عليها)
+
+**1. What we built and why.**
+*Analogy:* every morning a careful clerk photocopies the important files (chats, memory, settings, skills, your templates) into a sealed, dated envelope, with a list of every page and its fingerprint. Before putting an old envelope back, the clerk checks every page against its fingerprint. Before swapping, the clerk photocopies today's files too, so the swap can be undone.
+*Real explanation:* `backup_store.rs` is the engine under the Backups card. What the card looks like waits for your pick (A1–A4 on the Phase 1 options page). The engine:
+- makes one `.zip` per backup in **Documents › Super App › Backups**;
+- includes only your own data, never the models (tens of GB, downloaded again), the web cache or the logs;
+- never replaces an old backup;
+- puts a list of every file with its **SHA-256 fingerprint** inside each backup.
+
+**2. The key code** (checking a backup before restoring, a little simplified):
+```rust
+for (name, bytes) in &files {
+    if target(name).is_none() { return Err(Unsafe(name)) }        // only chats/, memory/ … templates/
+    let e = manifest.files.iter().find(|e| &e.path == name)       // every file must be on the list
+        .ok_or(Damaged("not in manifest"))?;
+    if e.sha256 != hex(&Sha256::digest(bytes)) {                  // and match its fingerprint
+        return Err(Damaged(format!("changed: {name}")));
+    }
+}
+let before = self.make("before_restore", now, label)?;           // back up NOW before changing anything
+```
+- `target(...)`: refuses `../` and absolute paths, so a bad zip can't write outside the app's folders.
+- `Sha256::digest`: one changed byte gives a completely different fingerprint.
+- `make("before_restore")`: the restore itself can be undone.
+
+**3. Safety.**
+- A damaged or tampered backup is refused **before** anything changes (tested by flipping bytes inside a zip).
+- A half-written backup is never listed: it is written as `.tmp`, then renamed.
+- The parts that a restore replaces are kept in `.restore_old` until the next restore.
+- Old backups are only *chosen* for deletion (14 daily + 8 weekly). Nothing is deleted until you pick the rule.
+
+**4. How it looks.** Not on screen yet. The Backups card is option A4 on the Phase 1 options page (https://claude.ai/artifact/WWnf7HuSRkmaGvgA4cx87X).
+
+**5. Practice task.** You restore the backup of 4 Dec, then notice you needed a fact you added on 5 Dec. Where is it? (In the "before_restore" backup the app made just before. Restore that one to undo.)
+
+**6. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| backup | نسخة احتياطية | a saved copy to go back to |
+| restore | استرجاع | putting a backup back |
+| fingerprint (SHA-256 hash) | بصمة الملف | a short code that changes if one byte changes |
+| manifest | قايمة المحتويات | the list of files inside the backup |
+| retention | مدة الاحتفاظ | how many old backups are kept |

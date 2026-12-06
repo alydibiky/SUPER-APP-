@@ -5,10 +5,18 @@
 //! - `remember`: the model decides what is worth remembering, the group and the wording; code stores
 //!   it safely (memory_store.rs: same fact kept once, passwords / keys / card numbers refused).
 //! - `recall`: finds what was remembered (any Arabic spelling), newest first.
+//! - M-U2: a fact with money in it (`is_price`: a number + a currency) is shown to Ali first; only his
+//!   "Remember" saves it, because prices go into quotes.
+//! - M-U4 `forget`: code finds the facts, Ali sees the list and is asked; only "Forget them" moves
+//!   them to the trash (Undo on the line or the Memory screen). An empty query is refused.
 //!
 //! Nothing here sends anything off the laptop.
 
-use crate::memory_store::{Added, MemError, MemoryStore, GROUPS};
+use crate::memory_store::{is_price, Added, MemError, MemoryStore, GROUPS};
+use crate::code_tool::CodeAsk;
+
+/// At most this many facts are listed (and forgotten) by one `forget` call.
+pub const FORGET_MAX: usize = 50;
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
@@ -98,6 +106,9 @@ pub struct ToolNote {
     /// remember: the fact's id, so "Undo" can move it to the trash.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub memory_id: Option<u64>,
+    /// forget (M-U4): the facts moved to the trash after Ali's "Forget them" (Undo puts them back).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub forgot: Vec<u64>,
     #[serde(default)]
     pub group: String,
     /// run_code: the code, its output and what was saved ("Show code + output").
@@ -186,10 +197,15 @@ impl ToolBox {
             }) });
         }
         if self.memory.is_some() {
-            v.push(ToolSpec { name: "remember".into(), description: "Save one lasting fact Ali told you, in his words or shorter: prices and rates, clients, companies, people, his preferences. One fact per call. Never passwords, codes, keys or card numbers (they are refused). Not for small talk or things true only today.".into(), parameters: json!({
+            v.push(ToolSpec { name: "remember".into(), description: "Save one lasting fact Ali told you, in his words or shorter: prices and rates, clients, companies, people, his preferences. One fact per call. A fact with a price in it is shown to Ali first and saved only if he says Remember. Never passwords, codes, keys or card numbers (they are refused). Not for small talk or things true only today.".into(), parameters: json!({
                 "type": "object",
                 "properties": { "group": { "type": "string", "enum": GROUPS }, "text": { "type": "string" } },
                 "required": ["group", "text"]
+            }) });
+            v.push(ToolSpec { name: "forget".into(), description: "Forget what Ali asks you to forget (\"forget everything about Al-Sayer\", \"انسى سعر الـ LTM\"). Code finds the matching facts, shows Ali the list and asks him; only his yes deletes them (to the Memory trash, with Undo). Give a few words that name what to forget.".into(), parameters: json!({
+                "type": "object",
+                "properties": { "query": { "type": "string", "description": "A few words, Arabic or English, e.g. \"Al-Sayer\"" } },
+                "required": ["query"]
             }) });
             v.push(ToolSpec { name: "recall".into(), description: "Look up what Ali told you before (prices, clients, companies, people, preferences). Use it before saying you don't know something about his work.".into(), parameters: json!({
                 "type": "object",
@@ -198,6 +214,64 @@ impl ToolBox {
             }) });
         }
         v
+    }
+
+    /// The chat's way in: like `exec`, but a price to remember (M-U2) and anything to forget (M-U4)
+    /// ask Ali first through `ask` (the turn waits for his tap; true = Remember / Forget them).
+    pub fn exec_asking(&self, c: &ToolCall, now_ms: u64, ask: &mut dyn FnMut(CodeAsk) -> bool, note: &mut Option<ToolNote>) -> ToolOut {
+        let args: Value = serde_json::from_str(&c.arguments).unwrap_or(json!({}));
+        let s = |k: &str| args.get(k).and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+        let q = |why: &str, purpose: String, facts: Vec<[String; 3]>| CodeAsk { id: 0, why: why.into(), purpose, code: String::new(), files: vec![], money: vec![], facts };
+        match c.name.as_str() {
+            "remember" if self.memory.is_some() => {
+                let (group, text) = (s("group"), s("text"));
+                // only a fact that would really be saved new is asked about (secrets, repeats: no question)
+                let m = self.memory.as_ref().unwrap();
+                let fresh = !text.is_empty() && text.chars().count() <= crate::memory_store::MAX_TEXT && GROUPS.contains(&group.as_str()) && crate::memory_store::secret_kind(&text).is_none() && m.search("").map(|f| !f.iter().any(|x| crate::memory_store::same_fact(&x.text, &text))).unwrap_or(true);
+                if fresh && is_price(&text) && !ask(q("price", text.clone(), vec![[group.clone(), text.clone(), String::new()]])) {
+                    *note = Some(ToolNote { tool: "remember".into(), input: text, group, output: "price_no".into(), ..Default::default() });
+                    return ToolOut::err("Ali tapped No: this price was NOT remembered. Don't save it again; just carry on.");
+                }
+                self.exec(c, now_ms, note)
+            }
+            "forget" if self.memory.is_some() => {
+                let m = self.memory.as_ref().unwrap();
+                let what = s("query");
+                let mut n = ToolNote { tool: "forget".into(), input: what.clone(), ..Default::default() };
+                if what.is_empty() {
+                    n.output = "refused:empty".into();
+                    *note = Some(n);
+                    return ToolOut::err("say what to forget in a few words (forgetting everything at once is done on the Memory screen)");
+                }
+                let found = match m.search(&what) { Ok(f) => f, Err(e) => { n.output = "refused:disk".into(); *note = Some(n); return ToolOut::err(&format!("memory unreadable: {e:?}")); } };
+                if found.is_empty() {
+                    n.ok = true;
+                    n.output = "none".into();
+                    *note = Some(n);
+                    return ToolOut::ok(json!({ "found": 0, "note": "nothing remembered matches; tell Ali so" }));
+                }
+                let listed: Vec<_> = found.iter().take(FORGET_MAX).collect();
+                let facts = listed.iter().map(|f| [f.group.clone(), f.text.clone(), f.id.to_string()]).collect();
+                if !ask(q("forget", what.clone(), facts)) {
+                    n.ok = true;
+                    n.output = "kept".into();
+                    *note = Some(n);
+                    return ToolOut::ok(json!({ "forgotten": 0, "note": "Ali tapped Keep: nothing was forgotten" }));
+                }
+                let ids: Vec<u64> = listed.iter().map(|f| f.id).collect();
+                match m.delete(&ids) {
+                    Ok(k) => {
+                        n.ok = true;
+                        n.output = "forgot".into();
+                        n.forgot = ids;
+                        *note = Some(n);
+                        ToolOut::ok(json!({ "forgotten": k, "more_left": found.len() - listed.len(), "note": "moved to the Memory trash; Ali can Undo" }))
+                    }
+                    Err(e) => { n.output = format!("refused:{}", e.code()); *note = Some(n); ToolOut::err(&format!("not forgotten: {e:?}")) }
+                }
+            }
+            _ => self.exec(c, now_ms, note),
+        }
     }
 
     /// Run one call. `note` gets what the screen shows.
@@ -279,7 +353,7 @@ pub fn call_input(c: &ToolCall) -> String {
     match c.name.as_str() {
         "maths" => { let op = s("op"); let e = if let Some(m) = a.get("matrix") { m.to_string() } else if let Some(e) = a.get("exprs").and_then(|e| e.as_array()) { e.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(" ; ") } else { s("expr") }; format!("{op}: {e}") }
         "remember" => s("text"),
-        "recall" => s("query"),
+        "recall" | "forget" => s("query"),
         _ => String::new(),
     }
     .chars().take(300).collect()
@@ -293,7 +367,7 @@ pub fn unknown_numbers(answer: &str, results: &[String], own: &[&str]) -> (usize
     (n, all.into_iter().filter(|c| c.sources.is_empty()).map(|c| c.shown).collect())
 }
 
-pub const TOOLS_NOTE: &str = "You have tools. Use `maths` for any calculation that isn't trivial (equations, calculus, matrices, percentages of big numbers) instead of working it out yourself, then explain the steps simply. Use `recall` before saying you don't know something about Ali's work. When Ali tells you a lasting fact (a price, a client, a company, a person, a preference), save it with `remember`, one fact per call, and say in one short line that you remembered it. Every number in your answer must come from Ali's message or a tool's result: the app checks.";
+pub const TOOLS_NOTE: &str = "You have tools. Use `maths` for any calculation that isn't trivial (equations, calculus, matrices, percentages of big numbers) instead of working it out yourself, then explain the steps simply. Use `recall` before saying you don't know something about Ali's work. When Ali tells you a lasting fact (a price, a client, a company, a person, a preference), save it with `remember`, one fact per call, and say in one short line that you remembered it. When Ali asks you to forget something, call `forget` (he is shown the list and asked). Every number in your answer must come from Ali's message or a tool's result: the app checks.";
 
 pub fn check_message(unknown: &[String]) -> String {
     format!("The app checked your answer before showing it: these numbers are not in the tools' results or in Ali's message: {}. If any of them is wrong, write your WHOLE answer again with the numbers corrected, in Ali's language (it replaces the first one). If they are all right (you worked them out from the results), reply with exactly: OK", unknown.join(", "))
