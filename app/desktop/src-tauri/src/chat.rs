@@ -116,6 +116,14 @@ pub enum ChatEvent {
     WebFailed {
         code: String,
     },
+    /// R (R-U1, R-U3): the model that answers this question, the seconds it took to load (0 = it was
+    /// already loaded, so no switch line), and the big brain to offer instead (None when it IS the big brain).
+    Route {
+        model: String,
+        job: String,
+        load_ms: u64,
+        other: Option<String>,
+    },
     Done {
         model: String,
         finish: String,
@@ -273,6 +281,8 @@ pub struct ChatDesk {
     refresh_next: AtomicBool,
     /// Ali's depth for the next question (R2); None = Auto.
     depth_next: Mutex<Option<research::Depth>>,
+    /// R-U3: "Answer with the big brain instead" fixes this model for the next question only.
+    model_next: Mutex<Option<String>>,
     /// Ali tapped a money button ("Change" / a choice) for the next question.
     money_fix: Mutex<Option<MoneyFix>>,
     /// Settings → Dates: calendar, Ali's "Egypt announced" fixes, the Hijri line (on this laptop).
@@ -312,6 +322,16 @@ pub fn record(t: &mut SavedTurn, e: &ChatEvent) {
             t.why = why.clone();
         }
         ChatEvent::Loading { model } => t.model = model.clone(),
+        ChatEvent::Route {
+            model,
+            load_ms,
+            other,
+            ..
+        } => {
+            t.model = model.clone();
+            t.load_ms = *load_ms;
+            t.other = other.clone();
+        }
         ChatEvent::Token { text } => t.answer.push_str(text),
         ChatEvent::Thinking { text } => t.thinking.push_str(text),
         ChatEvent::Ask { code, detail } => t.ask = Some((code.clone(), detail.clone())),
@@ -470,6 +490,11 @@ impl ChatDesk {
     /// "Search again now" (R6): the next web search skips the saved copies and saves fresh ones.
     pub fn search_again(&self) {
         self.refresh_next.store(true, Ordering::SeqCst);
+    }
+
+    /// R-U3: the model for the next question only (Ali's "Answer with the big brain instead").
+    pub fn set_model_once(&self, m: Option<String>) {
+        *self.model_next.lock().unwrap() = m;
     }
 
     /// Ali's tap on the depth row (R2) for the next question; None = Auto (the model picks).
@@ -1450,7 +1475,9 @@ impl ChatDesk {
             .iter()
             .map(|m| (m.id.clone(), m.state, m.size_mb))
             .collect();
-        let view = desk.view(&loaded, host.budget_mb(), host.reserve_mb);
+        // R-U3: Ali's one-question pick wins over the automatic choice (and over his chat pick)
+        let once = self.model_next.lock().unwrap().take();
+        let view = desk.view_for(&loaded, host.budget_mb(), host.reserve_mb, once.as_deref());
         let Some(plan) = view.plans.into_iter().find(|p| p.job == job) else {
             return emit(ChatEvent::Error {
                 code: "nothing_downloaded".into(),
@@ -1497,6 +1524,14 @@ impl ChatDesk {
                 desk.log("unloaded", &l.unloaded.join(", "), format!("for:{model}"));
             }
         }
+        // R-U1/R-U3: say which model answers, how long a switch took, and offer the big brain
+        let brain = desk.brain();
+        emit(ChatEvent::Route {
+            model: model.clone(),
+            job: job.clone(),
+            load_ms,
+            other: brain.filter(|b| b != &model),
+        });
         // 3b: the internet (S1–S8). The model plans; code checks; Ali is asked when he must be.
         let mut web_note: Option<String> = None;
         let mut checked_texts: Option<Vec<(usize, String)>> = None;

@@ -31,6 +31,9 @@ pub struct SavedTurn {
     pub total_ms: u64,
     #[serde(default)]
     pub load_ms: u64,
+    /// R-U3: the big brain offered for "Answer with the big brain instead" (None = it answered, or a tool did).
+    #[serde(default)]
+    pub other: Option<String>,
     /// The calculator or calendar asked instead of guessing: (code, detail).
     #[serde(default)]
     pub ask: Option<(String, String)>,

@@ -268,3 +268,25 @@ fn finished_means_arrived_and_engine_restarted() {
     assert_eq!(desk.view(&[], 96 * 1024, 4096).items[1].state, "installed");
     std::fs::remove_dir_all(root).unwrap();
 }
+
+/// R-U3: "Answer with the big brain instead" picks the brain for ONE question; the chat's own pick
+/// and the automatic choice come back after it. No brain installed = no offer.
+#[test]
+fn brain_and_one_question_pick() {
+    let (desk, root) = setup("once", None, false);
+    let (_, arrived) = arrived_counter();
+    desk.start_download("coder", arrived.clone()).unwrap();
+    wait(&desk, "coder");
+    assert_eq!(desk.brain(), None, "the brain is not downloaded yet, so nothing to offer");
+    desk.start_download("brain", arrived).unwrap();
+    wait(&desk, "brain");
+    assert_eq!(desk.brain().as_deref(), Some("brain"));
+    let coding = |v: superapp_desktop_lib::models::ViewOut| { let p = v.plans.into_iter().find(|p| p.job == "Coding").unwrap(); (p.model, p.why) };
+    assert_eq!(coding(desk.view(&[], 96 * 1024, 4096)), (Some("coder".into()), "best"));
+    assert_eq!(coding(desk.view_for(&[], 96 * 1024, 4096, Some("brain"))), (Some("brain".into()), "manual"));
+    // the one-question pick beats the chat's pick, and leaves it as it was
+    desk.pick(Some("coder".into())).unwrap();
+    assert_eq!(coding(desk.view_for(&[], 96 * 1024, 4096, Some("brain"))).0.as_deref(), Some("brain"));
+    assert_eq!(desk.view(&[], 96 * 1024, 4096).manual.as_deref(), Some("coder"));
+    std::fs::remove_dir_all(root).unwrap();
+}

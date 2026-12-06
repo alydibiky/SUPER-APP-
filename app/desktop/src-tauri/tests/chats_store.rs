@@ -59,6 +59,7 @@ fn chat(r: &mut R, id: String) -> SavedChat {
         first_ms: if r.below(4) == 0 { None } else { Some(r.below(5000) as u64) },
         total_ms: r.below(90_000) as u64,
         load_ms: r.below(30_000) as u64,
+        other: if r.below(3) == 0 { None } else { Some("brain".into()) },
         ask: if r.below(8) == 0 { Some(("ambiguous_ton".into(), text(r, 3))) } else { None },
         // web sources (titles in any language, odd links), or a failed search
         web: match r.below(4) {

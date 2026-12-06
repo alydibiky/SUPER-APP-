@@ -12,6 +12,8 @@ import { previewTake, type AttachView, type OwnDetail } from "./attach";
 export type ChatEvent =
   | { kind: "plan"; job: string; sure: boolean; model: string; why: string; unload: string[] }
   | { kind: "loading"; model: string }
+  /** R-U1/R-U3: the model answering, its load time (0 = no switch) and the big brain to offer instead. */
+  | { kind: "route"; model: string; job: string; load_ms: number; other: string | null }
   | { kind: "token"; text: string }
   | { kind: "ask"; code: string; detail: string }
   | { kind: "thinking"; text: string }
@@ -209,10 +211,10 @@ export function clock(d = new Date()): string {
 
 /** R2 + R6: how deep to search (Ali's tap, this question only; undefined = Auto) and "Search again now". */
 export type Depth = "speed" | "balanced" | "deep";
-export interface SendOpts { depth?: Depth; refresh?: boolean; /** Ali's money button, this question only. */ money?: MoneyFix; /** DOC-U5: the chips in the type box go with this message. */ attach?: boolean }
+export interface SendOpts { depth?: Depth; refresh?: boolean; /** Ali's money button, this question only. */ money?: MoneyFix; /** DOC-U5: the chips in the type box go with this message. */ attach?: boolean; /** R-U3: this model for this question only. */ model?: string }
 
 export async function sendChat(text: string, web?: WebChoice, opts: SendOpts = {}): Promise<void> {
-  if (inTauri()) return invoke("chat_send", { text, hasImage: false, today: today(), clock: clock(), web: web ?? null, depth: opts.depth ?? null, refresh: opts.refresh ?? false, money: opts.money ?? null, attach: opts.attach ?? false });
+  if (inTauri()) return invoke("chat_send", { text, hasImage: false, today: today(), clock: clock(), web: web ?? null, depth: opts.depth ?? null, refresh: opts.refresh ?? false, money: opts.money ?? null, attach: opts.attach ?? false, model: opts.model ?? null });
   const files = opts.attach ? previewTake() : [];
   return previewAnswer(text, web, opts, files);
 }
@@ -408,6 +410,8 @@ export async function clearChat(): Promise<void> {
 export interface SavedTurn {
   user: string; answer: string; thinking: string; job: string; model: string; why: string; finish: string;
   first_ms: number | null; total_ms: number; load_ms: number; ask: [string, string] | null;
+  /** R-U3: the big brain offered instead (null = it answered). */
+  other?: string | null;
   money?: MoneyCard | null; money_ask?: MoneyAsk | null; date?: DateCard | null;
   skills?: { step: string; name: string; detail: string }[]; skill_made?: [string, string, string] | null;
   tools?: ToolNote[]; tool_check?: ToolCheck | null; using?: UsingChip | null;
@@ -541,6 +545,19 @@ function previewMoney(text: string, fix?: MoneyFix): ((emit: (e: ChatEvent) => v
 /** Preview only: questions searched before, with when (unix seconds), to show "saved … ago". */
 const previewNotebook = new Map<string, number>();
 
+// R preview: one model in memory at a time (like a full laptop), so a change of model is a switch.
+// Load times are stand-ins (6.1 s Jais, 9.4 s brain) until the PX13 measures the real ones (R-U4).
+let previewInMemory = "brain";
+const PREVIEW_LOAD: Record<string, number> = { jais: 6100, brain: 9400 };
+async function previewRoute(ar: boolean, opts: SendOpts, emit: (e: ChatEvent) => void): Promise<void> {
+  const job = ar ? "EgyptianArabic" : "General";
+  const model = opts.model ?? (ar ? "jais" : "brain");
+  const swap = model !== previewInMemory;
+  emit({ kind: "plan", job, sure: true, model, why: opts.model ? "manual" : "best", unload: swap ? [previewInMemory] : [] });
+  if (swap) { emit({ kind: "loading", model }); await new Promise((r) => setTimeout(r, 400)); previewInMemory = model; }
+  emit({ kind: "route", model, job, load_ms: swap ? PREVIEW_LOAD[model] ?? 5000 : 0, other: model === "brain" ? null : "brain" });
+}
+
 async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {}, files: AttachView[] = []): Promise<void> {
   const ar = /[؀-ۿ]/.test(text);
   const emit = (e: ChatEvent) => previewListeners.forEach((l) => l(e));
@@ -601,7 +618,7 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {},
     emit({ kind: "sources", query: web.queries.join(" · "), at, sources });
     searched = { query: web.queries.join(" · "), at, sources, understood, steps };
   }
-  emit({ kind: "plan", job: ar ? "EgyptianArabic" : "General", sure: true, model: ar ? "jais" : "brain", why: "best", unload: [] });
+  await previewRoute(ar, opts, emit);
   // DS2c preview: the app picks the assistant from Ali's "used when" words (real: assistants_store.rs pick)
   const usingChip = searched ? null : await previewAssistantStep(text, emit);
   previewLookFirst = usingChip?.theme ?? ""; // DS3b: the assistant's look is the first of the three

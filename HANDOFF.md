@@ -15,6 +15,16 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-06 (13) — Which model answers: the router line, built from Ali's OK (R-U1–R-U3)
+- **Done:** Rust `chat.rs`: new `ChatEvent::Route {model, job, load_ms, other}` after the load step; `set_model_once` (one question only, `take()`); `models.rs`: `view_for(.., once)` + `brain()`; `chats.rs` SavedTurn `other`; `lib.rs` `chat_send model` (checked against the list). Screen: `routeLine`/`offerBrain` in `chatText.ts` (one shared place), 🔀 line before the answer, "Answer with the big brain instead" (`brainAgain` in `ChatScreen.tsx`), EN keys `route.*`, preview stand-in `previewRoute` (load times 6.1 s / 9.4 s are examples). Screenshots `docs/img/route_*`, script `scripts/shot_route.cjs`.
+- **Bugs found and fixed:** "loaded in 0.0 s"; a stand-in model given the expert's title; live vs reopened chat said the load time in different places.
+- **Tests:** `tests/routeText.test.ts` (10,000 HARD: 0 wrong, 81.2 % shapes; held-out 9,000 + 2,500: 0; 3 mutations caught: 1,968 / 216 / 1,265 wrong); `models_desk::brain_and_one_question_pick`; `chat_real` checks route + one-question pick (runs with the real engine only: not here); event shape test. vitest 230 pass (1 skip), tsc clean, cargo all green, clippy clean, shot_route OK.
+- **Said openly:** one old expectation in `chatText.test.ts` changed by design (the load time moved to the 🔀 line); my first generator expected English digits on Arabic screens (test fixed).
+- **Not done yet:** R-U4 (switch ≤ ~10 s) needs the PX13 with real models.
+- **Waiting on Ali:** nothing.
+- **Next step:** S (strength tests screen + generators; feed results into `suggestClaude` via `AnswerActions strength`), then W, Models screen, item 7.
+- **Lesson:** Lesson 56 — Which model answers, and "the big brain instead".
+
 ### 2026-12-06 (12) — Ask Claude by copying a prompt, built from Ali's OK (Q-U1–Q-U5)
 - **Done:** `app/desktop/src/claudeText.ts` (one shared place: `suggestClaude` Q-U1, `claudePrompt` Q-U3, `mask`/`unmask`/`promptParts` with client names from Memory (clients/companies/people, "Name: …" facts + core without Group/Company/مجموعة), prices (10+ currencies, rate words, Eastern digits, and the same price written bare elsewhere), phones, e-mails; `checkSums` with exact fractions, `sumsLine`). `ChatScreen.tsx`: `AnswerActions` (Copy + ✦ Ask Claude under every answer, coral hint), `ClaudeCard` (hide switch, marked labels, Copy prompt with select fallback, Edit, paste box → names back + sums + Save as a correction via `correction_add`). Preview stand-in for Ali's discount example (`previewDiscount` in `chat.ts`). EN keys `claude.*`; tools check line now says "aren't" for several numbers (`tools.check.*N`). Screenshots `docs/img/claude_*`; `docs/img/corr_*` retaken (now with Copy / Ask Claude).
 - **Bugs found and fixed:** sign put on the wrong number in the sum checker; floats let wrong billions pass (now exact fractions); letters by name length not reading order; "للساير" not hidden; negative results; **bare prices leaked in the maths tool line and code's check line** (seen on the screenshot); list comma before a bare price; "isn't" for several numbers.

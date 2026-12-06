@@ -2660,3 +2660,56 @@ out = out.replace(PRICE, (m, a, b, c) => {          // "1,200 KWD", "KWD 850.5",
 | exact fraction | كسر مضبوط | a number kept as top/bottom whole numbers, so no rounding errors |
 | second opinion | رأي تاني | asking another expert to check an answer |
 
+
+## Lesson 56 — Which model answers, and "the big brain instead" (مين الموديل اللي بيرد، و"خلّي العقل الكبير يرد")
+
+**1. What we built and why.**
+*Everyday analogy:* in your office, an Arabic contract goes to the Arabic lawyer, a big calculation to the chief engineer. When the lawyer is out and must be called in, the receptionist says "Arabic contract → our Arabic lawyer, he's here in 6 minutes". And if you don't like his answer, you can say "let the chief engineer answer this one instead" — just this once; tomorrow the Arabic contracts go to the lawyer again.
+*Real explanation* (Ali's OK R-U1–R-U4, 2026-12-06):
+- **R-U1:** before the answer, **only when the app had to switch model** (load one into memory): "🔀 Arabic question → the Arabic expert (Jais-3) · loaded in 6.1 s". No switch = no line (no noise).
+- **R-U2:** after the answer, which model answered, as before. The load time is said **once** (it moved from this line to the R-U1 line).
+- **R-U3:** "Answer with the big brain instead": one tap asks the same question again as a new turn, with the big brain **for this one question only**; the next question is automatic again. The big brain itself never gets the button.
+- **R-U4:** the goal "a switch takes ≤ ~10 s" can only be measured on the PX13 with the real models: still open.
+
+**2. The key code** (`src/chatText.ts`, `routeLine`):
+```ts
+const ms = turn.loadMs ?? turn.done?.load_ms ?? 0;      // one source: live chat and reopened chat agree
+if (!turn.model || !(ms > 0) || isTool(turn)) return "";  // no switch, or code answered → no line
+const who = manual ? "Your pick" : t("route.q." + job);  // "Arabic question"
+const role = turn.why === "best"                          // the job's own first choice only
+  ? t("route.who." + job, { model: name })                // "the Arabic expert (Jais-3)"
+  : name;                                                  // a stand-in is named as it is
+return t("route.line", { who, role, s: secs(Math.max(ms, 100)) }); // never "0.0 s"
+```
+- Rust (`chat.rs`) sends one new event, `route` {model, job, load_ms, other}; `other` is the big brain when another model answered (`ModelsDesk::brain()`).
+- The button sends `model` with the question; Rust takes it for **one** question (`set_model_once`, emptied with `take()`), and only if it is a model on the list.
+
+**3. Safety.**
+- The one-question pick is checked against the model list in Rust (an unknown name is ignored, never loaded).
+- It never changes your chat pick or the automatic choice (tested: `brain_and_one_question_pick`).
+- Your question is sent again word for word, as you typed it; nothing leaves the laptop.
+
+**4. How it looks.** `docs/img/route_switch_*` (the 🔀 line, the answer, the model line, "Answer with the big brain instead"), `route_brain_*` (the same question again: "🔀 Your pick → … · loaded in 9.4 s", no button). Light + dark, 1280 + 390. Load times in the pictures are preview examples.
+```
+question ─▶ job ─▶ model ─▶ already in memory? ── yes ─▶ answer (no 🔀 line)
+                                   └─ no ─▶ load (6.1 s) ─▶ 🔀 line ─▶ answer ─▶ [big brain instead] ─▶ once
+```
+
+**5. What the tests found.**
+- A load of 1–49 ms printed "loaded in **0.0** s" → at least 0.1 s.
+- A **stand-in got the expert's title**: "Coding question → the coder (Qwen3 Next big brain)" when the coder wasn't there → the title only when the job's own first choice answered.
+- The older chat generator caught a **live vs reopened mismatch**: the reopened chat said the load time before the answer, the live one after → one source for the number.
+- Generator `tests/routeText.test.ts`: 10,000 HARD (Arabic/English, every job, tools, stand-ins, your pick, stopped answers, errors, reopened chats, odd load times, Arabic model names): **0 wrong, 81.2 % shapes**; held-out 9,000 + 2,500 plain: 0 wrong. Proven to fail: titles rule off 1,968 wrong; "0.0 s" rule off 216; stopped-answer rule off 1,265.
+- Said openly: my first generator had a mistake of its own (expected English digits on Arabic screens, and a "0.0" search that matched the zeros inside "100000.0"), fixed in the test. One old expectation changed **by design**: "loaded in 0.4 s" moved from the line after the answer to the 🔀 line.
+- Rust: `models_desk` + `chat_real` (the real-engine test also checks the route event and the one-question pick; it runs only where the real engine is, i.e. CI/PX13).
+
+**6. Practice task.** You ask "اكتبلي كود بايثون يحسب الضريبة" (Arabic words, a coding job). The coder model isn't downloaded, so the big brain answers. What does the 🔀 line say, and is there a "big brain instead" button? (Answer: "🔀 Coding question → Qwen3 Next … · loaded in …" with **no** "the coder" title, because it's a stand-in; and no button, because the big brain already answered.)
+
+**7. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| router | الموزّع (اللي بيوزّع الأسئلة) | the part that decides which model answers |
+| switch / swap | تبديل الموديل | taking one model out of memory and loading another |
+| fallback / stand-in | البديل | the model used when the right one isn't there |
+| one-shot override | اختيار لمرة واحدة | your choice for one question only |
+| event | حدث | a small message from Rust to the screen ("route", "done") |

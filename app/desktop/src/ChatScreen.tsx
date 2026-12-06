@@ -21,7 +21,7 @@ import { checkSums, claudePrompt, clientNames, mask, promptParts, suggestClaude,
 import { memoryList } from "./memory";
 import { canUndo, checkWarns, codeAskFiles, codeAskLine, toolCheckLine, toolDoneLine, toolWorkingLine } from "./toolsText";
 import { existsName, skillError, skillStepLine, withoutSkillBlock } from "./skillsText";
-import { apply, askLine, choiceLabel, moneyAskTitle, moneyBank, moneyCheck, moneyHidesAnswer, moneyMaths, moneyRate, moneyRead, moneyResult, moneySource, moneySteps, busy, checkedLines, citeWarnings, copyLines, copyTag, errorLine, fromSaved, isReport, levelTag, loadingLine, marksKey, metaLine, newTurn, PLAN_MAX, planLines, privateLine, reportStats, resendOpts, savedLine, searchingTitle, shownAnswer, sourceLine, stepLines, webFailedLine, webWhy, whyLines, type Turn } from "./chatText";
+import { apply, askLine, choiceLabel, moneyAskTitle, moneyBank, moneyCheck, moneyHidesAnswer, moneyMaths, moneyRate, moneyRead, moneyResult, moneySource, moneySteps, busy, checkedLines, citeWarnings, copyLines, copyTag, errorLine, fromSaved, isReport, levelTag, loadingLine, marksKey, metaLine, offerBrain, routeLine, newTurn, PLAN_MAX, planLines, privateLine, reportStats, resendOpts, savedLine, searchingTitle, shownAnswer, sourceLine, stepLines, webFailedLine, webWhy, whyLines, type Turn } from "./chatText";
 import { localDigits, t, type Lang } from "./i18n";
 import { getView } from "./models";
 import { attachAddRecent, attachPending, attachPick, attachRecent, attachRemove, onAttach, onDragOver, type AttachView, type OwnDetail, type RecentView } from "./attach";
@@ -892,6 +892,14 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
     setTurns((ts) => [...ts.slice(0, i), newTurn(text, undefined, files)]);
     sendChat(text, undefined, { money: fix }).catch(() => setTurns((ts) => [...ts.slice(0, -1), apply(ts[ts.length - 1], { kind: "error", code: "engine", detail: "" })]));
   };
+  // R-U3: the same question again, as a new turn, with the big brain for this one question only
+  const brainAgain = (i: number) => {
+    const model = offerBrain(turns[i]);
+    if (working || !model) return;
+    const { user: text, files } = turns[i];
+    setTurns((ts) => [...ts, newTurn(text, undefined, files)]);
+    sendChat(text, undefined, { model }).catch(() => setTurns((ts) => [...ts.slice(0, -1), apply(ts[ts.length - 1], { kind: "error", code: "engine", detail: "" })]));
+  };
   const nowS = Math.floor(Date.now() / 1000);
 
   // A message typed in the box on another screen arrives here (each one once).
@@ -921,6 +929,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
             </div>
             <div className="ans">
               {tn.loading && <p className="mute small">{loadingLine(lang, tn, names)}</p>}
+              {routeLine(lang, tn, names) && <p className="mute small routeline" dir="auto" data-testid="chat-route">{routeLine(lang, tn, names)}</p>}
               {!tn.loading && busy(tn) && !tn.answer && !tn.codeAsk && !(tn.web && !tn.web.sources && !tn.web.failed) && <p className="mute small">{t(lang, "chat.thinking")}</p>}
               {tn.understood && tn.understood.text && (
                 <p className="small understood" dir="auto" data-testid="understood">💡 {t(lang, "web.understood")} {tn.understood.text}{tn.understood.deep && <span className="mute"> · {t(lang, "web.deep")}</span>}</p>
@@ -1039,6 +1048,12 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
                 </div>
               )}
               <p className="mute small" data-testid="chat-meta">{metaLine(lang, tn, names)}</p>
+              {offerBrain(tn) && (
+                <p className="small noprint">
+                  <button className="link" disabled={working} title={t(lang, "route.brainHint", { model: names[offerBrain(tn)!] ?? offerBrain(tn)! })}
+                    onClick={() => brainAgain(i)} data-testid="chat-brain">{t(lang, "route.brain")}</button>
+                </p>
+              )}
               {tn.done && tn.answer.trim() && <AnswerActions key={"q" + i + tn.user} lang={lang} turn={tn} strength={null} onOpenCorrections={onOpenCorrections} />}
               {tn.done && tn.answer.trim() && tn.done.finish !== "stopped_by_you" && <CorrectThis key={tn.user + i} lang={lang} question={tn.user} wrong={shownAnswer(lang, tn)} onOpen={onOpenCorrections} />}
             </div>

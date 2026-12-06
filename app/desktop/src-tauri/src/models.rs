@@ -155,6 +155,18 @@ impl ModelsDesk {
 
     /// The whole screen in one answer. `loaded`: (id, state) from the engine.
     pub fn view(&self, loaded: &[(String, &str, Option<u64>)], budget_mb: u64, reserve_mb: u64) -> ViewOut {
+        self.view_for(loaded, budget_mb, reserve_mb, None)
+    }
+
+    /// The big brain (R-U3): the first installed model the list gives for every-day questions.
+    pub fn brain(&self) -> Option<String> {
+        let installed = catalog::installed(&self.catalog, &self.models_dir);
+        let team = catalog::team(&self.catalog);
+        team.iter().find(|(j, _)| *j == Job::General)?.1.iter().find(|id| installed.iter().any(|(i, _)| &i == id)).cloned()
+    }
+
+    /// Like `view`, with `once` (R-U3) used instead of the chat's pick for this one question.
+    pub fn view_for(&self, loaded: &[(String, &str, Option<u64>)], budget_mb: u64, reserve_mb: u64, once: Option<&str>) -> ViewOut {
         let dl = self.dl.lock().unwrap().clone();
         let installed = catalog::installed(&self.catalog, &self.models_dir);
         let items = self.catalog.iter().map(|m| {
@@ -181,13 +193,14 @@ impl ModelsDesk {
         }).collect();
         let team = catalog::team(&self.catalog);
         let manual = self.manual.lock().unwrap().clone();
+        let pick = once.map(str::to_string).or_else(|| manual.clone());
         let in_mem: Vec<Loaded> = loaded.iter().filter(|(_, s, _)| *s == "loaded" || *s == "loading").map(|(id, _, size)| Loaded {
             id: id.clone(),
             size_mb: size.or_else(|| self.catalog.iter().find(|m| &m.id == id).map(|m| m.size_mb())).unwrap_or(0),
             pinned: self.catalog.iter().any(|m| &m.id == id && m.pinned),
             last_used: 0,
         }).collect();
-        let plans = ALL_JOBS.iter().map(|job| plan_out(*job, decide(*job, &team, &installed, manual.as_deref(), &in_mem, budget_mb, reserve_mb))).collect();
+        let plans = ALL_JOBS.iter().map(|job| plan_out(*job, decide(*job, &team, &installed, pick.as_deref(), &in_mem, budget_mb, reserve_mb))).collect();
         ViewOut { items, plans, manual, log: self.log.lock().unwrap().clone() }
     }
 

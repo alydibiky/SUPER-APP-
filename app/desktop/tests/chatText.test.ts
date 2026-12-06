@@ -2,7 +2,7 @@
 // must be exactly the words in order; meta lines must name the model and give exact seconds.
 import { describe, expect, it } from "vitest";
 import type { ChatEvent } from "../src/chat";
-import { apply, askLine, busy, errorLine, fromSaved, rowTitle, loadingLine, metaLine, newTurn, secs, shownAnswer } from "../src/chatText";
+import { apply, askLine, busy, errorLine, fromSaved, rowTitle, loadingLine, metaLine, newTurn, routeLine, secs, shownAnswer } from "../src/chatText";
 import type { Lang } from "../src/i18n";
 
 function rng(seed: number) {
@@ -72,7 +72,9 @@ describe("exact rules", () => {
   it("a stopped answer says so; an unknown error still reads well", () => {
     let tn = apply(newTurn("x"), { kind: "plan", job: "General", sure: true, model: "brain", why: "manual", unload: [] });
     tn = apply(tn, { kind: "done", model: "brain", finish: "stopped_by_you", first_ms: 245, total_ms: 300, load_ms: 420 });
-    expect(metaLine("en", tn, NAMES)).toBe("Everyday questions (the Brain) · Qwen3.8-Flash-Next GSQ-RCO Q2_0 + vision · your pick · first word in 0.2 s · loaded in 0.4 s · stopped by you");
+    expect(metaLine("en", tn, NAMES)).toBe("Everyday questions (the Brain) · Qwen3.8-Flash-Next GSQ-RCO Q2_0 + vision · your pick · first word in 0.2 s · stopped by you");
+    // R-U1 (2026-12-06): the load time moved to the line before the answer, said once
+    expect(routeLine("en", tn, NAMES)).toContain("loaded in 0.4 s");
     expect(metaLine("ar", tn, NAMES)).toContain("Qwen3.8-Flash-Next");
     expect(errorLine("en", "brand_new")).toBe("The engine stopped answering. It repairs itself; try again.");
   });

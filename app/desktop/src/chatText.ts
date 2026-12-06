@@ -21,6 +21,10 @@ export interface Turn {
   sure?: boolean;
   model?: string;
   why?: string;
+  /** R-U1: seconds the switch took (only when the model was loaded for this question). */
+  loadMs?: number;
+  /** R-U3: the big brain offered instead ("Answer with the big brain instead"). */
+  other?: string;
   unload: string[];
   loading: boolean;
   done?: { finish: string; first_ms: number | null; total_ms: number; load_ms: number };
@@ -81,6 +85,7 @@ export function apply(turn: Turn, e: ChatEvent): Turn {
   switch (e.kind) {
     case "plan": return { ...turn, job: e.job, sure: e.sure, model: e.model, why: e.why, unload: e.unload };
     case "loading": return { ...turn, loading: true, model: e.model };
+    case "route": return { ...turn, loading: false, model: e.model, loadMs: e.load_ms, other: e.other ?? undefined };
     case "token": return { ...turn, loading: false, answer: turn.answer + e.text };
     case "ask": return { ...turn, loading: false, ask: { code: e.code, detail: e.detail } };
     case "thinking": return { ...turn, loading: false, thinking: turn.thinking + e.text };
@@ -152,13 +157,35 @@ export function metaLine(lang: Lang, turn: Turn, names: Record<string, string>):
   const parts = [t(lang, "chat.meta", { job, model })];
   if (turn.why === "manual") parts.push(t(lang, "chat.yourPick"));
   if (turn.done?.first_ms != null) parts.push(t(lang, "chat.first", { s: secs(turn.done.first_ms) }));
-  if (turn.done && turn.done.load_ms > 0) parts.push(t(lang, "chat.loaded", { s: secs(turn.done.load_ms) }));
+  // the load time is said once, before the answer, by routeLine (R-U1)
+  if (turn.done && turn.done.load_ms > 0 && !routeLine(lang, turn, names)) parts.push(t(lang, "chat.loaded", { s: secs(turn.done.load_ms) }));
   if (turn.done?.finish === "stopped_by_you") parts.push(t(lang, "chat.stopped"));
   if (turn.done?.finish === "length") parts.push(t(lang, "chat.cut"));
   if (turn.web?.sources) parts.push(t(lang, "web.meta", { n: turn.web.sources.filter((s) => s.opened).length }));
   if (turn.web?.failed) parts.push(t(lang, "web.old"));
   return parts.join(" · ");
 }
+
+const ROUTE_JOBS = ["General", "EgyptianArabic", "Coding", "Search", "Photos", "SecondOpinion"];
+/** R-U1: "🔀 Arabic question → the Arabic expert (Jais-3) · loaded in 6.1 s". Only when this question
+ * made the app switch model (a load happened); "" otherwise, and for answers made by code. */
+export function routeLine(lang: Lang, turn: Turn, names: Record<string, string>): string {
+  // one source for the number, so a live chat and the same chat reopened always say the same
+  const ms = turn.loadMs ?? turn.done?.load_ms ?? 0;
+  if (!turn.model || !(ms > 0) || turn.why?.match(/^(tool_|hijri|money)/)) return "";
+  const name = names[turn.model] ?? turn.model;
+  const job = turn.job && ROUTE_JOBS.includes(turn.job) ? turn.job : "General";
+  const who = turn.why === "manual" ? t(lang, "route.yourPick") : t(lang, ("route.q." + job) as Key);
+  // the expert's title only when the job's own first choice answered ("best"); a stand-in (fallback) or
+  // Ali's pick is named as it is, never "the coder (big brain)"
+  const role = turn.why === "best" ? t(lang, ("route.who." + job) as Key, { model: name }) : name;
+  // a switch always took some time: never "loaded in 0.0 s"
+  return t(lang, "route.line", { who, role, s: secs(Math.max(ms, 100)) });
+}
+
+/** R-U3: the "Answer with the big brain instead" button, only after a whole answer from another model. */
+export const offerBrain = (turn: Turn): string | null =>
+  turn.other && turn.other !== turn.model && turn.done && turn.done.finish !== "stopped_by_you" && !turn.error ? turn.other : null;
 
 export function loadingLine(lang: Lang, turn: Turn, names: Record<string, string>): string {
   const model = names[turn.model ?? ""] ?? turn.model ?? "";
@@ -190,7 +217,7 @@ export function fromSaved(s: SavedTurn): Turn {
   return {
     ...(s.files?.length ? { files: s.files } : {}),
     user: s.user, answer: s.answer, thinking: s.thinking, job: s.job || undefined, sure: true, model: s.model || undefined, why: s.why || undefined,
-    unload: [], loading: false,
+    unload: [], loading: false, loadMs: s.load_ms, other: s.other ?? undefined,
     done: { finish: s.finish || "stop", first_ms: s.first_ms, total_ms: s.total_ms, load_ms: s.load_ms },
     ask: s.ask ? { code: s.ask[0], detail: s.ask[1] } : undefined,
     web: s.web ? { query: s.web.query, at: s.web.at || undefined, sources: s.web.failed ? undefined : s.web.sources, failed: s.web.failed ?? undefined, steps: s.web.steps ?? [], checked: s.web.checked ?? [], cites: s.web.cites ?? [], copies: s.web.copies ?? [], depth: s.web.depth || undefined, saved: s.web.saved ?? undefined } : undefined,

@@ -118,6 +118,7 @@ async fn chat_send(
     refresh: Option<bool>,
     money: Option<money_turn::MoneyFix>,
     attach: Option<bool>,
+    model: Option<String>,
 ) {
     let _ = tauri::async_runtime::spawn_blocking(move || {
         if attach == Some(true) {
@@ -141,6 +142,8 @@ async fn chat_send(
             chat.search_again();
         }
         chat.set_money_fix(money);
+        // R-U3: only a model on the list, and only for this one question
+        chat.set_model_once(model.filter(|m| desk.catalog.iter().any(|c| &c.id == m && c.helper_of.is_none())));
         chat.send_with(&host, &desk, &text, has_image, None, web, &mut |ev| {
             let _ = app.emit("chat", ev);
         });
