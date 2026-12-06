@@ -10,4 +10,8 @@ python-pptx==1.0.2   # MIT, github.com/scanny/python-pptx — PowerPoint files
 XlsxWriter==3.2.9    # BSD-2-Clause — needed by python-pptx for charts
 lxml==6.1.3          # BSD-3-Clause — XML for docx/pptx
 pillow==13.0.0.post1 # MIT-CMU (HPND) — images in pptx
-reportlab==5.0.1     # BSD-3-Clause, reportlab.com — PDF files (English only for now)
+reportlab==5.0.1     # BSD-3-Clause, reportlab.com — no longer makes PDFs (archived in archive/reportlab_pdf); kept for pptx/xlsx helpers
+# PDF-U1 + DOC-U2/U3 (Ali's ticks 2026-12-06): PDFs are printed by the browser engine (Microsoft Edge on Windows,
+# part of Windows 11; not shipped by us). Pages are read back and pictured with:
+pypdfium2==5.14.0    # BSD-3-Clause OR Apache-2.0, github.com/pypdfium2-team/pypdfium2 (PDFium inside: BSD-3-Clause, Google)
+# Fonts in files/fonts/: IBM Plex Sans + IBM Plex Sans Arabic 5.3.0 (@fontsource), SIL OFL 1.1, licence files kept next to them.

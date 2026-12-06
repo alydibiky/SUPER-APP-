@@ -29,11 +29,13 @@ export function fileInfo(lang: Lang, f: FileDetail): { text: string; warn: boole
 /** The tool line when no card is shown (refused, failed formulas sent back, Edit tapped). */
 export function fileLine(lang: Lang, n: ToolNote): string {
   const o = n.output;
+  if (o === "pages_failed") return t(lang, (n.file?.problems?.length === 1 ? "files.pagesFailed1" : "files.pagesFailed"), { n: localDigits(lang, String(n.file?.problems?.length ?? 0)), t: localDigits(lang, String(n.file?.tries ?? 1)) });
   if (o === "formulas_failed") return t(lang, "files.formulasFailed", { n: localDigits(lang, String(n.file?.failed.length ?? 0)), t: localDigits(lang, String(n.file?.tries ?? 1)) });
   if (o === "stopped") return t(lang, "files.stopped");
   if (o === "money_no") return t(lang, "files.moneyNo");
   const why = o.startsWith("refused:") ? o.slice(8) : o;
   if (why === "arabic_pdf" || why === "template") return t(lang, ("files.refused." + why) as Key);
+  if (why.startsWith("pdf_engine")) return t(lang, "files.refused.pdf_engine");
   return t(lang, "files.refused.other", { why });
 }
 
@@ -45,3 +47,31 @@ export const fileWorking = (lang: Lang, n: ToolNote) => t(lang, "files.working",
 /** F-U3: the money card's lines, [label, value]; the file name for its sub line. */
 export const moneyAskLines = (a: CodeAsk) => (a.money ?? []).map(([label, value]) => [LTR(label), LTR(value)] as [string, string]);
 export const moneyAskSub = (lang: Lang, a: CodeAsk) => t(lang, "files.ask.sub", { name: LTR(a.purpose) });
+
+/** DOC-U2/U3: one problem found on the made pages, in plain words. */
+export function pageProblem(lang: Lang, [page, what, detail]: [string, string, string]): string {
+  const p = localDigits(lang, page);
+  if (what === "missing") return t(lang, "files.page.missing", { w: LTR(detail) });
+  if (what === "edge") return t(lang, "files.page.edge", { p });
+  if (what === "empty") return t(lang, "files.page.empty", { p });
+  return t(lang, "files.page.other", { what: LTR(what) });
+}
+
+/** DOC-U2/U3: what code checked on the pages (✓ line), or that problems are left (coral). Null when the
+ *  file has no pages read back (Excel, or Word/PowerPoint until the drawing engine is there). */
+export function pageCheck(lang: Lang, f: FileDetail): { text: string; warn: boolean } | null {
+  if (!f.pages) return null;
+  const n = localDigits(lang, String(f.pages));
+  const left = f.problems ?? [];
+  if (left.length) return { text: t(lang, left.length === 1 ? "files.pages.left1" : "files.pages.left", { n: localDigits(lang, String(left.length)) }), warn: true };
+  return { text: t(lang, f.pages === 1 ? "files.pages.ok1" : "files.pages.ok", { n }), warn: false };
+}
+
+/** "✎ Fixed before showing you: …" — what earlier tries got wrong (at most 3 named). */
+export function pageFixed(lang: Lang, f: FileDetail): string {
+  const fx = f.fixed ?? [];
+  if (!fx.length) return "";
+  const named = fx.slice(0, 3).map((x) => pageProblem(lang, x)).join("; ");
+  const more = fx.length > 3 ? " " + t(lang, "files.fixed.more", { n: localDigits(lang, String(fx.length - 3)) }) : "";
+  return t(lang, "files.fixed", { what: named }) + more;
+}

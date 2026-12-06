@@ -3,6 +3,7 @@
 import { PREVIEW_MATHS } from "./mathsPreview";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { PREVIEW_PAGE_1 } from "./previewPages";
 import { inTauri } from "./engine";
 
 export type ChatEvent =
@@ -73,7 +74,11 @@ export interface CodeDetail { code: string; stdout: string; stderr: string; exit
 /** C-U2: the code wants the internet or to save files: Allow once / No. files: [name, bytes]. */
 export interface CodeAsk { id: number; why: "internet" | "save" | "money" | "price" | "forget"; purpose: string; code: string; files: [string, number][]; money?: [string, string, string][]; /** M-U2/M-U4: [group, text, id] */ facts?: [string, string, string][] }
 /** F-U1–U4 (src-tauri/src/file_tool.rs FileDetail): the file card. failed: [where, formula, why]; money: [label, value, cell]. */
-export interface FileDetail { kind: string; name: string; path: string; size: number; formulas: number; formulas_ok: number; failed: [string, string, string][]; money: [string, string, string][]; rtl: boolean; template: string; tries: number }
+export interface FileDetail {
+  kind: string; name: string; path: string; size: number; formulas: number; formulas_ok: number; failed: [string, string, string][]; money: [string, string, string][]; rtl: boolean; template: string; tries: number;
+  /** DOC-U2/U3: pages, small pictures of the first pages, what code checked, problems left, problems fixed on earlier tries ([page, what, detail]). */
+  pages?: number; pictures?: string[]; checked?: string[]; problems?: [string, string, string][]; fixed?: [string, string, string][];
+}
 
 /** F-U1: Open the file, or show it in its folder (only files the app saved in Documents › Super App). */
 export async function fileOpen(path: string, folder: boolean): Promise<void> {
@@ -630,7 +635,7 @@ function previewTools(text: string, ar: boolean): { events: ["call" | "done", To
  *  code is written by the model and runs in the locked box in Rust. */
 function previewCode(text: string): ((emit: (e: ChatEvent) => void) => Promise<{ events: ["call" | "done", ToolNote][]; answer: string; check?: ToolCheck }>) | null {
   if (/pays after|forget|انسى/i.test(text)) return previewMemory(text);
-  if (/excel|xlsx|word|docx|ملف/i.test(text)) return previewFile(text);
+  if (/excel|xlsx|word|docx|pdf|ملف/i.test(text)) return previewFile(text);
   if (!/average|متوسط|run code|table|جدول/i.test(text)) return null;
   const save = /table|جدول|save|احفظ/i.test(text);
   const purpose = save ? "Make the day-rate table as rates.csv" : "Average of the three day rates";
@@ -661,6 +666,8 @@ function previewCode(text: string): ((emit: (e: ChatEvent) => void) => Promise<{
 const PREVIEW_MONEY: [string, string, string][] = [["LTM 1100", "6,000", "D2"], ["Grove GMK", "2,551.50", "D3"], ["Subtotal", "8,551.50", "D4"], ["VAT 15%", "1,282.73", "D5"], ["Total", "9,834.23", "D6"]];
 function previewFile(text: string) {
   const word = /word|docx/i.test(text);
+  const pdf = /pdf/i.test(text);
+  if (pdf) return previewPdf();
   const name = word ? "Letter Al-Sayer.docx" : "Quote Al-Sayer.xlsx";
   return async (emit: (e: ChatEvent) => void) => {
     emit({ kind: "checking" });
@@ -679,6 +686,33 @@ function previewFile(text: string) {
       events: [["done", done]] as ["call" | "done", ToolNote][],
       answer: word ? "I wrote the letter to Al-Sayer Group in Arabic on your letterhead (preview)." : allow ? "Done: the quote for Al-Sayer Group comes to 9,834.23 KWD with VAT (preview)." : "OK, I didn't make it. What should I change (preview)?",
       check: { numbers: !word && allow ? 1 : 0, unknown: [], verdict: "ok" },
+    };
+  };
+}
+
+/** PDF-U1 + DOC-U2/U3 preview: the real maker's Arabic quote (6,350.000 KWD). Try 1 had a table too wide for
+ *  the page (caught by code, sent back to the AI); try 2 is the one Ali sees, with what was checked and fixed. */
+function previewPdf() {
+  const name = "Quote Al-Sayer.pdf";
+  const money: [string, string, string][] = [["LTM 1100 day rate", "6,000.000", "D2"], ["Transport to site and back", "350.000", "D3"], ["Total", "6,350.000", "D4"]];
+  return async (emit: (e: ChatEvent) => void) => {
+    emit({ kind: "checking" });
+    const call: ToolNote = { tool: "make_file", ok: false, input: "Quote Al-Sayer", output: "" };
+    emit({ kind: "tool", phase: "call", note: call });
+    await new Promise((r) => setTimeout(r, 300));
+    const fixed: [string, string, string][] = [["0", "missing", "C7"], ["0", "missing", "C8"]];
+    const tryOne: ToolNote = { ...call, output: "pages_failed", file: { kind: "pdf", name, path: "", size: 0, formulas: 3, formulas_ok: 3, failed: [], money: [], rtl: true, template: "", tries: 1, pages: 1, problems: fixed } };
+    emit({ kind: "tool", phase: "done", note: tryOne });
+    emit({ kind: "tool", phase: "call", note: call });
+    const allow = await new Promise<boolean>((res) => { previewCodeAnswer = res; emit({ kind: "code_ask", ask: { id: 3, why: "money", purpose: name, code: "", files: [], money } }); });
+    previewCodeAnswer = null;
+    const file: FileDetail = { kind: "pdf", name, path: allow ? "C:\\Users\\Ali\\Documents\\Super App\\" + name : "", size: 32898, formulas: 3, formulas_ok: 3, failed: [], money, rtl: true, template: "", tries: 2,
+      pages: 1, pictures: [PREVIEW_PAGE_1], checked: ["words", "numbers", "edges", "empty pages"], problems: [], fixed };
+    const done: ToolNote = { tool: "make_file", ok: allow, input: "Quote Al-Sayer", output: allow ? "saved" : "money_no", file };
+    return {
+      events: [["done", done]] as ["call" | "done", ToolNote][],
+      answer: allow ? "Done: the quote for Al-Sayer Group as a PDF, 6,350.000 KWD (preview)." : "OK, I didn't make it. What should I change (preview)?",
+      check: { numbers: allow ? 1 : 0, unknown: [], verdict: "ok" },
     };
   };
 }

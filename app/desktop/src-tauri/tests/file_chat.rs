@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use superapp_desktop_lib::chat::{ChatDesk, ChatEvent};
 use superapp_desktop_lib::code_tool::CodeAsk;
-use superapp_desktop_lib::file_tool::{find_maker, open_saved, FileTool};
+use superapp_desktop_lib::file_tool::{find_browser, find_maker, open_saved, FileTool};
 use superapp_desktop_lib::tool_box::{ToolBox, ToolNote};
 use superapp_engine::stream::{Answer, ChatError, Msg, Piece, ToolCall};
 
@@ -14,7 +14,7 @@ fn tmp(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("sa_fi
 fn desk(name: &str) -> (ChatDesk, PathBuf) {
     let d = tmp(name);
     let docs = d.join("Super App");
-    let f = FileTool { python: "python3".into(), maker: find_maker(None).expect("maker.py"), work: d.join("work"), templates: docs.join("Templates"), save_dir: docs };
+    let f = FileTool { python: "python3".into(), maker: find_maker(None).expect("maker.py"), work: d.join("work"), templates: docs.join("Templates"), save_dir: docs, browser: find_browser(), fixed: Default::default() };
     (ChatDesk::default().with_tools(ToolBox { files: Some(f), ..Default::default() }), d)
 }
 fn ans(text: &str, calls: Vec<ToolCall>) -> Answer { Answer { text: text.into(), thinking: String::new(), finish: if calls.is_empty() { "stop".into() } else { "tool_calls".into() }, first_ms: Some(1), total_ms: 2, pieces: 1, tool_calls: calls } }
@@ -103,14 +103,50 @@ fn failed_formulas_go_back_to_the_ai() {
 }
 
 #[test]
-fn arabic_word_works_arabic_pdf_says_why() {
+fn arabic_word_and_arabic_pdf_both_work() {
+    // PDF-U1 (Ali 2026-12-06): Arabic PDFs are printed by the browser engine; they were refused before
     let (d, _) = desk("ar");
     let doc = json!({"type": "docx", "name": "عرض سعر", "rtl": true, "money": false, "blocks": [{"p": "السادة مجموعة الساير"}]});
     let (_, ev, _, _) = turn(&d, vec![ans("", vec![make(doc)]), ans("تمام.", vec![])], "اعمل عرض", true);
     assert_eq!(notes(&ev)[0].file.as_ref().unwrap().name, "عرض سعر.docx");
-    let pdf = json!({"type": "pdf", "name": "عرض", "blocks": [{"p": "السادة"}]});
-    let (_, ev, bodies, _) = turn(&d, vec![ans("", vec![make(pdf)]), ans("PDF can't hold Arabic yet; here is Word instead.", vec![])], "pdf", true);
-    assert_eq!(notes(&ev)[0].output, "refused:arabic_pdf");
+    let pdf = json!({"type": "pdf", "name": "عرض", "money": false, "blocks": [{"p": "السادة مجموعة الساير"}, {"table": {"rows": [["البند", "KWD"], ["ونش LTM 1100", 6000]]}}]});
+    let (_, ev, _, _) = turn(&d, vec![ans("", vec![make(pdf)]), ans("تمام.", vec![])], "pdf", true);
+    let n = &notes(&ev)[0];
+    assert_eq!(n.output, "saved");
+    let f = n.file.as_ref().unwrap();
+    assert!(f.rtl && f.pages == 1 && f.problems.is_empty() && f.fixed.is_empty(), "{f:?}");
+    assert_eq!(f.pictures.len(), 1);
+    assert!(f.pictures[0].starts_with("data:image/jpeg;base64,"));
+    assert_eq!(f.checked, vec!["words", "numbers", "edges", "empty pages"]);
+}
+
+#[test]
+fn a_cut_off_pdf_goes_back_to_the_ai_then_is_fixed() {
+    // DOC-U2: a table too wide for the page (16 columns of big numbers, which never break) is caught by
+    // code; the AI splits it and Ali only sees the fixed file
+    let (d, _) = desk("cut");
+    let head: Vec<String> = std::iter::once("Month".to_string()).chain((0..16).map(|i| format!("C{i}"))).collect();
+    let row: Vec<serde_json::Value> = std::iter::once(json!("Jan")).chain((0..16).map(|i| json!(1234567890.125 + i as f64))).collect();
+    let bad = json!({"type": "pdf", "name": "Fleet", "money": false, "blocks": [{"table": {"rows": [head, row]}}]});
+    let good = json!({"type": "pdf", "name": "Fleet", "money": false, "blocks": [{"table": {"rows": [["Month", "C0", "C1"], ["Jan", 1234567890.125, 1234567891.125]]}}]});
+    let (_, ev, bodies, _) = turn(&d, vec![ans("", vec![make(bad)]), ans("", vec![make(good)]), ans("Done.", vec![])], "fleet pdf", true);
+    let n = notes(&ev);
+    assert_eq!(n.iter().map(|x| x.output.as_str()).collect::<Vec<_>>(), vec!["pages_failed", "saved"]);
+    assert!(bodies[1].to_string().contains("page_problems"), "{}", bodies[1]);
+    let f = n[1].file.as_ref().unwrap();
+    assert!(f.problems.is_empty());
+    assert!(!f.fixed.is_empty(), "the card says what was fixed");
+}
+
+#[test]
+fn no_pdf_engine_says_why() {
+    let d0 = tmp("noeng");
+    let docs = d0.join("Super App");
+    let f = FileTool { python: "python3".into(), maker: find_maker(None).unwrap(), work: d0.join("work"), templates: docs.join("Templates"), save_dir: docs, browser: Some("/no/such/edge".into()), fixed: Default::default() };
+    let d = ChatDesk::default().with_tools(ToolBox { files: Some(f), ..Default::default() });
+    let pdf = json!({"type": "pdf", "name": "x", "money": false, "blocks": [{"p": "hello"}]});
+    let (_, ev, bodies, _) = turn(&d, vec![ans("", vec![make(pdf)]), ans("Here it is as Word.", vec![])], "pdf", true);
+    assert_eq!(notes(&ev)[0].output, "refused:pdf_engine");
     assert!(bodies[1].to_string().contains("offer Ali the same file as Word"));
 }
 

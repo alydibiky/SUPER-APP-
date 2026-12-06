@@ -13,7 +13,8 @@ A cell may be a number, text, a formula ("=B2*C2"), null, or {"v": ..., "bold": 
 Tables in Word, PDF and PowerPoint may use formulas too: A1 is the table's top-left cell. Code works
 every formula out (formulas.py); the document shows code's value, and the report lists what failed.
 
-Usage: python -I maker.py <out_dir> [templates_dir]   (writes <out_dir>/<safe name>, nothing else)
+Usage: python -I maker.py <out_dir> [templates_dir] [--browser=<Edge/Chromium exe>]
+       (writes <out_dir>/<safe name>, nothing else; PDFs are printed by that browser engine)
 """
 from __future__ import annotations
 
@@ -133,6 +134,20 @@ def money_text(v: Fraction) -> str:
 def display(v, fmt: str | None = None) -> str:
     """A worked-out value as text in a Word/PDF/PowerPoint table."""
     if isinstance(v, Fraction):
+        m = re.fullmatch(r"(#,##0|0)(?:\.(0+))?", (fmt or "").strip())
+        if m:
+            # exactly as Excel shows this format: that many decimals (KWD has 3), thousands only with ","
+            from formulas import excel_round
+            places = len(m.group(2) or "")
+            x = excel_round(v, places)
+            sign = "-" if x < 0 else ""
+            x = abs(x)
+            whole = x.numerator // x.denominator
+            frac = x - whole
+            text = f"{whole:,}" if m.group(1) == "#,##0" else str(whole)
+            if places:
+                text += "." + str(int(frac * 10 ** places)).rjust(places, "0")
+            return sign + text
         if fmt and "0.00" in fmt:
             return money_text(v) if v.denominator != 1 else f"{v.numerator:,}.00"
         return money_text(v) if (abs(v) >= 1000 or v.denominator != 1) else show(v)
@@ -347,44 +362,53 @@ def make_pptx(spec, path, template):
     return merge_books(books)
 
 
-def make_pdf(spec, path, template):
-    if any(ARABIC.search(t) for t in all_texts(spec)) or spec.get("rtl"):
-        # Arabic in a PDF needs letter shaping and right-to-left order: waiting for Ali's choice
-        raise Refused("arabic_pdf")
-    from reportlab.lib import colors
-    from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import getSampleStyleSheet
-    from reportlab.platypus import ListFlowable, ListItem, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-    from xml.sax.saxutils import escape
-    st = getSampleStyleSheet()
-    story, books = [], []
-    if spec.get("title"):
-        story.append(Paragraph(escape(str(spec["title"])[:300]), st["Title"]))
+def pdf_page(spec):
+    """PDF-U1: the AI's spec → (one HTML page, words that must be in the PDF, formula books)."""
+    from pdf_html import html_doc, is_rtl
+    books, tables = [], []
     for b in spec.get("blocks") or []:
-        if "h1" in b:
-            story.append(Paragraph(escape(str(b["h1"])[:300]), st["Heading1"]))
-        elif "h2" in b:
-            story.append(Paragraph(escape(str(b["h2"])[:300]), st["Heading2"]))
-        elif "p" in b:
-            story.append(Paragraph(escape(str(b["p"])), st["BodyText"]))
-        elif "bullets" in b:
-            story.append(ListFlowable([ListItem(Paragraph(escape(str(x)), st["BodyText"])) for x in b["bullets"][:500]], bulletType="bullet"))
-        elif "table" in b:
-            rows = b["table"].get("rows") or []
+        if isinstance(b, dict) and "table" in b:
+            rows = (b["table"] or {}).get("rows") or []
             if not rows:
+                tables.append([])
                 continue
             book = table_book(rows, f"Table{len(books) + 1}")
             books.append(book)
             sheet = list(book.sheets)[0]
             ncol = max(len(r) for r in rows)
-            data = [[cell_text(book, sheet, r, c, *(cell_raw(row[c - 1]) if c <= len(row) else (None, {}))) for c in range(1, ncol + 1)] for r, row in enumerate(rows, 1)]
-            t = Table(data, repeatRows=1)
-            t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.5, colors.grey), ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-                                   ("VALIGN", (0, 0), (-1, -1), "TOP")]))
-            story.append(t)
-        story.append(Spacer(1, 6))
-    SimpleDocTemplate(path, pagesize=A4, title=str(spec.get("title") or "")[:200]).build(story or [Spacer(1, 1)])
+
+            def shown(r, row, c):
+                raw, style = cell_raw(row[c - 1]) if c <= len(row) else (None, {})
+                return (cell_text(book, sheet, r, c, raw, style), bool(style.get("bold")))
+            tables.append([[shown(r, row, c) for c in range(1, ncol + 1)] for r, row in enumerate(rows, 1)])
+    texts = all_texts(spec)
+    rtl = is_rtl(spec, texts)
+    spec["rtl"] = rtl
+    expect = [t for t in texts if not is_formula(t)] + [str(c[0]) for t in tables for row in t for c in row]
+    return html_doc(spec, tables, rtl), expect, books
+
+
+def make_pdf(spec, path, template):
+    """Printed by the browser engine (Arabic shaped, right to left); read back by pages.py in build()."""
+    from pdf_html import PrintError, print_pdf
+    page_html, expect, books = pdf_page(spec)
+    spec["_expect"] = expect
+    page = os.path.join(os.path.dirname(path), "_page.html")
+    with open(page, "w", encoding="utf-8") as f:
+        f.write(page_html)
+    try:
+        print_pdf(ENGINE.get("browser", ""), page, path)
+    except PrintError as ex:
+        raise Refused(str(ex)) from ex
+    finally:
+        try:
+            os.remove(page)
+        except OSError:
+            pass
     return merge_books(books)
+
+
+ENGINE: dict = {}
 
 
 MAKERS = {"xlsx": make_xlsx, "docx": make_docx, "pptx": make_pptx, "pdf": make_pdf}
@@ -415,6 +439,11 @@ def build(spec: dict, out_dir: str, templates_dir: str | None = None) -> dict:
         ok, bad = check_all(book)
         texts = all_texts(spec)
         money = is_money(spec, texts)
+        look = {}
+        if kind == "pdf":
+            # DOC-U2/U3: read the made PDF back, page by page, before Ali sees it
+            import pages as page_check
+            look = page_check.check(path, spec.get("_expect") or [])
         return {
             "ok": True, "type": kind, "name": name, "path": path, "size": os.path.getsize(path),
             "formulas": len(ok) + len(bad), "formulas_ok": len(ok),
@@ -423,6 +452,7 @@ def build(spec: dict, out_dir: str, templates_dir: str | None = None) -> dict:
             "money": money,
             "money_lines": money_view(book, ok) if money else [],
             "rtl": bool(spec.get("rtl")),
+            **look,
         }
     except Refused as r:
         return {"ok": False, "refused": r.code, "detail": r.detail}
@@ -431,8 +461,12 @@ def build(spec: dict, out_dir: str, templates_dir: str | None = None) -> dict:
 
 
 def main() -> None:
-    out_dir = sys.argv[1]
-    templates = sys.argv[2] if len(sys.argv) > 2 else None
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    for a in sys.argv[1:]:
+        if a.startswith("--browser="):
+            ENGINE["browser"] = a.split("=", 1)[1]
+    out_dir = args[0]
+    templates = args[1] if len(args) > 1 else None
     try:
         spec = json.loads(sys.stdin.read())
     except ValueError:

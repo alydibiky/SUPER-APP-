@@ -32,6 +32,10 @@ pub struct FileTool {
     pub save_dir: PathBuf,
     /// Documents/Super App/Templates
     pub templates: PathBuf,
+    /// PDF-U1: the browser engine that prints PDFs (Edge on Windows; Chromium while developing).
+    pub browser: Option<PathBuf>,
+    /// Page problems of earlier tries in this answer, shown as "fixed before showing you".
+    pub fixed: std::sync::Mutex<Vec<[String; 3]>>,
 }
 
 /// The file card (saved with the chat).
@@ -51,6 +55,19 @@ pub struct FileDetail {
     pub rtl: bool,
     pub template: String,
     pub tries: usize,
+    /// DOC-U2/U3: pages, small pictures of the first pages (data: URLs), what code checked,
+    /// and what it found: [page ("0" = the whole file), what (missing / edge / empty), detail].
+    #[serde(default)]
+    pub pages: u32,
+    #[serde(default)]
+    pub pictures: Vec<String>,
+    #[serde(default)]
+    pub checked: Vec<String>,
+    #[serde(default)]
+    pub problems: Vec<[String; 3]>,
+    /// Problems found on earlier tries that the AI fixed before Ali saw the file.
+    #[serde(default)]
+    pub fixed: Vec<[String; 3]>,
 }
 
 /// The templates Ali keeps (plain files only, newest names first is not needed: sorted by name).
@@ -71,7 +88,7 @@ pub fn spec(templates: &[String]) -> ToolSpec {
     let t = if templates.is_empty() { "Ali has no company templates yet.".to_string() } else { format!("Ali's company templates (use one when it fits, by exact name): {}.", templates.join(", ")) };
     ToolSpec {
         name: "make_file".into(),
-        description: format!("Make a Word (docx), Excel (xlsx), PowerPoint (pptx) or PDF file for Ali, the way Claude does. You write all the content and the Excel formulas; code builds the file, works every formula out again and saves it in Documents/Super App (never replacing a file). Use formulas for every total so code can check them; in Word/PDF/PowerPoint tables a formula uses the table's own cells (A1 = top-left). Set money for quotes, invoices and prices: Ali sees code's numbers first. Set rtl for Arabic. PDF is English only for now (offer Word for Arabic). {t}"),
+        description: format!("Make a Word (docx), Excel (xlsx), PowerPoint (pptx) or PDF file for Ali, the way Claude does. You write all the content and the Excel formulas; code builds the file, works every formula out again and saves it in Documents/Super App (never replacing a file). Use formulas for every total so code can check them; in Word/PDF/PowerPoint tables a formula uses the table's own cells (A1 = top-left). Set money for quotes, invoices and prices: Ali sees code's numbers first. Set rtl for Arabic. PDFs can be Arabic or English (printed right to left when Arabic). After a PDF is made, code reads every page back: a word or number missing, cut off at the edge (e.g. a table with too many columns) or an empty page comes back to you to fix. {t}"),
         parameters: json!({
             "type": "object",
             "properties": {
@@ -81,6 +98,7 @@ pub fn spec(templates: &[String]) -> ToolSpec {
                 "rtl": { "type": "boolean", "description": "Arabic, right to left" },
                 "money": { "type": "boolean", "description": "A quote, invoice or prices" },
                 "template": { "type": "string", "description": "One of Ali's templates, exact name" },
+                "accent": { "type": "string", "description": "pdf: heading colour as #RRGGBB (optional)" },
                 "sheets": { "type": "array", "description": "xlsx", "items": { "type": "object", "properties": {
                     "name": { "type": "string" }, "rows": rows.clone(),
                     "widths": { "type": "array", "items": { "type": "number" } },
@@ -94,10 +112,12 @@ pub fn spec(templates: &[String]) -> ToolSpec {
 }
 
 /// Run maker.py once: spec in, report out (a new folder per call, removed after).
-pub fn build(python: &Path, maker: &Path, out: &Path, templates: &Path, spec: &Value) -> Result<Value, String> {
+pub fn build(python: &Path, maker: &Path, out: &Path, templates: &Path, browser: Option<&Path>, spec: &Value) -> Result<Value, String> {
     std::fs::create_dir_all(out).map_err(|e| format!("disk: {e}"))?;
-    let mut c = Command::new(python)
-        .arg("-I").arg(maker).arg(out).arg(templates)
+    let mut cmd = Command::new(python);
+    cmd.arg("-I").arg(maker).arg(out).arg(templates);
+    if let Some(b) = browser { cmd.arg(format!("--browser={}", b.display())); }
+    let mut c = cmd
         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
         .spawn().map_err(|e| format!("start: {e}"))?;
     c.stdin.take().ok_or("no stdin")?.write_all(spec.to_string().as_bytes()).map_err(|e| format!("send: {e}"))?;
@@ -123,6 +143,7 @@ impl FileTool {
     pub fn run(&self, c: &ToolCall, failed: &mut usize, ask: &mut dyn FnMut(CodeAsk) -> bool, note: &mut Option<ToolNote>) -> ToolOut {
         let spec: Value = serde_json::from_str(&c.arguments).unwrap_or(json!({}));
         let kind = spec["type"].as_str().unwrap_or("").to_lowercase();
+        if *failed == 0 { self.fixed.lock().unwrap_or_else(|e| e.into_inner()).clear(); } // a new answer
         let mut n = ToolNote { tool: "make_file".into(), input: spec["name"].as_str().unwrap_or("").chars().take(120).collect(), ..Default::default() };
         let mut d = FileDetail { kind: kind.clone(), tries: *failed + 1, template: spec["template"].as_str().unwrap_or("").into(), ..Default::default() };
         let finish = |n: &mut ToolNote, d: FileDetail, out: &str, ok: bool, note: &mut Option<ToolNote>| { n.ok = ok; n.output = out.into(); n.file = Some(Box::new(d)); *note = Some(n.clone()); };
@@ -132,7 +153,7 @@ impl FileTool {
         }
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|x| x.as_nanos()).unwrap_or(0);
         let out = self.work.join(format!("make-{}-{stamp}-{}", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
-        let r = build(&self.python, &self.maker, &out, &self.templates, &spec);
+        let r = build(&self.python, &self.maker, &out, &self.templates, self.browser.as_deref(), &spec);
         let clean = || { let _ = std::fs::remove_dir_all(&out); };
         let r = match r {
             Ok(r) => r,
@@ -143,7 +164,7 @@ impl FileTool {
             let why = r["refused"].as_str().unwrap_or("failed").to_string();
             finish(&mut n, d, &format!("refused:{why}"), false, note);
             let help = match why.as_str() {
-                "arabic_pdf" => "Arabic can't go in a PDF yet: offer Ali the same file as Word (docx, rtl) instead",
+                "pdf_engine" | "pdf_engine_failed" | "pdf_engine_slow" => "the PDF printer (Microsoft Edge's engine) isn't working on this laptop: offer Ali the same file as Word (docx) instead",
                 "template" => "that template isn't in Ali's Templates folder: use one listed, or none",
                 "type" => "type must be docx, xlsx, pptx or pdf",
                 _ => "check the spec and try again",
@@ -158,7 +179,22 @@ impl FileTool {
         let three = |v: &Value, keys: [&str; 3]| -> [String; 3] { keys.map(|k| v[k].as_str().unwrap_or("").to_string()) };
         d.failed = r["failed"].as_array().into_iter().flatten().map(|f| three(f, ["where", "formula", "why"])).collect();
         d.money = r["money_lines"].as_array().into_iter().flatten().filter_map(|l| l.as_array()).map(|l| [0, 1, 2].map(|i| l.get(i).and_then(|x| x.as_str()).unwrap_or("").to_string())).collect();
+        d.pages = r["pages"].as_u64().unwrap_or(0) as u32;
+        d.pictures = r["pictures"].as_array().into_iter().flatten().filter_map(|x| x.as_str()).filter(|x| x.starts_with("data:image/jpeg;base64,")).map(String::from).collect();
+        d.checked = r["checked"].as_array().into_iter().flatten().filter_map(|x| x.as_str()).map(String::from).collect();
+        d.problems = r["problems"].as_array().into_iter().flatten().map(|p| [p["page"].as_u64().unwrap_or(0).to_string(), p["what"].as_str().unwrap_or("").to_string(), p["detail"].as_str().unwrap_or("").to_string()]).collect();
+        d.fixed = self.fixed.lock().unwrap_or_else(|e| e.into_inner()).clone();
         let built = PathBuf::from(r["path"].as_str().unwrap_or(""));
+        // DOC-U2: a page problem (a word missing or cut off at the edge, an empty page) goes back to the AI first
+        if !d.problems.is_empty() && *failed + 1 < MAX_TRIES {
+            *failed += 1;
+            clean();
+            let left = MAX_TRIES - *failed;
+            let probs = d.problems.clone();
+            self.fixed.lock().unwrap_or_else(|e| e.into_inner()).extend(probs.iter().cloned());
+            finish(&mut n, d, "pages_failed", false, note);
+            return ToolOut { content: json!({ "ok": false, "page_problems": probs, "next": format!("the made pages were checked and these words are missing, cut off at the page edge, or a page is empty: shorten long lines, split wide tables (fewer columns or shorter cells), then call make_file again ({left} tries left)") }).to_string(), ok: false };
+        }
         // F-U2: a failed formula goes back to the AI first (its last try is saved, with the failures shown)
         if !d.failed.is_empty() && *failed + 1 < MAX_TRIES {
             *failed += 1;
@@ -193,6 +229,21 @@ impl FileTool {
             Err(e) => { finish(&mut n, d, "refused:disk", false, note); ToolOut::err(&format!("couldn't save: {e}")) }
         }
     }
+}
+
+/// PDF-U1: the browser engine that prints PDFs. On Windows, Microsoft Edge (part of Windows 11, the same
+/// engine as the app's WebView2); while developing, SUPERAPP_BROWSER or the test Chromium.
+pub fn find_browser() -> Option<PathBuf> {
+    let mut c: Vec<PathBuf> = vec![];
+    if let Some(p) = std::env::var_os("SUPERAPP_BROWSER") { c.push(p.into()); }
+    if cfg!(windows) {
+        for v in ["ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"] {
+            if let Some(base) = std::env::var_os(v) { c.push(PathBuf::from(base).join("Microsoft").join("Edge").join("Application").join("msedge.exe")); }
+        }
+    } else {
+        c.extend(["/opt/pw-browsers/chromium", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome", "/usr/bin/microsoft-edge"].map(PathBuf::from));
+    }
+    c.into_iter().find(|p| p.is_file())
 }
 
 /// The maker next to the app (or the source folder while developing).

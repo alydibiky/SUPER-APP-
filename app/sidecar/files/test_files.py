@@ -19,6 +19,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import formulas as F  # noqa: E402
 import maker  # noqa: E402
 
+# PDF-U1: PDFs are printed by a browser engine (Edge on Windows; Chromium while developing)
+BROWSER = os.environ.get("SA_BROWSER", "/opt/pw-browsers/chromium")
+maker.ENGINE["browser"] = BROWSER
+
 N = int(os.environ.get("FILES_N", "2500"))
 FROM = int(os.environ.get("FILES_FROM", "1"))
 
@@ -231,7 +235,17 @@ class Files(unittest.TestCase):
         for t in ["../x.docx", "/etc/x.docx", "missing.docx", "a.xlsx"]:
             self.assertEqual(maker.build({"type": "docx", "template": t, "blocks": [{"p": "x"}]}, out, tpl).get("refused"), "template", t)
         self.assertEqual(maker.build({"type": "exe"}, out)["refused"], "type")
-        self.assertEqual(maker.build({"type": "pdf", "title": "عرض سعر"}, out)["refused"], "arabic_pdf")
+        # PDF-U1 (Ali 2026-12-06): Arabic PDFs are made now (they were refused before his pick)
+        res = maker.build({"type": "pdf", "title": "عرض سعر"}, out)
+        self.assertTrue(res["ok"], res)
+        self.assertTrue(res["rtl"])
+        self.assertEqual(res["problems"], [])
+        # no browser engine on the laptop: refused with a reason, nothing made
+        maker.ENGINE["browser"] = "/no/such/browser"
+        try:
+            self.assertEqual(maker.build({"type": "pdf", "title": "x"}, tempfile.mkdtemp())["refused"], "pdf_engine")
+        finally:
+            maker.ENGINE["browser"] = BROWSER
 
     def test_template_is_used(self):
         import docx

@@ -749,6 +749,9 @@ pub fn run() {
                                 work: data.as_ref().map(|d| d.join("files-work")).unwrap_or_else(|| std::env::temp_dir().join("superapp-files")),
                                 templates: docs.join("Templates"),
                                 save_dir: docs,
+                                // PDF-U1: Microsoft Edge's engine prints PDFs (part of Windows 11)
+                                browser: file_tool::find_browser(),
+                                fixed: Default::default(),
                             }
                         }),
                     }),

@@ -2062,3 +2062,50 @@ export function actAction(e: ActEvent) {
 | local time | التوقيت المحلي | the laptop's own clock and time zone |
 | filter chip | زرار فلتر | a small button that shows only one kind of line |
 | retention | مدة الاحتفاظ | how long old things are kept before deletion |
+
+## Lesson 46 — Documents like Claude: print, then look at every page (مستندات زي Claude: اطبع، وبص على كل صفحة)
+
+**1. What we built and why.**
+*Analogy:* a careful secretary types a letter, prints it, then **holds the printed page up and reads it** before handing it to the boss: is every number there? Did the table fall off the edge of the paper? Is there a blank page? If something is wrong, she fixes it and prints again. The boss only ever sees the good copy.
+*Real explanation:* you ticked PDF-U1, PDF-U2 and DOC-U1–U3:
+- The AI writes and designs the document. `pdf_html.py` turns it into one web page: headings, tables, Arabic right to left, your gold heading colour, IBM Plex fonts.
+- The **browser engine** prints that page to PDF. On Windows that's Microsoft Edge's engine, the same one inside the app's window (WebView2). It joins Arabic letters properly, so Arabic PDFs work now.
+- `pages.py` reads the PDF back **like Claude does**: it rebuilds every line from where each letter sits on the page, checks that every word and number the AI wrote is there, that nothing touches the paper's edge, and that no page is empty. It also makes a small picture of each page for the file card.
+- If a check fails, the problems go back to the AI (up to 3 tries). The card then says "✎ Fixed before showing you: …".
+
+**2. The key code** (`pages.py`, the number rule, simplified):
+```python
+nums = set()
+for line in found_lines:                 # lines rebuilt from letter positions
+    nums.update(NUM.findall(norm(line)))  # every whole number on the page: "1,200", "6,350.000"
+for word, shown in tokens(expected):      # every word the AI wrote
+    if NUM.fullmatch(norm(shown)):
+        if norm(shown) not in nums:       # a number must be there whole and exact:
+            missing.append(shown)         # "100.00" is NOT found inside "2,100.00"
+```
+- `norm` turns Eastern digits (٦) into 6 and removes invisible direction marks, so "٣٠ يوم" and "30" match.
+- That rule came from the generator: in the first 10,000-case run, 20 removed numbers were "found" inside other numbers. Now they're caught.
+- The generator taught four more rules, each a real bug fixed in `pages.py`:
+  1. PDF readers return Arabic pieces out of order, so lines are rebuilt from where each letter sits (its baseline).
+  2. Words are compared **whole, line by line**: reading backwards across two lines once glued "Date" + "invoice" into a fake "Dec".
+  3. Letter gaps are measured with each letter's full width; a letter that never joins (ا د ر و) can still leave a small gap, so two neighbouring pieces may form one word.
+  4. Where Arabic meets English or digits with no gap, the line is split there too.
+
+**3. Safety.**
+- The AI's text is **escaped**: it can never become web code. The page may load only the app's own fonts (a Content-Security-Policy), nothing from the internet.
+- The browser runs with a throw-away profile that is deleted after printing, and is stopped after 40 s.
+- A real bug found while building: a number format like `#,##0.000` (3 decimals, as Kuwaiti dinars use) printed only 2 decimals in Word/PDF/PowerPoint tables. It was fixed in the one shared place (`display`), so all three formats are right now.
+- The card never says ✓ when a problem is left: after 3 tries it shows the problems in coral.
+
+**4. How it looks.** `docs/img/pdf_card_light.png`, `pdf_card_dark.png`, `pdf_card_phone_light.png`, `pdf_card_phone_dark.png`: the real page picture, "✓ Page looked at…" and "✎ Fixed before showing you…".
+
+**5. Practice task.** The AI makes a fleet table with 20 columns of prices in one PDF. What will the checker report, and what should the AI do on try 2? (The columns past the paper's edge come back as missing. The AI splits the table into two narrower tables, or turns the page into fewer columns.)
+
+**6. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| render / rendering engine | محرك العرض | the part of a browser that draws a page |
+| print to PDF | طباعة PDF | saving a page as a PDF instead of on paper |
+| baseline | خط السطر | the invisible line letters sit on |
+| escape (text) | تأمين النص | making text safe so it can't act as code |
+| false alarm | إنذار كاذب | a check that complains when nothing is wrong |

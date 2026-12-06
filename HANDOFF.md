@@ -15,6 +15,20 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-06 (3) — Documents like Claude, part 1: PDFs printed by the browser engine, every page checked (D1)
+- **Ali's ticks:** DOC-U1, DOC-U2, DOC-U3, DOC-U4, DOC-U5, PDF-U1, PDF-U2. He did **not** tick PDF-U3 (backup maker), P2a, P2b, PDF-U4 (setting) or OK, so: no P2 backup maker is built; only the ticked lines. (Told him in chat.)
+- **Done (D1 = PDF-U1, PDF-U2, DOC-U1–U3):**
+  - `app/sidecar/files/pdf_html.py`: spec → escaped HTML (CSP: only the app's fonts), Arabic right to left, number columns lined up, bold cells, optional accent colour; printed by the browser engine (`--browser=`; Edge on Windows via `file_tool::find_browser`, Chromium here). Fonts vendored in `files/fonts/` (IBM Plex 5.3.0, OFL, licences kept).
+  - `app/sidecar/files/pages.py`: reads the PDF back (pypdfium2 5.14.0, BSD-3/Apache-2.0): lines rebuilt from letter baselines and full-width boxes, whole words per line both ways, numbers whole and exact, edges, empty pages; page pictures (JPEG data URLs, first 4) for the card.
+  - `maker.py`: `pdf_page` + `make_pdf`; old ReportLab maker archived in `archive/reportlab_pdf/`. **Bug fixed:** number formats lost decimals in Word/PDF/PowerPoint tables (`#,##0.000` showed 2 decimals) → fixed in `display`.
+  - Rust `file_tool.rs`: `browser`, `fixed`; `FileDetail.pages/pictures/checked/problems/fixed`; page problems go back to the AI (3 tries, output `pages_failed`); AI instructions say Arabic PDFs work. Front end: card shows page pictures, "✓ Page looked at…", "✎ Fixed before showing you…", coral problems; preview + `scripts/shot_pdf.cjs` → `docs/img/pdf_card_*`.
+  - Tests: Python 10/10 (`test_files.py`, `test_pdf_pages.py` 2,500 sample); generator 10,000 real PDFs: 0 false alarms / 7,500 clean, 0 missed / 2,500 broken (1,300 word removed, 1,200 tables too wide), 12,028 pages, 311 shape signatures (coarse; below the 60 % aim as a share); fresh held-out 2,500 (seeds 1,700,001+): 0 / 0. Rust all green + clippy clean (3 new file_chat tests). Vitest 171 pass.
+  - The generator found 5 real checker bugs (numbers inside numbers; Arabic pieces out of order; words glued across lines "Dec"; gaps after non-joining letters; Arabic touching Latin) and 2 generator bugs (cut text not in the spec's words; a no-wrap line the real page never makes): all fixed and said openly in Lesson 46.
+- **Not done / blocked:** DOC-U4 (LibreOffice for Word/PowerPoint pictures; asks before download), DOC-U5 (your own files: change/fill/merge/split), the AI looking at page pictures (needs a model that sees images; PX13), Edge printing tried on the real PX13, vendored copy of pypdfium2 for packaging.
+- **Waiting on Ali:** nothing new (L, Q, R, S, W already OK'd).
+- **Next step:** D2 = DOC-U4 (LibreOffice: Word/PowerPoint → PDF → same page checks; download asks first), then D3 = DOC-U5, then L.
+- **Lesson:** Lesson 46 — Documents like Claude: print, then look at every page.
+
 ### 2026-12-06 (2) — A built: "What happened" + backups every morning (A-U1–U5)
 - **Done:** Ali ticked every line of the combined page + OK. Group A is built and tested:
   - `src-tauri/src/activity_store.rs`: one JSONL file per local month, kept 12 months; `from_note` = the one place a tool result becomes a log line; the chat also logs model loads and web look-ups.

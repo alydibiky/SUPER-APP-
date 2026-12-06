@@ -6,7 +6,7 @@ import { alsoMoves, dateBig, dateCopy, dateSub, differsLine, fixError, holFoot, 
 import { clearChat, currentChat, onChat, openChat, sendChat, stopChat, type Depth, type MoneyAsk, type MoneyCard, type MoneyFix, type SendOpts, type Source, type WebChoice } from "./chat";
 import { saveMadeSkill } from "./skills";
 import { codeAnswer, fileOpen, mathsRun, memoryUndo, type CodeAsk, type FileDetail, type MathsDetail, type MathsReq, type ToolNote } from "./chat";
-import { fileIcon, fileInfo, fileLine, fileWorking, hasCard, moneyAskLines, moneyAskSub } from "./filesText";
+import { fileIcon, fileInfo, pageCheck, pageFixed, pageProblem, fileLine, fileWorking, hasCard, moneyAskLines, moneyAskSub } from "./filesText";
 import { answerMaths, chatAsk, kindLine, OPS, panelFrom, panelRequest, stepLine, stepsButton, understoodMaths, type Op } from "./mathsText";
 import { isMemAsk, memAsk } from "./memText";
 import { memoryRestore } from "./memory";
@@ -321,16 +321,23 @@ function FileCard({ lang, f }: { lang: Lang; f: FileDetail }) {
   const [err, setErr] = useState("");
   const ic = fileIcon(f.kind);
   const info = fileInfo(lang, f);
+  const pc = pageCheck(lang, f);
+  const fixed = pageFixed(lang, f);
   const open = (folder: boolean) => { setErr(""); fileOpen(f.path, folder).catch((e) => setErr(t(lang, "files.openFailed", { why: String(e) }))); };
   return (
     <div className="filecard" data-testid="file-card">
-      <div className="fileic" style={{ background: ic.color }} aria-hidden="true">{ic.text}</div>
+      {f.pictures?.length ? (
+        <div className="filepages" data-testid="file-pages">{f.pictures.slice(0, 4).map((src, i) => <img key={i} src={src} alt={t(lang, "files.pagesAlt", { n: String(i + 1) })} />)}</div>
+      ) : <div className="fileic" style={{ background: ic.color }} aria-hidden="true">{ic.text}</div>}
       <div className="grow">
         <div className="filename" dir="auto" data-testid="file-name">{f.name}</div>
         <div className={"small " + (info.warn ? "coral" : "mute")} dir="auto" data-testid="file-info">{info.text}</div>
         {f.failed.length > 0 && (
           <ul className="small coral lines" data-testid="file-failed"><li>{t(lang, "files.failedTitle")}</li>{f.failed.slice(0, 5).map(([w, fo, why]) => <li key={w} dir="ltr">{w} {fo} → {why}</li>)}</ul>
         )}
+        {pc && <div className={"small " + (pc.warn ? "coral" : "check")} dir="auto" data-testid="file-pagecheck">{pc.text}</div>}
+        {pc?.warn && <ul className="small coral lines" data-testid="file-problems">{(f.problems ?? []).slice(0, 5).map((x, i) => <li key={i} dir="auto">{pageProblem(lang, x)}</li>)}</ul>}
+        {fixed && <div className="small mute" dir="auto" data-testid="file-fixed">{fixed}</div>}
         {err && <div className="small coral">{err}</div>}
       </div>
       <button className="gold" onClick={() => open(false)} data-testid="file-open">{t(lang, "files.open")}</button>

@@ -289,6 +289,9 @@ button.link { background: none; border: 0; padding: 0; color: inherit; text-deco
 /* F-U1 file card + F-U3 money check (mockups/five_tools_combined.html F1, F4) */
 .filecard { display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 10px 12px; color: var(--ink); font-size: 14px; flex-wrap: wrap; }
 .filecard .grow { flex: 1; min-width: 160px; }
+.filepages { display: flex; gap: 6px; flex: none; }
+.filepages img { width: 64px; border-radius: 4px; border: 1px solid var(--line); background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+.filecard .check { color: var(--run); }
 .fileic { width: 42px; height: 42px; border-radius: 9px; color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; letter-spacing: .3px; flex: none; }
 .filename { font-weight: 600; overflow-wrap: anywhere; }
 .moneytable { border-collapse: collapse; width: 100%; max-width: 420px; }

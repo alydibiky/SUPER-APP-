@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { FileDetail, ToolNote } from "../src/chat";
 import { STRINGS } from "../src/i18n";
-import { fileIcon, fileInfo, fileLine, hasCard, moneyAskLines } from "../src/filesText";
+import { fileIcon, fileInfo, fileLine, hasCard, moneyAskLines, pageCheck, pageFixed, pageProblem } from "../src/filesText";
 
 const strip = (s: string) => s.replace(/[\u2068\u2069]/g, "");
 const quote: FileDetail = { kind: "xlsx", name: "Quote Al-Sayer.xlsx", path: "C:\\Users\\Ali\\Documents\\Super App\\Quote Al-Sayer.xlsx", size: 5126, formulas: 5, formulas_ok: 5, failed: [], money: [["Total", "9,834.23", "D6"]], rtl: false, template: "", tries: 1 };
@@ -63,5 +63,52 @@ describe("generator: the card never says more than code checked", () => {
     console.log(`files generator: 2,500 records, ${bad.length} wrong, ${shapes.size} shapes`);
     expect(bad.slice(0, 3)).toEqual([]);
     expect(shapes.size).toBeGreaterThan(150);
+  });
+});
+
+// DOC-U2/U3 + PDF-U1 (Ali's ticks 2026-12-06): the page check lines on the card
+const clean = (x: string) => x.replace(/[\u2068\u2069]/g, "");
+const pdf = (extra: Partial<FileDetail> = {}): FileDetail => ({ kind: "pdf", name: "Quote Al-Sayer.pdf", path: "C:\\x.pdf", size: 32898, formulas: 3, formulas_ok: 3, failed: [], money: [], rtl: true, template: "", tries: 1, pages: 1, pictures: ["data:image/jpeg;base64,AA"], checked: ["words", "numbers", "edges", "empty pages"], problems: [], fixed: [], ...extra });
+
+describe("page check (DOC-U2/U3)", () => {
+  it("Ali's quote: one page, all good", () => {
+    expect(pageCheck("en", pdf())).toEqual({ text: "✓ Page looked at: every word and number is there · nothing cut off at the edges", warn: false });
+    expect(pageCheck("en", pdf({ pages: 3 }))!.text).toBe("✓ All 3 pages looked at: every word and number is there · nothing cut off · no empty page");
+    expect(pageFixed("en", pdf())).toBe("");
+  });
+  it("fixed before showing you", () => {
+    const f = pdf({ tries: 2, fixed: [["0", "missing", "c7"], ["0", "missing", "c8"]] });
+    expect(clean(pageFixed("en", f))).toBe("✎ Fixed before showing you: “c7” is missing or cut off; “c8” is missing or cut off");
+    const many = pdf({ fixed: [["1", "edge", ""], ["2", "empty", ""], ["0", "missing", "x"], ["0", "missing", "y"], ["0", "missing", "z"]] });
+    expect(clean(pageFixed("en", many))).toBe("✎ Fixed before showing you: letters touch the edge of page 1; page 2 is empty; “x” is missing or cut off and 2 more");
+  });
+  it("problems left after 3 tries are coral, never ✓", () => {
+    const f = pdf({ tries: 3, problems: [["0", "missing", "C9"]] });
+    expect(pageCheck("en", f)).toEqual({ text: "⚠ 1 problem left on the pages after 3 tries:", warn: true });
+    expect(clean(pageProblem("en", ["0", "missing", "C9"]))).toBe("“C9” is missing or cut off");
+  });
+  it("no pages read back → no page line (Excel; Word until LibreOffice)", () => {
+    expect(pageCheck("en", pdf({ kind: "xlsx", pages: 0 }))).toBeNull();
+    expect(pageCheck("en", pdf({ pages: undefined }))).toBeNull();
+  });
+  it("tool lines: pages sent back, no PDF printer", () => {
+    const n = (output: string, file?: FileDetail): ToolNote => ({ tool: "make_file", ok: false, input: "Quote", output, file });
+    expect(fileLine("en", n("pages_failed", pdf({ problems: [["0", "missing", "a"], ["0", "missing", "b"]] })))).toBe("📄 The pages had 2 problems: the AI is fixing them (try 1 of 3)…");
+    expect(fileLine("en", n("refused:pdf_engine"))).toContain("PDF printer");
+    expect(fileLine("en", n("refused:pdf_engine_slow"))).toContain("PDF printer");
+  });
+  it("generator: ✓ only when nothing is left; every problem kind has words", () => {
+    const kinds = ["missing", "edge", "empty", "weird"];
+    let bad = 0;
+    for (let i = 0; i < 2500; i++) {
+      const left = Array.from({ length: i % 4 }, (_, k) => [String(k), kinds[(i + k) % 4], "w" + k] as [string, string, string]);
+      const fx = Array.from({ length: (i >> 2) % 6 }, (_, k) => [String(k), kinds[k % 4], "f" + k] as [string, string, string]);
+      const f = pdf({ pages: 1 + (i % 7), problems: left, fixed: fx });
+      const pc = pageCheck("en", f)!;
+      if (pc.warn !== left.length > 0 || pc.text.includes("✓") === left.length > 0) bad++;
+      for (const x of [...left, ...fx]) if (!pageProblem("en", x) || pageProblem("en", x).includes("{")) bad++;
+      if (fx.length && !pageFixed("en", f).startsWith("✎")) bad++;
+    }
+    expect(bad).toBe(0);
   });
 });
