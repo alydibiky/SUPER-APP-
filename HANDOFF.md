@@ -15,6 +15,13 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-06 (4) — Creative design options page (DS1–DS6), waiting on Ali's picks
+- **Done:** Ali asked for designs "creative like Gemini, better than Claude" in documents and PowerPoint. Options page `mockups/design_options/index.html` → https://claude.ai/artifact/71uT8w3s9y4NBAUg9o4bsU: DS1 design brief + layout library (DS1b), DS2 brand kit, DS3 three looks to pick (DS3b always), DS4 charts/icons/crane drawings (DS4b AI pictures, download asks first), DS5 design check in code with a score (DS5b model looks at pictures), DS6 all together (Recommended) + DS-M "better than Claude" measured on 200 test files. Real slides and quote page drawn from the Al-Sayer quote (6,350.000 KWD) and fleet facts; per-brand counts are marked sample. Checked at 1280 light and 390 dark (no sideways scroll, no script errors). Logged in MOCKUPS.md. localStorage key `design_picks`.
+- **Not done / blocked:** nothing built for DS yet (needs Ali's picks → combined page → OK). D2 (DOC-U4 LibreOffice) and D3 (DOC-U5) still open.
+- **Waiting on Ali:** his ticks on the DS page.
+- **Next step:** when picks arrive, make the combined page with "What I understood"; meanwhile continue D2 (DOC-U4).
+- **Lesson:** count the numbers drawn on a mock-up too (the "before" slide said 71 words; a count gave 86).
+
 ### 2026-12-06 (3) — Documents like Claude, part 1: PDFs printed by the browser engine, every page checked (D1)
 - **Ali's ticks:** DOC-U1, DOC-U2, DOC-U3, DOC-U4, DOC-U5, PDF-U1, PDF-U2. He did **not** tick PDF-U3 (backup maker), P2a, P2b, PDF-U4 (setting) or OK, so: no P2 backup maker is built; only the ticked lines. (Told him in chat.)
 - **Done (D1 = PDF-U1, PDF-U2, DOC-U1–U3):**
