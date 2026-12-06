@@ -15,6 +15,12 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-06 (5) — Creative design: Ali ticked all DS lines; combined page waiting for his OK
+- **Done:** combined page `mockups/design_combined/index.html` → https://claude.ai/artifact/UU99M2uq9myC7qj9f6Pzd2 (localStorage `designc_picks`), with his DS2 note turned into DS2a Assistants screen, DS2b "say it in chat" Save card (Undo in What happened), DS2c auto-pick with a "Using: …" chip. Checked 1280 light / 390 dark, no errors. MOCKUPS logged.
+- **Waiting on Ali:** ticks + OK on the combined page.
+- **Next step:** on OK build in order DS2 (brand kit + assistants store, shared with memory) → DS1/DS1b → DS4 → DS5 → DS3/DS3b → DS-M; DS4b only after a licence + PX13 measurement. Meanwhile D2 (DOC-U4).
+- **Lesson:** a note on one option can mean two ways of doing it; show both on one store instead of guessing.
+
 ### 2026-12-06 (4) — Creative design options page (DS1–DS6), waiting on Ali's picks
 - **Done:** Ali asked for designs "creative like Gemini, better than Claude" in documents and PowerPoint. Options page `mockups/design_options/index.html` → https://claude.ai/artifact/71uT8w3s9y4NBAUg9o4bsU: DS1 design brief + layout library (DS1b), DS2 brand kit, DS3 three looks to pick (DS3b always), DS4 charts/icons/crane drawings (DS4b AI pictures, download asks first), DS5 design check in code with a score (DS5b model looks at pictures), DS6 all together (Recommended) + DS-M "better than Claude" measured on 200 test files. Real slides and quote page drawn from the Al-Sayer quote (6,350.000 KWD) and fleet facts; per-brand counts are marked sample. Checked at 1280 light and 390 dark (no sideways scroll, no script errors). Logged in MOCKUPS.md. localStorage key `design_picks`.
 - **Not done / blocked:** nothing built for DS yet (needs Ali's picks → combined page → OK). D2 (DOC-U4 LibreOffice) and D3 (DOC-U5) still open.
