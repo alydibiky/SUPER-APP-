@@ -15,6 +15,7 @@ pub mod skills_store;
 pub mod tool_box;
 pub mod code_tool;
 pub mod file_tool;
+pub mod attach;
 pub mod office;
 pub mod own_tool;
 pub mod money_turn;
@@ -115,8 +116,14 @@ async fn chat_send(
     depth: Option<String>,
     refresh: Option<bool>,
     money: Option<money_turn::MoneyFix>,
+    attach: Option<bool>,
 ) {
     let _ = tauri::async_runtime::spawn_blocking(move || {
+        if attach == Some(true) {
+            // DOC-U5: the type box's chips go with this message and become this chat's files
+            let chips = app.state::<attach::AttachDesk>().take();
+            app.state::<chat::ChatDesk>().attach_turn(chips);
+        }
         let (host, desk, chat) = (
             app.state::<EngineHost>(),
             app.state::<ModelsDesk>(),
@@ -566,7 +573,11 @@ fn chat_open(
     chat: tauri::State<'_, chat::ChatDesk>,
     id: String,
 ) -> Result<chats::SavedChat, String> {
-    chat.open(&id).map_err(|e| format!("{e:?}"))
+    let mut c = chat.open(&id).map_err(|e| format!("{e:?}"))?;
+    for t in &mut c.turns {
+        t.files = t.files.iter().map(screen_view).collect(); // the screen gets chip names, never paths
+    }
+    Ok(c)
 }
 
 #[tauri::command]
@@ -673,6 +684,51 @@ fn serve_tester(root: &std::path::Path, path: &str) -> tauri::http::Response<Vec
     }
 }
 
+/// DOC-U5: what the type box shows after files were added (names and counts only, never paths).
+#[derive(Clone, serde::Serialize)]
+struct AttachOut { added: Vec<attach::AttachView>, skipped: Vec<String>, pending: Vec<attach::AttachView> }
+
+fn screen_view(v: &attach::AttachView) -> attach::AttachView { attach::AttachView { paths: vec![], root: String::new(), ..v.clone() } }
+
+impl AttachOut {
+    fn clean(self) -> Self {
+        AttachOut { added: self.added.iter().map(screen_view).collect(), skipped: self.skipped, pending: self.pending.iter().map(screen_view).collect() }
+    }
+}
+
+/// U1: 📎 → Files… (any type, several) or A folder… — Windows' own picker, opened from Rust.
+#[tauri::command]
+async fn attach_pick(app: tauri::AppHandle, folder: bool) -> Result<serde_json::Value, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let paths: Vec<std::path::PathBuf> = tauri::async_runtime::spawn_blocking({
+        let app = app.clone();
+        move || {
+            let d = app.dialog().file();
+            let picked = if folder { d.blocking_pick_folder().map(|p| vec![p]) } else { d.blocking_pick_files() };
+            picked.unwrap_or_default().into_iter().filter_map(|p| p.into_path().ok()).collect()
+        }
+    }).await.map_err(|e| e.to_string())?;
+    let desk = app.state::<attach::AttachDesk>();
+    let (added, skipped) = desk.add(&paths);
+    Ok(serde_json::to_value(AttachOut { added, skipped, pending: desk.pending() }.clean()).unwrap_or_default())
+}
+
+#[tauri::command]
+fn attach_pending(desk: tauri::State<'_, attach::AttachDesk>) -> Vec<attach::AttachView> { desk.pending().iter().map(screen_view).collect() }
+
+#[tauri::command]
+fn attach_remove(desk: tauri::State<'_, attach::AttachDesk>, id: u64) -> Vec<attach::AttachView> { desk.remove(id); desk.pending().iter().map(screen_view).collect() }
+
+/// U4: recent files (Documents/Super App + files given before), newest first.
+#[tauri::command]
+fn attach_recent(desk: tauri::State<'_, attach::AttachDesk>) -> Vec<attach::RecentView> { desk.recent() }
+
+#[tauri::command]
+fn attach_add_recent(desk: tauri::State<'_, attach::AttachDesk>, name: String) -> Result<Vec<attach::AttachView>, String> {
+    desk.add_recent(&name)?;
+    Ok(desk.pending().iter().map(screen_view).collect())
+}
+
 pub fn run() {
     let builder = tauri::Builder::default();
     #[cfg(feature = "tester")]
@@ -690,6 +746,19 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_main(app)
         }))
+        // DOC-U5 (U1): Windows' own file / folder picker, used from Rust only (the screens get no file access)
+        .plugin(tauri_plugin_dialog::init())
+        // DOC-U5 (U2): files or folders dropped on the window become chips (paths stay in Rust)
+        .on_window_event(|w, e| {
+            if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = e {
+                let app = w.app_handle().clone();
+                let paths = paths.clone();
+                tauri::async_runtime::spawn_blocking(move || {
+                    let (added, skipped) = app.state::<attach::AttachDesk>().add(&paths);
+                    let _ = app.emit("attach", AttachOut { added, skipped, pending: app.state::<attach::AttachDesk>().pending() }.clean());
+                });
+            }
+        })
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec![BACKGROUND_FLAG]),
@@ -854,11 +923,32 @@ pub fn run() {
                                 tools: data.as_ref().map(|d| d.join("tools")),
                             }
                         }),
+                        // DOC-U5: Ali's own files, worked on as new copies in Documents/Super App
+                        own: file_tool::find_maker(exe_dir.clone()).map(|m| m.with_file_name("own_files.py")).filter(|p| p.is_file()).map(|script| own_tool::OwnTool {
+                            python: code_tool::python(),
+                            script,
+                            save_dir: docs_dir.clone(),
+                            given: Default::default(),
+                            browser: file_tool::find_browser(),
+                            office: data.as_ref().and_then(|d| office::find(&d.join("tools")).map(|(p, _)| p)),
+                        }),
                         // DS2: Ali's assistants and brand kit, in the app's data
                         assistants: data.as_ref().map(|d| assistants_store::AssistantStore::new(d.join("assistants"), d.join("brand"))),
                         assistant_edit: Default::default(),
                     }),
             );
+            // DOC-U5: the files and folders Ali gives the chat (📎, drop, recent); PDF pages counted by own_files.py
+            let mut attach = attach::AttachDesk::new(docs_dir.clone(), data.as_ref().map(|d| d.join("recent_files.json")));
+            if let Some(script) = file_tool::find_maker(exe_dir.clone()).map(|m| m.with_file_name("own_files.py")).filter(|p| p.is_file()) {
+                let python = code_tool::python();
+                attach.counter = Some(Box::new(move |pdfs: &[String]| {
+                    let mut cmd = std::process::Command::new(&python);
+                    cmd.arg("-I").arg(&script).arg(std::env::temp_dir());
+                    let r = file_tool::run_json(cmd, &serde_json::json!({ "op": "count", "files": pdfs }).to_string(), std::time::Duration::from_secs(60)).unwrap_or_default();
+                    r["files"].as_array().into_iter().flatten().map(|f| f["pages"].as_u64().unwrap_or(0) as u32).collect()
+                }));
+            }
+            app.manage(attach);
             // DOC-U4: LibreOffice for Word page pictures, unpacked into <data>/tools only after Ali's OK
             app.manage(office::OfficeDesk::new(
                 data.as_ref().map(|d| d.join("tools")).unwrap_or_else(|| std::env::temp_dir().join("superapp-tools")),
@@ -908,6 +998,11 @@ pub fn run() {
             model_download_pause,
             model_pick,
             chat_send,
+            attach_pick,
+            attach_pending,
+            attach_remove,
+            attach_recent,
+            attach_add_recent,
             chat_stop,
             chat_clear,
             chat_list,

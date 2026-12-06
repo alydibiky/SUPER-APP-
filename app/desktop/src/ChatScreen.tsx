@@ -20,6 +20,8 @@ import { existsName, skillError, skillStepLine, withoutSkillBlock } from "./skil
 import { apply, askLine, choiceLabel, moneyAskTitle, moneyBank, moneyCheck, moneyHidesAnswer, moneyMaths, moneyRate, moneyRead, moneyResult, moneySource, moneySteps, busy, checkedLines, citeWarnings, copyLines, copyTag, errorLine, fromSaved, isReport, levelTag, loadingLine, marksKey, metaLine, newTurn, PLAN_MAX, planLines, privateLine, reportStats, resendOpts, savedLine, searchingTitle, shownAnswer, sourceLine, stepLines, webFailedLine, webWhy, whyLines, type Turn } from "./chatText";
 import { localDigits, t, type Lang } from "./i18n";
 import { getView } from "./models";
+import { attachAddRecent, attachPending, attachPick, attachRecent, attachRemove, onAttach, onDragOver, type AttachView, type OwnDetail, type RecentView } from "./attach";
+import { chipLine, chipTag, madeLine, ownDone, ownLines, ownWorking, typeLines, useFilesAsk } from "./ownText";
 // Every research step as lines (R7 combined, Ali's OK 2026-12-05): an "engines" step gives two lines.
 const shownSteps = (lang: Lang, st: [string, string][] | undefined) => (st ?? []).flatMap(([k, d]) => stepLines(lang, k, d));
 const DEPTHS: { code: Depth | null; icon: string; key: "depth.auto" | "depth.speed" | "depth.balanced" | "depth.deep" }[] = [
@@ -403,9 +405,45 @@ function FileCard({ lang, f }: { lang: Lang; f: FileDetail }) {
   );
 }
 
+/** DOC-U5 (U8): the result card for Ali's own files: the new copies, their pages, what code checked. */
+function OwnCard({ lang, o }: { lang: Lang; o: OwnDetail }) {
+  const [err, setErr] = useState("");
+  const { info, check } = ownLines(lang, o);
+  const open = (path: string, folder: boolean) => { setErr(""); fileOpen(path, folder).catch((e) => setErr(t(lang, "files.openFailed", { why: String(e) }))); };
+  const first = o.made[0];
+  if (!first) return null;
+  const pics = o.made.flatMap((m) => m.pictures).slice(0, 4);
+  return (
+    <div className="filecard owncard" data-testid="own-card">
+      {pics.length ? <div className="filepages" data-testid="own-pages">{pics.map((src, i) => <img key={i} src={src} alt={t(lang, "files.pagesAlt", { n: String(i + 1) })} />)}</div>
+        : <div className="fileic" style={{ background: fileIcon(first.kind).color }} aria-hidden="true">{fileIcon(first.kind).text}</div>}
+      <div className="grow">
+        {o.made.map((m) => (
+          <div key={m.name} className="row ownmade">
+            <span className="filename" dir="auto" data-testid="own-name">{madeLine(lang, m)}</span>
+            <button className="ghost small" onClick={() => open(m.path, false)} data-testid="own-open">{t(lang, "files.open")}</button>
+          </div>
+        ))}
+        <div className="small mute" dir="auto" data-testid="own-info">{info}</div>
+        {check && <div className="small check" dir="auto" data-testid="own-check">{check}</div>}
+        {first.office && <OfficeOffer lang={lang} why={first.office} />}
+        {err && <div className="small coral">{err}</div>}
+      </div>
+      <button className="ghost" onClick={() => open(first.path, true)} data-testid="own-folder">{t(lang, "files.folder")}</button>
+    </div>
+  );
+}
+
 function ToolLine({ lang, note, done, onMaths }: { lang: Lang; note: ToolNote; done: boolean; onMaths?: (req: MathsReq) => void }) {
   const [undo, setUndo] = useState<"" | "done" | "failed">("");
-  if (!done) return <li className="mute" dir={lang === "ar" ? "rtl" : "ltr"}>{note.tool === "make_file" ? fileWorking(lang, note) : toolWorkingLine(lang, note)}</li>;
+  if (!done) return <li className="mute" dir={lang === "ar" ? "rtl" : "ltr"}>{note.tool === "make_file" ? fileWorking(lang, note) : note.tool === "own_file" ? ownWorking(lang, note) : toolWorkingLine(lang, note)}</li>;
+  if (note.tool === "own_file") {
+    return (
+      <li dir={lang === "ar" ? "rtl" : "ltr"} className={note.own ? "mathsli" : note.ok ? undefined : "warn"} data-testid="tool-own_file">
+        {note.own ? <OwnCard lang={lang} o={note.own} /> : ownDone(lang, note)}
+      </li>
+    );
+  }
   if (note.tool === "make_file") {
     return (
       <li dir={lang === "ar" ? "rtl" : "ltr"} className={hasCard(note) ? "mathsli" : note.output === "formulas_failed" ? "mute" : "warn"} data-testid="tool-make_file">
@@ -570,11 +608,25 @@ function WhichAssistant({ lang, ask }: { lang: Lang; ask: { id: number; options:
 }
 
 /** C-U2: the code wants the internet or to save files. Only Ali's tap lets it; the turn waits. */
-function CodeAskCard({ lang, ask }: { lang: Lang; ask: CodeAsk }) {
+function CodeAskCard({ lang, ask, onOtherFiles }: { lang: Lang; ask: CodeAsk; onOtherFiles?: () => void }) {
   const [show, setShow] = useState(false);
   const [sent, setSent] = useState(false);
   const answer = (allow: boolean) => { setSent(true); codeAnswer(ask.id, allow); };
   if (ask.why === "assistant") return <AssistantCard lang={lang} ask={ask} />;
+  if (ask.why === "use_files") {
+    // U5: a file Ali named in words, found in Documents/Super App: nothing is touched before this tap
+    const u = useFilesAsk(lang, ask);
+    return (
+      <div className="webcard ask" role="alertdialog" data-testid="own-ask">
+        <b dir="auto">{u.title}</b>
+        <ul className="lines" data-testid="own-ask-files">{u.files.map((f, i) => <li key={i} dir="auto"><span className="chiptag" style={{ background: fileIcon(ask.files[i][0].split(".").pop()?.toLowerCase() ?? "").color }}>{chipTag(ask.files[i][0].split(".").pop()?.toLowerCase() ?? "other")}</span> {f}</li>)}</ul>
+        <div className="row wrap">
+          <button className="gold" disabled={sent} onClick={() => answer(true)} data-testid="own-ask-yes">{u.yes}</button>
+          <button className="ghost" disabled={sent} onClick={() => { answer(false); onOtherFiles?.(); }} data-testid="own-ask-other">{t(lang, "own.ask.other")}</button>
+        </div>
+      </div>
+    );
+  }
   if (isMemAsk(ask)) {
     // M-U2 (a price: remember it?) and M-U4 (forget these facts?): nothing changes before this tap
     const m = memAsk(lang, ask);
@@ -619,6 +671,17 @@ function CodeAskCard({ lang, ask }: { lang: Lang; ask: CodeAsk }) {
   );
 }
 
+/** DOC-U5 (U2/U6): one file or folder chip (× removes it from the type box before Send). */
+function Chip({ lang, c, onRemove }: { lang: Lang; c: AttachView; onRemove?: () => void }) {
+  return (
+    <span className="chip filechip on" data-testid="attach-chip">
+      {c.kind !== "folder" && <span className="chiptag" style={{ background: fileIcon(c.kind).color }}>{chipTag(c.kind)}</span>}
+      <span dir="auto">{chipLine(lang, c)}</span>
+      {onRemove && <button type="button" className="link" aria-label={t(lang, "attach.remove", { name: c.name })} onClick={onRemove} data-testid="attach-remove">×</button>}
+    </span>
+  );
+}
+
 export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, onWorking }: {
   lang: Lang; first?: { text: string; n: number } | null;
   /** Open a saved chat (from the side list). n changes each time, so the same chat can be reopened. */
@@ -642,6 +705,18 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
   // X-U3: the maths panel (null = closed), filled from a maths card or empty
   const [panel, setPanel] = useState<{ req: MathsReq; n: number } | null>(null);
   const openPanel = (req: MathsReq) => setPanel((p) => ({ req, n: (p?.n ?? 0) + 1 }));
+  // DOC-U5 (U1–U6): chips waiting in the type box, recent files, the 📎 menu, the drop highlight
+  const [chips, setChips] = useState<AttachView[]>([]);
+  const [recent, setRecent] = useState<RecentView[]>([]);
+  const [allRecent, setAllRecent] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [over, setOver] = useState(false);
+  const [attachNote, setAttachNote] = useState("");
+  const gotAttach = (o: { pending: AttachView[]; skipped: string[] }) => { setChips(o.pending); setAttachNote(o.skipped.length ? t(lang, "attach.skipped", { list: o.skipped.join(", ") }) : ""); };
+  const pick = (folder: boolean) => {
+    setMenu(false);
+    attachPick(folder).then(gotAttach, (e) => setAttachNote(t(lang, "attach.pickFailed", { why: String(e) })));
+  };
   const end = useRef<HTMLDivElement>(null);
   const sentFirst = useRef(0);
   const onSavedRef = useRef(onSaved);
@@ -653,9 +728,16 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
     let alive = true;
     onChat((e) => {
       setTurns((ts) => (ts.length ? [...ts.slice(0, -1), apply(ts[ts.length - 1], e)] : ts));
-      if (e.kind === "done") currentChat().then((id) => onSavedRef.current?.(id)).catch(() => {});
+      if (e.kind === "done") { currentChat().then((id) => onSavedRef.current?.(id)).catch(() => {}); attachRecent().then(setRecent).catch(() => {}); }
     }).then((f) => { if (alive) off = f; else f(); });
-    return () => { alive = false; off?.(); };
+    let offA: (() => void) | undefined;
+    let offD: (() => void) | undefined;
+    attachPending().then(setChips).catch(() => {});
+    attachRecent().then(setRecent).catch(() => {});
+    onAttach((o) => { gotAttach(o); setOver(false); }).then((f) => { if (alive) offA = f; else f(); });
+    onDragOver(setOver).then((f) => { if (alive) offD = f; else f(); });
+    return () => { alive = false; off?.(); offA?.(); offD?.(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => { end.current?.scrollIntoView?.({ block: "end" }); }, [turns]);
@@ -686,9 +768,12 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
 
   const send = (text: string) => {
     if (!text.trim() || working) return;
-    setTurns((ts) => [...ts, newTurn(text, depth ?? undefined)]);
+    setTurns((ts) => [...ts, newTurn(text, depth ?? undefined, chips)]);
     setDraft("");
-    const opts: SendOpts = depth ? { depth } : {};
+    const opts: SendOpts = { ...(depth ? { depth } : {}), ...(chips.length ? { attach: true } : {}) };
+    setChips([]);
+    setAttachNote("");
+    setMenu(false);
     setDepth(null);
     sendChat(text, undefined, opts).catch(() => setTurns((ts) => [...ts.slice(0, -1), apply(ts[ts.length - 1], { kind: "error", code: "engine", detail: "" })]));
   };
@@ -697,15 +782,15 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
   // "Search again now" (R6) does the same with the lines already searched, skipping the saved copies.
   const choose = (i: number, choice: WebChoice, opts: SendOpts = {}) => {
     if (working || i !== turns.length - 1) return;
-    const { user: text, depthPick } = turns[i]; // Ali's words exactly, and his depth pick
-    setTurns((ts) => [...ts.slice(0, i), newTurn(text, depthPick)]);
+    const { user: text, depthPick, files } = turns[i]; // Ali's words exactly, his depth pick and his files
+    setTurns((ts) => [...ts.slice(0, i), newTurn(text, depthPick, files)]);
     sendChat(text, choice, resendOpts(turns[i], opts)).catch(() => setTurns((ts) => [...ts.slice(0, -1), apply(ts[ts.length - 1], { kind: "error", code: "engine", detail: "" })]));
   };
   // Ali tapped a money button ("Change" or a choice): the same words again, with his pick (one turn on screen)
   const pickMoney = (i: number, fix: MoneyFix) => {
     if (working || i !== turns.length - 1) return;
-    const { user: text } = turns[i];
-    setTurns((ts) => [...ts.slice(0, i), newTurn(text)]);
+    const { user: text, files } = turns[i];
+    setTurns((ts) => [...ts.slice(0, i), newTurn(text, undefined, files)]);
     sendChat(text, undefined, { money: fix }).catch(() => setTurns((ts) => [...ts.slice(0, -1), apply(ts[ts.length - 1], { kind: "error", code: "engine", detail: "" })]));
   };
   const nowS = Math.floor(Date.now() / 1000);
@@ -714,14 +799,27 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
   useEffect(() => { if (first && first.n !== sentFirst.current) { sentFirst.current = first.n; send(first.text); } });
 
   return (
-    <div className="chat" data-testid="chat-screen">
+    <div className={"chat" + (over ? " dropping" : "")} data-testid="chat-screen"
+      onDragEnter={(e) => { if (e.dataTransfer?.types?.includes("Files")) setOver(true); }}
+      onDragOver={(e) => { if (over) e.preventDefault(); }}
+      onDragLeave={(e) => { if (e.currentTarget === e.target) setOver(false); }}
+      onDrop={(e) => { e.preventDefault(); setOver(false); }}>
+      {over && (
+        <div className="dropzone" data-testid="drop-zone" onDragLeave={() => setOver(false)}>
+          <b>{t(lang, "attach.dropTitle")}</b>
+          <span className="small mute">{t(lang, "attach.dropSub")}</span>
+        </div>
+      )}
       <h1>{t(lang, "chat.title")}</h1>
       {openFailed && <p className="warn small">{t(lang, "chat.openFailed")}</p>}
       <div className="turns">
         {turns.length === 0 && <p className="mute center">{t(lang, "chat.empty")}</p>}
         {turns.map((tn, i) => (
           <div key={i} className={"turn" + (isReport(tn) && tn.done ? " report" : "")}>
-            <div className="you" dir="auto">{tn.user}</div>
+            <div className="you" dir="auto">
+              {tn.files && tn.files.length > 0 && <div className="chips sentchips" data-testid="turn-files">{tn.files.map((c) => <Chip key={c.id + c.name} lang={lang} c={c} />)}</div>}
+              {tn.user}
+            </div>
             <div className="ans">
               {tn.loading && <p className="mute small">{loadingLine(lang, tn, names)}</p>}
               {!tn.loading && busy(tn) && !tn.answer && !tn.codeAsk && !(tn.web && !tn.web.sources && !tn.web.failed) && <p className="mute small">{t(lang, "chat.thinking")}</p>}
@@ -736,7 +834,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
               {tn.tools && tn.tools.length > 0 && (
                 <ul className="steps small toolsteps" data-testid="tool-steps">{tn.tools.map((x, j) => <ToolLine key={j} lang={lang} note={x.note} done={x.done} onMaths={openPanel} />)}</ul>
               )}
-              {tn.codeAsk && busy(tn) && <CodeAskCard key={tn.codeAsk.id} lang={lang} ask={tn.codeAsk} />}
+              {tn.codeAsk && busy(tn) && <CodeAskCard key={tn.codeAsk.id} lang={lang} ask={tn.codeAsk} onOtherFiles={() => pick(false)} />}
               {tn.looksAsk && busy(tn) && <LooksCard key={tn.looksAsk.id} lang={lang} ask={tn.looksAsk} />}
               {tn.checking && !tn.toolCheck && !tn.codeAsk && busy(tn) && <p className="mute small" data-testid="tool-checking">{t(lang, "tools.checking")}</p>}
               {tn.webAsk && (() => {
@@ -849,8 +947,43 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onSaved, on
             title={t(lang, "depth.help")} onClick={() => setDepth(d.code)} data-testid={"depth-" + (d.code ?? "auto")}>{d.icon} {t(lang, d.key)}</button>
         ))}
       </div>
+      {(() => {
+        const shown = recent.filter((r) => !chips.some((c) => c.name === r.name));
+        if (!shown.length) return null;
+        const list = allRecent ? shown : shown.slice(0, 4);
+        return (
+          <div className="row wrap small recentrow" data-testid="recent-row">
+            <span className="mute">{t(lang, "attach.recent")}</span>
+            {list.map((r) => (
+              <button key={r.name} type="button" className="chip filechip" onClick={() => attachAddRecent(r.name).then(setChips).catch(() => {})} data-testid="recent-file">
+                <span className="chiptag" style={{ background: fileIcon(r.kind).color }}>{chipTag(r.kind)}</span> <span dir="auto">{r.name}</span>
+              </button>
+            ))}
+            {shown.length > 4 && <button type="button" className="link" onClick={() => setAllRecent(!allRecent)} data-testid="recent-more">{t(lang, allRecent ? "attach.lessRecent" : "attach.moreRecent")}</button>}
+          </div>
+        );
+      })()}
+      {chips.length > 0 && (
+        <div className="chips" data-testid="attach-chips">
+          {chips.map((c) => <Chip key={c.id} lang={lang} c={c} onRemove={() => attachRemove(c.id).then(setChips).catch(() => {})} />)}
+        </div>
+      )}
+      {attachNote && <p className="small coral" dir="auto" data-testid="attach-note">{attachNote}</p>}
       <form className="composer" onSubmit={(e) => { e.preventDefault(); send(draft); }}>
-        <textarea dir="auto" rows={2} value={draft} placeholder={t(lang, "chat.placeholder")} aria-label={t(lang, "chat.placeholder")}
+        <div className="clipwrap">
+          <button type="button" className="ghost" title={t(lang, "attach.menu")} aria-label={t(lang, "attach.menu")} aria-expanded={menu} onClick={() => setMenu(!menu)} data-testid="attach-btn">📎</button>
+          {menu && (
+            <div className="clipmenu" role="menu" data-testid="attach-menu">
+              <button type="button" role="menuitem" onClick={() => pick(false)} data-testid="attach-files">📄 {t(lang, "attach.files")}</button>
+              <button type="button" role="menuitem" onClick={() => pick(true)} data-testid="attach-folder">📁 {t(lang, "attach.folder")}</button>
+              <details className="small" data-testid="attach-types">
+                <summary>{t(lang, "attach.types")}</summary>
+                <ul className="lines">{typeLines(lang).map((l) => <li key={l} dir="auto">{l}</li>)}</ul>
+              </details>
+            </div>
+          )}
+        </div>
+        <textarea dir="auto" rows={2} value={draft} placeholder={t(lang, "attach.placeholder")} aria-label={t(lang, "chat.placeholder")}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(draft); } }} data-testid="chat-input" />
         <button type="button" className="ghost" title={t(lang, "maths.open")} aria-label={t(lang, "maths.open")} onClick={() => openPanel({ op: "solve" })} data-testid="maths-panel-btn">🧮</button>

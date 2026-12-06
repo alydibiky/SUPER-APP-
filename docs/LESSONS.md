@@ -2406,7 +2406,7 @@ pub fn start(&self, seen: &Offer, emit: Emit) -> Result<(), String> {
 - The alignment bug above (found by the page pictures, not by reading the file — that's why pictures matter).
 - **Seed 15 "missing 100":** a false alarm caused by the app, not the check. Equal column widths split "١٠٠" across two lines. Fixed in the maker (widths by content), not in the test.
 - **My own test mistakes, said openly:** in the Python generator a check had dead code that never ran (removed). In `tests/office.rs` one assertion compared the status with itself and could never fail; it now checks "not the app's copy" before the download and "the app's copy" after.
-- **Results:** first 10,000 Word files: 10 wrong, all "KWD" split as "KW / D" (a real layout bug, fixed: capitals are wider and cell padding counts). Full re-run of 10,000 + held-out 2,500 on the fixed code: results to be added.
+- **Results:** first 10,000 Word files: 10 wrong, all "KWD" split as "KW / D" (a real layout bug, fixed: capitals are wider and cell padding counts). Full re-run on the fixed code: **10,000 Word files: 0 wrong** (7,572 normal + 2,428 must-catch, 548 shapes, 11,513 pages read back); **held-out 2,500 (new seeds 8,000,001+): 0 wrong** (1,894 + 606, 416 shapes, 2,831 pages). The same 10 "KWD" seeds now pass.
 
 **6. Practice task.** The download stopped at 200 MB of 357 MB because the Wi-Fi dropped. What does the card say, and what happens when you tap Try again? (The connection line. The app asks the size again; the downloader continues from 200 MB because the part already downloaded is kept, and the whole file is still checked by SHA-256 at the end.)
 
@@ -2430,7 +2430,7 @@ pub fn start(&self, seen: &Offer, emit: Emit) -> Result<(), String> {
 - **Word splits words into pieces** ("runs"). `{{client}}` can be stored as `{{cli` + `ent}}`. The code joins the pieces, finds the words, and puts the new text in the first piece, so the bold and the font stay the same.
 - **Arabic in a PDF form:** the form's own font can't draw Arabic. The PDF reader inside Edge then showed "مجموعة الساير" as "رياسلا ةعومجم". Now Arabic values are printed onto the page by the app's browser engine, joined and right to left, exactly inside the box. That box stops being editable, like a form filled in by hand.
 - **Which files the AI may touch** (`own_tool.rs`): only files Ali gave the chat, or files directly in Documents/Super App, found by name only. "../", full paths, folders and shortcuts (links) are refused.
-- **How Ali gives the file** (📎, drop, recent files, naming it) is his pick: options page https://claude.ai/artifact/RqyeYecMNDW3MHsR9ZoNY4. That screen and the chat tool wait for his pick.
+- **How Ali gives the file** (📎, drop, recent files, naming it) is his pick: options page https://claude.ai/artifact/RqyeYecMNDW3MHsR9ZoNY4. He picked all of them (F1–F5, R1–R3) and OK'd the combined page (U1–U8); the visible part is Lesson 53.
 
 **2. The key code** (`own_files.py`, `run`):
 ```python
@@ -2468,7 +2468,9 @@ if problems:
 - **Locked PDFs said "failed" instead of "locked"** when only read. Found by a unit test; the generator had no locked case, so one was added. Fixed in the one place every job passes through.
 - **The app's own run (python3 -I) couldn't find its helper files**, so merged PDFs had no page pictures. The in-process generator couldn't see this; the Rust test that runs the real command did. Fixed the same way maker.py does it.
 - **Breaking the app on purpose:** a value never printed, a page dropped from a merge, and a find-and-replace that ignores split runs were each caught by the generator.
-- **Results:** 400 cases (27 shapes, 100 must-refuse): 0 wrong. The 10,000 + held-out 2,500 runs: results to be added.
+- **The order of the AI's pairs mattered (a real bug, found when the generator got wider):** "replace day → …, Monday → …" changed the "day" inside "Monday" first, so "Monday" was then "not found". Now every pair is replaced in **one pass**, left to right, the longer text winning where two start at the same place, and nothing just written is read again. Word fill uses the same pass. Two pairs with the same old text are refused. Test: `test_pair_order_never_matters` (both orders give the same file).
+- **Said openly about the generator:** its "shape" count was first just job + mode (27 shapes). I made it count each file's real make-up (pages, paragraphs, tables, names). With that, 10,000 cases had only 46.6 % different shapes, under the 60 % aim. So I widened the generator's ranges (1–30 PDF pages, 1–20 paragraphs, 1–8 headings). That is real variety, and it found the bug above. The "fake .pdf" read case now expects "listed, can't open yet", because Ali's U3 says any type is accepted.
+- **Results:** **10,000 cases: 0 wrong** (2,500 must-refuse, 6,585 shapes = 65.8 %); **held-out 2,500 (seeds 9,500,001+): 0 wrong** (625 must-refuse, 2,099 shapes = 84.0 %); unit sample 2,500 (seeds 500,001+): 0 wrong after the fix (1 wrong before: seed 502,089).
 
 **6. Practice task.** Ali gives "Letter Al-Sayer.docx" and says "change 5 days to 7 days". In the file, "5 days" is stored as two runs: "5 da" (bold) and "ys". What does the new copy contain, and is "7 days" bold? (Yes: "7 days" goes into the first run, which is bold, and the second run becomes empty. Everything else is checked to be word for word the same, and the original isn't touched.)
 
@@ -2481,3 +2483,64 @@ if problems:
 | fingerprint (SHA-256) | بصمة الملف | a number made from the file; one changed byte changes it |
 | flatten | تثبيت على الصفحة | turning a typed box into printed text on the page |
 | symbolic link (shortcut) | اختصار | a file that points to another file; never followed here |
+
+## Lesson 53 — Giving the chat your files: 📎, drop a folder, recent files, or just name it (إزاي تدي الشات ملفاتك)
+
+**1. What we built and why.**
+*Everyday analogy:* handing papers to a clerk. You can hand over one sheet, a whole box file, or say "the Al-Sayer quote in the cabinet". A careful clerk takes a box file as one item, says "I found these two, use them?" before opening the cabinet, and never writes on your papers.
+*Real explanation* (Ali's OK U1–U8, 2026-12-06):
+- **U1 📎 menu:** Files… (any type, several at once) or A folder…. Windows' own picker opens from Rust (`tauri-plugin-dialog` 2.9.0, Apache-2.0/MIT). The screen never gets file access.
+- **U2 drop:** drop files or a whole folder anywhere on the chat. The chat lights up as a drop area. A folder brings every file inside it, subfolders too, up to 200 (sorted by name), as **one chip**: "📁 Invoices Nov · 12 PDFs · 17 pages". Hidden files, shortcuts (links) and Office lock files (`~$…`) are skipped.
+- **U3 any type:** PDF, Word, Excel, CSV, PowerPoint, text and code are read. Pictures and other files are attached and listed. The card says plainly when the app can't open a type yet. The table sits in the 📎 menu.
+- **U4 recent files** above the type box: files in Documents/Super App and files given before. A tap adds the chip (the screen sends the **name**, never a path).
+- **U5 name it:** "merge the Al-Sayer quote with the Terms". The AI may name a file directly in Documents/Super App, but the app first asks "I found these in Documents/Super App: … Use these 2 / Choose other files…". Nothing is opened before the tap.
+- **U6:** all ways work together. The chips show on Ali's message, also in a reopened chat.
+- **U7:** the AI only sees files given to **this** chat (a new chat starts empty). Results are new copies (Lesson 52).
+- **U8 result cards:** R1 the list of changes, R2 boxes filled / left empty, R3 page counts that add up ("4 + 8 = 12 pages"), each with Open / Folder.
+
+**2. The key code** (`src-tauri/src/own_tool.rs`, `resolve`):
+```rust
+let parts: Vec<&str> = n.split('/').collect();
+if n.contains(['\\', ':', '\0']) || parts.iter().any(|p| p.is_empty() || p.starts_with('.')) {
+    return Err(short());                                  // no "C:\", no "..", no hidden names
+}
+if let Some((_, p, _)) = labels(given).iter().find(|(l, _, _)| l.to_lowercase() == n.to_lowercase()) {
+    return Ok(Found::Given(vec![p.clone()]));             // a file Ali gave this chat
+}
+// a folder's name → all its files; else a plain name in Documents/Super App → Found::AppFolder
+```
+- Line 2: a name with a drive, a backslash, ".." or a hidden part is refused before anything is looked up.
+- Line 5: a name is matched only against what Ali gave **this** chat ("Invoices Nov/week 2/a.pdf").
+- Last line: a file Ali didn't give comes back as `AppFolder`. `run` then asks "Use these?" and uses it only after Yes.
+
+**3. Safety.**
+- **No paths on the screen:** chips, recent files, reopened chats and drops carry names only. This session found that the **drop** event still sent full paths to the screen, and fixed it (`.clean()` like the 📎 picker).
+- **Refusals carry a short code only** ("not_given", "locked"…). A helper message that starts with a path becomes "failed", never a made-up code (a new test caught "/home/x" turning into "homexy").
+- **Ask first:** a named file outside the given ones is a question card, never a silent read.
+- **Limits:** 200 files per folder, 12 subfolder levels, no shortcuts followed.
+
+**4. How it looks.** `docs/img/own_menu_*` (📎 menu + type table), `own_drop_*` (drop area), `own_merge_*` (folder chip on the message + R3 card: "17 pages = 12 files (1+1+2+1+3+1+1+2+1+1+1+2)"), `own_ask_*` (Use these 2), `own_r1_*` (3 changes, 8,750.000 KWD), `own_r2_*` (Arabic value), `own_r3_*` (4 + 8 = 12). Light + dark, 1280 + 390.
+```
+ [📎] ─▶ Files… / A folder…  ─┐
+ drop ─────────────────────────┼─▶ chips (names only) ─▶ Send ─▶ this chat's files ─▶ own_file
+ recent file tap ──────────────┘                                    ▲
+ "the Al-Sayer quote" ─▶ found in Documents/Super App ─▶ [Use these 2] ┘
+```
+
+**5. What the tests found.**
+- The **drop path leak** and the **refusal-code bug** above (fixed, each with a test).
+- The phone screenshot showed the **📎 menu see-through in dark** (text behind it mixed in) and too tall: now a solid panel that scrolls.
+- **Card lines generator:** 10,000 random result cards, every number and name shown exactly: **0 wrong**, 79.7 % different shapes; held-out 2,500: 0 wrong. At first my shape key counted only job + list lengths (28 %); it now counts the values, names and page counts that really vary. The cards themselves were not changed for this.
+- Rust: `tests/own_tool.rs` 6 tests (folder walk, 200 cap, hidden/links skipped, chips + recent, names only, ask Yes/No, merge of a given folder with the originals byte for byte the same).
+
+**6. Practice task.** You drop a folder "Site photos" with 8 JPGs and a hidden ".DS_Store", then ask "merge them into a PDF". What does the chip say, and what does the AI answer? ("📁 Site photos · 8 pictures"; the hidden file is skipped. Merge works on PDF and Word only, so the AI says plainly that pictures can't be merged yet. Looking at pictures needs a vision model on the PX13.)
+
+**7. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| attach | إرفاق | giving a file to the chat |
+| drag and drop | اسحب وافلت | moving files with the mouse onto the window |
+| chip | شريحة صغيرة | the small rounded label showing a file or folder |
+| file picker (dialog) | نافذة اختيار الملفات | Windows' own window for choosing files |
+| path | مسار الملف | the full address of a file, like C:\Users\Ali\… |
+| subfolder | فولدر جوه فولدر | a folder inside another folder |

@@ -1,4 +1,5 @@
 // The chat's state and every line it shows, in one place, from exact numbers. The screen only draws.
+import type { AttachView } from "./attach";
 import { fullCard, type DateCard } from "./chat";
 import type { ChatEvent, ChatRow, CheckedCite, CheckedNum, MoneyAsk, MoneyCard, MoneyChoice, SavedFrom, SavedTurn, Source } from "./chat";
 import { localDigits, plural, t, type Key, type Lang } from "./i18n";
@@ -10,6 +11,8 @@ import { addToolEvent } from "./toolsText";
 
 export interface Turn {
   user: string; // exactly as Ali typed it
+  /** DOC-U5 (U6): the files and folders given with this message, shown as chips on it (names only). */
+  files?: AttachView[];
   /** R2: Ali's tap on the depth row for this question (kept when he answers the web card or searches again). */
   depthPick?: "speed" | "balanced" | "deep";
   answer: string;
@@ -63,7 +66,7 @@ export interface Turn {
   looksAsk?: LooksAsk;
 }
 
-export const newTurn = (user: string, depthPick?: Turn["depthPick"]): Turn => ({ user, depthPick, answer: "", thinking: "", unload: [], loading: false });
+export const newTurn = (user: string, depthPick?: Turn["depthPick"], files?: AttachView[]): Turn => ({ user, depthPick, answer: "", thinking: "", unload: [], loading: false, ...(files?.length ? { files } : {}) });
 
 /** Options when a turn runs again (Ali answered the web card, or "Search again now"): his depth pick
  *  for that question is kept. Found by the R7 screenshot check: the pick was lost at the card. */
@@ -182,6 +185,7 @@ export function shownAnswer(lang: Lang, turn: Turn): string {
 /** A saved turn back on screen, exactly as it was (Ali's words untouched). */
 export function fromSaved(s: SavedTurn): Turn {
   return {
+    ...(s.files?.length ? { files: s.files } : {}),
     user: s.user, answer: s.answer, thinking: s.thinking, job: s.job || undefined, sure: true, model: s.model || undefined, why: s.why || undefined,
     unload: [], loading: false,
     done: { finish: s.finish || "stop", first_ms: s.first_ms, total_ms: s.total_ms, load_ms: s.load_ms },

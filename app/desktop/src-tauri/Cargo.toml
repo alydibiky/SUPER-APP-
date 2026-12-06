@@ -35,6 +35,8 @@ ureq = "=3.5.2"
 [target.'cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))'.dependencies]
 tauri-plugin-autostart = "=2.7.0"
 tauri-plugin-single-instance = "=2.5.5"
+# DOC-U5 (Ali's OK U1): the 📎 menu's "Files…" / "A folder…" (Windows' own picker, real paths so originals stay untouched).
+tauri-plugin-dialog = "=2.9.0"
 
 # Windows' own safe store for the tester's GitHub key (Microsoft's bindings, MIT OR Apache-2.0).
 [target.'cfg(windows)'.dependencies]

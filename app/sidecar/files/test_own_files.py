@@ -12,6 +12,7 @@ import io
 import json
 import os
 import random
+import re
 import shutil
 import sys
 import tempfile
@@ -114,7 +115,7 @@ def make_docx(path: str, r: random.Random, hard: bool, blanks: list | None = Non
     if hard and r.random() < 0.3:
         st = d.styles.add_style(f"Ali Style {r.randint(1, 99)}", 1)
         st.font.size = docx.shared.Pt(13)
-    n = r.randint(2, 8)
+    n = r.randint(1, 20)  # 1 to 20 paragraphs (was 2–8: too few different files)
     order = list(range(n))
     h_at = sorted(r.sample(order, min(headings, n))) if headings else []
     blanks = list(blanks or [])
@@ -206,7 +207,7 @@ def one(seed: int) -> dict:
                 expect = ("refused", "merge_mixed")
         elif job == "split_pdf":
             p = name("pdf")
-            n = r.randint(1, 9)
+            n = r.randint(1, 30)
             labs = make_pdf(p, r, n)
             files.append(p)
             if r.random() < 0.4:
@@ -226,7 +227,7 @@ def one(seed: int) -> dict:
                 expect = ("refused", "pages")
         elif job == "pages":
             p = name("pdf")
-            n = r.randint(1, 9)
+            n = r.randint(1, 25)
             labs = make_pdf(p, r, n)
             files.append(p)
             keep = r.sample(range(1, n + 1), r.randint(1, n))
@@ -286,11 +287,11 @@ def one(seed: int) -> dict:
             if not pairs:
                 pairs = [["zzz", "y"]]
             spec = {"op": "replace", "files": files, "pairs": pairs}
-            want = []
-            for t in before:
-                for old, new in pairs:
-                    t = t.replace(old, new)
-                want.append(own_files.norm(t))
+            # all pairs at once, longest first (the generator's own regex, not the app's code): the order of the
+            # pairs must not matter. Found by seed 502089: "day" used to eat the "day" in "Monday".
+            alt = re.compile("|".join(re.escape(o) for o, _ in sorted(pairs, key=lambda x: -len(x[0]))))
+            to = dict(pairs)
+            want = [own_files.norm(alt.sub(lambda m: to[m.group(0)], t)) for t in before]
             expect = ("docx", [[x for x in want if x]]) if pairs[0][0] != "zzz" else ("refused", "not_found")
             if edge:
                 spec["pairs"] = pairs + [["no-such-word-" + str(r.randint(1, 999)), "x"]]
@@ -314,7 +315,7 @@ def one(seed: int) -> dict:
                 expect = ("refused", "cant_copy")
         elif job == "split_docx":
             p = name("docx")
-            k = r.randint(1, 4)
+            k = r.randint(1, 8)
             body = make_docx(p, r, hard, headings=k)
             files.append(p)
             spec = {"op": "split", "files": files}
@@ -331,7 +332,7 @@ def one(seed: int) -> dict:
         else:  # read
             if r.random() < 0.5:
                 p = name("pdf")
-                labs = make_pdf(p, r, r.randint(1, 5))
+                labs = make_pdf(p, r, r.randint(1, 30))
                 expect = ("read_pdf", labs)
             else:
                 p = name("docx")
@@ -345,7 +346,7 @@ def one(seed: int) -> dict:
                     f.write(b"MZ this is a program, not a PDF " * 20)
                 spec["files"] = [junk]
                 files.append(junk)
-                expect = ("refused", "not_supported")
+                expect = ("read_other", "other")  # U3: any type is accepted; a fake PDF is listed as "can't open yet"
             elif edge:
                 import pypdf
                 locked = os.path.join(src, "locked.pdf")
@@ -415,13 +416,35 @@ def one(seed: int) -> dict:
             f0 = res["files"][0]
             if f0["pages"] != len(expect[1]) or not all(lab in t for lab, t in zip(expect[1], f0["text"])):
                 bad.append("read pdf wrong")
+        elif kind == "read_other":
+            f0 = res["files"][0]
+            if f0["type"] != "other" or f0.get("note") != "cant_open_yet" or "text" in f0:
+                bad.append(f"fake file read as {f0.get('type')}")
         elif kind == "read_docx":
             if res["files"][0]["paragraphs"] != [x[:500] for x in expect[1]]:
                 bad.append("read docx wrong")
-        if res.get("ok") and kind not in ("read_pdf", "read_docx"):
+        if res.get("ok") and kind not in ("read_pdf", "read_docx", "read_other"):
             names = [m["name"] for m in res["made"]]
             if sorted(names) != sorted(made) or any(os.path.basename(f) in names for f in files):
                 bad.append(f"made names {names} vs folder {made}")
+        # the finer shape: job + mode + how many files, their name kinds, and the size of each instruction
+        def size(v):
+            return len(v) if isinstance(v, (list, dict, str)) else 1
+        names = "".join("a" if any("\u0600" <= ch <= "\u06ff" for ch in os.path.basename(f)) else "e" for f in files)
+        def parts(f):  # a file's own make-up: PDF pages, or Word paragraphs + tables
+            try:
+                if f.endswith(".pdf"):
+                    import pypdf
+                    return "p" + str(len(pypdf.PdfReader(f).pages))
+                if f.endswith(".docx"):
+                    import docx
+                    dd = docx.Document(f)
+                    return f"w{len(dd.paragraphs)}t{len(dd.tables)}"
+            except Exception:  # noqa: BLE001 — a broken or locked file is its own shape
+                return "bad"
+            return "o"
+        kb = "-".join((parts(f) + "k" + str(os.path.getsize(f) // 1024)) if os.path.isfile(f) else "x" for f in files)
+        shape += f"|f{len(files)}{names}|{kb}|" + ",".join(f"{k}{size(spec[k])}" for k in sorted(spec) if k not in ("op", "files"))
         return {"seed": seed, "shape": shape, "edge": edge, "bad": bad}
     except Exception as ex:  # noqa: BLE001 — a crash in a case is a finding, reported like any other
         return {"seed": seed, "shape": "crash", "edge": edge, "bad": [f"crash: {type(ex).__name__}: {str(ex)[:160]}"]}
@@ -434,7 +457,7 @@ def run(start: int, n: int, par: int = 4) -> dict:
     with Pool(par) as pool:
         rows = pool.map(one, range(start, start + n), chunksize=8)
     return {"n": n, "edge": sum(r["edge"] for r in rows), "wrong": sum(bool(r["bad"]) for r in rows),
-            "shapes": len({r["shape"] for r in rows}), "examples": [(r["seed"], r["shape"], r["bad"][:2]) for r in rows if r["bad"]][:10]}
+            "shapes": len({r["shape"] for r in rows}), "shape_share": round(len({r["shape"] for r in rows}) / max(n, 1), 3), "examples": [(r["seed"], r["shape"], r["bad"][:2]) for r in rows if r["bad"]][:10]}
 
 
 class OwnFiles(unittest.TestCase):
@@ -442,6 +465,30 @@ class OwnFiles(unittest.TestCase):
         res = run(500_001, int(os.environ.get("OWN_N", "2500")))
         print("\nown files generator:", json.dumps(res, ensure_ascii=False))
         self.assertEqual(res["examples"], [])
+
+    def test_pair_order_never_matters(self):
+        # seed 502089: "day" → … ran first and broke "Monday", so "Monday" was "not found"
+        import docx
+        d = tempfile.mkdtemp()
+        try:
+            src = os.path.join(d, "L.docx")
+            doc = docx.Document()
+            p = doc.add_paragraph()
+            p.add_run("Mon").bold = True
+            p.add_run("day 5 days, day rate")
+            doc.save(src)
+            texts = []
+            for pairs in ([["day", "X"], ["Monday", "Y"]], [["Monday", "Y"], ["day", "X"]]):
+                out = os.path.join(d, "o" + str(len(texts)))
+                os.makedirs(out)
+                res = own_files.run({"op": "replace", "files": [src], "pairs": pairs}, out)
+                self.assertTrue(res["ok"], res)
+                texts.append(docx.Document(res["made"][0]["path"]).paragraphs[0].text)
+            self.assertEqual(texts, ["Y 5 Xs, X rate"] * 2)
+            res = own_files.run({"op": "replace", "files": [src], "pairs": [["day", "a"], ["day", "b"]]}, d)
+            self.assertEqual(res.get("refused"), "replace_what")
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
 
     def test_never_replaces_a_file(self):
         d = tempfile.mkdtemp()

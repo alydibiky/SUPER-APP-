@@ -6,6 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { PREVIEW_PAGE_1 } from "./previewPages";
 import { inTauri } from "./engine";
+import { previewTake, type AttachView, type OwnDetail } from "./attach";
 
 export type ChatEvent =
   | { kind: "plan"; job: string; sure: boolean; model: string; why: string; unload: string[] }
@@ -55,7 +56,7 @@ export type ChatEvent =
 /** What one tool did (src-tauri/src/tool_box.rs). output — maths: the answers; remember: saved | already |
  *  refused:<why>; recall: how many facts were found. */
 export interface UsingChip { id: string; name: string; theme: string; how: string }
-export interface ToolNote { tool: string; ok: boolean; input: string; output: string; kind?: string; checked?: boolean; memory_id?: number; forgot?: number[]; group?: string; code?: CodeDetail; maths?: MathsDetail; file?: FileDetail }
+export interface ToolNote { tool: string; ok: boolean; input: string; output: string; kind?: string; checked?: boolean; memory_id?: number; forgot?: number[]; group?: string; code?: CodeDetail; maths?: MathsDetail; file?: FileDetail; /** DOC-U5 (U8): the new copies made from Ali's own files. */ own?: OwnDetail | null }
 /** X-U1–U4 (src-tauri/src/tool_box.rs MathsDetail): what was understood, the checked steps, the request. */
 export interface MathsReq { op: string; expr?: string; exprs?: string[]; var?: string; from?: string; to?: string; at?: string; order?: number; matrix?: string[][] }
 export interface MathsStep { say: string; math: string; ok: boolean }
@@ -80,7 +81,7 @@ function previewMaths(req: MathsReq): MathsRun | null {
 /** C-U3: what "Show code + output" holds (src-tauri/src/code_tool.rs). */
 export interface CodeDetail { code: string; stdout: string; stderr: string; exit: number | null; timed_out: boolean; ms: number; tries: number; internet: boolean; saved: string[]; not_saved: string[] }
 /** C-U2: the code wants the internet or to save files: Allow once / No. files: [name, bytes]. */
-export interface CodeAsk { id: number; why: "internet" | "save" | "money" | "price" | "forget" | "assistant"; purpose: string; code: string; files: [string, number][]; money?: [string, string, string][]; /** M-U2/M-U4: [group, text, id] */ facts?: [string, string, string][] }
+export interface CodeAsk { id: number; why: "internet" | "save" | "money" | "price" | "forget" | "assistant" | "use_files"; purpose: string; code: string; files: [string, number][]; money?: [string, string, string][]; /** M-U2/M-U4: [group, text, id] */ facts?: [string, string, string][] }
 /** F-U1–U4 (src-tauri/src/file_tool.rs FileDetail): the file card. failed: [where, formula, why]; money: [label, value, cell]. */
 export interface FileDetail {
   kind: string; name: string; path: string; size: number; formulas: number; formulas_ok: number; failed: [string, string, string][]; money: [string, string, string][]; rtl: boolean; template: string; tries: number;
@@ -205,11 +206,12 @@ export function clock(d = new Date()): string {
 
 /** R2 + R6: how deep to search (Ali's tap, this question only; undefined = Auto) and "Search again now". */
 export type Depth = "speed" | "balanced" | "deep";
-export interface SendOpts { depth?: Depth; refresh?: boolean; /** Ali's money button, this question only. */ money?: MoneyFix }
+export interface SendOpts { depth?: Depth; refresh?: boolean; /** Ali's money button, this question only. */ money?: MoneyFix; /** DOC-U5: the chips in the type box go with this message. */ attach?: boolean }
 
 export async function sendChat(text: string, web?: WebChoice, opts: SendOpts = {}): Promise<void> {
-  if (inTauri()) return invoke("chat_send", { text, hasImage: false, today: today(), clock: clock(), web: web ?? null, depth: opts.depth ?? null, refresh: opts.refresh ?? false, money: opts.money ?? null });
-  return previewAnswer(text, web, opts);
+  if (inTauri()) return invoke("chat_send", { text, hasImage: false, today: today(), clock: clock(), web: web ?? null, depth: opts.depth ?? null, refresh: opts.refresh ?? false, money: opts.money ?? null, attach: opts.attach ?? false });
+  const files = opts.attach ? previewTake() : [];
+  return previewAnswer(text, web, opts, files);
 }
 
 // ---- Settings → Internet: saved searches (R6) and the meaning model (R3) ----
@@ -406,6 +408,8 @@ export interface SavedTurn {
   money?: MoneyCard | null; money_ask?: MoneyAsk | null; date?: DateCard | null;
   skills?: { step: string; name: string; detail: string }[]; skill_made?: [string, string, string] | null;
   tools?: ToolNote[]; tool_check?: ToolCheck | null; using?: UsingChip | null;
+  /** DOC-U5 (U6): the files and folders given with this message (names only). */
+  files?: AttachView[];
   web?: { query: string; at: string; sources: Source[]; failed: string | null; understood?: string; depth?: string; steps?: [string, string][]; checked?: CheckedNum[]; cites?: CheckedCite[]; copies?: [number, number][]; saved?: SavedFrom | null } | null;
 }
 export interface SavedChat { id: string; title: string; created_ms: number; updated_ms: number; turns: SavedTurn[] }
@@ -532,7 +536,7 @@ function previewMoney(text: string, fix?: MoneyFix): ((emit: (e: ChatEvent) => v
 /** Preview only: questions searched before, with when (unix seconds), to show "saved … ago". */
 const previewNotebook = new Map<string, number>();
 
-async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {}): Promise<void> {
+async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {}, files: AttachView[] = []): Promise<void> {
   const ar = /[؀-ۿ]/.test(text);
   const emit = (e: ChatEvent) => previewListeners.forEach((l) => l(e));
   previewStop = false;
@@ -555,6 +559,8 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {})
   if (pm) return pm(emit, text);
   const pd = previewDate(text, web);
   if (pd) return pd(emit);
+  const po = previewOwn(text, files);
+  if (po) return po(emit);
   if (!web && PREVIEW_WEB.test(text)) {
     const priv = text.match(PREVIEW_PRIVATE) ?? [];
     if (priv.length || !previewWeb.auto) {
@@ -937,4 +943,58 @@ export async function testerUse(commit: string): Promise<void> {
 export async function testerBack(): Promise<void> {
   if (inTauri()) { await invoke("tester_back"); return; }
   previewT = { ...previewT, active: null };
+}
+
+// ---- DOC-U5 preview (Ali's examples on the combined page; the real work is own_files.py, checked in Python) ----
+const SAVE = "C:\\Users\\Ali\\Documents\\Super App\\";
+const INVOICE_PAGES = [1, 1, 2, 1, 3, 1, 1, 2, 1, 1, 1, 2]; // 12 PDFs = 17 pages
+function previewOwn(text: string, files: AttachView[]) {
+  const named = !files.length && /al-sayer quote.*terms|merge the al-sayer/i.test(text);
+  const folder = files.find((f) => f.kind === "folder" && f.name === "Invoices Nov");
+  const word = /7 days|٧ أيام|7 أيام/i.test(text);
+  const fill = /\bfill\b|املأ/i.test(text);
+  const split = /\bsplit\b|قسم/i.test(text);
+  if (!named && !folder && !word && !fill && !split) return null;
+  return async (emit: (e: ChatEvent) => void) => {
+    emit({ kind: "plan", job: "General", sure: true, model: "brain", why: "best", unload: [] });
+    const notes: ToolNote[] = [];
+    const run = async (input: string, done: (n: ToolNote) => ToolNote) => {
+      const call: ToolNote = { tool: "own_file", ok: false, input, output: "" };
+      emit({ kind: "tool", phase: "call", note: call });
+      await new Promise((r) => setTimeout(r, 250));
+      const n = done(call);
+      notes.push(n);
+      emit({ kind: "tool", phase: "done", note: n });
+      return n;
+    };
+    let answer = "";
+    if (named) {
+      // U5: found in Documents/Super App → asked first; nothing is touched before the tap
+      const yes = await new Promise<boolean>((res) => { previewCodeAnswer = res; emit({ kind: "code_ask", ask: { id: 11, why: "use_files", purpose: "Documents/Super App", code: "", files: [["Quote Al-Sayer.pdf", 32_898], ["Terms.pdf", 41_200]] } }); });
+      previewCodeAnswer = null;
+      const n = await run("merge: Quote Al-Sayer.pdf, Terms.pdf", (c) => yes
+        ? { ...c, ok: true, output: "merge", own: { op: "merge", made: [{ name: "Quote Al-Sayer (merged).pdf", path: SAVE + "Quote Al-Sayer (merged).pdf", kind: "pdf", size: 71_640, pages: 3, pictures: [PREVIEW_PAGE_1], office: "" }], from: [["Quote Al-Sayer.pdf", 1], ["Terms.pdf", 2]], filled: [], left_empty: [], changes: [] } }
+        : { ...c, output: "refused:not_allowed" });
+      answer = n.ok ? "Done: the Al-Sayer quote and the Terms are one PDF now, 3 pages (preview)." : "OK, I didn't use them. Add the files you mean with 📎 (preview).";
+    } else if (folder) {
+      await run("merge: Invoices Nov", (c) => ({ ...c, ok: true, output: "merge", own: { op: "merge", made: [{ name: "Invoices Nov (merged).pdf", path: SAVE + "Invoices Nov (merged).pdf", kind: "pdf", size: 2_861_000, pages: 17, pictures: [], office: "" }], from: INVOICE_PAGES.map((p, i) => [`Invoices Nov/Invoice ${String(i + 1).padStart(2, "0")}.pdf`, p] as [string, number]), filled: [], left_empty: [], changes: [] } }));
+      answer = "Done: all 12 invoices are in one PDF, 17 pages, in date order (preview).";
+    } else if (word) {
+      const m: ToolNote = { tool: "maths", ok: true, input: "calc: 7*1200.000+350.000", output: "8750", checked: true };
+      emit({ kind: "tool", phase: "call", note: { ...m, ok: false, output: "" } });
+      emit({ kind: "tool", phase: "done", note: m });
+      notes.push(m);
+      await run("replace: Letter Al-Sayer.docx", (c) => ({ ...c, ok: true, output: "replace", own: { op: "replace", made: [{ name: "Letter Al-Sayer (edited).docx", path: SAVE + "Letter Al-Sayer (edited).docx", kind: "docx", size: 36_990, pages: 0, pictures: [], office: "office_missing" }], from: [], filled: [], left_empty: [], changes: [["5 days", "7 days", 1], ["6,000.000", "8,400.000", 1], ["6,350.000", "8,750.000", 1]] } }));
+      answer = "Done: 7 days now. 7 × 1,200.000 = 8,400.000 + 350.000 transport = 8,750.000 KWD (preview).";
+    } else if (fill) {
+      await run("fill: KOC permit form.pdf", (c) => ({ ...c, ok: true, output: "fill", own: { op: "fill", made: [{ name: "KOC permit form (filled).pdf", path: SAVE + "KOC permit form (filled).pdf", kind: "pdf", size: 90_114, pages: 1, pictures: [], office: "" }], from: [], filled: [["Client", "مجموعة الساير"], ["Crane", "LTM 1100"], ["Date", "06/12/2026"]], left_empty: ["Permit no.", "Signature"], changes: [] } }));
+      answer = "Done: 3 boxes filled. The permit number and signature are left for you (preview).";
+    } else {
+      await run("split: Fleet brochure.pdf", (c) => ({ ...c, ok: true, output: "split", own: { op: "split", made: [{ name: "Fleet brochure (part 1).pdf", path: SAVE + "Fleet brochure (part 1).pdf", kind: "pdf", size: 402_100, pages: 4, pictures: [], office: "" }, { name: "Fleet brochure (part 2).pdf", path: SAVE + "Fleet brochure (part 2).pdf", kind: "pdf", size: 811_300, pages: 8, pictures: [], office: "" }], from: [["Fleet brochure.pdf", 12]], filled: [], left_empty: [], changes: [] } }));
+      answer = "Done: two files, pages 1–4 and 5–12 (preview).";
+    }
+    emit({ kind: "token", text: answer });
+    previewKeep({ user: text, files, tools: notes, answer, thinking: "", job: "General", model: "brain", why: "best", finish: "stop", first_ms: 40, total_ms: 400, load_ms: 0, ask: null });
+    emit({ kind: "done", model: "brain", finish: "stop", first_ms: 40, total_ms: 400, load_ms: 0 });
+  };
 }

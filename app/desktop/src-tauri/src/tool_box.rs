@@ -120,6 +120,9 @@ pub struct ToolNote {
     /// make_file (F-U1–U4): the file card.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub file: Option<Box<crate::file_tool::FileDetail>>,
+    /// own_file (DOC-U5, U8): the new copies made from Ali's own files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub own: Option<Box<crate::own_tool::OwnDetail>>,
 }
 
 /// One teacher-style step (X-U2): `say` is a word the screen turns into a sentence, `ok` = code checked it.
@@ -174,6 +177,8 @@ pub struct ToolBox {
     pub files: Option<crate::file_tool::FileTool>,
     /// DS2: Ali's assistants and brand kit.
     pub assistants: Option<crate::assistants_store::AssistantStore>,
+    /// DOC-U5: Ali's own files (read, change, fill, merge, split; always a new copy).
+    pub own: Option<crate::own_tool::OwnTool>,
     /// DS2b: Ali's own changes on the Save card ("Change"), used instead of the AI's draft when he taps Save.
     pub assistant_edit: std::sync::Mutex<Option<crate::assistants_store::Assistant>>,
 }
@@ -184,6 +189,7 @@ impl ToolBox {
         let mut v = vec![];
         if self.code.is_some() { v.push(crate::code_tool::spec()); }
         if let Some(f) = &self.files { v.push(crate::file_tool::spec(&crate::file_tool::templates(&f.templates))); }
+        if self.own.is_some() { v.push(crate::own_tool::spec()); }
         if self.maths.is_some() {
             v.push(ToolSpec { name: "maths".into(), description: "Exact maths by a computer algebra helper that checks its own answers. Use it for equations, derivatives, integrals, limits, matrices, simplifying and any calculation that is not trivial; never work these out in your head. Write maths with ^ for powers, * optional, sqrt(), pi, e, I. Then explain the steps simply.".into(), parameters: json!({
                 "type": "object",
@@ -409,6 +415,8 @@ pub fn call_input(c: &ToolCall) -> String {
         "maths" => { let op = s("op"); let e = if let Some(m) = a.get("matrix") { m.to_string() } else if let Some(e) = a.get("exprs").and_then(|e| e.as_array()) { e.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(" ; ") } else { s("expr") }; format!("{op}: {e}") }
         "remember" => s("text"),
         "recall" | "forget" => s("query"),
+        // own_file: the job and the names the AI used (names only, never paths)
+        "own_file" => format!("{}: {}", s("op"), a.get("files").and_then(|f| f.as_array()).map(|f| f.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(", ")).unwrap_or_default()),
         _ => String::new(),
     }
     .chars().take(300).collect()

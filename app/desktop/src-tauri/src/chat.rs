@@ -287,6 +287,8 @@ pub struct ChatDesk {
     asst_choice: Mutex<Option<Option<String>>>,
     /// The assistants already counted for this chat ("Used in N chats" counts a chat once).
     asst_counted: Mutex<Vec<String>>,
+    /// DOC-U5: the chips sent with the message being answered (saved with its turn).
+    turn_files: Mutex<Vec<crate::attach::AttachView>>,
     /// DS2c: the "which assistant?" question waiting for Ali's tap.
     choice_ask: Mutex<Option<(u64, std::sync::mpsc::Sender<Option<String>>)>>,
 }
@@ -436,6 +438,8 @@ impl ChatDesk {
             });
         }
         drop(h);
+        // a reopened chat knows only its own files again
+        if let Some(o) = &self.tools.own { o.reset(chat.turns.iter().flat_map(|t| t.files.clone()).collect()); }
         *self.current.lock().unwrap() = Some(chat.clone());
         *self.asst_choice.lock().unwrap() = None;
         *self.asst_counted.lock().unwrap() = chat.turns.iter().filter_map(|t| t.using.as_ref().map(|u| u.id.clone())).collect();
@@ -628,7 +632,8 @@ impl ChatDesk {
             });
         }
         if let Some(sys) = values.first_mut().filter(|v| v["role"] == "system") {
-            sys["content"] = format!("{}\n\n{}", sys["content"].as_str().unwrap_or(""), tool_box::TOOLS_NOTE).into();
+            let files = self.tools.own.as_ref().map(|o| o.note()).unwrap_or_default();
+            sys["content"] = format!("{}\n\n{}{}", sys["content"].as_str().unwrap_or(""), tool_box::TOOLS_NOTE, if files.is_empty() { String::new() } else { format!("\n\n{files}") }).into();
         }
         let now = now_ms();
         let last_note: std::cell::RefCell<Option<tool_box::ToolNote>> = Default::default();
@@ -658,6 +663,15 @@ impl ChatDesk {
                         let mut ask = |q: crate::code_tool::CodeAsk| self.wait_code_answer(q, cancel, &mut |e| (emit_cell.borrow_mut())(e));
                         let mut choose = |q: crate::file_tool::LooksAsk| self.wait_choice(|id| ChatEvent::LooksAsk { ask: crate::file_tool::LooksAsk { id, ..q } }, cancel, &mut |e| (emit_cell.borrow_mut())(e));
                         self.tools.files.as_ref().unwrap().run(c, &mut file_failed.borrow_mut(), &mut ask, &mut choose, &mut n)
+                    }
+                    _ if c.name == "own_file" && self.tools.own.is_some() => {
+                        // DOC-U5: a file Ali didn't give is used only after his "Use these" (U5)
+                        let mut ask = |q: crate::code_tool::CodeAsk| self.wait_code_answer(q, cancel, &mut |e| (emit_cell.borrow_mut())(e));
+                        let args: serde_json::Value = serde_json::from_str(&c.arguments).unwrap_or_default();
+                        let mut detail = None;
+                        let o = self.tools.own.as_ref().unwrap().run(&args, &mut ask, &mut detail);
+                        n = Some(tool_box::ToolNote { tool: "own_file".into(), ok: o.ok, input: tool_box::call_input(c), output: if o.ok { args["op"].as_str().unwrap_or("").into() } else { crate::own_tool::refused_code(&o) }, own: detail.map(Box::new), ..Default::default() });
+                        o
                     }
                     _ if matches!(c.name.as_str(), "remember" | "forget" | "save_assistant") => {
                         // M-U2 / M-U4: a price or a forget waits for Ali's tap, through the same ask channel
@@ -1093,8 +1107,15 @@ impl ChatDesk {
         }
     }
 
+    /// DOC-U5: the chips Ali sends with his next message: this chat's files from now on (U7).
+    pub fn attach_turn(&self, chips: Vec<crate::attach::AttachView>) {
+        if let Some(o) = &self.tools.own { o.give(&chips); }
+        *self.turn_files.lock().unwrap() = chips;
+    }
+
     /// "New chat": the next message starts a new saved chat (the old one stays saved).
     pub fn clear(&self) {
+        if let Some(o) = &self.tools.own { o.reset(vec![]); }
         self.history.lock().unwrap().clear();
         *self.current.lock().unwrap() = None;
         *self.asst_choice.lock().unwrap() = None;
@@ -1144,6 +1165,7 @@ impl ChatDesk {
         }
         let mut saved = SavedTurn {
             user: text.to_string(),
+            files: std::mem::take(&mut *self.turn_files.lock().unwrap()),
             ..Default::default()
         };
         let mut done = false;

@@ -59,6 +59,9 @@ pub struct SavedTurn {
     /// DS2c: the assistant this answer used ("Using: …").
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub using: Option<UsingChip>,
+    /// DOC-U5: the files and folders Ali gave with this message (chips; paths stay on this laptop).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<crate::attach::AttachView>,
 }
 
 /// DS2c: "Using: Crane quotes · Gulf clients" above an answer.

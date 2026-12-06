@@ -31,9 +31,9 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)  # python3 -I doesn't look next to the script: pages.py, pdf_html.py, office_pages.py live here
 
 MAX_BYTES = 100 * 1024 * 1024
-MAX_FILES = 20
+MAX_FILES = 200  # a folder of up to 200 files (Ali's OK U2)
 MAX_PAGES = 2000
-OPS = ("read", "merge", "split", "pages", "fill", "replace")
+OPS = ("read", "merge", "split", "pages", "fill", "replace", "count")
 
 
 class Refused(Exception):
@@ -72,6 +72,35 @@ def kind_of(path: str) -> str:
         except zipfile.BadZipFile:
             pass
     raise Refused("not_supported", os.path.basename(path)[:80])
+
+
+TEXT_EXT = {".txt", ".md", ".json", ".csv", ".tsv", ".log", ".xml", ".html", ".htm", ".yaml", ".yml", ".ini", ".py", ".js",
+            ".ts", ".tsx", ".rs", ".java", ".c", ".cpp", ".h", ".cs", ".sql", ".css", ".bat", ".ps1", ".sh"}
+IMAGE_EXT = {".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".tif", ".tiff", ".heic"}
+
+
+def any_kind(path: str) -> str:
+    """For reading (U3: any type is accepted): pdf, docx, xlsx, pptx, csv, text, image or other."""
+    if not isinstance(path, str) or not os.path.isfile(path) or os.path.islink(path):
+        raise Refused("no_file", os.path.basename(str(path))[:80])
+    if os.path.getsize(path) > MAX_BYTES:
+        raise Refused("too_big", os.path.basename(path)[:80])
+    ext = os.path.splitext(path)[1].lower()
+    try:
+        return kind_of(path)
+    except Refused:
+        pass
+    with open(path, "rb") as f:
+        head = f.read(1024)
+    if ext in (".xlsx", ".pptx") and head.startswith(b"PK\x03\x04"):
+        return ext[1:]
+    if ext in (".csv", ".tsv"):
+        return "csv"
+    if ext in TEXT_EXT and b"\x00" not in head:
+        return "text"
+    if ext in IMAGE_EXT:
+        return "image"
+    return "other"
 
 
 def out_path(out_dir: str, src: str, tag: str, ext: str) -> str:
@@ -294,37 +323,61 @@ def para_runs(p) -> list:
     return [Run(r, p) for r in p._p.xpath("./w:r | ./w:hyperlink/w:r | ./w:ins/w:r | ./w:smartTag/w:r")]
 
 
-def replace_in_paragraph(p, pairs: list) -> list:
-    """Each (old, new) found in the paragraph's text, even when Word split it over several runs, replaced keeping
-    the first run's formatting; every occurrence, left to right, never re-reading what was just written.
-    → count per pair."""
+def replace_text(text: str, pairs: list) -> tuple:
+    """All pairs in ONE pass, left to right; where two start at the same place the longer old text wins; what was
+    just written is never read again. So the order the AI lists the pairs in never matters ("day" can't eat
+    "Monday"). → (new text, count per pair)"""
     counts = [0] * len(pairs)
-    for i, (old, new) in enumerate(pairs):
-        if not old:
-            continue
-        pos = 0
-        while True:
-            runs = para_runs(p)
-            text = "".join(r.text for r in runs)
-            j = text.find(old, pos)
-            if j < 0:
-                break
-            end = j + len(old)
-            at, first = 0, True
-            for r in runs:
-                t = r.text
-                a, b = at, at + len(t)
-                at = b
-                if b <= j or a >= end or (a == b):
-                    continue
-                if first:
-                    r.text = t[:j - a] + new + (t[end - a:] if end < b else "")
-                    first = False
-                else:
-                    r.text = t[end - a:] if end < b else ""
-            counts[i] += 1
-            pos = j + len(new)
-    return counts
+    order = sorted((i for i, (o, _) in enumerate(pairs) if o), key=lambda i: -len(pairs[i][0]))
+    out, pos = [], 0
+    while True:
+        best = None
+        for i in order:
+            j = text.find(pairs[i][0], pos)
+            if j >= 0 and (best is None or j < best[0]):
+                best = (j, i)
+        if best is None:
+            out.append(text[pos:])
+            return "".join(out), counts
+        j, i = best
+        out.append(text[pos:j] + pairs[i][1])
+        counts[i] += 1
+        pos = j + len(pairs[i][0])
+
+
+def replace_in_paragraph(p, pairs: list) -> list:
+    """The same one-pass replace as `replace_text`, on the paragraph's runs: an old text Word split over several
+    runs is still found, and the new text keeps the first run's formatting. → count per pair."""
+    counts = [0] * len(pairs)
+    order = sorted((i for i, (o, _) in enumerate(pairs) if o), key=lambda i: -len(pairs[i][0]))
+    pos = 0
+    while True:
+        runs = para_runs(p)
+        text = "".join(r.text for r in runs)
+        best = None
+        for i in order:
+            j = text.find(pairs[i][0], pos)
+            if j >= 0 and (best is None or j < best[0]):
+                best = (j, i)
+        if best is None:
+            return counts
+        j, i = best
+        old, new = pairs[i]
+        end = j + len(old)
+        at, first = 0, True
+        for r in runs:
+            t = r.text
+            a, b = at, at + len(t)
+            at = b
+            if b <= j or a >= end or (a == b):
+                continue
+            if first:
+                r.text = t[:j - a] + new + (t[end - a:] if end < b else "")
+                first = False
+            else:
+                r.text = t[end - a:] if end < b else ""
+        counts[i] += 1
+        pos = j + len(new)
 
 
 def blank_pairs(p_text: str, values: dict) -> list:
@@ -439,16 +492,62 @@ def body_elements(d) -> list:
 def op_read(files: list) -> dict:
     out = []
     for path in files:
-        k = kind_of(path)
+        k = any_kind(path)
+        item = {"name": os.path.basename(path), "type": k, "size": os.path.getsize(path)}
         if k == "pdf":
-            t = pdf_texts(path)
             pdf_reader(path)
-            out.append({"name": os.path.basename(path), "type": "pdf", "pages": len(t), "text": [x[:1500] for x in t[:50]], "fields": pdf_fields(path)})
-        else:
+            t = pdf_texts(path)
+            item.update(pages=len(t), text=[x[:1500] for x in t[:50]], fields=pdf_fields(path))
+        elif k == "docx":
             import docx
             d = docx.Document(path)
-            out.append({"name": os.path.basename(path), "type": "docx", "paragraphs": [x[:500] for x in body_texts(d)[:400]],
-                        "blanks": blanks(path), "headings": [norm(p.text) for p in d.paragraphs if p.style is not None and p.style.name == "Heading 1" and norm(p.text)][:100]})
+            item.update(paragraphs=[x[:500] for x in body_texts(d)[:400]], blanks=blanks(path),
+                        headings=[norm(p.text) for p in d.paragraphs if p.style is not None and p.style.name == "Heading 1" and norm(p.text)][:100])
+        elif k == "xlsx":
+            import openpyxl
+            wb = openpyxl.load_workbook(path, read_only=True, data_only=True)  # the saved values, never running anything
+            sheets = []
+            for ws in wb.worksheets[:10]:
+                rows = []
+                for row in ws.iter_rows(max_row=300, values_only=True):
+                    if any(v is not None for v in row):
+                        rows.append(["" if v is None else str(v)[:100] for v in row[:30]])
+                sheets.append({"sheet": ws.title, "rows": rows})
+            wb.close()
+            item["sheets"] = sheets
+        elif k == "pptx":
+            import pptx
+            item["slides"] = [[norm(sh.text_frame.text)[:500] for sh in sl.shapes if sh.has_text_frame and norm(sh.text_frame.text)]
+                              for sl in pptx.Presentation(path).slides][:100]
+        elif k == "csv":
+            import csv
+            with open(path, encoding="utf-8-sig", errors="replace", newline="") as f:
+                dialect = "excel-tab" if path.lower().endswith(".tsv") else "excel"
+                item["rows"] = [[c[:100] for c in r[:30]] for _, r in zip(range(300), csv.reader(f, dialect))]
+        elif k == "text":
+            with open(path, encoding="utf-8", errors="replace") as f:
+                item["text"] = f.read(20000)
+        else:
+            item["note"] = "cant_open_yet"  # pictures need a model that sees images; other kinds are listed only
+        out.append(item)
+    return {"files": out}
+
+
+def op_count(files: list) -> dict:
+    """For a folder chip: each file's type and, for PDFs, its pages (a locked or broken PDF counts as 0)."""
+    out = []
+    for path in files:
+        try:
+            k = any_kind(path)
+        except Refused:
+            k = "other"
+        pages = 0
+        if k == "pdf":
+            try:
+                pages = len(pdf_reader(path).pages)
+            except Exception:  # noqa: BLE001 — a chip never fails because of one odd file
+                pages = 0
+        out.append({"name": os.path.basename(path), "type": k, "pages": pages})
     return {"files": out}
 
 
@@ -641,11 +740,8 @@ def op_fill(files: list, out_dir: str, values, browser: str = "") -> list:
     want = []
     for p in all_paragraphs(d):
         text = p.text
-        pairs = blank_pairs(text, values)
-        exp = text
-        for old, new in pairs:
-            exp = exp.replace(old, new)
-        want.append(norm(exp))
+        pairs = list(dict.fromkeys(blank_pairs(text, values)))  # the same blank twice is one pair
+        want.append(norm(replace_text(text, pairs)[0]))
         if pairs:
             replace_in_paragraph(p, pairs)
     path = out_path(out_dir, src, "filled", "docx")
@@ -670,17 +766,15 @@ def op_replace(files: list, out_dir: str, pairs) -> tuple:
         if not (isinstance(x, list) and len(x) == 2 and all(isinstance(v, str) for v in x)) or not x[0] or "\n" in x[0]:
             raise Refused("replace_what", str(x)[:60])
         clean.append((x[0], x[1]))
+    if len({o for o, _ in clean}) != len(clean):
+        raise Refused("replace_what", "the same old text twice")
     import docx
     src = files[0]
     d = docx.Document(src)
     counts = [0] * len(clean)
     want = []
     for p in all_paragraphs(d):
-        text = p.text
-        exp = text
-        for old, new in clean:
-            exp = exp.replace(old, new)
-        want.append(norm(exp))
+        want.append(norm(replace_text(p.text, clean)[0]))
         c = replace_in_paragraph(p, clean)
         counts = [a + b for a, b in zip(counts, c)]
     missing = [old for (old, _), c in zip(clean, counts) if c == 0]
@@ -701,11 +795,13 @@ def run(spec: dict, out_dir: str, office: str | None = None, browser: str = "") 
         files = spec.get("files")
         if not isinstance(files, list) or not files or len(files) > MAX_FILES or not all(isinstance(f, str) for f in files):
             raise Refused("files")
+        op = spec["op"]
+        if op == "count":
+            return {"ok": True, "op": op, **op_count(files)}
         for f in files:
-            if kind_of(f) == "pdf":
+            if (any_kind(f) if op == "read" else kind_of(f)) == "pdf":
                 pdf_reader(f)  # a locked PDF is refused as "locked" before any job opens it
         before = {f: sha(f) for f in files}
-        op = spec["op"]
         counts = None
         if op == "read":
             return {"ok": True, "op": op, **op_read(files)}
@@ -747,7 +843,14 @@ def run(spec: dict, out_dir: str, office: str | None = None, browser: str = "") 
                 except OSError:
                     pass
             return {"ok": False, "refused": "check_failed", "detail": "; ".join(problems[:5]), "original_unchanged": untouched}
-        return {"ok": True, "op": op, "made": out, "counts": counts, "original_unchanged": untouched}
+        info = {}
+        if op == "fill":
+            names = list(pdf_fields(files[0])) if kind_of(files[0]) == "pdf" else blanks(files[0])
+            vals = spec.get("values") or {}
+            info = {"filled": [n for n in names if n in vals], "left_empty": [n for n in names if n not in vals]}
+        if op in ("merge", "split", "pages"):
+            info = {"from": [{"name": os.path.basename(f), "pages": len(pdf_reader(f).pages) if kind_of(f) == "pdf" else 0} for f in files]}
+        return {"ok": True, "op": op, "made": out, "counts": counts, "original_unchanged": untouched, **info}
     except Refused as r:
         return {"ok": False, "refused": r.code, "detail": r.detail}
     except Exception as ex:  # noqa: BLE001 — a library can fail on odd input: say so, never crash
