@@ -153,8 +153,8 @@ mark{background:color-mix(in srgb,#e9b949 45%,transparent);color:inherit;border-
 <div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
 <script>
 {
-const M={found:"91.9 %",words:"83.5 %",nums:"55.2 %",how:"20 scanned books made here (37 pages, Arabic, English and mixed, 150–300 dpi, tilt, blur, noise, JPEG)."};
-const FACTS=[["Download, once","122.6 MB"],["Planted fact found, right page first",M.found],["Words read right",M.words],["Numbers read right",M.nums]];
+const M={found:"80.9 %",words:"83.3 %",nums:"54.8 %",how:"60 scanned books made here (110 pages: Arabic, English and mixed; 150–300 dpi; tilt, blur, noise, low contrast, JPEG). Reading times are examples: the speed will be measured on your PX13."};
+const FACTS=[["Download, once","122.6 MB"],["Planted fact found, right page first",M.found],["Words read right",M.words],["Numbers read right (weak in Arabic lines)",M.nums]];
 const side=(on)=>`<div class="sd"><span class="nb">+ New chat</span><small>Chats</small><span class="${on?"":"on"}">Outrigger check</span><span>Quote Al-Sayer</span><small>Features</small><span class="${on==="lib"?"on":""}">📚 Libraries</span><span>Models</span><span>Skills</span><span>Memory</span><span>What happened</span><span class="${on==="set"?"on":""}">Settings</span></div>`;
 const win=(body,on,st)=>`<div class="w"><div class="rl"><i style="background:#946b00">S</i><i style="background:#0f766e">☰</i><i style="background:#2563eb">✦</i></div>${side(on)}<div class="mn">${body}</div><div class="st"><span>Engine <b>ready</b></span><span>Crane manuals · 18 books · 4,212 pages</span>${st||""}<span>Everything on this laptop</span></div></div>`;
 const you=t=>`<div class="you">${t}</div>`;

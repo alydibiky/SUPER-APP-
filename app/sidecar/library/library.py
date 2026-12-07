@@ -570,8 +570,14 @@ def ocr_line(s: str) -> str:
     """One OCR line in reading order. The Arabic model gives a line's letters in the order they are drawn (left to
     right), so each Arabic word is turned around and the words of a mostly-Arabic line are read right to left;
     English words and numbers stay as they are (rtl_lines)."""
+    # a number glued to an Arabic word ("لجسم487") is split off first: turning the word around must never turn
+    # the number around too (487 → 784)
+    s = _OCR_GLUE.sub(" ", s)
     toks = [t[::-1] if any(_arabic_letter(c) for c in t) else _ocr_number(t) for t in s.split()]
     return rtl_lines(" ".join(toks))
+
+
+_OCR_GLUE = re.compile(r"(?<=[0-9\u0660-\u0669])(?=[\u0621-\u064A])|(?<=[\u0621-\u064A])(?=[0-9\u0660-\u0669])")
 
 
 def _ocr_number(t: str) -> str:

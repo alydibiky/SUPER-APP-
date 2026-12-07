@@ -162,6 +162,8 @@ class Always(unittest.TestCase):
         # a letter o read for a zero comes back as 0, only inside numbers (a mistake found in the measurement)
         self.assertEqual(L.ocr_line("Order number 85o74, allow 30o kN of 1,o00 kg"), "Order number 85074, allow 300 kN of 1,000 kg")
         self.assertEqual(L.ocr_line("go to No. 5 on top"), "go to No. 5 on top")
+        # a number glued to an Arabic word keeps its digits in order (held-out OCR run: "487مسجل")
+        self.assertEqual(L.ocr_line("عقوملا لجسم487 بلطلا مقر"), "رقم الطلب 487 مسجل الموقع")
 
     def test_lines_put_together(self):
         class R:  # what RapidOCR returns: boxes (4 corners) and texts, in any order
