@@ -26,7 +26,8 @@ class BuildCopy(unittest.TestCase):
     def test_exact(self):
         self.assertEqual(bc.check(self.dest), [])
         self.assertEqual(self.n, len(bc.files()))
-        self.assertGreater(self.n, 500)
+        listed = subprocess.run(["git", "ls-files", "-z", "--", *bc.KEEP], cwd=bc.ROOT, capture_output=True).stdout.split(b"\0")
+        self.assertEqual(self.n, len([x for x in listed if x]))  # an independent count (git ls-files)
 
     def test_what_the_build_needs_is_there(self):
         for f in [".github/workflows/windows.yml", "app/desktop/src-tauri/Cargo.lock", "app/desktop/package-lock.json",
