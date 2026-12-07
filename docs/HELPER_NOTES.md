@@ -16,3 +16,6 @@ Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSO
   (`cd5f5ce9…`, `24eaf9a9…`). FLEURS test: `ar_eg` 428 clips, `en_us` 647 clips. Plan: per language one
   `asr_eval.py chat:` run of 300 clips (seed 7): the first 150 pick the thresholds, the other 150 are the held-out check.
   "Bad" clip = WER ≥ 30 %, "good" clip = WER ≤ 5 %; pick = most bad caught with ≤ 10 % of good flagged.
+- 2026-12-07: ⏸ **Paused — Ali: "don't build until I give you permission."** The `llama-server` build had already
+  finished (exit 0) when he said it; it has **not been run** and nothing more is built. Waiting on Ali's OK before
+  using it (or deleting it). `SURE_MEAN` / `SURE_LOW` are unchanged.
