@@ -11,22 +11,44 @@ use superapp_engine::rng::Rng;
 fn team_p_is_valid_and_adds_up() {
     let ms = parse(TEAM_P).expect("Team P list");
     let ids: Vec<&str> = ms.iter().map(|m| m.id.as_str()).collect();
-    assert_eq!(ids, ["brain", "jais", "search", "rerank", "coder", "gemma"]);
+    assert_eq!(ids, ["brain", "qwen4", "jais", "search", "rerank", "coder", "gemma"]);
     let gb = |id: &str| ms.iter().find(|m| m.id == id).unwrap().total_bytes();
     // real sizes from Hugging Face, the same numbers the Models screen shows
     // B3 (2026-12-06): the 3.5-bit brain, 78.7 GB; part 2 (26.8 GB) is the lookup table kept off the GPU
     assert_eq!(gb("brain"), 54_817_524_224 + 28_800_138_432 + 907_543_008);
     assert_eq!(ms[0].size_mb(), 80_610);
     assert_eq!(ms[0].engine, vec![("override-tensor".to_string(), "per_layer_token_embd=CPU".to_string())]);
-    assert!(ms[1..].iter().all(|m| m.engine.is_empty()), "only the brain has its own engine settings");
+    // 2026-12-07: Qwen4-35B-A3B (Apache-2.0), 33.5 GB; its 11.5 GB lookup table also stays off the GPU,
+    // so it (about 22 GB on the GPU) and Jais (22.4 GB) fit together in 64 GB without taking turns
+    assert_eq!(gb("qwen4"), 10_948_032 + 27_989_660_224 + 4_897_230_240 + 614_194_208);
+    assert_eq!(ms[1].engine, ms[0].engine);
+    assert!(ms[2..].iter().all(|m| m.engine.is_empty()), "only the brain and Qwen4 have their own engine settings");
     assert_eq!(gb("jais"), 22_368_019_936);
     assert_eq!(gb("search") + gb("rerank"), 4_918_813_408); // 4.9 GB together
     // B3-U3: with 64 GB of GPU memory the brain and Jais take turns, so the brain may be unloaded
     assert!(ms.iter().all(|m| !m.pinned), "a pinned brain would keep Jais out at 64 GB");
     let team = team(&ms);
     for j in ALL_JOBS { assert!(team.iter().any(|(k, v)| *k == j && !v.is_empty()), "no model for {j:?}"); }
-    assert_eq!(team.iter().find(|(j, _)| *j == Job::Photos).unwrap().1, ["brain", "gemma"]);
+    assert_eq!(team.iter().find(|(j, _)| *j == Job::Photos).unwrap().1, ["brain", "qwen4", "gemma"]);
+    // Qwen4 is second: the brain stays first until Ali's comparison on the PX13 says otherwise
+    assert_eq!(team.iter().find(|(j, _)| *j == Job::General).unwrap().1, ["brain", "qwen4"]);
     for m in &ms { for f in &m.files { assert!(m.url(f).contains(&m.commit)); } }
+}
+
+#[test]
+fn speech_model_list_is_pinned_and_apart() {
+    // TR-U1: Qwen3-ASR (Apache-2.0), 2.5 GB with its sound reader, never chosen for chatting
+    let m = superapp_engine::speech::model();
+    assert_eq!(m.id, "speech");
+    assert!(m.jobs.is_empty());
+    assert_eq!(m.total_bytes(), 2_165_035_232 + 355_709_376);
+    assert_eq!(m.licence, "Apache-2.0");
+    assert!(m.files.iter().all(|f| f.sha256.len() == 64 && m.url(f).contains(&m.commit)));
+    assert_eq!(m.engine, vec![("ctx-size".to_string(), "4096".to_string())]);
+    assert!(!parse(TEAM_P).unwrap().iter().any(|t| t.id == m.id));
+    // not installed → no engine section (a missing model would show as broken)
+    let dir = std::env::temp_dir().join(format!("sa-speech-{}", std::process::id()));
+    assert_eq!(superapp_engine::speech::router_preset(&dir), "");
 }
 
 // ---------- 10,000 broken lists ----------

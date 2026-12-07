@@ -224,6 +224,8 @@ impl EngineHost {
             if let Some(file) = superapp_engine::meaning::installed_file(dir) {
                 ini.push_str(&superapp_engine::meaning::router_preset(&file));
             }
+            // the Transcriber's speech model (TR-U1), when installed
+            ini.push_str(&superapp_engine::speech::router_preset(dir));
             if !ini.is_empty() {
                 let preset = dir.with_file_name("router_preset.ini");
                 if std::fs::write(&preset, ini).is_ok() {

@@ -1,5 +1,5 @@
 {
-  "note": "Team P (docs/MODELS.md). Read from the Hugging Face API on 2026-12-03 (the brain switched to IQ3_S on 2026-12-06, Ali's pick B3): every file pinned to a commit, with its exact size and SHA-256. Re-read with app/engine/catalog/README.md before changing.",
+  "note": "Team P (docs/MODELS.md). Read from the Hugging Face API on 2026-12-03 (the brain switched to IQ3_S on 2026-12-06, Ali's pick B3; Qwen4-35B-A3B added 2026-12-07 as the second General/Photos model, Apache-2.0, for Ali to compare on the PX13 before it can lead): every file pinned to a commit, with its exact size and SHA-256. Re-read with app/engine/catalog/README.md before changing.",
   "models": [
     {
       "id": "brain", "name": "Qwen3.8-Flash-Next GSQ-RCO IQ3_S + vision",
@@ -12,6 +12,20 @@
         {"path": "IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf", "size": 54817524224, "sha256": "4c1eb2ceb4915e1192f4f386021897bde56a97f40a0bb78bb86465e0f7d2aca3"},
         {"path": "IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf", "size": 28800138432, "sha256": "316b46f3a2dbd68c900f43136ab9449f9dcc3725dfd8c794847c204bc161e113"},
         {"path": "mmproj-Qwen3.8-Flash-Next-BF16.gguf", "size": 907543008, "sha256": "b1a82259702816a5330d7bd7607cd9676b11780e79ff7348c21103ff3ce49bd0"}
+      ]
+    },
+    {
+      "id": "qwen4", "name": "Qwen4-35B-A3B Q4_K_M + vision",
+      "jobs": ["General", "Photos"], "pinned": false,
+      "repo": "ggml-org/Qwen4-35B-A3B-GGUF", "commit": "a13293c9b6e09d4a3d767b3f5cad8e0b8491eb11",
+      "licence": "Apache-2.0",
+      "engine": {"override-tensor": "per_layer_token_embd=CPU"},
+      "licence_note": ["Free, also for business use.", "مجاني، وكمان للشغل التجاري."],
+      "files": [
+        {"path": "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf", "size": 10948032, "sha256": "3541f3a49fa532033534566924d059f408365636fb0bb7e43743e3a1868e972c"},
+        {"path": "Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf", "size": 27989660224, "sha256": "5adee87dac6970b651dae0221d822f8ffbe99f3dbd49b9f654c750ae091a0634"},
+        {"path": "Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf", "size": 4897230240, "sha256": "70d8ede707bb6c36bdd91c3d728b76378e61a991177cdcc7b65bee70dde5f5e7"},
+        {"path": "mmproj-Qwen4-35B-A3B-Q8_0.gguf", "size": 614194208, "sha256": "a9a7a9f782a7865bf7df063814d0c7914d4c726979c397f9bcad7bd8a79cc491"}
       ]
     },
     {

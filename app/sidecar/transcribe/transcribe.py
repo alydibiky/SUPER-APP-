@@ -144,26 +144,84 @@ def wav_bytes(x: list) -> bytes:
     return b.getvalue()
 
 
-def ask_engine(url: str, wav: bytes, language: str = "") -> str:
+def ask_engine(url: str, wav: bytes, language: str = "", model: str = "") -> str:
     b = "----superapp7f3a"
     parts = [f"--{b}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"piece.wav\"\r\nContent-Type: audio/wav\r\n\r\n".encode() + wav + b"\r\n"]
     if language:
         parts.append(f"--{b}\r\nContent-Disposition: form-data; name=\"language\"\r\n\r\n{language}\r\n".encode())
+    if model:  # the app's engine runs several models: the router needs the name
+        parts.append(f"--{b}\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\n{model}\r\n".encode())
     body = b"".join(parts) + f"--{b}--\r\n".encode()
     req = urllib.request.Request(url.rstrip("/") + "/v1/audio/transcriptions", data=body,
                                  headers={"Content-Type": "multipart/form-data; boundary=" + b})
     return json.loads(urllib.request.urlopen(req, timeout=600).read()).get("text", "").strip()
 
 
-def transcribe(data: bytes, ask, language: str = "") -> dict:
-    """ask(wav_bytes, language) → text. Returns the pieces with their times."""
+SURE_MODEL = "speech"
+
+
+def ask_chat(url: str, wav: bytes, model: str = SURE_MODEL) -> dict:
+    """The app's way: the chat endpoint with the sound attached, so one call gives the text AND how sure the
+    model was of each word (log-probabilities). Qwen3-ASR starts its answer with "language X<asr_text>"."""
+    import base64
+    body = {"model": model, "logprobs": True, "max_tokens": 400, "temperature": 0,
+            "messages": [{"role": "user", "content": [{"type": "input_audio", "input_audio": {"data": base64.b64encode(wav).decode(), "format": "wav"}}]}]}
+    req = urllib.request.Request(url.rstrip("/") + "/v1/chat/completions", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+    c = json.loads(urllib.request.urlopen(req, timeout=600).read())["choices"][0]
+    return sureness(c["message"].get("content") or "", (c.get("logprobs") or {}).get("content") or [])
+
+
+def sureness(text: str, probs: list) -> dict:
+    """The words' text without the model's "language X<asr_text>" start, and three numbers about how sure it was:
+    mean (average log-probability of the words' tokens), low (share of tokens under 50 %), least (the lowest)."""
+    k = text.find("<asr_text>")
+    lang = text[:k].replace("language", "").strip() if k >= 0 else ""
+    words = text[k + len("<asr_text>"):].strip() if k >= 0 else text.strip()
+    toks, seen = [], False
+    for t in probs:  # only the tokens after <asr_text>
+        if seen:
+            toks.append(t.get("logprob", 0.0))
+        elif "<asr_text>" in t.get("token", ""):
+            seen = True
+    if not seen:
+        toks = [t.get("logprob", 0.0) for t in probs]
+    n = max(len(toks), 1)
+    return {"text": words, "language": lang, "mean": round(sum(toks) / n, 4),
+            "low": round(sum(1 for v in toks if v < math.log(0.5)) / n, 4), "least": round(min(toks), 4) if toks else 0.0}
+
+
+# A line is "not sure" (shown in coral with ▶) when the model's own word scores are low. Set from 300 measured
+# clips (Lesson 73): see asr_eval.py "chat:" and the numbers in docs/LESSONS.md.
+SURE_MEAN = -0.35
+SURE_LOW = 0.12
+
+
+def is_sure(r: dict) -> bool:
+    return r.get("mean", 0.0) >= SURE_MEAN and r.get("low", 0.0) <= SURE_LOW
+
+
+def transcribe(data: bytes, ask, language: str = "", on_piece=None) -> dict:
+    """ask(wav_bytes, language) → text, or a dict from ask_chat (text + how sure). Returns the pieces with their
+    times; on_piece(piece, done_seconds, total_seconds) hears each piece as soon as it is written."""
     x = read_wav(data)
+    total = round(len(x) / RATE, 2)
     pieces = []
     for a, b in cut_points(x):
-        text = ask(wav_bytes(x[int(a * RATE):int(b * RATE)]), language)
+        r = ask(wav_bytes(x[int(a * RATE):int(b * RATE)]), language)
+        if not isinstance(r, dict):
+            r = {"text": r}
+        text = (r.get("text") or "").strip()
         if text and text != "[IFM-NoTranscript]":
-            pieces.append({"start": a, "end": b, "text": text})
-    return {"seconds": round(len(x) / RATE, 2), "pieces": pieces, "text": "\n".join(p["text"] for p in pieces)}
+            p = {"start": a, "end": b, "text": text}
+            if "mean" in r:
+                p["sure"] = is_sure(r)
+                p["language"] = r.get("language", "")
+            pieces.append(p)
+            if on_piece:
+                on_piece(p, b, total)
+        elif on_piece:
+            on_piece(None, b, total)
+    return {"seconds": total, "pieces": pieces, "text": "\n".join(p["text"] for p in pieces)}
 
 
 def stamp(s: float, comma: bool = True) -> str:
@@ -180,8 +238,13 @@ def srt(pieces: list) -> str:
 
 def run(spec: dict) -> dict:
     if spec.get("op") == "transcribe":
-        url = spec["engine"]
-        return transcribe(open(spec["path"], "rb").read(), lambda w, lang: ask_engine(url, w, lang), spec.get("language", ""))
+        url, model = spec["engine"], spec.get("model", SURE_MODEL)
+        ask = (lambda w, lang: ask_chat(url, w, model)) if spec.get("sure", True) else (lambda w, lang: ask_engine(url, w, lang))
+        say = None
+        if spec.get("progress"):
+            def say(p, done, total):
+                print(json.dumps({"progress": {"piece": p, "done_s": round(done, 2), "total_s": total}}, ensure_ascii=False), flush=True)
+        return transcribe(open(spec["path"], "rb").read(), ask, spec.get("language", ""), say)
     if spec.get("op") == "srt":
         return {"srt": srt(spec.get("pieces", []))}
     return {"error": "unknown_op"}

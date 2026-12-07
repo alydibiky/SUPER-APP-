@@ -23,6 +23,7 @@ pub mod office;
 pub mod own_tool;
 pub mod library_desk;
 pub mod library_meaning;
+pub mod transcriber_desk;
 pub mod money_turn;
 pub mod tester;
 pub mod tester_desk;

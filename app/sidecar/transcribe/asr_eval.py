@@ -66,6 +66,10 @@ def engine(spec: str):
         from transcribe import read_wav  # the same 16 kHz reading for every engine (no audio library needed)
         return lambda path: " ".join(s.text for s in m.transcribe(np.array(read_wav(open(path, "rb").read()), dtype=np.float32), beam_size=1)[0])
     import urllib.request
+    if spec.startswith("chat:"):  # the way the app asks: one call gives the text and how sure each word is
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from transcribe import ask_chat
+        return lambda path: ask_chat(spec[5:], open(path, "rb").read())
 
     def call(path: str) -> str:
         b = "----sa" + str(random.random())[2:]
@@ -82,17 +86,22 @@ def run(spec: str, tsv: str, audio: str, n: int, seed: int = 7) -> dict:
     go = engine(spec)
     we = wn = ce = cn = 0
     secs = 0.0
-    worst = []
+    worst, per = [], []
     for f, ref in rows:
         t = time.time()
         hyp = go(os.path.join(audio, f))
         secs += time.time() - t
+        sure = None
+        if isinstance(hyp, dict):  # chat: text + sureness
+            sure, hyp = hyp, hyp["text"]
         a, b, c, d = score(ref, hyp)
+        if sure is not None:
+            per.append({"wer": round(a / max(b, 1), 3), "words": b, "mean": sure["mean"], "low": sure["low"], "least": sure["least"], "ref": ref[:60], "hyp": hyp[:60]})
         we, wn, ce, cn = we + a, wn + b, ce + c, cn + d
         worst.append((round(a / max(b, 1), 2), ref[:80], hyp[:80]))
     worst.sort(key=lambda x: -x[0])
     return {"engine": spec, "clips": len(rows), "wer": round(100 * we / wn, 2), "cer": round(100 * ce / cn, 2),
-            "sec_per_clip": round(secs / len(rows), 2), "worst": worst[:5]}
+            "sec_per_clip": round(secs / len(rows), 2), "worst": worst[:5], **({"per_clip": per} if per else {})}
 
 
 if __name__ == "__main__":

@@ -1,0 +1,11 @@
+# Kept copies of Rust libraries (CLAUDE.md → Building: keep a copy of each important project)
+
+Each file is the exact `.crate` Cargo downloads for the version locked in `Cargo.lock` (same SHA-256 as the
+`checksum` line there), so the app can still be built if the original disappears.
+
+| Library | Version | Licence | Used for | From |
+|---|---|---|---|---|
+| opus-pure | 0.2.6 | BSD-3-Clause (`licenses/opus-pure/`) | Reading WhatsApp/Telegram voice notes (.opus) in the Transcriber (`app/engine/src/audio.rs`) | https://crates.io/crates/opus-pure · https://github.com/stephenberry/opus-pure |
+
+To build from a kept copy: unpack it into a folder and point Cargo at it with a `[patch.crates-io]` entry
+(`opus-pure = { path = "<folder>" }`).

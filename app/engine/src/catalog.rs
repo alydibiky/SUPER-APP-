@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 pub const TEAM_P: &str = include_str!("../catalog/team_p.json");
 /// The meaning model for web search (R3), apart from Team P so the chooser never picks it for chat.
 pub const MEANING: &str = include_str!("../catalog/meaning.json");
+/// The Transcriber's speech model (TR-U1), apart from Team P so the chooser never picks it for chat.
+pub const SPEECH: &str = include_str!("../catalog/speech.json");
 
 /// Engine settings the app sets itself; a model list may never set them.
 const ENGINE_KEYS_APP_SETS: [&str; 10] = ["model", "m", "mmproj", "host", "port", "alias", "a", "api-key", "load-on-startup", "embeddings"];

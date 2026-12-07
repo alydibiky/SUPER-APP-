@@ -12,6 +12,7 @@
 //! Ideas from llama-swap (MIT, LRU unloading with TTL) and Jan's tauri-plugin-llamacpp (Apache-2.0, process lifecycle).
 
 pub mod agent;
+pub mod audio;
 pub mod backoff;
 pub mod catalog;
 pub mod choose;
@@ -32,6 +33,7 @@ pub mod probe;
 pub mod rng;
 pub mod router;
 pub mod skills;
+pub mod speech;
 pub mod status;
 pub mod strength;
 pub mod stream;

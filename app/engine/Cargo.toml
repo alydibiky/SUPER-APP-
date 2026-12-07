@@ -13,6 +13,9 @@ serde_json = "=1.0.154"
 # Model downloads (resume + checksum). Both MIT OR Apache-2.0, exact versions.
 ureq = "=3.5.2"
 sha2 = "=0.11.3"
+# Transcriber (2026-12-07): WhatsApp voice notes (.opus) read in pure Rust, no C, no dependencies of its own.
+# BSD-3-Clause, exact version; a copy is kept in app/vendor-crates/ (see its README).
+opus-pure = "=0.2.6"
 
 # Windows only: a "job object" so Windows itself closes the AI server if the app dies or is killed.
 # Microsoft's official bindings (MIT OR Apache-2.0), exact version.
