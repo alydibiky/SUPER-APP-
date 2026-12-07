@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { gb } from "../src/format";
 import type { Lang } from "../src/i18n";
 import { previewView, type Decision, type Item, type ItemState, type Job, type Plan, type View } from "../src/models";
-import { JOB_ORDER, clock, etaText, itemRole, logLine, nowLine, pct, planLine, stateChip, suggestion } from "../src/modelsText";
+import { JOB_ORDER, clock, etaText, itemRole, jobLabel, logLine, nowLine, pct, planLine, stateChip, suggestion } from "../src/modelsText";
 
 function rng(seed: number) {
   let a = seed >>> 0;
@@ -42,10 +42,10 @@ function randomView(r: R): View {
       unload: error ? [] : ids.filter(() => r.next() < 0.2), suggest: r.next() < 0.5 ? r.pick(ids) : null,
     };
   });
-  const kinds = ["download_started", "download_paused", "download_failed", "arrived", "engine_restarted", "picked", "automatic", "old_kept"];
+  const kinds = ["download_started", "download_paused", "download_failed", "arrived", "engine_restarted", "picked", "automatic", "old_kept", "manager"];
   const log: Decision[] = Array.from({ length: r.int(0, 10) }, () => {
     const kind = r.pick(kinds);
-    const detail = kind === "download_started" && r.next() < 0.5 ? `resume:${r.int(0, 70000)}` : kind === "download_paused" || kind === "old_kept" ? String(r.int(0, 70000)) : kind === "download_failed" ? `${r.pick(ERRORS)}: details` : "";
+    const detail = kind === "download_started" && r.next() < 0.5 ? `resume:${r.int(0, 70000)}` : kind === "manager" ? `${r.pick(JOBS)}>${r.pick([...JOBS, "Bogus", ""])}` : kind === "download_paused" || kind === "old_kept" ? String(r.int(0, 70000)) : kind === "download_failed" ? `${r.pick(ERRORS)}: details` : "";
     return { at_ms: r.int(0, 30 * 3600_000), kind, model: kind === "automatic" ? "" : r.pick(ids), detail };
   });
   return { items, plans, manual: r.next() < 0.3 ? r.pick(ids) : null, log };
@@ -106,6 +106,10 @@ function checkOne(seed: number): string[] {
     need(!bad(lang, line, names), `log ${bad(lang, line, names)} :: ${line}`);
     if (d.model) need(line.includes(v.items.find((x) => x.id === d.model)!.name), `log names model: ${line}`);
     if (d.kind === "download_paused" || d.kind === "old_kept") need(line.includes(toEastern(lang, gb(Number(d.detail)))), `GB: ${line}`);
+    if (d.kind === "manager") {
+      const to = d.detail.split(">")[1];
+      need(lang !== "en" || line.includes(JOBS.includes(to as Job) ? jobLabel("en", to as Job) : "—"), `manager job: ${line}`);
+    }
     // an older version is only ever moved aside: the line must never say it was deleted
     if (d.kind === "old_kept") need(lang !== "en" || /Nothing was deleted\./.test(line), `old kept: ${line}`);
   }

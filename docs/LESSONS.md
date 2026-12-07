@@ -2989,3 +2989,163 @@ app/sidecar/vendor/python/
 | checksum (SHA-256) | بصمة الملف | a fingerprint that changes if one byte changes |
 | licence | الرخصة | the rules for using someone else's code |
 | PyPI | مخزن بايثون | the public store of Python packages |
+
+## Lesson 62 — Python packed inside the app (بايثون جوّه البرنامج نفسه)
+
+**1. What we built and why.**
+*Everyday analogy:* a crane that needs a fuel truck on site before it can start is a weak crane. Better: the crane carries its own tank.
+*Real explanation:* the maths solver, the PDF helpers and the code box are written in Python. Before, the PX13 needed Python installed separately: an external app, which breaks Ali's rule "everything inside the Super App". Now `scripts/pack_python_windows.py` builds a folder `python/` (Python 3.13.17 for Windows + every library the helpers need) and `sidecar/` (the helpers), and the installer ships both. The app looks for `<app folder>/python/python.exe` first (`code_tool::python_for`).
+
+**2. The key code** (`scripts/pack_python_windows.py`):
+```python
+def fetch(name, url, check, cache, offline):           # every file comes from the lock only
+    for d in [cache, SIDECAR / "vendor" / "python"]:     # 1st the cache, 2nd our kept copies
+        if (d / name).is_file() and check(d / name):     # …and only if its fingerprint matches
+            return d / name
+    ...download...; if not check(part): refuse           # 3rd the internet, checked the same way
+def safe_target(base, member):                          # a zip can't write outside the folder
+    if p.is_absolute() or ".." in p.parts: raise PackError("unsafe path")
+```
+- `python-windows.lock.json` pins Python (SHA-512 from NuGet's catalog) and 14 Windows libraries (SHA-256 from PyPI).
+- `check()` re-reads every library's RECORD list: every file it names must be in the folder; pip and test files must not be.
+
+**3. Safety.**
+- **Tampering:** a file whose fingerprint differs from the lock is refused, never used.
+- **Planted archives:** paths with `..`, `/` or `C:` are refused (tested).
+- **Licences:** Python is PSF-2.0; the 14 libraries are BSD/MIT/Apache/PSF/HPND: all allow selling the app.
+- **Nothing installs at run time:** pip is left out on purpose.
+
+**4. How it looks.**
+```
+Super App\
+├── superapp.exe
+├── python\   python.exe · python313.dll · Lib\site-packages\ (sympy, pypdf, pypdfium2, Pillow, …)   111 MB
+└── sidecar\  maths\ · files\ · codebox\                                                          1.1 MB
+```
+
+**5. What the tests found.** 6 tests in `scripts/test_pack_python_windows.py` (500 random libraries: every file ends up exactly once with its bytes). One deliberate bug survived at first (the packer copied the whole package, not just its `tools/` folder). A check of the exact top-level listing was added and now catches it. Two real problems were found and fixed: two missing libraries (`typing_extensions`, `charset-normalizer`), and sympy's manual page broke the packer. **Not tested here:** running the Windows `python.exe`, because Wine crashes in this sandbox. A step in the Windows build does that run, and it waits for Ali's "OK build".
+
+**6. Practice task.** Open `app/sidecar/python-windows.lock.json` and find Pillow. Why is its version 13.0.0 and not the 13.0.0.post1 in requirements.txt? (Hint: the note in the lock.)
+
+**7. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| embedded Python | بايثون جوّه البرنامج | Python shipped inside the app folder |
+| lock file | ملف التثبيت | the exact list of files + fingerprints |
+| NuGet | مخزن باكدجات ويندوز | where the official Windows Python package is published |
+| RECORD | قايمة ملفات المكتبة | the list of every file a library installs |
+
+## Lesson 63 — The router's manager (مدير التوزيع)
+
+**1. What we built and why.**
+*Everyday analogy:* the receptionist sends most visitors to the right office in one second. When a visitor's question is unclear, she asks the manager who is already in the room. She never calls someone in from home just for that.
+*Real explanation:* code's job finder (`jobs::detect`) answers in under a millisecond and says when it isn't sure. Only then, the model that is **already loaded** is asked for one word: General, EgyptianArabic, Coding, Search or Photos. Code accepts the answer only if exactly one known name is in it. The meaning model is never asked, and no model is loaded just for this (a switch costs ~10 s). If the manager takes longer than 4 s, code's own guess is used.
+
+**2. The key code** (`app/engine/src/manager.rs`):
+```rust
+pub fn decide(code: &Detected, manager: Option<Job>) -> (Job, &'static str) {
+    if code.sure { return (code.job, "code"); }       // code is sure: no model asked
+    match manager {
+        Some(j) => (j, "manager"),                    // the loaded model gave one clear name
+        None => (code.job, "code_guess"),             // two names, a cut word, too slow → code's guess
+    }
+}
+```
+- `parse` ignores a `<think>…</think>` part, splits on everything that isn't a letter, and needs exactly one name.
+
+**3. Safety.** Ali's words go only to the model already running on his laptop (nothing leaves the PX13). The wait is capped (4 s, 24 tokens) and Stop cancels it. "What happened" logs who decided.
+
+**4. How it looks.** In "What happened": *"Code wasn't sure what kind of question it was, so Qwen3.8 looked at it: Egyptian Arabic."*
+
+**5. What the tests found.**
+- 10,000 HARD answers (thinking parts, emoji, direction marks, Arabic, cut-off names, two names): 0 wrong, 83 % different shapes. Held-out set: 0 wrong. 4 of 4 deliberate bugs caught.
+- Real bugs fixed: "The job is General" wasn't read, because spaces were kept inside words. The 4 s limit didn't work before the first word arrived; the request now runs in its own thread.
+- Said openly: 290 early "wrong" cases came from the generator gluing the name to the next word, which a model never does. That was fixed in the generator.
+- The real models' pass rate needs the PX13.
+
+**6. Practice task.** What does `parse("Coding or Search")` return, and why is that the safe answer?
+
+**7. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| router | الموزّع | picks which model answers |
+| timeout | مهلة | the longest we wait |
+| thread | خيط شغل | a second line of work running at the same time |
+
+## Lesson 64 — Order anything + the Organizer chat (اطلب أي حاجة + شات المنظّم)
+
+**1. What we built and why.**
+*Everyday analogy:* in the office you say "open the Grove file" or "put this folder with the Adrighem papers", and your assistant just does it, then tells you "done, it's here". For "throw this away", she asks first.
+*Real explanation:* the type box on every screen, the Chat's own box and the Organizer understand clear orders: open a screen or a project, open / rename / move a chat into a project, delete a chat (asks first), "what's waiting?". Anything that isn't clearly an order is a question and goes to the Chat as before. The **Organizer** chat is pinned at the top of Chat. Each thing it does is a line with an **Open** button. Project pages now list their chats instead of "Coming later".
+
+**2. The key code** (`app/desktop/src/orders.ts`, the one shared place):
+```ts
+const op = after(words, OPEN);                 // "open", "افتح", "وديني على"…
+if (op) {
+  const chatRest = after(strip(op), CHAT_WORD); // "open chat …" → a saved chat by name
+  if (chatRest?.length) return chatOrder(chatRest.join(" "), chats, (r) => ({ kind: "openChat", id: r.id, title: r.title }));
+  const t = place(strip(op));                   // else a known screen or project, nothing else
+  return t ? { kind: "go", target: t } : null;  // "open source models?" → null → the Chat answers
+}
+```
+- `clean()` makes أ/إ/آ → ا, ة → ه, ى → ي, Arabic digits → 0–9, and removes invisible marks. Ali's own words are still shown as he typed them.
+- Rust: `ChatDesk::rename` and `move_to` both go through one `change()`, which refuses while that chat is answering.
+
+**3. Safety.**
+- Delete always asks (Move to trash / Don't), and a copy stays in the trash folder.
+- Send, pay and install are never done from here. The Organizer says so and points to the screen that asks first.
+- A rename that would show nothing (only spaces or invisible characters) is refused (`clean_title`).
+- The Organizer's lines are kept in this browser only (localStorage, in try/catch). Nothing is sent anywhere.
+
+**4. How it looks.** `docs/img/organizer_light_1280.png`, `organizer_dark_390.png`, `project_dark_1280.png`.
+
+**5. What the tests found.**
+- Order reader: 10,000 HARD (English, Egyptian and formal Arabic, tatweel, direction marks, line breaks, emoji, upper case): 0 wrong, 90.3 % shapes. Held-out set: 0 wrong. 8 deliberate bugs caught.
+- Real bugs found by the tests and the screenshots:
+  1. A chat title holding "to" ("Letter to the port") was cut in the wrong place when renamed. Now the cut whose left part is a whole chat title wins.
+  2. "What's waiting" said the engine needed Ali while it was fine. The engine says "ready", not "running". Now only gave up / stopped / not installed count, with a test for every state.
+  3. On the phone, the "Which one?" card was squeezed by an older `.pick` style. The Organizer's lines now have their own class names.
+- Rust: rename/move 3 tests + `clean_title` 10,000 HARD 0 wrong.
+- Said openly: one deliberate bug survived because a step was dead code. It was removed, not hidden.
+
+**6. Practice task.** Type in the box on the All screen: `move chat <one of your chats> to study`, then open the Study project. Is it there? Then try `امسح الشات <name>` and press **Don't**.
+
+**7. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| order / command | أمر | words that ask the app to do something |
+| parser | قارئ الأوامر | code that reads words into an exact order |
+| project | مشروع | a group of chats about one thing (Adrighem, Study…) |
+| localStorage | ذاكرة المتصفح | small notes the app keeps on this laptop only |
+
+## Lesson 65 — The command bar, Ctrl K (شريط الأوامر)
+
+**1. What we built and why.**
+*Everyday analogy:* instead of walking through the whole office to find a file, you say its first letters to the clerk and he hands it to you.
+*Real explanation:* Ctrl K on any screen (or a click on "Search everything") opens the command bar from the approved mock-up. It lists every screen, project and saved chat. Typing filters it in any spelling ("mod" → Models, "الم" → Study and Models, "الخ" → "خطة المذاكرة"). Enter opens the chosen one. Words that match nothing, like "open settings" or "move chat … to Study", go to the order reader. Anything else is asked in the Chat. On the Chat page, Ctrl K still jumps to "Search chats", as built in Lesson 20.
+
+**2. The key code** (`app/desktop/src/palette.ts`):
+```ts
+const forms = (w: string) => (/^ال./.test(w) ? [w, w.slice(2)] : [w]);     // "ال" is optional…
+return all.filter((it) => {
+  const have = it.words.split(" ").flatMap(forms);                          // …on the item's words
+  return want.every((w) => forms(w).some((f) => have.some((h) => h.startsWith(f))));  // …and on Ali's
+});
+```
+
+**3. Safety.** It only opens things. Orders go through the same reader as the type box, so delete still asks, and send/pay/install are never done.
+
+**4. How it looks.** `docs/img/palette_light_390.png` (and dark, 1280).
+
+**5. What the tests found.** 10,000 HARD searches: 0 wrong, 72.7 % shapes. Held-out set: 0 wrong. 4 of 4 deliberate bugs caught.
+- Real bug: "الخ" (the start of typing "الخطة") found nothing. Fixed.
+- Said openly, fixed in the generator: it once put an invisible mark *instead of* a space, which glues two words together. Nobody types that.
+
+**6. Practice task.** Press Ctrl K and type `set`. What comes up? Now type `open settings` and press Enter. What happened differently?
+
+**7. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| command bar / palette | شريط الأوامر | the Ctrl K box that finds and opens anything |
+| shortcut | اختصار | a key combination that does something at once |
+| prefix | أول الكلمة | the first letters of a word |

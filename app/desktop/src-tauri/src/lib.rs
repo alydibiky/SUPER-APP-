@@ -796,6 +796,18 @@ fn chat_current(chat: tauri::State<'_, chat::ChatDesk>) -> Option<String> {
 }
 
 /// Moves the chat to the trash folder (a backup, not erased). The screen asks Ali first.
+/// The Organizer (or Ali): rename a saved chat. Returns the name as kept (one line, ≤ 60 characters).
+#[tauri::command]
+fn chat_rename(chat: tauri::State<'_, chat::ChatDesk>, id: String, title: String) -> Result<String, String> {
+    chat.rename(&id, &title).map_err(|e| format!("{e:?}"))
+}
+
+/// The Organizer (or Ali): move a saved chat into a project ("" = out of every project).
+#[tauri::command]
+fn chat_move(chat: tauri::State<'_, chat::ChatDesk>, id: String, project: String) -> Result<(), String> {
+    chat.move_to(&id, &project).map_err(|e| format!("{e:?}"))
+}
+
 #[tauri::command]
 fn chat_trash(chat: tauri::State<'_, chat::ChatDesk>, id: String) -> Result<(), String> {
     chat.trash(&id).map_err(|e| format!("{e:?}"))
@@ -1257,6 +1269,8 @@ pub fn run() {
             chat_open,
             chat_current,
             chat_trash,
+            chat_rename,
+            chat_move,
             web_settings,
             web_set_auto,
             dates_view,

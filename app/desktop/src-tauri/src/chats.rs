@@ -200,6 +200,30 @@ pub struct SavedChat {
     pub created_ms: u64,
     pub updated_ms: u64,
     pub turns: Vec<SavedTurn>,
+    /// The project it belongs to (one of `PROJECTS`), "" = just a chat. Set by Ali or the Organizer.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub project: String,
+}
+
+/// The projects on the rail (docs/MAIN_SCREEN.md): a chat can be moved into one.
+pub const PROJECTS: [&str; 5] = ["adrighem", "attune", "study", "life", "ai"];
+
+/// Characters that show nothing: control characters and direction / zero-width marks.
+fn invisible(c: char) -> bool {
+    c.is_control() || matches!(c, '\u{200b}'..='\u{200f}' | '\u{2066}'..='\u{2069}' | '\u{202a}'..='\u{202e}' | '\u{feff}')
+}
+
+/// A chat title as Ali gives it: one line, single spaces, at most TITLE_CHARS characters; None if empty.
+/// Control characters go; a "word" that shows nothing at all goes too (found by the generator: a lone
+/// control character between spaces left a double space).
+pub fn clean_title(t: &str) -> Option<String> {
+    let words: Vec<String> = t.split_whitespace()
+        .map(|w| w.chars().filter(|c| !c.is_control()).collect::<String>())
+        .filter(|w| w.chars().any(|c| !invisible(c)))
+        .collect();
+    let one: String = words.join(" ").chars().take(TITLE_CHARS).collect();
+    let one = one.trim().to_string();
+    (!one.is_empty()).then_some(one)
 }
 
 /// One row of the chat list.
@@ -209,6 +233,7 @@ pub struct ChatRow {
     pub title: String,
     pub updated_ms: u64,
     pub turns: usize,
+    pub project: String,
 }
 
 pub const TITLE_CHARS: usize = 60;
@@ -316,6 +341,7 @@ impl ChatStore {
                 title: c.title,
                 updated_ms: c.updated_ms,
                 turns: c.turns.len(),
+                project: c.project,
             })
             .collect();
         rows.sort_by(|a, b| {
@@ -369,6 +395,7 @@ impl ChatStore {
                 title: c.title,
                 updated_ms: c.updated_ms,
                 turns: c.turns.len(),
+                project: c.project,
             })
             .collect();
         hits.sort_by(|a, b| {

@@ -1137,6 +1137,33 @@ impl ChatDesk {
         *self.clock.lock().unwrap() = c;
     }
 
+    /// Rename a saved chat (the Organizer, or Ali). The open chat is changed in memory too, so its next
+    /// save keeps the new name. Not while an answer is being written.
+    pub fn rename(&self, id: &str, title: &str) -> Result<String, StoreError> {
+        let t = crate::chats::clean_title(title).ok_or(StoreError::Unreadable("empty title".into()))?;
+        self.change(id, |c| c.title = t.clone())?;
+        Ok(t)
+    }
+
+    /// Move a saved chat into a project ("" = out of every project).
+    pub fn move_to(&self, id: &str, project: &str) -> Result<(), StoreError> {
+        if !project.is_empty() && !crate::chats::PROJECTS.contains(&project) {
+            return Err(StoreError::Unreadable(format!("unknown project {project}")));
+        }
+        self.change(id, |c| c.project = project.to_string())
+    }
+
+    fn change(&self, id: &str, f: impl Fn(&mut SavedChat)) -> Result<(), StoreError> {
+        if self.busy.load(Ordering::SeqCst) { return Err(StoreError::Busy); }
+        let store = self.store.as_ref().ok_or(StoreError::NotFound)?;
+        let mut cur = self.current.lock().unwrap();
+        let mut chat = match cur.as_ref().filter(|c| c.id == id) { Some(c) => c.clone(), None => store.load(id)? };
+        f(&mut chat);
+        store.save(&chat)?;
+        if cur.as_ref().is_some_and(|c| c.id == id) { *cur = Some(chat); }
+        Ok(())
+    }
+
     pub fn current_id(&self) -> Option<String> {
         self.current.lock().unwrap().as_ref().map(|c| c.id.clone())
     }
@@ -1152,6 +1179,7 @@ impl ChatDesk {
             created_ms: now,
             updated_ms: now,
             turns: vec![],
+            project: String::new(),
         });
         chat.turns.push(turn);
         chat.updated_ms = now;
@@ -1384,6 +1412,31 @@ impl ChatDesk {
         Some(l.took_ms)
     }
 
+    /// The router's manager: the loaded `model` is asked which job `text` is (one word, at most
+    /// `manager::WAIT_MS`; Ali's Stop also stops it). None when it is slow, fails or gives no single name.
+    pub fn ask_manager(&self, port: u16, model: &str, text: &str, cancel: &AtomicBool) -> Option<superapp_engine::choose::Job> {
+        // The request runs on its own thread and the chat waits at most WAIT_MS for it: an engine that
+        // has not sent its first word yet can't hold the answer up (found by the slow-engine test).
+        let stop = Arc::new(AtomicBool::new(false));
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (s2, model, msgs) = (stop.clone(), model.to_string(), superapp_engine::manager::messages(text));
+        std::thread::spawn(move || {
+            let a = stream::chat(port, &model, &msgs, Some(superapp_engine::manager::MAX_TOKENS), &s2, &mut |_| {});
+            let _ = tx.send(a);
+        });
+        let end = std::time::Instant::now() + std::time::Duration::from_millis(superapp_engine::manager::WAIT_MS);
+        loop {
+            if cancel.load(Ordering::SeqCst) { stop.store(true, Ordering::SeqCst); return None; }
+            let left = end.saturating_duration_since(std::time::Instant::now());
+            if left.is_zero() { stop.store(true, Ordering::SeqCst); return None; }
+            match rx.recv_timeout(left.min(std::time::Duration::from_millis(50))) {
+                Ok(a) => return a.ok().filter(|a| a.finish != "stopped_by_you").and_then(|a| superapp_engine::manager::parse(&a.text)),
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => continue,
+                Err(_) => return None,
+            }
+        }
+    }
+
     /// T2 step 2, part 2: Jais writes the reply in Egyptian Arabic from the brain's work (streamed),
     /// and code checks every number. A mismatch goes back to Jais once, with the exact numbers; still
     /// wrong → the brain's own answer. `loaded`: None = Jais couldn't load → the brain's own answer.
@@ -1587,8 +1640,18 @@ impl ChatDesk {
         };
         // 1–2: job, then model (the same chooser the Models screen shows)
         let d = detect(text, has_image);
-        let job = format!("{:?}", d.job);
         let engine = host.models();
+        // 1b: the manager: only when code isn't sure, and only the model that is already loaded is asked
+        // (never loaded just for this). Code accepts one known job name; else code's guess stands.
+        let manager = (!d.sure)
+            .then(|| engine.iter().find(|m| m.state == "loaded" && m.id != superapp_engine::meaning::ID).map(|m| m.id.clone()))
+            .flatten();
+        let said = manager.as_deref().and_then(|m| self.ask_manager(port, m, text, &cancel));
+        let (job_kind, who) = superapp_engine::manager::decide(&d, said);
+        if who == "manager" {
+            desk.log("manager", manager.as_deref().unwrap_or(""), format!("{:?}>{job_kind:?}", d.job));
+        }
+        let job = format!("{job_kind:?}");
         let loaded: Vec<(String, &str, Option<u64>)> = engine
             .iter()
             .map(|m| (m.id.clone(), m.state, m.size_mb))

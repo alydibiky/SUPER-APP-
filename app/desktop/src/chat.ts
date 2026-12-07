@@ -427,8 +427,8 @@ export interface SavedTurn {
   corrections?: [number, string][]; corrections_fixed?: boolean;
   web?: { query: string; at: string; sources: Source[]; failed: string | null; understood?: string; depth?: string; steps?: [string, string][]; checked?: CheckedNum[]; cites?: CheckedCite[]; copies?: [number, number][]; saved?: SavedFrom | null } | null;
 }
-export interface SavedChat { id: string; title: string; created_ms: number; updated_ms: number; turns: SavedTurn[] }
-export interface ChatRow { id: string; title: string; updated_ms: number; turns: number }
+export interface SavedChat { id: string; title: string; created_ms: number; updated_ms: number; turns: SavedTurn[]; /** Organizer: "" or one of PROJECT_IDS */ project?: string }
+export interface ChatRow { id: string; title: string; updated_ms: number; turns: number; project?: string }
 
 /** Newest first; with a query, only matching chats (Arabic spelling variants match too). */
 export async function listChats(query = ""): Promise<ChatRow[]> {
@@ -436,7 +436,7 @@ export async function listChats(query = ""): Promise<ChatRow[]> {
   const q = query.trim().toLowerCase();
   return previewChats
     .filter((c) => !q || [c.title, ...c.turns.flatMap((t) => [t.user, t.answer])].join(" ").toLowerCase().includes(q))
-    .map((c) => ({ id: c.id, title: c.title, updated_ms: c.updated_ms, turns: c.turns.length }))
+    .map((c) => ({ id: c.id, title: c.title, updated_ms: c.updated_ms, turns: c.turns.length, project: c.project ?? "" }))
     .sort((a, b) => b.updated_ms - a.updated_ms);
 }
 
@@ -458,6 +458,24 @@ export async function trashChat(id: string): Promise<void> {
   if (inTauri()) return invoke("chat_trash", { id });
   previewChats = previewChats.filter((c) => c.id !== id);
   if (previewCurrent === id) previewCurrent = null;
+}
+
+/** Organizer (U10–U11): new name (cleaned by the same rule in Rust, chats.rs clean_title); the saved name comes back. */
+export async function renameChat(id: string, title: string): Promise<string> {
+  if (inTauri()) return invoke<string>("chat_rename", { id, title });
+  const c = previewChats.find((x) => x.id === id);
+  if (!c) throw new Error("NotFound");
+  const t = title.replace(/[\u0000-\u001f\u007f]/g, " ").split(/\s+/).filter((w) => /[^\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/.test(w)).join(" ").slice(0, 60);
+  if (!t) throw new Error("Empty");
+  c.title = t;
+  return t;
+}
+/** Organizer: put a chat in a project ("" = no project). */
+export async function moveChat(id: string, project: string): Promise<void> {
+  if (inTauri()) return invoke("chat_move", { id, project });
+  const c = previewChats.find((x) => x.id === id);
+  if (!c) throw new Error("NotFound");
+  c.project = project;
 }
 
 let previewChats: SavedChat[] = [];

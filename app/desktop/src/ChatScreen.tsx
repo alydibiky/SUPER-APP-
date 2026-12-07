@@ -781,7 +781,7 @@ function Chip({ lang, c, onRemove }: { lang: Lang; c: AttachView; onRemove?: () 
   );
 }
 
-export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorrections, onSaved, onWorking }: {
+export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorrections, onSaved, onWorking, onOrder }: {
   lang: Lang; first?: { text: string; n: number } | null;
   /** Open a saved chat (from the side list). n changes each time, so the same chat can be reopened. */
   open?: { id: string; n: number } | null;
@@ -796,6 +796,8 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
   /** A turn finished and was saved: the list refreshes and marks the open chat. */
   onSaved?: (current: string | null) => void;
   onWorking?: (busy: boolean) => void;
+  /** U10: a clear order typed here ("open models") is carried out instead of asked (true = it was an order). */
+  onOrder?: (text: string) => Promise<boolean>;
 }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [openFailed, setOpenFailed] = useState(false);
@@ -872,6 +874,15 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
 
   const send = (text: string) => {
     if (!text.trim() || working) return;
+    // an order (only when nothing is attached): carried out by the Organizer, not sent to the model
+    if (onOrder && !chips.length) {
+      setDraft("");
+      onOrder(text).catch(() => false).then((done) => { if (!done) ask(text); });
+      return;
+    }
+    ask(text);
+  };
+  const ask = (text: string) => {
     setTurns((ts) => [...ts, newTurn(text, depth ?? undefined, chips)]);
     setDraft("");
     const opts: SendOpts = { ...(depth ? { depth } : {}), ...(chips.length ? { attach: true } : {}) };

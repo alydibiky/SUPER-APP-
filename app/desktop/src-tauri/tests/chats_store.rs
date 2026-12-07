@@ -83,7 +83,7 @@ fn chat(r: &mut R, id: String) -> SavedChat {
             bank: if r.below(2) == 0 { Some(superapp_desktop_lib::money_turn::BankLine { site: "nbe.com.eg".into(), foreign: "EUR".into(), buy: "53.00".into(), sell: "53.20".into(), low: "79,500.00".into(), high: "79,800.00".into() }) } else { None } }) } else { None },
         money_ask: if r.below(6) == 0 { Some(superapp_desktop_lib::money_turn::MoneyAsk { why: r.pick(&["amount", "currency", "target", "unsure"]).into(), word: text(r, 1), choices: vec![] }) } else { None },
     }}).collect();
-    SavedChat { id, title: title_of(&turns[0].user), created_ms: r.below(1 << 40) as u64, updated_ms: r.below(1 << 40) as u64, turns }
+    SavedChat { id, title: title_of(&turns[0].user), created_ms: r.below(1 << 40) as u64, updated_ms: r.below(1 << 40) as u64, turns, project: ["", "adrighem", "attune", "study", "life", "ai"][r.below(6)].to_string() }
 }
 
 fn roundtrip(from: u64, n: u64) -> Vec<String> {

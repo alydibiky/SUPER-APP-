@@ -42,7 +42,7 @@ impl MathsHelper {
 
     /// Where the helper is: SUPERAPP_MATHS (a solver.py), next to the app, or the source folder (development).
     pub fn find(exe_dir: Option<PathBuf>) -> Option<Self> {
-        let python = std::env::var("SUPERAPP_PYTHON").unwrap_or_else(|_| if cfg!(windows) { "python".into() } else { "python3".into() });
+        let python = crate::code_tool::python().to_string_lossy().into_owned();
         let candidates = [
             std::env::var("SUPERAPP_MATHS").ok().map(PathBuf::from),
             exe_dir.map(|d| d.join("sidecar").join("maths").join("solver.py")),

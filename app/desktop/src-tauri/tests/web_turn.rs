@@ -425,7 +425,7 @@ fn research_is_kept_in_the_saved_chat() {
     assert!(l.web.is_none(), "a laptop answer is not a web turn");
     let dir = tmp("saved");
     let store = ChatStore::new(dir.clone());
-    let chat = SavedChat { id: store.new_id(), title: "usd".into(), created_ms: 1, updated_ms: 1, turns: vec![t.clone()] };
+    let chat = SavedChat { id: store.new_id(), title: "usd".into(), created_ms: 1, updated_ms: 1, turns: vec![t.clone()], project: String::new() };
     store.save(&chat).unwrap();
     assert_eq!(store.load(&chat.id).unwrap().turns[0], t);
     let old: SavedTurn = serde_json::from_str(r#"{"user":"a","answer":"b","web":{"query":"q","at":"t","sources":[],"failed":null}}"#).unwrap();

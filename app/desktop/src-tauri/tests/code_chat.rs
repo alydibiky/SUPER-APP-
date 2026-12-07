@@ -161,3 +161,29 @@ fn skill_scripts_run_only_in_the_box() {
     let (_, ev, _) = turn(&d, vec![ans("", vec![code(json!({"purpose": "p", "skill_files": ["scripts/cost.py"], "code": "print(1)"}))]), ans("ok", vec![])], "x", true);
     assert_eq!(notes(&ev)[0].output, "refused:file");
 }
+
+/// Which Python the app uses (one place): the setting, else the one shipped with the app, else the system's.
+#[test]
+fn python_choice_setting_then_shipped_then_system() {
+    use superapp_desktop_lib::code_tool::python_for;
+    let d = std::env::temp_dir().join(format!("pyfor-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    let system: std::path::PathBuf = if cfg!(windows) { "python".into() } else { "python3".into() };
+    // nothing shipped yet → the system's
+    assert_eq!(python_for(None, Some(&d)), system);
+    assert_eq!(python_for(None, None), system);
+    // shipped with the app → that one
+    let shipped = if cfg!(windows) { d.join("python").join("python.exe") } else { d.join("python").join("bin").join("python3") };
+    std::fs::create_dir_all(shipped.parent().unwrap()).unwrap();
+    std::fs::write(&shipped, b"").unwrap();
+    assert_eq!(python_for(None, Some(&d)), shipped);
+    // a folder with that name is not a Python
+    let d2 = d.join("other");
+    std::fs::create_dir_all(if cfg!(windows) { d2.join("python").join("python.exe") } else { d2.join("python").join("bin").join("python3") }).unwrap();
+    assert_eq!(python_for(None, Some(&d2)), system);
+    // the setting always wins; an empty one is ignored
+    assert_eq!(python_for(Some("C:/mine/python.exe".into()), Some(&d)), std::path::PathBuf::from("C:/mine/python.exe"));
+    assert_eq!(python_for(Some("  ".into()), Some(&d)), shipped);
+    std::fs::remove_dir_all(&d).unwrap();
+}

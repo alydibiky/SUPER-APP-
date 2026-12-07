@@ -3,7 +3,9 @@
   "bundle": {
     "resources": {
       "engine/": "engine/",
-      "engine-cpu/": "engine-cpu/"
+      "engine-cpu/": "engine-cpu/",
+      "python/": "python/",
+      "sidecar/": "sidecar/"
     }
   }
 }

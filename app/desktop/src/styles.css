@@ -526,3 +526,31 @@ button.mini { padding: 3px 10px; font-size: .85em; min-height: 0; }
 .workbox { background: var(--card); border: 1px solid var(--line); border-inline-start: 3px solid var(--mute); border-radius: 10px; padding: 6px 12px; margin: 2px 0 6px; }
 .workbox summary { cursor: pointer; }
 .workbox .pre { color: var(--mute); font-size: 12.5px; line-height: 1.55; margin-top: 4px; }
+
+/* U11: the Organizer chat (mock-up workspace_k2_combined.html "c0") and the project pages */
+.center { text-align: center; }
+.organizer .turns { display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.orgturn { display: flex; flex-direction: column; gap: 6px; }
+.act { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
+.act .ck { inline-size: 22px; block-size: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; flex: none; background: var(--acc2); color: var(--ink); }
+.act.is-done .ck { background: color-mix(in srgb, var(--acc) 22%, transparent); }
+.act.is-fail .ck { background: color-mix(in srgb, var(--amb) 30%, transparent); }
+.act.is-ask { border-color: color-mix(in srgb, var(--amb) 45%, transparent); }
+.act .t { flex: 1; min-inline-size: 12ch; overflow-wrap: anywhere; }
+.act .picks { display: flex; flex-wrap: wrap; gap: 6px; inline-size: 100%; }
+.projpage { display: flex; flex-direction: column; gap: 14px; max-inline-size: 820px; inline-size: 100%; margin: 0 auto; }
+.projpage header { gap: 12px; align-items: center; }
+.proj.big { inline-size: 44px; block-size: 44px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 20px; flex: none; }
+.projlist { display: flex; flex-direction: column; gap: 6px; }
+.organizer .act { align-self: stretch; min-inline-size: 0; }
+.act .picks .ghost { white-space: normal; max-inline-size: 100%; text-align: start; }
+/* the command bar (Ctrl K), as in the approved mock-up's ".pal" */
+.pal { position: fixed; inset: 0; z-index: 50; background: rgba(10, 14, 16, .35); display: flex; justify-content: center; padding: 70px 12px 0; }
+.pal > div { inline-size: min(520px, 100%); align-self: flex-start; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 20px 50px rgba(0, 0, 0, .25); overflow: hidden; backdrop-filter: var(--blur); }
+.pal input { inline-size: 100%; border: 0; border-block-end: 1px solid var(--line); padding: 14px 16px; font: inherit; font-size: 16px; background: transparent; color: inherit; outline: 0; }
+.pal .res { max-block-size: 320px; overflow: auto; padding: 6px; display: flex; flex-direction: column; }
+.pal .row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; border: 0; background: transparent; color: inherit; text-align: start; }
+.pal .row.on { background: var(--acc2); }
+.pal .row .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pal .row small { color: var(--mute); }
+.pal .hint { margin: 0; padding: 6px 14px 10px; }

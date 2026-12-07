@@ -92,6 +92,19 @@ jobs:
           npm ci --no-audit --no-fund
           npm test
 
+      # Ali 2026-12-07: everything inside the app, so the installer ships its own Python + libraries + helpers.
+      # Every file is pinned in app/sidecar/python-windows.lock.json; then the packed Python really runs here.
+      - name: Put Python and the helpers inside the app
+        run: |
+          python scripts/pack_python_windows.py --out app/desktop/src-tauri
+          $py = (Resolve-Path app/desktop/src-tauri/python/python.exe).Path
+          & $py -I -c "import sympy, mpmath, openpyxl, docx, pptx, xlsxwriter, lxml.etree, PIL.Image, reportlab, pypdfium2, pypdf; print('packed Python OK')"
+          if ($LASTEXITCODE -ne 0) { throw "the packed Python can't load its libraries" }
+          Push-Location app/sidecar
+          & $py -I -m unittest discover -s maths -p "test_*.py"
+          if ($LASTEXITCODE -ne 0) { throw "maths tests failed on the packed Python" }
+          Pop-Location
+
       - name: Put the Vulkan engine inside the app
         run: |
           $exe = Get-ChildItem -Recurse third_party/vulkan -Filter llama-server.exe | Select-Object -First 1

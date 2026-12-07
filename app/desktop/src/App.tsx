@@ -13,6 +13,11 @@ import { CorrectionsScreen } from "./CorrectionsScreen";
 import { StrengthScreen } from "./StrengthScreen";
 import { ActivityScreen } from "./ActivityScreen";
 import { AssistantsScreen } from "./AssistantsScreen";
+import { OrganizerScreen, ProjectScreen } from "./OrganizerScreen";
+import { Palette } from "./Palette";
+import { listChats } from "./chat";
+import { understand } from "./orders";
+import { addEntry, realDeps, run, type Go } from "./organizer";
 import { localDigits, plural, t, times, type Key, type Lang } from "./i18n";
 
 type Theme = "system" | "light" | "dark";
@@ -87,8 +92,53 @@ export function App() {
     if (!inTauri() && !(window as unknown as { __previewWizard?: boolean }).__previewWizard) return;
     wizardView().then((v) => { if (!v.done) setWiz(0); }).catch(() => {});
   }, []);
-  // The type box on every screen: Enter sends the message to the Chat and opens it.
-  const fromBox = () => { if (boxText.trim()) { setToChat({ text: boxText, n: (toChat?.n ?? 0) + 1 }); setBoxText(""); setPlace("chat"); } };
+  // U10–U11: the Organizer chat (pinned at the top of Chat) and orders typed in any box.
+  const [org, setOrg] = useState(false);
+  const [orgTick, setOrgTick] = useState(0);
+  const goTo = (g: Go) => {
+    if (g.chat) { setOrg(false); setChatOpen((o) => ({ id: g.chat!, n: (o?.n ?? 0) + 1 })); setPlace("chat"); return; }
+    if (g.place === "chat") setOrg(false);
+    if (g.feature) setFeature(g.feature);
+    setPlace(g.place);
+  };
+  /** A clear order is carried out (and written in the Organizer); anything else is a question: false. */
+  const tryOrder = async (text: string): Promise<boolean> => {
+    const o = understand(text, await listChats("").catch(() => []));
+    if (!o) return false;
+    const r = await run(o, realDeps(status?.state ?? "starting"));
+    addEntry({ said: text, at: Date.now(), lines: r.lines });
+    setOrgTick((n) => n + 1);
+    setChatTick((n) => n + 1);
+    if (r.go) goTo(r.go);
+    else { setOrg(true); setPlace("chat"); }
+    return true;
+  };
+  // The command bar (Ctrl K from any screen; on the Chat page Ctrl K keeps searching the chats, as built in Lesson 20).
+  const [pal, setPal] = useState(false);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (!((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") || (place === "chat" && !org)) return;
+      e.preventDefault();
+      setPal(true);
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [place, org]);
+  const palText = (text: string) => {
+    setPal(false);
+    tryOrder(text).catch(() => false).then((done) => {
+      if (!done) { setToChat((c) => ({ text, n: (c?.n ?? 0) + 1 })); setOrg(false); setPlace("chat"); }
+    });
+  };
+  // The type box on every screen: an order is carried out; anything else goes to the Chat and opens it.
+  const fromBox = () => {
+    const text = boxText;
+    if (!text.trim()) return;
+    setBoxText("");
+    tryOrder(text).catch(() => false).then((done) => {
+      if (!done) { setToChat((c) => ({ text, n: (c?.n ?? 0) + 1 })); setOrg(false); setPlace("chat"); }
+    });
+  };
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -126,6 +176,7 @@ export function App() {
 
   return (
     <div className="win">
+      {pal && <Palette lang={lang} onClose={() => setPal(false)} onGo={(g) => { setPal(false); goTo(g); }} onText={palText} />}
       {wiz !== null && <Wizard lang={lang} setLang={setLang} start={wiz} onClose={(chat) => { setWiz(null); if (chat) setPlace("chat"); }} />}
       <nav className="rail">
         <div className="logo" aria-hidden="true">S</div>
@@ -141,11 +192,11 @@ export function App() {
 
       <aside className="side">
         {place === "chat" ? (
-          <ChatList lang={lang} tick={chatTick} current={chatId} working={chatBusy}
-            onOpen={(id) => setChatOpen((o) => ({ id, n: (o?.n ?? 0) + 1 }))} onNew={() => setChatFresh((n) => n + 1)} />
+          <ChatList lang={lang} tick={chatTick} current={org ? null : chatId} working={chatBusy} organizer={org} onOrganizer={() => setOrg(true)}
+            onOpen={(id) => { setOrg(false); setChatOpen((o) => ({ id, n: (o?.n ?? 0) + 1 })); }} onNew={() => { setOrg(false); setChatFresh((n) => n + 1); }} />
         ) : (<>
         <button className="gold wide">{t(lang, "side.newSession")}</button>
-        <input className="search" placeholder={t(lang, "side.search")} aria-label={t(lang, "side.search")} />
+        <input className="search" readOnly placeholder={t(lang, "side.search") + "  (Ctrl K)"} aria-label={t(lang, "side.search")} onFocus={(e) => { e.currentTarget.blur(); setPal(true); }} onClick={() => setPal(true)} data-testid="search-everything" />
         <h3>{t(lang, "side.features")}</h3>
         <button className={"feat" + (place === "all" && feature === "engine" ? " on" : "")} aria-current={place === "all" && feature === "engine"} onClick={() => { setFeature("engine"); setPlace("all"); }}><Icon d={I.engine} />{t(lang, "feat.engine")}</button>
         <button className={"feat" + (place === "all" && feature === "models" ? " on" : "")} aria-current={place === "all" && feature === "models"} onClick={() => { setFeature("models"); setPlace("all"); }} data-testid="feat-models"><Icon d={I.models} />{t(lang, "feat.models")}</button>
@@ -162,12 +213,18 @@ export function App() {
 
       <main className="main">
         {/* The chat stays alive while other screens are open, so an answer keeps going. */}
-        <div className="page" hidden={place !== "chat"}>
-          <ChatScreen lang={lang} first={toChat} open={chatOpen} fresh={chatFresh} onOpenModels={() => { setFeature("models"); setPlace("all"); }}
+        <div className="page" hidden={place !== "chat" || org}>
+          <ChatScreen lang={lang} onOrder={tryOrder} first={toChat} open={chatOpen} fresh={chatFresh} onOpenModels={() => { setFeature("models"); setPlace("all"); }}
             onOpenSettings={() => { setFeature("settings"); setPlace("all"); }}
             onOpenCorrections={() => { setFeature("corrections"); setPlace("all"); }}
             onSaved={(id) => { setChatId(id); setChatTick((n) => n + 1); }} onWorking={setChatBusy} />
         </div>
+        {place === "chat" && org && (
+          <div className="page">
+            <OrganizerScreen lang={lang} tick={orgTick} engine={status?.state ?? "starting"} onGo={goTo}
+              onToChat={(text) => { setToChat((c) => ({ text, n: (c?.n ?? 0) + 1 })); setOrg(false); }} onChanged={() => setChatTick((n) => n + 1)} />
+          </div>
+        )}
         <div className="page" key={place + feature} hidden={place === "chat"}>
           {place === "assistants" ? (
             <AssistantsScreen lang={lang} />
@@ -227,6 +284,9 @@ export function App() {
                 </section>
               </div>
             </>
+          ) : PROJECTS.some((p) => p.id === place) ? (
+            <ProjectScreen lang={lang} project={place} name={t(lang, PROJECTS.find((p) => p.id === place)!.key)} color={PROJECTS.find((p) => p.id === place)!.color}
+              tick={chatTick} onOpen={(id) => goTo({ place: "chat", chat: id })} />
           ) : (
             <div className="soon">
               <h1>{t(lang, "soon.title")}</h1>

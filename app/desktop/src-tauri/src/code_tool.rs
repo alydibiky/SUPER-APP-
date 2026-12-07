@@ -108,9 +108,20 @@ pub fn save_unique(dir: &Path, name: &str, from: &Path) -> std::io::Result<PathB
     Err(std::io::Error::other("too many files with this name"))
 }
 
-/// The Python the app uses (SUPERAPP_PYTHON, else python on Windows / python3 elsewhere).
+/// The Python the app uses: the one place that decides (maths, files, code box all ask here).
+/// First SUPERAPP_PYTHON (development, tests); then the Python shipped with the app (`<app>/python/python.exe`
+/// on Windows, `<app>/python/bin/python3` elsewhere); last python on Windows / python3 elsewhere.
+/// (Ali, 2026-12-07: everything inside the app, so the installer ships its own Python.)
+pub fn python_for(env: Option<std::ffi::OsString>, exe_dir: Option<&Path>) -> PathBuf {
+    if let Some(p) = env.filter(|p| !p.to_string_lossy().trim().is_empty()) { return PathBuf::from(p); }
+    let shipped = |d: &Path| if cfg!(windows) { d.join("python").join("python.exe") } else { d.join("python").join("bin").join("python3") };
+    if let Some(p) = exe_dir.map(shipped).filter(|p| p.is_file()) { return p; }
+    if cfg!(windows) { "python".into() } else { "python3".into() }
+}
+
 pub fn python() -> PathBuf {
-    std::env::var_os("SUPERAPP_PYTHON").map(PathBuf::from).unwrap_or_else(|| if cfg!(windows) { "python".into() } else { "python3".into() })
+    let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf));
+    python_for(std::env::var_os("SUPERAPP_PYTHON"), exe_dir.as_deref())
 }
 
 /// runner.py next to the app (or in the source folder while developing).

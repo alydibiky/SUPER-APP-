@@ -20,6 +20,7 @@ pub mod hardware;
 pub mod health;
 pub mod http;
 pub mod jobs;
+pub mod manager;
 pub mod freesearch;
 pub mod research;
 pub mod webcache;

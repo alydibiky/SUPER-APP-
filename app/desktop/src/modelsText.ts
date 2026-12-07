@@ -101,6 +101,11 @@ export function logLine(lang: Lang, d: Decision, items: Item[]): string {
     case "engine_restarted": return t(lang, "log.restarted", { model });
     case "picked": return t(lang, "log.picked", { model });
     case "automatic": return t(lang, "log.automatic");
+    case "manager": {
+      // detail "General>EgyptianArabic": code's guess > the job the loaded model gave
+      const to = d.detail.split(">")[1] as Job | undefined;
+      return t(lang, "log.manager", { model: model || "—", job: to && (JOB_ORDER as string[]).includes(to) ? jobLabel(lang, to) : "—" });
+    }
     case "old_kept": return t(lang, "log.oldKept", { model, size: gb(Number(d.detail) || 0) });
     case "answered": return t(lang, "log.answered", { model });
     case "unloaded": return t(lang, "log.unloaded", { model: d.model.split(", ").map((m) => nameOf(items, m)).join(lang === "ar" ? "، " : ", ") });

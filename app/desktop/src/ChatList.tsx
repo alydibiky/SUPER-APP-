@@ -6,9 +6,11 @@ import { listChats, trashChat, type ChatRow } from "./chat";
 import { rowTitle } from "./chatText";
 import { t, type Lang } from "./i18n";
 
-export function ChatList({ lang, tick, current, working, onOpen, onNew }: {
+export function ChatList({ lang, tick, current, working, onOpen, onNew, organizer, onOrganizer }: {
   lang: Lang; tick: number; current: string | null; working: boolean;
   onOpen: (id: string) => void; onNew: () => void;
+  /** U11: the Organizer chat, pinned at the top (true = it is open). */
+  organizer?: boolean; onOrganizer?: () => void;
 }) {
   const [rows, setRows] = useState<ChatRow[]>([]);
   const [q, setQ] = useState("");
@@ -42,6 +44,14 @@ export function ChatList({ lang, tick, current, working, onOpen, onNew }: {
         <input ref={box} className="search" dir="auto" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t(lang, "chat.search")} aria-label={t(lang, "chat.search")} data-testid="chat-search" />
         <kbd dir="ltr">Ctrl K</kbd>
       </div>
+      {onOrganizer && (<>
+        <h3>{t(lang, "org.pinned")}</h3>
+        <div className={"chatrow" + (organizer ? " on" : "")}>
+          <button className="feat grow" aria-current={!!organizer} onClick={onOrganizer} data-testid="chat-organizer">
+            <span className="t">📌 {t(lang, "org.title")}</span>
+          </button>
+        </div>
+      </>)}
       <h3>{t(lang, "chat.recent")}</h3>
       {rows.length === 0 && <p className="mute small">{q.trim() ? t(lang, "chat.noMatch", { q: q.trim() }) : t(lang, "chat.none")}</p>}
       <div className="chatlist" data-testid="chat-list">
