@@ -12,9 +12,12 @@ import {
   type Item, type ItemView, type Recorder,
 } from "./transcriber";
 import type { Item as ModelItem } from "./models";
+import { ChatExportView } from "./ChatExportView";
+import { chatxList, chatxOpen, cxErr, isChatDrop, type ChatFull, type ExportView } from "./chatExport";
 
 export function TranscriberScreen({ lang, open }: { lang: Lang; open?: { id: string; n: number } | null }) {
   const [list, setList] = useState<ItemView[] | null>(null);
+  const [chats, setChats] = useState<ExportView[]>([]);
   const [sel, setSel] = useState<string | null>(null);
   const [item, setItem] = useState<Item | null>(null);
   const [model, setModel] = useState<ModelItem | null>(null);
@@ -30,10 +33,19 @@ export function TranscriberScreen({ lang, open }: { lang: Lang; open?: { id: str
   selRef.current = sel;
   const audio = useRef<{ id: string; el: HTMLAudioElement; url: string } | null>(null);
 
-  const refresh = () => trList().then((l) => { setList(l); setSel((s) => (s && l.some((x) => x.id === s) ? s : l[0]?.id ?? null)); }).catch(() => setList([]));
+  // a chat's voice notes are written by the same worker but shown in their chat, not in this list
+  const refresh = () => Promise.all([trList(), chatxList().catch(() => [] as ExportView[])]).then(([all, cs]) => {
+    const l = all.filter((x) => !x.from.startsWith("chat:"));
+    setList(l);
+    setChats(cs);
+    // keep what is open; else the newest recording or chat
+    const newest = cs[0] && (!l[0] || cs[0].added_ms > l[0].added_ms) ? cs[0].id : l[0]?.id ?? null; // both lists come newest first
+    setSel((s) => (s && (l.some((x) => x.id === s) || cs.some((x) => x.id === s)) ? s : newest));
+  }).catch(() => setList([]));
   const loadModel = () => speechView().then(setModel).catch(() => {});
   useEffect(() => { refresh(); loadModel(); }, []);
-  useEffect(() => { setNaming(null); setNote(""); setLibs(null); if (sel) trGet(sel).then(setItem).catch(() => setItem(null)); else setItem(null); }, [sel]);
+  const isChat = (id: string | null) => !!id && chats.some((x) => x.id === id);
+  useEffect(() => { setNaming(null); setNote(""); setLibs(null); if (sel && !isChat(sel)) trGet(sel).then(setItem).catch(() => setItem(null)); else setItem(null); }, [sel]);
   const openSeen = useRef(0);
   useEffect(() => { if (open && open.n !== openSeen.current) { openSeen.current = open.n; setSel(open.id); refresh(); } });
 
@@ -42,6 +54,7 @@ export function TranscriberScreen({ lang, open }: { lang: Lang; open?: { id: str
     let off: (() => void) | undefined, alive = true;
     onTranscriber((e) => {
       if (e.view) {
+        if (e.view.from.startsWith("chat:")) return; // shown in its chat (ChatExportView)
         setList((l) => { if (!l) return l; const i = l.findIndex((x) => x.id === e.id); return i < 0 ? [e.view!, ...l] : l.map((x) => (x.id === e.id ? e.view! : x)); });
         if (e.id === selRef.current && (e.view.state === "done" || e.view.state === "failed")) trGet(e.id).then(setItem).catch(() => {});
         if (e.view.state === "needs_model") loadModel();
@@ -60,7 +73,7 @@ export function TranscriberScreen({ lang, open }: { lang: Lang; open?: { id: str
   // files dropped on the window while this screen is open
   useEffect(() => {
     let off: (() => void) | undefined, alive = true;
-    onAttach((o) => { if (o.pending.length) added(trAddChips()); }).then((f) => { if (alive) off = f; else f(); });
+    onAttach((o) => { if (!o.pending.length) return; if (isChatDrop(o.pending.map((x) => x.name))) openChat(chatxOpen(false, true)); else added(trAddChips()); }).then((f) => { if (alive) off = f; else f(); });
     return () => { alive = false; off?.(); };
   }, []);
   useEffect(() => { if (!rec) return; const h = setInterval(() => setRecTick((n) => n + 1), 200); return () => clearInterval(h); }, [rec]);
@@ -71,6 +84,15 @@ export function TranscriberScreen({ lang, open }: { lang: Lang; open?: { id: str
     refresh();
     if (n.length && model && model.state !== "installed" && model.state !== "loaded") setAskModel(true);
   }).catch((e) => setNote(t(lang, errKey(String(e)))));
+
+  // W1: a chat export → its record (opened here; nothing is written out until Ali presses Transcribe)
+  const [opening, setOpening] = useState(false);
+  const openChat = (p: Promise<ChatFull | null>) => {
+    setOpening(true); setNote("");
+    p.then((c) => { if (c) { setSel(c.view.id); refresh(); } })
+      .catch((e) => { setSel(null); setNote(t(lang, cxErr(String(e)))); })
+      .finally(() => setOpening(false));
+  };
 
   const record = async () => {
     if (rec) {
@@ -159,12 +181,25 @@ export function TranscriberScreen({ lang, open }: { lang: Lang; open?: { id: str
         {rec && <span className="bar trlevel" aria-hidden="true"><i style={{ inlineSize: Math.min(100, rec.r.level() * 140) + "%" }} /></span>}
         <button type="button" className="ghost" disabled={!!rec} onClick={() => added(trPick(false))} data-testid="tr-add">{t(lang, "tr.addFiles")}</button>
         <button type="button" className="ghost" disabled={!!rec} onClick={() => added(trPick(true))} data-testid="tr-folder">{t(lang, "tr.addFolder")}</button>
+        <button type="button" className="ghost" disabled={!!rec || opening} onClick={() => openChat(chatxOpen(false))} data-testid="cx-open">💬 {t(lang, "cx.process")}</button>
+        <button type="button" className="link small" disabled={!!rec || opening} onClick={() => openChat(chatxOpen(true))} data-testid="cx-open-folder">{t(lang, "cx.processFolder")}</button>
       </div>
-      <div className="trdrop mute small">{t(lang, "tr.drop")}</div>
+      <div className="trdrop mute small">{t(lang, "tr.drop")}<br />💬 {t(lang, "cx.processHelp")}</div>
+      {opening && <p className="mute small" data-testid="cx-opening">{t(lang, "cx.opening")}</p>}
       {note && !item && <p className={"small " + (note.startsWith("✓") ? "libcheck" : "warn")} dir="auto" data-testid="tr-note">{note}</p>}
       <div className="libcols trcols">
         <ul className="books" data-testid="tr-list">
-          {list && list.length === 0 && <p className="mute">{t(lang, "tr.none")}</p>}
+          {list && list.length === 0 && chats.length === 0 && <p className="mute">{t(lang, "tr.none")}</p>}
+          {chats.map((x) => (
+            <li key={x.id} className={"book trbook" + (x.id === sel ? " hl" : "")} onClick={() => setSel(x.id)} data-testid="cx-item">
+              <span className="cover trcover cx" aria-hidden="true">💬</span>
+              <div className="grow">
+                <button type="button" className="name linkish" dir="auto" onClick={() => setSel(x.id)}>{x.name}</button>
+                <div className="mute small">{[x.kind === "telegram" ? "Telegram" : "WhatsApp", t(lang, "cx.messages", { n: x.messages }), t(lang, "cx.voices", { n: x.counts.exact + x.counts.close + x.counts.unsure + x.counts.none })].join(" · ")}</div>
+              </div>
+              <span className="tag t-ok">{t(lang, "cx.chatTag")}</span>
+            </li>
+          ))}
           {list?.map((x, i) => {
             const tag = tagOf(x);
             return (
@@ -180,6 +215,7 @@ export function TranscriberScreen({ lang, open }: { lang: Lang; open?: { id: str
             );
           })}
         </ul>
+        {sel && isChat(sel) && <ChatExportView lang={lang} id={sel} onChanged={refresh} onRemoved={() => { setSel(null); refresh(); }} />}
         {v && item && (
           <section className="libmain" data-testid="tr-detail">
             <div className="row wrap">

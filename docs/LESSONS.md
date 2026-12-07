@@ -3656,3 +3656,43 @@ if items.iter().any(|i| i.seconds > CHAT_WAIT_S && i.state != "done")   // over 
 - Screenshots: chat short + long, light/dark, 1280 + 390: all checks pass.
 
 ![Recording in the chat](img/transcriber_chat_light_1280.png)
+
+### Lesson 73c — A WhatsApp or Telegram chat as one readable record (TR-U8–U10) (شات واتساب كسجل واحد مقروء)
+
+**1. What we built and why.** Think of a chat export like a box of letters where some envelopes hold a cassette tape. The app opens the box, reads every letter in order, finds which tape belongs to which envelope, plays each tape and writes its words under its envelope. Then you can read the whole conversation like a book.
+In real terms: you press **💬 Process a chat…** (or drop the export's .zip) → `chat_export.py` reads the messages and finds each voice note's file. If the export has the files ("Include media"), every match is **exact**. If not, you choose the phone's Voice Notes folder and the app matches by time. A close match says "Matched by time · 6 s apart". One it isn't sure of says "Not sure · check by playing" and gives you ▶ + Right / Wrong. **Transcribe N voice notes** sends them to the same Transcriber worker; each text appears in its bubble when it is done. Save as Word / PDF / Text.
+
+**2. The key code** (`src-tauri/src/chat_exports.rs`):
+```rust
+pub fn usable(&self) -> bool {                 // a voice note's file may be used…
+    self.path.is_some() && self.how != "none"  // …only if one was found
+        && self.check != "wrong"               // …and Ali didn't say "Wrong"
+}
+pub fn keep_checks(old: &[Voice], new: Vec<Voice>) -> Vec<Voice> {
+    // matched again (another folder): Ali's Right/Wrong and the text stay
+    // ONLY for a voice note whose file is the same file
+    if o.path == v.path && v.path.is_some() { v.check = o.check.clone(); v.item = o.item.clone(); }
+}
+// the record's words are made by code: the chat's own text + the Transcriber's own lines
+let vt = voice_text(v, items.get(&v.item));
+```
+
+**3. Safety.**
+- **Your files:** the export and the Voice Notes folder are only read. A zip is unpacked into the app's own folder; names that try to climb out (`../`) are skipped, and the size is capped (8 GB / 50,000 files). **Remove…** asks first and deletes only the app's copy. A test checks your files are still there afterwards.
+- **No wrong text under the wrong message:** a time match is never called "exact". Android's `<Media omitted>` could be a photo, so a match for it is at best "not sure". (My own first test expected "close" there; the helper was right, and I corrected the test openly.)
+- **▶ before Right/Wrong** reads only a path the record holds, and only up to 64 MB.
+- **Privacy:** nothing leaves the laptop.
+
+**4. How it looks.**
+![A WhatsApp chat as one record](img/transcriber_whatsapp_light_1280.png)
+
+**5. Practice task.** In `chatExport.ts`, `countParts` builds the "✓ 6 messages · 3 people · …" line. Add a part "{n} checked by you" (count the voices whose `check` is "right"), and add a line to `tests/chatExport.test.ts` that checks it.
+
+**6. New terms.**
+- export / تصدير الشات (the file WhatsApp makes from a chat)
+- unzip / فك الضغط
+- path traversal / محاولة الخروج من الفولدر (a name like `../../Windows` inside a zip)
+- match by time / مطابقة بالوقت
+- record / سجل
+
+**Measured:** opening exports (Python): 10,000 + held-out 2,500: 0 wrong (87 % / 96 % different shapes). The record (Rust): 10,000 + held-out 2,500: every message once, in order, each voice note exactly its own text and tag; 148 / 129 shapes. Screen helpers: 10,000 + held-out: all pass. Screenshots light/dark, 1280 + 390: all checks pass.

@@ -1468,6 +1468,7 @@ pub fn run() {
             transcriber_app::chatx_check,
             transcriber_app::chatx_save,
             transcriber_app::chatx_remove,
+            transcriber_app::chatx_sound,
             transcriber_app::transcriber_stop,
             transcriber_app::transcriber_retry,
             transcriber_app::transcriber_rename,

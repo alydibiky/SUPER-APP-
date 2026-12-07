@@ -642,3 +642,16 @@ button.mini { padding: 3px 10px; font-size: .85em; min-height: 0; }
 /* TR-U2/U3: a recording in the chat */
 .chatheard { margin-block: 6px; }
 .trsp.nolink { cursor: default; border-block-end: 0; }
+/* TR-U8–U10: a WhatsApp / Telegram chat as one readable record (the W1–W3 mock-up) */
+.trcover.cx { font-size: 18px; }
+.cxchat { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
+.cxchat .bubble { display: flex; flex-direction: column; gap: 4px; max-inline-size: min(560px, 92%); padding: 8px 12px; border-radius: 12px; background: var(--soft); line-height: 1.6; overflow-wrap: anywhere; }
+.cxchat .bubble .who { font-size: 12px; font-weight: 600; color: var(--mute); }
+.cxchat .bubble.unsure { border-inline-start: 3px solid var(--amb); }
+.cxchat [lang="ar"] { font-family: "IBM Plex Sans Arabic", "IBM Plex Sans", sans-serif; }
+.cxday { align-self: center; padding: 2px 10px; border-radius: 99px; background: var(--soft); }
+.cxsys { align-self: center; text-align: center; }
+.cxtags { gap: 6px; align-items: center; flex-wrap: wrap; }
+.cxbtn { min-block-size: 30px; padding: 2px 10px; }
+.trflag-line { background: color-mix(in srgb, var(--amb) 10%, transparent); border-radius: 6px; padding-inline: 4px; }
+.cxchat > div { display: contents; }

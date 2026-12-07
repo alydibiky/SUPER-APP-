@@ -67,6 +67,32 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   await sideways(p2, tag + " model");
   await p2.getByTestId("tr-model").screenshot({ path: `${out}/transcriber_model_${tag}.png` });
   await p2.close();
+  // TR-U8–U10: a WhatsApp chat as one readable record (W1 + W2 + W3)
+  const p3 = await open(width, scheme);
+  if ((await p3.getByTestId("cx-item").count()) !== 1) fail(`${tag}: chats in the list`);
+  const ci = clean(await p3.getByTestId("cx-item").innerText());
+  if (!ci.includes("Site team") || !ci.includes("WhatsApp · 6 messages · 4 voice notes")) fail(`${tag}: chat row: ${ci}`);
+  await p3.getByTestId("cx-item").click();
+  const counts = clean(await p3.getByTestId("cx-counts").innerText());
+  if (counts !== "✓ 6 messages · 3 people · 4 voice notes · 1 with their own file · 1 matched by time · 1 not sure · 1 not found") fail(`${tag}: counts: ${counts}`);
+  const voices = p3.getByTestId("cx-voice");
+  if ((await voices.count()) !== 4) fail(`${tag}: ${await voices.count()} voice notes`);
+  const v0 = clean(await voices.nth(0).innerText());
+  if (!v0.startsWith("Ali · 10:03 · 🎤 voice note 0:09") || !v0.includes("أيوه وصل، ابدأ فرد الرجول") || !v0.includes("Matched by time · 6 s apart")) fail(`${tag}: voice 1: ${v0}`);
+  if (!clean(await voices.nth(1).innerText()).includes("Its own file · exact")) fail(`${tag}: voice 2`);
+  const v2 = clean(await voices.nth(2).innerText());
+  if (!v2.includes("Not sure · check by playing") || !v2.includes("Right") || !v2.includes("Wrong") || !v2.includes("not sure")) fail(`${tag}: voice 3: ${v2}`);
+  if (!clean(await voices.nth(3).innerText()).includes("No file found for this voice note (deleted from the phone?)")) fail(`${tag}: voice 4`);
+  const days = await p3.locator(".cxday").allInnerTexts();
+  if (days.join("|") !== "7 Dec 2026|8 Dec 2026") fail(`${tag}: days: ${days}`);
+  if (!clean(await p3.getByTestId("cx-folder").innerText()).includes("Choose the Voice Notes folder")) fail(`${tag}: folder button`);
+  if ((await p3.getByTestId("cx-transcribe").count()) !== 0) fail(`${tag}: transcribe shown with nothing to send`);
+  await sideways(p3, tag + " chat");
+  await p3.getByTestId("transcriber").screenshot({ path: `${out}/transcriber_whatsapp_${tag}.png` });
+  // Right → "Checked by you"; Wrong → no file, with Undo
+  await p3.getByTestId("cx-right").click();
+  if (!clean(await voices.nth(2).innerText()).includes("Checked by you")) fail(`${tag}: right`);
+  await p3.close();
 }
 // TR-U2/U3: a recording in the chat: the exact text above the answer; a long one goes on in the Transcriber
 for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {

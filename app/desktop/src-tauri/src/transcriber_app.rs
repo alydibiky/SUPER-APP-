@@ -542,3 +542,16 @@ pub async fn chatx_remove(app: tauri::AppHandle, id: String) -> Result<(), Strin
         Ok(())
     }).await.map_err(|e| e.to_string())?
 }
+
+/// W2 ▶ on a matched voice note (to check it before Right / Wrong): its own file, read as it is. Only a path the
+/// record holds can be read, and only a voice-note size (a big file is no voice note).
+#[tauri::command]
+pub async fn chatx_sound(app: tauri::AppHandle, id: String, n: u64) -> Result<tauri::ipc::Response, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let e = exports(&app)?.get(&id).ok_or("unknown")?;
+        let p = e.voices.iter().find(|v| v.n == n).and_then(|v| v.path.clone()).ok_or("not_found")?;
+        let len = std::fs::metadata(&p).map_err(|_| "not_found".to_string())?.len();
+        if len > 64 * 1024 * 1024 { return Err("too_big".into()); }
+        std::fs::read(&p).map(tauri::ipc::Response::new).map_err(|_| "not_found".to_string())
+    }).await.map_err(|e| e.to_string())?
+}
