@@ -3187,3 +3187,49 @@ after:   app ──"ونش ١٠٠ طن ✓"──► python -I -X utf8 ──►
 | pipe | ماسورة | the line one program writes into and another reads |
 | UTF-8 | يو تي إف ٨ | the encoding that holds every language and emoji |
 | flag | خيار في الأمر | an option written after the program's name |
+
+## Lesson 67 — Rehearse on Linux before spending Windows minutes (بروفة على لينكس قبل ما نصرف دقايق ويندوز)
+
+**1. What we built and why.**
+*Everyday analogy:* before renting an expensive crane for a day, you walk the site, measure the ground and check the load chart on paper. The rented hours go on lifting, not on finding out the ground is soft.
+*Real explanation:* every Windows build costs Ali's free GitHub minutes (and a Windows minute counts as 2). Three builds failed on things Linux could have shown first. So, before the 4th build, every remaining step was rehearsed here for free:
+- the whole app compiled as Windows code (`cargo check --target x86_64-pc-windows-gnu`, with clang and the free MinGW headers);
+- the packer run for real;
+- the maths tests forced into the old Windows alphabet (7 errors without the fix, OK with it);
+- the app's 203 tests run with a Python holding **only** the 14 libraries the installer ships.
+
+That found one more sure failure: the tests started Python by the name `python3`, which Windows doesn't have.
+The build was also made shorter:
+- engine and tools tests are skipped on work branches while their code is unchanged since the commit that passed on Windows (`PASSED_ON_WINDOWS`). main always runs everything.
+- The app is compiled once (`--release`) instead of twice.
+- Compiled parts are kept between builds (GitHub's own cache, MIT, locked to one commit).
+
+**2. The key code** (`.github/workflows/windows.yml`):
+```powershell
+git diff --quiet $env:PASSED_ON_WINDOWS HEAD -- app/engine app/tools   # 0 = unchanged since it passed
+$same = $LASTEXITCODE -eq 0
+$skip = ($same -and "${{ github.ref_name }}" -ne "main")               # main never skips
+$global:LASTEXITCODE = 0                    # "different" is an answer, not a failure of this step
+"skip=$($skip.ToString().ToLower())" >> $env:GITHUB_OUTPUT             # the next steps read it
+```
+
+**3. Safety.** Nothing is skipped on main, so nothing reaches main untested. A change to the engine or tools turns the skip off by itself. `scripts/test_workflows.py` checks all of this: the commit exists, only those two steps can skip, the cache action is locked to an exact commit, and the tests use the packed Python. Two planted mistakes (main skipping; a fake commit) were both caught. The usual Rust cache action was **not** used: it is LGPL, not allowed by our licence rule.
+
+**4. How it looks.**
+```
+before:  push ─► Windows (pay) ─► fail ─► fix ─► Windows (pay) ─► fail ...
+after:   fix ─► Linux rehearsal (free): compile as Windows, real packer, cp1252, packed-only Python ─► Windows once
+```
+
+**5. What the tests found.** `tests_find_python_the_apps_way` (no test may hard-code a Python name; it caught a planted `"python3"`). App tests 202 → 203 passed with only the packed libraries.
+
+**6. Practice task.** Open the build log of the next run. Find the line `engine + tools unchanged since …`. Does it say `skip their tests: true`? Why would it say `false` on main?
+
+**7. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| rehearsal | بروفة | trying every step for free before the real run |
+| cross-compile check | فحص الكود كأنه ويندوز | compiling for Windows on Linux, without making the program |
+| cache | كاش / تخزين مؤقت | keeping finished parts so the next build reuses them |
+| exit code | كود الخروج | the number a program returns: 0 = OK |
+| billed minutes | الدقايق المحسوبة | Windows minutes count double on GitHub's free plan |
