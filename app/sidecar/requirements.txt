@@ -21,3 +21,4 @@ pypdf==6.17.0        # BSD-3-Clause, github.com/py-pdf/pypdf
 # a clean Windows Python would not).
 typing_extensions==4.16.0  # PSF-2.0 — python-docx, python-pptx
 charset-normalizer==3.5.3  # MIT — reportlab
+# Phase 2 libraries (library/library.py, 2026-12-07): no new library — Python's own sqlite3 (FTS5), pypdfium2 and python-docx above.

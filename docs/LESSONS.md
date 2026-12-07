@@ -3149,3 +3149,54 @@ return all.filter((it) => {
 | command bar / palette | شريط الأوامر | the Ctrl K box that finds and opens anything |
 | shortcut | اختصار | a key combination that does something at once |
 | prefix | أول الكلمة | the first letters of a word |
+
+## Lesson 66 — A library that answers with the book and the page (مكتبة بتجاوب بالكتاب والصفحة)
+
+**1. What we built and why.**
+*Everyday analogy:* a good librarian (أمين مكتبة) doesn't just say "the answer is X". She says "it's in this book, page 42", opens the page, and puts her finger on the line. If she can't find the line, she says so.
+*Real explanation:* Phase 2, item 1, the engine only (`app/sidecar/library/library.py`); the screens wait for your pick from the mock-ups. Each library (History, Fiqh, Crane manuals…) is its own folder with one database file (قاعدة بيانات, SQLite). Adding a book reads it **page by page** and keeps each page's text. The question is matched with the pages (FTS5 = full-text search / بحث في النص كله), then code ranks them: rare words count more than common ones ("في", "the"), and words written close together beat the same words scattered over a page. "Each book, then combine" (`by_book`) gives the best passages of *every* book, so a complete answer doesn't miss a book. Finally `check` reads the AI's answer back: every `[Book, p. N]` must be a real page of a real book, every “quote” must be word-for-word on that page, and every number in the sentence must be on the cited page.
+
+**2. The key code** (`library.py`, how Arabic in any spelling is matched):
+```python
+_TASHKEEL = re.compile("[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]")  # حركات + تطويل
+_AR_FOLD = str.maketrans({"أ": "ا", "إ": "ا", "آ": "ا", "ى": "ي", "ة": "ه", "ؤ": "و", "ئ": "ي"})
+def fold(s):
+    s = clean(s)                                   # NFKC: the PDF's letter shapes (ﺍﻟﺮﺍﻓﻌﺔ) → normal letters
+    s = _TASHKEEL.sub("", s).translate(_AR_FOLD)   # one shape per letter, no tashkeel
+    return s.translate(_DIGITS).casefold()         # ٣٠٠ → 300, CRANE → crane
+def stem(w):                                       # وبالرافعة → رافعه (only if 3+ letters stay)
+    for p in _PREFIXES:
+        if w.startswith(p) and len(w) - len(p) >= 3:
+            return w[len(p):]
+```
+- `clean` is what the reader sees (used for quotes); `fold` is only for comparing, so a quote's own spelling is never changed.
+- The prefix is cut only when 3 letters stay: "الم" stays "الم", it doesn't become "م".
+
+**3. Safety.**
+- Your book is never changed or moved: only its text is kept. Its fingerprint (SHA-256) is taken before and after reading; if it changed while being read, it is refused.
+- Libraries never mix, and nothing goes on the internet.
+- **Remove** takes the book out of the index only; your file stays where it is. (The screen will ask first.)
+- The checker never fixes an answer silently: it lists every problem (wrong page, unknown book, quote not on the page, number not on the page), so the AI must correct it or the screen shows a warning.
+- Limits: 500 MB a file, 5,000 pages, 500 books per library.
+
+**4. How it looks.** Not built yet: options page `mockups/library_options.html` (L1–L5, C1–C4, B1–B4). You pick, then the screens are built.
+
+**5. What the tests found** (`test_library.py`; libraries of 2–8 Arabic and English books, 1–40 pages, half HARD: tashkeel, أ/إ/آ, ة/ه, Arabic-Indic digits, PDF letter shapes, و/بال in front, plurals, UPPER case, hidden marks; decoy pages with the same words but one missing):
+- Find 10,000: right page **first 98.7 %**, in the **first 3: 99.95 %** (5 misses). Held-out 1,000 (never tuned on): 98.5 % / 99.9 %. Honest: the misses are decoys that hold almost the same words.
+- Citation check 10,000 + held-out 1,000: **0 wrong**; 4 of 4 deliberate bugs caught. Real PDFs printed by the browser engine (Arabic + English): 38 of 38 facts on the right page first.
+- Real bugs found and fixed: the citation checker split "p. 42" as the end of a sentence and lost every citation; "hoses" became "hos"; "luffings" didn't match "luffing"; too few candidate pages were looked at.
+- Ranking first used word counts only; a rare-word weight and a "words close together" score raised first place from 97.8 % to 98.7 %.
+
+**6. Practice task.** Put two PDFs in a folder and run:
+`echo '{"op":"add","files":["C:/Books/a.pdf","C:/Books/b.pdf"]}' | python -I library.py C:/Lib/Test` then
+`echo '{"op":"search","question":"your question"}' | python -I library.py C:/Lib/Test`. Which page came first? Open the PDF at that page: is the answer there?
+
+**7. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| index | فهرس | the list of every page's words, made once so finding is fast |
+| full-text search (FTS) | بحث في النص كله | finding pages by any word in them |
+| citation | استشهاد / مرجع | "Book, p. 42": where a fact came from |
+| normalise / fold | توحيد الكتابة | writing every spelling the same way before comparing |
+| stem | جذر الكلمة (تقريبي) | the word without ال/و/s, so forms match |
+| decoy | طُعم | a page made to look right but wrong, to test the ranking |

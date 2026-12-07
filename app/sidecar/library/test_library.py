@@ -1,0 +1,364 @@
+"""Library generator tests (CLAUDE.md: a generator of many varied, hard cases; the honest pass rate is reported).
+
+Every case builds a small library of its own (2–8 books, 1–40 pages, Arabic and English, crane manuals / fiqh /
+history words), plants a FACT on one page (3–4 of its own words + a number) and look-alike DECOYS on other pages
+(the same words but one missing, or the same words in another book with another number). The right page is known
+HERE, from what the generator wrote, never from library.py.
+
+  find   — the question is the fact's words written another way (HARD: tashkeel added, أ/إ/آ swapped, ة↔ه, ى↔ي,
+           Arabic-Indic digits, the PDF's letter shapes, ال/و/بال added or dropped, plural ↔ singular, UPPER case,
+           hidden direction marks). Scored: the right book + page first (top-1) and in the first 3 (top-3).
+  check  — an answer citing pages; half are right, half broken in one known way (wrong page, wrong book, page that
+           doesn't exist, a quote changed by one word, a number changed). The checker must say EXACTLY that.
+  pdf    — real PDFs printed by the browser engine (Arabic + English pages), added through `add`, then found by page.
+
+  python3 -I test_library.py find <from_seed> <n>   |  check <from_seed> <n>  |  pdf <from_seed> <n>
+  python3 -m pytest -q test_library.py   (LIB_N, default 2,000)
+"""
+from __future__ import annotations
+
+import json
+import os
+import random
+import shutil
+import sqlite3
+import sys
+import tempfile
+import unicodedata
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "..", "files"))
+import library as L  # noqa: E402
+
+BROWSER = os.environ.get("SA_BROWSER", "/opt/pw-browsers/chromium")
+
+AR_FILL = ("قال المصنف رحمه الله في هذا الباب أن الحكم يختلف باختلاف الحال وذكر العلماء في ذلك أقوالا كثيرة "
+           "والراجح ما عليه الجمهور من أهل العلم وقد سبق بيان ذلك في الفصل الأول من هذا الكتاب والله أعلم "
+           "وفي سنة من السنين كتب المؤرخ عن أحوال الناس في مصر والشام والعراق وما جرى بينهم من الأحداث").split()
+EN_FILL = ("the operator must check the load chart before every lift and confirm the outrigger position on firm "
+           "ground the manufacturer recommends a daily inspection of the wire rope hook block and safety devices "
+           "history records that the city grew along the river while traders came from many distant lands").split()
+AR_FACT = ["الرافعة", "الزكاة", "الخراج", "القلعة", "الأمير", "المسجد", "الوقف", "الميراث", "الصلاة", "الحديد",
+           "الذهب", "النيل", "الجيش", "المدرسة", "الكفارة", "الحبل", "الخطاف", "الثقل", "الصيانة", "الطريق",
+           "المؤذن", "القاضي", "الديوان", "السلطان", "الوزير", "البحيرة", "الحصن", "الأسطول", "المنارة", "القافلة"]
+EN_FACT = ["counterweight", "boom", "jib", "winch", "outrigger", "hydraulic", "pressure", "valve", "pump", "sheave",
+           "luffing", "slewing", "radius", "tonnage", "anemometer", "derrick", "telescopic", "lattice", "ballast",
+           "battery", "gearbox", "brake", "cylinder", "filter", "hose", "sensor", "inspection", "certificate"]
+TASHKEEL = ["َ", "ُ", "ِ", "ْ", "ّ", "ً"]
+MARKS = ["‏", "‎", "​", "ـ"]
+
+
+def _shapes() -> dict:
+    """Arabic letter → its 'presentation' shapes (how some PDFs store Arabic text)."""
+    m: dict = {}
+    for cp in list(range(0xFE70, 0xFEFD)) + list(range(0xFB50, 0xFDFF)):
+        c = chr(cp)
+        n = unicodedata.normalize("NFKC", c)
+        if len(n) == 1 and "ء" <= n <= "ي":
+            m.setdefault(n, []).append(c)
+    return m
+
+
+SHAPES = _shapes()
+AR_DIG = str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩")
+
+
+def ar_variant(w: str, r: random.Random) -> str:
+    """The same Arabic word, written another way (a reader would call it the same word)."""
+    k = r.random()
+    if k < 0.15 and w.startswith("ال"):
+        w = w[2:]                                           # الرافعة → رافعة
+    elif k < 0.3 and w.startswith("ال"):
+        w = r.choice(["و", "ب", "ف", "وب", "ك"]) + w        # وبالرافعة
+    swaps = {"أ": "اإآ", "إ": "اأ", "ا": "أإ", "ة": "ه", "ه": "ة", "ي": "ى", "ى": "ي"}
+    out = []
+    for i, c in enumerate(w):
+        if c in swaps and r.random() < 0.35 and not (c == "ه" and i < len(w) - 1) and not (c in "يى" and i < len(w) - 1):
+            c = r.choice(swaps[c])
+        out.append(c)
+        if r.random() < 0.3:
+            out.append(r.choice(TASHKEEL))
+    w = "".join(out)
+    if r.random() < 0.25:
+        w = "".join(r.choice(SHAPES[c]) if c in SHAPES and r.random() < 0.7 else c for c in w)
+    if r.random() < 0.15:
+        w = w[: len(w) // 2] + r.choice(MARKS) + w[len(w) // 2:]
+    return w
+
+
+def en_variant(w: str, r: random.Random) -> str:
+    k = r.random()
+    if k < 0.3:
+        w = w + ("es" if w.endswith(("ch", "sh", "x", "s")) else "s") if not w.endswith("y") else w[:-1] + "ies"
+    if r.random() < 0.3:
+        w = w.upper()
+    elif r.random() < 0.3:
+        w = w.capitalize()
+    return w
+
+
+def fill(r: random.Random, ar: bool, n: int) -> str:
+    src = AR_FILL if ar else EN_FILL
+    return " ".join(r.choice(src) for _ in range(n))
+
+
+def make_case(seed: int) -> dict:
+    """A library (as page texts), the fact, its page and a question about it."""
+    r = random.Random(seed)
+    hard = seed % 2 == 0
+    nb = r.randint(2, 8)
+    books = []
+    for b in range(nb):
+        ar = r.random() < 0.55
+        books.append({"title": f"{'كتاب' if ar else 'Manual'} {b + 1} {r.randint(100, 999)}", "ar": ar,
+                      "pages": [fill(r, ar, r.randint(20, 400)) for _ in range(r.randint(1, 40))]})
+    tb = r.randrange(nb)
+    ar = books[tb]["ar"]
+    vocab = AR_FACT if ar else EN_FACT
+    fw = r.sample(vocab, r.randint(3, 4))
+    num = str(r.randint(2, 99999))
+    tp = r.randrange(len(books[tb]["pages"]))
+    fact = " ".join(fw[:2]) + " " + num + " " + " ".join(fw[2:])
+
+    def plant(b, p, text):
+        ws = books[b]["pages"][p].split(" ")
+        at = r.randint(0, len(ws))
+        books[b]["pages"][p] = " ".join(ws[:at] + [text] + ws[at:])
+
+    plant(tb, tp, fact)
+    # decoys: the same words with one missing (anywhere), and all of them in the other language's book with no number
+    for _ in range(r.randint(1, 6) if hard else r.randint(0, 2)):
+        b = r.randrange(nb)
+        p = r.randrange(len(books[b]["pages"]))
+        if (b, p) == (tb, tp):
+            continue
+        miss = r.randrange(len(fw))
+        plant(b, p, " ".join(w for i, w in enumerate(fw) if i != miss))
+    if hard and r.random() < 0.5:   # one decoy word repeated many times (pure word-count ranking would pick it)
+        b = r.randrange(nb)
+        p = r.randrange(len(books[b]["pages"]))
+        if (b, p) != (tb, tp):
+            plant(b, p, " ".join([fw[0]] * r.randint(5, 15)))
+    q = [ar_variant(w, r) if ar else en_variant(w, r) for w in fw] if hard else list(fw)
+    r.shuffle(q)
+    extra = (["ما", "حكم", "في", "كتاب"] if ar else ["what", "does", "the", "manual", "say", "about"])
+    question = " ".join(r.sample(extra, r.randint(0, 3)) + q)
+    if r.random() < 0.5:
+        question += " " + (num.translate(AR_DIG) if hard and ar and r.random() < 0.5 else num)
+    return {"books": books, "target": (tb, tp + 1), "question": question, "fact": fact, "num": num, "hard": hard}
+
+
+def build(db, case: dict) -> list:
+    ids = []
+    for i, b in enumerate(case["books"]):
+        bid, _ = L.insert_book(db, b["title"], f"/gen/{i}", f"sha-{i}", "pdf",
+                               [(str(k + 1), t) for k, t in enumerate(b["pages"])])
+        ids.append(bid)
+    return ids
+
+
+def mem_db():
+    """The same tables in memory (the real file is tested in test_refusals_and_remove and the PDF test)."""
+    return L.prepare(sqlite3.connect(":memory:")), ""
+
+
+def run_find(start: int, n: int) -> dict:
+    top1 = top3 = 0
+    misses, shapes = [], set()
+    for seed in range(start, start + n):
+        c = make_case(seed)
+        db, d = mem_db()
+        try:
+            ids = build(db, c)
+            res = L.op_search(db, c["question"], limit=3)["results"]
+            want = (ids[c["target"][0]], c["target"][1])
+            got = [(x["book"], x["page"]) for x in res]
+            shapes.add((c["hard"], len(c["books"]) // 3, c["books"][c["target"][0]]["ar"], len(c["question"].split()) // 3))
+            if got[:1] == [want]:
+                top1 += 1
+            if want in got[:3]:
+                top3 += 1
+            else:
+                misses.append(seed)
+        finally:
+            db.close()
+    return {"n": n, "top1": top1, "top3": top3, "misses": misses[:20], "shapes": len(shapes)}
+
+
+# ---------- check ----------
+
+def make_answer(seed: int):
+    """(case, answer text, expected problem kinds as a sorted list)."""
+    c = make_case(seed)
+    r = random.Random(seed * 7 + 1)
+    tb, tp = c["target"]
+    title = c["books"][tb]["title"]
+    fact = c["fact"]
+    mode = r.choice(["ok", "ok", "ok", "ok", "wrong_page", "no_book", "no_page", "quote", "number"])
+    npages = len(c["books"][tb]["pages"])
+    page = tp
+    cite_title = title
+    quote = fact
+    num = c["num"]
+    want: list = []
+    if mode == "wrong_page" and npages > 1:
+        page = r.choice([k for k in range(1, npages + 1) if k != tp])
+        # the quote and the number are not on that page (the fact is planted only once with its number)
+        want = ["number_not_on_page", "quote_not_on_page"]
+        if num in L.numbers(c["books"][tb]["pages"][page - 1]):
+            want = ["quote_not_on_page"]
+    elif mode == "no_book":
+        cite_title = title + " X"
+        want = ["no_book"]
+    elif mode == "no_page":
+        page = npages + r.randint(1, 50)
+        want = ["no_page"]
+    elif mode == "quote":
+        ws = fact.split(" ")
+        i = r.choice([k for k, w in enumerate(ws) if not w.isdigit()])
+        pool = AR_FACT if c["books"][tb]["ar"] else EN_FACT
+        ws[i] = r.choice([w for w in pool if w not in ws])
+        quote = " ".join(ws)
+        want = ["quote_not_on_page"]
+    elif mode == "number":
+        new = str(int(num) + r.randint(1, 50))
+        quote = fact.replace(num, new)  # the quote now holds a number that isn't there either
+        num = new
+        if num in L.numbers(c["books"][tb]["pages"][tp - 1]):
+            want = ["quote_not_on_page"]
+        else:
+            want = ["number_not_on_page", "quote_not_on_page"]
+    else:
+        mode = "ok"
+    pl = str(page).translate(AR_DIG) if c["hard"] and r.random() < 0.3 else str(page)
+    pword = r.choice(["p.", "page", "ص"]) if c["hard"] else "p."
+    lead = "يقول الكتاب" if c["books"][tb]["ar"] else "The book says"
+    answer = f"{lead} “{quote}” [{cite_title}, {pword} {pl}]."
+    if r.random() < 0.5:
+        answer = ("Here is what I found.\n" if r.random() < 0.5 else "") + answer + "\nThat is all."
+    return c, answer, sorted(set(want)), mode
+
+
+def run_check(start: int, n: int) -> dict:
+    wrong, modes = [], {}
+    for seed in range(start, start + n):
+        c, ans, want, mode = make_answer(seed)
+        db, d = mem_db()
+        try:
+            build(db, c)
+            res = L.op_check(db, ans)
+            got = sorted({p["kind"] for p in res["problems"]})
+            modes[mode] = modes.get(mode, 0) + 1
+            if got != want or res["ok"] != (not want) or (mode == "ok" and not res["cited"]):
+                wrong.append((seed, mode, want, got))
+        finally:
+            db.close()
+    return {"n": n, "wrong": len(wrong), "examples": wrong[:10], "modes": modes}
+
+
+# ---------- real PDFs ----------
+
+def run_pdf(start: int, n: int) -> dict:
+    from pdf_html import print_pdf
+    ok = 0
+    fails = []
+    for seed in range(start, start + n):
+        r = random.Random(seed)
+        d = tempfile.mkdtemp(prefix="libpdf_")
+        try:
+            books, facts = [], []
+            for b in range(r.randint(1, 3)):
+                ar = r.random() < 0.5
+                pages = []
+                for p in range(r.randint(1, 6)):
+                    pages.append(fill(r, ar, r.randint(30, 180)))
+                fw = r.sample(AR_FACT if ar else EN_FACT, 3)
+                num = str(r.randint(10, 9999))
+                tp = r.randrange(len(pages))
+                pages[tp] = pages[tp] + " " + " ".join(fw) + " " + num
+                facts.append((b, tp + 1, fw, num))
+                body = "".join(f'<section style="page-break-after:always">{t}</section>' for t in pages)
+                html = (f'<html dir="{"rtl" if ar else "ltr"}"><meta charset="utf-8"><body style="font-family:'
+                        f'sans-serif;font-size:13px">{body}</body></html>')
+                hp = os.path.join(d, f"b{b}.html")
+                open(hp, "w", encoding="utf-8").write(html)
+                pp = os.path.join(d, f"Book {b}.pdf")
+                print_pdf(BROWSER, hp, pp)
+                books.append(pp)
+            lib = os.path.join(d, "lib")
+            out = L.run({"op": "add", "files": books}, lib)
+            assert len(out["added"]) == len(books), out
+            for b, page, fw, num in facts:
+                res = L.run({"op": "search", "question": " ".join(fw) + " " + num, "limit": 3}, lib)["results"]
+                got = (res[0]["title"], res[0]["page"]) if res else None
+                if got == (f"Book {b}", page):
+                    ok += 1
+                else:
+                    fails.append((seed, b, page, got))
+            # the books themselves are untouched, and a second add of the same file is "already"
+            again = L.run({"op": "add", "files": books[:1]}, lib)
+            assert again["added"] == [] and len(again["already"]) == 1
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+    total = ok + len(fails)
+    return {"facts": total, "found_on_right_page_first": ok, "fails": fails[:10]}
+
+
+class LibraryTests(unittest.TestCase):
+    N = int(os.environ.get("LIB_N", "2000"))
+
+    def test_find(self):
+        res = run_find(1, self.N)
+        print("find", json.dumps(res))
+        self.assertGreaterEqual(res["top3"] / res["n"], 0.97)
+
+    def test_check(self):
+        res = run_check(1, self.N)
+        print("check", json.dumps(res, ensure_ascii=False)[:600])
+        self.assertEqual(res["wrong"], 0)
+
+    def test_text_rules(self):
+        self.assertEqual(L.words("وَبِالرَّافِعَةِ"), L.words("الرافعه"))
+        self.assertEqual(L.words("ﺍﻟﺮﺍﻓﻌﺔ"), L.words("رافعة"))
+        self.assertEqual(L.numbers("١٬٢٥٠٫٥٠"), {"1250.5"})
+        self.assertEqual(L.numbers("12,5 and 1,250"), {"12.5", "1250"})
+        self.assertEqual(L.words("cranes CRANE"), ["crane", "crane"])
+
+    def test_refusals_and_remove(self):
+        d = tempfile.mkdtemp(prefix="lib_")
+        try:
+            fake = os.path.join(d, "fake.pdf")
+            open(fake, "wb").write(b"not a pdf at all")
+            out = L.run({"op": "add", "files": [fake, os.path.join(d, "missing.pdf")]}, os.path.join(d, "lib"))
+            self.assertEqual([x["why"] for x in out["refused"]], ["not_a_book", "no_file"])
+            txt = os.path.join(d, "notes.txt")
+            open(txt, "w", encoding="utf-8").write("winch brake " * 600)
+            before = L.sha(txt)
+            out = L.run({"op": "add", "files": [txt, txt]}, os.path.join(d, "lib"))
+            self.assertEqual(len(out["added"]), 1)
+            self.assertEqual(len(out["already"]), 1)
+            self.assertEqual(L.sha(txt), before)
+            res = L.run({"op": "search", "question": "winch"}, os.path.join(d, "lib"))["results"]
+            self.assertTrue(res and res[0]["label"].startswith("§"))
+            bid = out["added"][0]["book"]
+            L.run({"op": "remove", "book": bid}, os.path.join(d, "lib"))
+            self.assertEqual(L.run({"op": "search", "question": "winch"}, os.path.join(d, "lib"))["results"], [])
+            self.assertTrue(os.path.isfile(txt))  # the book file itself is never touched
+            db = sqlite3.connect(os.path.join(d, "lib", L.DB_NAME))
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM passage_words").fetchone()[0], 0)
+            db.close()
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+    @unittest.skipUnless(os.path.isfile(BROWSER), "no browser engine")
+    def test_real_pdfs(self):
+        res = run_pdf(1, int(os.environ.get("LIB_PDF_N", "20")))
+        print("pdf", json.dumps(res, ensure_ascii=False))
+        self.assertEqual(res["found_on_right_page_first"], res["facts"])
+
+
+if __name__ == "__main__":
+    what, a, b = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+    print(json.dumps({"find": run_find, "check": run_check, "pdf": run_pdf}[what](a, b), ensure_ascii=False))

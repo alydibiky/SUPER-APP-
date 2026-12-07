@@ -15,6 +15,16 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-07 (21) — Phase 2 started: Libraries engine (book + page citations) + options page
+- **Done:** Ali: "keep running the build and do phase 2"; then: "another chat is doing the build, you keep on Phase 2" → this session doesn't touch the build. `app/sidecar/library/library.py` (add / search / by_book / check / list / remove; JSON on stdin like own_files.py) + `test_library.py` (generator: find, check, real PDFs). Options page `mockups/library_options.html` → https://claude.ai/artifact/X37umUU4K3Qtcorc7Aciwd (logged in MOCKUPS.md). PLAN progress line, Lesson 66.
+- **Tests:** find 10,000 HARD: 98.7 % first, 99.95 % top 3 (5 misses = near-identical decoys); held-out 1,000 (1,000,001+): 98.5 % / 99.9 %; check 10,000 + held-out 1,000: 0 wrong; 4/4 mutations caught (quote check, number check, title match, Arabic digits); 20 real Chromium-printed PDFs (38 facts) 38/38; pytest `LIB_N` default 2,000.
+- **Real bugs found and fixed:** "p. 42" ended a sentence and dropped every citation; "hoses" → "hos"; "luffings" ≠ "luffing"; too few candidates looked at.
+- **Seen in passing (for the build chat, not changed here):** Windows run 47798929761 failed in `app/engine/tests/catalog.rs` `router_presets_10k_folders`: the app writes model paths with `/` (on purpose) but the test expects `\` on Windows (17,434 "wrong", all this). Fix: `.replace('\\', "/")` on `want_model` (tried on Linux: passes). Left to the build chat.
+- **Not done:** screens (wait for Ali's picks), meaning search, OCR for scanned pages, wiring into the chat's tool loop (`library_search` / `library_check` tools).
+- **Waiting on Ali:** picks on the Libraries page (L, C, B).
+- **Next step:** after his picks: combined page with "What I understood" → OK → build. Meanwhile: Phase 2 item 2 (transcriber) research: Whisper vs Jais Speech, licences.
+- **Lesson:** Lesson 66 — A library that answers with the book and the page.
+
 ### 2026-12-07 (20) — One Windows build started (Ali: "Ok build")
 - **Done:** started by hand: https://github.com/alydibiky/SUPER-APP-/actions/runs/47798929761 (commit a1403b9). The manual "Run" (workflow_dispatch) is refused while windows.yml isn't on main, so the work branch was added to the push list for one push, then removed again ([skip ci]). **Bug found:** windows.yml couldn't be read by GitHub since the T1 change (4f80923): a step name holding ": " (first try, run 47798776338, failed with no job: 0 minutes). Fixed by quoting it; new test `scripts/test_workflows.py` (every build file reads; Windows only on main or by hand), which catches the old file.
 - **Waiting on Ali:** nothing; he does the MyASUS GPU-memory step and checks ~100 GB free on C: while it builds.
