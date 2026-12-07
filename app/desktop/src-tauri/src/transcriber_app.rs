@@ -396,3 +396,149 @@ pub fn hear_for_chat(app: &tauri::AppHandle, paths: &[PathBuf], ids: &[String], 
         std::thread::sleep(std::time::Duration::from_millis(300));
     }
 }
+
+// ---------- TR-U8–U10: WhatsApp / Telegram chat exports (W1 + W2 + W3) ----------
+
+fn exports(app: &tauri::AppHandle) -> Result<Arc<crate::chat_exports::ExportDesk>, String> {
+    app.try_state::<Arc<crate::chat_exports::ExportDesk>>().map(|d| d.inner().clone()).ok_or_else(|| "no_helper".to_string())
+}
+
+/// One record as the screen shows it: the chat, and each sent voice note's state and lines.
+fn export_full(app: &tauri::AppHandle, e: crate::chat_exports::Export) -> serde_json::Value {
+    let d = desk(app).ok();
+    let heard: serde_json::Map<String, serde_json::Value> = e.voices.iter().filter(|v| !v.item.is_empty())
+        .filter_map(|v| {
+            let it = d.as_ref()?.get(&v.item)?;
+            Some((v.n.to_string(), json!({ "id": it.id, "state": it.state, "error": it.error, "seconds": it.seconds, "done_s": it.done_s, "lines": it.lines })))
+        })
+        .collect();
+    json!({ "view": e.view(), "export": e, "heard": heard })
+}
+
+#[tauri::command]
+pub async fn chatx_list(app: tauri::AppHandle) -> Result<Vec<crate::chat_exports::ExportView>, String> {
+    tauri::async_runtime::spawn_blocking(move || Ok(exports(&app)?.list())).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn chatx_get(app: tauri::AppHandle, id: String) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let e = exports(&app)?.get(&id).ok_or("unknown")?;
+        Ok(export_full(&app, e))
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// W1: "Process a chat…": the export's zip, its chat file (.txt / result.json) or its folder.
+/// `path` comes from a drop on the screen; with none, Windows' own picker opens.
+#[tauri::command]
+pub async fn chatx_open(app: tauri::AppHandle, folder: bool, dropped: bool) -> Result<Option<serde_json::Value>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    tauri::async_runtime::spawn_blocking(move || {
+        let x = exports(&app)?;
+        let path = if dropped {
+            app.state::<crate::attach::AttachDesk>().take().into_iter().flat_map(|c| c.paths).map(PathBuf::from).next()
+        } else if folder {
+            app.dialog().file().blocking_pick_folder().and_then(|p| p.into_path().ok())
+        } else {
+            app.dialog().file().add_filter("Chat export", &["zip", "txt", "json"]).blocking_pick_file().and_then(|p| p.into_path().ok())
+        };
+        let Some(path) = path else { return Ok(None) };
+        let e = x.open(&path, crate::chats::now_ms())?;
+        Ok(Some(export_full(&app, e)))
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// W2: point at the phone's Voice Notes folder → voice notes without a file are matched by time.
+#[tauri::command]
+pub async fn chatx_folder(app: tauri::AppHandle, id: String) -> Result<Option<serde_json::Value>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    tauri::async_runtime::spawn_blocking(move || {
+        let x = exports(&app)?;
+        let Some(dir) = app.dialog().file().blocking_pick_folder().and_then(|p| p.into_path().ok()) else { return Ok(None) };
+        let e = x.with_folder(&id, &dir)?;
+        Ok(Some(export_full(&app, e)))
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// W1 "Transcribe N voice notes": each usable file joins the Transcriber's queue (marked as this chat's).
+#[tauri::command]
+pub async fn chatx_transcribe(app: tauri::AppHandle, id: String) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let x = exports(&app)?;
+        let d = desk(&app)?;
+        let e = x.get(&id).ok_or("unknown")?;
+        let from = format!("chat:{id}");
+        let mut sent = vec![];
+        for (n, p) in e.to_send() {
+            if let Some(it) = d.add(std::slice::from_ref(&p), &from, crate::chats::now_ms()).into_iter().next() {
+                tell(&app, &it);
+                sent.push((n, it.id));
+            }
+        }
+        let e = x.set_items(&id, &sent)?;
+        Ok(export_full(&app, e))
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// W3 Right / Wrong on a voice note matched by time.
+#[tauri::command]
+pub async fn chatx_check(app: tauri::AppHandle, id: String, n: u64, check: String) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let e = exports(&app)?.check(&id, n, &check)?;
+        Ok(export_full(&app, e))
+    }).await.map_err(|e| e.to_string())?
+}
+
+fn export_items(app: &tauri::AppHandle, e: &crate::chat_exports::Export) -> std::collections::BTreeMap<String, Item> {
+    let Ok(d) = desk(app) else { return Default::default() };
+    e.voices.iter().filter(|v| !v.item.is_empty()).filter_map(|v| d.get(&v.item).map(|it| (it.id.clone(), it))).collect()
+}
+
+/// W3 Save: the readable record as Word / PDF / text, in Documents/Super App/Transcripts (never replacing a file).
+#[tauri::command]
+pub async fn chatx_save(app: tauri::AppHandle, id: String, kind: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let d = desk(&app)?;
+        let e = exports(&app)?.get(&id).ok_or("unknown")?;
+        let items = export_items(&app, &e);
+        std::fs::create_dir_all(&d.docs).map_err(|x| x.to_string())?;
+        match kind.as_str() {
+            "txt" => {
+                let base = transcriber_desk::safe_file_name(&e.name);
+                let mut p = d.docs.join(format!("{base}.txt"));
+                let mut k = 2;
+                while p.exists() { p = d.docs.join(format!("{base} ({k}).txt")); k += 1; }
+                std::fs::write(&p, crate::chat_exports::text(&e, &items)).map_err(|x| x.to_string())?;
+                Ok(p.to_string_lossy().to_string())
+            }
+            "docx" | "pdf" => {
+                let chat = app.state::<crate::chat::ChatDesk>();
+                let f = chat.tools.files.as_ref().ok_or("no_maker")?;
+                let spec = crate::chat_exports::file_spec(&e, &items, &kind);
+                let r = crate::file_tool::build(&f.python, &f.maker, &d.docs, &f.templates, f.browser.as_deref(), None, &spec)?;
+                r["path"].as_str().map(String::from).ok_or_else(|| r["error"].as_str().unwrap_or("maker").to_string())
+            }
+            _ => Err("kind".into()),
+        }
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// Remove (asked first on the screen): the app's record, its unpacked copy and its voice notes' transcripts.
+/// Ali's export file and his Voice Notes folder are never touched.
+#[tauri::command]
+pub async fn chatx_remove(app: tauri::AppHandle, id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let e = exports(&app)?.remove(&id)?;
+        if let Ok(d) = desk(&app) {
+            for v in e.voices.iter().filter(|v| !v.item.is_empty()) {
+                // the one being written now is stopped first (else it would be left behind with no chat)
+                if *d.busy.lock().unwrap() == v.item {
+                    d.stop.store(true, std::sync::atomic::Ordering::SeqCst);
+                    for _ in 0..100 { if *d.busy.lock().unwrap() != v.item { break; } std::thread::sleep(std::time::Duration::from_millis(50)); }
+                }
+                let _ = d.remove(&v.item);
+            }
+        }
+        Ok(())
+    }).await.map_err(|e| e.to_string())?
+}

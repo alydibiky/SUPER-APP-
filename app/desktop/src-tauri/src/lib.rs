@@ -25,6 +25,7 @@ pub mod library_desk;
 pub mod library_meaning;
 pub mod transcriber_app;
 pub mod transcriber_desk;
+pub mod chat_exports;
 pub mod money_turn;
 pub mod tester;
 pub mod tester_desk;
@@ -1334,9 +1335,15 @@ pub fn run() {
             if let Some(script) = transcriber_desk::find_script(exe_dir.clone()) {
                 app.manage(Arc::new(transcriber_desk::TranscriberDesk::new(
                     code_tool::python(),
-                    script,
+                    script.clone(),
                     data.as_ref().map(|d| d.join("transcripts")).unwrap_or_else(|| std::path::PathBuf::from("transcripts")),
                     docs_dir.join("Transcripts"),
+                )));
+                // TR-U8–U10: chat exports, read by chat_export.py (next to transcribe.py)
+                app.manage(Arc::new(chat_exports::ExportDesk::new(
+                    code_tool::python(),
+                    script.with_file_name("chat_export.py"),
+                    data.as_ref().map(|d| d.join("chat_exports")).unwrap_or_else(|| std::path::PathBuf::from("chat_exports")),
                 )));
                 transcriber_app::start_worker(app.handle().clone());
             }
@@ -1453,6 +1460,14 @@ pub fn run() {
             transcriber_app::transcriber_put_sound,
             transcriber_app::transcriber_sound,
             transcriber_app::transcriber_remove,
+            transcriber_app::chatx_list,
+            transcriber_app::chatx_get,
+            transcriber_app::chatx_open,
+            transcriber_app::chatx_folder,
+            transcriber_app::chatx_transcribe,
+            transcriber_app::chatx_check,
+            transcriber_app::chatx_save,
+            transcriber_app::chatx_remove,
             transcriber_app::transcriber_stop,
             transcriber_app::transcriber_retry,
             transcriber_app::transcriber_rename,
