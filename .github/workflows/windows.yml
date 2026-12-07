@@ -16,6 +16,10 @@ permissions:
 
 env:
   LLAMA_TAG: b12966
+  # The last commit whose engine + tools tests passed on real Windows (run 47803247688). Work-branch
+  # builds skip those two steps while app/engine and app/tools are unchanged since then (saves ~25 of
+  # Ali's limited minutes). main always runs every test.
+  PASSED_ON_WINDOWS: 976511f
   CARGO_TERM_COLOR: always
 
 jobs:
@@ -27,6 +31,34 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # full history: needed to compare with PASSED_ON_WINDOWS
+
+      - name: Skip tests already passed on Windows? (work branches only)
+        id: proven
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          git diff --quiet $env:PASSED_ON_WINDOWS HEAD -- app/engine app/tools
+          $same = $LASTEXITCODE -eq 0
+          $global:LASTEXITCODE = 0   # "different" (1) is an answer here, not a failure
+          $skip = ($same -and "${{ github.ref_name }}" -ne "main")
+          "skip=$($skip.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          "engine + tools unchanged since $env:PASSED_ON_WINDOWS : $same ; skip their tests: $skip"
+
+      # Compiled Rust parts kept between builds (GitHub's own cache, MIT, locked to v4.3.0's commit).
+      # Saved only after a green build; a changed Cargo.lock starts a fresh one.
+      - name: Keep compiled Rust parts between builds
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            app/engine/target
+            app/tools/target
+            app/desktop/src-tauri/target
+          key: rust-win-${{ hashFiles('app/engine/Cargo.lock', 'app/tools/Cargo.lock', 'app/desktop/src-tauri/Cargo.lock') }}
+          restore-keys: rust-win-
 
       - uses: actions/setup-node@v4
         with:
@@ -75,6 +107,7 @@ jobs:
           if ($got -ne "e011debc1208e31bf7b6aebee2d9fc8bd2ca11694a77ed66ac9d0c9d0a877c93") { throw "checksum mismatch for the meaning model : $got" }
 
       - name: Engine tests (Windows, with the real llama-server)
+        if: steps.proven.outputs.skip != 'true'
         working-directory: app/engine
         run: |
           $env:SUPERAPP_REAL_LLAMA = (Get-ChildItem -Recurse ../../third_party/cpu -Filter llama-server.exe | Select-Object -First 1).FullName
@@ -83,6 +116,7 @@ jobs:
           cargo test --release --no-fail-fast -- --nocapture
 
       - name: Tools tests (calculator, Windows)
+        if: steps.proven.outputs.skip != 'true'
         working-directory: app/tools
         run: cargo test --release --no-fail-fast -- --nocapture
 
@@ -136,7 +170,10 @@ jobs:
           $env:SUPERAPP_REAL_LLAMA = (Get-ChildItem -Recurse ../../../third_party/cpu -Filter llama-server.exe | Select-Object -First 1).FullName
           $env:SUPERAPP_REAL_MODELS = (Resolve-Path ../../../third_party/models).Path
           $env:SUPERAPP_E5_MODEL = (Resolve-Path ../../../third_party/embed/multilingual-e5-small-q8_0.gguf).Path
-          cargo test --no-fail-fast -- --nocapture
+          # the tests' Python = the packed one (Windows' own has no "python3" and none of the helper libraries)
+          $env:SUPERAPP_PYTHON = (Resolve-Path python/python.exe).Path
+          # --release: the installer step below reuses these compiled parts instead of building twice
+          cargo test --release --no-fail-fast -- --nocapture
 
       - name: "Build the installer (work branches: the Tester build, T1; main: the normal one)"
         working-directory: app/desktop

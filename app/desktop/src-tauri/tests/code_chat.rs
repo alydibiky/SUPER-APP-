@@ -13,7 +13,7 @@ use superapp_engine::stream::{Answer, ChatError, Msg, Piece, ToolCall};
 fn tmp(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("sa_code_{name}_{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap(); d }
 fn desk(name: &str) -> (ChatDesk, PathBuf) {
     let d = tmp(name);
-    let cb = CodeBox { python: "python3".into(), runner: superapp_desktop_lib::code_tool::find_runner(None).expect("runner.py"), root: d.join("runs") };
+    let cb = CodeBox { python: superapp_desktop_lib::code_tool::python(), runner: superapp_desktop_lib::code_tool::find_runner(None).expect("runner.py"), root: d.join("runs") };
     (ChatDesk::default().with_tools(ToolBox { code: Some(CodeTool { cb, save_dir: d.join("Code results") }), ..Default::default() }), d)
 }
 fn ans(text: &str, calls: Vec<ToolCall>) -> Answer { Answer { text: text.into(), thinking: String::new(), finish: if calls.is_empty() { "stop".into() } else { "tool_calls".into() }, first_ms: Some(1), total_ms: 2, pieces: 1, tool_calls: calls } }
@@ -196,7 +196,7 @@ fn python_speaks_utf8_through_pipes() {
     use std::io::Write;
     use superapp_desktop_lib::code_tool::{python_cmd, PY_FLAGS};
     assert_eq!(PY_FLAGS, ["-I", "-X", "utf8"]);
-    let py = std::path::PathBuf::from(if cfg!(windows) { "python" } else { "python3" });
+    let py = superapp_desktop_lib::code_tool::python();
     let mut c = python_cmd(&py);
     c.env("PYTHONIOENCODING", "cp1252").args(["-c", "import sys; t = sys.stdin.read(); print(sys.flags.utf8_mode, sys.stdout.encoding, t + ' ✓')"]);
     let mut ch = c.stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).spawn().unwrap();
@@ -217,6 +217,22 @@ fn python_is_started_only_by_python_cmd() {
             let bad = l.contains(".arg(\"-I\")") || (l.contains("Command::new(") && l.to_lowercase().contains("python"));
             let allowed = e.file_name() == "code_tool.rs" && l.contains("Command::new(python)");
             assert!(!bad || allowed, "{}:{} starts Python by itself: {line}", e.file_name().to_string_lossy(), i + 1);
+        }
+    }
+}
+
+/// Tests find Python the app's way (`code_tool::python()`: SUPERAPP_PYTHON → shipped → system), never by a
+/// fixed name: Windows has no "python3", and its own Python lacks the helper libraries (the Windows build
+/// points SUPERAPP_PYTHON at the packed one). Found before the 4th Windows build, 2026-12-07.
+#[test]
+fn tests_find_python_the_apps_way() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let fixed = ["\"python3\".into()", "Command::new(\"python"];
+    for e in std::fs::read_dir(&dir).unwrap().flatten() {
+        let text = std::fs::read_to_string(e.path()).unwrap();
+        for (i, line) in text.lines().enumerate() {
+            let l = line.replace(' ', "");
+            assert!(!fixed.iter().any(|f| l.contains(f)) || l.contains("cfg!(windows)"), "{}:{} uses a fixed Python name: {line}", e.file_name().to_string_lossy(), i + 1);
         }
     }
 }

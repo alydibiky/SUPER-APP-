@@ -19,12 +19,12 @@ fn tmp(name: &str) -> PathBuf {
 fn pdfs(dir: &Path, names: &[&str]) -> Vec<PathBuf> {
     let code = "import sys\nfrom reportlab.pdfgen import canvas\nfor i, p in enumerate(sys.argv[1:]):\n    c = canvas.Canvas(p); c.drawString(72, 720, 'PAGE-%d' % i); c.showPage(); c.save()\n";
     let ps: Vec<PathBuf> = names.iter().map(|n| dir.join(n)).collect();
-    let ok = std::process::Command::new("python3").arg("-I").arg("-c").arg(code).args(&ps).status().unwrap().success();
+    let ok = superapp_desktop_lib::code_tool::python_cmd(&superapp_desktop_lib::code_tool::python()).arg("-c").arg(code).args(&ps).status().unwrap().success();
     assert!(ok);
     ps
 }
 fn tool(save: &Path) -> OwnTool {
-    OwnTool { python: "python3".into(), script: find_maker(None).unwrap().with_file_name("own_files.py"), save_dir: save.to_path_buf(), given: Mutex::new(vec![]), browser: None, office: None }
+    OwnTool { python: superapp_desktop_lib::code_tool::python(), script: find_maker(None).unwrap().with_file_name("own_files.py"), save_dir: save.to_path_buf(), given: Mutex::new(vec![]), browser: None, office: None }
 }
 fn err(o: &superapp_engine::agent::ToolOut) -> String { serde_json::from_str::<Value>(&o.content).unwrap()["error"].as_str().unwrap_or("").to_string() }
 fn chips(ps: &[PathBuf]) -> Vec<AttachView> { ps.iter().map(|p| view_of(p).unwrap()).collect() }
