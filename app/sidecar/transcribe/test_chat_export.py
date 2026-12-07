@@ -3,6 +3,7 @@
 
   python3 -I test_chat_export.py parse <from_seed> <n>     → how many chats were read exactly right
   python3 -I test_chat_export.py match <from_seed> <n>     → sure matches right / wrong, unsure, missed
+  python3 -I test_chat_export.py open <from_seed> <n>      → exports (zip / folder / text) opened exactly right
 Unit tests (python3 -m pytest test_chat_export.py) keep a 2,500-chat sample right on every run.
 """
 from __future__ import annotations
@@ -226,7 +227,132 @@ def run_match(start: int, n: int) -> dict:
             "unsure_wrong": unsure_bad, "left_unmatched_but_had_a_file": missed, "rightly_unmatched": none_ok, "bad": bad[:5]}
 
 
+# ---------- opening an export (TR-U8/U9): zips as phones make them, HARD: missing files, folders, bad names ----------
+def make_export(seed: int, root: str) -> dict:
+    """A WhatsApp export written to disk the way the phone makes it; returns where it is and what must come out."""
+    import tempfile
+    import zipfile
+    c = make_chat(seed)
+    r = random.Random(seed * 7 + 1)
+    d = tempfile.mkdtemp(dir=root)
+    ios = any("<attached:" in w["text"] for w in c["want"]) or c["text"].lstrip("\ufeff").startswith("[")
+    txt_name = "_chat.txt" if ios else r.choice(["WhatsApp Chat with Site team.txt", "محادثة واتساب مع فريق الموقع.txt", "WhatsApp Chat - Crane 7.txt"])
+    files, missing, shapes = {}, set(), set(c["shapes"])
+    for w in c["want"]:
+        a = w["attachment"]
+        if a and a["name"]:
+            if r.random() < 0.1:
+                missing.add(a["name"])
+                shapes.add("file_missing")
+            else:
+                files[a["name"]] = bytes(r.getrandbits(8) for _ in range(r.randint(1, 64)))
+    form = r.choice(["zip", "zip", "zip", "folder", "txt"])
+    sub = r.choice(["", "", "WhatsApp Chat - Site team/"]) if form == "zip" else ""
+    shapes |= {"form_" + form, "sub" if sub else "flat"}
+    evil = form == "zip" and r.random() < 0.15
+    if form == "zip":
+        path = os.path.join(d, "WhatsApp Chat with Site team.zip")
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr(sub + txt_name, c["text"].encode("utf-8"))
+            for n, b in files.items():
+                z.writestr(sub + n, b)
+            if evil:
+                for bad in ["../evil.txt", "/abs.txt", "C:/win.txt", "a/../../evil2.txt"]:
+                    z.writestr(bad, b"x")
+                shapes.add("evil_names")
+    else:
+        folder = os.path.join(d, "export")
+        os.makedirs(folder)
+        open(os.path.join(folder, txt_name), "w", encoding="utf-8", newline="").write(c["text"])
+        for n, b in files.items():
+            open(os.path.join(folder, n), "wb").write(b)
+        path = folder if form == "folder" else os.path.join(folder, txt_name)
+    return {"path": path, "out": os.path.join(d, "out"), "want": c["want"], "files": files, "missing": missing, "dir": d, "shapes": shapes, "evil": evil}
+
+
+def check_export(e: dict) -> list:
+    got = C.open_export(e["path"], e["out"])
+    if "error" in got:
+        return [("error", got["error"])]
+    bad = []
+    if len(got["messages"]) != len(e["want"]):
+        bad.append(("messages", len(got["messages"]), len(e["want"])))
+    by_n = {v["n"]: v for v in got["voices"]}
+    for k, w in enumerate(e["want"]):
+        a = w["attachment"]
+        is_voice = a and (a["kind"] in ("voice", "unknown"))
+        if not is_voice:
+            if k in by_n:
+                bad.append(("not_a_voice_note", k))
+            continue
+        v = by_n.get(k)
+        if v is None:
+            bad.append(("voice_lost", k))
+        elif a["name"] and a["name"] not in e["missing"]:
+            if v["how"] != "exact" or not v["path"] or open(v["path"], "rb").read() != e["files"][a["name"]]:
+                bad.append(("exact_wrong", k, v))
+        elif v["how"] != "none" or v["path"] is not None:
+            bad.append(("should_be_none", k, v))
+    c = got["counts"]
+    if sum(c.values()) != len(got["voices"]):
+        bad.append(("counts", c))
+    for f in ("evil.txt", "abs.txt", "win.txt", "evil2.txt"):
+        if os.path.exists(os.path.join(e["dir"], f)) or os.path.exists(os.path.join(os.path.dirname(e["dir"]), f)) or os.path.exists("/" + f):
+            bad.append(("escaped", f))
+    return bad
+
+
+def run_open(start: int, n: int) -> dict:
+    import shutil
+    import tempfile
+    root = tempfile.mkdtemp()
+    wrong, shapes, ex = 0, set(), []
+    try:
+        for s in range(start, start + n):
+            e = make_export(s, root)
+            b = check_export(e)
+            shapes.add(frozenset(e["shapes"]))
+            if b:
+                wrong += 1
+                ex.append((s, b[:2]))
+            shutil.rmtree(e["dir"], ignore_errors=True)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+    return {"exports": n, "wrong": wrong, "shapes": len(shapes), "shape_pct": round(100 * len(shapes) / n, 1), "bad": ex[:5]}
+
+
 class Sample(unittest.TestCase):
+    def test_2500_exports_opened_exactly(self):
+        r = run_open(1, 2500)
+        self.assertEqual(r["wrong"], 0, r)
+
+    def test_telegram_folder_and_voice_notes_folder(self):
+        import tempfile
+        d = tempfile.mkdtemp()
+        os.makedirs(os.path.join(d, "tg", "voice_messages"))
+        json.dump({"name": "Site", "messages": [
+            {"id": 1, "type": "message", "date": "2026-12-31T21:06:00", "from": "Omar", "file": "voice_messages/audio_1@31-12-2026_21-06-00.ogg", "media_type": "voice_message", "duration_seconds": 7, "text": ""},
+            {"id": 2, "type": "message", "date": "2026-12-31T21:07:00", "from": "Ali", "file": "(File not included. Change data exporting settings to download.)", "media_type": "voice_message", "text": ""}]},
+            open(os.path.join(d, "tg", "result.json"), "w"))
+        open(os.path.join(d, "tg", "voice_messages", "audio_1@31-12-2026_21-06-00.ogg"), "wb").write(b"OggS")
+        g = C.open_export(os.path.join(d, "tg"), os.path.join(d, "out"))
+        self.assertEqual((g["name"], g["kind"], g["counts"]), ("Site", "telegram", {"exact": 1, "close": 0, "unsure": 0, "none": 1}))
+        # WhatsApp text only + the phone's Voice Notes folder (TR-U9): matched by time, never exact
+        txt = os.path.join(d, "WhatsApp Chat with Hany.txt")
+        open(txt, "w", encoding="utf-8").write("31/12/2026, 21:05 - Hany: <Media omitted>\n31/12/2026, 23:40 - Ali: ok")
+        vn = os.path.join(d, "Voice Notes", "202652")
+        os.makedirs(vn)
+        f = os.path.join(vn, "PTT-20261231-WA0001.opus")
+        open(f, "wb").write(b"OggS")
+        t = dt.datetime(2026, 12, 31, 21, 5, 9).timestamp()
+        os.utime(f, (t, t))
+        g = C.open_export(txt, os.path.join(d, "out2"), os.path.join(d, "Voice Notes"))
+        self.assertEqual(g["name"], "Hany")
+        self.assertEqual([(v["how"], os.path.basename(v["path"] or ""), v.get("apart")) for v in g["voices"]], [("unsure", "PTT-20261231-WA0001.opus", 9)])
+        self.assertEqual(C.open_export(os.path.join(d, "nope.zip"), d), {"error": "not_found"})
+        open(os.path.join(d, "bad.zip"), "wb").write(b"PK not a zip")
+        self.assertEqual(C.open_export(os.path.join(d, "bad.zip"), os.path.join(d, "o3")), {"error": "broken_zip"})
+
     def test_2500_chats_read_exactly(self):
         r = run_parse(1, 2500)
         self.assertEqual(r["wrong"], 0, r)
@@ -257,4 +383,4 @@ class Sample(unittest.TestCase):
 
 if __name__ == "__main__":
     kind, a, n = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
-    print(json.dumps((run_parse if kind == "parse" else run_match)(a, n), ensure_ascii=False, default=str))
+    print(json.dumps({"parse": run_parse, "match": run_match, "open": run_open}[kind](a, n), ensure_ascii=False, default=str))

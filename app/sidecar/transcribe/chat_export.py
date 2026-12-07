@@ -13,6 +13,7 @@
 
 The user's own words are kept exactly as written; only the code underneath uses cleaned text.
   python3 -I chat_export.py < {"op": "whatsapp"|"telegram"|"match", ...}   → JSON on stdout
+                             {"op": "open", "path": zip|txt|json|folder, "out": unpack folder, "voice_dir": phone's Voice Notes}
 Only Python's standard library.
 """
 from __future__ import annotations
@@ -268,6 +269,148 @@ def match_voice(messages: list, files: list) -> dict:
     return {"matches": out, "files_not_in_this_chat": left}
 
 
+# ---------- opening an export (TR-U8, U9): a .zip with media, the chat text alone, or Telegram's folder ----------
+MAX_UNZIP_BYTES = 8 * 1024 ** 3   # a chat with media can be large; past this the zip is refused (a zip bomb)
+MAX_UNZIP_FILES = 50_000
+_SOUND = (".opus", ".ogg", ".oga", ".m4a", ".aac", ".mp3", ".amr", ".wav", ".caf")
+
+
+def safe_unzip(zip_path: str, out_dir: str) -> list:
+    """Unpacks into out_dir only: names that climb out (../, C:\\, /abs) are skipped, sizes are capped.
+    Returns the relative names written."""
+    import zipfile
+    out_real = os.path.realpath(out_dir)
+    written, total = [], 0
+    with zipfile.ZipFile(zip_path) as z:
+        infos = z.infolist()
+        if len(infos) > MAX_UNZIP_FILES:
+            raise ValueError("too_many_files")
+        if sum(i.file_size for i in infos) > MAX_UNZIP_BYTES:
+            raise ValueError("too_big")
+        for i in infos:
+            name = i.filename.replace("\\", "/")
+            parts = [x for x in name.split("/") if x not in ("", ".")]
+            if i.is_dir() or not parts or ".." in parts or ":" in parts[0] or name.startswith("/"):
+                continue
+            dest = os.path.realpath(os.path.join(out_real, *parts))
+            if not dest.startswith(out_real + os.sep):
+                continue
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            with z.open(i) as src, open(dest, "wb") as dst:
+                while True:
+                    b = src.read(1 << 20)
+                    if not b:
+                        break
+                    total += len(b)
+                    if total > MAX_UNZIP_BYTES:  # the sizes in the zip lied
+                        raise ValueError("too_big")
+                    dst.write(b)
+            written.append("/".join(parts))
+    return written
+
+
+def _chat_name(file_name: str) -> str:
+    base = os.path.splitext(os.path.basename(file_name))[0]
+    for pre in ("WhatsApp Chat with ", "WhatsApp Chat - ", "محادثة واتساب مع ", "دردشة واتساب مع "):
+        if base.startswith(pre):
+            return base[len(pre):].strip() or base
+    return "" if base == "_chat" else base
+
+
+def _find(base: str, names: list) -> tuple:
+    """The chat inside an unpacked export: Telegram's result.json, else WhatsApp's text."""
+    js = [n for n in names if os.path.basename(n).lower() == "result.json"]
+    if js:
+        return "telegram", min(js, key=len)
+    txt = [n for n in names if n.lower().endswith(".txt")]
+    pref = [n for n in txt if os.path.basename(n) == "_chat.txt" or "whatsapp" in n.lower() or "واتساب" in n]
+    pick = pref or txt
+    if not pick:
+        return None, None
+    return "whatsapp", max(pick, key=lambda n: os.path.getsize(os.path.join(base, n)))
+
+
+def _sound_files(folder: str, limit: int = 20_000) -> list:
+    """The phone's Voice Notes folder (and its week folders): [{"name", "path", "mtime"}]."""
+    out = []
+    for root, _dirs, files in os.walk(folder):
+        for f in files:
+            if f.lower().endswith(_SOUND):
+                p = os.path.join(root, f)
+                try:
+                    t = dt.datetime.fromtimestamp(os.path.getmtime(p)).isoformat(timespec="seconds")
+                except OSError:
+                    continue
+                out.append({"name": f, "path": p, "mtime": t})
+                if len(out) >= limit:
+                    return out
+    return out
+
+
+def open_export(path: str, out_dir: str, voice_dir: str | None = None) -> dict:
+    """TR-U8/U9: a chat export → its messages and, for every voice note, its file and how sure that is:
+    exact (the export named it and it is there) · close / unsure (matched by time from the Voice Notes folder) · none."""
+    if not os.path.exists(path):
+        return {"error": "not_found"}
+    names, base = [], os.path.dirname(path)
+    if path.lower().endswith(".zip"):
+        try:
+            names = safe_unzip(path, out_dir)
+        except ValueError as e:
+            return {"error": str(e)}
+        except Exception:  # noqa: BLE001 - a broken zip is said plainly
+            return {"error": "broken_zip"}
+        base = out_dir
+    else:
+        # a folder, or the chat file inside one (with media the phone puts the files next to it): its files count
+        base = path if os.path.isdir(path) else os.path.dirname(path)
+        names = []
+        for r, _d, fs in os.walk(base):
+            names += [os.path.relpath(os.path.join(r, f), base).replace(os.sep, "/") for f in fs]
+            if len(names) > MAX_UNZIP_FILES:
+                break
+    kind, chat = _find(base, names) if not path.lower().endswith((".txt", ".json")) else (("telegram" if path.lower().endswith(".json") else "whatsapp"), os.path.basename(path))
+    if not kind:
+        return {"error": "no_chat"}
+    full = os.path.join(base, chat)
+    if kind == "telegram":
+        try:
+            data = json.load(open(full, encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            return {"error": "broken_chat"}
+        parsed = parse_telegram(data if isinstance(data, dict) else {})
+        name = parsed.get("name") or "Telegram"
+    else:
+        parsed = parse_whatsapp(open(full, encoding="utf-8-sig", errors="replace").read())
+        name = _chat_name(chat) or _chat_name(path) or "WhatsApp"
+    folder = os.path.dirname(full)
+    by_lower = {n.lower(): n for n in names}
+    by_base = {os.path.basename(n).lower(): n for n in names}
+    voices = {}
+    for m in parsed["messages"]:
+        a = m.get("attachment")
+        if not a or a["kind"] not in ("voice", "unknown"):
+            continue
+        if a.get("name") and not a["omitted"]:
+            sub = os.path.relpath(folder, base).replace(os.sep, "/")
+            rel = a["name"].replace("\\", "/") if sub == "." else f"{sub}/{a['name']}".replace("\\", "/")
+            real = by_lower.get(rel.lower()) or by_base.get(os.path.basename(a["name"].replace("\\", "/")).lower())
+            voices[m["n"]] = {"n": m["n"], "path": os.path.join(base, real) if real else None, "how": "exact" if real else "none"}
+        elif a["kind"] == "voice" or a["omitted"]:
+            voices[m["n"]] = {"n": m["n"], "path": None, "how": "none"}
+    if voice_dir and os.path.isdir(voice_dir):
+        files = _sound_files(voice_dir)
+        where = {f["name"]: f["path"] for f in files}
+        for x in match_voice(parsed["messages"], files)["matches"]:
+            if x["file"] and x["n"] in voices and voices[x["n"]]["how"] == "none":
+                voices[x["n"]] = {"n": x["n"], "path": where.get(x["file"]), "how": x["how"], "apart": x.get("seconds_apart", 0)}
+    v = list(voices.values())
+    counts = {k: sum(1 for x in v if x["how"] == k) for k in ("exact", "close", "unsure", "none")}
+    return {"name": name, "kind": kind, "messages": parsed["messages"], "people": parsed["people"],
+            "date_guess": parsed.get("date_guess", False), "voices": v, "counts": counts,
+            "media": any(x["how"] == "exact" for x in v) or any(not (m.get("attachment") or {}).get("omitted", True) for m in parsed["messages"])}
+
+
 def run(spec: dict) -> dict:
     op = spec.get("op")
     if op == "whatsapp":
@@ -279,6 +422,8 @@ def run(spec: dict) -> dict:
         return parse_telegram(data or {})
     if op == "match":
         return match_voice(spec.get("messages", []), spec.get("files", []))
+    if op == "open":
+        return open_export(spec["path"], spec["out"], spec.get("voice_dir"))
     return {"error": "unknown_op"}
 
 
