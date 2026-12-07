@@ -3,7 +3,7 @@
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
 ## Task 3 — PDF app options page (FULL_PLAN §9.2)
-- **Status:** ✅ done, waiting on Ali's picks (2026-12-07)
+- **Status:** ✅ options done; Ali picked; combined page waiting on his OK (2026-12-07)
 - **Branch:** `helper/pdf-options` (made from `helper/sure-calibration`, so it carries these notes)
 - **Files:** `mockups/pdf_options.html` (new), this file. `MOCKUPS.md` not touched (main session: please log it there).
 - **Link:** https://claude.ai/artifact/D15HZp7b5Sz28ZP2RF34Bc
@@ -17,7 +17,21 @@ Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSO
 - **Licences named per option:** pdf.js Apache-2.0, PDFium BSD-3 (pypdfium2 Apache-2.0/BSD-3), pdf-lib MIT, Docling MIT, python-docx MIT, openpyxl MIT, pypdf BSD-3, Pillow MIT-CMU. No MuPDF/PyMuPDF.
 - **Said openly:** FULL_PLAN §9.2 lists **pdf2docx** (built on PyMuPDF, AGPL) and **LibreOffice** (MPL-2.0) as converters. Both break the licence rule, so they are not in the options; the page says so.
 - **Checked:** Chromium at 1280 px light, 390 px dark, 360 px light: 0 script errors, nothing wider than the screen, 23 options, exactly 1 Recommended per group, tick + note → picks bar + localStorage (`pdf_picks`, try/catch) work. English only.
-- **Open:** after Ali's picks → one combined page with "What I understood" (main session or me, as Ali says).
+- **Ali's picks (2026-12-07), his words kept:**
+  - **R5**: "And also allow me to edit and write and sign, everything and save notes and when I open them next time it has the notes written neatly and make it like Microsoft Edge in the other things"
+  - **W5**
+  - **N5**: "And they can be next to its sentence and given space if u understand what I mean"
+  - **E4**
+  - **C3**: "Most important thing is that the layout and format is the same"
+  - **C4**
+- **Combined page (waiting on Ali's OK):** https://claude.ai/artifact/AZxpWw5QRsf1itdYRCofXj (`mockups/pdf_combined.html`).
+  Six steps (Edge-like reader · write/fill/sign · notes beside their sentence with a widened margin · reopen neat + save ·
+  pages + tools · PDF → Word layout-first + Excel), each with "What I understood" lines U1–U12 (tick + note) and a final OK.
+  Two open questions to Ali on the page: is "given space" = the margin grows and the page moves over (U6)? Is "written
+  neatly" = handwriting also shown as neat typed text, ink kept (U7)?
+  Checked in Chromium at 1280 light, 800 dark, 390 dark, 360 light: 0 script errors, nothing wider than the screen,
+  picks bar + localStorage (`pdfc_picks`) work.
+- **Next:** Ali's OK (or changes) → build. Main session: please log both links + picks in `MOCKUPS.md`.
 
 ## Task 2 — Speaker names engine (TR-U6)
 - **Status:** 🟡 code + generated tests done; **real measurement waits for Ali's OK** (it installs sherpa-onnx and runs the two models)
