@@ -15,6 +15,14 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-07 (24) — Public build copy ready; waiting for Ali to create the repo
+- **Done:** Ali chose a separate public build-only repo (keep company names; keep this repo private). `scripts/build_copy.py` copies app/, scripts/, .github/, .gitignore from HEAD byte for byte + a neutral README; no notes, no history; `check()` finds missing/extra/different files. `scripts/test_build_copy.py` 5 tests (exact, build files present, no notes, catches changes, same folder fingerprints). Code is NOT changed in the copy: "Ali" is in the AI's own instructions, so changing it would build a different app. windows.yml skip rule now uses folder fingerprints (`ENGINE_PASSED`, `TOOLS_PASSED` = git tree ids from run 47803247688), the same in both repos. **Every suite run from inside the copy:** workflows 4, copy 5, packer 6, engine 183, tools 42, codebox 9, desktop 203 (packed-only Python), vitest 255 + 1 skip, tsc clean, maths 12, files 32, Windows compile check clean — 0 failures.
+- **Blocked:** creating a repo from this session is refused (HTTP 403). Ali creates `super-app-build` himself.
+- **Waiting on Ali:** create the repo (steps in chat), make sure the Claude GitHub app can reach it; then I attach it (add_repo, push), copy, push, and start the build there.
+- **Open later:** Tester "Get newest screens" points at this private repo (`tester.rs` REPO) and needs the SCREENS_SIGNING_KEY secret, which only Ali can add; not moved yet.
+- **Next step:** after Ali says it exists: `add_repo alydibiky/super-app-build push`, clone, `python3 scripts/build_copy.py <clone>`, commit "Snapshot of <private sha>", push main → the Windows build runs on main (all tests, no skip).
+- **Lesson:** to write with the first green public build (Lesson 68: a public build copy).
+
 ### 2026-12-07 (23) — Build 4 refused by GitHub: free minutes used up
 - **Done:** Ali said "start"; build 4 started by the temporary push trigger (a2423b0), trigger reverted (b7c2656). Run https://github.com/alydibiky/SUPER-APP-/actions/runs/47829796071 ended in 3 s with no step run: "The job was not started because recent account payments have failed or your spending limit needs to be increased." = this month's free minutes are used up ($0 limit). Nothing charged, nothing tested.
 - **Waiting on Ali:** which way to get the installer (see the options in the chat): wait for the monthly reset, raise the spending limit, or build on the PX13 itself.
