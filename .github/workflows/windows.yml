@@ -7,7 +7,7 @@ name: Windows build
 # ready, and always on main. Pages, notes and docs never start a run.
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "ccr-1f9ea950-txv7fj"]
     paths-ignore: ["**.md", "mockups/**", "docs/**"]
   workflow_dispatch:
 
