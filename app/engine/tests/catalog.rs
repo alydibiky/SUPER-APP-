@@ -321,7 +321,9 @@ fn router_presets_10k_folders() {
             let m = small.iter().find(|m| &m.id == id).unwrap();
             let get = |k: &str| kv.iter().find(|(a, _)| a == k).map(|(_, v)| v.clone());
             let main = m.files.iter().find(|f| { let n = local_name(&f.path); !n.starts_with("mmproj") && (m.files.len() < 3 || n.contains("-00001-of-")) }).unwrap();
-            let want_model = safe.then(|| dir.join(&m.id).join(local_name(&main.path)).to_string_lossy().into_owned());
+            // the preset file uses forward slashes on Windows too (one form; Windows opens both). Found on the
+            // first Windows run: this test had expected "\\", which Linux never shows.
+            let want_model = safe.then(|| dir.join(&m.id).join(local_name(&main.path)).to_string_lossy().replace('\\', "/"));
             if get("model") != want_model { bad.push(format!("seed {seed} {id}: model {:?} want {want_model:?}", get("model"))); }
             if let Some(p) = get("model") { if !std::path::Path::new(&p).is_file() { bad.push(format!("seed {seed}: {p} is not a file")); } }
             let vision = m.files.iter().find(|f| local_name(&f.path).starts_with("mmproj"));

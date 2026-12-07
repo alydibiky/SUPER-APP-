@@ -80,11 +80,11 @@ jobs:
           $env:SUPERAPP_REAL_LLAMA = (Get-ChildItem -Recurse ../../third_party/cpu -Filter llama-server.exe | Select-Object -First 1).FullName
           $env:SUPERAPP_REAL_MODELS = (Resolve-Path ../../third_party/models).Path
           $env:SUPERAPP_E5_MODEL = (Resolve-Path ../../third_party/embed/multilingual-e5-small-q8_0.gguf).Path
-          cargo test --release -- --nocapture
+          cargo test --release --no-fail-fast -- --nocapture
 
       - name: Tools tests (calculator, Windows)
         working-directory: app/tools
-        run: cargo test --release -- --nocapture
+        run: cargo test --release --no-fail-fast -- --nocapture
 
       - name: Screen tests
         working-directory: app/desktop
@@ -136,7 +136,7 @@ jobs:
           $env:SUPERAPP_REAL_LLAMA = (Get-ChildItem -Recurse ../../../third_party/cpu -Filter llama-server.exe | Select-Object -First 1).FullName
           $env:SUPERAPP_REAL_MODELS = (Resolve-Path ../../../third_party/models).Path
           $env:SUPERAPP_E5_MODEL = (Resolve-Path ../../../third_party/embed/multilingual-e5-small-q8_0.gguf).Path
-          cargo test -- --nocapture
+          cargo test --no-fail-fast -- --nocapture
 
       - name: "Build the installer (work branches: the Tester build, T1; main: the normal one)"
         working-directory: app/desktop
