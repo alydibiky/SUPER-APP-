@@ -16,10 +16,12 @@ permissions:
 
 env:
   LLAMA_TAG: b12966
-  # The last commit whose engine + tools tests passed on real Windows (run 47803247688). Work-branch
-  # builds skip those two steps while app/engine and app/tools are unchanged since then (saves ~25 of
-  # Ali's limited minutes). main always runs every test.
-  PASSED_ON_WINDOWS: 976511f
+  # Fingerprints (git tree ids) of app/engine and app/tools whose tests passed on real Windows (run
+  # 47803247688). Work-branch builds skip those two steps while both folders still have exactly these
+  # fingerprints (saves ~25 minutes). A fingerprint depends only on the files, so it is the same in the
+  # private repo and in the public build copy. main always runs every test.
+  ENGINE_PASSED: 3540f87353056e51a96b95c9b80f66731de2b7f4
+  TOOLS_PASSED: 9394df46b66c27bfdb8e0ea321c3c0493dd227da
   CARGO_TERM_COLOR: always
 
 jobs:
@@ -31,19 +33,16 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0   # full history: needed to compare with PASSED_ON_WINDOWS
 
       - name: Skip tests already passed on Windows? (work branches only)
         id: proven
         run: |
-          $PSNativeCommandUseErrorActionPreference = $false
-          git diff --quiet $env:PASSED_ON_WINDOWS HEAD -- app/engine app/tools
-          $same = $LASTEXITCODE -eq 0
-          $global:LASTEXITCODE = 0   # "different" (1) is an answer here, not a failure
+          $engine = git rev-parse HEAD:app/engine
+          $tools = git rev-parse HEAD:app/tools
+          $same = ($engine -eq $env:ENGINE_PASSED) -and ($tools -eq $env:TOOLS_PASSED)
           $skip = ($same -and "${{ github.ref_name }}" -ne "main")
           "skip=$($skip.ToString().ToLower())" >> $env:GITHUB_OUTPUT
-          "engine + tools unchanged since $env:PASSED_ON_WINDOWS : $same ; skip their tests: $skip"
+          "engine $engine, tools $tools; same as passed on Windows: $same ; skip their tests: $skip"
 
       # Compiled Rust parts kept between builds (GitHub's own cache, MIT, locked to v4.3.0's commit).
       # Saved only after a green build; a changed Cargo.lock starts a fresh one.

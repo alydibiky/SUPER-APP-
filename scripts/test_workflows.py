@@ -28,20 +28,26 @@ class Workflows(unittest.TestCase):
         self.assertIn("workflow_dispatch", on)
 
     def test_skips_only_what_passed_and_never_on_main(self):
-        """Added 2026-12-07 to save Ali's minutes: work branches skip the engine + tools tests only while
-        that code is unchanged since a commit that really passed on Windows; main always runs them."""
+        """Added 2026-12-07 to save build minutes: work branches skip the engine + tools tests only while those
+        folders have exactly the fingerprints that passed on Windows; main always runs them. Fingerprints, not
+        commit ids, so the same file works in the private repo and in the public build copy."""
         import subprocess
         d = yaml.safe_load((FLOWS / "windows.yml").read_text(encoding="utf-8"))
-        sha = d["env"]["PASSED_ON_WINDOWS"]
-        ok = subprocess.run(["git", "cat-file", "-e", f"{sha}^{{commit}}"], cwd=FLOWS.parent.parent, capture_output=True)
-        self.assertEqual(ok.returncode, 0, f"PASSED_ON_WINDOWS {sha} is not a commit")
+        for k in ("ENGINE_PASSED", "TOOLS_PASSED"):
+            self.assertRegex(d["env"][k], r"^[0-9a-f]{40}$", k)
+        root = FLOWS.parent.parent
+        here = subprocess.run(["git", "rev-parse", "--is-inside-work-tree"], cwd=root, capture_output=True).returncode == 0
+        if here:  # each fingerprint must be a real folder version (git cat-file: is it a tree?)
+            for k in ("ENGINE_PASSED", "TOOLS_PASSED"):
+                t = subprocess.run(["git", "cat-file", "-t", d["env"][k]], cwd=root, capture_output=True, text=True).stdout.strip()
+                self.assertEqual(t, "tree", f"{k} is not a folder version in this repo")
         steps = d["jobs"]["windows"]["steps"]
         by = {s.get("name", s.get("uses", "")): s for s in steps}
-        self.assertEqual(steps[0].get("with", {}).get("fetch-depth"), 0)
         decide = by["Skip tests already passed on Windows? (work branches only)"]["run"]
         self.assertIn('-ne "main"', decide)
-        self.assertIn("app/engine app/tools", decide)
-        self.assertIn("$global:LASTEXITCODE = 0", decide)
+        self.assertIn("git rev-parse HEAD:app/engine", decide)
+        self.assertIn("git rev-parse HEAD:app/tools", decide)
+        self.assertIn("($engine -eq $env:ENGINE_PASSED) -and ($tools -eq $env:TOOLS_PASSED)", decide)
         skipped = [s["name"] for s in steps if "if" in s]
         self.assertEqual(skipped, ["Engine tests (Windows, with the real llama-server)", "Tools tests (calculator, Windows)"])
         for s in steps:
