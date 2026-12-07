@@ -3561,3 +3561,61 @@ The screens are on the Transcriber options page (group W).
 Numbers (2026-12-07):
 - Reading chats: 10,000 generated chats (HARD: both phones, both languages, 12/24 h, d/m and m/d, Eastern digits, marks, multi-line, captions, CRLF, BOM; 63.1 % different shapes): **10,000 exactly right** (every time, sender, text, attachment). Held-out 2,500: **2,500 exactly right**. 23 % of chats have only days ≤ 12, so the date order there is an honest, told guess.
 - Matching: 10,000 cases (68,696 messages; busy phones with up to 20 other voice notes a day; late downloads; deleted notes): "close" right **99.79 %** (6,237 / 13 wrong); held-out 99.81 %. Everything else is shown as "unsure" or "not found".
+
+## Lesson 73 — The 🎙 Transcriber screen, and choosing the right sound reader by measuring (شاشة التفريغ، واختيار قارئ الصوت الصح بالقياس)
+
+**1. What we built and why.**
+*Everyday analogy:* think of a typist with a tape deck. You hand over tapes (● Record, Add files, drop them). They go in a tray and are typed one at a time, in order. Each typed page shows the minute of every line, and you can rewind to that minute (▶). Lines the typist couldn't hear well are marked in coral, so you know which ones to listen to. Before typing, every tape has to be *played*. Some tapes are a kind the office's own player reads badly, so we lend them to a better player: the one already built into Windows.
+*The real thing:*
+- `src/TranscriberScreen.tsx` shows the list on the left (Done, Reading… 31 of 48 minutes · 64 %, Waiting) and the text on the right.
+  - The text has times, ▶ per line, speaker names you rename everywhere, and coral "not sure" lines.
+  - Save as Word / PDF / Subtitles (SRT), Add to a library, Copy. Remove… asks first and never touches the original file.
+- `src-tauri/src/transcriber_app.rs` is the worker. It takes one recording at a time, loads the speech model through the memory planner, and sends each line to the screen as soon as it is written.
+- The speech model (Qwen3-ASR, 2.3 GB, Apache-2.0) is downloaded only after you say yes.
+- **The reader choice was decided by measuring.** WhatsApp and Telegram voice notes are "Ogg Opus" files.
+  - Our pure-Rust reader (opus-pure) was compared with the official Opus library on 9,609 generated voice notes. It matched on **9,561 (99.50 %)**. On 48 it produced bursts of wrong sound (10–75 % of the note), mostly when the phone's error protection ("FEC") was on.
+  - The window's own reader (WebView2 = Chromium, which uses the official library) matched on **9,609 of 9,609 (100 %)**.
+  - So Ogg Opus now goes to the window's reader. The Rust reader is only the backup (and tells whether a file was cut short).
+
+**2. The key code** (`transcriber_desk.rs`, `read_sound`):
+```rust
+if audio::kind(&bytes) == Kind::OggOpus {                 // WhatsApp/Telegram voice note?
+    it.cut_short = audio::decode(&bytes)                   // the Rust reader only checks: did it end early?
+        .map(|d| d.cut_short).unwrap_or(false);
+    return Ok(false);                                      // false = "let the window's reader read it"
+}
+```
+And in the window (`transcriber.ts`):
+```ts
+const buf = await new OfflineAudioContext(1, 1, 16000).decodeAudioData(bytes); // official decoder, 16 kHz
+await invoke("transcriber_put_sound", wav16(mono(chs)), { headers: { "x-id": id } }); // back to Rust
+```
+If the window can't read it, `reader_failed` runs the Rust reader as a backup, so a half-downloaded note still gives what is there.
+
+**3. Safety.**
+- *Wrong text that looks right:* every line keeps the model's own confidence. Low-confidence lines are coral with "not sure" and a ▶, so you check them by ear instead of trusting them.
+- *Your files:* Remove deletes only the Transcriber's copy of the text. The original recording is never touched (tested). File names are made safe for Windows: 10,000 hard names tested (`< > : " / \ | ? *`, trailing dots and spaces, Arabic, emoji).
+- *Privacy:* the microphone is used only after you press ● Record, and Windows asks the first time. Sound and text stay on the laptop.
+- *Downloads:* the 2.3 GB model asks first and shows its licence. Its files are checked by SHA-256 before use.
+
+**4. How it looks.**
+
+![Transcriber, light](img/transcriber_light_1280.png)
+Dark and phone: `img/transcriber_dark_1280.png`, `img/transcriber_light_390.png`, `img/transcriber_dark_390.png`. Save + Remove ask: `img/transcriber_save_*.png`. The model ask: `img/transcriber_model_*.png`.
+
+**5. Practice task.** In `tests/transcriber.test.ts` → "Ali's examples", add `expect(clock(3599.9996)).toBe("1:00:00")`. Explain why it is not "59:59". (Hint: the time is rounded to the millisecond first, exactly like the Rust side, so subtitles and screen agree.)
+
+**6. New terms.**
+| English | Egyptian Arabic |
+|---|---|
+| decoder (sound reader) | قارئ/فاكك الصوت |
+| reference library | المكتبة المرجعية (الرسمية) |
+| error protection (FEC) | حماية من الأخطاء |
+| backup path | طريق احتياطي |
+| confidence (of a line) | درجة تأكد الموديل |
+| subtitles (SRT) | ترجمة/سطور على الفيديو |
+
+Numbers (2026-12-07):
+- Opus readers vs the official library: 9,609 generated voice notes (all rates, mono/stereo, 10–60 ms packets, 6–96 kbps, FEC, WhatsApp shape, HARD: loud, DC, silence, cut short; 1,023 shapes). Pure-Rust: 99.50 %. Window (Chromium): **100.00 %**, 0 errors.
+- Screen helpers: 10,000 cases each (times vs the Rust oracle, live lines arriving shuffled and twice, WAV writer with NaN/∞/loud, channels → mono): all pass; held-out seed 9182736: all pass.
+- Screenshots: 4 sizes × themes with 30+ checks each: all pass.

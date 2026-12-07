@@ -155,7 +155,12 @@ pub fn book_files(paths: &[PathBuf]) -> Vec<PathBuf> {
 }
 
 /// The helper's lines: progress lines first (sent to `on_line`), the answer last.
-pub fn run_lines(mut cmd: Command, input: &str, wait: Duration, on_line: &mut dyn FnMut(&Value)) -> Result<Value, String> {
+pub fn run_lines(cmd: Command, input: &str, wait: Duration, on_line: &mut dyn FnMut(&Value)) -> Result<Value, String> {
+    run_lines_until(cmd, input, wait, &std::sync::atomic::AtomicBool::new(false), on_line)
+}
+
+/// The same; `stop` set (Ali pressed Stop) ends the helper at once: Err("stopped").
+pub fn run_lines_until(mut cmd: Command, input: &str, wait: Duration, stop: &std::sync::atomic::AtomicBool, on_line: &mut dyn FnMut(&Value)) -> Result<Value, String> {
     let mut c = cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| format!("start: {e}"))?;
     c.stdin.take().ok_or("no stdin")?.write_all(input.as_bytes()).map_err(|e| format!("send: {e}"))?;
     let out = c.stdout.take().ok_or("no stdout")?;
@@ -170,6 +175,7 @@ pub fn run_lines(mut cmd: Command, input: &str, wait: Duration, on_line: &mut dy
                 if v.get("progress").is_some() { on_line(&v["progress"]); } else if !v.is_null() { last = Some(v); }
             }
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+            Err(_) if stop.load(std::sync::atomic::Ordering::SeqCst) => { let _ = c.kill(); let _ = c.wait(); return Err("stopped".into()); }
             Err(_) if t0.elapsed() > wait => { let _ = c.kill(); let _ = c.wait(); return Err("slow".into()); }
             Err(_) => {}
         }

@@ -42,6 +42,10 @@ tauri-plugin-dialog = "=2.9.0"
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Credentials"] }
 
+[dev-dependencies]
+# tests only: makes WhatsApp-shaped voice notes (same locked version as the engine)
+opus-pure = "=0.2.6"
+
 [features]
 # T1 tester build (Ali 2026-12-05): can load newer signed screens without reinstalling.
 # The normal installer is built without it and never loads screens from outside.

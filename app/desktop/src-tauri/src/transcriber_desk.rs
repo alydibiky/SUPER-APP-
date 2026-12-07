@@ -135,8 +135,9 @@ pub fn name_of(p: &Path) -> String {
 /// A safe file name for saving (Windows refuses <>:"/\|?* and names ending in a dot or space).
 pub fn safe_file_name(name: &str) -> String {
     let s: String = name.chars().map(|c| if "<>:\"/\\|?*".contains(c) || c.is_control() { '_' } else { c }).collect();
-    let s = s.trim().trim_end_matches(['.', ' ']).to_string();
-    let s: String = s.chars().take(120).collect();
+    // shortened first, then trimmed: a cut can land on a space or a dot (Windows refuses names ending in them)
+    let s: String = s.trim().chars().take(120).collect();
+    let s = s.trim().trim_end_matches(['.', ' ']).trim().to_string();
     if s.is_empty() { "Transcript".into() } else { s }
 }
 
@@ -235,10 +236,24 @@ impl TranscriberDesk {
 
     pub fn queued(&self) -> Vec<String> { self.queue.lock().unwrap().iter().cloned().collect() }
 
+    /// Back in the queue (once).
+    pub fn requeue(&self, id: &str) {
+        let mut q = self.queue.lock().unwrap();
+        if !q.iter().any(|x| x == id) { q.push_back(id.to_string()); }
+    }
+
     /// Step 1: the sound. Ok(true) = ready (sound.wav written); Ok(false) = Windows' own reader is needed
     /// (state needs_reader: the screen decodes it, then `put_sound`).
     pub fn read_sound(&self, it: &mut Item) -> Result<bool, String> {
         let bytes = std::fs::read(&it.source).map_err(|_| "not_found".to_string())?;
+        // Ogg Opus (WhatsApp, Telegram): the window's reader (WebView2 = the official Opus library) reads it; the
+        // pure-Rust reader differed from the official one in 48 of 9,609 test files (0.5 %, bursts of damaged sound,
+        // mostly with error protection "FEC" on, measured 2026-12-07), so here it only tells whether the file was
+        // cut short, and is the backup if the window can't read the file (see `reader_failed`).
+        if superapp_engine::audio::kind(&bytes) == superapp_engine::audio::Kind::OggOpus {
+            it.cut_short = superapp_engine::audio::decode(&bytes).map(|d| d.cut_short).unwrap_or(false);
+            return Ok(false);
+        }
         match superapp_engine::audio::decode(&bytes) {
             Ok(d) => {
                 it.cut_short = d.cut_short;
@@ -263,18 +278,31 @@ impl TranscriberDesk {
         if it.state != "needs_reader" { return Err("not_waiting".into()); }
         let d = superapp_engine::audio::decode(wav).map_err(|e| e.code().to_string());
         match d.and_then(|d| self.write_sound(&mut it, &d.samples)) {
-            Ok(()) => { it.state = "waiting".into(); self.save(&it)?; self.queue.lock().unwrap().push_back(it.id.clone()); }
+            Ok(()) => { it.state = "waiting".into(); self.save(&it)?; self.requeue(&it.id); }
             Err(e) => { it.state = "failed".into(); it.error = e; self.save(&it)?; }
         }
         Ok(it)
     }
 
-    /// The screen couldn't read it either: not a sound file Windows knows.
+    /// The screen couldn't read it. Ogg Opus: the pure-Rust reader is the backup (a voice note cut short in a
+    /// way the window refuses is still read up to where it stops). Anything else: not a sound file Windows knows.
     pub fn reader_failed(&self, id: &str) -> Result<Item, String> {
         let mut it = self.get(id).ok_or("unknown")?;
-        it.state = "failed".into();
-        it.error = "not_sound".into();
-        self.save(&it)?;
+        if it.state != "needs_reader" { return Err("not_waiting".into()); }
+        let bytes = std::fs::read(&it.source).unwrap_or_default();
+        let backup = (superapp_engine::audio::kind(&bytes) == superapp_engine::audio::Kind::OggOpus)
+            .then(|| superapp_engine::audio::decode(&bytes));
+        match backup {
+            Some(Ok(d)) => {
+                it.cut_short = d.cut_short;
+                match self.write_sound(&mut it, &d.samples) {
+                    Ok(()) => { it.state = "waiting".into(); self.save(&it)?; self.requeue(&it.id); }
+                    Err(e) => { it.state = "failed".into(); it.error = e; self.save(&it)?; }
+                }
+            }
+            Some(Err(e)) => { it.state = "failed".into(); it.error = e.code().into(); self.save(&it)?; }
+            None => { it.state = "failed".into(); it.error = "not_sound".into(); self.save(&it)?; }
+        }
         Ok(it)
     }
 
@@ -284,7 +312,7 @@ impl TranscriberDesk {
             "engine": format!("http://127.0.0.1:{port}"), "model": superapp_engine::speech::ID, "progress": true });
         let mut cmd = Command::new(&self.python);
         cmd.arg("-I").arg(&self.script);
-        let r = crate::library_desk::run_lines(cmd, &spec.to_string(), WAIT, on_line)?;
+        let r = crate::library_desk::run_lines_until(cmd, &spec.to_string(), WAIT, &self.stop, on_line)?;
         if let Some(e) = r.get("error").and_then(|e| e.as_str()) { return Err(e.to_string()); }
         it.lines = lines_from(&r["pieces"]);
         it.done_s = it.seconds;
@@ -357,4 +385,27 @@ pub fn text(it: &Item) -> String {
         s.push_str(&format!("[{}] {}{}\n", stamp(l.start, false), if w.is_empty() { String::new() } else { format!("{w}: ") }, l.text));
     }
     s
+}
+
+/// TR-U7: Word or PDF through the app's file maker (the same look as every Word/PDF the app makes): the name,
+/// then one row per line (time, who, text), then To do if it was asked. Arabic transcripts are right to left.
+pub fn file_spec(it: &Item, kind: &str) -> Value {
+    let ar = it.lines.iter().map(|l| l.text.chars().filter(|c| ('\u{0600}'..='\u{06FF}').contains(c)).count()).sum::<usize>()
+        > it.lines.iter().map(|l| l.text.chars().filter(|c| c.is_ascii_alphabetic()).count()).sum::<usize>();
+    let any_speaker = it.lines.iter().any(|l| !l.speaker.is_empty());
+    let mut rows = vec![if any_speaker { json!(["Time", "Who", "Text"]) } else { json!(["Time", "Text"]) }];
+    for l in &it.lines {
+        let t = stamp(l.start, false);
+        rows.push(if any_speaker { json!([t, who(it, l), l.text]) } else { json!([t, l.text]) });
+    }
+    let mut blocks = vec![
+        json!({ "h1": it.name }),
+        json!({ "p": format!("{} · {} lines · written on this laptop by {}", stamp(it.seconds, false), it.lines.len(), it.model) }),
+        json!({ "table": { "rows": rows, "header": true } }),
+    ];
+    if let Some(todo) = it.tabs.get("todo").filter(|t| !t.trim().is_empty()) {
+        blocks.push(json!({ "h2": "To do" }));
+        blocks.push(json!({ "bullets": todo.lines().map(|l| l.trim().trim_start_matches(['-', '•', '*']).trim()).filter(|l| !l.is_empty()).collect::<Vec<_>>() }));
+    }
+    json!({ "type": kind, "name": safe_file_name(&it.name), "title": it.name, "rtl": ar, "blocks": blocks })
 }

@@ -19,7 +19,9 @@ export function itemRole(lang: Lang, it: Item, items: Item[]): string {
   }
   const jobs = JOB_ORDER.filter((j) => it.jobs.includes(j));
   // A model with no job (allowed by the list) is called by its own name, never shown blank.
-  return jobs.length ? jobs.map((j) => jobLabel(lang, j)).join(" + ") : it.name;
+  // Only the first General model is "the Brain"; a later one (Qwen4, 2026-12-07) is the second choice.
+  const second = (j: Job) => j === "General" && items.findIndex((x) => x.jobs.includes("General")) < items.indexOf(it) && items.indexOf(it) >= 0;
+  return jobs.length ? jobs.map((j) => (second(j) ? t(lang, "job.General2") : jobLabel(lang, j))).join(" + ") : it.name;
 }
 
 /** Share done, 0–100, rounded DOWN so it only says 100 % when every byte is there. */

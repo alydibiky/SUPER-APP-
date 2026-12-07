@@ -165,15 +165,19 @@ describe("exact rules", () => {
 
 describe("the preview uses the real model list", () => {
   const v = previewView();
-  it("six models, real sizes (MB, rounded up) that add up", () => {
-    expect(v.items.map((x) => x.id)).toEqual(["brain", "jais", "search", "rerank", "coder", "gemma"]);
+  it("seven models, real sizes (MB, rounded up) that add up", () => {
+    // 2026-12-07: Qwen4-35B-A3B added as the second General/Photos choice (33,512,032,704 bytes = 31,960 MB)
+    expect(v.items.map((x) => x.id)).toEqual(["brain", "qwen4", "jais", "search", "rerank", "coder", "gemma"]);
     // B3 (2026-12-06): the 3.5-bit brain, 84,525,205,664 bytes = 80,610 MB (was 64,213 with Q2_0)
-    expect(v.items.map((x) => x.size_mb)).toEqual([80610, 21332, 4082, 610, 20963, 18619]);
+    expect(v.items.map((x) => x.size_mb)).toEqual([80610, 31960, 21332, 4082, 610, 20963, 18619]);
     expect(v.preview).toBe(true);
   });
   it("nothing is pinned (B3-U3: the brain and Jais take turns at 64 GB); the reranker helps Search", () => {
     expect(v.items.filter((x) => x.pinned).map((x) => x.id)).toEqual([]);
-    expect(itemRole("en", v.items[3], v.items)).toBe("Helps Search in your files sort the results");
+    expect(itemRole("en", v.items[4], v.items)).toBe("Helps Search in your files sort the results");
+    // only the first General model is "the Brain" (bug found 2026-12-07 when Qwen4 was added: both said "the Brain")
+    expect(itemRole("en", v.items[0], v.items)).toBe("Everyday questions (the Brain) + Photos");
+    expect(itemRole("en", v.items[1], v.items)).toBe("Everyday questions (second choice) + Photos");
   });
   it("the first suggestion is Egyptian Arabic (Jais) only when it is missing; else Coding", () => {
     expect(suggestion(v, [])?.item.id).toBe("coder"); // Jais is downloading, so it isn't offered again

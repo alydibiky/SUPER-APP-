@@ -23,6 +23,7 @@ pub mod office;
 pub mod own_tool;
 pub mod library_desk;
 pub mod library_meaning;
+pub mod transcriber_app;
 pub mod transcriber_desk;
 pub mod money_turn;
 pub mod tester;
@@ -1312,6 +1313,23 @@ pub fn run() {
                 models_dir.clone(),
                 Arc::new(superapp_engine::download::Web::default()),
             )));
+            // TR-U1: the speech model's own small list (never chosen to chat)
+            app.manage(transcriber_app::SpeechDesk(ModelsDesk::new(
+                vec![superapp_engine::speech::model()],
+                downloads_dir.clone(),
+                models_dir.clone(),
+                Arc::new(superapp_engine::download::Web::default()),
+            )));
+            // TR: the Transcriber: recordings in the app's data, saved files in Documents/Super App/Transcripts
+            if let Some(script) = transcriber_desk::find_script(exe_dir.clone()) {
+                app.manage(Arc::new(transcriber_desk::TranscriberDesk::new(
+                    code_tool::python(),
+                    script,
+                    data.as_ref().map(|d| d.join("transcripts")).unwrap_or_else(|| std::path::PathBuf::from("transcripts")),
+                    docs_dir.join("Transcripts"),
+                )));
+                transcriber_app::start_worker(app.handle().clone());
+            }
             app.manage(ModelsDesk::new(
                 catalog,
                 downloads_dir,
@@ -1416,6 +1434,23 @@ pub fn run() {
             meaning_view,
             meaning_download,
             meaning_download_pause,
+            transcriber_app::transcriber_list,
+            transcriber_app::transcriber_get,
+            transcriber_app::transcriber_pick,
+            transcriber_app::transcriber_add_chips,
+            transcriber_app::transcriber_record,
+            transcriber_app::transcriber_source,
+            transcriber_app::transcriber_put_sound,
+            transcriber_app::transcriber_sound,
+            transcriber_app::transcriber_remove,
+            transcriber_app::transcriber_stop,
+            transcriber_app::transcriber_retry,
+            transcriber_app::transcriber_rename,
+            transcriber_app::transcriber_save,
+            transcriber_app::transcriber_to_library,
+            transcriber_app::speech_view,
+            transcriber_app::speech_download,
+            transcriber_app::speech_download_pause,
             tester_info,
             tester_set_key,
             tester_remove_key,

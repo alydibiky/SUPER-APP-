@@ -611,3 +611,31 @@ button.mini { padding: 3px 10px; font-size: .85em; min-height: 0; }
   .libnew { flex-basis: 100%; }
 }
 .libq .row .gold, .libmain .row .gold { margin-inline-start: 0; }
+
+/* 🎙 Transcriber (TR-U4, U5, U7; the T2 + R3 mock-up): the list left, the text right; coral = "not sure" */
+.trcols { grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); }
+.trdrop { border: 1.5px dashed var(--line); border-radius: 12px; padding: 14px; text-align: center; }
+.trbook { cursor: pointer; }
+.trbook .bar { margin-block-start: 4px; }
+.trcover { inline-size: 46px; block-size: 40px; border-radius: 8px; font-size: 11px; }
+.linkish { all: unset; cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
+.linkish:focus-visible, .trtime:focus-visible, .trsp:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; border-radius: 4px; }
+.gold.recon { background: var(--amb); color: #fff; }
+.trlevel { inline-size: 90px; }
+.trfile { align-items: center; gap: 10px; background: var(--soft); border-radius: 10px; padding: 6px 10px; }
+.trplay { border: 0; inline-size: 28px; block-size: 28px; border-radius: 99px; background: var(--acc); color: var(--onacc); cursor: pointer; font-size: 12px; }
+.trlines { display: flex; flex-direction: column; gap: 2px; padding: 8px; }
+.trline { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 6px 8px; border-radius: 8px; border-inline-start: 3px solid transparent; line-height: 1.6; }
+.trline.on { background: var(--acc2); }
+.trline.unsure { border-inline-start-color: var(--amb); background: color-mix(in srgb, var(--amb) 8%, transparent); }
+.trtime { all: unset; cursor: pointer; color: var(--mute); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.trtime:hover { color: var(--acc); }
+.trsp { all: unset; cursor: pointer; font-weight: 600; color: var(--run); margin-inline-end: 2px; border-block-end: 1px dashed currentColor; }
+.trline [lang="ar"] { font-family: "IBM Plex Sans Arabic", "IBM Plex Sans", sans-serif; }
+.trflag { color: var(--amb); margin-inline-start: 8px; white-space: nowrap; }
+.trsure-key { display: inline-block; inline-size: 10px; block-size: 10px; border-radius: 3px; background: var(--amb); vertical-align: -1px; }
+@media (max-width: 760px) {
+  .trcols { grid-template-columns: minmax(0, 1fr); }
+  .trline { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}
+.trscreen .row .gold { margin-inline-start: 0; }

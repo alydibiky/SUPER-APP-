@@ -1,0 +1,74 @@
+// 🎙 Transcriber (Ali's OK 2026-12-07, TR-U1, U4, U5, U7): the list (Done, Reading… 64 %, waiting), the text with
+// times, ▶ per line, the speaker Ali named (Hany), the coral "not sure" line, rename everywhere, Save as Word,
+// Remove… asks first, and the speech model's download ask. Preview stand-ins only. English, light + dark, 1280 + 390.
+// Usage: npm run dev (port 1420), then NODE_PATH=$(npm root -g) node scripts/shot_transcriber.cjs
+const { chromium } = require("playwright");
+(async () => {
+const base = process.env.SHOT_URL ?? "http://localhost:1420/";
+const out = process.env.SHOT_DIR ?? "../../docs/img";
+const browser = await chromium.launch();
+let problems = 0;
+const fail = (m) => { problems++; console.error(m); };
+const clean = (s) => s.replace(/[⁨⁩]/g, "").replace(/\s+/g, " ").trim();
+const sideways = async (page, tag) => { if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) fail(`${tag}: scrolls sideways`); };
+async function open(width, scheme, q = "") {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: width === 390 ? 1 : 2, colorScheme: scheme });
+  page.on("pageerror", (e) => fail("page error: " + e.message));
+  await page.addInitScript((s) => { try { localStorage.setItem("sa_lang", "en"); localStorage.setItem("sa_theme", s); } catch {} }, scheme);
+  await page.goto(base + q);
+  await page.getByRole("button", { name: "All", exact: true }).click().catch(() => {});
+  await page.getByTestId("feat-transcriber").click();
+  await page.setViewportSize({ width, height: 900 });
+  await page.getByTestId("transcriber").waitFor();
+  return page;
+}
+for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
+  const tag = `${scheme}_${width}`;
+  const page = await open(width, scheme);
+  const items = page.getByTestId("tr-item");
+  if ((await items.count()) !== 3) fail(`${tag}: ${await items.count()} recordings`);
+  const first = clean(await items.nth(0).innerText());
+  if (!first.includes("Site call 07-12") || !first.includes("0:27") || !first.includes("1 not sure") || !first.includes("Done")) fail(`${tag}: first: ${first}`);
+  const second = clean(await items.nth(1).innerText());
+  if (!second.includes("Reading… 31 of 48 minutes") || !second.includes("64 %") || !second.includes("48:10")) fail(`${tag}: second: ${second}`);
+  const lines = page.getByTestId("tr-line");
+  if ((await lines.count()) !== 4) fail(`${tag}: ${await lines.count()} lines`);
+  const l0 = clean(await lines.nth(0).innerText());
+  if (!l0.startsWith("▶ 0:00 Hany يا باشمهندس الونش الـ 100 طن")) fail(`${tag}: line 1: ${l0}`);
+  const l2 = clean(await lines.nth(2).innerText());
+  if (!l2.startsWith("▶ 0:13 Speaker 2 تمام")) fail(`${tag}: line 3: ${l2}`);
+  if ((await page.locator(".trline.unsure").count()) !== 1) fail(`${tag}: coral lines`);
+  if (!clean(await lines.nth(3).innerText()).endsWith("not sure")) fail(`${tag}: no "not sure" on line 4`);
+  const head = clean(await page.getByTestId("tr-detail").locator("h2").innerText());
+  if (head !== "Site call 07-12 0:27 · 2 speakers · Arabic + English") fail(`${tag}: head: ${head}`);
+  await sideways(page, tag);
+  await page.getByTestId("transcriber").screenshot({ path: `${out}/transcriber_${tag}.png` });
+  // rename Speaker 2 → Eng. Ali everywhere
+  await lines.nth(2).locator(".trsp").click();
+  await page.getByTestId("tr-rename").locator("input").fill("Eng. Ali");
+  await page.getByTestId("tr-rename").locator("input").press("Enter");
+  if (!clean(await lines.nth(2).innerText()).startsWith("▶ 0:13 Eng. Ali")) fail(`${tag}: rename: ${await lines.nth(2).innerText()}`);
+  // Save as Word
+  await page.getByTestId("tr-docx").click();
+  const note = clean(await page.getByTestId("tr-note").innerText());
+  if (note !== "✓ Saved: Documents\\Super App\\Transcripts\\Site call 07-12.docx") fail(`${tag}: saved: ${note}`);
+  // Remove… asks first
+  await page.getByTestId("tr-remove").click();
+  const ask = clean(await page.getByTestId("tr-remove-ask").innerText());
+  if (!ask.includes("Remove “Site call 07-12” from the Transcriber?") || !ask.includes("The original recording file is not touched.")) fail(`${tag}: remove ask: ${ask}`);
+  await page.getByTestId("tr-remove-ask").scrollIntoViewIfNeeded();
+  await page.getByTestId("tr-detail").screenshot({ path: `${out}/transcriber_save_${tag}.png` });
+  await page.close();
+  // TR-U1: a recording waiting for the speech model → the download asks first
+  const p2 = await open(width, scheme, "?tr=nomodel");
+  const m = clean(await p2.getByTestId("tr-model").innerText());
+  if (!m.includes("Download the speech model? (one time)") || !m.includes("Qwen3-ASR 1.7B Q8_0 · 2.3 GB · Apache-2.0") || !m.includes("Download 2.3 GB")) fail(`${tag}: model ask: ${m}`);
+  if (!clean(await p2.getByTestId("tr-item").nth(2).innerText()).includes("Waiting for the speech model")) fail(`${tag}: needs model line`);
+  await sideways(p2, tag + " model");
+  await p2.getByTestId("tr-model").screenshot({ path: `${out}/transcriber_model_${tag}.png` });
+  await p2.close();
+}
+await browser.close();
+console.log(problems ? `${problems} problems` : "transcriber screenshots: all checks pass");
+process.exit(problems ? 1 : 0);
+})();
