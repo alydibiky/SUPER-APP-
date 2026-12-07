@@ -196,7 +196,7 @@ export function LibrariesScreen({ lang, open, chatBusy, onAsk }: {
               </div>
             )}
             {gone.map((g) => (
-              <div key={g.book} className="ask" data-testid="lib-gone">
+              <div key={g.book} className="card ask libq" data-testid="lib-gone">
                 <b dir="auto">{t(lang, "lib.goneAsk", { title: g.title, lib: lib.name })}</b>
                 <div className="mute small">{t(lang, "lib.removeSub")}</div>
                 <div className="row"><button type="button" className="gold" onClick={() => { const b = books.find((x) => x.book === g.book); if (b) remove(b); else setGone((x) => x.filter((y) => y.book !== g.book)); }} data-testid="lib-gone-remove">{t(lang, "lib.removeYes")}</button>
@@ -219,7 +219,7 @@ export function LibrariesScreen({ lang, open, chatBusy, onAsk }: {
               ))}
             </ul>
             {removing && (
-              <div className="ask" data-testid="lib-remove-ask">
+              <div className="card ask libq" data-testid="lib-remove-ask">
                 <b dir="auto">{t(lang, "lib.removeAsk", { title: removing.title, lib: lib.name })}</b>
                 <div className="mute small">{t(lang, "lib.removeSub")}</div>
                 <div className="row"><button type="button" className="gold" onClick={() => remove(removing)} data-testid="lib-remove-yes">{t(lang, "lib.removeYes")}</button>

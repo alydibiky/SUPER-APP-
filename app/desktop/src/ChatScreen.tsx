@@ -928,12 +928,13 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
     }
     ask(text);
   };
-  const ask = (text: string) => {
-    setTurns((ts) => [...ts, newTurn(text, depth ?? undefined, chips)]);
-    setDraft("");
-    const opts: SendOpts = { ...(depth ? { depth } : {}), ...(chips.length ? { attach: true } : {}) };
-    setChips([]);
-    setAttachNote("");
+  // noFiles (LIB-U7): a question asked from 📚 Libraries never takes the files waiting in this box; they stay here.
+  const ask = (text: string, noFiles = false) => {
+    const files = noFiles ? [] : chips;
+    setTurns((ts) => [...ts, newTurn(text, depth ?? undefined, files)]);
+    if (!noFiles) setDraft("");
+    const opts: SendOpts = { ...(depth ? { depth } : {}), ...(files.length ? { attach: true } : {}) };
+    if (!noFiles) { setChips([]); setAttachNote(""); }
     setMenu(false);
     setDepth(null);
     sendChat(text, undefined, opts).catch(() => setTurns((ts) => [...ts.slice(0, -1), apply(ts[ts.length - 1], { kind: "error", code: "engine", detail: "" })]));
@@ -974,7 +975,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
     setTurns([]);
     setViewer(null);
     onSavedRef.current?.(null);
-    clearChat().catch(() => {}).then(() => libraryChoose(library)).then(() => { setLibPick(library); ask(text); }, () => ask(text));
+    clearChat().catch(() => {}).then(() => libraryChoose(library)).then(() => { setLibPick(library); ask(text, true); }, () => ask(text, true));
   });
   // LIB-U11: Add → the chips go into the library (Rust takes them); the card says what was added
   const doAdd = (lib: { id: string; name: string }) => {

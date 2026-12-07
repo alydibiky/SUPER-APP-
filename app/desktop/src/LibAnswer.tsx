@@ -133,14 +133,14 @@ export function AddAskCard({ lang, lib, books, pages, onAdd, onOther, onCancel, 
   lang: Lang; lib: string; books: number; pages: number; onAdd: () => void; onOther: () => void; onCancel: () => void; busy?: boolean;
 }) {
   if (books === 0) return (
-    <div className="ask" data-testid="lib-add-ask">
+    <div className="card ask libq" data-testid="lib-add-ask">
       <b>{t(lang, "lib.addNoBooks")}</b>
       <div className="row"><button type="button" className="ghost" onClick={onCancel} data-testid="lib-add-cancel">{t(lang, "lib.cancel")}</button></div>
     </div>
   );
   const a = addAsk(lang, lib, books, pages);
   return (
-    <div className="ask" data-testid="lib-add-ask">
+    <div className="card ask libq" data-testid="lib-add-ask">
       <b>{a.title}</b>
       <div className="mute small">{a.sub}</div>
       <div className="row wrap">

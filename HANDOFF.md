@@ -15,6 +15,15 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-07 (23) — Libraries screens built (LIB-U1–U12, Ali's OK)
+- **Done:** Rust `src-tauri/src/library_desk.rs` (libraries, add with progress, remove, watch folder + 60 s scan, page, check) + 11 Tauri commands; chat: `library_search` tool, citation check loop (3 tries) → `library` / `citations` events, saved with the chat. Front end: `library.ts`, `libraryText.ts`, `LibAnswer.tsx` (chips, notes, page viewer, picker, add card), `LibrariesScreen.tsx`, sidebar 📚 Libraries, ChatScreen wiring, styles (light + dark, phone). Python `library.py`: progress lines, `scan`, per-citation `cites`, `split_lines` + `column_order`. Lesson 68 (+ Lesson 67's final numbers), PLAN progress, MOCKUPS.
+- **Tests:** vitest 269 passed (new `tests/library.test.ts`: chips / orders / lines, each 10,000 HARD + 2,500 held-out: 0 wrong; shapes 69 / 89 / 81 %); Rust all desktop tests pass, clippy clean; pytest library 9 passed; picture 1,002: 0 wrong, held-out 300: 0 wrong, PDF 109/109; `scripts/shot_library.cjs` 4 × all checks passed → `docs/img/library_*`.
+- **Real bugs found and fixed:** check's `"ok"` overwritten by main's `"ok"` (wrong citations hidden); "ممكن تضيف" not understood as add; "1 citations"; spaces inside the quoted sentence; a Libraries question took the files waiting in the chat box.
+- **Not done:** real run on the PX13 with a real model and Ali's manuals; OCR for scanned pages (counted, asks before download); meaning search. The build is the other chat's; untouched here.
+- **Waiting on Ali:** nothing to pick. Note for him: a question from the Libraries ask box is also saved as a chat.
+- **Next step:** Phase 2 next unticked item in PLAN.md (after Libraries: PDF app); Libraries ticks after the PX13 run.
+- **Lesson:** Lesson 68 — The 📚 Libraries screens, and 📖 chips that open the real page.
+
 ### 2026-12-07 (22) — Libraries: Arabic PDFs read in printed order; page picture with the cited sentence marked (LIB-U3 engine part)
 - **Done:** `app/sidecar/library/library.py`: `pdf_page_text` rebuilds lines from letter positions (PDFium gave Arabic backwards, mixed word order, cut lines); second reading (pypdf) kept per page for search + check; `readings()` accepts both orders of a number between Arabic and Latin text; new op `picture` (page PNG cached in `<lib>/pages/`, gold boxes per line, rewording → shortest stretch of rare words, < half → no mark; readings agree < 80 % → `unsure`, no mark; book changed → refused). `test_library.py`: `run_picture` generator (checks by position). Lesson 67, `docs/img/library_page_mark.png`.
 - **Tests:** pytest (LIB_N=300, LIB_PIC_N=20, LIB_PDF_N=10): 7 passed. Earlier 60-case picture run: 0 wrong, 10 unsure (all vowelled). **Still running at commit time:** picture 1,002 + held-out 300, pdf 60, find 2,500, check 2,500, find held-out 1,000 (scratchpad r3). Final numbers go in the next entry.

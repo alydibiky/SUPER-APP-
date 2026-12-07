@@ -3236,7 +3236,7 @@ unsure = len(a & b) / max(1, len(a | b)) < AGREE   # two readings disagree → n
 **5. What the tests found** (`run_picture`, real PDFs printed by the browser engine: Arabic and English, 1–4 pages, font 11–20 px, half HARD, a quarter of the hard Arabic ones fully vowelled; the mark is the fact word-for-word, the fact reworded, or something not on the page). The check is by **position**, apart from the code: every letter of the fact must sit inside a mark, and the marks may hold at most 3 other letters for each fact letter.
 - Real bugs found and fixed: Arabic words backwards (search and check too); words in a wrapped line in the wrong order (a real quote was flagged "not on the page"); a line cut into pieces; "القاضي" cut in two after the "ا"; spaces' places thrown away because they have no width; the gap rule measured on a stretched line height.
 - Generator fixes, said openly: some "fact" words (outrigger, inspection) were also in the filler text, so the check counted those copies as "not marked". The generator now picks fact words that aren't in the filler. The test's own read-back also had to read PDFium's text both ways.
-- Results: see the HANDOFF entry of 2026-12-07 (22) for the final numbers.
+- Results (final, after `split_lines` + `column_order` + the word-edge exact match, 2026-12-07): picture 1,002 cases: **0 wrong** (135 unsure, all fully vowelled); held-out 300 (new seeds 9,200,001+): **0 wrong**; real PDFs: 109/109 facts on the right page first; find 10,000 HARD: 98.7 % first, 99.95 % top 3; find held-out 1,000: 99.0 % / 100 %; check 10,000: 0 wrong.
 
 **6. Practice task.** Add a PDF to a test library, then run
 `echo '{"op":"picture","book":1,"page":"1","mark":"a sentence from that page"}' | python -I library.py C:/Lib/Test`.
@@ -3250,3 +3250,52 @@ Open the picture it names, and draw the boxes on it with any image tool (x0, y0 
 | bounding box | مستطيل الحرف | the small rectangle each letter takes on the page |
 | cache | نسخة محفوظة مؤقتًا | a copy kept to save time, which can always be made again |
 | threshold | حد فاصل | the number where code decides yes or no (here 80 %) |
+
+## Lesson 68 — The 📚 Libraries screens, and 📖 chips that open the real page (شاشات المكتبات، و📖 بتفتح الصفحة الحقيقية)
+
+**1. What we built and why.**
+*Everyday analogy:* a good engineer who answers "check the ground first" also hands you the manual **open at page 42** with the line under a yellow highlighter. If the engineer quotes a page that doesn't say it, a careful assistant checks before you see it and sends the engineer back to fix it. If it's still wrong, the assistant says so in red, never hiding it.
+*The real thing (Ali's OK on LIB-U1–U12):* in the chat, the AI picks the library ("📚 Using Crane manuals · Change"), or Ali picks one with the 📚 button. Every citation becomes a 📖 chip (book · page). **Code** checks every chip (real book, real page, the sentence and numbers on that page). A wrong one goes back to the AI, up to 3 tries. Still wrong → a coral "Not found on its page" line with a link. Tapping a chip opens the page **beside** the answer with the sentence marked in gold; ‹ › go through the answer's pages. The new **📚 Libraries** screen in the sidebar: the list, + New library, an ask box whose answers look like the chat's, + Add books / A folder / drop files with a progress card, "Watch its folder" (off by default; a missing book leaves only after Ali says yes), Remove… asks first and never touches the file. "add these to my crane manuals" with files in the box asks "Add 3 books to 📚 Crane manuals?" first.
+
+**2. The key code** (`src/library.ts`: how the 📖 chips are cut out of the answer):
+```ts
+export function splitCites(answer: string): Piece[] {
+  const out: Piece[] = [];
+  let at = 0, n = 0;                                    // at = where the last piece ended; n = which citation
+  for (const m of answer.matchAll(CITE)) {              // CITE finds "[Book, p. 42]" and "[كتاب, ص ١٢]"
+    if (m.index! > at) out.push({ text: answer.slice(at, m.index) });   // the words before it, untouched
+    out.push({ cite: m[0], title: m[1].trim(),          // the chip: its exact text, the book…
+      page: westDigits(m[2]).replace(/\s+/g, ""), n: n++ });             // …and the page (١٢ → 12)
+    at = m.index! + m[0].length;
+  }
+  if (at < answer.length) out.push({ text: answer.slice(at) });         // the words after the last chip
+  return out;                                           // joined again = the answer, letter for letter
+}
+```
+The screen only **draws**: whether a chip is gold or coral comes from Rust + `library.py`, which checked it (`citeFor` matches each chip to its check by place).
+
+**3. Safety.**
+- *Wrong facts:* nothing the AI cites is shown as checked unless code found it on that page. A wrong one is shown in coral, never hidden. If the check itself fails, the line says "could not be checked" instead of looking fine.
+- *A bug we found:* the helper's answer had `"ok": false` (the citations were wrong) and the main program then wrote `"ok": true` (the helper ran fine) **over it**, so wrong citations looked right. Fixed by renaming the check's field to `all_right`, with a Rust test that sends a wrong page and must see it reported.
+- *A second bug (found by the screenshot run):* files left waiting in the chat box went along with a question asked from 📚 Libraries. Now a Libraries question never takes them (`ask(text, true)`), with a test.
+- *Your files:* adding reads a book, never changes it. Remove… takes it out of the library only. "Watch its folder" is off until Ali switches it on, and a book that disappeared from the folder leaves only after Ali says yes.
+- *Privacy:* everything stays on the laptop; the line under each answer says "nothing sent".
+
+**4. How it looks.** `docs/img/library_page_light_1280.png` (the answer with its 📖 chips, the coral line, and page 42 beside it, the sentence in gold), `library_screen_dark_390.png` (the Libraries screen on a phone width), `library_addask_*`, `library_everything_*`, `library_picker_*`, `library_ask_*` (light + dark, 1280 + 390).
+
+**5. Practice task.** In `tests/library.test.ts`, add one line to "Ali's examples": `splitCites("See [Grove GMK 5250L, page 12] and [دليل الونش, صفحة ٣]")` gives 2 chips, with pages "12" and "3". Run `npx vitest run tests/library.test.ts`. Then remove `صفحة` from `CITE` in `library.ts`, watch your test fail, and put it back.
+
+**6. New terms.**
+| English | Egyptian Arabic |
+|---|---|
+| citation | استشهاد / مرجع (الكتاب والصفحة) |
+| chip | زرار صغير (شارة) |
+| side panel | لوحة جنب الإجابة |
+| highlight / mark | تعليم بالأصفر |
+| regression test | اختبار يمنع الغلطة ترجع تاني |
+| field name clash | اسمين لنفس الخانة بيكتبوا فوق بعض |
+| progress card | كارت التقدّم |
+| watch a folder | مراقبة فولدر |
+
+Numbers (2026-12-07): 📖 chips 10,000 HARD: 0 wrong (69.2 % different shapes), held-out 2,500: 0 wrong; "add these to my …" 10,000 HARD: 0 wrong (88.8 %), held-out 2,500: 0 wrong (it caught "ممكن تضيف" not being understood; fixed); the lines under an answer 10,000: 0 wrong (81.2 %), held-out 2,500: 0 wrong (they caught "1 citations" and spaces inside the quote; fixed). Rust: all desktop tests pass, clippy clean; vitest 269 passed; screenshots 4 × all checks passed.
+

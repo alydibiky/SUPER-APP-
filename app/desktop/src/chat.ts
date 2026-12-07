@@ -630,6 +630,8 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {},
   if (pd) return pd(emit);
   const po = previewOwn(text, files);
   if (po) return po(emit);
+  // LIB preview: Ali's example from the approved page (the real finding and checking are done by library.py + Rust)
+  if (/outrigger|الأرجل|crane manual/i.test(text)) return previewLibrary(text, emit);
   if (!web && PREVIEW_WEB.test(text)) {
     const priv = text.match(PREVIEW_PRIVATE) ?? [];
     if (priv.length || !previewWeb.auto) {
@@ -1107,4 +1109,26 @@ function previewOwn(text: string, files: AttachView[]) {
     previewKeep({ user: text, files, tools: notes, answer, thinking: "", job: "General", model: "brain", why: "best", finish: "stop", first_ms: 40, total_ms: 400, load_ms: 0, ask: null });
     emit({ kind: "done", model: "brain", finish: "stop", first_ms: 40, total_ms: 400, load_ms: 0 });
   };
+}
+
+// ---------- LIB preview (browser only): "What must I check before setting the outriggers?" ----------
+async function previewLibrary(text: string, emit: (e: ChatEvent) => void): Promise<void> {
+  const { libraryChoice } = await import("./library");
+  const chosen = await libraryChoice();
+  const everything = /each book|every book|everything/i.test(text);
+  emit({ kind: "plan", job: "General", sure: true, model: "brain", why: "best", unload: [] });
+  emit({ kind: "library", using: { id: "p-crane", name: "Crane manuals", how: chosen ? "chosen" : "auto" } });
+  const ans = "Before the outriggers go out, walk the area first. The ground under each pad must be firm and level [Mobile Crane Operating Manual, p. 42]. "
+    + "Keep at least 1 m between a pad and the edge of any excavation [Mobile Crane Operating Manual, p. 42]. "
+    + "No overhead power line may be inside the working radius; keep 6 m from lines up to 33 kV [Site Safety Rules 2024, p. 7]. "
+    + "Use timber mats under every pad on asphalt [Rigging and Lifting Handbook, p. 118].";
+  for (const w of ans.split(/(?<= )/)) { emit({ kind: "token", text: w }); await new Promise((r) => setTimeout(r, 4)); }
+  const c = (cite: string, book: number, title: string, page: string, mark: string, ok = true, problem = "") => ({ cite, book, title, page, mark, ok, problem });
+  emit({ kind: "citations", citations: { library: "p-crane", name: "Crane manuals", tries: 3, books: everything ? 18 : 0, nothing: everything ? 15 : 0, error: "", cites: [
+    c("[Mobile Crane Operating Manual, p. 42]", 1, "Mobile Crane Operating Manual", "42", "The ground under each pad must be firm and level"),
+    c("[Mobile Crane Operating Manual, p. 42]", 1, "Mobile Crane Operating Manual", "42", "Keep at least 1 m between a pad and the edge of any excavation"),
+    c("[Site Safety Rules 2024, p. 7]", 3, "Site Safety Rules 2024", "7", "No overhead power line may be inside the working radius; keep 6 m from lines up to 33 kV"),
+    c("[Rigging and Lifting Handbook, p. 118]", 2, "Rigging and Lifting Handbook", "118", "Use timber mats under every pad on asphalt", false, "quote_not_on_page"),
+  ] } });
+  emit({ kind: "done", model: "brain", finish: "stop", first_ms: 640, total_ms: 3_900, load_ms: 0 });
 }

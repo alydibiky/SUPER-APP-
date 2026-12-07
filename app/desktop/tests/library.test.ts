@@ -8,6 +8,7 @@ import { STRINGS } from "../src/i18n";
 import type { AttachView } from "../src/attach";
 import deskRs from "../src-tauri/src/library_desk.rs?raw";
 import libRs from "../src-tauri/src/lib.rs?raw";
+import chatScreen from "../src/ChatScreen.tsx?raw";
 
 const strip = (s: string) => s.replace(/[⁨⁩]/g, "");
 function rng(seed: number) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32); }
@@ -58,6 +59,12 @@ describe("Ali's examples (the approved LIB page)", () => {
     for (const k of keys) expect(STRINGS.en[k as keyof typeof STRINGS.en]).not.toMatch(/[؀-ۿ]/);
     for (const c of ["library_list", "library_new", "library_books", "library_pick", "library_add_chips", "library_remove", "library_watch", "library_scan", "library_page", "library_choose", "library_choice"]) expect(libRs).toContain(c);
     expect(deskRs).toContain("fn clean_name");
+  });
+  it("bug found 2026-12-07: a question from 📚 Libraries never takes the files waiting in the chat box", () => {
+    // (the screenshot run asked from Libraries after Cancel on "Add 3 books…?" and got an answer about the files)
+    expect(chatScreen).toMatch(/libraryChoose\(library\)\)\.then\(\(\) => \{ setLibPick\(library\); ask\(text, true\); \}, \(\) => ask\(text, true\)\)/);
+    expect(chatScreen).toContain("const files = noFiles ? [] : chips;");
+    expect(chatScreen).toContain("...(files.length ? { attach: true } : {})");
   });
 });
 
