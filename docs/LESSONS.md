@@ -3435,6 +3435,73 @@ Why not 10,000: each book takes about 1 minute here on a CPU, so 10,000 would ta
 
 The weak spot is numbers inside long Arabic lines: the Arabic model sometimes drops them. Hence the "scanned" warning.
 
+## Lesson 71 — Turning long recordings into text, and measuring speech models honestly (تحويل التسجيلات الطويلة لكلام مكتوب، وقياس موديلات الكلام بأمانة)
+
+**1. What we built and why.**
+*Everyday analogy:* a typist who hears a one-hour meeting can't hold it all at once. They stop the tape at each natural breath, type that bit, write the time next to it, and go on. If someone talks for a long time without a breath, they stop anyway at the end of their memory.
+*The real thing* (`app/sidecar/transcribe/transcribe.py`):
+- `read_wav` reads a WAV file (16-bit whole numbers or 32-bit floating point, mono or stereo, any rate) and makes it 16 kHz mono.
+- `cut_from_loudness` measures loudness every 30 ms and cuts at the longest pause before 27.6 s. If nobody paused, it cuts anyway. Each piece gets 0.2 s of margin, so the soft start or end of a word is never cut off. Pieces stay at 28 s or less, because the speech models read about 30 s at a time.
+- Each piece goes to the speech model in the app's own engine (llama.cpp `/v1/audio/transcriptions`, on the laptop). The text comes back with its start and end time, ready as plain text, timed text or SRT subtitles.
+- `asr_eval.py` measures a model: word errors (WER) and letter errors (CER) on real recordings.
+
+**2. The key code** (`transcribe.py`):
+```python
+loud = sorted(db)[int(0.9 * (len(db) - 1))]            # how loud this recording's talking is
+quiet = [v < loud - 20 or v < -55 for v in db]          # quiet = 20 dB under that (phone or studio alike)
+while end - start > FORCED:                              # still more than one piece left
+    inside = [... pauses whose middle is before start + FORCED]
+    good = [p for p in inside if p[0] >= PAUSE]          # real pauses: 0.35 s or longer
+    if good:
+        cut = max(good, key=lambda p: (p[0], p[1]))     # the longest pause (if equal, the later one)
+        out.append((start, cut[2])); start = cut[3]
+    else:
+        out.append((start, start + FORCED)); start += FORCED   # no breath for 27.6 s: cut anyway
+out = [(a, b) for a, b in out if b > a]                  # even a tiny piece holds speech: never dropped
+```
+Measuring "quiet" relative to the recording's own loudness means a quiet phone voice note and a loud studio file are cut the same way.
+
+**3. Safety.**
+- *Lost words:* three real bugs were found by the 10,000-recording generator and fixed. Tiny pieces were dropped (their speech was lost), so nothing is dropped now. The soft edges of words were cut, so a 0.2 s margin was added. The margin pushed pieces over 28 s, so pieces are now planned at 27.6 s. The test now checks forced cuts at 27.6 s; that is a design change, said openly.
+- *Made-up text:* on one unclear clip, Qwen3-ASR wrote a real-looking sentence that nobody said ("أحبك يا صديقي أنا."). Whisper wrote nonsense on the same clip. So every line gets ▶ to listen, and nothing is called "checked" just because the model wrote it.
+- *Privacy:* the audio never leaves the laptop. The engine runs on 127.0.0.1.
+- *Licences:* Qwen3-ASR is Apache-2.0, Whisper is MIT, Jais-ASR is Apache-2.0, and the test recordings (Google FLEURS) are CC-BY-4.0. All are safe for business use.
+- *Jais:* Jais-ASR needs a patched engine from its makers. Building that patched engine in this cloud session was refused by the safety check, and we didn't work around it. It will be built by the build pipeline and measured on the PX13.
+
+**4. How it looks.**
+```
+recording ─▶ loudness every 30 ms ─▶ cut at pauses (≤ 28 s) ─▶ speech model (on the laptop) ─▶ text + times
+  ▁▃▆▇▆▃▁ ▁▁ ▃▆▇▆▅▃ ▁▁▁ ▅▇▆▃            |piece 1|   |piece 2|   |piece 3|        00:00:00,000 --> 00:00:04,210
+```
+The options page with the measured numbers: https://claude.ai/artifact/1XfD9kwoYy7FHCfnowJ1Y5
+
+Measured here (150 clips each, Google FLEURS test sets, 4-core cloud CPU):
+
+| Model | Egyptian speakers (WER / CER) | English (WER / CER) | Seconds per clip |
+|---|---|---|---|
+| Qwen3-ASR 1.7B (8-bit) | 10.9 % / 4.6 % | 4.3 % / 2.2 % | 4.1 |
+| Whisper large-v3-turbo (int8) | 12.4 % / 4.5 % | 5.0 % / 2.3 % | 9.8 |
+| Jais-ASR (4-bit) | to measure on the PX13 | to measure on the PX13 | — |
+
+Honest limits:
+- FLEURS speakers are Egyptian but read formal Arabic aloud. Street Egyptian Arabic in real voice notes will be harder for every model, which is why option E4 tests 30 of Ali's own voice notes.
+- Speeds are from the cloud CPU; the PX13 will be measured.
+
+Tests: cutting 10,000 recordings, 0 wrong (91.6 % different shapes); held-out 2,500, 0 wrong. Unit tests: a real WAV becomes SRT; a float32 stereo file gives the same result as 16-bit; a non-WAV file is refused.
+
+**5. Practice task for Ali.** In `transcribe.py`, change `PAUSE = 0.35` to `PAUSE = 1.0` and run `python3 -m pytest -q test_transcribe.py`. Do the tests still pass? Think about what happens to a fast talker who only pauses for half a second. Then put it back.
+
+**6. New terms.**
+- transcription / تفريغ الكلام (تحويل الصوت لكتابة)
+- WER (word error rate) / نسبة الكلمات الغلط
+- CER (character error rate) / نسبة الحروف الغلط
+- loudness, dB / علو الصوت، ديسيبل
+- sample rate (16 kHz) / عدد العينات في الثانية
+- WAV, PCM, floating point / ملف صوت خام، أرقام صحيحة، أرقام عشرية
+- SRT subtitles / ملف ترجمة بالتوقيت
+- hallucination (made-up text) / الموديل بيألّف كلام ما اتقالش
+- held-out set / مجموعة اختبار جديدة ما شافهاش الكود قبل كده
+
 ## Lesson 72 — Reading a WhatsApp chat export, and finding each voice note's file (قراءة شات واتساب المُصدَّر، ولقي ملف كل فويس)
 
 **1. What we built and why.**
