@@ -26,6 +26,7 @@ from __future__ import annotations
 import functools
 import hashlib
 import json
+import zlib
 import math
 import os
 import re
@@ -39,7 +40,7 @@ MAX_BOOKS = 500                 # the plan says ~50 books per library; 10x room
 PASSAGE_WORDS = 120             # a passage: about one paragraph; never crosses a page (its page is its citation)
 OVERLAP_WORDS = 30
 DB_NAME = "library.sqlite"
-SCHEMA = 2
+SCHEMA = 3
 
 
 class Refused(Exception):
@@ -151,8 +152,11 @@ def prepare(db: sqlite3.Connection) -> sqlite3.Connection:
             ON DELETE CASCADE, page INTEGER NOT NULL, text TEXT NOT NULL);
         CREATE VIRTUAL TABLE IF NOT EXISTS passage_words USING fts5(words, tokenize='unicode61 remove_diacritics 0');
     """)
-    if "alt" not in [r[1] for r in db.execute("PRAGMA table_info(pages)")]:  # a library made before schema 2
+    cols = [r[1] for r in db.execute("PRAGMA table_info(pages)")]
+    if "alt" not in cols:  # a library made before schema 2
         db.execute("ALTER TABLE pages ADD COLUMN alt TEXT NOT NULL DEFAULT ''")
+    if "ocr" not in cols:  # schema 3 (Lesson 70): 1 = the page's text was read from its picture (OCR)
+        db.execute("ALTER TABLE pages ADD COLUMN ocr INTEGER NOT NULL DEFAULT 0")
     return db
 
 
@@ -555,6 +559,113 @@ def op_add(db, files: list, titles: dict) -> dict:
     return {"added": added, "already": same, "refused": refused}
 
 
+# ---------- reading scanned pages (OCR, Lesson 70) ----------
+# A scanned page is a picture: its text is read with RapidOCR (Apache-2.0) and PaddleOCR's Arabic PP-OCRv5 model
+# (Apache-2.0; it reads English too), from the OCR pack Ali downloads after he says yes. Nothing is sent away.
+
+OCR_SCALE = 3.0  # the page drawn at 216 dpi for reading (small Arabic print needs it)
+
+
+def ocr_line(s: str) -> str:
+    """One OCR line in reading order. The Arabic model gives a line's letters in the order they are drawn (left to
+    right), so each Arabic word is turned around and the words of a mostly-Arabic line are read right to left;
+    English words and numbers stay as they are (rtl_lines)."""
+    toks = [t[::-1] if any(_arabic_letter(c) for c in t) else _ocr_number(t) for t in s.split()]
+    return rtl_lines(" ".join(toks))
+
+
+def _ocr_number(t: str) -> str:
+    """A number with a letter o for a zero ("85o74", "30o", "1,o00") gets its zeros back. Only a word that has a
+    digit and otherwise only o/O and , . % is changed, so real words ("to", "on") are never touched."""
+    if any(c.isdigit() for c in t) and all(c.isdigit() or c in "oO,.%:;" for c in t):
+        return t.replace("o", "0").replace("O", "0")
+    return t
+
+
+def _ocr_engine(ocr_dir: str):
+    """RapidOCR from the OCR pack (`ocr_dir`: its Python libraries in lib/, its models in models/)."""
+    lib = os.path.join(ocr_dir, "lib")
+    if not os.path.isdir(lib):
+        raise Refused("no_ocr_pack", ocr_dir)
+    if lib not in sys.path:
+        sys.path.insert(0, lib)
+    import rapidocr.ch_ppocr_rec.main as recm
+    # RapidOCR turns Arabic lines around with python-bidi (LGPL, not shipped): ocr_line does it here instead
+    recm.validate_rtl_dependency = lambda: None
+    recm.reorder_bidi_for_display = lambda t: tuple(t)
+    from rapidocr import LangRec, RapidOCR
+    m = os.path.join(ocr_dir, "models")
+    return RapidOCR(params={"Rec.lang_type": LangRec.ARABIC, "Rec.model_path": os.path.join(m, "arabic_PP-OCRv5_mobile_rec.onnx"),
+                            "Rec.rec_keys_path": os.path.join(m, "arabic_PP-OCRv5_mobile_rec.keys.txt"), "Global.log_level": "error"})
+
+
+def ocr_image(engine, img) -> str:
+    """The text of one page picture, line by line, top to bottom (lines side by side: right one first if Arabic)."""
+    r = engine(img)
+    if not r.txts:
+        return ""
+    lines = []
+    for box, txt in zip(r.boxes, r.txts):
+        ys = [p[1] for p in box]
+        xs = [p[0] for p in box]
+        lines.append(((min(ys) + max(ys)) / 2, max(ys) - min(ys), min(xs), max(xs), ocr_line(txt)))
+    lines.sort(key=lambda x: x[0])
+    out, row = [], []
+    for ln in lines:  # pieces whose middles are within half a line height are one line
+        if row and abs(ln[0] - row[-1][0]) > 0.5 * max(ln[1], row[-1][1]):
+            out.append(row)
+            row = []
+        row.append(ln)
+    if row:
+        out.append(row)
+    text = []
+    for row in out:
+        ar = sum(1 for x in row if any(_arabic_letter(c) for c in x[4])) * 2 >= len(row)
+        row.sort(key=lambda x: -x[3] if ar else x[2])
+        text.append(" ".join(x[4] for x in row))
+    return "\n".join(text)
+
+
+def op_ocr(db, book: int, path_check: bool, ocr_dir: str, engine=None) -> dict:
+    """Read the book's scanned pages (pages with almost no text) and index what they say. The book file must be the
+    one that was added (same fingerprint); it is only read, never changed."""
+    row = db.execute("SELECT path, sha256, kind FROM books WHERE id = ?", (book,)).fetchone()
+    if not row:
+        raise Refused("no_book", str(book))
+    path, fp, kind = row
+    if kind != "pdf":
+        return {"book": book, "read": 0, "pages": []}
+    if path_check and (not os.path.exists(path) or sha(path) != fp):
+        raise Refused("book_changed", path)
+    todo = [(pg, label) for pg, label, t, a in db.execute("SELECT page, label, text, alt FROM pages WHERE book = ? AND ocr = 0 ORDER BY page", (book,))
+            if len(words(t)) < 3 and len(words(a)) < 3]
+    if not todo:
+        return {"book": book, "read": 0, "pages": []}
+    engine = engine or _ocr_engine(ocr_dir)
+    import pypdfium2 as pdfium
+    doc = pdfium.PdfDocument(path)
+    done = []
+    try:
+        for k, (pg, label) in enumerate(todo):
+            if PROGRESS:
+                PROGRESS(k + 1, len(todo))
+            img = doc[pg - 1].render(scale=OCR_SCALE).to_pil().convert("RGB")
+            import numpy as np  # comes with the OCR pack
+            text = clean_lines(ocr_image(engine, np.array(img)[:, :, ::-1]))
+            with db:
+                db.execute("UPDATE pages SET text = ?, ocr = 1 WHERE book = ? AND page = ?", (text, book, pg))
+                for ptxt in passages_of(text):
+                    pc = db.execute("INSERT INTO passages(book, page, text) VALUES (?,?,?)", (book, pg, ptxt))
+                    db.execute("INSERT INTO passage_words(rowid, words) VALUES (?,?)", (pc.lastrowid, " ".join(words(ptxt))))
+            done.append({"page": pg, "label": label, "words": len(text.split())})
+        with db:
+            left = sum(1 for t, a in db.execute("SELECT text, alt FROM pages WHERE book = ?", (book,)) if len(words(t)) < 3 and len(words(a)) < 3)
+            db.execute("UPDATE books SET empty_pages = ? WHERE id = ?", (left, book))
+    finally:
+        doc.close()
+    return {"book": book, "read": len(done), "pages": done}
+
+
 def op_remove(db, book: int) -> dict:
     row = db.execute("SELECT title FROM books WHERE id=?", (book,)).fetchone()
     if not row:
@@ -617,15 +728,100 @@ def shortest_window(seq: list, want: set) -> int:
     return best
 
 
-def op_search(db, question: str, limit: int = 8) -> dict:
+# ---------- finding by meaning (Lesson 69) ----------
+# The fingerprints themselves live with Rust (library_desk.rs), which asks the meaning model in the engine and compares
+# them; here we only say which passages exist (and whether their text changed), give their texts, and combine.
+
+def passage_key(text: str) -> int:
+    """A short check number of a passage's text: a changed text gets a new fingerprint."""
+    return zlib.crc32(text.encode("utf-8"))
+
+
+def op_passage_keys(db) -> dict:
+    return {"keys": [[pid, passage_key(t)] for pid, t in db.execute("SELECT id, text FROM passages ORDER BY id")]}
+
+
+def op_passage_texts(db, ids: list) -> dict:
+    out = {}
+    for k in range(0, len(ids), 500):
+        part = [int(i) for i in ids[k:k + 500]]
+        q = "SELECT id, text FROM passages WHERE id IN (%s)" % ",".join("?" * len(part))
+        out.update({str(pid): t for pid, t in db.execute(q, part)})
+    return {"texts": out}
+
+
+# How the word ranking and the meaning ranking are combined. Chosen from the measurement in test_library.py
+# (`meaning` generator, real model): the test fails if another way measures clearly better.
+MEANING_WAY = "blend"
+BLEND_WORDS = {"blend": 0.02, "blend05": 0.05, "blend10": 0.10, "blend20": 0.20}  # how much words count next to meaning
+WAYS = ("words", "meaning", "rrf", "rrf2", "blend", "blend05", "blend10", "blend20")
+
+
+def fuse_scores(word: dict, meaning: dict, way: str) -> dict:
+    """word: passage → word score (only passages that share words); meaning: passage → closeness (top ones).
+    Returns passage → combined score (higher first). A passage missing from a list counts as after its last place."""
+    ids = list(dict.fromkeys(list(word) + list(meaning)))
+    if way == "words" or not meaning:
+        return {i: word[i] for i in word}
+    if way == "meaning":
+        return {i: meaning[i] for i in meaning}
+
+    def places(d: dict) -> dict:
+        order = sorted(d, key=lambda i: -d[i])
+        return {i: k for k, i in enumerate(order)}
+    pw, pm = places(word), places(meaning)
+    if way in ("rrf", "rrf2"):
+        wm = 2.0 if way == "rrf2" else 1.0
+        return {i: 1.0 / (61 + pw.get(i, len(word))) + wm / (61 + pm.get(i, len(meaning))) for i in ids}
+    top = max([v for v in word.values()] + [1e-9])
+    ww = BLEND_WORDS.get(way, 0.02)
+    # a passage missing from the meaning list is less close than every listed one: its word points can't lift it
+    # above the last listed passage (a one-item list once let a word-only passage beat the meaning answer)
+    floor = min(meaning.values()) - ww - 1e-6
+    return {i: meaning.get(i, floor) + ww * max(word.get(i, 0.0), 0.0) / top for i in ids}
+
+
+# Everyday words (English, formal Arabic, Egyptian): never "rare", even in a small library where they sit on one page
+# ("when must a shackle be taken out" must not be found by "when must be"). Found by the meaning generator, Lesson 69.
+_COMMON_TEXT = (
+    "a an the and or but if then than when where what which who whom whose why how is are was were be been being am do "
+    "does did done have has had having can could may might must shall should will would of to in on at by for from with "
+    "without into onto out up down over under about after before again all any each every some no not only own same so "
+    "too very just also this that these those it its i me my we our you your he him his she her they them their there "
+    "here as such get got make made please pls ok okay much many more most other another one two "
+    "في من على إلى الى عن مع هذا هذه ذلك تلك هو هي هم هن أن ان إن إذا اذا لا لم لن ما ماذا متى كيف كم هل أو او ثم قد "
+    "كل بعض بين عند عندما التي الذي الذين كان كانت يكون تكون ليس غير أي اي يجب ده دي دول اللي إيه ايه ازاي إزاي امتى "
+    "إمتى فين كام قد ليه عشان علشان بتاع بتاعة يعني لو مش مفيش فيه فيها عايز عاوز ممكن ينفع لازم أنا انا إحنا احنا "
+    "انت إنت هو بقى برضه كده كدا اه أيوه لا"
+)
+COMMON = frozenset(stem(w) for w in _WORD.findall(fold(_COMMON_TEXT)))
+COMMON_MAX = 0.3  # the most an everyday word can weigh (a rare word weighs 1–6)
+
+
+def op_search(db, question: str, limit: int = 8, meaning=None, way: str = "") -> dict:
+    """meaning (optional): [[passage, closeness], …] from Rust, the passages closest in meaning to the question."""
+    way = way if way in WAYS else MEANING_WAY
+    mean = {}
+    for item in meaning or []:
+        try:
+            mean[int(item[0])] = float(item[1])
+        except (TypeError, ValueError, IndexError):
+            continue
     mq = _match_query(question)
-    if not mq:
+    if not mq and not mean:
         return {"results": []}
     qwords = set(words(question))
-    rows = db.execute("SELECT p.id, p.book, p.page, p.text, b.title, pg.label, bm25(passage_words) AS s "
+    rows = [] if not mq else db.execute("SELECT p.id, p.book, p.page, p.text, b.title, pg.label, pg.ocr, bm25(passage_words) AS s "
                       "FROM passage_words JOIN passages p ON p.id = passage_words.rowid "
                       "JOIN books b ON b.id = p.book JOIN pages pg ON pg.book = p.book AND pg.page = p.page "
                       "WHERE passage_words MATCH ? ORDER BY s LIMIT ?", (mq, max(limit * 25, 200))).fetchall()
+    have_rows = {r[0] for r in rows}
+    missing = [pid for pid in mean if pid not in have_rows]
+    for k in range(0, len(missing), 500):  # passages found only by meaning: no shared words, no bm25
+        part = missing[k:k + 500]
+        rows += db.execute("SELECT p.id, p.book, p.page, p.text, b.title, pg.label, pg.ocr, 0.0 FROM passages p "
+                           "JOIN books b ON b.id = p.book JOIN pages pg ON pg.book = p.book AND pg.page = p.page "
+                           "WHERE p.id IN (%s)" % ",".join("?" * len(part)), part).fetchall()
     # more of the question's different words on the passage beats one word many times (bm25 alone can't see that);
     # a rare word counts more than a common one ("في", "the"): each word weighs log(passages / passages that have it)
     total = db.execute("SELECT COUNT(*) FROM passages").fetchone()[0] or 1
@@ -635,9 +831,12 @@ def op_search(db, question: str, limit: int = 8) -> dict:
             have_w = db.execute("SELECT COUNT(*) FROM passage_words WHERE passage_words MATCH ?",
                                 ('"' + w.replace('"', "") + '"',)).fetchone()[0]
             weight[w] = math.log((total + 1) / (have_w + 0.5)) if have_w else 0.0
+            if w in COMMON:
+                weight[w] = min(weight[w], COMMON_MAX)
     full = sum(weight.values()) or 1.0
     scored = []
-    for pid, bid, page, text, title, label, s in rows:
+    in_words = have_rows
+    for pid, bid, page, text, title, label, ocr, s in rows:
         seq = words(text)
         have = set(seq)
         cover = sum(v for w, v in weight.items() if w in have) / full
@@ -645,23 +844,28 @@ def op_search(db, question: str, limit: int = 8) -> dict:
         rare = {w for w in have & qwords if weight.get(w, 0) >= 1.0}  # common words ("في", "the") are everywhere
         # how much of the question is written close together (2 words of slack for a number or a small word)
         near = (sum(weight[w] for w in rare) / full) * min(1.0, (len(rare) + 2) / shortest_window(seq, rare)) if rare else 0.0
-        scored.append((cover * 20 + near * 10 - s, pid, bid, page, text, title, label))
+        scored.append((cover * 20 + near * 10 - s, pid, bid, page, text, title, label, ocr))
+    if mean:
+        fused = fuse_scores({x[1]: x[0] for x in scored if x[1] in in_words}, mean, way)
+        scored = [(fused[x[1]],) + x[1:] for x in scored if x[1] in fused]
     scored.sort(key=lambda x: -x[0])
     seen, out = set(), []
-    for sc, pid, bid, page, text, title, label in scored:
+    for sc, pid, bid, page, text, title, label, ocr in scored:
         if (bid, page) in seen:
             continue  # one result per page: the page is what's cited
         seen.add((bid, page))
         out.append({"book": bid, "title": title, "page": page, "label": label, "score": round(sc, 4),
                     "passage": text, "snippet": _snippet(text, qwords), "cite": f"[{title}, p. {label}]"})
+        if ocr:  # read from a page picture (OCR): a number can be missing or misread — the AI checks the page picture
+            out[-1]["scanned"] = True
         if len(out) >= limit:
             break
     return {"results": out}
 
 
-def op_by_book(db, question: str, per_book: int = 2, books: int = 10) -> dict:
+def op_by_book(db, question: str, per_book: int = 2, books: int = 10, meaning=None) -> dict:
     """Each book, then combine: the best passages of every book that has something."""
-    found = op_search(db, question, limit=200)["results"]
+    found = op_search(db, question, limit=200, meaning=meaning)["results"]
     groups: dict = {}
     for r in found:
         g = groups.setdefault(r["book"], {"book": r["book"], "title": r["title"], "results": []})
@@ -956,9 +1160,18 @@ def run(spec: dict, lib_dir: str) -> dict:
         if op == "list":
             return op_list(db)
         if op == "search":
-            return op_search(db, str(spec.get("question", ""))[:2000], int(spec.get("limit", 8)))
+            return op_search(db, str(spec.get("question", ""))[:2000], int(spec.get("limit", 8)), spec.get("meaning"), str(spec.get("way", "")))
         if op == "by_book":
-            return op_by_book(db, str(spec.get("question", ""))[:2000], int(spec.get("per_book", 2)), int(spec.get("books", 10)))
+            return op_by_book(db, str(spec.get("question", ""))[:2000], int(spec.get("per_book", 2)), int(spec.get("books", 10)), spec.get("meaning"))
+        if op == "ocr":
+            return op_ocr(db, int(spec.get("book", -1)), True, str(spec.get("ocr_dir", "")))
+        if op == "passage_keys":
+            return op_passage_keys(db)
+        if op == "passage_texts":
+            ids = spec.get("ids") or []
+            if not isinstance(ids, list):
+                raise Refused("bad_request", "ids")
+            return op_passage_texts(db, ids[:20_000])
         if op == "picture":
             r = op_picture(db, lib_dir, int(spec.get("book", -1)), str(spec.get("page", "")), str(spec.get("mark", ""))[:2000])
             if spec.get("inline") and r["picture"]:

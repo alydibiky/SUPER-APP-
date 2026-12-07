@@ -272,3 +272,96 @@ fn the_cited_page() {
     assert_eq!(desk.page(&id, bid, "1", "Keep"), Err("book_changed".into()));
     let _ = std::fs::remove_dir_all(&d);
 }
+
+// ---------- Lesson 69: finding by meaning ----------
+
+/// A pretend meaning model: each text becomes counts of a few ideas (ground, power, oil), whatever the language.
+/// Counts how many texts it was given, so a test can see fingerprints are made once.
+fn pretend_meaning(seen: Arc<std::sync::atomic::AtomicUsize>) -> Arc<superapp_desktop_lib::library_meaning::Embed> {
+    const IDEAS: [&[&str]; 3] = [&["soil", "ground", "الأرض", "رخوة", "طرية", "صلبة"], &["power", "cable", "كهرباء", "الكهرباء"], &["oil", "زيت", "الزيت"]];
+    Arc::new(move |texts: &[String]| {
+        seen.fetch_add(texts.len(), std::sync::atomic::Ordering::SeqCst);
+        Ok(texts.iter().map(|t| {
+            // whole words only ("soil" is not "oil")
+            let tw: Vec<&str> = t.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+            IDEAS.iter().map(|ws| tw.iter().filter(|w| ws.contains(w)).count() as f32 + 0.01).collect()
+        }).collect())
+    })
+}
+
+#[test]
+fn meaning_finds_an_arabic_page_for_an_english_question() {
+    let d = tmp("meaning");
+    let Some(desk) = desk(&d) else { return };
+    let lib = desk.create("Crane manuals", 1).unwrap();
+    let ar = book(&d, "دليل الونش.txt", "قبل فرد الأرجل يجب أن تكون الأرض تحت كل قاعدة صلبة ومستوية، ولا تقبل الأرض الرخوة.");
+    let en = book(&d, "Cab manual.txt", "Set up the cab seat before work. The cab has a radio and a fan. Check the oil level every morning.");
+    desk.add(&lib.id, &[ar, en], &mut |_| {}).unwrap();
+    let chat = ChatDesk::default().with_library(desk.clone());
+    let q = "can I set up the crane on soft soil";
+    let rounds = || vec![ans("", vec![call(json!({ "question": q }))]), ans("Only on firm ground.", vec![])];
+    let tool_said = |bodies: &[serde_json::Value]| -> serde_json::Value {
+        let m = bodies[1]["messages"].as_array().unwrap().iter().rev().find(|m| m["role"] == "tool").unwrap().clone();
+        serde_json::from_str(m["content"].as_str().unwrap()).unwrap()
+    };
+    // no meaning model: words only, and the AI is told so; the Arabic page shares no word with the question
+    let (_, _, bodies) = turn(&chat, rounds(), q);
+    let t = tool_said(&bodies);
+    assert_eq!(t["found_by"], "words (the meaning model is not available now)");
+    assert!(!t.to_string().contains("دليل الونش"), "{t}");
+    // with the meaning model: every passage fingerprinted (kept in meaning.bin), the Arabic page found first
+    let seen = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    chat.set_library_meaning(Some(pretend_meaning(seen.clone())));
+    let (_, _, bodies) = turn(&chat, rounds(), q);
+    let t = tool_said(&bodies);
+    assert_eq!(t["found_by"], "words + meaning", "{t}");
+    assert!(t["passages"][0]["cite"].as_str().unwrap().starts_with("[دليل الونش, p."), "{t}");
+    let first = seen.load(std::sync::atomic::Ordering::SeqCst);
+    assert!(first >= 3, "2 passages + the question: {first}");
+    assert!(d.join("data").join(&lib.id).join("meaning.bin").exists());
+    // the next search makes no fingerprint again: only the question's
+    turn(&chat, rounds(), q);
+    assert_eq!(seen.load(std::sync::atomic::Ordering::SeqCst), first + 1);
+    // a book removed: its fingerprints go too (the store follows library.py's passages)
+    let books = desk.books(&lib.id).unwrap();
+    let arb = books["books"].as_array().unwrap().iter().find(|b| b["title"] == "دليل الونش").unwrap()["book"].as_i64().unwrap();
+    desk.remove(&lib.id, arb).unwrap();
+    let (_, _, bodies) = turn(&chat, rounds(), q);
+    assert!(!tool_said(&bodies).to_string().contains("دليل الونش"));
+    let store = superapp_desktop_lib::library_meaning::Store::load(&d.join("data").join(&lib.id).join("meaning.bin"));
+    assert_eq!(store.items.len(), 1, "only the cab manual's passage is left");
+    // a meaning model that fails: words, and the AI is told
+    chat.set_library_meaning(Some(Arc::new(|_: &[String]| Err("engine down".to_string()))));
+    std::fs::remove_file(d.join("data").join(&lib.id).join("meaning.bin")).unwrap();
+    let (_, _, bodies) = turn(&chat, rounds(), q);
+    assert_eq!(tool_said(&bodies)["found_by"], "words (the meaning model did not answer)");
+}
+
+/// The same with the REAL meaning model (SA_E5_PORT: a llama-server with multilingual-e5-small, `--embeddings
+/// --pooling mean`); SKIPPED without it. English and Egyptian questions, Arabic and English books.
+#[test]
+fn meaning_with_the_real_model() {
+    let Some(port) = std::env::var("SA_E5_PORT").ok().and_then(|p| p.parse::<u16>().ok()) else { println!("SKIPPED: set SA_E5_PORT"); return };
+    let d = tmp("meaning_real");
+    let Some(desk) = desk(&d) else { return };
+    let lib = desk.create("Crane manuals", 1).unwrap();
+    let ar = book(&d, "دليل الونش.txt", "قبل فرد الأرجل يجب أن تكون الأرض تحت كل قاعدة صلبة ومستوية، ولا تقبل الأرض الرخوة ولا الخنادق المغطاة.");
+    let oil = book(&d, "Service book.txt", "Change the hydraulic oil every 2,000 operating hours or once a year, and replace the return filter at the same time.");
+    let cab = book(&d, "Cab manual.txt", "Set up the cab seat before work. The cab has a radio and a fan. Keep this book in the cab.");
+    desk.add(&lib.id, &[ar, oil, cab], &mut |_| {}).unwrap();
+    let chat = ChatDesk::default().with_library(desk.clone());
+    chat.set_library_meaning(Some(Arc::new(move |t: &[String]| superapp_engine::meaning::embed(port, None, t, std::time::Duration::from_secs(60)))));
+    // Known limit (measured 2026-12-07): the small model does NOT link "is it okay to set up the crane on soft soil"
+    // to the Arabic page (cab page 0.789, the right Arabic page 0.752). Printed below, never counted as a pass.
+    for (q, want) in [("الأرض لازم تكون عاملة إزاي تحت الرجول", "[دليل الونش"), ("الزيت بتاع المكابس بيتغير إمتى", "[Service book"), ("how often is the hydraulic fluid replaced", "[Service book")] {
+        let (_, _, bodies) = turn(&chat, vec![ans("", vec![call(json!({ "question": q }))]), ans("ok", vec![])], q);
+        let m = bodies[1]["messages"].as_array().unwrap().iter().rev().find(|m| m["role"] == "tool").unwrap().clone();
+        let t: serde_json::Value = serde_json::from_str(m["content"].as_str().unwrap()).unwrap();
+        assert_eq!(t["found_by"], "words + meaning");
+        assert!(t["passages"][0]["cite"].as_str().unwrap().starts_with(want), "{q}: {t}");
+    }
+    let q = "is it okay to set up the crane on soft soil";
+    let (_, _, bodies) = turn(&chat, vec![ans("", vec![call(json!({ "question": q }))]), ans("ok", vec![])], q);
+    let m = bodies[1]["messages"].as_array().unwrap().iter().rev().find(|m| m["role"] == "tool").unwrap().clone();
+    println!("known limit (English question → Arabic page): first = {}", m["content"].as_str().unwrap().split("\"cite\":").nth(1).unwrap_or("").chars().take(30).collect::<String>());
+}

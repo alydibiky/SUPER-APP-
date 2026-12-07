@@ -337,6 +337,8 @@ pub struct ChatDesk {
     pub library: Option<std::sync::Arc<crate::library_desk::LibraryDesk>>,
     /// LIB-U1: Ali's 📚 pick for this chat (None = the AI picks the library that fits).
     lib_choice: Mutex<Option<String>>,
+    /// Lesson 69: the meaning model for the library search during this answer (set when it fits in memory).
+    lib_meaning: Mutex<Option<std::sync::Arc<crate::library_meaning::Embed>>>,
 }
 
 /// One event changes the turn being saved, the same way the screen's `apply` does.
@@ -922,6 +924,8 @@ impl ChatDesk {
     /// LIB-U1: Ali's 📚 button or "Change": this library for this chat (None = the AI picks again).
     pub fn choose_library(&self, id: Option<String>) { *self.lib_choice.lock().unwrap() = id; }
     pub fn library_choice(&self) -> Option<String> { self.lib_choice.lock().unwrap().clone() }
+    /// Lesson 69: the meaning model the library search may use (None = words only).
+    pub fn set_library_meaning(&self, e: Option<std::sync::Arc<crate::library_meaning::Embed>>) { *self.lib_meaning.lock().unwrap_or_else(|e| e.into_inner()) = e; }
 
     pub fn with_library(mut self, d: std::sync::Arc<crate::library_desk::LibraryDesk>) -> Self {
         self.library = Some(d);
@@ -950,13 +954,26 @@ impl ChatDesk {
             },
         };
         let everything = args["everything"] == true;
-        let spec = if everything { serde_json::json!({ "op": "by_book", "question": q, "per_book": 2, "books": 12 }) } else { serde_json::json!({ "op": "search", "question": q, "limit": 8 }) };
+        let mut spec = if everything { serde_json::json!({ "op": "by_book", "question": q, "per_book": 2, "books": 12 }) } else { serde_json::json!({ "op": "search", "question": q, "limit": 8 }) };
+        // Lesson 69: the passages closest in meaning, when the meaning model is ready and every passage has its
+        // fingerprint (made now, a little at a time); otherwise by words, and the AI is told
+        let embed = self.lib_meaning.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let how_found = match embed {
+            None => "words (the meaning model is not available now)".to_string(),
+            Some(e) => match desk.meaning_list(&lib, q, &*e, crate::library_meaning::SYNC_BUDGET) {
+                Ok((Some(list), _)) => { spec["meaning"] = serde_json::json!(list); "words + meaning".to_string() }
+                Ok((None, p)) => format!("words (meaning still being prepared: {} of {} passages)", p.done, p.total),
+                Err(_) => "words (the meaning model did not answer)".to_string(),
+            },
+        };
         match desk.call(&lib, &spec) {
             Ok(r) => {
                 let (books, nothing) = (r["books_in_library"].as_u64().unwrap_or(0) as u32, r["books_with_nothing"].as_u64().unwrap_or(0) as u32);
                 let keep_every = everything || used.as_ref().is_some_and(|u| u.2);
                 *used = Some((lib.clone(), how, keep_every, if everything { books } else { used.as_ref().map(|u| u.3).unwrap_or(0) }, if everything { nothing } else { used.as_ref().map(|u| u.4).unwrap_or(0) }));
-                ToolOut::ok(for_model(&r, everything, &lib))
+                let mut out = for_model(&r, everything, &lib);
+                out["found_by"] = serde_json::json!(how_found);
+                ToolOut::ok(out)
             }
             Err(e) => ToolOut::err(&e),
         }
@@ -2152,6 +2169,19 @@ impl ChatDesk {
         let today = self.today.lock().unwrap().clone();
         let msgs = messages(today.as_deref(), note.as_deref(), &self.history(), text);
         let mut tool_texts: Vec<String> = vec![];
+        // Lesson 69: a library with books → the meaning model helps its search, only when it fits next to the chat
+        // model without pushing anything out (the same rule as the web search, R3)
+        let has_books = self.library.as_ref().is_some_and(|d| !d.list().is_empty()); // (a quick look: no helper call)
+        let lib_embed: Option<std::sync::Arc<crate::library_meaning::Embed>> = if has_books {
+            let now_models: Vec<(String, &str, Option<u64>)> = host.models().into_iter().map(|m| (m.id, m.state, m.size_mb)).collect();
+            let loaded = now_models.iter().any(|m| m.0 == superapp_engine::meaning::ID && m.1 == "loaded");
+            let ok = loaded || (web_turn::meaning_fits(&now_models, host.budget_mb(), host.reserve_mb) && {
+                let l = host.load(superapp_engine::meaning::ID);
+                l.ok && l.unloaded.is_empty()
+            });
+            ok.then(|| std::sync::Arc::new(move |t: &[String]| superapp_engine::meaning::embed(port, Some(superapp_engine::meaning::ID), t, std::time::Duration::from_secs(60))) as std::sync::Arc<crate::library_meaning::Embed>)
+        } else { None };
+        self.set_library_meaning(lib_embed);
         let r = self.answer_with_tools(
             &mut |body, on| stream::post(port, body, &cancel, on),
             &model,

@@ -266,6 +266,26 @@ impl LibraryDesk {
         if r["ok"] == true { Ok(r) } else { Err(r["why"].as_str().unwrap_or("failed").to_string()) }
     }
 
+    /// Lesson 69: the passages closest in meaning to `q` (for library.py to combine with its words), after bringing
+    /// the library's fingerprints up to date within `budget`. None + the progress while some passages still have no
+    /// fingerprint (the search is then by words alone).
+    pub fn meaning_list(&self, l: &Library, q: &str, embed: &crate::library_meaning::EmbedFn, budget: Duration)
+        -> Result<crate::library_meaning::Closest, String> {
+        use crate::library_meaning as m;
+        let r = self.call(l, &json!({ "op": "passage_keys" }))?;
+        let keys: Vec<(i64, u32)> = r["keys"].as_array().into_iter().flatten()
+            .filter_map(|k| Some((k.get(0)?.as_i64()?, k.get(1)?.as_u64()? as u32))).collect();
+        let mut texts = |ids: &[i64]| -> Result<std::collections::HashMap<i64, String>, String> {
+            let t = self.call(l, &json!({ "op": "passage_texts", "ids": ids }))?;
+            Ok(t["texts"].as_object().into_iter().flatten().filter_map(|(k, v)| Some((k.parse().ok()?, v.as_str()?.to_string()))).collect())
+        };
+        let path = self.dir(l).join("meaning.bin");
+        let p = m::sync(&path, &keys, &mut texts, embed, budget)?;
+        if !p.ready || p.total == 0 { return Ok((None, p)); }
+        let qv = embed(&[m::as_query(q)])?.pop().ok_or("meaning: no fingerprint")?;
+        Ok((Some(m::Store::load(&path).closest(&qv, m::TOP)), p))
+    }
+
     pub fn view(&self, l: &Library) -> LibView {
         let books = self.call(l, &json!({ "op": "list" })).ok();
         let list = books.as_ref().and_then(|b| b["books"].as_array().cloned()).unwrap_or_default();
@@ -355,7 +375,7 @@ pub fn spec(libs: &[LibView]) -> ToolSpec {
     let names: Vec<String> = libs.iter().map(|l| format!("\"{}\" ({} books)", l.name, l.books)).collect();
     ToolSpec {
         name: "library_search".into(),
-        description: format!("Search the user's own book libraries (on this laptop) and get passages with their book and page. Libraries: {}. Use it whenever a question may be answered by these books. Answer ONLY from the passages, and end every fact with its citation exactly as given in \"cite\", e.g. [Mobile Crane Operating Manual, p. 42]. Quote word-for-word when you quote. If the passages don't say it, say the books don't say it. With everything=true you get what EACH book says (and how many books have nothing): write a short part per book (the book's name in bold, its facts with their citations), then \"Together:\" in one or two sentences, and say how many other books had nothing.", if names.is_empty() { "none yet".into() } else { names.join(", ") }),
+        description: format!("Search the user's own book libraries (on this laptop) and get passages with their book and page. Libraries: {}. Use it whenever a question may be answered by these books. Answer ONLY from the passages, and end every fact with its citation exactly as given in \"cite\", e.g. [Mobile Crane Operating Manual, p. 42]. Quote word-for-word when you quote. If the passages don't say it, say the books don't say it. A passage with \"scanned\": true was read from a page picture: a number in it can be missing or misread, so after such a number add \"(read from a scanned page; check the page)\". With everything=true you get what EACH book says (and how many books have nothing): write a short part per book (the book's name in bold, its facts with their citations), then \"Together:\" in one or two sentences, and say how many other books had nothing.", if names.is_empty() { "none yet".into() } else { names.join(", ") }),
         parameters: json!({
             "type": "object",
             "properties": {
@@ -433,6 +453,7 @@ mod tests {
         assert!(m.contains("[Site Safety Rules 2024, p. 7] after \"Keep 3 m from power lines.\": a number in this sentence is not on that page"));
         let s = spec(&[LibView { name: "Crane manuals".into(), books: 18, ..Default::default() }]);
         assert!(s.description.contains("\"Crane manuals\" (18 books)"));
+        assert!(s.description.contains("scanned page; check the page"), "the AI is told OCR numbers can be wrong");
         let r = json!({ "results": [{ "cite": "[A, p. 1]", "passage": "text", "path": "C:/secret" }] });
         assert_eq!(for_model(&r, false, &lib("a", "Crane manuals")).to_string(), r#"{"library":"Crane manuals","passages":[{"cite":"[A, p. 1]","text":"text"}]}"#);
     }

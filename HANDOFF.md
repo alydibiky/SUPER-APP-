@@ -15,6 +15,14 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-07 (24) — Meaning search for libraries built; scanned-page reader engine built (Ali: "do the still-open that doesn't need my laptop")
+- **Done:** meaning search: `library.py` (`fuse_scores` blend, `passage_keys`/`passage_texts`, `COMMON` everyday-word cap 0.3, missing-from-list floor fix), Rust `library_meaning.rs` (fingerprints in `<lib>/meaning.bin`, 8 s sync per search), `library_desk.rs` `meaning_list`, `chat.rs` (`found_by`, model loaded only if it fits). OCR engine: `library.py` schema 3 (`pages.ocr`), `op_ocr`, `ocr_line` (Arabic order without python-bidi, LGPL), `_ocr_number` (o→0 inside numbers), results from scanned pages carry `"scanned": true` and the AI is told to flag their numbers. Tests `test_meaning.py`, `test_ocr.py`. Options page `mockups/ocr_options.html` (S/D/P). Lesson 69; PLAN progress.
+- **Numbers:** meaning (real model) 10,000 HARD top1/top3 words 35.8/43.3 → blend 41.3/54.3 %; held-out 2,500: 34.9/41.2 → 41.9/54.9 %. Word find with the cap: 98.7 % / 99.95 % (unchanged). OCR 20 scanned books (37 pages): fact found first 91.9 %, words 83.5 %, numbers 55.2 % (scale 3 beats 4). 60-book + 30 held-out OCR run was still going at this commit.
+- **Known limits:** e5-small is weak English→Arabic; the Arabic OCR model drops some numbers inside long Arabic lines (a second "digit reader" was tried and misread "6" as "2", so not used).
+- **Not done:** publish the OCR options page and get Ali's picks; OCR pack (pinned wheels, 122.6 MB, asks first) after the pick; Lesson 70; PX13 real run.
+- **Next step:** read `scratchpad ocr_main.json / ocr_held.json`, put numbers in Lesson 70 + the options page, publish it, log in MOCKUPS.md.
+- **Lesson:** Lesson 69 — Finding a library page by meaning, not only by words (Lesson 70 to follow).
+
 ### 2026-12-07 (23) — Libraries screens built (LIB-U1–U12, Ali's OK)
 - **Done:** Rust `src-tauri/src/library_desk.rs` (libraries, add with progress, remove, watch folder + 60 s scan, page, check) + 11 Tauri commands; chat: `library_search` tool, citation check loop (3 tries) → `library` / `citations` events, saved with the chat. Front end: `library.ts`, `libraryText.ts`, `LibAnswer.tsx` (chips, notes, page viewer, picker, add card), `LibrariesScreen.tsx`, sidebar 📚 Libraries, ChatScreen wiring, styles (light + dark, phone). Python `library.py`: progress lines, `scan`, per-citation `cites`, `split_lines` + `column_order`. Lesson 68 (+ Lesson 67's final numbers), PLAN progress, MOCKUPS.
 - **Tests:** vitest 269 passed (new `tests/library.test.ts`: chips / orders / lines, each 10,000 HARD + 2,500 held-out: 0 wrong; shapes 69 / 89 / 81 %); Rust all desktop tests pass, clippy clean; pytest library 9 passed; picture 1,002: 0 wrong, held-out 300: 0 wrong, PDF 109/109; `scripts/shot_library.cjs` 4 × all checks passed → `docs/img/library_*`.

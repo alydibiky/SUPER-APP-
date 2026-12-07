@@ -3299,3 +3299,60 @@ The screen only **draws**: whether a chip is gold or coral comes from Rust + `li
 
 Numbers (2026-12-07): 📖 chips 10,000 HARD: 0 wrong (69.2 % different shapes), held-out 2,500: 0 wrong; "add these to my …" 10,000 HARD: 0 wrong (88.8 %), held-out 2,500: 0 wrong (it caught "ممكن تضيف" not being understood; fixed); the lines under an answer 10,000: 0 wrong (81.2 %), held-out 2,500: 0 wrong (they caught "1 citations" and spaces inside the quote; fixed). Rust: all desktop tests pass, clippy clean; vitest 269 passed; screenshots 4 × all checks passed.
 
+
+## Lesson 69 — Finding a library page by meaning, not only by words (البحث في المكتبة بالمعنى، مش بالكلمات بس)
+
+**1. What we built and why.**
+*Everyday analogy:* a librarian who only matches words can't help when you ask "can I set up on soft soil?" but the manual says "الأرض يجب أن تكون صلبة". A good librarian knows both mean the same thing. That is meaning search: every paragraph gets a "meaning fingerprint" (بصمة المعنى), a list of 384 numbers. Paragraphs that mean the same thing get close fingerprints, whatever language or words they use.
+*The real thing:* the small meaning model (multilingual-e5-small, MIT, already in the app for web search) runs in the engine on the laptop. Rust keeps every passage's fingerprint in `<library>/meaning.bin`, tied to a check number of the passage's text, so a changed or removed passage loses its old fingerprint. Each search:
+1. Rust makes missing fingerprints for up to 8 s, saves them, and finds the 200 passages closest in meaning to the question.
+2. `library.py` blends the two scores: **meaning + 0.02 × (word score ÷ best word score)**. The 0.02 was chosen by measurement, not by taste.
+3. Until every passage has its fingerprint, the search is by words alone, and the AI is told so in `found_by` ("words (meaning still being prepared: 1,200 of 4,212 passages)").
+
+**2. The key code** (`library.py`):
+```python
+def fuse_scores(word, meaning, way):
+    if way == "words" or not meaning:          # no meaning list → the word search, unchanged
+        return dict(word)
+    top = max(list(word.values()) + [1e-9])    # the best word score, to scale words to 0..1
+    ww = BLEND_WORDS.get(way, 0.02)            # how much words count (measured: 0.02 is best)
+    floor = min(meaning.values()) - ww - 1e-6  # not in the meaning list = less close than all in it
+    return {i: meaning.get(i, floor) + ww * max(word.get(i, 0.0), 0.0) / top
+            for i in set(word) | set(meaning)} # meaning leads; shared words break near-ties
+```
+
+**3. Safety.**
+- *Wrong answers:* every page is still cited, and code still checks each 📖 against the page (Lesson 68). Meaning only changes which pages the AI reads first.
+- *Two bugs the measurement found:*
+  - In a small library, everyday words ("when", "must", "لازم") looked "rare" and pulled up the wrong page. They are now capped at 0.3 (`COMMON`). The word search stayed as good: 98.7 % first, 99.95 % in the top 3 on 10,000.
+  - A passage missing from the meaning list counted as close as the last one listed, so its word points could lift it above the real answer. It now always ranks below every listed passage.
+- *Honest limit:* the small model is weak from English questions to Arabic pages. The real-model test prints this case instead of hiding it. A bigger meaning model is an option for Ali.
+- *Privacy:* the model runs on the laptop; nothing is sent. It loads only when it fits next to the chat model.
+- *Your files:* `meaning.bin` is written to a `.part` file first, then renamed, so a crash never leaves half a file. A damaged file is simply made again.
+
+**4. How it looks.** Nothing new on screen. In the chat, the answer can now come from the Arabic page for an English question. Diagram:
+```
+question ──► meaning model ──► 200 closest passages ─┐
+         └─► word search (library.py) ───────────────┴─► blend ─► pages for the AI ─► 📖 checked
+```
+
+**5. Practice task.** In `test_meaning.py` → `Always.test_fuse`, add a case: word = {1: 5.0, 2: 9.0}, meaning = {1: 0.80, 2: 0.70}. Work out by hand which passage wins with "blend" (1: 0.80 + 0.02 × 5/9 = 0.811; 2: 0.70 + 0.02 = 0.72), then assert it. Then try "blend20" and see whether the answer changes.
+
+**6. New terms.**
+| English | Egyptian Arabic |
+|---|---|
+| meaning fingerprint (embedding) | بصمة المعنى (أرقام بتوصف معنى الجملة) |
+| cosine similarity | قد إيه بصمتين قريبين من بعض |
+| fusion / blend | دمج النتيجتين |
+| held-out set | اختبار جديد ماشافهوش الكود قبل كده |
+| everyday word (stop word) | كلمة عادية (زي "في"، "لازم") |
+| sync | مزامنة (تحديث البصمات) |
+
+Numbers (2026-12-07, real model, 10,000 generated libraries, HARD: 6,455 different shapes; held-out 2,500 new seeds), top 1 / top 3:
+| way | 10,000 | held-out 2,500 |
+|---|---|---|
+| words only (before) | 35.8 / 43.3 % | 34.9 / 41.2 % |
+| meaning only | 39.1 / 50.9 % | 40.3 / 51.9 % |
+| **blend (built)** | **41.3 / 54.3 %** | **41.9 / 54.9 %** |
+
+These cases are made hard on purpose: near-miss pages, reworded questions, and English questions for Arabic pages. Asking in another language than the page: 11.2 → 20.1 % (held-out). Egyptian questions: 30.6 → 34.4 %. Rust: the library tests pass, clippy clean.

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scanned pages: options</title>
+<meta name="claude:search" content="Options page for reading scanned book pages in a desktop app: where the app offers it, the ask-before-download sheet and the reading progress. Each option is a mock-up of the app window with a checkbox and a note box, and a bar at the bottom copies the picks.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a product mock-up page in the app's own agreed look
+   IDEA code runner, maths solver, files, memory, skills: 4 looks each, exact parts by code
+   PICTURE each option is the app window answering one real question, numbers from the real engine
+   COLOUR N5: white glass + gold buttons by day, Nile teal-black by night, coral for "needs you"
+   TYPE IBM Plex Sans + IBM Plex Sans Arabic
+   LAYOUT one column of options, each = header + window + note; sticky picks bar at the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.12));--blue:light-dark(#2563eb,#7aa7ff);--violet:light-dark(#7c3aed,#a78bfa);--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:120px}
+[dir=rtl] body,[dir=rtl] .w{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",system-ui,sans-serif}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+.lead{max-width:70ch;color:var(--mute);margin:0}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+.lang{display:flex;gap:6px}
+button{font:inherit;cursor:pointer}
+.lang button,.chip{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px}
+.lang button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:transparent}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.fact b{display:block;font-size:20px;white-space:nowrap}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:12px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:22px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold)}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 12px;max-width:80ch}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.lang button:focus-visible,.oh input:focus-visible,.w button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* the app window */
+.w{display:grid;grid-template-columns:56px 190px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{grid-row:1/3;background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff}
+.sd{background:var(--side);color:#dcecea;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.sd .nb{background:#e9b949;color:#1a1406;border-radius:9px;text-align:center;padding:7px;font-weight:600}
+.sd small{color:#8fb3b0;margin-top:8px;font-size:12px}
+.sd span{padding:6px 8px;border-radius:7px}
+.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:18px;display:flex;flex-direction:column;gap:14px;min-height:430px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}
+.st b{color:var(--teal)}
+.mt{font-size:22px;font-weight:600;margin:0;line-height:1.2}
+.ms{color:var(--mute);margin:-8px 0 0}
+.card{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.grow{flex:1 1 12em}
+.name{font-weight:600}
+.sub{color:var(--mute);font-size:13px}
+.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;white-space:nowrap}
+.t-ok{background:var(--teal2);color:var(--teal)}.t-dl{background:var(--gold2);color:var(--gold)}.t-av{background:var(--soft);color:var(--mute);border:1px solid var(--line)}.t-warn{background:var(--coral2);color:var(--coral)}
+.btn{border:0;border-radius:9px;padding:8px 14px;min-height:38px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--gold)}
+.mem{display:flex;height:46px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--soft)}
+.mem>i{display:flex;align-items:center;padding:0 8px;font-style:normal;font-size:12px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden}
+.ghost{background:repeating-linear-gradient(135deg,var(--gold2) 0 8px,transparent 8px 16px)!important;color:var(--gold)!important;border-inline-start:2px dashed var(--gold)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-inline-end:6px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.seat{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--soft);display:flex;flex-direction:column;gap:6px}
+.seat .tag{align-self:flex-start}
+.seat h4{margin:0;font-size:13px;color:var(--mute);font-weight:500}
+.check{font-size:13px;padding:8px 10px;border-radius:9px;background:var(--teal2);color:var(--teal)}
+.check.bad{background:var(--coral2);color:var(--coral)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12px;color:var(--mute);font-weight:500}
+td.r,th.r{text-align:end}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.step{border-radius:10px;padding:8px 10px;border:1px solid var(--line);font-size:13px}
+.step.done{background:var(--teal2);color:var(--teal)}.step.now{background:var(--gold2);border-color:var(--gold);font-weight:600}
+.ask{border:1px solid var(--gold);background:var(--gold2);border-radius:12px;padding:12px}
+.scroll{overflow-x:auto}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:14px}
+@media(max-width:860px){.w{grid-template-columns:48px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(max-width:600px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.mn{padding:12px}.hide-s{display:none}table{font-size:13px}}
+.you{align-self:flex-end;background:var(--gold2);border:1px solid color-mix(in srgb,var(--gold) 35%,transparent);border-radius:14px;padding:8px 14px;max-width:80%}
+.ans{display:flex;flex-direction:column;gap:8px}
+.meta{font-size:12px;color:var(--mute)}
+.web{border:1px solid var(--teal);background:var(--teal2);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.web b{color:var(--teal)}
+.sent{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:var(--win);border:1px dashed var(--line);border-radius:8px;padding:4px 8px;direction:ltr;unicode-bidi:plaintext}
+.src{display:flex;flex-wrap:wrap;gap:6px}
+.src span{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;background:var(--win)}
+.warnc{border:1px solid var(--coral);background:var(--coral2);border-radius:12px;padding:10px 12px}
+.comp{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--win);margin-top:auto}
+.comp .ph{flex:1;color:var(--mute)}
+.globe{border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:var(--win);color:var(--ink);white-space:nowrap}
+.globe.hot{border-color:var(--teal);background:var(--teal2);color:var(--teal);box-shadow:0 0 0 4px var(--teal2)}
+.ex{font-size:12px;color:var(--coral)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.mini{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--soft)}
+.mini h5{margin:0;font-size:12px;color:var(--mute);font-weight:500}
+.toggle{display:flex;gap:8px;align-items:center;font-size:13px}
+.toggle i{width:34px;height:20px;border-radius:99px;background:var(--teal);position:relative;display:inline-block}
+.toggle i::after{content:"";position:absolute;inset-block-start:3px;inset-inline-end:3px;width:14px;height:14px;border-radius:50%;background:#fff}
+.und{border:1px solid var(--gold);background:var(--gold2);border-radius:12px;padding:12px 16px}.und li{margin:4px 0}.lay{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start;margin-top:24px}@media(max-width:900px){.lay{grid-template-columns:minmax(0,1fr)}}.chk{color:var(--teal)}.unsure{color:var(--coral)}
+</style>
+<style>
+.lib{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:12px}
+.lib .col{display:flex;flex-direction:column;gap:6px}
+.libi{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--soft);display:flex;justify-content:space-between;gap:8px}
+.libi.on{border-color:var(--gold);background:var(--gold2)}
+.book{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:8px 2px}
+.cover{width:34px;height:44px;border-radius:4px;background:linear-gradient(160deg,var(--teal),#0b3b3f);color:#fff;font-size:11px;display:grid;place-items:center;font-weight:700}
+.cover.g{background:linear-gradient(160deg,#c99a1d,#6b4d05)}
+.cite{display:inline-flex;gap:4px;align-items:center;border:1px solid var(--teal);background:var(--teal2);color:var(--teal);border-radius:999px;padding:0 8px;font-size:12px;white-space:nowrap;cursor:pointer}
+.sup{font-size:11px;vertical-align:super;color:var(--teal);font-weight:700}
+.pagev{border:1px solid var(--line);border-radius:10px;background:light-dark(#fffdf7,#0f1c1f);padding:14px 16px;font-size:13px;line-height:1.7;position:relative}
+.pagev .pn{position:absolute;inset-block-end:6px;inset-inline-end:10px;font-size:11px;color:var(--mute)}
+mark{background:color-mix(in srgb,#e9b949 45%,transparent);color:inherit;border-radius:3px;padding:0 2px}
+.split{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;align-items:start}
+.perbook{border-inline-start:3px solid var(--teal);padding:4px 10px;display:flex;flex-direction:column;gap:4px}
+.perbook.none{border-color:var(--line);color:var(--mute)}
+.chipbox{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--gold);background:var(--gold2);border-radius:999px;padding:2px 10px;font-size:13px;white-space:nowrap}
+.prog{display:flex;flex-direction:column;gap:6px}
+.comp{flex-wrap:wrap}.comp .ph{flex:1 1 8em}
+@media(max-width:700px){.lib,.split{grid-template-columns:minmax(0,1fr)}}
+</style>
+<style>
+.sheet{border:1px solid var(--gold);background:var(--win);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;max-width:560px;align-self:center;box-shadow:0 12px 40px rgba(0,0,0,.18)}
+.dim{position:relative;display:flex;flex-direction:column;gap:12px}
+.banner{border:1px solid var(--gold);background:var(--gold2);border-radius:12px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.pic{width:34px;height:44px;border-radius:4px;background:repeating-linear-gradient(0deg,#cfc7b3 0 3px,#efe9da 3px 7px);border:1px solid var(--line)}
+.honest{border-inline-start:3px solid var(--coral);padding:4px 10px;font-size:13px;color:var(--coral)}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <div class="top"><div><h1>Read scanned pages: pick how it looks</h1><p class="lead">Some PDFs are only pictures of pages (a scanner made them), so their words can't be searched. The app can read them with a reader that runs on this laptop. It is a one-time download, so the app <b>asks first</b>. The reader is built and tested; these are the screens. “Recommended” is my suggestion.</p></div></div>
+  <div class="facts" id="facts"></div>
+  <div id="opts"></div>
+  <p class="sample" id="sample"></p>
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<script>
+{
+const M={found:"91.9 %",words:"83.5 %",nums:"55.2 %",how:"20 scanned books made here (37 pages, Arabic, English and mixed, 150–300 dpi, tilt, blur, noise, JPEG)."};
+const FACTS=[["Download, once","122.6 MB"],["Planted fact found, right page first",M.found],["Words read right",M.words],["Numbers read right",M.nums]];
+const side=(on)=>`<div class="sd"><span class="nb">+ New chat</span><small>Chats</small><span class="${on?"":"on"}">Outrigger check</span><span>Quote Al-Sayer</span><small>Features</small><span class="${on==="lib"?"on":""}">📚 Libraries</span><span>Models</span><span>Skills</span><span>Memory</span><span>What happened</span><span class="${on==="set"?"on":""}">Settings</span></div>`;
+const win=(body,on,st)=>`<div class="w"><div class="rl"><i style="background:#946b00">S</i><i style="background:#0f766e">☰</i><i style="background:#2563eb">✦</i></div>${side(on)}<div class="mn">${body}</div><div class="st"><span>Engine <b>ready</b></span><span>Crane manuals · 18 books · 4,212 pages</span>${st||""}<span>Everything on this laptop</span></div></div>`;
+const you=t=>`<div class="you">${t}</div>`;
+const mt=(t,s)=>`<p class="mt">${t}</p>${s?`<p class="ms sub">${s}</p>`:""}`;
+const SB="LTM 1100 service manual (scan)", NP=46, T="about 2 min";
+const book=(t,sub,right,g)=>`<div class="book"><div class="${g?"pic":"cover"}">${g?"":"PDF"}</div><div><div class="name">${t}</div><div class="sub">${sub}</div></div><div>${right||""}</div></div>`;
+const ask=(btn)=>`<div class="banner"><span class="grow">🖼 <b>${NP} pages</b> in “${SB}” are scanned pictures and can't be searched yet.</span><span class="btn">${btn||"Read them"}</span></div>`;
+const libScreen=(extra)=>win(`${mt("📚 Crane manuals","18 books · 4,212 pages · stored only on this laptop")}${extra||""}${book("Mobile Crane Operating Manual","236 pages · searchable","<span class='tag t-ok'>Ready</span>")}${book(SB,NP+" pages · scanned pictures","<span class='tag t-warn'>Not searchable yet</span>",1)}${book("Rigging and Lifting Handbook","412 pages · searchable","<span class='tag t-ok'>Ready</span>")}`,"lib");
+const Q="What is the oil change interval for the hydraulic pump?";
+const S1=()=>libScreen(ask());
+const S2=()=>win(`${you(Q)}<div class="ans"><div>The books I could search don't say it.</div><div class="banner"><span class="grow">🖼 “${SB}” has <b>${NP} scanned pages</b> I couldn't search; the answer may be there. Read them? (122.6 MB download, once)</span><span class="btn">Read them</span><span class="btn g">Not now</span></div><div class="meta">From 📚 Crane manuals · 17 of 18 books searched · nothing sent</div></div><div class="comp"><span class="chipbox">📚 Crane manuals ✕</span><span class="ph">Ask anything…</span><span class="btn">Send</span></div>`);
+const S3=()=>win(`${mt("Books added","to 📚 Crane manuals")}<div class="card"><div class="row"><span class="grow"><b>3 books added</b> · 2 ready to search</span></div><div class="sub" style="margin-top:6px">“${SB}”: ${NP} pages are scanned pictures.</div><div class="row" style="margin-top:10px"><span class="btn">Read the scanned pages</span><span class="btn g">Later</span></div></div>${book("Mobile Crane Operating Manual","236 pages · searchable","<span class='tag t-ok'>Ready</span>")}${book(SB,NP+" pages · scanned pictures","<span class='tag t-warn'>Not searchable yet</span>",1)}`,"lib");
+const S4=()=>win(`${mt("Settings · Add-ons","Extra parts the app downloads only when you say yes")}<div class="card"><div class="row"><span class="grow"><b>Scanned-page reader</b><br><span class="sub">Reads the words on scanned pages (Arabic and English) on this laptop. 122.6 MB download, once.</span></span><span class="tag t-av">Not downloaded</span><span class="btn">Download…</span></div></div><div class="card"><div class="row"><span class="grow"><b>Meaning search</b><br><span class="sub">Finds pages by meaning, not only words. Uses the meaning model you already have.</span></span><span class="tag t-ok">On</span></div></div>`,"set");
+const S5=()=>`<div class="two"><div class="mini"><h5>S1 · on the library</h5>${ask()}</div><div class="mini"><h5>S2 · in the chat</h5><div class="banner"><span class="grow">🖼 ${NP} scanned pages I couldn't search. Read them?</span><span class="btn">Read them</span></div></div><div class="mini"><h5>S3 · when adding</h5><div class="banner"><span class="grow">${NP} pages are scanned pictures.</span><span class="btn">Read them</span></div></div><div class="mini"><h5>S4 · Settings · Add-ons</h5><div class="row"><span class="grow"><b>Scanned-page reader</b></span><span class="btn">Download…</span></div></div></div><p class="sub">Every button opens the same ask sheet (group D). After the one download, “Read them” starts reading at once.</p>`;
+
+const PARTS=[["RapidOCR (the reader)","27.3","Apache-2.0"],["OpenCV (picture tools)","47.8","Apache-2.0"],["ONNX Runtime (runs the models)","16.7","MIT"],["NumPy (number arrays)","12.6","BSD-3-Clause"],["Pillow (pictures)","7.3","MIT-CMU"],["9 small helpers","2.9","MIT / BSD / Apache-2.0"],["Arabic + English model (PP-OCRv5)","8.0","Apache-2.0"]];
+const sheet=(d)=>`<div class="dim"><div style="opacity:.35;pointer-events:none">${ask()}</div><div class="sheet">${d}</div></div>`;
+const D1=()=>win(sheet(`<b style="font-size:18px">Download the scanned-page reader?</b><div>122.6 MB, once. It runs on this laptop; your pages are never sent.</div><div class="row"><span class="btn">Download and read ${NP} pages</span><span class="btn g">Not now</span></div>`),"lib");
+const D2=()=>win(sheet(`<b style="font-size:18px">Download the scanned-page reader?</b><div class="sub">It reads the words on scanned pages, Arabic and English, on this laptop. Nothing is sent.</div><div class="scroll"><table><thead><tr><th>Part</th><th class="r">MB</th><th>Licence</th></tr></thead><tbody>${PARTS.map(p=>`<tr><td>${p[0]}</td><td class="r num">${p[1]}</td><td>${p[2]}</td></tr>`).join("")}<tr><td><b>Download</b></td><td class="r num"><b>122.6</b></td><td>all safe for business use</td></tr></tbody></table></div><div class="sub">Every part's exact version and fingerprint are checked after the download. About 380 MB on disk.</div><div class="honest">Honest limit: a number on a scanned page can be missed or misread. Answers from scanned pages say so, and the 📖 page opens so you can check.</div><div class="row"><span class="btn">Download and read ${NP} pages</span><span class="btn g">Not now</span></div>`),"lib");
+const D3=()=>win(sheet(`<b style="font-size:18px">Read ${NP} scanned pages?</b><div class="steps"><div class="step done">1 · Ask</div><div class="step now">2 · Download 122.6 MB</div><div class="step">3 · Read ${NP} pages · ${T}</div><div class="step">4 · Searchable</div></div><div class="sub">Runs on this laptop; nothing is sent. Details ›</div><div class="row"><span class="btn">Start</span><span class="btn g">Not now</span></div>`),"lib");
+
+const P1=()=>libScreen().replace(`<span class='tag t-warn'>Not searchable yet</span>`,`<div class="prog" style="min-width:12em"><div class="bar"><i style="width:26%"></i></div><span class="sub num">Reading 12 of ${NP} · about 1 min 25 s left</span><span class="btn g">Pause</span></div>`);
+const P2=()=>libScreen("",).replace(`<span>Everything on this laptop</span>`,`<span>🖼 Reading scanned pages <b>12 of ${NP}</b></span><span>Everything on this laptop</span>`);
+const P3=()=>`<div class="two"><div class="mini"><h5>While it reads</h5>${book(SB,"Reading 12 of "+NP+" · about 1 min 25 s left",`<span class="btn g">Pause</span>`,1)}<div class="bar"><i style="width:26%"></i></div><div class="sub">Also in the bottom bar: 🖼 Reading scanned pages 12 of ${NP}</div></div><div class="mini"><h5>When it's done</h5><div class="check">✓ ${NP} scanned pages read · now searchable</div><div class="sub">3 pages had almost no readable text (photos or drawings) · <u>open them</u></div>${book(SB,NP+" pages · read from pictures","<span class='tag t-ok'>Ready</span>",1)}</div></div>`;
+
+const GROUPS=[
+ {g:"S · Where the app offers to read scanned pages",d:"Example: the book “"+SB+"” in Crane manuals has "+NP+" scanned pages.",o:[
+  {c:"S1",t:"On the library and the book",d:"A gold line on the library: how many pages are pictures, and a Read them button.",v:S1},
+  {c:"S2",t:"In the chat, when it matters",d:"When a question may be answered by scanned pages, the answer says so and offers to read them.",v:S2},
+  {c:"S3",t:"When you add books",d:"The “Books added” card counts scanned pages and asks right away.",v:S3},
+  {c:"S4",t:"Settings · Add-ons",d:"One place that lists extra downloads: what each does, its size, download or remove.",v:S4},
+  {c:"S5",t:"All four, one ask",d:"S1–S4 together. Every button opens the same ask sheet; after the one download, reading starts at once.",rec:1,v:S5}]},
+ {g:"D · The ask before the download",d:"Nothing is downloaded until you press the gold button.",o:[
+  {c:"D1",t:"Short",d:"Size and one line on privacy.",v:D1},
+  {c:"D2",t:"Every part, size and licence",d:"What is in the download, with sizes and licences that add up, and the honest limit about numbers.",rec:1,v:D2},
+  {c:"D3",t:"Steps",d:"The four steps with the time it will take; details behind a link.",v:D3}]},
+ {g:"P · While it reads",d:"Reading is done in the background; you can keep chatting.",o:[
+  {c:"P1",t:"On the book",d:"A bar on the book with pages read, time left and Pause.",v:P1},
+  {c:"P2",t:"In the bottom bar",d:"A small line in the app's bottom bar.",v:P2},
+  {c:"P3",t:"Both, plus a done note",d:"P1 + P2, then “"+NP+" pages read · now searchable”, and which pages had almost no text.",rec:1,v:P3}]}];
+
+let ans={};try{ans=JSON.parse(localStorage.getItem("ocr_picks")||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem("ocr_picks",JSON.stringify(ans))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ORDER="SDP";
+function pickText(){return Object.keys(ans).filter(k=>ans[k]&&(ans[k].on||ans[k].note)).sort((a,b)=>ORDER.indexOf(a[0])-ORDER.indexOf(b[0])||a.localeCompare(b)).map(k=>(ans[k].on?k:k+" (note only)")+(ans[k].note?": "+ans[k].note.trim():"")).join("\n")}
+function bar(){const t=pickText();document.getElementById("picked").textContent=t||"Tick one or more in each group, add a note if you like, then press Copy.";document.getElementById("copy").textContent="Copy my picks"}
+document.getElementById("facts").innerHTML=FACTS.map(([a,b])=>`<div class="fact">${a}<b>${b}</b></div>`).join("");
+document.getElementById("opts").innerHTML=GROUPS.map(g=>`<div class="grp"><h2>${g.g}</h2><p class="gd">${g.d}</p>${g.o.map(o=>`<section class="opt"><div class="oh"><label><input type="checkbox" data-c="${o.c}" ${ans[o.c]?.on?"checked":""}><span class="code">${o.c}</span> ${o.t}</label>${o.rec?`<span class="rec">Recommended</span>`:""}</div><p class="od">${o.d}</p>${o.v()}<textarea class="note" data-n="${o.c}" placeholder="Note (optional)">${esc(ans[o.c]?.note||"")}</textarea></section>`).join("")}</div>`).join("");
+document.getElementById("sample").textContent="The book names and pages are examples made for this page. The sizes are the real download (Windows, pinned versions). The test numbers at the top are real: "+M.how;
+document.querySelectorAll("[data-c]").forEach(el=>el.addEventListener("change",e=>{const c=e.target.dataset.c;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()}));
+document.querySelectorAll("[data-n]").forEach(el=>el.addEventListener("input",e=>{const c=e.target.dataset.n;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()}));
+document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||"No picks yet";const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{const b=document.getElementById("copy");b.textContent="Copied ✓";setTimeout(bar,1500)},show)}catch(e){show()}});
+bar();
+}
+</script>
+</body>
+</html>
