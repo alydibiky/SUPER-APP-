@@ -15,6 +15,14 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-07 (21) — Third Windows build: engine tests pass on Windows; a real Arabic bug found and fixed
+- **Done:** run 47803247688 (commit 976511f, ~35 min). The engine tests passed on Windows (every group, with `--no-fail-fast`), and the packed Python started. It then failed at "maths helper tests": 7 of 12 hit `UnicodeEncodeError` cp1252 on "✓". **Real app bug:** on Windows, Python writes to pipes in cp1252, and `-I` ignores `PYTHONIOENCODING`, so any Arabic or ✓ from a helper (maths, files, own tools, code box) would crash on the PX13. Fixed in one shared place: `code_tool::PY_FLAGS = ["-I","-X","utf8"]` + `python_cmd()`, used by file_tool, own_tool, tool_box and lib.rs; code box `windows.rs`/`linux.rs` pass `-X utf8`; `windows.yml` maths steps use `-I -X utf8`. Tests: `code_chat::python_speaks_utf8_through_pipes` (forces cp1252, Arabic + Eastern digits) and `python_is_started_only_by_python_cmd` (no other place may start Python); 2/2 mutations caught. Desktop **202 passed** (was 200), code box 9 passed, clippy clean on desktop + code box, `scripts/test_workflows.py` OK.
+- **Not yet run on Windows** (they come after the failed step): Vulkan step, shipped engine, tools tests, screen tests, App host tests, the installer itself. No installer yet.
+- **Minutes:** run 1: 0, run 2: ~10, run 3: ~35, so ~45 Windows minutes used this stretch (estimate).
+- **Waiting on Ali:** OK for a **4th** hand-started Windows run (~35–40 min). Not started.
+- **Next step:** after his OK: push with the work branch in `windows.yml` push list (no [skip ci]), then revert to `["main"]` with [skip ci]; watch it; if green, give the installer link (Artifacts → SuperApp-Windows-installer) + the PX13 checklist.
+- **Lesson:** Lesson 66 — Python speaks UTF-8 on Windows.
+
 ### 2026-12-07 (20) — One Windows build started (Ali: "Ok build")
 - **Done:** started by hand: https://github.com/alydibiky/SUPER-APP-/actions/runs/47798929761 (commit a1403b9). The manual "Run" (workflow_dispatch) is refused while windows.yml isn't on main, so the work branch was added to the push list for one push, then removed again ([skip ci]). **Bug found:** windows.yml couldn't be read by GitHub since the T1 change (4f80923): a step name holding ": " (first try, run 47798776338, failed with no job: 0 minutes). Fixed by quoting it; new test `scripts/test_workflows.py` (every build file reads; Windows only on main or by hand), which catches the old file.
 - **Waiting on Ali:** nothing; he does the MyASUS GPU-memory step and checks ~100 GB free on C: while it builds.

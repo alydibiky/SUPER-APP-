@@ -119,6 +119,18 @@ pub fn python_for(env: Option<std::ffi::OsString>, exe_dir: Option<&Path>) -> Pa
     if cfg!(windows) { "python".into() } else { "python3".into() }
 }
 
+/// How every helper's Python is started (the one shared place; a test checks nothing else starts it):
+/// `-I` ignores the user's own Python folders and settings (nothing planted there can load), and
+/// `-X utf8` makes its input and output UTF-8. Without it, Windows' Python writes to a pipe in cp1252 and
+/// crashes on Arabic or "✓" (found on the first Windows build, 2026-12-07). `-I` also ignores
+/// PYTHONUTF8 / PYTHONIOENCODING, so the option must be on the command line.
+pub const PY_FLAGS: [&str; 3] = ["-I", "-X", "utf8"];
+pub fn python_cmd(python: &Path) -> std::process::Command {
+    let mut c = std::process::Command::new(python);
+    c.args(PY_FLAGS);
+    c
+}
+
 pub fn python() -> PathBuf {
     let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf));
     python_for(std::env::var_os("SUPERAPP_PYTHON"), exe_dir.as_deref())

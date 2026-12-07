@@ -187,3 +187,36 @@ fn python_choice_setting_then_shipped_then_system() {
     assert_eq!(python_for(Some("  ".into()), Some(&d)), shipped);
     std::fs::remove_dir_all(&d).unwrap();
 }
+
+/// Found on the first Windows build (2026-12-07): Windows' Python wrote to a pipe in cp1252 and crashed on
+/// Arabic or "✓". Every helper's Python is started by `code_tool::python_cmd` (-I -X utf8): Arabic goes
+/// in and comes out whole, even when the parent asks for cp1252 (which -I must ignore).
+#[test]
+fn python_speaks_utf8_through_pipes() {
+    use std::io::Write;
+    use superapp_desktop_lib::code_tool::{python_cmd, PY_FLAGS};
+    assert_eq!(PY_FLAGS, ["-I", "-X", "utf8"]);
+    let py = std::path::PathBuf::from(if cfg!(windows) { "python" } else { "python3" });
+    let mut c = python_cmd(&py);
+    c.env("PYTHONIOENCODING", "cp1252").args(["-c", "import sys; t = sys.stdin.read(); print(sys.flags.utf8_mode, sys.stdout.encoding, t + ' ✓')"]);
+    let mut ch = c.stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).spawn().unwrap();
+    ch.stdin.take().unwrap().write_all("ونش ١٠٠ طن".as_bytes()).unwrap();
+    let out = ch.wait_with_output().unwrap();
+    assert!(out.status.success());
+    assert_eq!(String::from_utf8(out.stdout).unwrap().trim(), "1 utf-8 ونش ١٠٠ طن ✓");
+}
+
+/// The one shared place: no other code starts Python by itself (it would miss -X utf8 or -I).
+#[test]
+fn python_is_started_only_by_python_cmd() {
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    for e in std::fs::read_dir(&src).unwrap().flatten() {
+        let text = std::fs::read_to_string(e.path()).unwrap();
+        for (i, line) in text.lines().enumerate() {
+            let l = line.replace(' ', "");
+            let bad = l.contains(".arg(\"-I\")") || (l.contains("Command::new(") && l.to_lowercase().contains("python"));
+            let allowed = e.file_name() == "code_tool.rs" && l.contains("Command::new(python)");
+            assert!(!bad || allowed, "{}:{} starts Python by itself: {line}", e.file_name().to_string_lossy(), i + 1);
+        }
+    }
+}

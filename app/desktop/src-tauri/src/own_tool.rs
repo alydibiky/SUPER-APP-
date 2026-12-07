@@ -10,7 +10,6 @@ use crate::file_tool::run_json;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Mutex;
 use std::time::Duration;
 use superapp_engine::agent::{ToolOut, ToolSpec};
@@ -163,8 +162,8 @@ impl OwnTool {
             if !args[k].is_null() { spec[k] = args[k].clone(); }
         }
         if std::fs::create_dir_all(&self.save_dir).is_err() { return ToolOut::err("disk"); }
-        let mut cmd = Command::new(&self.python);
-        cmd.arg("-I").arg(&self.script).arg(&self.save_dir);
+        let mut cmd = crate::code_tool::python_cmd(self.python.as_ref());
+        cmd.arg(&self.script).arg(&self.save_dir);
         if let Some(b) = &self.browser { cmd.arg(format!("--browser={}", b.display())); }
         if let Some(o) = &self.office { cmd.arg(format!("--office={}", o.display())); }
         match run_json(cmd, &spec.to_string(), WAIT) {

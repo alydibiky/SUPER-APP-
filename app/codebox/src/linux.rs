@@ -45,7 +45,7 @@ pub fn spawn(b: &CodeBox, dir: &Path, l: &Limits) -> Result<Outcome, BoxError> {
     c.arg("--ro-bind").arg(dir.join("in")).arg("/box/in");
     c.arg("--ro-bind").arg(&b.runner).arg("/runner.py");
     c.args(["--chdir", "/box", "--setenv", "PATH", "/usr/bin", "--setenv", "HOME", "/box/tmp", "--setenv", "LANG", "C.UTF-8", "--setenv", "PYTHONIOENCODING", "utf-8"]);
-    c.arg(&python).args(["-I", "/runner.py", "/box"]);
+    c.arg(&python).args(["-I", "-X", "utf8", "/runner.py", "/box"]); // -I ignores PYTHONIOENCODING: UTF-8 must be an option
     c.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = c.spawn().map_err(|e| BoxError::NoLock(e.to_string()))?;
     let cap = l.output_kb * 1024;

@@ -3149,3 +3149,41 @@ return all.filter((it) => {
 | command bar / palette | شريط الأوامر | the Ctrl K box that finds and opens anything |
 | shortcut | اختصار | a key combination that does something at once |
 | prefix | أول الكلمة | the first letters of a word |
+
+## Lesson 66 — Python speaks UTF-8 on Windows (بايثون بيتكلم UTF-8 على ويندوز)
+
+**1. What we built and why.**
+*Everyday analogy:* two people passing notes. One writes in Arabic letters, but the other only reads an old Latin alphabet. When he meets "ونش" or "✓" he panics and drops the note.
+*Real explanation:* the third Windows build ran the maths helper's tests, and 7 of 12 failed with `UnicodeEncodeError: 'charmap' codec can't encode '✓'`. On Windows, when Python writes into a pipe (ماسورة: the line between two programs), it uses the old cp1252 code page. That code page has no Arabic and no "✓". We start Python with `-I` (isolated: it ignores settings and stray files, for safety), and `-I` also ignores the `PYTHONIOENCODING` setting. So the fix had to be on the command line itself: `-X utf8`. This was a **real app bug**: on Ali's PX13, any Arabic answer from a helper (maths, files, your own tools, the code box) would have crashed. On Linux it was hidden, because Linux pipes already use UTF-8.
+
+**2. The key code** (`app/desktop/src-tauri/src/code_tool.rs`, the one shared place):
+```rust
+pub const PY_FLAGS: [&str; 3] = ["-I", "-X", "utf8"];   // isolated + UTF-8 in and out, on every OS
+pub fn python_cmd(python: &Path) -> std::process::Command {
+    let mut c = std::process::Command::new(python);       // the only place Python is started
+    c.args(PY_FLAGS);                                      // flags come before the script name
+    c
+}
+```
+`file_tool`, `own_tool`, `tool_box` and the maths helper all call `python_cmd`. The code box (`app/codebox`, Windows and Linux) passes the same `-I -X utf8`.
+
+**3. Safety.** `-I` stays, so a planted `json.py` next to a script still can't run. A test reads every `src/*.rs` file and fails if anyone starts Python with `Command::new(...)` anywhere else, so a new helper can't forget the flags.
+
+**4. How it looks.**
+```
+before:  app ──"ونش ١٠٠ طن ✓"──► python (cp1252) ──✗ UnicodeEncodeError
+after:   app ──"ونش ١٠٠ طن ✓"──► python -I -X utf8 ──► "ونش ١٠٠ طن ✓" back to the app
+```
+
+**5. What the tests found.** `python_speaks_utf8_through_pipes` forces the bad setting (`PYTHONIOENCODING=cp1252`), sends Arabic + Eastern digits, and expects the same text and "✓" back. `python_is_started_only_by_python_cmd` guards the shared place. Two deliberate bugs (flag changed to `dev`; a stray `Command::new(python)` in file_tool) were both caught. Desktop tests 200 → 202 passed, code box 9 passed, clippy clean. The Windows build step itself also uses `-I -X utf8` now.
+
+**6. Practice task.** In a terminal, run `python -c "print('✓')" > out.txt` on Windows, then the same with `python -X utf8 -c ...`. Open both files. Which one worked?
+
+**7. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| encoding | ترميز | how letters become bytes |
+| code page (cp1252) | صفحة رموز قديمة | Windows' old alphabet table, no Arabic |
+| pipe | ماسورة | the line one program writes into and another reads |
+| UTF-8 | يو تي إف ٨ | the encoding that holds every language and emoji |
+| flag | خيار في الأمر | an option written after the program's name |
