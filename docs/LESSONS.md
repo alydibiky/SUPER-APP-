@@ -2884,3 +2884,108 @@ Ali (Egyptian) ─▶ 🔀 Step 1: big brain works it out (tools, code checks) �
 | preset file | ملف الإعدادات المسبقة | the engine's per-model settings file |
 | two-step answer | إجابة على خطوتين | one model thinks, another writes |
 | unpinned | مش مثبّت | a model the memory plan may unload to make room |
+
+## Lesson 60 — An old copy is moved aside, never deleted, never in the way (النسخة القديمة بتتنقل على جنب، مش بتتمسح، ومش بتعطّل)
+
+**1. What we built and why.**
+*Everyday analogy:* a new crane arrives at the yard, but the old one is parked in its bay. A careless driver would either refuse to park the new crane ("bay taken") or scrap the old one. A good yard manager moves the old crane to the side yard, parks the new one, and writes in the logbook "old crane moved to the side yard (46 tons), nothing scrapped".
+*Real explanation:* B3 changed the brain's files (2-bit Q2_0 → 3.5-bit IQ3_S) but kept its name `brain`. If your PX13 already has the old brain folder, or a half download of its old files, the app would have:
+- counted the old half file as progress (the new brain showed "Paused" at a fake size: **real bug, found by the new test**);
+- downloaded all 78.7 GB, then refused to move it in ("already in the models folder").
+Now the app moves the older files to an `old_models` folder **beside** the models folder (the engine never looks there), before the download and before the move-in, and writes it in "What the app decided" with the size. Nothing is deleted.
+
+**2. The key code** (`app/engine/src/catalog.rs`, `move_in`):
+```rust
+if is_installed(model, models_dir) { return Err(/* already there */) }  // today's copy is never replaced
+let kept = if std::fs::symlink_metadata(&to).is_ok() {                 // something else in the model's bay?
+    set_aside(&model.id, std::slice::from_ref(&to), old, stamp)?       // → old_models/brain-<time>/brain
+} else { None };
+std::fs::rename(&from, &to)?;                                          // the new copy moves in, in one step
+Ok(MovedIn { to, kept })                                               // the screen logs kept.bytes
+```
+- `stray_files`: a file in the download folder that is not one of today's files (or its `.part`) is an older version's.
+- `set_aside`: a new folder each time (`-2`, `-3`… if the name is taken), names kept, sizes counted.
+- `partial_bytes` (desktop): progress counts only today's files.
+
+**3. Safety.**
+- **Your data:** nothing is deleted. A move is a rename on the same disk (instant, no copy). If a move fails (e.g. Windows says a file is in use), everything stays where it was and the screen says "close the app, open it again, then press Retry".
+- **Disk space:** the old copy still uses space in `old_models`. Freeing it will be your choice (with a "move to Recycle Bin?" question first); that button is not built yet.
+- **Wrong model loaded:** old files are outside the models folder, so the engine can never load them by mistake.
+
+**4. How it looks.** One new line in "What the app decided" (Models screen). 62.7 GB is the old 2-bit brain's real size from the old list:
+```
+00:01  Kept an older version of Qwen3.8-Flash-Next … (2 GB) aside in the old_models folder. Nothing was deleted.   ← a half download (example size)
+00:01  Started downloading Qwen3.8-Flash-Next …
+…      Kept an older version of … (62.7 GB) aside in the old_models folder. Nothing was deleted.
+…      … arrived and was checked (SHA-256).
+…      Restarted the engine so it sees …
+Super App data/
+├── downloads/brain/      today's files + .part only
+├── models/brain/         the new 3.5-bit brain (the engine reads here)
+└── old_models/brain-1796601895/brain/   the old 2-bit brain, kept
+```
+
+**5. What the tests found.**
+- Move-in: **10,000** random folders (nothing / empty folder / older version with other names / older version with today's names but other sizes / today's copy already there; complete or broken downloads; a stray file; an earlier kept folder with the same name): 20 situations reached, **every byte still exists after every case**, the old copy is kept byte for byte, today's copy is never replaced.
+- Old files in the download folder: **10,000** cases on the real model list (today's files, `.part`, `.part.part`, old 2-bit names, a leading space, CAPITALS, notes.txt) against a second calculation: 0 wrong, 110 shapes.
+- 4 deliberate bugs (`.part` counted as old, reuse a taken folder, wrong size, replace an installed copy): **all caught** (the folder one makes the test hang, which also fails it).
+- Desktop: an old brain in both folders → the new one downloads, arrives and loads; both old files kept; the log says so. **Bug found:** the old half file showed as "Paused" (fixed in `partial_bytes`, the one shared place).
+- Said openly: two mistakes in my own tests: my generator marked a file whose name did not change as "old", and I expected the wrong log order. Both were fixed in the test, not in the code. My mutation script also ran while the desktop test was being built, so one desktop run saw a broken engine (it looked like a hang). Re-run cleanly after the script finished: pass.
+
+**6. Practice task.** The download folder `downloads/jais/` holds `Jais-Q4_K_M.gguf.part` (today's file) and `Jais-Q3_K_M.gguf` (old). Which one is moved to `old_models`, and how much "progress" does the screen show? (Only the Q3 file is moved; progress counts only the Q4 `.part`.)
+
+**7. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| set aside | نحطّه على جنب | move to a kept folder, nothing deleted |
+| stray file | ملف غريب | a file that is not one of today's model files |
+| rename (move) | نقل بتغيير الاسم | moves a file on the same disk instantly, no copy |
+| version | إصدار / نسخة | the same model in another size or format |
+
+## Lesson 61 — Kept copies of the libraries we rely on (نسخة محفوظة من المكتبات اللي بنعتمد عليها)
+
+**1. What we built and why.**
+*Everyday analogy:* your cranes need a special spare part from one supplier. If that supplier closes, the cranes stop. So you keep one spare part in your own store, with its invoice and warranty papers, and you check its serial number when it arrives.
+*Real explanation:* the app's PDF work uses two free libraries: **pypdf** (merge, split, fill your PDFs) and **pypdfium2** (turns PDF pages into pictures so code and AI can check them). Until now the app downloaded them from PyPI (Python's package store / مخزن باكدجات بايثون) when it was built. Now an exact copy of each is kept inside our project (`app/sidecar/vendor/python/`), with their licence files and a checksum list. If PyPI or GitHub ever lose them, the app still builds.
+
+**2. The key code** (`app/sidecar/files/test_vendor.py`):
+```python
+for name, h in sums().items():                          # every line of SHA256SUMS
+    assert hashlib.sha256((VEND / name).read_bytes()).hexdigest() == h, name   # the copy is byte-exact
+m = re.search(rf"^{pkg}==([0-9.]+)", req, re.M)       # the version requirements.txt pins…
+assert have, f"{pkg} {m.group(1)} has no kept copy"     # …must be the version we kept
+assert (base / "LICENSES/BSD-3-Clause.txt").is_file()   # the licence papers are kept too
+```
+- Install from the copies only, no internet: `pip install --no-index --find-links app/sidecar/vendor/python pypdf==6.17.0 pypdfium2==5.14.0`.
+
+**3. Safety.**
+- **Tampering:** all four files match the SHA-256 that PyPI publishes. The test fails if one byte changes.
+- **Licences (money):** pypdf is BSD-3-Clause; pypdfium2 is BSD-3-Clause or Apache-2.0; PDFium inside is BSD-3-Clause. The parts built into PDFium (FreeType, ICU, libpng, zlib…) all allow selling the app. The only GPL text is in ICU's notes about build-script macros, which are not in the shipped library. This was checked by reading the files.
+- **Drift:** if someone raises a version in `requirements.txt` without keeping the new copy, the test fails.
+
+**4. How it looks.**
+```
+app/sidecar/vendor/python/
+├── pypdf-6.17.0-py3-none-any.whl                  0.4 MB  (BSD-3)
+├── pypdfium2-5.14.0-py3-none-win_amd64.whl        3.9 MB  (for the PX13)
+├── pypdfium2-5.14.0-…manylinux…x86_64.whl         3.8 MB  (tests here / CI)
+├── pypdfium2-5.14.0.tar.gz                        0.4 MB  (its source)
+├── SHA256SUMS  ·  README.md
+└── licenses/   pypdf + pypdfium2 + every part inside PDFium
+```
+
+**5. What the tests found.**
+- 3 checks (checksums, versions, licences) pass. 3 deliberate breaks, all caught: one extra byte in a copy, a version raised in requirements.txt, a licence file removed.
+- A fresh Python environment installed both libraries **from the copies only** (no internet). The app's PDF tests (your own PDFs: merge/split/fill; page pictures) then ran on them: **5 of 5 passed** (3 min 46 s).
+- Said openly: the first install did nothing, because the machine already had both libraries. Forcing a fresh install from the copies fixed that, and then both loaded from the copies.
+
+**6. Practice task.** Open `app/sidecar/vendor/python/SHA256SUMS` and run `sha256sum pypdf-6.17.0-py3-none-any.whl` in that folder. Do the two numbers match? What would it mean if they didn't?
+
+**7. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| vendored copy | نسخة محفوظة عندنا | a library's exact files kept inside our project |
+| wheel (.whl) | ملف تثبيت بايثون | a ready-to-install Python package |
+| checksum (SHA-256) | بصمة الملف | a fingerprint that changes if one byte changes |
+| licence | الرخصة | the rules for using someone else's code |
+| PyPI | مخزن بايثون | the public store of Python packages |

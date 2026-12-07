@@ -116,10 +116,14 @@ fn installed_and_move_in_random_folders() {
     let ms = parse(small).unwrap();
     let m = &ms[0];
     let mut seen = HashSet::new();
+    // what sits in the models folder before: 0 nothing, 1 an empty folder, 2 an older version (other names),
+    // 3 an older version with today's names but other sizes, 4 today's version already installed
+    let total = |p: &std::path::Path| -> u64 { fn walk(p: &std::path::Path) -> u64 { std::fs::read_dir(p).map(|rd| rd.flatten().map(|e| if e.path().is_dir() { walk(&e.path()) } else { e.metadata().unwrap().len() }).sum()).unwrap_or(0) } walk(p) };
     for seed in 1..=10_000u64 {
         let mut r = Rng::new(seed);
         let d = base.join(seed.to_string());
         let (dl, md) = (d.join("downloads"), d.join("models"));
+        let old = old_dir(&md);
         std::fs::create_dir_all(dl.join("m")).unwrap();
         let mut complete = true;
         for f in &m.files {
@@ -133,19 +137,104 @@ fn installed_and_move_in_random_folders() {
         }
         let stray = r.chance(20);
         if stray { std::fs::write(dl.join("m").join("x.gguf.part"), b"half").unwrap(); }
-        let already = r.chance(10);
-        if already { std::fs::create_dir_all(md.join("m")).unwrap(); }
+        let before = r.range(0, 4);
+        let mut old_names: Vec<(String, usize)> = vec![];
+        if before > 0 { std::fs::create_dir_all(md.join("m")).unwrap(); }
+        if before == 2 { for k in 0..r.range(1, 3) { old_names.push((format!("m-Q2_0-0000{k}.gguf"), r.range(1, 40) as usize)); } }
+        if before == 3 { for f in &m.files { old_names.push((local_name(&f.path).to_string(), f.size as usize + r.range(1, 9) as usize)); } }
+        if before == 4 { for f in &m.files { old_names.push((local_name(&f.path).to_string(), f.size as usize)); } }
+        for (n, z) in &old_names { std::fs::write(md.join("m").join(n), vec![1u8; *z]).unwrap(); }
+        let old_bytes: u64 = old_names.iter().map(|(_, z)| *z as u64).sum();
+        // a folder of the same stamp already kept from an earlier day: the new one must not mix with it
+        let taken = r.chance(4);
+        if taken { std::fs::create_dir_all(old.join("m-77")).unwrap(); std::fs::write(old.join("m-77").join("keep.gguf"), b"k").unwrap(); }
+        let all_before = total(&d);
         assert_eq!(is_installed(m, &dl), complete, "seed {seed}");
-        let res = move_in(m, &dl, &md);
-        let want_ok = complete && !stray && !already;
-        assert_eq!(res.is_ok(), want_ok, "seed {seed}: complete {complete} stray {stray} already {already}: {res:?}");
-        assert_eq!(is_installed(m, &md), want_ok, "seed {seed}: installed after move");
-        if want_ok { assert!(!dl.join("m").exists(), "seed {seed}: download folder left"); }
-        seen.insert((complete, stray, already));
-        std::fs::remove_dir_all(&d).unwrap();
+        let res = move_in(m, &dl, &md, &old, "77");
+        let want_ok = complete && !stray && before != 4;
+        assert_eq!(res.is_ok(), want_ok, "seed {seed}: complete {complete} stray {stray} before {before}: {res:?}");
+        assert_eq!(is_installed(m, &md), want_ok || before == 4, "seed {seed}: installed after move");
+        // nothing is ever deleted: every byte is still somewhere
+        assert_eq!(total(&d), all_before, "seed {seed}: bytes lost");
+        if let Ok(mi) = &res {
+            assert!(!dl.join("m").exists(), "seed {seed}: download folder left");
+            match (before, &mi.kept) {
+                (0, None) => {}
+                (1..=3, Some(k)) => {
+                    assert_eq!(k.bytes, old_bytes, "seed {seed}: kept size");
+                    assert_eq!(k.folder, old.join(if taken { "m-77-2" } else { "m-77" }).join("m").parent().unwrap(), "seed {seed}: kept folder");
+                    for (n, z) in &old_names { assert_eq!(std::fs::metadata(k.folder.join("m").join(n)).unwrap().len(), *z as u64, "seed {seed}: kept {n}"); }
+                }
+                other => panic!("seed {seed}: kept {other:?}"),
+            }
+            if taken { assert!(old.join("m-77").join("keep.gguf").is_file(), "seed {seed}: earlier kept folder touched"); }
+        } else if before > 0 {
+            // refused: the models folder is as it was
+            for (n, z) in &old_names { assert_eq!(std::fs::metadata(md.join("m").join(n)).unwrap().len(), *z as u64, "seed {seed}: {n} moved on a refusal"); }
+        }
+        seen.insert((complete, stray, before));
+        let _ = std::fs::remove_dir_all(&d);
     }
-    assert_eq!(seen.len(), 8, "all folder situations reached");
+    assert_eq!(seen.len(), 20, "all folder situations reached");
     println!("installed/move-in: 10000/10000, situations {}", seen.len());
+}
+
+/// Files of an older version in the download folder: found exactly (a second calculation), moved aside
+/// with their names and sizes, nothing deleted; today's files and their `.part` stay.
+#[test]
+fn stray_files_set_aside_10k() {
+    let base = std::env::temp_dir().join(format!("sa_stray_{}", std::process::id()));
+    let ms = parse(TEAM_P).unwrap();
+    let mut shapes = HashSet::new();
+    for seed in 1..=10_000u64 {
+        let mut r = Rng::new(seed);
+        let m = &ms[r.range(0, ms.len() as u64 - 1) as usize];
+        let d = base.join(seed.to_string());
+        let dir = d.join("downloads").join(&m.id);
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut want: Vec<String> = vec![];
+        let mut want_bytes = 0u64;
+        let mut kinds = vec![];
+        for _ in 0..r.range(0, 6) {
+            let f = &m.files[r.range(0, m.files.len() as u64 - 1) as usize];
+            let ln = local_name(&f.path);
+            let (name, stray) = match r.range(0, 7) {
+                0 => (ln.to_string(), false),
+                1 => (format!("{ln}.part"), false),
+                2 => (format!("{ln}.part.part"), true),
+                3 => { let n = ln.replace("IQ3_S", "Q2_0").replace("Q4_K_M", "Q3_K_M"); let s = n != ln; (n, s) }
+                4 => (format!("{}.part", ln.replace("IQ3_S", "Q2_0").replace("Q4_K_M", "Q3_K_M")), false),
+                5 => (format!(" {ln}"), true),
+                6 => (ln.to_uppercase(), ln != ln.to_uppercase()),
+                _ => ("notes.txt".into(), true),
+            };
+            // case 3/4 keep today's name when nothing was replaced: then it is ours, not stray
+            let stray = stray || (name != ln && name != format!("{ln}.part") && !m.files.iter().any(|g| { let l = local_name(&g.path); name == l || name == format!("{l}.part") }));
+            let p = dir.join(&name);
+            if p.exists() { continue; }
+            let z = r.range(1, 50);
+            std::fs::write(&p, vec![2u8; z as usize]).unwrap();
+            kinds.push(stray);
+            if stray { want.push(name); want_bytes += z; }
+        }
+        want.sort();
+        shapes.insert((m.id.clone(), kinds.len(), kinds.iter().filter(|k| **k).count()));
+        let got = stray_files(m, &d.join("downloads"));
+        let names: Vec<String> = got.iter().map(|p| p.file_name().unwrap().to_string_lossy().to_string()).collect();
+        assert_eq!(names, want, "seed {seed} {}", m.id);
+        let kept = set_aside(&m.id, &got, &d.join("old_models"), "5").unwrap();
+        match kept {
+            None => assert!(want.is_empty(), "seed {seed}"),
+            Some(k) => {
+                assert_eq!(k.bytes, want_bytes, "seed {seed}");
+                for n in &want { assert!(k.folder.join(n).is_file(), "seed {seed}: {n} not kept"); assert!(!dir.join(n).exists(), "seed {seed}: {n} left"); }
+            }
+        }
+        assert!(stray_files(m, &d.join("downloads")).is_empty(), "seed {seed}: strays left");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+    println!("stray files 10k: 0 wrong, shapes {}", shapes.len());
+    assert!(shapes.len() >= 60);
 }
 
 /// Online: Hugging Face must report exactly our size and SHA-256 for every pinned link.

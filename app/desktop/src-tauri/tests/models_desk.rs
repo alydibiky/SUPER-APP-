@@ -89,7 +89,7 @@ fn wait(desk: &ModelsDesk, id: &str) -> Dl {
     loop {
         let d = desk.download_state(id).unwrap();
         if !d.running { return d; }
-        assert!(Instant::now() < end, "download never finished");
+        assert!(Instant::now() < end, "download never finished: {d:?} {:?}", desk.view(&[], 96 * 1024, 4096).log);
         std::thread::sleep(Duration::from_millis(5));
     }
 }
@@ -335,4 +335,44 @@ fn wizard_queue_one_after_the_other() {
     assert!(d.error.is_none() && d.have < d.total, "paused part-way, the part kept");
     assert!(desk.download_state("brain").is_none());
     std::fs::remove_dir_all(root).unwrap();
+}
+
+/// B3 on the PX13 (2026-12-07): the list changed the brain's files (2-bit → 3.5-bit). An older brain in
+/// the models folder and a half download of its old files must not block the new one: both are moved to
+/// `old_models/`, never deleted, and "What the app decided" says so with their size.
+#[test]
+fn older_version_is_kept_aside_not_deleted() {
+    let (desk, root) = setup("old", None, false);
+    let (md, dl) = (root.join("models"), root.join("downloads"));
+    std::fs::create_dir_all(md.join("brain")).unwrap();
+    std::fs::write(md.join("brain/brain-Q2_0-00001-of-00002.gguf"), bytes(9, 3 * 1024 * 1024)).unwrap();
+    std::fs::create_dir_all(dl.join("brain")).unwrap();
+    std::fs::write(dl.join("brain/brain-Q2_0-00002-of-00002.gguf.part"), bytes(8, 2 * 1024 * 1024)).unwrap();
+    // the old brain is not counted as installed, nor its half file as progress
+    let v = desk.view(&[], 96 * 1024, 4096);
+    assert_eq!(v.items[0].state, "missing");
+    let (got, arrived) = arrived_counter();
+    desk.start_download("brain", arrived).unwrap();
+    let d = wait(&desk, "brain");
+    assert_eq!(d.error, None, "{:?}", desk.view(&[], 96 * 1024, 4096).log);
+    assert_eq!(*got.lock().unwrap(), vec!["brain".to_string()]);
+    assert!(catalog::is_installed(&desk.catalog[0], &md));
+    let log = desk.view(&[], 96 * 1024, 4096).log;
+    assert_eq!(log.iter().map(|l| l.kind).collect::<Vec<_>>(), vec!["old_kept", "download_started", "old_kept", "arrived", "engine_restarted"]);
+    assert_eq!((log[0].detail.as_str(), log[2].detail.as_str()), ("2", "3"));
+    // both old files still exist, each in its own kept folder, byte for byte
+    let old = root.join("old_models");
+    let mut kept: Vec<(String, u64)> = vec![];
+    for f in std::fs::read_dir(&old).unwrap().flatten() {
+        for e in walk(&f.path()) { kept.push((e.file_name().unwrap().to_string_lossy().to_string(), std::fs::metadata(&e).unwrap().len())); }
+    }
+    kept.sort();
+    assert_eq!(kept, vec![("brain-Q2_0-00001-of-00002.gguf".into(), 3 * 1024 * 1024), ("brain-Q2_0-00002-of-00002.gguf.part".into(), 2 * 1024 * 1024)]);
+    // the engine never sees them: they are beside the models folder, not in it
+    assert!(!old.starts_with(&md));
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+fn walk(p: &std::path::Path) -> Vec<PathBuf> {
+    if p.is_dir() { std::fs::read_dir(p).unwrap().flatten().flat_map(|e| walk(&e.path())).collect() } else { vec![p.to_path_buf()] }
 }

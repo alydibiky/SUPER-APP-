@@ -185,21 +185,79 @@ pub fn download_jobs(model: &Model, downloads_dir: &Path) -> Vec<download::Job> 
     }).collect()
 }
 
+/// Where an older version of a model is kept: beside the models folder (so the engine never sees it),
+/// in `old_models/<id>-<stamp>/`. Nothing is deleted here; freeing that space is Ali's choice.
+pub fn old_dir(models_dir: &Path) -> PathBuf {
+    models_dir.with_file_name("old_models")
+}
+
+/// Files in `<dir>/<id>/` that belong to no file of the current list (and are not its `.part`):
+/// an older version's files, or a half download of them. Sorted, so the log is the same every time.
+pub fn stray_files(model: &Model, dir: &Path) -> Vec<PathBuf> {
+    let ours = |name: &str| model.files.iter().any(|f| { let l = local_name(&f.path); name == l || name.strip_suffix(".part") == Some(l) });
+    let mut out: Vec<PathBuf> = std::fs::read_dir(dir.join(&model.id)).map(|rd| {
+        rd.flatten().filter(|e| !ours(&e.file_name().to_string_lossy())).map(|e| e.path()).collect()
+    }).unwrap_or_default();
+    out.sort();
+    out
+}
+
+fn size_of(p: &Path) -> u64 {
+    match std::fs::symlink_metadata(p) {
+        Ok(m) if m.is_dir() => std::fs::read_dir(p).map(|rd| rd.flatten().map(|e| size_of(&e.path())).sum()).unwrap_or(0),
+        Ok(m) => m.len(),
+        Err(_) => 0,
+    }
+}
+
+/// A new, empty-named folder `<old>/<id>-<stamp>` (`-2`, `-3`… if it is taken).
+fn fresh(old: &Path, id: &str, stamp: &str) -> PathBuf {
+    (1..).map(|k| old.join(if k == 1 { format!("{id}-{stamp}") } else { format!("{id}-{stamp}-{k}") })).find(|p| !p.exists()).unwrap()
+}
+
+/// What was kept aside: the folder it is in now, and its size in bytes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Kept { pub folder: PathBuf, pub bytes: u64 }
+
+/// Move `paths` (files or folders) into one new folder under `old`, keeping their names. Nothing is
+/// deleted: a move that fails leaves the rest where it was and says which.
+pub fn set_aside(id: &str, paths: &[PathBuf], old: &Path, stamp: &str) -> Result<Option<Kept>, String> {
+    if paths.is_empty() { return Ok(None); }
+    let folder = fresh(old, id, stamp);
+    std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
+    let mut bytes = 0;
+    for p in paths {
+        let name = p.file_name().ok_or_else(|| format!("no name: {}", p.display()))?;
+        let n = size_of(p);
+        std::fs::rename(p, folder.join(name)).map_err(|e| format!("{}: {e}", p.display()))?;
+        bytes += n;
+    }
+    Ok(Some(Kept { folder, bytes }))
+}
+
+/// The result of moving a model in.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MovedIn { pub to: PathBuf, pub kept: Option<Kept> }
+
 /// After every file of `model` is downloaded and checked: move its folder in, in one step.
-/// Refuses if any file is missing or the wrong size, or if the model is already there.
-pub fn move_in(model: &Model, downloads_dir: &Path, models_dir: &Path) -> Result<PathBuf, String> {
+/// An older version already in the models folder (same id, files that don't match the list) is moved to
+/// `old` first, never deleted (found for B3: the 2-bit brain's folder blocked the 3.5-bit one).
+pub fn move_in(model: &Model, downloads_dir: &Path, models_dir: &Path, old: &Path, stamp: &str) -> Result<MovedIn, String> {
     let from = downloads_dir.join(&model.id);
     let to = models_dir.join(&model.id);
     if !is_installed(model, downloads_dir) { return Err(format!("{}: not every file is downloaded and checked", model.id)); }
-    if to.exists() { return Err(format!("{}: already in the models folder", model.id)); }
+    if is_installed(model, models_dir) { return Err(format!("{}: already in the models folder", model.id)); }
     // nothing else (no .part, no stray files) may be moved in with it
     for entry in std::fs::read_dir(&from).map_err(|e| e.to_string())? {
         let name = entry.map_err(|e| e.to_string())?.file_name().to_string_lossy().to_string();
         if !model.files.iter().any(|f| local_name(&f.path) == name) { return Err(format!("{}: unexpected file {name}", model.id)); }
     }
+    let kept = if std::fs::symlink_metadata(&to).is_ok() {
+        set_aside(&model.id, std::slice::from_ref(&to), old, stamp).map_err(|e| format!("{}: old version in use? {e}", model.id))?
+    } else { None };
     std::fs::create_dir_all(models_dir).map_err(|e| e.to_string())?;
     std::fs::rename(&from, &to).map_err(|e| e.to_string())?;
-    Ok(to)
+    Ok(MovedIn { to, kept })
 }
 
 /// The engine's preset file (`--models-preset`), one section per installed model. Each section names

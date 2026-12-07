@@ -37,7 +37,7 @@ export function etaText(lang: Lang, secs: number): string {
   return t(lang, "eta.s", { s: r });
 }
 
-const FAIL: Record<string, Key> = { no_space: "fail.no_space", checksum: "fail.checksum", size: "fail.size", network: "fail.network", disk: "fail.disk", move: "fail.move" };
+const FAIL: Record<string, Key> = { no_space: "fail.no_space", checksum: "fail.checksum", size: "fail.size", network: "fail.network", disk: "fail.disk", move: "fail.move", old: "fail.old" };
 
 /** The status chip of one model. */
 export function stateChip(lang: Lang, it: Pick<Item, "state" | "have_mb" | "size_mb" | "eta_s" | "error">): { text: string; tone: Tone } {
@@ -101,6 +101,7 @@ export function logLine(lang: Lang, d: Decision, items: Item[]): string {
     case "engine_restarted": return t(lang, "log.restarted", { model });
     case "picked": return t(lang, "log.picked", { model });
     case "automatic": return t(lang, "log.automatic");
+    case "old_kept": return t(lang, "log.oldKept", { model, size: gb(Number(d.detail) || 0) });
     case "answered": return t(lang, "log.answered", { model });
     case "unloaded": return t(lang, "log.unloaded", { model: d.model.split(", ").map((m) => nameOf(items, m)).join(lang === "ar" ? "، " : ", ") });
     case "answer_failed": return t(lang, "log.answerFailed", { model: model || "—" });

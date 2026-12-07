@@ -16,7 +16,7 @@ type R = ReturnType<typeof rng>;
 
 const JOBS: Job[] = ["General", "EgyptianArabic", "Coding", "Search", "Photos", "SecondOpinion"];
 const STATES: ItemState[] = ["loaded", "loading", "installed", "downloading", "failed", "paused", "missing"];
-const ERRORS = ["no_space", "checksum", "size", "network", "disk", "move", "weird_new_code"];
+const ERRORS = ["no_space", "checksum", "size", "network", "disk", "move", "weird_new_code", "old"];
 const NAMES = ["Qwen3.8-Flash-Next GSQ-RCO IQ3_S + vision", "Jais-3-MoVA-36B-A4B Q4_K_M", "Gemma 4 31B", "Model عربي 7B", "x", "A very long model name that goes on and on Q8_0"];
 
 function randomView(r: R): View {
@@ -42,10 +42,10 @@ function randomView(r: R): View {
       unload: error ? [] : ids.filter(() => r.next() < 0.2), suggest: r.next() < 0.5 ? r.pick(ids) : null,
     };
   });
-  const kinds = ["download_started", "download_paused", "download_failed", "arrived", "engine_restarted", "picked", "automatic"];
+  const kinds = ["download_started", "download_paused", "download_failed", "arrived", "engine_restarted", "picked", "automatic", "old_kept"];
   const log: Decision[] = Array.from({ length: r.int(0, 10) }, () => {
     const kind = r.pick(kinds);
-    const detail = kind === "download_started" && r.next() < 0.5 ? `resume:${r.int(0, 70000)}` : kind === "download_paused" ? String(r.int(0, 70000)) : kind === "download_failed" ? `${r.pick(ERRORS)}: details` : "";
+    const detail = kind === "download_started" && r.next() < 0.5 ? `resume:${r.int(0, 70000)}` : kind === "download_paused" || kind === "old_kept" ? String(r.int(0, 70000)) : kind === "download_failed" ? `${r.pick(ERRORS)}: details` : "";
     return { at_ms: r.int(0, 30 * 3600_000), kind, model: kind === "automatic" ? "" : r.pick(ids), detail };
   });
   return { items, plans, manual: r.next() < 0.3 ? r.pick(ids) : null, log };
@@ -105,7 +105,9 @@ function checkOne(seed: number): string[] {
     const line = logLine(lang, d, v.items);
     need(!bad(lang, line, names), `log ${bad(lang, line, names)} :: ${line}`);
     if (d.model) need(line.includes(v.items.find((x) => x.id === d.model)!.name), `log names model: ${line}`);
-    if (d.kind === "download_paused") need(line.includes(toEastern(lang, gb(Number(d.detail)))), `paused GB: ${line}`);
+    if (d.kind === "download_paused" || d.kind === "old_kept") need(line.includes(toEastern(lang, gb(Number(d.detail)))), `GB: ${line}`);
+    // an older version is only ever moved aside: the line must never say it was deleted
+    if (d.kind === "old_kept") need(lang !== "en" || /Nothing was deleted\./.test(line), `old kept: ${line}`);
   }
   return out;
 }

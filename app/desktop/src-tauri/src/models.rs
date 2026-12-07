@@ -141,10 +141,13 @@ impl ModelsDesk {
         if n > LOG_MAX { l.drain(..n - LOG_MAX); }
     }
 
-    /// Bytes already in `<downloads>/<id>/` (finished files and `.part` files).
+    /// Bytes already in `<downloads>/<id>/` of today's files (finished files and their `.part`). An older
+    /// version's files there are not progress (found by the B3 test: an old half file showed as "paused").
     pub fn partial_bytes(&self, id: &str) -> u64 {
+        let Some(model) = self.catalog.iter().find(|m| m.id == id) else { return 0 };
+        let stray = catalog::stray_files(model, &self.downloads_dir);
         std::fs::read_dir(self.downloads_dir.join(id))
-            .map(|rd| rd.flatten().filter_map(|e| e.metadata().ok()).filter(|m| m.is_file()).map(|m| m.len()).sum())
+            .map(|rd| rd.flatten().filter(|e| !stray.contains(&e.path())).filter_map(|e| e.metadata().ok()).filter(|m| m.is_file()).map(|m| m.len()).sum())
             .unwrap_or(0)
     }
 
@@ -229,6 +232,18 @@ impl ModelsDesk {
             let d = self.dl.lock().unwrap();
             if d.get(id).is_some_and(|d| d.running) { return Err("already_running"); }
         }
+        // An older version's files in the download folder (other names than today's list) would be counted
+        // as progress and would block the move-in at the end: keep them aside first, never deleted.
+        let stray = catalog::stray_files(&model, &self.downloads_dir);
+        match catalog::set_aside(id, &stray, &catalog::old_dir(&self.models_dir), &stamp()) {
+            Ok(Some(k)) => Self::note(&self.log, self.born, "old_kept", id, format!("{}", k.bytes / MB)),
+            Ok(None) => {}
+            Err(e) => {
+                self.dl.lock().unwrap().insert(id.to_string(), Dl { have: 0, total: model.total_bytes(), running: false, error: Some("old".into()), speed: 0 });
+                Self::note(&self.log, self.born, "download_failed", id, format!("old: {e}"));
+                return Err("old_in_use");
+            }
+        }
         // Room for everything still missing + the margin, checked before any byte moves.
         let have_now = self.partial_bytes(id);
         if let Some(free) = (self.free)(&self.downloads_dir) {
@@ -276,8 +291,9 @@ impl ModelsDesk {
                 if let Some(h) = have { d.have = h; }
             };
             match result {
-                Ok(()) => match catalog::move_in(&model, &downloads_dir, &models_dir) {
-                    Ok(_) => {
+                Ok(()) => match catalog::move_in(&model, &downloads_dir, &models_dir, &catalog::old_dir(&models_dir), &stamp()) {
+                    Ok(m) => {
+                        if let Some(k) = m.kept { Self::note(&log, born, "old_kept", &id, format!("{}", k.bytes / MB)); }
                         set(None, Some(model.total_bytes()));
                         let _ = std::fs::remove_dir(downloads_dir.join(&id)); // empty after the move; ignore if not
                         Self::note(&log, born, "arrived", &id, String::new());
@@ -309,6 +325,11 @@ impl ModelsDesk {
     pub fn download_state(&self, id: &str) -> Option<Dl> {
         self.dl.lock().unwrap().get(id).cloned()
     }
+}
+
+/// The time in seconds, for the name of a kept folder (`brain-1796000000`).
+fn stamp() -> String {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()).to_string()
 }
 
 fn plan_out(job: Job, r: Result<superapp_engine::choose::Decision, ChooseError>) -> PlanOut {
