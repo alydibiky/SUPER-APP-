@@ -61,7 +61,10 @@ def engine(spec: str):
     if spec.startswith("fw:"):
         from faster_whisper import WhisperModel
         m = WhisperModel(spec[3:], device="cpu", compute_type="int8", cpu_threads=4)
-        return lambda path: " ".join(s.text for s in m.transcribe(path, beam_size=1)[0])
+        import numpy as np
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from transcribe import read_wav  # the same 16 kHz reading for every engine (no audio library needed)
+        return lambda path: " ".join(s.text for s in m.transcribe(np.array(read_wav(open(path, "rb").read()), dtype=np.float32), beam_size=1)[0])
     import urllib.request
 
     def call(path: str) -> str:

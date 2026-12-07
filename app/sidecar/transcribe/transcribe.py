@@ -29,24 +29,46 @@ FORCED = PIECE_MAX - 2 * PAD  # pieces are planned this long at most, so with ma
 
 
 def read_wav(data: bytes) -> list:
-    """16 kHz mono samples (−1…1) from a 16-bit PCM WAV."""
-    with wave.open(io.BytesIO(data)) as w:
-        if w.getsampwidth() != 2:
-            raise ValueError("wav_not_16bit")
-        ch, rate, n = w.getnchannels(), w.getframerate(), w.getnframes()
-        raw = array.array("h", w.readframes(n))
+    """16 kHz mono samples (−1…1) from a WAV: 16-bit whole numbers or 32-bit floating point (both are common)."""
+    if data[:4] != b"RIFF" or data[8:12] != b"WAVE":
+        raise ValueError("not_wav")
+    fmt, raw, i = None, None, 12
+    while i + 8 <= len(data):
+        cid, size = data[i:i + 4], int.from_bytes(data[i + 4:i + 8], "little")
+        body = data[i + 8:i + 8 + size]
+        if cid == b"fmt ":
+            tag, ch, rate = int.from_bytes(body[0:2], "little"), int.from_bytes(body[2:4], "little"), int.from_bytes(body[4:8], "little")
+            bits = int.from_bytes(body[14:16], "little")
+            if tag == 0xFFFE and len(body) >= 26:  # "extensible": the real kind is inside
+                tag = int.from_bytes(body[24:26], "little")
+            fmt = (tag, ch, rate, bits)
+        elif cid == b"data":
+            raw = body
+        i += 8 + size + (size & 1)
+    if not fmt or raw is None:
+        raise ValueError("wav_broken")
+    tag, ch, rate, bits = fmt
+    if tag == 1 and bits == 16:
+        a = array.array("h", raw[:len(raw) // 2 * 2])
+        scale = 32768.0
+    elif tag == 3 and bits == 32:
+        a = array.array("f", raw[:len(raw) // 4 * 4])
+        scale = 1.0
+    else:
+        raise ValueError("wav_kind_not_read")
     if sys.byteorder == "big":
-        raw.byteswap()
-    mono = [sum(raw[i:i + ch]) / (ch * 32768.0) for i in range(0, len(raw), ch)] if ch > 1 else [x / 32768.0 for x in raw]
+        a.byteswap()
+    ch = max(ch, 1)
+    mono = [sum(a[k:k + ch]) / (ch * scale) for k in range(0, len(a) - ch + 1, ch)] if ch > 1 else [v / scale for v in a]
     if rate == RATE:
         return mono
     step = rate / RATE  # simple linear resampling (speech only needs up to 8 kHz)
     out = []
     t = 0.0
     while t < len(mono) - 1:
-        i = int(t)
-        f = t - i
-        out.append(mono[i] * (1 - f) + mono[i + 1] * f)
+        k = int(t)
+        f = t - k
+        out.append(mono[k] * (1 - f) + mono[k + 1] * f)
         t += step
     return out
 

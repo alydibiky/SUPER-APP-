@@ -97,6 +97,17 @@ class Sample(unittest.TestCase):
         self.assertEqual(T.srt([{"start": 0, "end": 2.5, "text": "مرحبا"}, {"start": 3661.25, "end": 3662, "text": "Hi"}]),
                          "1\n00:00:00,000 --> 00:00:02,500\nمرحبا\n\n2\n01:01:01,250 --> 01:01:02,000\nHi\n\n")
         self.assertEqual(T.cut_points([0.0] * 16000), [])  # only silence: nothing sent to the model
+        # a 32-bit float stereo WAV (a common kind; it once could not be read) gives the same sound
+        f = array.array("f", [v for s in x for v in (s, s)])
+        hdr = (b"RIFF" + (36 + len(f) * 4).to_bytes(4, "little") + b"WAVEfmt " + (16).to_bytes(4, "little") + (3).to_bytes(2, "little")
+               + (2).to_bytes(2, "little") + (8000).to_bytes(4, "little") + (64000).to_bytes(4, "little") + (8).to_bytes(2, "little")
+               + (32).to_bytes(2, "little") + b"data" + (len(f) * 4).to_bytes(4, "little"))
+        a16 = T.read_wav(b.getvalue())
+        a32 = T.read_wav(hdr + f.tobytes())
+        self.assertEqual(len(a16), len(a32))
+        self.assertLess(max(abs(p - q) for p, q in zip(a16, a32)), 1e-3)
+        with self.assertRaises(ValueError):
+            T.read_wav(b"not a wav at all")
 
 
 if __name__ == "__main__":

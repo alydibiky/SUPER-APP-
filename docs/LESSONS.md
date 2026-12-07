@@ -3434,3 +3434,63 @@ Clean 300 dpi pages read best (English 99.6–100 %, Arabic 87 %). 150 dpi with 
 Why not 10,000: each book takes about 1 minute here on a CPU, so 10,000 would take about a week. The big run belongs on the PX13.
 
 The weak spot is numbers inside long Arabic lines: the Arabic model sometimes drops them. Hence the "scanned" warning.
+
+## Lesson 72 — Reading a WhatsApp chat export, and finding each voice note's file (قراءة شات واتساب المُصدَّر، ولقي ملف كل فويس)
+
+**1. What we built and why.**
+*Everyday analogy:* a WhatsApp export is like a printed logbook. Every entry starts with a stamp (date, time, who), and a long entry carries on over the next lines without a new stamp. If the voice recordings were not packed with the log, you have a box of tapes labelled only with the day and the minute they were saved. You put each tape next to its log entry by time, and you mark the ones you are not sure about.
+*The real thing* (`app/sidecar/transcribe/chat_export.py`):
+- `parse_whatsapp` reads the export exactly as phones write it:
+  - Android or iPhone; English or Arabic phone language; 12 or 24 hours;
+  - day or month first; Arabic-Indic digits (٣١/١٢); hidden direction marks;
+  - messages over several lines; system notices;
+  - attachments: "(file attached)", "(ملف مرفق)", "<attached: …>", "<Media omitted>", "<الوسائط غير مضمنة>".
+- `parse_telegram` reads Telegram's `result.json`. Its voice notes are always included, so nothing needs matching.
+- `match_voice` puts files from the phone's Voice Notes folder next to the chat's voice-note messages, by day and time.
+
+**2. The key code** (`chat_export.py`):
+```python
+def _date_order(heads):
+    can_dm = all(1 <= b <= 12 and 1 <= a <= 31 for _, a, b, *_ in heads)   # can it be 31/12?
+    can_md = all(1 <= a <= 12 and 1 <= b <= 31 for _, a, b, *_ in heads)   # can it be 12/31?
+    if can_dm and not can_md: return True, False     # a day above 12 decides: day first, sure
+    if can_md and not can_dm: return False, False    # month first, sure
+    dm_ok, md_ok = ordered(True), ordered(False)     # which order keeps the chat in time order?
+    if dm_ok != md_ok: return dm_ok, False           # only one works: sure
+    return True, True                                # both work: day first (Egypt), and SAY it was a guess
+```
+That last `True` is honesty: the app tells Ali "I wasn't sure if 05/06 is 5 June or 6 May" instead of guessing silently.
+
+**3. Safety.**
+- *Wrong matches:* time can't prove which voice note is which. If your note was deleted and another chat's note was saved in the same minute, they look the same. So no time match is ever called "sure":
+  - "close" means the only file within 2 minutes (measured right 99.8 % of the time);
+  - "unsure" means it's possible;
+  - both get ▶ so you can listen and confirm.
+  - Exact matches come from exporting **with media**: then the chat names each file.
+- *Your words:* the message text is kept exactly as typed (marks, Eastern digits, emoji). Only the code reading the header uses a cleaned copy.
+- *Bad files:* junk input never crashes (tested), and an impossible date never starts a message.
+- *Privacy:* everything is read on the laptop.
+
+**4. How it looks.**
+```
+"٣١‏/١٢‏/٢٠٢٦، ٩:٠٥ م - علي: إزيك ١٢"  →  time 2026-12-31 21:05 · sender علي · text "إزيك ١٢"
+"[31/12/2026, 9:06:00 PM] Omar: ‎<attached: 00000012-AUDIO-….opus>"  →  voice note, its own file (exact)
+"… - Omar: <Media omitted>"  +  Voice Notes/PTT-20261231-WA0012.opus saved 21:06:06  →  close (6 s apart) ▶
+```
+The screens are on the Transcriber options page (group W).
+
+**5. Practice task.** In `test_chat_export.py` → `test_ali_examples`, add an Android English line with a narrow space before PM, like phones write it: `"12/31/26, 9:05 PM - Ali: test"`. Check that the time is `2026-12-31T21:05:00`. Then remove `" ": " "` from `_SPACES` and watch it fail.
+
+**6. New terms.**
+| English | Egyptian Arabic |
+|---|---|
+| export (a chat) | تصدير الشات |
+| header (of a message) | أول السطر (التاريخ والوقت واسم اللي بعت) |
+| direction mark (hidden) | علامة اتجاه مخفية |
+| match by time | مطابقة بالوقت |
+| with media / without media | مع الوسائط / من غير الوسائط |
+| ambiguous date | تاريخ ممكن يتقري بطريقتين |
+
+Numbers (2026-12-07):
+- Reading chats: 10,000 generated chats (HARD: both phones, both languages, 12/24 h, d/m and m/d, Eastern digits, marks, multi-line, captions, CRLF, BOM; 63.1 % different shapes): **10,000 exactly right** (every time, sender, text, attachment). Held-out 2,500: **2,500 exactly right**. 23 % of chats have only days ≤ 12, so the date order there is an honest, told guess.
+- Matching: 10,000 cases (68,696 messages; busy phones with up to 20 other voice notes a day; late downloads; deleted notes): "close" right **99.79 %** (6,237 / 13 wrong); held-out 99.81 %. Everything else is shown as "unsure" or "not found".
