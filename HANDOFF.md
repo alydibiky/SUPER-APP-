@@ -22,6 +22,7 @@ Keep each entry short. A new session should know where to start within one minut
 - **Not done:** a "free the old copy's space" button (move `old_models/…` to the Recycle Bin, asks first) is not built: it is a visible change, so it needs Ali's look pick (mock-ups first). Python is still not packed into the Windows installer (the vendored wheels are ready for that step).
 - **Waiting on Ali:** to try all of this on the PX13 tomorrow he needs a new installer: OK for **one** hand-started Windows CI run (≈35–40 min, about 70–80 of the ~190 free minutes left this month; $0 budget means it stops rather than bills)? No run started.
 - **Next step:** after his OK, start one Windows build by hand and give him the run link; on the PX13: download the IQ3_S brain (the old folder, if any, is kept aside), measure speed / GPU memory / switch times / Jais pass rate. Then mock-ups for the "free the old copy's space" button.
+- **Update (Ali, 2026-12-07):** he never downloaded a model on the PX13, so there is no old copy; the "free the old copy's space" button is dropped for now (the protection stays for future model updates).
 - **Lesson:** Lesson 60 — An old copy is moved aside, never deleted, never in the way; Lesson 61 — Kept copies of the libraries we rely on.
 
 ### 2026-12-06 (17) — B3 (3.5-bit brain, lookup table off the GPU) + T2 (brain thinks, Jais writes), built
