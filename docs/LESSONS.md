@@ -3356,3 +3356,81 @@ Numbers (2026-12-07, real model, 10,000 generated libraries, HARD: 6,455 differe
 | **blend (built)** | **41.3 / 54.3 %** | **41.9 / 54.9 %** |
 
 These cases are made hard on purpose: near-miss pages, reworded questions, and English questions for Arabic pages. Asking in another language than the page: 11.2 → 20.1 % (held-out). Egyptian questions: 30.6 → 34.4 %. Rust: the library tests pass, clippy clean.
+
+## Lesson 70 — Reading scanned pages (OCR) on the laptop (قراءة الصفحات المتصوّرة بالـOCR على اللابتوب)
+
+**1. What we built and why.**
+*Everyday analogy:* a scanned PDF is a photo album of pages. You can look at them, but you can't press Ctrl F, because there are no letters inside, only dots. OCR is a careful typist who looks at each photo and types out what it says. Then the library can search it like any other book.
+*The real thing:* `library.py` → `op_ocr`:
+1. Take a page that has almost no text (fewer than 3 words).
+2. Draw it as a picture with pypdfium2 (scale 3, measured better than 4).
+3. RapidOCR (Apache-2.0) finds the lines.
+4. The Arabic PP-OCRv5 model (Apache-2.0, also reads English) reads them.
+5. `ocr_line` puts each line in reading order. Then the text is saved with `ocr = 1`, its passages are indexed, and the book's "scanned pages" count goes down.
+
+Each page is read once. A book file that changed since it was added is refused. The download and its screens wait for Ali's picks (options page S/D/P).
+
+**2. The key code** (`library.py`):
+```python
+_OCR_GLUE = re.compile(r"(?<=[0-9٠-٩])(?=[ء-ي])|(?<=[ء-ي])(?=[0-9٠-٩])")
+
+def ocr_line(s):
+    s = _OCR_GLUE.sub(" ", s)                 # "لجسم487" → "لجسم 487": never turn a number around
+    toks = [t[::-1] if any(_arabic_letter(c) for c in t)  # the model gives Arabic letters left to right:
+            else _ocr_number(t)               #   turn each Arabic word around; "85o74" → "85074"
+            for t in s.split()]
+    return rtl_lines(" ".join(toks))          # words of a mostly-Arabic line read right to left
+
+def _ocr_number(t):                           # only a word with a digit and nothing but o/O , . % :
+    if any(c.isdigit() for c in t) and all(c.isdigit() or c in "oO,.%:;" for c in t):
+        return t.replace("o", "0").replace("O", "0")
+    return t                                  # real words ("to", "on") are never touched
+```
+
+**3. Safety.**
+- *Wrong numbers:* OCR can miss or misread a number. That is the most dangerous mistake for Ali (a pressure, an interval, a price), so:
+  - every search result from a read page carries `"scanned": true`;
+  - the AI is told to write "(read from a scanned page; check the page)" after such a number;
+  - the 📖 chip opens the real page picture so Ali can check it.
+- *Bugs found by measuring:*
+  - the letter o read as zero ("85o74");
+  - a number glued to an Arabic word would have come out backwards (487 → 784). Both are fixed, each with a test.
+  - A second "number reader" was tried for numbers the Arabic model drops, but it read "6" as "2". A wrong number is worse than a missing one, so it was **not** used.
+- *Licences:* python-bidi (LGPL), which RapidOCR wants for Arabic, is not shipped; `ocr_line` does that job. tqdm and certifi (MPL-2.0) are left out of the pack. Everything shipped is MIT, BSD or Apache-2.0.
+- *Downloads:* nothing is downloaded until Ali says yes (122.6 MB, pinned versions, fingerprints checked).
+- *Privacy:* the pages are read on the laptop; nothing is sent.
+- *Old libraries* open unchanged (a test builds one from before schemas 2 and 3).
+
+**4. How it looks.**
+```
+scanned PDF page ──► picture (scale 3) ──► find lines ──► read each line ──► reading order ──► searchable
+                                                                              (ocr_line)       + "scanned": true
+```
+The screens are on the options page: https://claude.ai/artifact/817Ly7jAWp6UB1XjNR8KMm (waiting for Ali's picks).
+
+**5. Practice task.** In `test_ocr.py` → `test_line_order`, add: `L.ocr_line("ةعاس 1o0 لك")` must give `"كل 100 ساعة"`. Work it out by hand first: which part fixes "1o0", and which turns the Arabic words around? Run `python3 -m pytest -q test_ocr.py`.
+
+**6. New terms.**
+| English | Egyptian Arabic |
+|---|---|
+| OCR (optical character recognition) | قراءة الكلام من الصورة |
+| scanned page | صفحة متصوّرة (صورة مش نص) |
+| text detection | لقي أماكن السطور في الصورة |
+| text recognition | قراية الحروف في السطر |
+| reading order | ترتيب القراية (يمين لشمال في العربي) |
+| dpi (dots per inch) | دقة الصورة (نقط في البوصة) |
+| licence (LGPL / MPL) | الرخصة (رخص بتفرض شروط على البرنامج) |
+
+Numbers (2026-12-07). The scans were made here: browser-printed pages (Arabic, English, mixed) turned into pictures at 150–300 dpi, with tilt, blur, noise, low contrast and JPEG, saved as picture-only PDFs.
+
+| set | fact found, right page first | words read right | numbers read right |
+|---|---|---|---|
+| main, 60 books / 110 pages (71 shapes) | 80.9 % | 83.3 % | 54.8 % |
+| first held-out, 30 / 60 (seen, used to find the 487 bug) | 68.3 % | 77.4 % | 43.4 % |
+| **new held-out after the fix, 30 / 63** | **82.5 %** | **78.8 %** | **48.2 %** |
+
+Clean 300 dpi pages read best (English 99.6–100 %, Arabic 87 %). 150 dpi with heavy damage is weak (Arabic 61–67 %).
+
+Why not 10,000: each book takes about 1 minute here on a CPU, so 10,000 would take about a week. The big run belongs on the PX13.
+
+The weak spot is numbers inside long Arabic lines: the Arabic model sometimes drops them. Hence the "scanned" warning.
