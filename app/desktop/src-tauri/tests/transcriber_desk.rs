@@ -238,3 +238,75 @@ fn real_recording_end_to_end() {
     println!("{} lines, {heard} heard live: {:?}", it.lines.len(), it.lines.iter().map(|l| (&l.text, l.sure)).collect::<Vec<_>>());
     assert!(!it.lines.is_empty() && heard == it.lines.len());
 }
+
+// ---------- TR-U2: the recordings' text given to the chat's model ----------
+#[test]
+fn heard_note_examples() {
+    let it = Item { id: "t1".into(), name: "Site call 07-12".into(), seconds: 27.0, model: "Qwen3-ASR 1.7B Q8_0".into(),
+        lines: vec![line(0.0, 6.2, "يا باشمهندس الونش الـ 100 طن وصل الموقع", "Speaker 1"), Line { sure: false, ..line(21.0, 27.0, "OK, I'll send the photos in 10 minutes", "Speaker 2") }],
+        names: [("Speaker 1".to_string(), "Hany".to_string())].into(), ..Default::default() };
+    let h = transcriber_desk::Heard::of(&it);
+    let n = transcriber_desk::heard_note(&[h.clone()]);
+    assert!(n.contains("\nRecording \"Site call 07-12\" (0:27):\n[0:00] Hany: يا باشمهندس الونش الـ 100 طن وصل الموقع\n[0:21] Speaker 2: OK, I'll send the photos in 10 minutes (not sure)\n"), "{n}");
+    assert!(n.contains("do not repeat it") && n.contains("(not sure)"));
+    assert_eq!(transcriber_desk::heard_note(&[]), "");
+    // an old saved chat (no "heard") still opens; a new one keeps it
+    let t: superapp_desktop_lib::chats::SavedTurn = serde_json::from_str(r#"{"user":"x","answer":"y"}"#).unwrap();
+    assert!(t.heard.is_empty());
+    let t2 = superapp_desktop_lib::chats::SavedTurn { heard: vec![h.clone()], ..t };
+    let back: superapp_desktop_lib::chats::SavedTurn = serde_json::from_str(&serde_json::to_string(&t2).unwrap()).unwrap();
+    assert_eq!(back.heard, vec![h]);
+}
+
+const WORDS: [&str; 16] = ["الونش", "وصل", "١٢٠ طن", "OK", "photos", "تمام", "  ", "\u{200f}", "😀", "outrigger", "ألواح 1.2 × 1.2", "إن شاء الله", "\"quoted\"", "line\nbreak", "(not sure)", "[0:13]"];
+
+#[test]
+fn heard_note_10000() {
+    let mut r = Rng::new(std::env::var("TR_SEED").ok().and_then(|v| v.parse().ok()).unwrap_or(8080));
+    let n = std::env::var("TR_N").ok().and_then(|v| v.parse().ok()).unwrap_or(10_000u64);
+    let mut shapes = std::collections::HashSet::new();
+    for _ in 0..n {
+        let recs = r.range(1, 3) as usize;
+        let mut hs = vec![];
+        let big = r.chance(3);
+        for k in 0..recs {
+            let count = if big { r.range(2000, 6000) } else { r.range(0, 30) } as usize;
+            let mut t = 0.0;
+            let mut lines = vec![];
+            for _ in 0..count {
+                let words: Vec<&str> = (0..r.range(1, 8)).map(|_| WORDS[r.range(0, WORDS.len() as u64 - 1) as usize]).collect();
+                let d = r.range(1, 280) as f64 / 10.0;
+                let sp = ["", "Speaker 1", "Speaker 2", "Speaker 3"][r.range(0, 3) as usize];
+                lines.push(Line { start: t, end: t + d, text: words.join(" "), sure: r.chance(80), language: String::new(), speaker: sp.into() });
+                t += d;
+            }
+            let mut names = std::collections::BTreeMap::new();
+            if r.chance(50) { names.insert("Speaker 1".to_string(), "Hany".to_string()); }
+            hs.push(transcriber_desk::Heard { id: format!("t{k}"), name: format!("Rec {k}"), seconds: t, lines, names, model: "m".into(), cut_short: r.chance(10) });
+        }
+        let note = transcriber_desk::heard_note(&hs);
+        // every line given (until the cap) exactly once, in order, with its own time, speaker and (not sure) flag
+        let body: usize = note.lines().filter(|l| l.starts_with('[')).map(|l| l.chars().count() + 1).sum();
+        assert!(body <= transcriber_desk::HEARD_CHARS + 2000, "too long: {body}");
+        let mut pos = 0;
+        let mut cut = false;
+        'all: for h in &hs {
+            for l in &h.lines {
+                let w = h.names.get(&l.speaker).cloned().unwrap_or_else(|| l.speaker.clone());
+                let want = format!("[{}] {}{}{}\n", transcriber_desk::stamp(l.start, false), if w.is_empty() { String::new() } else { format!("{w}: ") }, l.text, if l.sure { "" } else { " (not sure)" });
+                match note[pos..].find(&want) {
+                    Some(i) => pos += i + want.len(),
+                    None => {
+                        assert!(note[pos..].contains(&format!("(the rest, from {}, is left out here", transcriber_desk::stamp(l.start, false))), "line lost: {want:?}");
+                        cut = true;
+                        break 'all;
+                    }
+                }
+            }
+        }
+        assert_eq!(cut, note.contains("is left out here"));
+        if !cut { assert_eq!(note.matches("\nRecording \"").count(), hs.len()); }
+        shapes.insert((recs, big, cut, hs.iter().any(|h| h.cut_short), hs.iter().any(|h| h.lines.is_empty())));
+    }
+    println!("heard notes: {n}, shapes {}", shapes.len());
+}

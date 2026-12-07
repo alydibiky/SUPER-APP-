@@ -13,8 +13,9 @@ import { CorrectionsScreen } from "./CorrectionsScreen";
 import { StrengthScreen } from "./StrengthScreen";
 import { ActivityScreen } from "./ActivityScreen";
 import { LibrariesScreen } from "./LibrariesScreen";
+import { onChat } from "./chat";
 import { TranscriberScreen } from "./TranscriberScreen";
-import { startWindowReader } from "./transcriber";
+import { laterAdd, laterReady, onTranscriber, startWindowReader, trList } from "./transcriber";
 import { AssistantsScreen } from "./AssistantsScreen";
 import { OrganizerScreen, ProjectScreen } from "./OrganizerScreen";
 import { Palette } from "./Palette";
@@ -84,10 +85,23 @@ export function App() {
   const [feature, setFeature] = useState<Feature>("engine");
   const [manual, setManual] = useState<string | null>(null);
   const [boxText, setBoxText] = useState("");
-  const [toChat, setToChat] = useState<{ text: string; n: number; library?: string } | null>(null);
+  const [toChat, setToChat] = useState<{ text: string; n: number; library?: string; hear?: string[] } | null>(null);
   // LIB-U7: "Open in 📚 Libraries" from a page in the chat (n changes each time)
   const [libOpen, setLibOpen] = useState<{ lib: string; book?: number; n: number } | null>(null);
-  const [trOpen] = useState<{ id: string; n: number } | null>(null);
+  const [trOpen, setTrOpen] = useState<{ id: string; n: number } | null>(null);
+  // TR-U3: a long recording sent in the chat → when it is written out, Ali's question is asked again by itself
+  useEffect(() => {
+    let alive = true;
+    const offs: (() => void)[] = [];
+    const check = () => trList().then((l) => {
+      const states = Object.fromEntries(l.map((v) => [v.id, v.state]));
+      for (const r of laterReady(states)) setToChat((c) => ({ text: r.text, hear: r.ids, n: (c?.n ?? 0) + 1 }));
+    }).catch(() => {});
+    onChat((e) => { if (e.kind === "hear_later") laterAdd(e.ids, e.text); }).then((f) => (alive ? offs.push(f) : f()));
+    onTranscriber((e) => { if (e.view && (e.view.state === "done" || e.view.state === "failed")) check(); }).then((f) => (alive ? offs.push(f) : f()));
+    check();
+    return () => { alive = false; offs.forEach((f) => f()); };
+  }, []);
   // 🎙 m4a/mp3/video recordings are opened by the window's own reader, whichever screen is showing
   useEffect(() => { startWindowReader(); }, []);
   // Saved chats: the side list asks the chat screen to open one or start fresh; the screen says when it saved.
@@ -229,6 +243,7 @@ export function App() {
           <ChatScreen lang={lang} onOrder={tryOrder} first={toChat} open={chatOpen} fresh={chatFresh} onOpenModels={() => { setFeature("models"); setPlace("all"); }}
             onOpenSettings={() => { setFeature("settings"); setPlace("all"); }}
             onOpenCorrections={() => { setFeature("corrections"); setPlace("all"); }}
+            onOpenTranscriber={(id) => { if (id) setTrOpen((o) => ({ id, n: (o?.n ?? 0) + 1 })); setFeature("transcriber"); setPlace("all"); }}
             onOpenLibrary={(lib, book) => { setLibOpen((o) => ({ lib, book, n: (o?.n ?? 0) + 1 })); setFeature("libraries"); setPlace("all"); }}
             onSaved={(id) => { setChatId(id); setChatTick((n) => n + 1); }} onWorking={setChatBusy} />
         </div>

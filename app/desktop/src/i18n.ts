@@ -1485,6 +1485,14 @@ const EN = {
   "tr.err.helper": "Writing stopped because of an error. Try again.",
   "tr.err.engine": "The engine couldn't load the speech model (see 🧠 Engine).",
   "tr.err.other": "Something went wrong. Try again.",
+  "chat.err.speech_model": "To write out recordings, the speech model is needed first (2.3 GB, one time). Open 🎙 Transcriber to download it.",
+  "chat.err.heard_failed": "The recording couldn't be written out. Open 🎙 Transcriber to see why and try again.",
+  "tr.chat.hearing": "Writing out “{name}” · {done} of {all}",
+  "tr.chat.opening": "Opening “{name}”…",
+  "tr.chat.later": "“{name}” ({len}) is long, so it keeps going in the 🎙 Transcriber list while you keep chatting. The answer comes here when it is done.",
+  "tr.chat.open": "Open in Transcriber",
+  "tr.chat.meta": "Written out on this laptop · {len} · {model} · nothing sent",
+  "tr.chat.more": "Show all {n} lines",
 } as const;
 
 export type Key = keyof typeof EN;

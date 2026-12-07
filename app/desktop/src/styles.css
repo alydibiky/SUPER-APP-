@@ -639,3 +639,6 @@ button.mini { padding: 3px 10px; font-size: .85em; min-height: 0; }
   .trline { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
 .trscreen .row .gold { margin-inline-start: 0; }
+/* TR-U2/U3: a recording in the chat */
+.chatheard { margin-block: 6px; }
+.trsp.nolink { cursor: default; border-block-end: 0; }

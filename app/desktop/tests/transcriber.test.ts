@@ -119,3 +119,55 @@ describe(`generators (${N} HARD cases each, seed ${SEED})`, () => {
     }
   });
 });
+
+// ---------- TR-U2/U3: the chat side ----------
+import { laterAdd, laterList, laterReady } from "../src/transcriber";
+import { apply, busy, newTurn } from "../src/chatText";
+
+function memoryStorage() {
+  const m = new Map<string, string>();
+  (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+  return m;
+}
+
+describe("a recording in the chat", () => {
+  it("Ali's examples: short → its text then the answer; long → keeps going, the turn ends", () => {
+    let tn = newTurn("اكتبلي المكالمة دي وطلعلي المطلوب");
+    tn = apply(tn, { kind: "hearing", name: "Site call 07-12", done_s: 9, total_s: 27 });
+    expect(busy(tn) && tn.hearing?.done_s === 9).toBe(true);
+    tn = apply(tn, { kind: "heard", heard: { id: "p1", name: "Site call 07-12", seconds: 27, lines: PREVIEW_LINES, names: {}, model: "m", cut_short: false } });
+    expect([tn.hearing, tn.heard?.length]).toEqual([undefined, 1]);
+    tn = apply(tn, { kind: "heard", heard: { id: "p1", name: "Site call 07-12", seconds: 27, lines: PREVIEW_LINES, names: {}, model: "m", cut_short: false } });
+    expect(tn.heard?.length).toBe(1);
+    let lg = apply(newTurn("لخصلي الاجتماع"), { kind: "hear_later", ids: ["p2"], name: "Weekly meeting", seconds: 2890, text: "لخصلي الاجتماع" });
+    expect(busy(lg)).toBe(false);
+    lg = apply(newTurn("x"), { kind: "error", code: "speech_model", detail: "" });
+    expect(EN["chat.err.speech_model"]).toContain("speech model");
+  });
+  it("the waiting questions survive a broken storage", () => {
+    (globalThis as { localStorage?: unknown }).localStorage = { getItem: () => "{not json", setItem: () => { throw new Error("full"); }, removeItem: () => {} };
+    expect(laterList()).toEqual([]);
+    expect(() => laterAdd(["a"], "q")).not.toThrow();
+    expect(laterReady({ a: "done" })).toEqual([]);
+  });
+  it(`${N} HARD cases: a question comes back exactly once, only when all its recordings are finished`, () => {
+    const r = rng(SEED + 9), shapes = new Set<string>();
+    const STATES = ["waiting", "reading", "needs_reader", "needs_model", "done", "failed"];
+    for (let i = 0; i < N; i++) {
+      memoryStorage();
+      const n = 1 + Math.floor(r() * 4);
+      const qs = Array.from({ length: n }, (_, k) => ({ ids: Array.from({ length: 1 + Math.floor(r() * 3) }, (_, j) => `t${k}${j}`), text: ["لخصلي الاجتماع", "summarise  it\n", "إيه المطلوب؟ 😀", ""][k % 4] + k }));
+      qs.forEach((q) => laterAdd(q.ids, q.text));
+      if (r() < 0.2) laterAdd(qs[0].ids, qs[0].text); // the same one twice: kept once
+      const states: Record<string, string> = {};
+      for (const q of qs) for (const id of q.ids) if (r() > 0.1) states[id] = STATES[Math.floor(r() * STATES.length)]; // missing = removed
+      const fin = (id: string) => ["done", "failed", undefined].includes(states[id]);
+      const want = qs.filter((q) => q.ids.every(fin)).map((q) => q.text).sort();
+      expect(laterReady(states).map((l) => l.text).sort()).toEqual(want);
+      expect(laterReady(states)).toEqual([]); // never twice
+      expect(laterList().map((l) => l.text).sort()).toEqual(qs.filter((q) => !q.ids.every(fin)).map((q) => q.text).sort());
+      shapes.add(`${n}:${want.length}:${Object.keys(states).length % 4}`);
+    }
+    expect(shapes.size).toBeGreaterThan(20);
+  });
+});

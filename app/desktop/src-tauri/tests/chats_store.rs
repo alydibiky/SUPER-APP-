@@ -48,7 +48,7 @@ fn text(r: &mut R, n: usize) -> String {
 
 fn chat(r: &mut R, id: String) -> SavedChat {
     let n = 1 + r.below(6);
-    let turns: Vec<SavedTurn> = (0..n).map(|_| { let (nu, na) = (1 + r.below(20), r.below(40)); SavedTurn { date: None, using: None, library: None, citations: None, files: vec![], corrections: vec![], corrections_fixed: false, skills: vec![], skill_made: None, tools: vec![], tool_check: None,
+    let turns: Vec<SavedTurn> = (0..n).map(|_| { let (nu, na) = (1 + r.below(20), r.below(40)); SavedTurn { date: None, using: None, library: None, citations: None, files: vec![], heard: vec![], corrections: vec![], corrections_fixed: false, skills: vec![], skill_made: None, tools: vec![], tool_check: None,
         // T2: a two-step answer keeps the brain's work (random text) and code's check
         think: if r.below(4) == 0 { Some(superapp_desktop_lib::chats::SavedThink { model: "brain".into(), load_ms: r.below(20_000) as u64, text: text(r, 8) }) } else { None },
         writer: r.pick(&["", "", "ok", "fixed", "brain", "load"]).into(),

@@ -68,6 +68,44 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   await p2.getByTestId("tr-model").screenshot({ path: `${out}/transcriber_model_${tag}.png` });
   await p2.close();
 }
+// TR-U2/U3: a recording in the chat: the exact text above the answer; a long one goes on in the Transcriber
+for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
+  const tag = `${scheme}_${width}`;
+  const page = await browser.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: width === 390 ? 1 : 2, colorScheme: scheme });
+  page.on("pageerror", (e) => fail("page error: " + e.message));
+  await page.addInitScript((s) => { try { localStorage.setItem("sa_lang", "en"); localStorage.setItem("sa_theme", s); localStorage.removeItem("sa_hear_later"); } catch {} }, scheme);
+  await page.goto(base);
+  await page.getByTestId("type-box").fill("اكتبلي المكالمة دي وطلعلي المطلوب");
+  await page.getByTestId("type-box").press("Enter");
+  await page.getByTestId("chat-stop").waitFor({ state: "detached", timeout: 15000 });
+  const turn = page.locator(".turn").last();
+  const lines = turn.getByTestId("chat-heard-line");
+  if ((await lines.count()) !== 4) fail(`${tag} chat: ${await lines.count()} lines`);
+  if (!clean(await lines.nth(0).innerText()).startsWith("▶ 0:00 Hany يا باشمهندس")) fail(`${tag} chat line 1: ${await lines.nth(0).innerText()}`);
+  if ((await turn.locator(".trline.unsure").count()) !== 1) fail(`${tag} chat: coral`);
+  const meta = clean(await turn.getByTestId("chat-heard").innerText());
+  if (!meta.includes("Written out on this laptop · 0:27 · Qwen3-ASR 1.7B Q8_0 · nothing sent")) fail(`${tag} chat meta`);
+  const ans = clean(await turn.locator(".ans").innerText());
+  if (!ans.includes("ألواح خشب 1.2 × 1.2 متر") || !ans.includes("[0:13]")) fail(`${tag} chat answer: ${ans.slice(0, 200)}`);
+  if ((await turn.getByTestId("chat-hearing").count()) !== 0) fail(`${tag}: progress left after the text came`);
+  await sideways(page, tag + " chat");
+  await turn.screenshot({ path: `${out}/transcriber_chat_${tag}.png` });
+  // long: keeps going in the Transcriber; the question is kept to be asked again
+  await page.getByTestId("chat-input").fill("لخصلي الاجتماع");
+  await page.getByTestId("chat-input").press("Enter");
+  const later = page.locator(".turn").last().getByTestId("chat-hear-later");
+  await later.waitFor({ timeout: 15000 });
+  const lt = clean(await later.innerText());
+  if (!lt.includes("“Weekly meeting” (48:10) is long") || !lt.includes("Open in Transcriber")) fail(`${tag} later: ${lt}`);
+  const kept = await page.evaluate(() => localStorage.getItem("sa_hear_later"));
+  if (kept !== JSON.stringify([{ ids: ["p2"], text: "لخصلي الاجتماع" }])) fail(`${tag} later kept: ${kept}`);
+  if (await page.getByTestId("chat-stop").count()) fail(`${tag}: chat still busy after "later"`);
+  await page.locator(".turn").last().screenshot({ path: `${out}/transcriber_chat_later_${tag}.png` });
+  await later.getByTestId("chat-open-transcriber").click();
+  await page.getByTestId("transcriber").waitFor();
+  if (!clean(await page.getByTestId("tr-detail").locator("h2").innerText()).startsWith("Weekly meeting")) fail(`${tag}: Open in Transcriber didn't open it`);
+  await page.close();
+}
 await browser.close();
 console.log(problems ? `${problems} problems` : "transcriber screenshots: all checks pass");
 process.exit(problems ? 1 : 0);

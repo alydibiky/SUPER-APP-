@@ -272,3 +272,23 @@ if (!inTauri() && typeof location !== "undefined" && location.search.includes("t
   previewNoModel();
   preview[2] = { ...preview[2], state: "needs_model" };
 }
+
+// ---------- TR-U3: questions waiting for a long recording (kept on this laptop, in the window's storage) ----------
+export interface Later { ids: string[]; text: string }
+const LATER_KEY = "sa_hear_later";
+export function laterList(): Later[] {
+  try { const v = JSON.parse(localStorage.getItem(LATER_KEY) ?? "[]"); return Array.isArray(v) ? v.filter((x) => Array.isArray(x?.ids) && typeof x?.text === "string") : []; } catch { return []; }
+}
+function laterSave(v: Later[]) { try { localStorage.setItem(LATER_KEY, JSON.stringify(v)); } catch { /* storage off: the question just isn't asked again */ } }
+export function laterAdd(ids: string[], text: string): void {
+  if (!ids.length) return;
+  laterSave([...laterList().filter((l) => l.ids.join() !== ids.join()), { ids, text }]);
+}
+/** The questions whose recordings are all finished (done or failed), taken out of the list. Pure on `states`. */
+export function laterReady(states: Record<string, string>): Later[] {
+  const all = laterList();
+  const fin = (id: string) => states[id] === "done" || states[id] === "failed" || states[id] === undefined;
+  const ready = all.filter((l) => l.ids.every(fin));
+  if (ready.length) laterSave(all.filter((l) => !ready.includes(l)));
+  return ready;
+}

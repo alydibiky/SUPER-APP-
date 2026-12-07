@@ -2,6 +2,7 @@
 // Outside the app (browser previews, screenshots) a clearly labelled preview plays an example instead.
 import * as asst from "./assistants";
 import { PREVIEW_MATHS } from "./mathsPreview";
+import type { Line } from "./transcriber";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { PREVIEW_PAGE_1 } from "./previewPages";
@@ -65,6 +66,11 @@ export type ChatEvent =
   /** LIB-U2–U6: every 📖 of the answer, checked by code (after up to 3 rewrites). */
   | { kind: "citations"; citations: Citations }
   | { kind: "done"; model: string; finish: string; first_ms: number | null; total_ms: number; load_ms: number }
+  /** TR-U2/U3: the recordings in this message being written out; one written out (its exact text); a long one goes on in
+   * the 🎙 Transcriber and this question is asked again by itself when it is done. */
+  | { kind: "hearing"; name: string; done_s: number; total_s: number }
+  | { kind: "heard"; heard: Heard }
+  | { kind: "hear_later"; ids: string[]; name: string; seconds: number; text: string }
   | { kind: "error"; code: string; detail: string };
 
 /** What one tool did (src-tauri/src/tool_box.rs). output — maths: the answers; remember: saved | already |
@@ -220,10 +226,10 @@ export function clock(d = new Date()): string {
 
 /** R2 + R6: how deep to search (Ali's tap, this question only; undefined = Auto) and "Search again now". */
 export type Depth = "speed" | "balanced" | "deep";
-export interface SendOpts { depth?: Depth; refresh?: boolean; /** Ali's money button, this question only. */ money?: MoneyFix; /** DOC-U5: the chips in the type box go with this message. */ attach?: boolean; /** R-U3: this model for this question only. */ model?: string }
+export interface SendOpts { /** TR-U3: recordings already written out, asked about again. */ hear?: string[]; depth?: Depth; refresh?: boolean; /** Ali's money button, this question only. */ money?: MoneyFix; /** DOC-U5: the chips in the type box go with this message. */ attach?: boolean; /** R-U3: this model for this question only. */ model?: string }
 
 export async function sendChat(text: string, web?: WebChoice, opts: SendOpts = {}): Promise<void> {
-  if (inTauri()) return invoke("chat_send", { text, hasImage: false, today: today(), clock: clock(), web: web ?? null, depth: opts.depth ?? null, refresh: opts.refresh ?? false, money: opts.money ?? null, attach: opts.attach ?? false, model: opts.model ?? null });
+  if (inTauri()) return invoke("chat_send", { text, hasImage: false, today: today(), clock: clock(), web: web ?? null, depth: opts.depth ?? null, refresh: opts.refresh ?? false, money: opts.money ?? null, attach: opts.attach ?? false, model: opts.model ?? null, hear: opts.hear ?? null });
   const files = opts.attach ? previewTake() : [];
   return previewAnswer(text, web, opts, files);
 }
@@ -416,7 +422,12 @@ export async function clearChat(): Promise<void> {
 }
 
 // ---- Saved chats (src-tauri/src/chats.rs): one file per chat, on this laptop only ----
+/** TR-U2: a recording written out for a chat message (src-tauri transcriber_desk::Heard). */
+export interface Heard { id: string; name: string; seconds: number; lines: Line[]; names: Record<string, string>; model: string; cut_short: boolean }
+
 export interface SavedTurn {
+  /** TR-U2: recordings sent with this message, written out. */
+  heard?: Heard[];
   user: string; answer: string; thinking: string; job: string; model: string; why: string; finish: string;
   first_ms: number | null; total_ms: number; load_ms: number; ask: [string, string] | null;
   /** R-U3: the big brain offered instead (null = it answered). */
@@ -628,6 +639,9 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {},
   if (pm) return pm(emit, text);
   const pd = previewDate(text, web);
   if (pd) return pd(emit);
+  // TR-U2/U3 preview: Ali's examples from the approved page (the real writing-out is done by the speech model + Rust)
+  if (/اكتبلي المكالمة|write out the call/i.test(text)) return previewHeard(emit, ar);
+  if (/لخصلي الاجتماع|summari[sz]e the meeting/i.test(text)) return emit({ kind: "hear_later", ids: ["p2"], name: "Weekly meeting", seconds: 2890, text });
   const po = previewOwn(text, files);
   if (po) return po(emit);
   // LIB preview: Ali's example from the approved page (the real finding and checking are done by library.py + Rust)
@@ -1131,4 +1145,17 @@ async function previewLibrary(text: string, emit: (e: ChatEvent) => void): Promi
     c("[Rigging and Lifting Handbook, p. 118]", 2, "Rigging and Lifting Handbook", "118", "Use timber mats under every pad on asphalt", false, "quote_not_on_page"),
   ] } });
   emit({ kind: "done", model: "brain", finish: "stop", first_ms: 640, total_ms: 3_900, load_ms: 0 });
+}
+
+async function previewHeard(emit: (e: ChatEvent) => void, ar: boolean): Promise<void> {
+  const { PREVIEW_LINES } = await import("./transcriber");
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  for (const d of [0, 9, 18, 27]) { emit({ kind: "hearing", name: "Site call 07-12", done_s: d, total_s: 27 }); await wait(60); }
+  emit({ kind: "heard", heard: { id: "p1", name: "Site call 07-12", seconds: 27, lines: PREVIEW_LINES, names: { "Speaker 1": "Hany" }, model: "Qwen3-ASR 1.7B Q8_0", cut_short: false } });
+  emit({ kind: "plan", job: ar ? "EgyptianArabic" : "General", sure: true, model: ar ? "jais" : "brain", why: "best", unload: [] });
+  const answer = ar
+    ? "المطلوب:\n- ألواح خشب 1.2 × 1.2 متر تحت رجول الونش عند الركن الشمالي [0:06]\n- متبدأش الرفع غير لما المهندس يشوف الصور [0:13]\n- هاني يبعت الصور خلال 10 دقايق [0:21] (السطر ده مش أكيد)"
+    : "To do:\n- Wooden pads 1.2 × 1.2 m under the outriggers at the north corner [0:06]\n- No lifting before the photos are seen [0:13]\n- Hany sends the photos in 10 minutes [0:21] (this line is not sure)";
+  for (const w of answer.split(/(?<= )/)) { emit({ kind: "token", text: w }); await wait(4); }
+  emit({ kind: "done", model: ar ? "jais" : "brain", finish: "stop", first_ms: 640, total_ms: 3900, load_ms: 0 });
 }

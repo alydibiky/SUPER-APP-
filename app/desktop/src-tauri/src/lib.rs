@@ -125,12 +125,22 @@ async fn chat_send(
     money: Option<money_turn::MoneyFix>,
     attach: Option<bool>,
     model: Option<String>,
+    hear: Option<Vec<String>>,
 ) {
     let _ = tauri::async_runtime::spawn_blocking(move || {
+        let mut sound_paths: Vec<std::path::PathBuf> = vec![];
         if attach == Some(true) {
             // DOC-U5: the type box's chips go with this message and become this chat's files
             let chips = app.state::<attach::AttachDesk>().take();
+            sound_paths = chips.iter().filter(|c| c.kind != "folder").flat_map(|c| c.paths.iter().map(std::path::PathBuf::from)).collect();
             app.state::<chat::ChatDesk>().attach_turn(chips);
+        }
+        // TR-U2/U3: recordings are written out first (short: here, with progress; long: in the 🎙 Transcriber,
+        // and the screen asks again when it is done). `hear`: recordings already written out, asked about again.
+        match transcriber_app::hear_for_chat(&app, &sound_paths, &hear.unwrap_or_default(), &text, &mut |ev| { let _ = app.emit("chat", ev); }) {
+            transcriber_app::Hear::Ready(h) => app.state::<chat::ChatDesk>().hear_turn(h),
+            transcriber_app::Hear::Later => { app.state::<chat::ChatDesk>().forget_turn(); return; }
+            transcriber_app::Hear::Stop(code) => { app.state::<chat::ChatDesk>().forget_turn(); let _ = app.emit("chat", chat::ChatEvent::Error { code, detail: String::new() }); return; }
         }
         let (host, desk, chat) = (
             app.state::<EngineHost>(),

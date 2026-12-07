@@ -33,6 +33,13 @@ use superapp_engine::web::needs_web;
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ChatEvent {
+    /// TR-U2/U3: the recordings in this message being written out (all of them together).
+    Hearing { name: String, done_s: f64, total_s: f64 },
+    /// TR-U2: one recording written out: its exact text (made by code), shown above the answer.
+    Heard { heard: crate::transcriber_desk::Heard },
+    /// TR-U3: long (or waiting behind another): it goes on in the 🎙 Transcriber; the screen asks Ali's words
+    /// again by itself when it is done. The turn ends here.
+    HearLater { ids: Vec<String>, name: String, seconds: f64, text: String },
     /// The plan: job, model and why (before any loading).
     Plan {
         job: String,
@@ -329,6 +336,9 @@ pub struct ChatDesk {
     asst_counted: Mutex<Vec<String>>,
     /// DOC-U5: the chips sent with the message being answered (saved with its turn).
     turn_files: Mutex<Vec<crate::attach::AttachView>>,
+    /// TR-U2: the recordings of the message being answered, written out (their text goes to the model as a note
+    /// and is saved with the turn).
+    turn_heard: Mutex<Vec<crate::transcriber_desk::Heard>>,
     /// DS2c: the "which assistant?" question waiting for Ali's tap.
     choice_ask: Mutex<Option<(u64, std::sync::mpsc::Sender<Option<String>>)>>,
     /// L (L-U1–U5): Ali's corrections, given to the AI when they fit (None in tests that don't use them).
@@ -455,6 +465,8 @@ pub fn record(t: &mut SavedTurn, e: &ChatEvent) {
             t.corrections_fixed = *fixed;
         }
         ChatEvent::Error { .. } => {}
+        ChatEvent::Heard { heard } => t.heard.push(heard.clone()),
+        ChatEvent::Hearing { .. } | ChatEvent::HearLater { .. } => {}
     }
 }
 
@@ -1329,6 +1341,18 @@ impl ChatDesk {
         }
     }
 
+    /// TR-U3: the message did not become a turn (it goes on in the Transcriber): its chips and recordings are not
+    /// carried into the next message.
+    pub fn forget_turn(&self) {
+        self.turn_files.lock().unwrap().clear();
+        self.turn_heard.lock().unwrap().clear();
+    }
+
+    /// TR-U2: the recordings of the next message, written out.
+    pub fn hear_turn(&self, heard: Vec<crate::transcriber_desk::Heard>) {
+        *self.turn_heard.lock().unwrap() = heard;
+    }
+
     /// DOC-U5: the chips Ali sends with his next message: this chat's files from now on (U7).
     pub fn attach_turn(&self, chips: Vec<crate::attach::AttachView>) {
         if let Some(o) = &self.tools.own { o.give(&chips); }
@@ -1389,6 +1413,7 @@ impl ChatDesk {
         let mut saved = SavedTurn {
             user: text.to_string(),
             files: std::mem::take(&mut *self.turn_files.lock().unwrap()),
+            heard: self.turn_heard.lock().unwrap().clone(),
             ..Default::default()
         };
         let mut done = false;
@@ -1410,6 +1435,7 @@ impl ChatDesk {
             self.keep(saved);
         }
         *self.cancel.lock().unwrap() = None;
+        self.turn_heard.lock().unwrap().clear();
         self.busy.store(false, Ordering::SeqCst);
     }
 
@@ -2164,7 +2190,9 @@ impl ChatDesk {
         let fixes = self.corrections_for(text);
         let corr_note = crate::corrections_store::note(&fixes.iter().collect::<Vec<_>>());
         let two_note = writer.as_ref().map(|_| superapp_engine::two_step::brain_note());
-        let note = [asst_note, corr_note, web_note, skill_note, two_note].into_iter().flatten().collect::<Vec<_>>();
+        // TR-U2: the recordings' text (code wrote it out; the AI answers from it)
+        let heard_note = Some(crate::transcriber_desk::heard_note(&self.turn_heard.lock().unwrap())).filter(|n| !n.is_empty());
+        let note = [heard_note, asst_note, corr_note, web_note, skill_note, two_note].into_iter().flatten().collect::<Vec<_>>();
         let note = (!note.is_empty()).then(|| note.join("\n\n"));
         let today = self.today.lock().unwrap().clone();
         let msgs = messages(today.as_deref(), note.as_deref(), &self.history(), text);

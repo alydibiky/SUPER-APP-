@@ -21,6 +21,7 @@ import { checkSums, claudePrompt, clientNames, mask, promptParts, suggestClaude,
 import { memoryList } from "./memory";
 import { canUndo, checkWarns, codeAskFiles, codeAskLine, toolCheckLine, toolDoneLine, toolWorkingLine } from "./toolsText";
 import { existsName, skillError, skillStepLine, withoutSkillBlock } from "./skillsText";
+import { HeardBits } from "./ChatHeard";
 import { apply, askLine, choiceLabel, moneyAskTitle, moneyBank, moneyCheck, moneyHidesAnswer, moneyMaths, moneyRate, moneyRead, moneyResult, moneySource, moneySteps, busy, checkedLines, citeWarnings, copyLines, copyTag, errorLine, fromSaved, isReport, levelTag, loadingLine, marksKey, metaLine, offerBrain, routeLine, newTurn, PLAN_MAX, planLines, privateLine, reportStats, resendOpts, savedLine, searchingTitle, shownAnswer, sourceLine, stepLines, twoStepLines, webFailedLine, workText, writerLine, webWhy, whyLines, type Turn } from "./chatText";
 import { localDigits, t, type Lang } from "./i18n";
 import { getView } from "./models";
@@ -795,10 +796,12 @@ function Chip({ lang, c, onRemove }: { lang: Lang; c: AttachView; onRemove?: () 
   );
 }
 
-export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorrections, onSaved, onWorking, onOrder, onOpenLibrary }: {
+export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorrections, onSaved, onWorking, onOrder, onOpenLibrary, onOpenTranscriber }: {
   lang: Lang;
   /** A message from another screen. LIB-U7: with `library`, a new chat that reads that library (asked from 📚 Libraries). */
-  first?: { text: string; n: number; library?: string } | null;
+  first?: { text: string; n: number; library?: string; hear?: string[] } | null;
+  /** TR-U3: "Open in Transcriber" on a long recording. */
+  onOpenTranscriber?: (id: string) => void;
   /** Open a saved chat (from the side list). n changes each time, so the same chat can be reopened. */
   open?: { id: string; n: number } | null;
   /** "+ New chat" pressed in the side list (a counter). */
@@ -929,11 +932,12 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
     ask(text);
   };
   // noFiles (LIB-U7): a question asked from 📚 Libraries never takes the files waiting in this box; they stay here.
-  const ask = (text: string, noFiles = false) => {
+  // hear (TR-U3): recordings already written out, asked about again (the question comes back by itself)
+  const ask = (text: string, noFiles = false, hear?: string[]) => {
     const files = noFiles ? [] : chips;
     setTurns((ts) => [...ts, newTurn(text, depth ?? undefined, files)]);
     if (!noFiles) setDraft("");
-    const opts: SendOpts = { ...(depth ? { depth } : {}), ...(files.length ? { attach: true } : {}) };
+    const opts: SendOpts = { ...(depth ? { depth } : {}), ...(files.length ? { attach: true } : {}), ...(hear?.length ? { hear } : {}) };
     if (!noFiles) { setChips([]); setAttachNote(""); }
     setMenu(false);
     setDepth(null);
@@ -970,6 +974,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
   useEffect(() => {
     if (!first || first.n === sentFirst.current || working) return;
     sentFirst.current = first.n;
+    if (first.hear?.length) { ask(first.text, true, first.hear); return; }
     if (!first.library) { send(first.text); return; }
     const { text, library } = first;
     setTurns([]);
@@ -1013,6 +1018,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
               {tn.user}
             </div>
             <div className="ans">
+              <HeardBits lang={lang} turn={tn} onOpen={onOpenTranscriber} />
               {tn.loading && !tn.think && <p className="mute small">{loadingLine(lang, tn, names)}</p>}
               {routeLine(lang, tn, names) && <p className="mute small routeline" dir="auto" data-testid="chat-route">{routeLine(lang, tn, names)}</p>}
               {tn.think && (() => {
@@ -1025,7 +1031,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
                   {two && <p className="mute small routeline" dir="auto" data-testid="chat-step2">{two}</p>}
                 </>);
               })()}
-              {!tn.loading && busy(tn) && !tn.answer && !tn.think?.text && !tn.codeAsk && !(tn.web && !tn.web.sources && !tn.web.failed) && <p className="mute small">{t(lang, "chat.thinking")}</p>}
+              {!tn.loading && busy(tn) && !tn.hearing && !tn.answer && !tn.think?.text && !tn.codeAsk && !(tn.web && !tn.web.sources && !tn.web.failed) && <p className="mute small">{t(lang, "chat.thinking")}</p>}
               {tn.understood && tn.understood.text && (
                 <p className="small understood" dir="auto" data-testid="understood">💡 {t(lang, "web.understood")} {tn.understood.text}{tn.understood.deep && <span className="mute"> · {t(lang, "web.deep")}</span>}</p>
               )}
@@ -1144,6 +1150,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
               {tn.error && (
                 <p className="warn small">{errorLine(lang, tn.error.code)}{" "}
                   {["nothing_downloaded", "nothing_fits", "manual_too_big"].includes(tn.error.code) && <button className="ghost" onClick={onOpenModels}>{t(lang, "chat.openModels")}</button>}
+                  {["speech_model", "heard_failed"].includes(tn.error.code) && onOpenTranscriber && <button className="ghost" onClick={() => onOpenTranscriber("")} data-testid="chat-open-transcriber">{t(lang, "tr.chat.open")}</button>}
                 </p>
               )}
               {tn.done && usedLines(lang, tn.corrections).length > 0 && (

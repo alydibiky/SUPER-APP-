@@ -3619,3 +3619,40 @@ Numbers (2026-12-07):
 - Opus readers vs the official library: 9,609 generated voice notes (all rates, mono/stereo, 10–60 ms packets, 6–96 kbps, FEC, WhatsApp shape, HARD: loud, DC, silence, cut short; 1,023 shapes). Pure-Rust: 99.50 %. Window (Chromium): **100.00 %**, 0 errors.
 - Screen helpers: 10,000 cases each (times vs the Rust oracle, live lines arriving shuffled and twice, WAV writer with NaN/∞/loud, channels → mono): all pass; held-out seed 9182736: all pass.
 - Screenshots: 4 sizes × themes with 30+ checks each: all pass.
+
+### Lesson 73b — A recording in the chat (TR-U2, TR-U3) (تسجيل في الشات)
+**What and why.**
+*Analogy:* you hand your secretary a tape and ask "what do I need to do?".
+- A short tape: they type it on the spot, put the typed page on the desk, then answer under it.
+- A long one: they say "I'll come back to you". They type it while you carry on working, and answer when it's done.
+
+*The real thing:*
+- `chat_send` (lib.rs) passes the attached sound files to `transcriber_app::hear_for_chat`.
+- A recording up to 5 minutes is waited for, with progress in the chat. Its exact text (made by code from the saved lines) is shown above the answer.
+- The AI gets the text as a note: "don't repeat it; answer what was asked; give times like [0:13]; say when a line is not sure".
+- A longer one, or one waiting more than 20 s behind another, ends the turn with "keeps going in the 🎙 Transcriber". The window keeps the question (`sa_hear_later`) and asks it again by itself when the recording is done.
+
+**Key code** (`transcriber_app.rs`):
+```rust
+if items.iter().any(|i| i.seconds > CHAT_WAIT_S && i.state != "done")   // over 5 minutes, not finished
+    || (behind && t0.elapsed() > CHAT_QUEUE_WAIT) {                       // stuck behind another recording
+    emit(ChatEvent::HearLater { ids, name, seconds: total, text });      // the screen keeps the question
+    return Hear::Later;                                                   // this turn ends; Ali keeps chatting
+}
+```
+
+**Safety:**
+- The AI never retypes the transcript, so it can't change a word or a time. What you see is the saved text.
+- A transcript too long for the model is cut with a clear "(the rest … is left out here)". Never silently.
+- A question waiting for a recording is asked exactly once (tested 10,000 times), and never if storage is broken.
+
+**Practice:** in `transcriber_app.rs`, change `CHAT_WAIT_S` to 60.0 and say which of your voice notes would then go to the Transcriber list instead of being answered on the spot.
+
+**Terms:** wait in the chat / يستنى في الشات · goes on in the background / يكمل في الخلفية · note to the model / ملاحظة للموديل.
+
+**Numbers:**
+- The model's note: 10,000 cases (HARD: Arabic, emoji, marks, line breaks, text that looks like "(not sure)" or "[0:13]", up to 6,000 lines). Every line came out exactly, with its time and flag, and the cap was respected. Held-out seed 31337: all pass.
+- Waiting questions: 10,000 + held-out seed 4242: all pass.
+- Screenshots: chat short + long, light/dark, 1280 + 390: all checks pass.
+
+![Recording in the chat](img/transcriber_chat_light_1280.png)

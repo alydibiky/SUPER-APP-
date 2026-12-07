@@ -74,6 +74,7 @@ fn work(app: &tauri::AppHandle, d: &TranscriberDesk, it: &mut Item) {
     let l = host.load(superapp_engine::speech::ID);
     let Some(port) = host.port().filter(|_| l.ok) else { return fail(app, d, it, &format!("engine_{}", l.error)) };
     it.state = "reading".into();
+    *d.live_s.lock().unwrap() = 0.0;
     it.model = superapp_engine::speech::model().name;
     it.lines.clear();
     it.done_s = 0.0;
@@ -85,6 +86,7 @@ fn work(app: &tauri::AppHandle, d: &TranscriberDesk, it: &mut Item) {
         let line = transcriber_desk::lines_from(&json!([p["piece"]])).pop();
         if let Some(l) = &line { lines.push(l.clone()); }
         let _ = a.emit("transcriber", json!({ "id": id, "line": line, "done_s": p["done_s"], "total_s": p["total_s"] }));
+        if let Some(x) = p["done_s"].as_f64() { *d.live_s.lock().unwrap() = x; }
     });
     match r {
         Ok(()) => {
@@ -332,4 +334,65 @@ pub fn speech_download(app: tauri::AppHandle, m: tauri::State<'_, SpeechDesk>) -
 #[tauri::command]
 pub fn speech_download_pause(m: tauri::State<'_, SpeechDesk>) -> bool {
     m.0.pause_download(superapp_engine::speech::ID)
+}
+
+// ---------- TR-U2/U3: recordings sent in the chat ----------
+
+/// A recording longer than this (5 minutes) is not waited for in the chat: it goes on in the 🎙 Transcriber list.
+pub const CHAT_WAIT_S: f64 = 300.0;
+/// Waiting behind another recording longer than this: the same (Ali keeps chatting).
+pub const CHAT_QUEUE_WAIT: std::time::Duration = std::time::Duration::from_secs(20);
+
+pub enum Hear {
+    /// written out (none = nothing to hear): answer now
+    Ready(Vec<transcriber_desk::Heard>),
+    /// goes on in the Transcriber; the screen asks again when it is done
+    Later,
+    /// can't: the speech model is missing ("speech_model"), or every recording failed ("heard_failed")
+    Stop(String),
+}
+
+/// A sound file the Transcriber reads (by its ending).
+pub fn is_sound_path(p: &std::path::Path) -> bool {
+    p.extension().and_then(|e| e.to_str()).is_some_and(|e| transcriber_desk::SOUND_ENDS.contains(&e.to_lowercase().as_str()))
+}
+
+/// TR-U2/U3: the recordings in a chat message (new files, or `ids` already in the list) are written out first.
+/// Short ones are waited for with progress in the chat; a long one, or one stuck behind another recording, goes on
+/// in the Transcriber and the chat says so (HearLater).
+pub fn hear_for_chat(app: &tauri::AppHandle, paths: &[PathBuf], ids: &[String], text: &str, emit: &mut dyn FnMut(crate::chat::ChatEvent)) -> Hear {
+    use crate::chat::ChatEvent;
+    let Ok(d) = desk(app) else { return Hear::Ready(vec![]) };
+    let mut ids: Vec<String> = ids.iter().filter(|i| d.get(i).is_some()).cloned().collect();
+    let sounds: Vec<PathBuf> = paths.iter().filter(|p| p.is_file() && is_sound_path(p)).cloned().collect();
+    if !sounds.is_empty() { ids.extend(add_paths(app, &sounds, "chat").into_iter().map(|v| v.id)); }
+    if ids.is_empty() { return Hear::Ready(vec![]); }
+    let t0 = std::time::Instant::now();
+    let mut last = (-1.0f64, -1.0f64);
+    loop {
+        let items: Vec<Item> = ids.iter().filter_map(|i| d.get(i)).collect();
+        if items.is_empty() { return Hear::Ready(vec![]); }
+        let name = items.iter().map(|i| i.name.as_str()).collect::<Vec<_>>().join(", ");
+        if items.iter().any(|i| i.state == "needs_model") && !speech_installed(app) { return Hear::Stop("speech_model".into()); }
+        if items.iter().all(|i| i.state == "done" || i.state == "failed") {
+            let done: Vec<transcriber_desk::Heard> = items.iter().filter(|i| i.state == "done").map(transcriber_desk::Heard::of).collect();
+            if done.is_empty() { return Hear::Stop("heard_failed".into()); }
+            for h in &done { emit(ChatEvent::Heard { heard: h.clone() }); }
+            return Hear::Ready(done);
+        }
+        let busy = d.busy.lock().unwrap().clone();
+        let behind = !busy.is_empty() && !ids.contains(&busy);
+        let total: f64 = items.iter().map(|i| i.seconds).sum();
+        if items.iter().any(|i| i.seconds > CHAT_WAIT_S && i.state != "done") || (behind && t0.elapsed() > CHAT_QUEUE_WAIT) {
+            emit(ChatEvent::HearLater { ids: ids.clone(), name, seconds: total, text: text.to_string() });
+            return Hear::Later;
+        }
+        let live = *d.live_s.lock().unwrap();
+        let done_s: f64 = items.iter().map(|i| if i.state == "done" { i.seconds } else if i.id == busy { live.min(i.seconds) } else { 0.0 }).sum();
+        if (done_s, total) != last {
+            last = (done_s, total);
+            emit(ChatEvent::Hearing { name, done_s, total_s: total });
+        }
+        std::thread::sleep(std::time::Duration::from_millis(300));
+    }
 }

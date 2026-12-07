@@ -7,7 +7,7 @@ import { localDigits, plural, t, type Key, type Lang } from "./i18n";
 import { jobLabel } from "./modelsText";
 import type { Job } from "./models";
 import type { SkillStep } from "./skillsText";
-import type { CodeAsk, LooksAsk, ToolCheck, ToolNote, UsingChip } from "./chat";
+import type { CodeAsk, Heard, LooksAsk, ToolCheck, ToolNote, UsingChip } from "./chat";
 import type { Citations, LibUse } from "./library";
 import { addToolEvent } from "./toolsText";
 
@@ -79,6 +79,11 @@ export interface Turn {
   /** LIB-U1: the library this answer reads; LIB-U2–U6: its 📖 citations as code checked them. */
   library?: LibUse;
   citations?: Citations;
+  /** TR-U2: the recordings of this message written out (exact text, made by code); TR-U3: their progress, or
+   * "goes on in the Transcriber" (the turn ends; the question comes back by itself). */
+  heard?: Heard[];
+  hearing?: { name: string; done_s: number; total_s: number };
+  hearLater?: { ids: string[]; name: string; seconds: number };
 }
 
 export const newTurn = (user: string, depthPick?: Turn["depthPick"], files?: AttachView[]): Turn => ({ user, depthPick, answer: "", thinking: "", unload: [], loading: false, ...(files?.length ? { files } : {}) });
@@ -128,14 +133,17 @@ export function apply(turn: Turn, e: ChatEvent): Turn {
     case "money_ask": return { ...turn, loading: false, moneyAsk: e.ask };
     case "date": return { ...turn, loading: false, date: fullCard(e.card) };
     case "done": return { ...turn, loading: false, checking: false, model: e.model, done: { finish: e.finish, first_ms: e.first_ms, total_ms: e.total_ms, load_ms: e.load_ms } };
-    case "error": return { ...turn, loading: false, error: { code: e.code, detail: e.detail } };
+    case "error": return { ...turn, loading: false, hearing: undefined, error: { code: e.code, detail: e.detail } };
+    case "hearing": return { ...turn, hearing: { name: e.name, done_s: e.done_s, total_s: e.total_s } };
+    case "heard": return { ...turn, hearing: undefined, heard: [...(turn.heard ?? []).filter((h) => h.id !== e.heard.id), e.heard] };
+    case "hear_later": return { ...turn, hearing: undefined, hearLater: { ids: e.ids, name: e.name, seconds: e.seconds } };
     // an event this screen doesn't know yet (a newer engine) leaves the turn as it was, never blank
     default: return turn;
   }
 }
 
 /** Still working: not finished, not failed, and not waiting for Ali's answer on a web card. */
-export const busy = (turn: Turn | undefined) => !!turn && !turn.done && !turn.error && !turn.webAsk;
+export const busy = (turn: Turn | undefined) => !!turn && !turn.done && !turn.error && !turn.webAsk && !turn.hearLater;
 
 /** Seconds with one decimal: 245 ms → "0.2", 1 250 ms → "1.3". */
 export function secs(ms: number): string {
@@ -235,7 +243,7 @@ export function loadingLine(lang: Lang, turn: Turn, names: Record<string, string
 const ERR: Record<string, Key> = {
   engine_not_ready: "chat.err.engine_not_ready", busy: "chat.err.busy", empty: "chat.err.empty", nothing_downloaded: "chat.err.nothing_downloaded",
   nothing_fits: "chat.err.nothing_fits", manual_too_big: "chat.err.manual_too_big", load: "chat.err.load", engine: "chat.err.engine", in_stream: "chat.err.engine",
-  stopped: "chat.err.stopped", busy_test: "chat.err.busy_test",
+  stopped: "chat.err.stopped", busy_test: "chat.err.busy_test", speech_model: "chat.err.speech_model", heard_failed: "chat.err.heard_failed",
 };
 
 export const errorLine = (lang: Lang, code: string) => t(lang, ERR[code] ?? "chat.err.engine");
@@ -271,6 +279,7 @@ export function fromSaved(s: SavedTurn): Turn {
     using: s.using ?? undefined,
     library: s.library ?? undefined,
     citations: s.citations ?? undefined,
+    ...(s.heard?.length ? { heard: s.heard } : {}),
     corrections: s.corrections?.length || s.corrections_fixed ? { used: s.corrections ?? [], fixed: !!s.corrections_fixed } : undefined,
   };
 }

@@ -15,7 +15,7 @@
 //!    it is written ("transcriber" events) with "sure" from the model's own word scores.
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
@@ -154,11 +154,13 @@ pub struct TranscriberDesk {
     /// the id being written now ("" when idle); Stop sets `stop`
     pub busy: Mutex<String>,
     pub stop: std::sync::atomic::AtomicBool,
+    /// how far the one being written is, in seconds of sound (the chat shows it while it waits, TR-U3)
+    pub live_s: Mutex<f64>,
 }
 
 impl TranscriberDesk {
     pub fn new(python: PathBuf, script: PathBuf, root: PathBuf, docs: PathBuf) -> Self {
-        let d = TranscriberDesk { python, script, root, docs, queue: Mutex::new(VecDeque::new()), lock: Mutex::new(()), busy: Mutex::new(String::new()), stop: Default::default() };
+        let d = TranscriberDesk { python, script, root, docs, queue: Mutex::new(VecDeque::new()), lock: Mutex::new(()), busy: Mutex::new(String::new()), stop: Default::default(), live_s: Mutex::new(0.0) };
         // after a restart: what was waiting or half-written waits again (from the start: a half item is rewritten)
         for it in d.items() {
             if it.state == "waiting" || it.state == "reading" {
@@ -408,4 +410,53 @@ pub fn file_spec(it: &Item, kind: &str) -> Value {
         blocks.push(json!({ "bullets": todo.lines().map(|l| l.trim().trim_start_matches(['-', '•', '*']).trim()).filter(|l| !l.is_empty()).collect::<Vec<_>>() }));
     }
     json!({ "type": kind, "name": safe_file_name(&it.name), "title": it.name, "rtl": ar, "blocks": blocks })
+}
+
+// ---------- TR-U2/U3: a recording sent in the chat ----------
+
+/// What the chat shows above the answer: the exact text, written by code from the saved lines (the AI never
+/// retypes the transcript, so it can't change a word or a time).
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct Heard {
+    pub id: String,
+    pub name: String,
+    pub seconds: f64,
+    pub lines: Vec<Line>,
+    #[serde(default)]
+    pub names: BTreeMap<String, String>,
+    pub model: String,
+    #[serde(default)]
+    pub cut_short: bool,
+}
+
+impl Heard {
+    pub fn of(it: &Item) -> Heard {
+        Heard { id: it.id.clone(), name: it.name.clone(), seconds: it.seconds, lines: it.lines.clone(), names: it.names.clone(), model: it.model.clone(), cut_short: it.cut_short }
+    }
+}
+
+/// The most transcript text given to the model (about 15,000 words); a longer one is cut and the model is told.
+pub const HEARD_CHARS: usize = 90_000;
+
+/// The note the chat's model gets: the recordings' text with times and speakers, "(not sure)" on doubtful lines,
+/// and what to do with it (the user already sees the text, so: answer what they asked, quote times).
+pub fn heard_note(heard: &[Heard]) -> String {
+    if heard.is_empty() { return String::new(); }
+    let mut s = String::from("The user attached recordings. They were written out on this laptop by the speech model, and the full text with times is already shown to the user above your answer: do not repeat it. Answer what the user asked (for example the to-do list, a summary, decisions, who said what) from this text, in the user's language, and give the time of each point like [0:13]. Lines marked (not sure) may be misheard: say so when your answer depends on one. If the user only asked to write it out, reply with one short sentence.\n");
+    let mut used = 0usize;
+    for h in heard {
+        s.push_str(&format!("\nRecording \"{}\" ({}{}):\n", h.name, stamp(h.seconds, false), if h.cut_short { ", the file ends early" } else { "" }));
+        for l in &h.lines {
+            let w = h.names.get(&l.speaker).cloned().unwrap_or_else(|| l.speaker.clone());
+            let line = format!("[{}] {}{}{}\n", stamp(l.start, false), if w.is_empty() { String::new() } else { format!("{w}: ") }, l.text, if l.sure { "" } else { " (not sure)" });
+            if used + line.chars().count() > HEARD_CHARS {
+                s.push_str(&format!("(the rest, from {}, is left out here because it is long; it is in the Transcriber)\n", stamp(l.start, false)));
+                return s;
+            }
+            used += line.chars().count();
+            s.push_str(&line);
+        }
+        if h.lines.is_empty() { s.push_str("(no words were heard)\n"); }
+    }
+    s
 }
