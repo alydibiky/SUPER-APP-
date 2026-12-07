@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import os
 import random
+import re
 import shutil
 import sqlite3
 import sys
@@ -97,6 +98,11 @@ def en_variant(w: str, r: random.Random) -> str:
     elif r.random() < 0.3:
         w = w.capitalize()
     return w
+
+
+def vowel(text: str, r: random.Random) -> str:
+    """Arabic with tashkeel on about half the letters (how many fiqh texts are printed)."""
+    return "".join(c + (r.choice(TASHKEEL[:5]) if "\u0621" <= c <= "\u064A" and r.random() < 0.5 else "") for c in text)
 
 
 def fill(r: random.Random, ar: bool, n: int) -> str:
@@ -279,7 +285,8 @@ def run_pdf(start: int, n: int) -> dict:
                 tp = r.randrange(len(pages))
                 pages[tp] = pages[tp] + " " + " ".join(fw) + " " + num
                 facts.append((b, tp + 1, fw, num))
-                body = "".join(f'<section style="page-break-after:always">{t}</section>' for t in pages)
+                shown = [vowel(t, r) if ar and seed % 2 == 0 else t for t in pages]  # HARD: full tashkeel
+                body = "".join(f'<section style="page-break-after:always">{t}</section>' for t in shown)
                 html = (f'<html dir="{"rtl" if ar else "ltr"}"><meta charset="utf-8"><body style="font-family:'
                         f'sans-serif;font-size:13px">{body}</body></html>')
                 hp = os.path.join(d, f"b{b}.html")
@@ -304,6 +311,126 @@ def run_pdf(start: int, n: int) -> dict:
             shutil.rmtree(d, ignore_errors=True)
     total = ok + len(fails)
     return {"facts": total, "found_on_right_page_first": ok, "fails": fails[:10]}
+
+
+# ---------- the page picture with the cited words marked ----------
+
+def run_picture(start: int, n: int) -> dict:
+    """Real PDFs; the mark is the fact word-for-word, the fact reworded, or something NOT on that page.
+    Checked apart from library.py: the text PDFium finds INSIDE the marked boxes must hold every fact word."""
+    import pypdfium2 as pdfium
+    from pdf_html import print_pdf
+    wrong, kinds, shapes = [], {}, set()
+    unsure_n = 0
+    for seed in range(start, start + n):
+        r = random.Random(seed)
+        hard = seed % 2 == 0
+        d = tempfile.mkdtemp(prefix="libpic_")
+        try:
+            ar = r.random() < 0.5
+            pages = [fill(r, ar, r.randint(30, 260)) for _ in range(r.randint(1, 4))]
+            # fact words that never appear in the filler (outrigger and inspection do): the check below finds the
+            # fact's letters by its words, so a filler copy would be counted as "not marked" (generator fix)
+            pool = [w for w in (AR_FACT if ar else EN_FACT) if L.stem(L.fold(w)) not in {L.stem(L.fold(x)) for x in (AR_FILL + EN_FILL)}]
+            fw = r.sample(pool, r.randint(3, 5))
+            num = str(r.randint(10, 99999))
+            fact = " ".join(fw[:2] + [num] + fw[2:])
+            tp = r.randrange(len(pages))
+            ws = pages[tp].split(" ")
+            at = r.randint(0, len(ws))
+            pages[tp] = " ".join(ws[:at] + [fact] + ws[at:])
+            size = r.choice([11, 13, 16, 20]) if hard else 13
+            voweled = ar and hard and r.random() < 0.5
+            shown = [vowel(t, r) if voweled else t for t in pages]  # HARD: full tashkeel
+            body = "".join(f'<section style="page-break-after:always">{t}</section>' for t in shown)
+            html = (f'<html dir="{"rtl" if ar else "ltr"}"><meta charset="utf-8"><body style="font-family:sans-serif;'
+                    f'font-size:{size}px">{body}</body></html>')
+            hp, pp = os.path.join(d, "b.html"), os.path.join(d, "Book.pdf")
+            open(hp, "w", encoding="utf-8").write(html)
+            print_pdf(BROWSER, hp, pp)
+            lib = os.path.join(d, "lib")
+            book = L.run({"op": "add", "files": [pp]}, lib)["added"][0]["book"]
+            kind = r.choice(["exact", "exact", "reworded", "elsewhere"])
+            kind_ = kind
+            if kind == "exact":
+                mark = fact if not (hard and ar) else T_variant(fact, r)
+            elif kind == "reworded":
+                extra = ["يجب", "أن", "تكون"] if ar else ["the", "manual", "says", "that"]
+                mark = " ".join(r.sample(extra, 2) + fw + [num])
+            else:
+                other = [w for w in pool if w not in fw]
+                mark = " ".join(r.sample(other, 4))
+            # the page the AI's citation would name: the fact's page (a real PDF may flow onto one more page)
+            pg = L.run({"op": "search", "question": fact, "limit": 1}, lib)["results"]
+            label = pg[0]["label"] if pg else "1"
+            res = L.run({"op": "picture", "book": book, "page": label, "mark": mark}, lib)
+            kind = kind_ + ("+tashkeel" if voweled else "")
+            kinds[kind] = kinds.get(kind, 0) + 1
+            shapes.add((kind, ar, hard, size, len(pages)))
+            if not os.path.isfile(res["picture"]):
+                wrong.append((seed, kind, "no picture"))
+                continue
+            if res.get("unsure"):
+                # an honest "can't mark this page" is right only where the page really is scrambled (vowelled)
+                if not voweled:
+                    wrong.append((seed, kind, "unsure on a normal page"))
+                elif res["found"]:
+                    wrong.append((seed, kind, "marked although unsure"))
+                unsure_n += 1
+                continue
+            if kind_ == "elsewhere":
+                if res["found"]:
+                    wrong.append((seed, kind, "marked something"))
+                continue
+            # on fully vowelled pages PDFium's letters can be scrambled, so "word-for-word" can't be told there; the
+            # place of the mark is still checked below (reported apart, said openly in Lesson 67)
+            if not res["found"] or (res["exact"] != (kind_ == "exact") and not voweled):
+                wrong.append((seed, kind, "not found" if not res["found"] else "exact flag"))
+                continue
+            # checked by position, apart from library.py: find the fact's letters in PDFium's own text (a word may
+            # come out backwards there), then EVERY one of them must sit inside a mark, and the marks may hold
+            # little else (at most 3 other letters for each fact letter)
+            doc = pdfium.PdfDocument(pp)
+            page = doc[int(label) - 1]
+            tpg = page.get_textpage()
+            h, sc = page.get_height(), L.PICTURE_SCALE
+            nch = tpg.count_chars()
+            raw = tpg.get_text_range(0, nch)
+            need = set(L.words(" ".join(fw + [num])))
+            fact_ix, k = set(), 0
+            for m in re.finditer(r"\S+", raw):
+                tok = m.group(0)
+                if {L.stem(w) for w in L.words(tok)} & need or {L.stem(w) for w in L.words(tok[::-1])} & need:
+                    fact_ix.update(range(m.start(), m.end()))
+            def centre(i):
+                l, b_, r_, t = tpg.get_charbox(i)
+                return ((l + r_) / 2 * sc, (h - (b_ + t) / 2) * sc) if r_ > l else None
+            def inside(c):
+                return any(x0 - 1 <= c[0] <= x1 + 1 and y0 - 1 <= c[1] <= y1 + 1 for x0, y0, x1, y1 in res["marks"])
+            out_ = [i for i in fact_ix if centre(i) and not inside(centre(i))]
+            extra = [i for i in range(nch) if i not in fact_ix and not raw[i].isspace() and centre(i) and inside(centre(i))]
+            for x0, y0, x1, y1 in res["marks"]:
+                if x0 < 0 or y0 < 0 or x1 > res["width"] + 1 or y1 > res["height"] + 1:
+                    wrong.append((seed, kind, "box outside the picture"))
+            tpg.close(); page.close(); doc.close()
+            if not fact_ix:
+                wrong.append((seed, kind, "test found no fact letters"))
+            elif out_:
+                wrong.append((seed, kind, f"{len(out_)} fact letters not marked"))
+            elif len(extra) > 3 * len(fact_ix):
+                wrong.append((seed, kind, f"{len(extra)} other letters marked"))
+            elif len(res["marks"]) > 4:
+                wrong.append((seed, kind, f"{len(res['marks'])} boxes for one sentence"))
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+    return {"n": n, "wrong": len(wrong), "examples": wrong[:40], "kinds": kinds, "shapes": len(shapes),
+            "unsure": unsure_n}
+
+
+def T_variant(text: str, r: random.Random) -> str:
+    """The same Arabic sentence with tashkeel added here and there (still word-for-word for a reader)."""
+    return " ".join(w + (r.choice(TASHKEEL) if r.random() < 0.3 and not w.isdigit() else "") for w in text.split(" "))
+
 
 
 class LibraryTests(unittest.TestCase):
@@ -353,6 +480,37 @@ class LibraryTests(unittest.TestCase):
             shutil.rmtree(d, ignore_errors=True)
 
     @unittest.skipUnless(os.path.isfile(BROWSER), "no browser engine")
+    def test_arabic_quote_across_a_line_break(self):
+        """Bug found 2026-12-07: PDFium hands over a wrapped Arabic line in the wrong word order, so a real quote
+        was flagged "not on the page". Every quote of 6 words, at every place on the page, must pass the check."""
+        from pdf_html import print_pdf
+        d = tempfile.mkdtemp(prefix="libq_")
+        try:
+            r = random.Random(7)
+            text = " ".join(r.choice(AR_FILL + [w for w in AR_FACT]) for _ in range(160)) + " 2,450 crane LTM 1100"
+            open(os.path.join(d, "b.html"), "w", encoding="utf-8").write(
+                f'<html dir="rtl"><meta charset="utf-8"><body style="font-family:sans-serif;font-size:15px">{text}</body></html>')
+            print_pdf(BROWSER, os.path.join(d, "b.html"), os.path.join(d, "Book.pdf"))
+            lib = os.path.join(d, "lib")
+            L.run({"op": "add", "files": [os.path.join(d, "Book.pdf")]}, lib)
+            ws = text.split(" ")
+            bad = []
+            for k in range(0, len(ws) - 6):
+                q = " ".join(ws[k:k + 6])
+                out = L.run({"op": "check", "answer": f"الكتاب يقول “{q}” [Book, ص 1]."}, lib)
+                if not out["ok"]:
+                    bad.append((k, q, out["problems"]))
+            self.assertEqual(bad, [], bad[:3])
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+    @unittest.skipUnless(os.path.isfile(BROWSER), "no browser engine")
+    def test_page_pictures(self):
+        res = run_picture(1, int(os.environ.get("LIB_PIC_N", "20")))
+        print("picture", json.dumps(res, ensure_ascii=False))
+        self.assertEqual(res["wrong"], 0)
+
+    @unittest.skipUnless(os.path.isfile(BROWSER), "no browser engine")
     def test_real_pdfs(self):
         res = run_pdf(1, int(os.environ.get("LIB_PDF_N", "20")))
         print("pdf", json.dumps(res, ensure_ascii=False))
@@ -361,4 +519,4 @@ class LibraryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     what, a, b = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
-    print(json.dumps({"find": run_find, "check": run_check, "pdf": run_pdf}[what](a, b), ensure_ascii=False))
+    print(json.dumps({"find": run_find, "check": run_check, "pdf": run_pdf, "picture": run_picture}[what](a, b), ensure_ascii=False))

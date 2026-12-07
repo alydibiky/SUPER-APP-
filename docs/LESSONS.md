@@ -3200,3 +3200,53 @@ def stem(w):                                       # وبالرافعة → را
 | normalise / fold | توحيد الكتابة | writing every spelling the same way before comparing |
 | stem | جذر الكلمة (تقريبي) | the word without ال/و/s, so forms match |
 | decoy | طُعم | a page made to look right but wrong, to test the ranking |
+
+## Lesson 67 — Reading Arabic from a PDF the way it's printed, and marking the cited sentence (قراءة العربي من الـPDF زي ما هو مطبوع، وتعليم الجملة)
+
+**1. What we built and why.**
+*Everyday analogy:* someone copied a page for you, but for some lines they wrote each word backwards and shuffled the words. You can still find the truth by **looking at the printed page**: where each letter sits tells you the real order.
+*Real explanation:* your picks C4 and LIB-U3 need "the real page with the sentence marked". While building that (`op_picture` in `library.py`), the tests found that PDFium (the PDF reader / قارئ الـPDF) hands over Arabic from many PDFs (Chrome and Edge make them like this) **backwards**: المصنف came out as فنصملا, words in a line were mixed up, and one short line was even cut into pieces. That hurt search and the citation check too, not just the marking. So:
+- `pdf_page_text` rebuilds every line from **where each letter sits on the page**: pieces on the same line are joined, words are split at real gaps (a space, or a clear gap), and an Arabic line is read right to left while English words and numbers inside it stay left to right ("LTM 1100" stays "LTM 1100").
+- A **second reading** (pypdf) is kept for every page. It keeps the letters of each word right even with full tashkeel, where PDFium's letter places are scrambled. Search uses the words of both readings; a quote passes the check only if it is word-for-word in one of them.
+- One thing a PDF can't settle: "المدرسة 2,450 crane" and "المدرسة crane 2,450" are drawn **exactly the same**. So the check accepts both orders of that number (`readings`): both are true readings of the page, and nothing else is moved.
+- **The page picture** is drawn by PDFium at 144 dpi (a cache in the library's `pages/` folder, never half-written). The cited words get gold boxes, one per line. If the words aren't on the page word for word (the AI reworded them), the shortest stretch holding most of the rare words is marked instead. If fewer than half are there, **nothing is marked**.
+- **Never a wrong place:** if the two readings of a page disagree (normal pages agree 100 %, scrambled ones at most 34 %; the line is drawn at 80 %), the page is shown **with no mark** and the screen says so.
+
+**2. The key code** (`library.py`):
+```python
+xs = sorted(bases, key=lambda c: (c[1] + c[3]) / 2)   # every letter by where it sits, left → right
+...
+if sum(ar) > sum(latin):                    # a mostly-Arabic line…
+    for w, a in list(zip(words_, ar))[::-1]:          # …is read right → left
+        if not a: run.append(w); continue             # English / numbers together stay left → right
+        seq += run[::-1]; run = []
+        seq.append(w[::-1])                           # an Arabic word: its letters right → left
+...
+unsure = len(a & b) / max(1, len(a | b)) < AGREE   # two readings disagree → no mark at all
+```
+- Positions are the truth whatever program made the PDF; PDFium's order is kept only *between* lines and blocks, so two-column manuals don't get mixed together.
+
+**3. Safety.**
+- The book file is only read. Its fingerprint is checked before drawing; if it was changed or moved since it was added, the picture is refused (`book_changed`), so a page is never shown from a different file.
+- A wrong mark would be worse than no mark: the 80 % agreement rule and the "fewer than half the words" rule both lean towards marking nothing.
+- The check only accepts readings that come from the page itself, so an invented quote can't pass.
+
+**4. How it looks.** `docs/img/library_page_mark.png`: an Arabic example page drawn by the engine, the cited words marked in gold across a line break, right to left. (The example text was made for the test, not from a real book.)
+
+**5. What the tests found** (`run_picture`, real PDFs printed by the browser engine: Arabic and English, 1–4 pages, font 11–20 px, half HARD, a quarter of the hard Arabic ones fully vowelled; the mark is the fact word-for-word, the fact reworded, or something not on the page). The check is by **position**, apart from the code: every letter of the fact must sit inside a mark, and the marks may hold at most 3 other letters for each fact letter.
+- Real bugs found and fixed: Arabic words backwards (search and check too); words in a wrapped line in the wrong order (a real quote was flagged "not on the page"); a line cut into pieces; "القاضي" cut in two after the "ا"; spaces' places thrown away because they have no width; the gap rule measured on a stretched line height.
+- Generator fixes, said openly: some "fact" words (outrigger, inspection) were also in the filler text, so the check counted those copies as "not marked". The generator now picks fact words that aren't in the filler. The test's own read-back also had to read PDFium's text both ways.
+- Results: see the HANDOFF entry of 2026-12-07 (22) for the final numbers.
+
+**6. Practice task.** Add a PDF to a test library, then run
+`echo '{"op":"picture","book":1,"page":"1","mark":"a sentence from that page"}' | python -I library.py C:/Lib/Test`.
+Open the picture it names, and draw the boxes on it with any image tool (x0, y0 → x1, y1). Are your words inside?
+
+**7. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| reading order | ترتيب القراءة | the order a person reads the words in |
+| visual order | ترتيب العرض | the order things are drawn on the page, left to right |
+| bounding box | مستطيل الحرف | the small rectangle each letter takes on the page |
+| cache | نسخة محفوظة مؤقتًا | a copy kept to save time, which can always be made again |
+| threshold | حد فاصل | the number where code decides yes or no (here 80 %) |

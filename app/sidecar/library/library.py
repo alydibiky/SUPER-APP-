@@ -12,6 +12,7 @@ What it does (code decides exact things, the model decides fuzzy things):
   check    — the AI's answer is read back by code: every citation [Book, p. N] must be a real page of a real book in
              this library, every “quote” must be word-for-word on the page it cites, and every number in a cited
              sentence must be on one of the pages it cites. Anything that fails is listed; nothing is fixed silently.
+  picture  — the real page drawn as a picture, with the cited words marked (boxes in the picture's pixels).
   list / remove — the books in a library; remove takes a book out of the index (the book file itself is never touched).
 
 Libraries are kept apart: each library is its own folder with its own `library.sqlite` (history, fiqh, crane
@@ -38,7 +39,7 @@ MAX_BOOKS = 500                 # the plan says ~50 books per library; 10x room
 PASSAGE_WORDS = 120             # a passage: about one paragraph; never crosses a page (its page is its citation)
 OVERLAP_WORDS = 30
 DB_NAME = "library.sqlite"
-SCHEMA = 1
+SCHEMA = 2
 
 
 class Refused(Exception):
@@ -50,7 +51,7 @@ class Refused(Exception):
 # ---------- reading the way a reader sees it ----------
 
 _TASHKEEL = re.compile("[ؐ-ًؚ-ٰٟۖ-ۭـ]")  # harakat, Quranic marks, tatweel
-_MARKS = re.compile("[​-‏‪-‮⁦-⁩﻿­]")       # direction marks, zero-width, soft hyphen
+_MARKS = re.compile("[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\u00AD\x00-\x08\x0B\x0C\x0E-\x1F]")  # direction marks, zero-width, soft hyphen, control letters
 _AR_FOLD = str.maketrans({"أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا", "ى": "ي", "ة": "ه", "ؤ": "و", "ئ": "ي",
                           "ک": "ك", "ی": "ي", "ھ": "ه"})
 _DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
@@ -144,11 +145,14 @@ def prepare(db: sqlite3.Connection) -> sqlite3.Connection:
             sha256 TEXT NOT NULL UNIQUE, kind TEXT NOT NULL, pages INTEGER NOT NULL, empty_pages INTEGER NOT NULL,
             added TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS pages(book INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
-            page INTEGER NOT NULL, label TEXT NOT NULL, text TEXT NOT NULL, PRIMARY KEY(book, page));
+            page INTEGER NOT NULL, label TEXT NOT NULL, text TEXT NOT NULL, alt TEXT NOT NULL DEFAULT '',
+            PRIMARY KEY(book, page));
         CREATE TABLE IF NOT EXISTS passages(id INTEGER PRIMARY KEY, book INTEGER NOT NULL REFERENCES books(id)
             ON DELETE CASCADE, page INTEGER NOT NULL, text TEXT NOT NULL);
         CREATE VIRTUAL TABLE IF NOT EXISTS passage_words USING fts5(words, tokenize='unicode61 remove_diacritics 0');
     """)
+    if "alt" not in [r[1] for r in db.execute("PRAGMA table_info(pages)")]:  # a library made before schema 2
+        db.execute("ALTER TABLE pages ADD COLUMN alt TEXT NOT NULL DEFAULT ''")
     return db
 
 
@@ -176,9 +180,227 @@ def kind_of(path: str) -> str:
     raise Refused("not_a_book", os.path.basename(path)[:80])
 
 
+def _arabic_letter(c: str) -> bool:
+    o = ord(c)
+    return 0x0600 <= o <= 0x06FF or 0x0750 <= o <= 0x077F or 0xFB50 <= o <= 0xFDFF or 0xFE70 <= o <= 0xFEFF
+
+
+def pdf_page_text(tp) -> tuple:
+    """A PDF page's text in READING order, and for each letter the index PDFium gave it (-1 for a space we add).
+
+    PDFium's own order can't be trusted for Arabic: some PDFs (Chrome's and Edge's among them) store Arabic left to
+    right, so it hands over words backwards (المصنف → فنصملا), mixes the order of words in a line, and can even cut
+    one line into pieces with false line breaks. Where each letter sits on the page is the truth, so code rebuilds
+    every line from the letters' places:
+      1. PDFium's pieces that sit on the same line (their heights overlap) are joined: one line;
+      2. words are split where there is a real gap (a space, or a gap wider than a fifth of the line's height);
+      3. a line with more Arabic words than English ones reads right to left; English words and numbers that sit
+         together inside it keep reading left to right (LTM 1100 stays LTM 1100). An English line reads left to right.
+    PDFium's order is kept BETWEEN lines and blocks, so two-column pages are not mixed together."""
+    n = tp.count_chars()
+    raw = tp.get_text_range(0, n) if n else ""
+    if len(raw) != n:  # PDFium's letters and its text don't line up: keep the text as it is
+        return raw, list(range(len(raw)))
+    chars = []  # (index, left, bottom, right, top) of every letter with a place on the page; None for a break
+    for k in range(n):
+        c = raw[k]
+        if c in "\r\n":
+            chars.append(None)
+            continue
+        l, b, r, t = tp.get_charbox(k, loose=True)
+        if c == " " and r >= l:
+            chars.append((k, l, b, r, t))  # a space has no width, but its place marks a gap between words
+        else:
+            chars.append((k, l, b, r, t) if r > l and t > b else (k, None, None, None, None))
+    # 1. pieces between PDFium's breaks, joined while they sit on the same line
+    pieces, cur = [], []
+    for ch in chars + [None]:
+        if ch is None:
+            if cur:
+                pieces.append(cur)
+            cur = []
+        else:
+            cur.append(ch)
+    lines = []
+    for pc in pieces:
+        placed = [c for c in pc if c[1] is not None and not raw[c[0]].isspace() and not unicodedata.combining(raw[c[0]])]
+        band = (min(c[2] for c in placed), max(c[4] for c in placed)) if placed else None
+        if lines and band and lines[-1][1]:
+            lb, lt = lines[-1][1]
+            # the same line: their heights overlap by half, or this piece's middle is inside the line (a lone letter
+            # with a mark can get a tiny box)
+            if (min(lt, band[1]) - max(lb, band[0]) >= 0.5 * min(lt - lb, band[1] - band[0])
+                    or lb <= (band[0] + band[1]) / 2 <= lt):
+                lines[-1][0].extend(pc)
+                lines[-1][1] = (min(lb, band[0]), max(lt, band[1]))
+                continue
+        lines.append([list(pc), band])
+    out_t, out_i = [], []
+    for li, (pc, band) in enumerate(lines):
+        if li:
+            out_t.append("\n")
+            out_i.append(-1)
+        if band is None:
+            continue
+        hs = sorted(c[4] - c[2] for c in pc if c[1] is not None and c[3] > c[1] and not raw[c[0]].isspace())
+        height = hs[len(hs) // 2] if hs else band[1] - band[0]  # a letter's height (a joined line can be taller)
+        # letters with a width are placed by where they sit; a mark (tashkeel) or a letter with no width goes
+        # with the letter drawn nearest to it (PDFium can share one letter-and-mark space between them)
+        bases = [c for c in pc if c[1] is not None and c[3] - c[1] > 0.01 and not raw[c[0]].isspace()
+                 and not unicodedata.combining(raw[c[0]])]
+        if not bases:
+            continue
+        rides: dict = {}
+        prev = None
+        for c in pc:
+            if c in bases:
+                prev = c
+                continue
+            if raw[c[0]].isspace():
+                continue
+            home = prev or bases[0]
+            if c[1] is not None and c[3] > c[1]:  # the letter drawn nearest to it (search ignores marks anyway)
+                mid = (c[1] + c[3]) / 2
+                home = min(bases, key=lambda bb: abs((bb[1] + bb[3]) / 2 - mid))
+            rides.setdefault(home[0], []).append(c)
+        # words by place, left to right as drawn: the ink of every letter AND mark makes stretches; a new word
+        # starts at a clear gap (over 30 % of the line's height), or at a smaller gap where the PDF put a space
+        # (a gap after ا د ر و inside a word has no space)
+        ink = sorted((c[1], c[3]) for c in pc if c[1] is not None and c[3] - c[1] > 0.01 and not raw[c[0]].isspace())
+        gaps_x = [c[1] for c in pc if c[1] is not None and raw[c[0]] == " "]  # where the PDF put its spaces
+
+        def word_gap(lft: float, rgt: float) -> bool:
+            if rgt - lft > 0.3 * height:
+                return True  # a clear gap is always between two words
+            near = 0.25 * height  # the PDF puts a space at the edge of the next letter, not always inside the gap
+            return rgt - lft > 0.03 * height and any(lft - near <= x <= rgt + near for x in gaps_x)
+
+        spans = []
+        for l, r in ink:
+            if spans and not word_gap(spans[-1][1], l):
+                spans[-1][1] = max(spans[-1][1], r)
+            else:
+                spans.append([l, r])
+        words_ = [[] for _ in spans]
+        for c in sorted(bases, key=lambda c: (c[1] + c[3]) / 2):
+            mid = (c[1] + c[3]) / 2
+            k = next((i for i, (l, r) in enumerate(spans) if l - 0.01 <= mid <= r + 0.01), len(spans) - 1)
+            words_[k].append(c)
+        words_ = [w for w in words_ if w]
+        ar = [any(_arabic_letter(raw[c[0]]) for c in w) for w in words_]
+        latin = [any(raw[c[0]].isascii() and raw[c[0]].isalpha() for c in w) and not a for w, a in zip(words_, ar)]
+        if sum(ar) > sum(latin):  # an Arabic line reads right to left…
+            seq, run = [], []
+            for w, a in list(zip(words_, ar))[::-1] + [(None, True)]:
+                if w is not None and not a:
+                    run.append(w)           # …English words / numbers together inside it read left to right
+                    continue
+                seq += run[::-1]
+                run = []
+                if w is not None:
+                    seq.append(w[::-1])     # an Arabic word reads right to left
+            words_ = seq
+        for wi, w in enumerate(words_):
+            if wi:
+                out_t.append(" ")
+                out_i.append(-1)
+            for c in w:
+                for x in [c] + rides.get(c[0], []):
+                    out_t.append(raw[x[0]])
+                    out_i.append(x[0])
+    return "".join(out_t), out_i
+
+
+def rtl_lines(text: str) -> str:
+    """A text whose Arabic lines come word by word from LEFT to right (as drawn) put in reading order: each mostly-
+    Arabic line is read right to left, English words and numbers together inside it stay left to right."""
+    out = []
+    for line in text.split("\n"):
+        toks = line.split()
+        ar = [any(_arabic_letter(c) for c in t) for t in toks]
+        lat = [any(c.isascii() and c.isalpha() for c in t) and not a for t, a in zip(toks, ar)]
+        if sum(ar) > sum(lat):
+            seq, run = [], []
+            for t, a in list(zip(toks, ar))[::-1] + [(None, True)]:
+                if t is not None and not a:
+                    run.append(t)
+                    continue
+                seq += run[::-1]
+                run = []
+                if t is not None:
+                    seq.append(t)
+            toks = seq
+        out.append(" ".join(toks))
+    return "\n".join(out)
+
+
+def pypdf_texts(path: str) -> list:
+    """A second reading of every page (pypdf, BSD-3-Clause): it keeps the letters of each word right even with full
+    tashkeel, where PDFium's letter places can be wrong, but gives Arabic lines word by word left to right."""
+    try:
+        import pypdf
+        return [rtl_lines(clean_lines(p.extract_text() or "")) for p in pypdf.PdfReader(path).pages]
+    except Exception:  # a PDF pypdf can't read: the first reading is still there
+        return []
+
+
+def clean_lines(s: str) -> str:
+    return "\n".join(clean(x) for x in str(s).split("\n"))
+
+
+def readings(text: str) -> list:
+    """The ways a page can honestly be read. In an Arabic line, a number between an Arabic word and English words
+    ("المدرسة 2,450 crane LTM") is drawn EXACTLY where a number after the English words is drawn ("المدرسة crane
+    LTM 2,450"): the number(s) at the end of the English stretch may belong to either side. Both are real readings
+    of that page, so both are given; nothing else is ever moved."""
+    num = re.compile(r"[\d.,:/%-]*\d[\d.,:/%-]*")
+    variants = [[], []]  # one number moved, all end numbers moved
+    changed = False
+    for line in text.split("\n"):
+        toks = line.split(" ")
+        ar = [any(_arabic_letter(c) for c in t) for t in toks]
+        lat = [any(c.isascii() and c.isalpha() for c in t) and not a for t, a in zip(toks, ar)]
+        if sum(ar) <= sum(lat):  # an English line: read left to right, nothing can be on the other side
+            for v in variants:
+                v.append(line)
+            continue
+        news = [[], []]
+        k = 0
+        while k < len(toks):
+            if ar[k]:
+                for nw in news:
+                    nw.append(toks[k])
+                k += 1
+                continue
+            e = k
+            while e < len(toks) and not ar[e]:
+                e += 1
+            run = toks[k:e]
+            tail = 0
+            while tail < len(run) and num.fullmatch(run[-1 - tail]):
+                tail += 1
+            if 0 < tail < len(run):
+                news[0] += run[-1:] + run[:-1]
+                news[1] += run[len(run) - tail:] + run[:len(run) - tail]
+                changed = True
+            else:
+                for nw in news:
+                    nw += run
+            k = e
+        for v, nw in zip(variants, news):
+            v.append(" ".join(nw))
+    out = [text]
+    if changed:
+        for v in variants:
+            t = "\n".join(v)
+            if t not in out:
+                out.append(t)
+    return out
+
+
 def read_pages(path: str, kind: str) -> list:
-    """[(label, text)] — one entry per page. Word and text files have no pages: every ~500 words is called a
-    'section' and labelled §1, §2… so a citation still points to one place."""
+    """[(label, text, second reading)] — one entry per page. Word and text files have no pages: every ~500 words is
+    called a 'section' and labelled §1, §2… so a citation still points to one place (no second reading)."""
     if kind == "pdf":
         import pypdfium2 as pdfium
         doc = pdfium.PdfDocument(path)
@@ -186,11 +408,14 @@ def read_pages(path: str, kind: str) -> list:
             n = len(doc)
             if n > MAX_PAGES:
                 raise Refused("too_many_pages", str(n))
+            second = pypdf_texts(path)
+            if len(second) != n:
+                second = [""] * n
             out = []
             for i in range(n):
                 p = doc[i]
                 tp = p.get_textpage()
-                out.append((str(i + 1), tp.get_text_bounded()))
+                out.append((str(i + 1), pdf_page_text(tp)[0], second[i]))
                 tp.close()
                 p.close()
             return out
@@ -205,8 +430,8 @@ def read_pages(path: str, kind: str) -> list:
             text = f.read().decode("utf-8", errors="replace")
     ws = text.split()
     if not ws:
-        return [("§1", "")]
-    return [(f"§{k // 500 + 1}", " ".join(ws[k:k + 500])) for k in range(0, len(ws), 500)]
+        return [("§1", "", "")]
+    return [(f"§{k // 500 + 1}", " ".join(ws[k:k + 500]), "") for k in range(0, len(ws), 500)]
 
 
 def passages_of(text: str) -> list:
@@ -235,16 +460,22 @@ def unique_title(db, title: str) -> str:
 
 def insert_book(db, title: str, path: str, fp: str, kind: str, pages: list) -> tuple:
     """One book in one step (all or nothing): its pages, its passages and their words."""
-    empty = sum(1 for _, t in pages if len(words(t)) < 3)
+    pages = [tuple(p) + ("",) * (3 - len(p)) for p in pages]
+    empty = sum(1 for _, t, a in pages if len(words(t)) < 3 and len(words(a)) < 3)
     with db:
         cur = db.execute("INSERT INTO books(title, path, sha256, kind, pages, empty_pages, added) "
                          "VALUES (?,?,?,?,?,?,datetime('now'))", (title, path, fp, kind, len(pages), empty))
         bid = cur.lastrowid
-        for i, (label, t) in enumerate(pages, start=1):
-            db.execute("INSERT INTO pages VALUES (?,?,?,?)", (bid, i, label, clean(t)))
-            for ptxt in passages_of(t):
+        for i, (label, t, alt) in enumerate(pages, start=1):
+            db.execute("INSERT INTO pages(book, page, label, text, alt) VALUES (?,?,?,?,?)",
+                       (bid, i, label, clean_lines(t), clean_lines(alt)))
+            # words only the second reading has (a word PDFium cut wrongly) are found on every passage of the page
+            have = set(words(t))
+            extra = " ".join(w for w in dict.fromkeys(words(alt)) if w not in have)
+            for ptxt in passages_of(t) or ([alt] if alt.strip() else []):
                 pc = db.execute("INSERT INTO passages(book, page, text) VALUES (?,?,?)", (bid, i, ptxt))
-                db.execute("INSERT INTO passage_words(rowid, words) VALUES (?,?)", (pc.lastrowid, " ".join(words(ptxt))))
+                db.execute("INSERT INTO passage_words(rowid, words) VALUES (?,?)",
+                           (pc.lastrowid, " ".join(words(ptxt)) + (" " + extra if extra else "")))
     return bid, empty
 
 
@@ -435,9 +666,9 @@ def op_check(db, answer: str) -> dict:
                 labels = [pg]
             got = []
             for lab in labels:
-                row = db.execute("SELECT text FROM pages WHERE book=? AND label=?", (b[0], lab)).fetchone()
+                row = db.execute("SELECT text, alt FROM pages WHERE book=? AND label=?", (b[0], lab)).fetchone()
                 if row:
-                    got.append(row[0])
+                    got.append(row)
             if not got:
                 problems.append({"kind": "no_page", "sentence": si, "cite": m.group(0)})
                 continue
@@ -448,17 +679,140 @@ def op_check(db, answer: str) -> dict:
         if not pages_text:
             continue
         body = _CITE.sub("", s)
-        joined = fold(" ".join(pages_text))
-        joined_sp = re.sub(r"\s+", " ", joined)
+        # every honest reading of each cited page (see readings): a quote must be word-for-word in one of them
+        texts = [r for t, a in pages_text for x in (t, a) if x for r in readings(x)]
+        joined = [re.sub(r"\s+", " ", fold(x)) for x in texts]
         for q in _QUOTE.findall(body):
-            if re.sub(r"\s+", " ", fold(q)).strip() not in joined_sp:
+            want = re.sub(r"\s+", " ", fold(q)).strip()
+            if not any(want in j for j in joined):
                 problems.append({"kind": "quote_not_on_page", "sentence": si, "quote": q[:200]})
-        have = numbers(" ".join(pages_text))
+        have = numbers(" ".join(texts))
         for n in sorted(numbers(body)):
             if n not in have:
                 problems.append({"kind": "number_not_on_page", "sentence": si, "number": n})
     uncited = [i for i, s in enumerate(sents) if not _CITE.search(s) and (numbers(s) or _QUOTE.search(s))]
     return {"ok": not problems, "problems": problems, "cited": cited, "uncited_facts": uncited}
+
+
+# ---------- the page as a picture, the cited words marked (LIB-U3) ----------
+
+PICTURE_DIR = "pages"   # inside the library's folder: pictures can always be made again, so they are a cache
+PICTURE_SCALE = 2.0     # 144 dpi: sharp on the laptop's screen
+AGREE = 0.8             # the two readings share at least 80 % of their words (normal pages 100 %, scrambled ≤ 34 %)
+
+
+def _folded_chars(text: str) -> tuple:
+    """The page's text folded the same way as everything else, and for each folded letter the index of the page
+    letter it came from (one page letter can fold to none, like tashkeel, or to two, like ﻻ → لا)."""
+    out, where, space = [], [], True
+    for i, c in enumerate(text):
+        f = fold(c) if not c.isspace() else " "
+        if not f.strip():
+            if f == " " and not space:
+                out.append(" ")
+                where.append(i)
+                space = True
+            continue
+        for ch in f:
+            out.append(ch)
+            where.append(i)
+        space = False
+    return "".join(out), where
+
+
+def _find_span(page_text: str, mark: str) -> tuple:
+    """(first letter, last letter, exact) of what to mark: the words themselves if they are on the page
+    word-for-word, else the shortest stretch holding the most of their words (an AI sentence is often reworded)."""
+    folded, where = _folded_chars(page_text)
+    want = re.sub(r"\s+", " ", fold(mark)).strip()
+    if not want or not folded:
+        return None
+    k = folded.find(want)
+    if k >= 0:
+        return where[k], where[k + len(want) - 1], True
+    toks = [(stem(m.group(0).replace(",", "")), m.start(), m.end() - 1) for m in _WORD.finditer(folded)]
+    goal = {w for w in words(mark) if len(w) >= 3 or w.isdigit()}
+    count: dict = {}
+    for t in toks:
+        count[t[0]] = count.get(t[0], 0) + 1
+    # only the sentence's own words that are rare on this page ("the", "في" are everywhere and mark nothing)
+    rare = {w for w in goal if 1 <= count.get(w, 0) <= 3}
+    if not goal or len(rare) < max(2, (len(goal) + 1) // 2):
+        return None  # fewer than half the words: nothing is marked rather than a wrong place
+    seq = [t[0] for t in toks]
+    least = max(2, (len(goal) + 1) // 2)
+    # a word from somewhere else on the page can stretch the place: drop the word that stretches it most,
+    # as long as at least half of the sentence's words are still there together
+    while len(rare) > least and shortest_window(seq, rare) > len(rare) * 2 + 4:
+        rare = min((rare - {w} for w in rare), key=lambda r: shortest_window(seq, r))
+    size = shortest_window(seq, rare)
+    if size > len(rare) * 2 + 4:
+        return None  # the words are scattered over the page: no one place says it
+    for i in range(0, len(seq) - size + 1):
+        part = toks[i:i + size]
+        if rare <= {t[0] for t in part}:
+            hits = [t for t in part if t[0] in rare]
+            return where[hits[0][1]], where[hits[-1][2]], False
+    return None
+
+
+def op_picture(db, lib_dir: str, book: int, label: str, mark: str) -> dict:
+    row = db.execute("SELECT b.path, b.sha256, b.kind, p.page, p.alt FROM books b JOIN pages p ON p.book = b.id "
+                     "WHERE b.id=? AND p.label=?", (book, str(label))).fetchone()
+    if not row:
+        raise Refused("no_page", f"{book}:{label}")
+    path, fp, kind, page_no, alt = row
+    if kind != "pdf":
+        raise Refused("no_picture", kind)  # Word and text books have no pages to draw: the screen shows the text
+    if not os.path.isfile(path) or sha(path) != fp:
+        raise Refused("book_changed", os.path.basename(path)[:80])  # moved or edited since it was added
+    import pypdfium2 as pdfium
+    doc = pdfium.PdfDocument(path)
+    try:
+        page = doc[page_no - 1]
+        tp = page.get_textpage()
+        text, order = pdf_page_text(tp)
+        # never mark a wrong place: if the two readings of this page disagree (PDFium's letter places are scrambled,
+        # as on some fully vowelled pages), the page is shown with no mark and the screen says so
+        a, b = set(words(text)), set(words(alt or ""))
+        unsure = bool(alt and alt.strip()) and len(a & b) / max(1, len(a | b)) < AGREE
+        span = _find_span(text, mark) if mark and not unsure else None
+        boxes = []
+        h = page.get_height()
+        if span:
+            for i in range(span[0], span[1] + 1):
+                if text[i].isspace() or order[i] < 0:
+                    continue
+                l, b, r, t = tp.get_charbox(order[i])
+                if r <= l or t <= b:
+                    continue
+                x0, y0, x1, y1 = l * PICTURE_SCALE, (h - t) * PICTURE_SCALE, r * PICTURE_SCALE, (h - b) * PICTURE_SCALE
+                for bx in boxes:  # same line = the letters overlap up and down by at least half the smaller one
+                    over = min(bx[3], y1) - max(bx[1], y0)
+                    if over >= 0.5 * min(bx[3] - bx[1], y1 - y0):
+                        bx[:] = [min(bx[0], x0), min(bx[1], y0), max(bx[2], x1), max(bx[3], y1)]
+                        break
+                else:
+                    boxes.append([x0, y0, x1, y1])
+        out_dir = os.path.join(lib_dir, PICTURE_DIR)
+        os.makedirs(out_dir, exist_ok=True)
+        png = os.path.join(out_dir, f"{fp[:16]}-{page_no}.png")
+        if not os.path.isfile(png):
+            img = page.render(scale=PICTURE_SCALE).to_pil()
+            tmp = png + ".part"
+            img.save(tmp, "PNG")
+            os.replace(tmp, png)  # never a half-written picture
+            size = img.size
+        else:
+            from PIL import Image
+            with Image.open(png) as im:
+                size = im.size
+        tp.close()
+        page.close()
+    finally:
+        doc.close()
+    return {"picture": png, "width": size[0], "height": size[1], "marks": [[round(v, 1) for v in bx] for bx in boxes],
+            "exact": bool(span and span[2]), "found": bool(boxes), "unsure": unsure}
 
 
 # ---------- run ----------
@@ -480,6 +834,8 @@ def run(spec: dict, lib_dir: str) -> dict:
             return op_search(db, str(spec.get("question", ""))[:2000], int(spec.get("limit", 8)))
         if op == "by_book":
             return op_by_book(db, str(spec.get("question", ""))[:2000], int(spec.get("per_book", 2)), int(spec.get("books", 10)))
+        if op == "picture":
+            return op_picture(db, lib_dir, int(spec.get("book", -1)), str(spec.get("page", "")), str(spec.get("mark", ""))[:2000])
         if op == "check":
             return op_check(db, str(spec.get("answer", ""))[:100_000])
         raise Refused("bad_request", str(op)[:40])

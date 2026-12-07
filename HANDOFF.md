@@ -15,6 +15,14 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-07 (22) — Libraries: Arabic PDFs read in printed order; page picture with the cited sentence marked (LIB-U3 engine part)
+- **Done:** `app/sidecar/library/library.py`: `pdf_page_text` rebuilds lines from letter positions (PDFium gave Arabic backwards, mixed word order, cut lines); second reading (pypdf) kept per page for search + check; `readings()` accepts both orders of a number between Arabic and Latin text; new op `picture` (page PNG cached in `<lib>/pages/`, gold boxes per line, rewording → shortest stretch of rare words, < half → no mark; readings agree < 80 % → `unsure`, no mark; book changed → refused). `test_library.py`: `run_picture` generator (checks by position). Lesson 67, `docs/img/library_page_mark.png`.
+- **Tests:** pytest (LIB_N=300, LIB_PIC_N=20, LIB_PDF_N=10): 7 passed. Earlier 60-case picture run: 0 wrong, 10 unsure (all vowelled). **Still running at commit time:** picture 1,002 + held-out 300, pdf 60, find 2,500, check 2,500, find held-out 1,000 (scratchpad r3). Final numbers go in the next entry.
+- **Known limits:** fully vowelled Chrome/Edge PDFs are shown unmarked (`unsure`); a number between Arabic and Latin words can't be ordered from the PDF (both orders accepted).
+- **Waiting on Ali:** OK on the combined page https://claude.ai/artifact/9ytadEf24Uo8apvVJ8mNdD (LIB-U1–U12) before screens.
+- **Next step:** read the r3 results, fix any real failure, put the numbers in PLAN + Lesson 67; then library tools in the chat loop, then Phase 2 item 2 (transcriber research).
+- **Lesson:** Lesson 67 — Reading Arabic from a PDF the way it's printed, and marking the cited sentence.
+
 ### 2026-12-07 (21) — Phase 2 started: Libraries engine (book + page citations) + options page
 - **Done:** Ali: "keep running the build and do phase 2"; then: "another chat is doing the build, you keep on Phase 2" → this session doesn't touch the build. `app/sidecar/library/library.py` (add / search / by_book / check / list / remove; JSON on stdin like own_files.py) + `test_library.py` (generator: find, check, real PDFs). Options page `mockups/library_options.html` → https://claude.ai/artifact/X37umUU4K3Qtcorc7Aciwd (logged in MOCKUPS.md). PLAN progress line, Lesson 66.
 - **Tests:** find 10,000 HARD: 98.7 % first, 99.95 % top 3 (5 misses = near-identical decoys); held-out 1,000 (1,000,001+): 98.5 % / 99.9 %; check 10,000 + held-out 1,000: 0 wrong; 4/4 mutations caught (quote check, number check, title match, Arabic digits); 20 real Chromium-printed PDFs (38 facts) 38/38; pytest `LIB_N` default 2,000.
