@@ -19,6 +19,67 @@ Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSO
 - **Checked:** Chromium at 1280 px light, 390 px dark, 360 px light: 0 script errors, nothing wider than the screen, 23 options, exactly 1 Recommended per group, tick + note → picks bar + localStorage (`pdf_picks`, try/catch) work. English only.
 - **Open:** after Ali's picks → one combined page with "What I understood" (main session or me, as Ali says).
 
+## Task 2 — Speaker names engine (TR-U6)
+- **Status:** 🟡 code + generated tests done; **real measurement waits for Ali's OK** (it installs sherpa-onnx and runs the two models)
+- **Branch:** `helper/speaker-names` (made from `helper/sure-calibration`)
+- **Files:** `app/sidecar/transcribe/speakers.py`, `app/sidecar/transcribe/test_speakers.py`, `app/engine/catalog/speakers.json` (all new), this file.
+- **Built:**
+  - `assign(lines, turns)`: each line gets the speaker with the most time overlap (summed over that speaker's turns), `""` when none.
+    Rules: start > end read the other way round; broken times → nobody; touching edges don't count; zero-length turns never
+    count; a zero-length line takes whoever is talking at that moment; tie → the speaker whose turn started first, then name.
+    Input lists are not changed; lines keep order and keys.
+  - `diarize(wav_path, num_speakers=None, models=None)`: sherpa-onnx `OfflineSpeakerDiarization` (pyannote segmentation +
+    CAM++ fingerprints), names "Speaker 1, 2…" in order of first appearance. Reads WAV with `transcribe.read_wav`; numpy
+    optional (not in the app's Python). **Not run yet.**
+  - `der(truth, guess)`: diarization error rate on 10 ms steps, best name matching.
+  - `speakers.json`: segmentation `model.onnx` (MIT, commit `9403a690…`, 5,992,913 B), CAM++ VoxCeleb (commit `7829dca2…`,
+    29,596,979 B; zh+en "advanced" kept as the alternative to measure), sherpa-onnx 2.0.3 + sherpa-onnx-core 2.0.3 win_amd64
+    cp313 wheels (Apache-2.0). Sizes + SHA-256 from the HF/PyPI APIs. **Total 55.3 MB** (task said ≈40 MB: the Windows
+    core wheel alone is 17.2 MB).
+- **Numbers (assign):** 10,000 generated cases (seeds 1–10,000): **10,000 pass (100 %)**, shapes 99.2 %. Held-out 2,500
+  (seeds 900,001–902,500): **2,500 pass**, shapes 99.8 %. pytest keeps a 2,500 sample at 100 %. HARD parts and how often they
+  appear in the 10,000: touching edges 8,640, times as text 8,464, zero-length lines 7,182, edge-matching lines 7,152,
+  Arabic-digit times 6,407, overlapping turns 6,073, zero-length turns 5,886, reversed lines 4,319, broken lines 3,550,
+  unsorted turns/lines ~3,000 each, reversed turns 1,769, broken turns 531, turns with no name 389.
+- **The test catches real bugs:** 3 planted bugs, all caught on the 2,500 sample (touching counts as overlap: 1,361 fails;
+  tie by name only: 19; no start/end swap: 176).
+- **Said openly (test fix):** the first 10,000 run gave 9,952 / 10,000. All 48 fails were the **test's** fault: its
+  answer-checker didn't swap a line whose start > end (the generator makes such lines next to turns at negative times).
+  The rule says swap, so the checker now swaps. `speakers.py` was not changed for this.
+- **pytest:** `python3 -m pytest app/sidecar/transcribe -q` → 9 passed, 1 skipped (the real test, without the models).
+- **Open:** (1) the real run on FLEURS (`python3 -I test_speakers.py real <fleurs> <models> 100` + held-out seed):
+  FLEURS has **no speaker id**, so "different people" is made sure by gender (one man + one woman); 1- and 2-speaker
+  mixes only. (2) confirm CAM++'s licence on its model page. (3) wiring into transcriber_desk / the screen is the main
+  session's (front end + Rust are theirs).
+
+### Lesson (for LESSONS.md): Telling voices apart, and giving each line its speaker
+1. **Analogy:** a meeting's minutes-taker who can't see the room. First they notice *when* a voice starts and stops; then,
+   for each stretch, they compare the voice to the ones heard before ("sounds like the first man"); last, each written
+   line gets the name of whoever was talking longest while it was said.
+   **Real explanation:** a small model (segmentation) marks speech; a second (CAM++) turns each stretch into a "voice
+   fingerprint" (embedding / بصمة صوت), a list of numbers; fingerprints that are close are grouped (clustering / تجميع)
+   as one speaker. `assign()` then matches transcript lines to these turns by overlap in time.
+2. **Key code** (`speakers.py`):
+   ```python
+   for s, e, who in ts:                       # turns, sorted by start time
+       if s > b or (s == b and b > a):        # this turn starts after the line ends: no later one can overlap
+           break
+       share = (min(b, e) - max(a, s)) if b > a else (1.0 if s <= a < e else 0.0)  # shared seconds; a 0-length line: "talking right then?"
+       if share > 0:                          # touching edges share 0 seconds: they don't count
+           got[who] = got.get(who, 0.0) + share   # add up all turns of the same person
+           first.setdefault(who, s)           # when this person first spoke in the line (for ties)
+   best = min(got, key=lambda w: (-round(got[w], 9), first[w], w)) if got else ""  # most time, then earliest, then name
+   ```
+3. **Safety:** the recording never leaves the laptop; the pack downloads only after Ali says yes and every file is
+   checked by size + SHA-256 before use. Broken times never crash: that line just gets no name. A wrong name is a
+   *label*, never a change to the text; Ali can rename speakers. Licences: MIT + Apache-2.0 + CC-BY-4.0 (credit in About).
+4. **How it looks:** `Speaker 1  0:00  يا باشمهندس الونش الـ 100 طن وصل…` / `Speaker 2  0:13  تمام، استخدم الألواح…`
+   (see R2 on `mockups/transcriber_options.html`).
+5. **Practice task for Ali:** two turns: Hany 0–5 s, Ali 5–9 s. Which name does a line from 4 s to 8 s get, and why?
+   (Answer: Ali: 3 s with Ali vs 1 s with Hany.) Then: what does a line from 9 s to 12 s get? (Nobody, `""`: it only touches.)
+6. **Terms:** speaker diarization / "مين اتكلم امتى"; embedding / بصمة الصوت (أرقام); clustering / تجميع؛ overlap / تداخل
+   في الوقت؛ tie / تعادل؛ held-out set / اختبار بأرقام جديدة محدش شافها.
+
 ## Task 1 — "Not sure" calibration (`SURE_MEAN`, `SURE_LOW`)
 - **Status:** ⏸ paused, waiting on Ali's OK to run the speech server (started 2026-12-07)
 - **Branch:** `helper/sure-calibration` (made from `ccr-5c785bb2-q58uk9` at c6a9999)
