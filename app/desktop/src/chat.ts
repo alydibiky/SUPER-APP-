@@ -8,6 +8,7 @@ import { PREVIEW_PAGE_1 } from "./previewPages";
 import { inTauri } from "./engine";
 import { previewCorrections } from "./corrections";
 import { previewTake, type AttachView, type OwnDetail } from "./attach";
+import type { Citations, LibUse } from "./library";
 
 export type ChatEvent =
   | { kind: "plan"; job: string; sure: boolean; model: string; why: string; unload: string[] }
@@ -59,6 +60,10 @@ export type ChatEvent =
   | { kind: "replace"; text: string }
   /** L-U3: Ali's corrections this answer used (code-checked): [id, question]; fixed: rewritten once by code's check. */
   | { kind: "corrections"; used: [number, string][]; fixed: boolean }
+  /** LIB-U1: the library this answer reads ("📚 Using Crane manuals · Change"). */
+  | { kind: "library"; using: LibUse }
+  /** LIB-U2–U6: every 📖 of the answer, checked by code (after up to 3 rewrites). */
+  | { kind: "citations"; citations: Citations }
   | { kind: "done"; model: string; finish: string; first_ms: number | null; total_ms: number; load_ms: number }
   | { kind: "error"; code: string; detail: string };
 
@@ -425,6 +430,8 @@ export interface SavedTurn {
   files?: AttachView[];
   /** L-U3: "📘 Used N of your corrections". */
   corrections?: [number, string][]; corrections_fixed?: boolean;
+  /** LIB-U1–U6: the library this answer read, and its 📖 citations as code checked them. */
+  library?: LibUse | null; citations?: Citations | null;
   web?: { query: string; at: string; sources: Source[]; failed: string | null; understood?: string; depth?: string; steps?: [string, string][]; checked?: CheckedNum[]; cites?: CheckedCite[]; copies?: [number, number][]; saved?: SavedFrom | null } | null;
 }
 export interface SavedChat { id: string; title: string; created_ms: number; updated_ms: number; turns: SavedTurn[]; /** Organizer: "" or one of PROJECT_IDS */ project?: string }

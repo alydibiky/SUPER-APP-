@@ -12,6 +12,7 @@ import { MemoryScreen } from "./MemoryScreen";
 import { CorrectionsScreen } from "./CorrectionsScreen";
 import { StrengthScreen } from "./StrengthScreen";
 import { ActivityScreen } from "./ActivityScreen";
+import { LibrariesScreen } from "./LibrariesScreen";
 import { AssistantsScreen } from "./AssistantsScreen";
 import { OrganizerScreen, ProjectScreen } from "./OrganizerScreen";
 import { Palette } from "./Palette";
@@ -21,7 +22,7 @@ import { addEntry, realDeps, run, type Go } from "./organizer";
 import { localDigits, plural, t, times, type Key, type Lang } from "./i18n";
 
 type Theme = "system" | "light" | "dark";
-type Feature = "engine" | "models" | "skills" | "memory" | "corrections" | "strength" | "activity" | "settings";
+type Feature = "engine" | "models" | "skills" | "libraries" | "memory" | "corrections" | "strength" | "activity" | "settings";
 type Place = "all" | "chat" | "assistants" | "adrighem" | "attune" | "study" | "life" | "ai";
 
 const PROJECTS: { id: Place; key: Key; ini: Key; color: string }[] = [
@@ -46,6 +47,7 @@ const I = {
   models: <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5" />,
   activity: <path d="M5 6h14M5 12h14M5 18h9" />,
   skills: <path d="M6 4h9l3 3v13H6zM9 10h6M9 14h6M9 18h3" />,
+  libraries: <path d="M4 4h4v16H4zM10 4h4v16h-4zM16 5l3.5-1 2.5 15.5-3.5 1z" />,
   memory: <path d="M12 4a5 5 0 0 0-5 5c0 2 1 3 2 4v3h6v-3c1-1 2-2 2-4a5 5 0 0 0-5-5zM10 20h4" />,
   corrections: <path d="M5 5h10v14H5zM8 9h4M8 12h4M15 13l2 2 4-5" />,
   strength: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
@@ -79,7 +81,9 @@ export function App() {
   const [feature, setFeature] = useState<Feature>("engine");
   const [manual, setManual] = useState<string | null>(null);
   const [boxText, setBoxText] = useState("");
-  const [toChat, setToChat] = useState<{ text: string; n: number } | null>(null);
+  const [toChat, setToChat] = useState<{ text: string; n: number; library?: string } | null>(null);
+  // LIB-U7: "Open in 📚 Libraries" from a page in the chat (n changes each time)
+  const [libOpen, setLibOpen] = useState<{ lib: string; book?: number; n: number } | null>(null);
   // Saved chats: the side list asks the chat screen to open one or start fresh; the screen says when it saved.
   const [chatOpen, setChatOpen] = useState<{ id: string; n: number } | null>(null);
   const [chatFresh, setChatFresh] = useState(0);
@@ -201,6 +205,7 @@ export function App() {
         <button className={"feat" + (place === "all" && feature === "engine" ? " on" : "")} aria-current={place === "all" && feature === "engine"} onClick={() => { setFeature("engine"); setPlace("all"); }}><Icon d={I.engine} />{t(lang, "feat.engine")}</button>
         <button className={"feat" + (place === "all" && feature === "models" ? " on" : "")} aria-current={place === "all" && feature === "models"} onClick={() => { setFeature("models"); setPlace("all"); }} data-testid="feat-models"><Icon d={I.models} />{t(lang, "feat.models")}</button>
         <button className={"feat" + (place === "all" && feature === "skills" ? " on" : "")} aria-current={place === "all" && feature === "skills"} onClick={() => { setFeature("skills"); setPlace("all"); }} data-testid="feat-skills"><Icon d={I.skills} />{t(lang, "feat.skills")}</button>
+        <button className={"feat" + (place === "all" && feature === "libraries" ? " on" : "")} aria-current={place === "all" && feature === "libraries"} onClick={() => { setFeature("libraries"); setPlace("all"); }} data-testid="feat-libraries"><Icon d={I.libraries} />{t(lang, "feat.libraries")}</button>
         <button className={"feat" + (place === "all" && feature === "memory" ? " on" : "")} aria-current={place === "all" && feature === "memory"} onClick={() => { setFeature("memory"); setPlace("all"); }} data-testid="feat-memory"><Icon d={I.memory} />{t(lang, "feat.memory")}</button>
         <button className={"feat" + (place === "all" && feature === "corrections" ? " on" : "")} aria-current={place === "all" && feature === "corrections"} onClick={() => { setFeature("corrections"); setPlace("all"); }} data-testid="feat-corrections"><Icon d={I.corrections} />{t(lang, "feat.corrections")}</button>
         <button className={"feat" + (place === "all" && feature === "strength" ? " on" : "")} aria-current={place === "all" && feature === "strength"} onClick={() => { setFeature("strength"); setPlace("all"); }} data-testid="feat-strength"><Icon d={I.strength} />{t(lang, "feat.strength")}</button>
@@ -217,6 +222,7 @@ export function App() {
           <ChatScreen lang={lang} onOrder={tryOrder} first={toChat} open={chatOpen} fresh={chatFresh} onOpenModels={() => { setFeature("models"); setPlace("all"); }}
             onOpenSettings={() => { setFeature("settings"); setPlace("all"); }}
             onOpenCorrections={() => { setFeature("corrections"); setPlace("all"); }}
+            onOpenLibrary={(lib, book) => { setLibOpen((o) => ({ lib, book, n: (o?.n ?? 0) + 1 })); setFeature("libraries"); setPlace("all"); }}
             onSaved={(id) => { setChatId(id); setChatTick((n) => n + 1); }} onWorking={setChatBusy} />
         </div>
         {place === "chat" && org && (
@@ -232,6 +238,8 @@ export function App() {
             <ModelsScreen lang={lang} status={status} onManual={setManual} />
           ) : place === "all" && feature === "skills" ? (
             <SkillsScreen lang={lang} onCreate={() => { setToChat({ text: t(lang, "skills.createMsg"), n: (toChat?.n ?? 0) + 1 }); setPlace("chat"); }} />
+          ) : place === "all" && feature === "libraries" ? (
+            <LibrariesScreen lang={lang} open={libOpen} chatBusy={chatBusy} onAsk={(text, library) => setToChat((c) => ({ text, library, n: (c?.n ?? 0) + 1 }))} />
           ) : place === "all" && feature === "memory" ? (
             <MemoryScreen lang={lang} />
           ) : place === "all" && feature === "corrections" ? (

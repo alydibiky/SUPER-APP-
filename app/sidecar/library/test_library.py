@@ -257,7 +257,7 @@ def run_check(start: int, n: int) -> dict:
             res = L.op_check(db, ans)
             got = sorted({p["kind"] for p in res["problems"]})
             modes[mode] = modes.get(mode, 0) + 1
-            if got != want or res["ok"] != (not want) or (mode == "ok" and not res["cited"]):
+            if got != want or res["all_right"] != (not want) or (mode == "ok" and not res["cited"]):
                 wrong.append((seed, mode, want, got))
         finally:
             db.close()
@@ -479,6 +479,88 @@ class LibraryTests(unittest.TestCase):
         finally:
             shutil.rmtree(d, ignore_errors=True)
 
+    def test_screen_parts(self):
+        """LIB-U2/U5/U6/U8/U9 + the page of a Word book: what the screens are drawn from."""
+        import subprocess
+        d = tempfile.mkdtemp(prefix="libscr_")
+        try:
+            watch = os.path.join(d, "Crane manuals")
+            os.makedirs(os.path.join(watch, "2024"))
+            a = os.path.join(watch, "Pads.txt")
+            b = os.path.join(watch, "2024", "Rigging.md")
+            open(a, "w", encoding="utf-8").write("The ground under each outrigger pad must be firm and level. "
+                                                 "Keep at least 1 m between a pad and the edge of any excavation.")
+            open(b, "w", encoding="utf-8").write("Spread the load with timber mats if the ground is doubtful.")
+            open(os.path.join(watch, "notes.xlsx"), "w").write("not a book")
+            lib = os.path.join(d, "lib")
+            # LIB-U8: progress lines, then the answer on the last line (the real program, as the app runs it)
+            p = subprocess.run([sys.executable, "-I", os.path.join(HERE, "library.py"), lib],
+                               input=json.dumps({"op": "add", "files": [a], "progress": True}),
+                               capture_output=True, text=True, timeout=120)
+            lines = [json.loads(x) for x in p.stdout.strip().split("\n")]
+            self.assertEqual(lines[0], {"progress": {"file": "Pads.txt", "book": 1, "books": 1}})
+            self.assertTrue(lines[-1]["ok"])
+            self.assertEqual(lines[-1]["added"][0]["title"], "Pads")
+            # LIB-U9: the watched folder: Rigging.md is new (sub-folder too), Pads.txt is known, a spreadsheet isn't a book
+            sc = L.run({"op": "scan", "folder": watch}, lib)
+            self.assertEqual(sc["new"], [b])
+            self.assertEqual(sc["gone"], [])
+            L.run({"op": "add", "files": [b]}, lib)
+            shutil.copy(b, os.path.join(watch, "copy of Rigging.md"))  # the same book again: not new
+            self.assertEqual(L.run({"op": "scan", "folder": watch}, lib)["new"], [])
+            os.remove(a)  # a book taken out of the folder: listed, NOT removed (Ali says yes first)
+            sc = L.run({"op": "scan", "folder": watch}, lib)
+            self.assertEqual([g["title"] for g in sc["gone"]], ["Pads"])
+            self.assertEqual(len(L.run({"op": "list"}, lib)["books"]), 2)
+            self.assertEqual(L.run({"op": "scan", "folder": os.path.join(d, "nothing")}, lib)["folder"], False)
+            # LIB-U2/U5: each citation on its own, in order, with why it failed
+            ans = ("Firm and level ground [Pads, p. §1]. Mats if doubtful [Rigging, p. §1]. "
+                   "Keep 3 m from a pad [Pads, p. §1]. Something [Nothing here, p. 2]. Other [Pads, p. §9].")
+            cs = L.run({"op": "check", "answer": ans}, lib)["cites"]
+            self.assertEqual([(c["title"], c["page"], c["ok"], c["problem"]) for c in cs],
+                             [("Pads", "§1", True, ""), ("Rigging", "§1", True, ""),
+                              ("Pads", "§1", False, "number_not_on_page"), ("", "", False, "no_book"),
+                              ("Pads", "§9", False, "no_page")])
+            self.assertEqual(cs[0]["mark"], "Firm and level ground .")
+            # bug found 2026-12-07 by the chat test: check's own "ok" overwrote the program's "ok" (= it ran), so a
+            # check that found wrong citations looked like a failed run and the chat showed no problem at all
+            p = subprocess.run([sys.executable, "-I", os.path.join(HERE, "library.py"), lib],
+                               input=json.dumps({"op": "check", "answer": ans}), capture_output=True, text=True, timeout=120)
+            out = json.loads(p.stdout)
+            self.assertEqual((out["ok"], out["all_right"], len(out["cites"])), (True, False, 5))
+            # LIB-U6: books with nothing are counted
+            bb = L.run({"op": "by_book", "question": "timber mats"}, lib)
+            self.assertEqual((len(bb["books"]), bb["books_in_library"], bb["books_with_nothing"]), (1, 2, 1))
+            # a Word / text book: its section's text with the words marked (no picture to draw)
+            pg = L.run({"op": "picture", "book": cs[1]["book"], "page": "§1", "mark": "timber mats"}, lib)
+            self.assertEqual((pg["picture"], pg["text"][pg["span"][0]:pg["span"][1]], pg["exact"]), ("", "timber mats", True))
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+    def test_two_lines_in_one_piece_and_a_gap_inside_a_word(self):
+        """Bugs found 2026-12-07 (picture run, 13 of 1,302): (1) PDFium handed two lines over as ONE piece with no
+        line break, so their letters were mixed into one line and the page was called "unsure"; (2) at big sizes the
+        gap after ا inside الصيانة looked like a space, so a word-for-word quote was called "reworded"."""
+        raw = "ab" + "cd"
+        piece = [(0, 0, 100, 5, 110), (1, 5, 100, 10, 110), (2, 0, 88, 5, 98), (3, 5, 88, 10, 98)]
+        self.assertEqual([[c[0] for c in p] for p in L.split_lines(piece, raw)], [[0, 1], [2, 3]])
+        self.assertEqual(len(L.split_lines(piece[:2], raw[:2])), 1)  # one line stays one piece
+        # (3) a lower line handed over before a higher one (seed 9100207): read top to bottom inside a column;
+        # two columns side by side keep PDFium's order (never mixed line by line)
+        def ln(i, x0, x1, top):
+            return [[(i, x0, top - 10, x1, top)], (top - 10, top)]
+        raw4 = "abcd"
+        order = [l[0][0][0] for l in L.column_order([ln(0, 0, 100, 100), ln(1, 0, 100, 80), ln(2, 0, 100, 90)], raw4)]
+        self.assertEqual(order, [0, 2, 1])
+        two = [ln(0, 0, 40, 100), ln(1, 0, 40, 90), ln(2, 60, 100, 100), ln(3, 60, 100, 90)]
+        self.assertEqual([l[0][0][0] for l in L.column_order(two, raw4)], [0, 1, 2, 3])
+        page = "وذكر العلماء الصيا نة الحصن 97700 الوقف"
+        a, b, exact = L._find_span(page, "الصيانة الحصن 97700")
+        self.assertTrue(exact)
+        self.assertEqual(page[a:b + 1], "الصيا نة الحصن 97700")
+        # …but only on a word's edges: letters inside a longer word are not "word-for-word"
+        self.assertFalse((L._find_span("كتابالصيانة الحصن", "الصيانة الحصن") or (0, 0, False))[2])
+
     @unittest.skipUnless(os.path.isfile(BROWSER), "no browser engine")
     def test_arabic_quote_across_a_line_break(self):
         """Bug found 2026-12-07: PDFium hands over a wrapped Arabic line in the wrong word order, so a real quote
@@ -498,7 +580,7 @@ class LibraryTests(unittest.TestCase):
             for k in range(0, len(ws) - 6):
                 q = " ".join(ws[k:k + 6])
                 out = L.run({"op": "check", "answer": f"الكتاب يقول “{q}” [Book, ص 1]."}, lib)
-                if not out["ok"]:
+                if not out["all_right"]:
                     bad.append((k, q, out["problems"]))
             self.assertEqual(bad, [], bad[:3])
         finally:

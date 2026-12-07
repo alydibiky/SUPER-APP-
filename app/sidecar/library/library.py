@@ -185,6 +185,50 @@ def _arabic_letter(c: str) -> bool:
     return 0x0600 <= o <= 0x06FF or 0x0750 <= o <= 0x077F or 0xFB50 <= o <= 0xFDFF or 0xFE70 <= o <= 0xFEFF
 
 
+def split_lines(piece: list, raw: str) -> list:
+    """PDFium can hand over two lines as ONE piece, with no line break between them (seen with small Arabic text).
+    Cut the piece where its letters jump to another line: a letter whose middle is more than ~0.6 of a letter's
+    height above or below the letter before it. Marks, spaces and letters with no place stay where they are."""
+    hs = sorted(c[4] - c[2] for c in piece if c[1] is not None and c[4] > c[2] and not raw[c[0]].isspace())
+    if not hs:
+        return [piece]
+    jump = 0.6 * hs[len(hs) // 2]
+    out, cur, last = [], [], None
+    for c in piece:
+        base = c[1] is not None and c[3] - c[1] > 0.01 and not raw[c[0]].isspace() and not unicodedata.combining(raw[c[0]])
+        if base:
+            mid = (c[2] + c[4]) / 2
+            if last is not None and abs(mid - last) > jump and cur:
+                out.append(cur)
+                cur = []
+            last = mid
+        cur.append(c)
+    if cur:
+        out.append(cur)
+    return out
+
+
+def column_order(lines: list, raw: str) -> list:
+    """PDFium's line order is kept between columns (a two-column page is not mixed), but inside one column the lines
+    are read top to bottom by where they sit: PDFium can hand over a lower line before a higher one (seen when it
+    joined two lines into one piece). A column = lines in a row whose left-right extents overlap by half."""
+    def ext(pc):
+        xs = [(c[1], c[3]) for c in pc if c[1] is not None and c[3] > c[1] and not raw[c[0]].isspace()]
+        return (min(a for a, _ in xs), max(b for _, b in xs)) if xs else None
+    out, block, span = [], [], None
+    for ln in lines:
+        e = ext(ln[0]) if ln[1] else None
+        same = e and span and min(e[1], span[1]) - max(e[0], span[0]) >= 0.5 * min(e[1] - e[0], span[1] - span[0])
+        if block and not same:
+            out += sorted(block, key=lambda x: -x[1][1] if x[1] else 0)
+            block, span = [], None
+        block.append(ln)
+        if e:
+            span = (min(span[0], e[0]), max(span[1], e[1])) if span else e
+    out += sorted(block, key=lambda x: -x[1][1] if x[1] else 0)
+    return out
+
+
 def pdf_page_text(tp) -> tuple:
     """A PDF page's text in READING order, and for each letter the index PDFium gave it (-1 for a space we add).
 
@@ -217,7 +261,7 @@ def pdf_page_text(tp) -> tuple:
     for ch in chars + [None]:
         if ch is None:
             if cur:
-                pieces.append(cur)
+                pieces += split_lines(cur, raw)
             cur = []
         else:
             cur.append(ch)
@@ -235,6 +279,7 @@ def pdf_page_text(tp) -> tuple:
                 lines[-1][1] = (min(lb, band[0]), max(lt, band[1]))
                 continue
         lines.append([list(pc), band])
+    lines = column_order(lines, raw)
     out_t, out_i = [], []
     for li, (pc, band) in enumerate(lines):
         if li:
@@ -398,6 +443,9 @@ def readings(text: str) -> list:
     return out
 
 
+PROGRESS = None  # LIB-U8: set by main() when the app asked for progress lines: progress(page, pages)
+
+
 def read_pages(path: str, kind: str) -> list:
     """[(label, text, second reading)] — one entry per page. Word and text files have no pages: every ~500 words is
     called a 'section' and labelled §1, §2… so a citation still points to one place (no second reading)."""
@@ -413,6 +461,8 @@ def read_pages(path: str, kind: str) -> list:
                 second = [""] * n
             out = []
             for i in range(n):
+                if PROGRESS and (i % 5 == 0 or i == n - 1):
+                    PROGRESS(i + 1, n)
                 p = doc[i]
                 tp = p.get_textpage()
                 out.append((str(i + 1), pdf_page_text(tp)[0], second[i]))
@@ -481,7 +531,9 @@ def insert_book(db, title: str, path: str, fp: str, kind: str, pages: list) -> t
 
 def op_add(db, files: list, titles: dict) -> dict:
     added, same, refused = [], [], []
-    for path in files:
+    for k, path in enumerate(files):
+        if PROGRESS:
+            PROGRESS(0, 0, os.path.basename(str(path))[:120], k + 1, len(files))
         try:
             kind = kind_of(path)
             fp = sha(path)
@@ -616,7 +668,11 @@ def op_by_book(db, question: str, per_book: int = 2, books: int = 10) -> dict:
         if len(g["results"]) < per_book:
             g["results"].append(r)
     order = sorted(groups.values(), key=lambda g: -g["results"][0]["score"])
-    return {"books": order[:books]}
+    total = db.execute("SELECT COUNT(*) FROM books").fetchone()[0]
+    shown = order[:books]
+    # LIB-U6: books with nothing are counted, never left out quietly ("15 other books: nothing about …")
+    return {"books": shown, "books_in_library": total, "books_with_nothing": total - len(groups),
+            "more_books_with_something": len(groups) - len(shown)}
 
 
 # ---------- reading the AI's answer back ----------
@@ -648,17 +704,23 @@ def _sentences(answer: str) -> list:
 
 
 def op_check(db, answer: str) -> dict:
-    problems, cited = [], []
+    problems, cited, each = [], [], []
     sents = _sentences(answer)
     for si, s in enumerate(sents):
         cites = list(_CITE.finditer(s))
         pages_text = []
+        first_problem = len(problems)
+        mine = []  # this sentence's citations, in order (LIB-U2: one 📖 chip each)
         for m in cites:
+            mine.append({"cite": m.group(0), "sentence": si, "mark": clean(_CITE.sub("", s))[:600], "book": None,
+                         "title": "", "page": "", "ok": True, "problem": ""})
             title, pg = clean(m.group(1)), m.group(2).translate(_DIGITS).replace(" ", "")
             b = _find_book(db, title)
             if not b:
                 problems.append({"kind": "no_book", "sentence": si, "cite": m.group(0)})
+                mine[-1].update(ok=False, problem="no_book")
                 continue
+            mine[-1].update(book=b[0], title=b[1], page=pg)
             if "-" in pg or "–" in pg:
                 a, z = re.split(r"[-–]", pg)
                 labels = [str(k) for k in range(int(a), int(z) + 1)] if a.isdigit() and z.isdigit() and int(a) <= int(z) and int(z) - int(a) <= 20 else []
@@ -671,9 +733,12 @@ def op_check(db, answer: str) -> dict:
                     got.append(row)
             if not got:
                 problems.append({"kind": "no_page", "sentence": si, "cite": m.group(0)})
+                mine[-1].update(ok=False, problem="no_page")
                 continue
+            mine[-1]["page"] = labels[0]
             cited.append({"book": b[0], "title": b[1], "pages": labels})
             pages_text.extend(got)
+        each.extend(mine)
         if not cites:
             continue
         if not pages_text:
@@ -690,8 +755,15 @@ def op_check(db, answer: str) -> dict:
         for n in sorted(numbers(body)):
             if n not in have:
                 problems.append({"kind": "number_not_on_page", "sentence": si, "number": n})
+        # a wrong quote or number makes every citation of its sentence "not found on its page"
+        why = next((p["kind"] for p in problems[first_problem:] if p["kind"] in ("quote_not_on_page", "number_not_on_page")), "")
+        if why:
+            for c in mine:
+                if c["ok"]:
+                    c.update(ok=False, problem=why)
     uncited = [i for i, s in enumerate(sents) if not _CITE.search(s) and (numbers(s) or _QUOTE.search(s))]
-    return {"ok": not problems, "problems": problems, "cited": cited, "uncited_facts": uncited}
+    # "all_right", not "ok": the program's own "ok" means "it ran" (a clash once hid every wrong citation)
+    return {"all_right": not problems, "problems": problems, "cited": cited, "uncited_facts": uncited, "cites": each}
 
 
 # ---------- the page as a picture, the cited words marked (LIB-U3) ----------
@@ -727,9 +799,23 @@ def _find_span(page_text: str, mark: str) -> tuple:
     want = re.sub(r"\s+", " ", fold(mark)).strip()
     if not want or not folded:
         return None
+    def edges(a: int, b: int) -> bool:  # starts and ends on a word's edge (not inside a longer word)
+        return (a == 0 or not folded[a - 1].isalnum()) and (b == len(folded) - 1 or not folded[b + 1].isalnum())
     k = folded.find(want)
-    if k >= 0:
-        return where[k], where[k + len(want) - 1], True
+    while k >= 0:
+        if edges(k, k + len(want) - 1):
+            return where[k], where[k + len(want) - 1], True
+        k = folded.find(want, k + 1)
+    # the same letters with the spaces left out: a PDF can draw a gap inside a word (after ا in الصيانة, at big
+    # sizes) or leave the gap between two words out. Still word-for-word if it starts and ends on a word's edge.
+    flat = [(ch, i) for i, ch in enumerate(folded) if ch != " "]
+    fs, ws = "".join(ch for ch, _ in flat), want.replace(" ", "")
+    k = fs.find(ws) if len(ws) >= 6 else -1
+    while k >= 0:
+        a, b = flat[k][1], flat[k + len(ws) - 1][1]
+        if edges(a, b):
+            return where[a], where[b], True
+        k = fs.find(ws, k + 1)
     toks = [(stem(m.group(0).replace(",", "")), m.start(), m.end() - 1) for m in _WORD.finditer(folded)]
     goal = {w for w in words(mark) if len(w) >= 3 or w.isdigit()}
     count: dict = {}
@@ -763,7 +849,11 @@ def op_picture(db, lib_dir: str, book: int, label: str, mark: str) -> dict:
         raise Refused("no_page", f"{book}:{label}")
     path, fp, kind, page_no, alt = row
     if kind != "pdf":
-        raise Refused("no_picture", kind)  # Word and text books have no pages to draw: the screen shows the text
+        # Word and text books have no pages to draw: the screen shows the section's text with the words marked
+        text = db.execute("SELECT text FROM pages WHERE book=? AND page=?", (book, page_no)).fetchone()[0]
+        span = _find_span(text, mark) if mark else None
+        return {"picture": "", "text": text, "span": [span[0], span[1] + 1] if span else [], "exact": bool(span and span[2]),
+                "found": bool(span), "unsure": False, "width": 0, "height": 0, "marks": []}
     if not os.path.isfile(path) or sha(path) != fp:
         raise Refused("book_changed", os.path.basename(path)[:80])  # moved or edited since it was added
     import pypdfium2 as pdfium
@@ -817,6 +907,41 @@ def op_picture(db, lib_dir: str, book: int, label: str, mark: str) -> dict:
 
 # ---------- run ----------
 
+SCAN_MAX = 2000
+BOOK_ENDS = (".pdf", ".docx", ".txt", ".md")
+
+
+def op_scan(db, folder: str) -> dict:
+    """LIB-U9: the watched folder. new = book files in it that the library doesn't have (by content, so a copy or a
+    renamed file isn't added twice); gone = books that were added from this folder and whose file is no longer there
+    (they leave the library only after Ali says yes, in the app)."""
+    folder = os.path.abspath(folder)
+    if not os.path.isdir(folder):
+        return {"new": [], "gone": [], "folder": False}
+    known = {r[0]: r[1] for r in db.execute("SELECT path, sha256 FROM books")}
+    have = set(known.values())
+    new, seen = [], 0
+    for root, dirs, files in os.walk(folder, followlinks=False):
+        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+        for f in sorted(files):
+            if f.startswith((".", "~$")) or not f.lower().endswith(BOOK_ENDS):
+                continue
+            seen += 1
+            if seen > SCAN_MAX:
+                break
+            p = os.path.join(root, f)
+            if os.path.islink(p) or p in known:
+                continue
+            try:
+                if sha(p) not in have:
+                    new.append(p)
+            except OSError:
+                continue
+    gone = [{"book": r[0], "title": r[1]} for r in db.execute("SELECT id, title, path FROM books ORDER BY title")
+            if os.path.abspath(r[2]).startswith(folder + os.sep) and not os.path.exists(r[2])]
+    return {"new": new, "gone": gone, "folder": True}
+
+
 def run(spec: dict, lib_dir: str) -> dict:
     op = spec.get("op")
     db = open_db(lib_dir)
@@ -835,7 +960,14 @@ def run(spec: dict, lib_dir: str) -> dict:
         if op == "by_book":
             return op_by_book(db, str(spec.get("question", ""))[:2000], int(spec.get("per_book", 2)), int(spec.get("books", 10)))
         if op == "picture":
-            return op_picture(db, lib_dir, int(spec.get("book", -1)), str(spec.get("page", "")), str(spec.get("mark", ""))[:2000])
+            r = op_picture(db, lib_dir, int(spec.get("book", -1)), str(spec.get("page", "")), str(spec.get("mark", ""))[:2000])
+            if spec.get("inline") and r["picture"]:
+                import base64
+                with open(r["picture"], "rb") as f:  # the screen shows it as-is (a PNG can't run anything)
+                    r["data"] = "data:image/png;base64," + base64.b64encode(f.read()).decode()
+            return r
+        if op == "scan":
+            return op_scan(db, str(spec.get("folder", "")))
         if op == "check":
             return op_check(db, str(spec.get("answer", ""))[:100_000])
         raise Refused("bad_request", str(op)[:40])
@@ -844,10 +976,19 @@ def run(spec: dict, lib_dir: str) -> dict:
 
 
 def main() -> None:
+    global PROGRESS
     lib_dir = sys.argv[1]
     try:
         spec = json.loads(sys.stdin.read() or "{}")
-        out = {"ok": True, **run(spec, lib_dir)}
+        if spec.get("progress"):
+            # one line per step while books are read; the answer is always the LAST line
+            def PROGRESS(page, pages, file=None, k=None, of=None):  # noqa: N802
+                line = {"progress": {"page": page, "pages": pages}}
+                if file is not None:
+                    line["progress"] = {"file": file, "book": k, "books": of}
+                sys.stdout.write(json.dumps(line, ensure_ascii=False) + "\n")
+                sys.stdout.flush()
+        out = {**run(spec, lib_dir), "ok": True}  # "ok" = it ran; an op's own answer can never overwrite it
     except Refused as ex:
         out = {"ok": False, "why": ex.code, "detail": ex.detail}
     sys.stdout.write(json.dumps(out, ensure_ascii=False))

@@ -8,6 +8,7 @@ import { jobLabel } from "./modelsText";
 import type { Job } from "./models";
 import type { SkillStep } from "./skillsText";
 import type { CodeAsk, LooksAsk, ToolCheck, ToolNote, UsingChip } from "./chat";
+import type { Citations, LibUse } from "./library";
 import { addToolEvent } from "./toolsText";
 
 export interface Turn {
@@ -75,6 +76,9 @@ export interface Turn {
   looksAsk?: LooksAsk;
   /** L-U3: Ali's corrections this answer used (code-checked), and whether code made it rewrite once. */
   corrections?: { used: [number, string][]; fixed: boolean };
+  /** LIB-U1: the library this answer reads; LIB-U2–U6: its 📖 citations as code checked them. */
+  library?: LibUse;
+  citations?: Citations;
 }
 
 export const newTurn = (user: string, depthPick?: Turn["depthPick"], files?: AttachView[]): Turn => ({ user, depthPick, answer: "", thinking: "", unload: [], loading: false, ...(files?.length ? { files } : {}) });
@@ -118,6 +122,8 @@ export function apply(turn: Turn, e: ChatEvent): Turn {
     case "replace": return { ...turn, answer: e.text };
     case "corrections": return { ...turn, corrections: { used: e.used, fixed: e.fixed } };
     case "tool_check": return { ...turn, toolCheck: e.check, checking: false };
+    case "library": return { ...turn, library: e.using };
+    case "citations": return { ...turn, citations: e.citations, checking: false };
     case "money": return { ...turn, loading: false, money: e.card };
     case "money_ask": return { ...turn, loading: false, moneyAsk: e.ask };
     case "date": return { ...turn, loading: false, date: fullCard(e.card) };
@@ -263,6 +269,8 @@ export function fromSaved(s: SavedTurn): Turn {
     tools: s.tools?.length ? s.tools.map((note) => ({ note, done: true })) : undefined,
     toolCheck: s.tool_check ?? undefined,
     using: s.using ?? undefined,
+    library: s.library ?? undefined,
+    citations: s.citations ?? undefined,
     corrections: s.corrections?.length || s.corrections_fixed ? { used: s.corrections ?? [], fixed: !!s.corrections_fixed } : undefined,
   };
 }

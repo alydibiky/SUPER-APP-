@@ -86,6 +86,12 @@ pub struct SavedTurn {
     pub corrections: Vec<(u64, String)>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub corrections_fixed: bool,
+    /// LIB-U1: the library this answer read ("📚 Using …").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub library: Option<crate::library_desk::LibUse>,
+    /// LIB-U2–U6: the answer's 📖 citations as code checked them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub citations: Option<crate::library_desk::Citations>,
 }
 
 /// DS2c: "Using: Crane quotes · Gulf clients" above an answer.

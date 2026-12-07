@@ -21,6 +21,7 @@ pub mod file_tool;
 pub mod attach;
 pub mod office;
 pub mod own_tool;
+pub mod library_desk;
 pub mod money_turn;
 pub mod tester;
 pub mod tester_desk;
@@ -951,6 +952,100 @@ fn attach_add_recent(desk: tauri::State<'_, attach::AttachDesk>, name: String) -
     Ok(desk.pending().iter().map(screen_view).collect())
 }
 
+// ---------- LIB (Ali's OK 2026-12-07, LIB-U1–U12): libraries of Ali's books ----------
+
+fn lib_desk(app: &tauri::AppHandle) -> Result<std::sync::Arc<library_desk::LibraryDesk>, String> {
+    app.state::<chat::ChatDesk>().library.clone().ok_or_else(|| "no_helper".to_string())
+}
+
+/// LIB-U7: the libraries, each with its books and pages counted.
+#[tauri::command]
+async fn library_list(app: tauri::AppHandle) -> Result<Vec<library_desk::LibView>, String> {
+    tauri::async_runtime::spawn_blocking(move || Ok(lib_desk(&app)?.views())).await.map_err(|e| e.to_string())?
+}
+
+/// LIB-U7: + New library (Ali names it).
+#[tauri::command]
+async fn library_new(app: tauri::AppHandle, name: String) -> Result<library_desk::LibView, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let d = lib_desk(&app)?;
+        let l = d.create(&name, chats::now_ms())?;
+        Ok(d.view(&l))
+    }).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn library_books(app: tauri::AppHandle, id: String) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || lib_desk(&app)?.books(&id)).await.map_err(|e| e.to_string())?
+}
+
+/// Adds books and tells the screen every step ("library" events: { id, step }).
+fn lib_add(app: &tauri::AppHandle, id: &str, paths: &[std::path::PathBuf]) -> Result<serde_json::Value, String> {
+    let d = lib_desk(app)?;
+    let a = app.clone();
+    let lid = id.to_string();
+    d.add(id, paths, &mut |step| { let _ = a.emit("library", serde_json::json!({ "id": lid, "step": step })); })
+}
+
+/// LIB-U8: + Add books… / + A folder… — Windows' own picker, opened from Rust (the screen gets no file access).
+#[tauri::command]
+async fn library_pick(app: tauri::AppHandle, id: String, folder: bool) -> Result<serde_json::Value, String> {
+    use tauri_plugin_dialog::DialogExt;
+    tauri::async_runtime::spawn_blocking(move || {
+        let d = app.dialog().file().add_filter("Books", &["pdf", "docx", "txt", "md"]);
+        let picked = if folder { app.dialog().file().blocking_pick_folder().map(|p| vec![p]) } else { d.blocking_pick_files() };
+        let paths: Vec<std::path::PathBuf> = picked.unwrap_or_default().into_iter().filter_map(|p| p.into_path().ok()).collect();
+        if paths.is_empty() { return Ok(serde_json::json!({ "added": [], "already": [], "refused": [], "cancelled": true })); }
+        lib_add(&app, &id, &paths)
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// LIB-U8 (dropped files) and LIB-U11 ("add these to my crane manuals" → Add): the chips waiting in the type box.
+#[tauri::command]
+async fn library_add_chips(app: tauri::AppHandle, id: String) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let chips = app.state::<attach::AttachDesk>().take();
+        let paths: Vec<std::path::PathBuf> = chips.iter().flat_map(|c| c.paths.iter().map(std::path::PathBuf::from)).collect();
+        lib_add(&app, &id, &paths)
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// LIB-U10: Remove… (the screen asked first): out of the library only; the file is never touched.
+#[tauri::command]
+async fn library_remove(app: tauri::AppHandle, id: String, book: i64) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || lib_desk(&app)?.remove(&id, book)).await.map_err(|e| e.to_string())?
+}
+
+/// LIB-U9: "Watch its folder" (off until Ali switches it on).
+#[tauri::command]
+async fn library_watch(app: tauri::AppHandle, id: String, on: bool) -> Result<library_desk::LibView, String> {
+    tauri::async_runtime::spawn_blocking(move || { let d = lib_desk(&app)?; let l = d.set_watch(&id, on)?; Ok(d.view(&l)) }).await.map_err(|e| e.to_string())?
+}
+
+/// LIB-U9: look in a watched folder now: new books are added; books taken out are listed for Ali's yes.
+#[tauri::command]
+async fn library_scan(app: tauri::AppHandle, id: String) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let d = lib_desk(&app)?;
+        let a = app.clone();
+        let lid = id.clone();
+        d.scan(&id, &mut |step| { let _ = a.emit("library", serde_json::json!({ "id": lid, "step": step })); })
+    }).await.map_err(|e| e.to_string())?
+}
+
+/// LIB-U3: the cited page with the sentence marked.
+#[tauri::command]
+async fn library_page(app: tauri::AppHandle, id: String, book: i64, page: String, mark: String) -> Result<library_desk::PageView, String> {
+    tauri::async_runtime::spawn_blocking(move || lib_desk(&app)?.page(&id, book, &page, &mark)).await.map_err(|e| e.to_string())?
+}
+
+/// LIB-U1: Ali's 📚 button / Change: this library for this chat (None = the AI picks).
+#[tauri::command]
+fn library_choose(chat: tauri::State<'_, chat::ChatDesk>, id: Option<String>) { chat.choose_library(id); }
+
+#[tauri::command]
+fn library_choice(chat: tauri::State<'_, chat::ChatDesk>) -> Option<String> { chat.library_choice() }
+
 pub fn run() {
     let builder = tauri::Builder::default();
     #[cfg(feature = "tester")]
@@ -1128,6 +1223,13 @@ pub fn run() {
                     .with_skills(skills_store::SkillStore::new(skills_dir))
                     // L-U5: Ali's corrections, on this laptop only (and in the backups)
                     .with_corrections(corrections_store::CorrectionStore::new(corrections_file))
+                    // LIB: Ali's libraries: their files in the app's data, the watched folders in Documents/Super App/Libraries
+                    .with_library_opt(library_desk::find_script(exe_dir.clone()).map(|script| std::sync::Arc::new(library_desk::LibraryDesk::new(
+                        code_tool::python(),
+                        script,
+                        data.as_ref().map(|d| d.join("libraries")).unwrap_or_else(|| std::path::PathBuf::from("libraries")),
+                        docs_dir.join("Libraries"),
+                    ))))
                     .with_tools(tool_box::ToolBox {
                         // X-AI: the maths helper next to the app (or the source folder while developing)
                         maths: tool_box::MathsHelper::find(std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf()))),
@@ -1168,6 +1270,23 @@ pub fn run() {
                         assistant_edit: Default::default(),
                     }),
             );
+            // LIB-U9: watched folders, looked at every minute while the app runs (only libraries Ali switched on):
+            // new books are added by themselves; books taken out are only reported (the screen asks Ali first)
+            {
+                let h = app.handle().clone();
+                std::thread::spawn(move || loop {
+                    std::thread::sleep(std::time::Duration::from_secs(60));
+                    let Some(d) = h.state::<chat::ChatDesk>().library.clone() else { break };
+                    for l in d.list().into_iter().filter(|l| l.watch) {
+                        let (a, lid) = (h.clone(), l.id.clone());
+                        if let Ok(r) = d.scan(&l.id, &mut |step| { let _ = a.emit("library", serde_json::json!({ "id": lid, "step": step })); }) {
+                            let added = r["added"].as_array().map(|x| x.len()).unwrap_or(0);
+                            let gone = r["gone"].as_array().map(|x| x.len()).unwrap_or(0);
+                            if added + gone > 0 { let _ = h.emit("library", serde_json::json!({ "id": l.id, "watched": r })); }
+                        }
+                    }
+                });
+            }
             // DOC-U5: the files and folders Ali gives the chat (📎, drop, recent); PDF pages counted by own_files.py
             let mut attach = attach::AttachDesk::new(docs_dir.clone(), data.as_ref().map(|d| d.join("recent_files.json")));
             if let Some(script) = file_tool::find_maker(exe_dir.clone()).map(|m| m.with_file_name("own_files.py")).filter(|p| p.is_file()) {
@@ -1248,6 +1367,17 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            library_list,
+            library_new,
+            library_books,
+            library_pick,
+            library_add_chips,
+            library_remove,
+            library_watch,
+            library_scan,
+            library_page,
+            library_choose,
+            library_choice,
             engine_status,
             engine_try_again,
             models_list,

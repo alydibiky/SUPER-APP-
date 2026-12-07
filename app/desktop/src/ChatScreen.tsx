@@ -28,6 +28,20 @@ import { strengthView, type StrengthView } from "./strength";
 import { strengthFor } from "./strengthText";
 import { attachAddRecent, attachPending, attachPick, attachRecent, attachRemove, onAttach, onDragOver, type AttachView, type OwnDetail, type RecentView } from "./attach";
 import { chipLine, chipTag, madeLine, ownDone, ownLines, ownWorking, typeLines, useFilesAsk } from "./ownText";
+import { AddAskCard, CitedAnswer, LibNotes, LibraryPicker, PageViewer, viewerAt } from "./LibAnswer";
+import { booksIn, libraryAddChips, libraryChoice, libraryChoose, libraryList, libraryOrder, type CiteView, type LibView } from "./library";
+
+/** LIB-U1: "📚 Using Crane manuals · Change" above an answer that read a library. */
+function LibUsingLine({ lang, name, live, current, onPick }: { lang: Lang; name: string; live: boolean; current: string | null; onPick: (id: string | null) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="usingline small" data-testid="lib-using">
+      <span className="usingchip">{t(lang, "lib.using", { name: "⁨" + name + "⁩" })}</span>
+      {live && <> · <button className="link" onClick={() => setOpen(!open)} data-testid="lib-using-change">{t(lang, "lib.change")}</button></>}
+      {open && <LibraryPicker lang={lang} current={current} onPick={onPick} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
 // Every research step as lines (R7 combined, Ali's OK 2026-12-05): an "engines" step gives two lines.
 const shownSteps = (lang: Lang, st: [string, string][] | undefined) => (st ?? []).flatMap(([k, d]) => stepLines(lang, k, d));
 const DEPTHS: { code: Depth | null; icon: string; key: "depth.auto" | "depth.speed" | "depth.balanced" | "depth.deep" }[] = [
@@ -781,8 +795,10 @@ function Chip({ lang, c, onRemove }: { lang: Lang; c: AttachView; onRemove?: () 
   );
 }
 
-export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorrections, onSaved, onWorking, onOrder }: {
-  lang: Lang; first?: { text: string; n: number } | null;
+export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorrections, onSaved, onWorking, onOrder, onOpenLibrary }: {
+  lang: Lang;
+  /** A message from another screen. LIB-U7: with `library`, a new chat that reads that library (asked from 📚 Libraries). */
+  first?: { text: string; n: number; library?: string } | null;
   /** Open a saved chat (from the side list). n changes each time, so the same chat can be reopened. */
   open?: { id: string; n: number } | null;
   /** "+ New chat" pressed in the side list (a counter). */
@@ -798,6 +814,8 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
   onWorking?: (busy: boolean) => void;
   /** U10: a clear order typed here ("open models") is carried out instead of asked (true = it was an order). */
   onOrder?: (text: string) => Promise<boolean>;
+  /** LIB-U3 "Open in 📚 Libraries". */
+  onOpenLibrary?: (lib: string, book?: number) => void;
 }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [openFailed, setOpenFailed] = useState(false);
@@ -821,6 +839,22 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
     setMenu(false);
     attachPick(folder).then(gotAttach, (e) => setAttachNote(t(lang, "attach.pickFailed", { why: String(e) })));
   };
+  // LIB-U1: Ali's 📚 pick for this chat (null = the AI picks), the picker in the box, the libraries
+  const [libPick, setLibPick] = useState<string | null>(null);
+  const [libMenu, setLibMenu] = useState(false);
+  const [libs, setLibs] = useState<LibView[]>([]);
+  const pickLibrary = (id: string | null) => { libraryChoose(id).then(() => setLibPick(id)).catch(() => {}); };
+  // LIB-U3: the page beside the answer (which turn, its citations, which one)
+  const [viewer, setViewer] = useState<{ turn: number; lib: string; list: CiteView[]; at: number } | null>(null);
+  const openCite = (i: number, c: CiteView) => {
+    const cs = turns[i]?.citations;
+    if (!cs) return;
+    const v = viewerAt(cs, c);
+    setViewer({ turn: i, lib: cs.library, list: v.list, at: v.at });
+  };
+  // LIB-U11: "add these to my crane manuals" with files → asked first; nothing happens before Add
+  const [addAsk, setAddAsk] = useState<{ lib: { id: string; name: string }; books: number; pages: number; busy?: boolean; other?: boolean } | null>(null);
+  const [addNote, setAddNote] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const sentFirst = useRef(0);
   const onSavedRef = useRef(onSaved);
@@ -839,6 +873,8 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
     let offA: (() => void) | undefined;
     let offD: (() => void) | undefined;
     attachPending().then(setChips).catch(() => {});
+    libraryChoice().then(setLibPick).catch(() => {});
+    libraryList().then(setLibs).catch(() => {});
     attachRecent().then(setRecent).catch(() => {});
     onAttach((o) => { gotAttach(o); setOver(false); }).then((f) => { if (alive) offA = f; else f(); });
     onDragOver(setOver).then((f) => { if (alive) offD = f; else f(); });
@@ -857,7 +893,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
   useEffect(() => {
     if (!open || open.n === opened.current || working) return;
     opened.current = open.n;
-    openChat(open.id).then((c) => { setOpenFailed(false); setTurns(c.turns.map(fromSaved)); onSavedRef.current?.(c.id); })
+    openChat(open.id).then((c) => { setOpenFailed(false); setTurns(c.turns.map(fromSaved)); setLibPick(null); setViewer(null); onSavedRef.current?.(c.id); })
       .catch(() => setOpenFailed(true));
   });
 
@@ -868,12 +904,22 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
     freshSeen.current = fresh ?? 0;
     clearChat().catch(() => {});
     setTurns([]);
+    setLibPick(null);
+    setViewer(null);
     setOpenFailed(false);
     onSavedRef.current?.(null);
   });
 
   const send = (text: string) => {
     if (!text.trim() || working) return;
+    // LIB-U11: files in the box + "add these to my <library>" → asked first (Add / Another library… / Cancel)
+    const named = chips.length ? libraryOrder(text, libs) : null;
+    if (named) {
+      const b = booksIn(chips);
+      setAddNote("");
+      setAddAsk({ lib: named, books: b.books, pages: b.pages });
+      return;
+    }
     // an order (only when nothing is attached): carried out by the Organizer, not sent to the model
     if (onOrder && !chips.length) {
       setDraft("");
@@ -918,8 +964,29 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
   };
   const nowS = Math.floor(Date.now() / 1000);
 
-  // A message typed in the box on another screen arrives here (each one once).
-  useEffect(() => { if (first && first.n !== sentFirst.current) { sentFirst.current = first.n; send(first.text); } });
+  // A message typed in the box on another screen arrives here (each one once). LIB-U7: asked from 📚 Libraries →
+  // a new chat that reads that library (its answer shows on the Libraries screen and is saved here as a chat).
+  useEffect(() => {
+    if (!first || first.n === sentFirst.current || working) return;
+    sentFirst.current = first.n;
+    if (!first.library) { send(first.text); return; }
+    const { text, library } = first;
+    setTurns([]);
+    setViewer(null);
+    onSavedRef.current?.(null);
+    clearChat().catch(() => {}).then(() => libraryChoose(library)).then(() => { setLibPick(library); ask(text); }, () => ask(text));
+  });
+  // LIB-U11: Add → the chips go into the library (Rust takes them); the card says what was added
+  const doAdd = (lib: { id: string; name: string }) => {
+    setAddAsk((a) => (a ? { ...a, busy: true } : a));
+    libraryAddChips(lib.id).then((o) => {
+      setChips([]);
+      setAddAsk(null);
+      setDraft("");
+      setAddNote(o.added.length ? t(lang, "lib.addDone", { lib: lib.name, list: o.added.map((a) => a.title).join(", ") }) : t(lang, "lib.addedNone", { lib: lib.name }));
+      libraryList().then(setLibs).catch(() => {});
+    }, (e) => { setAddAsk(null); setAddNote(t(lang, "lib.err.other", { why: String(e) })); });
+  };
 
   return (
     <div className={"chat" + (over ? " dropping" : "")} data-testid="chat-screen"
@@ -935,6 +1002,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
       )}
       <h1>{t(lang, "chat.title")}</h1>
       {openFailed && <p className="warn small">{t(lang, "chat.openFailed")}</p>}
+      <div className={viewer ? "chatsplit" : "chatone"}>
       <div className="turns">
         {turns.length === 0 && <p className="mute center">{t(lang, "chat.empty")}</p>}
         {turns.map((tn, i) => (
@@ -962,6 +1030,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
               )}
               {tn.asstAsk && busy(tn) && !tn.using && <WhichAssistant key={tn.asstAsk.id} lang={lang} ask={tn.asstAsk} />}
               {tn.using && <UsingLine lang={lang} chip={tn.using} live={i === turns.length - 1 && !working} />}
+              {tn.library && <LibUsingLine lang={lang} name={tn.library.name} live={i === turns.length - 1 && !working} current={libPick} onPick={pickLibrary} />}
               {tn.skills && tn.skills.length > 0 && (
                 <ul className="steps small skillsteps" data-testid="skill-steps">{tn.skills.map((k, j) => <li key={j} dir={lang === "ar" ? "rtl" : "ltr"}>{skillStepLine(lang, k)}</li>)}</ul>
               )}
@@ -1024,7 +1093,15 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
               {tn.money && <MoneyBox lang={lang} c={tn.money} live={i === turns.length - 1 && !working} onPick={(f) => pickMoney(i, f)} />}
               {tn.date && <DateBox lang={lang} c={tn.date} live={i === turns.length - 1 && !working} onWeb={() => choose(i, { kind: "search", queries: [HIJRI_QUERY] })} />}
               {tn.moneyAsk && <MoneyAskBox lang={lang} a={tn.moneyAsk} live={i === turns.length - 1 && !working} onPick={(f) => pickMoney(i, f)} />}
-              {tn.answer && !moneyHidesAnswer(tn) && <p dir="auto" className={"pre" + (tn.why?.startsWith("tool") ? " result" : "")}>{tn.made ? withoutSkillBlock(shownAnswer(lang, tn)) : shownAnswer(lang, tn)}{busy(tn) && <span className="caret" />}</p>}
+              {tn.answer && !moneyHidesAnswer(tn) && (tn.library || tn.citations
+                ? <CitedAnswer lang={lang} text={shownAnswer(lang, tn)} citations={tn.citations} live={busy(tn)} onOpen={(c) => openCite(i, c)} />
+                : <p dir="auto" className={"pre" + (tn.why?.startsWith("tool") ? " result" : "")}>{tn.made ? withoutSkillBlock(shownAnswer(lang, tn)) : shownAnswer(lang, tn)}{busy(tn) && <span className="caret" />}</p>)}
+              {tn.citations && tn.done && <LibNotes lang={lang} citations={tn.citations} onOpen={(c) => openCite(i, c)} />}
+              {tn.citations && tn.done && !tn.citations.books && !tn.citations.error && i === turns.length - 1 && (
+                <div className="row wrap small noprint">
+                  <button type="button" className="ghost" disabled={working} onClick={() => ask(t(lang, "lib.everythingMsg", { q: tn.user }))} data-testid="lib-everything">{t(lang, "lib.everything")}</button>
+                </div>
+              )}
               {writerLine(lang, tn) && <p className={"small " + (tn.writer === "fixed" ? "mute" : "warn")} data-testid="chat-writer">{tn.writer === "fixed" ? "✓ " : "⚠ "}{writerLine(lang, tn)}</p>}
               {tn.made && tn.done && <MadeSkill lang={lang} made={tn.made} />}
               {tn.toolCheck && tn.done && toolCheckLine(lang, tn.toolCheck) && <p className={"small " + (checkWarns(tn.toolCheck) ? "warn" : "ok")} dir={lang === "ar" ? "rtl" : "ltr"} data-testid="tool-check">{toolCheckLine(lang, tn.toolCheck)}</p>}
@@ -1088,6 +1165,11 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
         ))}
         <div ref={end} />
       </div>
+      {viewer && (
+        <PageViewer lang={lang} lib={viewer.lib} list={viewer.list} at={viewer.at} onAt={(at) => setViewer((v) => (v ? { ...v, at } : v))}
+          onClose={() => setViewer(null)} onOpenLib={onOpenLibrary ? (book) => onOpenLibrary(viewer.lib, book) : undefined} />
+      )}
+      </div>
       <div className="composewrap">
       <div className="depthrow row wrap small" role="group" aria-label={t(lang, "depth.label")} data-testid="depth-row">
         <span className="mute">{t(lang, "depth.label")}</span>
@@ -1118,6 +1200,21 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
         </div>
       )}
       {attachNote && <p className="small coral" dir="auto" data-testid="attach-note">{attachNote}</p>}
+      {addAsk && (
+        <div className="clipwrap" style={{ display: "block" }}>
+          <AddAskCard lang={lang} lib={addAsk.lib.name} books={addAsk.books} pages={addAsk.pages} busy={addAsk.busy}
+            onAdd={() => doAdd(addAsk.lib)} onOther={() => setAddAsk({ ...addAsk, other: !addAsk.other })} onCancel={() => setAddAsk(null)} />
+          {addAsk.other && <LibraryPicker lang={lang} current={addAsk.lib.id} onClose={() => setAddAsk((a) => (a ? { ...a, other: false } : a))}
+            onPick={(id) => { const l = libs.find((x) => x.id === id); if (l) setAddAsk((a) => (a ? { ...a, lib: { id: l.id, name: l.name }, other: false } : a)); }} />}
+        </div>
+      )}
+      {addNote && <p className="small libcheck" dir="auto" data-testid="lib-add-note">{addNote}</p>}
+      {libPick && libs.some((l) => l.id === libPick) && (
+        <div className="chips" data-testid="lib-chosen">
+          <span className="chip filechip">{t(lang, "lib.chosen", { name: "⁨" + libs.find((l) => l.id === libPick)!.name + "⁩" })}
+            <button type="button" className="link" aria-label={t(lang, "lib.pickAuto")} onClick={() => pickLibrary(null)} data-testid="lib-chosen-x"> ✕</button></span>
+        </div>
+      )}
       <form className="composer" onSubmit={(e) => { e.preventDefault(); send(draft); }}>
         <div className="clipwrap">
           <button type="button" className="ghost" title={t(lang, "attach.menu")} aria-label={t(lang, "attach.menu")} aria-expanded={menu} onClick={() => setMenu(!menu)} data-testid="attach-btn">📎</button>
@@ -1135,6 +1232,11 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
         <textarea dir="auto" rows={2} value={draft} placeholder={t(lang, "attach.placeholder")} aria-label={t(lang, "chat.placeholder")}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send(draft); } }} data-testid="chat-input" />
+        <div className="clipwrap">
+          <button type="button" className={"ghost" + (libPick ? " on" : "")} title={t(lang, "lib.button")} aria-label={t(lang, "lib.button")} aria-expanded={libMenu}
+            onClick={() => { setLibMenu(!libMenu); libraryList().then(setLibs).catch(() => {}); }} data-testid="lib-btn">📚</button>
+          {libMenu && <LibraryPicker lang={lang} current={libPick} onPick={pickLibrary} onClose={() => setLibMenu(false)} />}
+        </div>
         <button type="button" className="ghost" title={t(lang, "maths.open")} aria-label={t(lang, "maths.open")} onClick={() => openPanel({ op: "solve" })} data-testid="maths-panel-btn">🧮</button>
         {working
           ? <button type="button" className="ghost" onClick={() => stopChat()} data-testid="chat-stop">{t(lang, "chat.stop")}</button>

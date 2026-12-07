@@ -209,6 +209,14 @@ pub enum ChatEvent {
     ToolCheck {
         check: crate::tool_box::ToolCheck,
     },
+    /// LIB-U1: the library this answer reads ("📚 Using Crane manuals · Change").
+    Library {
+        using: crate::library_desk::LibUse,
+    },
+    /// LIB-U2–U6: every 📖 of the answer, checked by code (after up to 3 rewrites).
+    Citations {
+        citations: crate::library_desk::Citations,
+    },
     /// code: engine_not_ready | busy | empty | nothing_downloaded | nothing_fits | manual_too_big | load | engine | in_stream | stopped
     Error {
         code: String,
@@ -270,6 +278,10 @@ pub fn is_arabic(text: &str) -> bool {
 /// Keep the conversation small enough for the model's memory: the newest turns, up to this many characters.
 pub const HISTORY_CHARS: usize = 24_000;
 
+/// LIB-U1: the library an answer read: the library, how it was picked ("chosen" / "auto"), "everything" asked,
+/// books read and books with nothing.
+type LibUsed = (crate::library_desk::Library, &'static str, bool, u32, u32);
+
 #[derive(Default)]
 pub struct ChatDesk {
     history: Mutex<Vec<Msg>>,
@@ -321,6 +333,10 @@ pub struct ChatDesk {
     choice_ask: Mutex<Option<(u64, std::sync::mpsc::Sender<Option<String>>)>>,
     /// L (L-U1–U5): Ali's corrections, given to the AI when they fit (None in tests that don't use them).
     pub corrections: Option<crate::corrections_store::CorrectionStore>,
+    /// LIB (LIB-U1–U12): Ali's libraries (None in tests that don't use them).
+    pub library: Option<std::sync::Arc<crate::library_desk::LibraryDesk>>,
+    /// LIB-U1: Ali's 📚 pick for this chat (None = the AI picks the library that fits).
+    lib_choice: Mutex<Option<String>>,
 }
 
 /// One event changes the turn being saved, the same way the screen's `apply` does.
@@ -430,6 +446,8 @@ pub fn record(t: &mut SavedTurn, e: &ChatEvent) {
         ChatEvent::ToolCheck { check } => {
             t.tool_check = Some(check.clone())
         }
+        ChatEvent::Library { using } => t.library = Some(using.clone()),
+        ChatEvent::Citations { citations } => t.citations = Some(citations.clone()),
         ChatEvent::Corrections { used, fixed } => {
             t.corrections = used.clone();
             t.corrections_fixed = *fixed;
@@ -494,6 +512,7 @@ impl ChatDesk {
         if let Some(o) = &self.tools.own { o.reset(chat.turns.iter().flat_map(|t| t.files.clone()).collect()); }
         *self.current.lock().unwrap() = Some(chat.clone());
         *self.asst_choice.lock().unwrap() = None;
+        *self.lib_choice.lock().unwrap() = None;
         *self.asst_counted.lock().unwrap() = chat.turns.iter().filter_map(|t| t.using.as_ref().map(|u| u.id.clone())).collect();
         Ok(chat)
     }
@@ -685,7 +704,12 @@ impl ChatDesk {
     ) -> Result<stream::Answer, ChatError> {
         use crate::tool_box::{self, ToolCheck};
         use superapp_engine::agent::{self, Step};
-        let specs = self.tools.specs();
+        let mut specs = self.tools.specs();
+        // LIB-U1: the library tool, when Ali has a library with books (only his 📚 pick when he made one)
+        let lib_pick = self.library_choice();
+        let lib_views: Vec<crate::library_desk::LibView> = self.library.as_ref().map(|d| d.views()).unwrap_or_default().into_iter()
+            .filter(|l| l.books > 0 && lib_pick.as_ref().is_none_or(|p| &l.id == p)).collect();
+        if !lib_views.is_empty() { specs.push(crate::library_desk::spec(&lib_views)); }
         let mut values: Vec<serde_json::Value> = msgs.iter().map(|m| agent::msg(&m.role, &m.content)).collect();
         if specs.is_empty() {
             return send(agent::request_body(model, &values, &[], max_tokens), &mut |p| match p {
@@ -696,12 +720,18 @@ impl ChatDesk {
         }
         if let Some(sys) = values.first_mut().filter(|v| v["role"] == "system") {
             let files = self.tools.own.as_ref().map(|o| o.note()).unwrap_or_default();
-            sys["content"] = format!("{}\n\n{}{}", sys["content"].as_str().unwrap_or(""), tool_box::TOOLS_NOTE, if files.is_empty() { String::new() } else { format!("\n\n{files}") }).into();
+            let lib_note = match (&lib_pick, lib_views.first()) {
+                (Some(_), Some(l)) => format!("\n\nAli chose his library \"{}\" for this chat: use library_search for anything these books may answer, and cite every fact.", l.name),
+                _ => String::new(),
+            };
+            sys["content"] = format!("{}\n\n{}{}{lib_note}", sys["content"].as_str().unwrap_or(""), tool_box::TOOLS_NOTE, if files.is_empty() { String::new() } else { format!("\n\n{files}") }).into();
         }
         let now = now_ms();
         let last_note: std::cell::RefCell<Option<tool_box::ToolNote>> = Default::default();
         let code_failed = std::cell::RefCell::new(0usize); // C-U4: failed runs this answer
         let file_failed = std::cell::RefCell::new(0usize); // F-U2: tries with failed formulas this answer
+        // LIB-U1: the library this answer reads (first one used), how it was picked, and "everything" counts
+        let lib_used: std::cell::RefCell<Option<LibUsed>> = Default::default();
         let emit_cell = std::cell::RefCell::new(&mut *emit);
         // text written after a tool ran is held until code has checked its numbers
         let called = std::cell::Cell::new(false);
@@ -734,6 +764,18 @@ impl ChatDesk {
                         let mut detail = None;
                         let o = self.tools.own.as_ref().unwrap().run(&args, &mut ask, &mut detail);
                         n = Some(tool_box::ToolNote { tool: "own_file".into(), ok: o.ok, input: tool_box::call_input(c), output: if o.ok { args["op"].as_str().unwrap_or("").into() } else { crate::own_tool::refused_code(&o) }, own: detail.map(Box::new), ..Default::default() });
+                        o
+                    }
+                    _ if c.name == "library_search" && self.library.is_some() => {
+                        let args: serde_json::Value = serde_json::from_str(&c.arguments).unwrap_or_default();
+                        let before = lib_used.borrow().is_some();
+                        let o = self.run_library(&args, &mut lib_used.borrow_mut());
+                        if !before {
+                            if let Some((l, how, ..)) = lib_used.borrow().as_ref() {
+                                (emit_cell.borrow_mut())(ChatEvent::Library { using: crate::library_desk::LibUse { id: l.id.clone(), name: l.name.clone(), how: (*how).into() } });
+                            }
+                        }
+                        n = Some(tool_box::ToolNote { tool: "library_search".into(), ok: o.ok, input: tool_box::call_input(c), output: if o.ok { lib_used.borrow().as_ref().map(|u| u.0.name.clone()).unwrap_or_default() } else { "refused".into() }, ..Default::default() });
                         o
                     }
                     _ if matches!(c.name.as_str(), "remember" | "forget" | "save_assistant") => {
@@ -775,7 +817,7 @@ impl ChatDesk {
         let (numbers, unknown) = tool_box::unknown_numbers(&end.text, &results, &[text, &today]);
         let mut check = ToolCheck { numbers, unknown: unknown.clone(), verdict: "ok".into(), fix: String::new() };
         if !unknown.is_empty() {
-            let mut v = values;
+            let mut v = values.clone();
             v.push(agent::msg("assistant", &end.text));
             v.push(agent::msg("user", &tool_box::check_message(&unknown)));
             check.verdict = match send(agent::request_body(model, &v, &[], max_tokens), &mut |_| {}) {
@@ -793,7 +835,36 @@ impl ChatDesk {
                 Err(_) => "unchecked".into(),
             };
         }
-        if check.verdict != "fixed" && check.verdict != "still_unknown" {
+        let mut shown = check.verdict == "fixed" || check.verdict == "still_unknown";
+        // LIB-U4/U5: every 📖 is checked against the library's pages before Ali sees the answer; a wrong one goes
+        // back to the AI (with the passages it had) up to 3 times; what is still wrong is shown in coral, never hidden
+        if let (Some(desk), Some((lib, _, every, books, nothing))) = (&self.library, lib_used.into_inner()) {
+            let passages: Vec<String> = end.calls.iter().filter(|(c, o)| o.ok && c.name == "library_search").map(|(_, o)| o.content.clone()).collect();
+            let mut text = answer.text.clone();
+            let mut error = String::new();
+            let check = |t: &str, error: &mut String| match desk.check(&lib.id, t) { Ok(c) => { error.clear(); c } Err(e) => { *error = e; vec![] } };
+            let mut cites = check(&text, &mut error);
+            let mut tries = 0u32;
+            while error.is_empty() && cites.iter().any(|c| !c.ok) && (tries as usize) < crate::library_desk::CITE_TRIES && !cancel.load(Ordering::SeqCst) {
+                let bad: Vec<_> = cites.iter().filter(|c| !c.ok).cloned().collect();
+                let mut v = values.clone();
+                v.push(agent::msg("user", &format!("The passages the library gave:\n{}", passages.join("\n").chars().take(60_000).collect::<String>())));
+                v.push(agent::msg("assistant", &text));
+                v.push(agent::msg("user", &crate::library_desk::check_message(&bad)));
+                tries += 1;
+                let Ok(r) = send(agent::request_body(model, &v, &[], max_tokens), &mut |_| {}) else { break };
+                let f = superapp_engine::agent::text_calls(&r.text).0.trim().to_string();
+                if f.is_empty() { break; }
+                text = f;
+                emit(ChatEvent::Replace { text: text.clone() });
+                shown = true;
+                cites = check(&text, &mut error);
+            }
+            answer.text = text;
+            if !shown { show_held(emit); shown = true; }
+            emit(ChatEvent::Citations { citations: crate::library_desk::Citations { library: lib.id.clone(), name: lib.name.clone(), cites, tries, books: if every { books } else { 0 }, nothing: if every { nothing } else { 0 }, error } });
+        }
+        if !shown {
             show_held(emit);
         }
         if check.numbers > 0 || !check.unknown.is_empty() {
@@ -847,6 +918,49 @@ impl ChatDesk {
 
     /// DS2c "Let the app pick" again.
     pub fn auto_assistant(&self) { *self.asst_choice.lock().unwrap() = None; }
+
+    /// LIB-U1: Ali's 📚 button or "Change": this library for this chat (None = the AI picks again).
+    pub fn choose_library(&self, id: Option<String>) { *self.lib_choice.lock().unwrap() = id; }
+    pub fn library_choice(&self) -> Option<String> { self.lib_choice.lock().unwrap().clone() }
+
+    pub fn with_library(mut self, d: std::sync::Arc<crate::library_desk::LibraryDesk>) -> Self {
+        self.library = Some(d);
+        self
+    }
+    pub fn with_library_opt(self, d: Option<std::sync::Arc<crate::library_desk::LibraryDesk>>) -> Self {
+        match d { Some(d) => self.with_library(d), None => self }
+    }
+
+    /// LIB-U1: one `library_search` call. Ali's pick wins; else the library the AI named; else the only one.
+    fn run_library(&self, args: &serde_json::Value, used: &mut Option<(crate::library_desk::Library, &'static str, bool, u32, u32)>) -> superapp_engine::agent::ToolOut {
+        use crate::library_desk::{find_named, for_model};
+        use superapp_engine::agent::ToolOut;
+        let Some(desk) = &self.library else { return ToolOut::err("no libraries") };
+        let libs = desk.list();
+        let q = args["question"].as_str().unwrap_or("").trim();
+        if q.is_empty() { return ToolOut::err("question"); }
+        let chosen = self.library_choice().and_then(|id| libs.iter().find(|l| l.id == id).cloned());
+        let (lib, how) = match (&chosen, used.as_ref()) {
+            (Some(l), _) => (l.clone(), "chosen"),
+            // one answer reads one library: the first one used stays (its chips are checked against it)
+            (None, Some(u)) => (u.0.clone(), u.1),
+            (None, None) => match args["library"].as_str().and_then(|n| find_named(n, &libs)).or(if libs.len() == 1 { libs.first() } else { None }) {
+                Some(l) => (l.clone(), "auto"),
+                None => return ToolOut::err(&format!("library: name one of {}", libs.iter().map(|l| format!("\"{}\"", l.name)).collect::<Vec<_>>().join(", "))),
+            },
+        };
+        let everything = args["everything"] == true;
+        let spec = if everything { serde_json::json!({ "op": "by_book", "question": q, "per_book": 2, "books": 12 }) } else { serde_json::json!({ "op": "search", "question": q, "limit": 8 }) };
+        match desk.call(&lib, &spec) {
+            Ok(r) => {
+                let (books, nothing) = (r["books_in_library"].as_u64().unwrap_or(0) as u32, r["books_with_nothing"].as_u64().unwrap_or(0) as u32);
+                let keep_every = everything || used.as_ref().is_some_and(|u| u.2);
+                *used = Some((lib.clone(), how, keep_every, if everything { books } else { used.as_ref().map(|u| u.3).unwrap_or(0) }, if everything { nothing } else { used.as_ref().map(|u| u.4).unwrap_or(0) }));
+                ToolOut::ok(for_model(&r, everything, &lib))
+            }
+            Err(e) => ToolOut::err(&e),
+        }
+    }
 
     /// Ali tapped one of the assistants (or None) on the "which assistant?" question `id`.
     pub fn assistant_answer(&self, id: u64, pick: Option<String>) -> bool {
@@ -1210,6 +1324,7 @@ impl ChatDesk {
         self.history.lock().unwrap().clear();
         *self.current.lock().unwrap() = None;
         *self.asst_choice.lock().unwrap() = None;
+        *self.lib_choice.lock().unwrap() = None;
         self.asst_counted.lock().unwrap().clear();
     }
 
