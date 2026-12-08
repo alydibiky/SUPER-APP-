@@ -14,7 +14,7 @@ fn tmp(name: &str) -> std::path::PathBuf {
 
 fn desk(d: &std::path::Path) -> TranscriberDesk {
     let script = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../sidecar/transcribe/transcribe.py");
-    TranscriberDesk::new("python3".into(), script, d.join("transcripts"), d.join("docs"))
+    TranscriberDesk::new(superapp_desktop_lib::code_tool::python_for_tests(), script, d.join("transcripts"), d.join("docs"))
 }
 
 fn tone(secs: f32) -> Vec<f32> {

@@ -13,7 +13,7 @@ use superapp_engine::stream::{Answer, ChatError, Msg, Piece, ToolCall};
 fn tmp(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("sa_code_{name}_{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap(); d }
 fn desk(name: &str) -> (ChatDesk, PathBuf) {
     let d = tmp(name);
-    let cb = CodeBox { python: "python3".into(), runner: superapp_desktop_lib::code_tool::find_runner(None).expect("runner.py"), root: d.join("runs") };
+    let cb = CodeBox { python: superapp_desktop_lib::code_tool::python_for_tests(), runner: superapp_desktop_lib::code_tool::find_runner(None).expect("runner.py"), root: d.join("runs") };
     (ChatDesk::default().with_tools(ToolBox { code: Some(CodeTool { cb, save_dir: d.join("Code results") }), ..Default::default() }), d)
 }
 fn ans(text: &str, calls: Vec<ToolCall>) -> Answer { Answer { text: text.into(), thinking: String::new(), finish: if calls.is_empty() { "stop".into() } else { "tool_calls".into() }, first_ms: Some(1), total_ms: 2, pieces: 1, tool_calls: calls } }
