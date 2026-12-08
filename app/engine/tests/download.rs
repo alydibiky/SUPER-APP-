@@ -124,6 +124,11 @@ fn case(seed: u64, hard: bool) -> Result<String, String> {
             Ok(format!("{shape}/sha"))
         }
         (false, Err(DlError::Network(_))) if kind == 6 => Ok(format!("{shape}/net")),
+        // a lying (4) or corrupt (5) server that also fails to connect can be given up on before the lie is seen:
+        // "could not connect" is then the honest answer (found on seed 9392332; generator fixed, said openly)
+        (false, Err(DlError::Network(_))) if (kind == 4 && f.p_open_fail > 0) || (kind == 5 && (f.p_open_fail > 0 || f.p_cut > 0)) => {
+            Ok(format!("{shape}/gave-up"))
+        }
         (e, other) => Err(tag(format!("kind {kind} expect_ok {e}: got {other:?}"))),
     };
     // whatever happened, the real name never holds a wrong complete-looking file we wrote
@@ -150,6 +155,12 @@ fn run(name: &str, seeds: std::ops::RangeInclusive<u64>) -> (usize, usize, usize
     println!("{name}: {pass}/{total} passed ({:.2} %), {} shapes, gave up honestly {gave_up}", pass as f64 * 100.0 / total as f64, shapes.len());
     for f in &fails { println!("  FAIL {f}"); }
     (pass, total, gave_up)
+}
+
+/// The seed that showed the generator gap (2026-12-08): a size-lying server that never connected in 8 tries.
+#[test]
+fn download_seed_9392332_gives_up_honestly() {
+    assert!(case(9_392_332, true).unwrap().ends_with("/gave-up"));
 }
 
 #[test]
