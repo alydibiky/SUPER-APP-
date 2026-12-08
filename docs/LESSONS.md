@@ -4350,3 +4350,59 @@ from `app/sidecar/transcribe`. It fails. Look at `expect()` in `test_doubt.py`: 
 | word mark | علامة على الكلمة |
 | line up / alignment | ترتيب الكلمات قصاد بعض |
 | held-out set | مجموعة اختبار ما شافهاش قبل كده |
+
+## Lesson 87 — The phone app: a notebook that keeps working with no signal (تطبيق الموبايل اللي بيشتغل من غير شبكة)
+
+**1. What we built and why.** Think of a site engineer with a notebook and a messenger. He writes his questions
+and voice notes in the notebook even with no signal; when the messenger reaches the office, he hands over the
+pages **in order**, and the office stamps each page so it is never answered twice. The office sends back answers,
+and a copy of the files he asked to keep, so he can read them on site. The phone app works the same: the phone
+keeps everything in its own folder (مجلد التطبيق), a waiting list (قائمة الانتظار) sends when there is a line, and the
+laptop's models answer in the **same chat** as the laptop's window.
+
+**2. The key code** (`app/phonelink/src/phone_side.rs`, `pump`, shortened):
+```rust
+if due_sync {                                         // every minute: the laptop's chats + library list
+    if let Ok(r) = send(json!({ "t": "sync" })).await { line = Line::Connected; core.lock().unwrap().on_sync(r, now); }
+}
+loop {
+    let next = core.lock().unwrap().next_send(now);   // oldest waiting item whose wait is over
+    let Some((id, body)) = next else { break };
+    let r = send(body).await;                         // through the encrypted link (or a test's pretend laptop)
+    let failed = r.is_err();
+    core.lock().unwrap().on_reply(&id, r, now);       // done → answer kept; failed → wait 5 s, 10 s … 5 min
+    if failed { break; }                              // no line: the rest waits for the next round
+}
+```
+- The lock (`core.lock()`) is taken and let go on the same line, never held while waiting for the network.
+- Every item has its own id; the laptop keeps the ids it did (Lesson 81), so a lost reply never means twice.
+
+**3. Safety.**
+- *Lost or doubled work:* 10,000 random days (no signal, replies lost after the laptop did the work, a busy laptop,
+  the phone restarted) + 10,000 never-seen days: every question answered exactly once, in the right chat, every
+  voice note written once. With the laptop's "never twice" switched off for a moment, 105 of 300 days failed:
+  the test really catches it.
+- *Damaged files:* a broken saved file is put aside (`.bad`), never deleted, and the rest still opens.
+- *Privacy:* everything stays on the phone and the laptop; the link is encrypted, and only a phone you allowed
+  (QR + Allow + 4 emojis) is answered. The phone's key is made on the phone and never leaves it.
+- *A real bug the test found in the test itself:* taking the same lock three times in one line froze it (0 % CPU).
+  Lesson: look at CPU before waiting longer.
+
+**4. How it looks.**
+
+![phone chats](img/mobile_chat_light_390.png)
+![phone voice notes, dark](img/mobile_voice_dark_390.png)
+
+**5. Practice.** In `tests/phone_side.rs`, change `0 | 1 => Net::Down` to `0..=5 => Net::Down` (no signal much
+more often). Run `PS_N=500 cargo test --release --test phone_side phone_days -- --nocapture`. Does it still pass?
+Why? (Hint: look at the 60 rounds "then a good line for a while".)
+
+**6. New terms.**
+
+| English | Egyptian Arabic |
+|---|---|
+| offline copy | نسخة محفوظة على الموبايل |
+| waiting list / queue | قائمة الانتظار |
+| round (one try to send everything) | لفّة إرسال |
+| deadlock (waiting for yourself) | قفل مستني نفسه |
+| app data folder | مجلد بيانات التطبيق |

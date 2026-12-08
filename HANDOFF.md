@@ -15,6 +15,14 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-08 (35) — Phone app built (U5–U7); helper's N-E merged (A + W archived); helper Tasks 16–23
+- **Done:** merged helper Tasks 13–15 and its N-E "not sure" build (Ali's later OK); A + W archived in `archive/notsure-aw/` (Lesson 86). Phone app: `app/phonelink/src/phone_side.rs` (`PhoneCore`: ask, voice notes, sync, kept libraries in pieces, offline search, waiting list; `pump`: one round of sending), screens `app/desktop/src/MobileApp.tsx` + `mobile.ts` (preview `?phone`, build `--mode phone`), shell `app/mobile/src-tauri` (`mobile_*` commands, 5 s send loop, phone key kept on the phone). Lesson 87. Helper Tasks 16–23 written (`docs/HELPER_TASKS.md`).
+- **Tests:** `tests/phone_side.rs` 10,000 days 0 wrong (99.9 % shapes) + held-out seed 777777 10,000 0 wrong; mutation check (laptop without "never twice") fails 105/300 — the test bites; `phone_side_link.rs` over the real link passes; whole phonelink suite green; vitest 40 files 340 passed / 1 skipped; `shot_mobile.cjs` all checks pass (light/dark, 390/1280); desktop `cargo test` green after the N-E merge.
+- **Not done:** first APK (Gradle blocked here → PX13, `app/mobile/README.md`); QR camera screen; Wi-Fi vs tunnel label (status says Connected / No line); photos, files.
+- **Waiting on Ali:** paste the helper message (Tasks 16–23).
+- **Next step:** QR scanning screen on the phone (Tauri barcode-scanner plugin, check licence), then the status bar "Phone: …" on the laptop.
+- **Lesson:** a test stuck at 0 % CPU is waiting on itself (a lock taken twice), not slow: check CPU before waiting longer.
+
 ### 2026-12-08 (34) — W built: the doubtful word marked inside coral lines; accuracy measured
 - **Done:** Ali OK'd NS-U1–U6 → built W. `transcribe.py` `word_scores` + `doubt_words` (at most 2 words under 75 %, only in "not sure" lines, nothing when the words don't line up); `transcriber_desk.rs` `Line.doubt` (kept only for coral lines, ≤ 2, in range; left out of the file when empty, so old recordings and Word/PDF/SRT are unchanged); `transcriber.ts` `lineParts` + `TranscriberScreen.tsx` `<mark class="trdoubt">` (light + dark, 1280 + 390 screenshots `docs/img/transcriber_doubt_*`). Lesson 85. Numbers in `docs/HELPER_NOTES.md` "Speech accuracy and word marks".
 - **Measured (NS-U6):** held-out 428 clips: 138/153 = 90.2 % of wrong coral lines get a mark on the real mistake; 56.6 % of marks sit on a wrong word; 171/171 coral lines line up. Accuracy options on train 300: current Q8 11.41 % (kept), dialect fine-tune 13.02 %, Egyptian hint 11.77 %, BF16 11.43 % but 47 % slower. Held-out WER with the current model 9.35 %.

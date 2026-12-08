@@ -22,4 +22,6 @@ unicode-normalization = "=0.1.26"
 # The encrypted link (MIT OR Apache-2.0): dials a device by its public key; direct on the same Wi-Fi,
 # through a relay when away (A4). Exact version.
 iroh = "=1.6.0"
+# Voice notes go to the laptop as base64 (MIT OR Apache-2.0), the same exact version as the desktop app.
+base64 = "=0.22.1"
 tokio = { version = "=1.54.1", features = ["rt-multi-thread", "macros", "io-util", "time", "sync"] }

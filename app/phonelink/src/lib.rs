@@ -2,4 +2,5 @@
 pub mod link;
 pub mod pairing;
 pub mod offline;
+pub mod phone_side;
 pub mod queue;

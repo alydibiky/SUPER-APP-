@@ -15,7 +15,9 @@ branch or `main`, and change only the files listed for your task.**
   Your lessons are 82–84; mine became 85.
 - Please use the branch names asked (`helper/<topic>`), and leave `HANDOFF.md`, `MOCKUPS.md`, `docs/LESSONS.md` to the
   main session (write in `docs/HELPER_NOTES.md`): two sessions editing them made merge conflicts this time.
-- Next for you, in order: Tasks 16, 17, 18, 19 below.
+- Next for you, in order: Tasks 16–23 below (20–23 added the same night; Ali: "finish the app asap").
+- Update (later the same night): your N-E build is merged and is the app's "not sure" look now; A + W is archived
+  (`archive/notsure-aw/`, Lesson 86). Your measure is `sure_words.py` again (`sure_words_ne.py` removed).
 
 ## Rules (from CLAUDE.md, short)
 - Read `CLAUDE.md`, the top entry of `HANDOFF.md`, and `docs/LESSONS.md` Lessons 71–73 first.
@@ -219,3 +221,33 @@ Branch `helper/phone-search`. Files: `app/phonelink/tests/` only (+ `docs/HELPER
   first where it is clearly the best; held-out seeds; shapes ≥ 60 %.
 - Time per search at each size (release build) and memory of the saved copy. If a size is slow (> 150 ms), say where
   the time goes; **don't change `offline.rs`** — write the proposed change in the notes for the main session.
+
+## Task 20 — Options page: customers and jobs board (Phase 4 CRM; mock-ups only)
+Branch `helper/crm-options`. Files: `mockups/crm_options.html`, `docs/HELPER_NOTES.md`.
+Same page rules as Task 17. Ali's crane-hire customers (contractors, factories, ports) and their jobs: enquiry →
+quote → booked → on site → invoiced → paid. 4–6 options (board by stage, list + customer page, calendar of
+bookings, map-free "today" view…), each showing which crane is booked where (link to Task 17's fleet) and who to
+call today. Sample data marked "sample", about 15 customers and 25 jobs, numbers and dates that add up. Search
+GitHub for MIT/Apache CRMs first and note ideas + licences.
+
+## Task 21 — Options page: the company dashboard (Phase 4; mock-ups only)
+Branch `helper/dashboard-options`. Files: `mockups/dashboard_options.html`, `docs/HELPER_NOTES.md`.
+Same page rules. Read the `dataviz` guidance if your tools have it. One screen for Ali each morning: cranes
+working / idle / in service, money this month (quoted, invoiced, paid, owed), papers expiring, jobs today. 4–6
+options; every number computed in the page from one sample table, with a ✓ checker that the totals agree.
+
+## Task 22 — The engine as a quiet service on Windows (Phase 0 item; code + tests, Windows part measured on CI later)
+Branch `helper/engine-service`. Files: `app/engine/src/service.rs` (new) + its tests (+ `docs/HELPER_NOTES.md`).
+PLAN Phase 0: "Hidden engine service: starts with Windows, self-repair". Write the part that decides and the part
+that writes the Windows set-up, **without running it**: a per-user Scheduled Task (no admin) or Run key — measure
+which needs no admin on Windows 11 from the docs, with sources. Code builds the exact task XML / command line
+(quoted paths with spaces and Arabic letters), a health check + restart rule reusing `supervisor`, and an
+"undo" that removes exactly what it added. Tests: 10,000 generated paths/users (spaces, Arabic, OneDrive folders,
+long paths) → the XML parses and round-trips. No `.github/workflows` changes; nothing run on Ali's PC.
+
+## Task 23 — Options page: connections to other apps (Phase 5 MCP; research + mock-ups)
+Branch `helper/connect-options`. Files: `mockups/connect_options.html`, `docs/HELPER_NOTES.md`.
+Which outside apps should the Super App talk to first (Gmail, Google Drive, WhatsApp Business, Outlook, Excel
+files on OneDrive…), and how: MCP servers (licence MIT/Apache only, exact versions), what each can read or send,
+and the "ask before send" screen (CLAUDE.md: nothing is sent by itself). 4–6 options of the Connections screen +
+the ask-first card, privacy notes per connection. Same page rules.
