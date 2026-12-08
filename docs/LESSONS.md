@@ -4032,3 +4032,55 @@ The seal stops a stranger in the middle from trying millions of keys until the e
 - relay / محطة وسيطة بتوصّل الرسالة من غير ما تقراها
 - commitment (seal) / ختم بتثبّت بيه رقمك قبل ما تشوف رقم التاني
 - constant-time compare / مقارنة بتاخد نفس الوقت دايمًا عشان محدش يخمّن من السرعة
+
+## Lesson 79 — Notes that the chat can cite like a book page (ملاحظاتك بتتحفظ في المكتبة وتتذكر بالصفحة)
+*(Built by the helper AI, Task 11; merged and re-tested 2026-12-08.)*
+
+1. **Analogy:** you write in the margin of a manual, then photocopy those margin notes, each with the line it sits
+   next to and the page number, and file the copies in the right binder on the shelf. Anyone looking in that binder
+   finds "p. 187: max 18.6 t… — my note: plan 14 t". **Real:** each note becomes a small passage in a library, on a
+   "page" labelled with the PDF's page, so the chat's search finds it and cites `[Operating manual (my notes), p. 187]`.
+2. **Key code** (`library.py`, `op_add_notes`, shortened):
+   ```python
+   fp = f"notes:{source}"                          # one notes book per PDF (its SHA-256)
+   with db:                                        # all or nothing
+       if old: delete old book and its search words  # adding again replaces, never doubles
+       title = unique_title(db, notes_title(name))  # "Operating manual (my notes)"
+       for i, page in enumerate(sorted(pages), 1):
+           insert page (label = str(page))          # the PDF's own page number = what is cited
+           for ptxt in pages[page]:                 # one passage per note: “sentence” — my note: words
+               insert passage + its search words
+   ```
+3. **Safety:** it writes into Ali's library, so the app **asks first** every time; "Not now" changes nothing. The
+   screen sends only a short file id and the library's id; Rust and Python read the notes from the store by the file's
+   own fingerprint. Only page, sentence and words reach the library (no paths). All or nothing: a failure leaves the
+   old notes as they were. Nothing leaves the laptop.
+4. **How it looks:** `docs/img/pdf_notes_library_light_1280.png`, `pdf_notes_library_dark_390.png`.
+5. **Practice task:** in `test_notes_library.py`, run `python3 -I test_notes_library.py run 1 200`. Then change
+   `NOTE_SAYS` in `library.py` to `" — note: "` and run again: which checks fail, and why is that good?
+6. **Terms:** library / مكتبة · passage / فقرة · citation / الإشارة للمصدر · all or nothing (transaction) /
+   يا كله يا بلاش · fingerprint (SHA-256) / بصمة الملف · ask first / استأذن الأول
+
+## Lesson 80 — Open the book at the page you need, read the rest while the reader reads (الملف الكبير بيفتح على طول)
+*(Built by the helper AI, Task 12; merged and re-tested 2026-12-08.)*
+
+1. **Analogy:** a waiter doesn't cook the whole menu before seating you; he brings the bread at once and cooks the
+   rest while you read the menu. **Real:** opening a PDF used to read every page's sentences first (800 pages: 37 s).
+   Now it reads the first pages and the pages with Ali's notes (0.4 s), and the screen asks for the rest in steps.
+2. **Key code** (`pdf_app.py`, `op_open`, shortened):
+   ```python
+   want = set(range(min(n, FIRST_PAGES)))           # the pages on screen first
+   for x in kept_notes:
+       want.add(x["anchor"]["page"])                 # and every page that has a note
+   pages = N.page_layout(path, want)                 # the others are None, read later
+   notes, pages = place_notes(kept_notes, pages,     # a note whose sentence moved:
+                              lambda: N.page_layout(path))  # read every page, exactly as before
+   ```
+3. **Safety:** results can't change: each page is read the same way whenever it is read, a moved note still searches
+   every page, and 20,000 generated cases + 604 real files compare old and new. A page number from the screen is
+   checked (≤ 200 numbers, whole numbers) in Rust and again in Python. Nothing leaves the laptop.
+4. **How it looks:** nothing new to see; the screen opens at once (`docs/img/pdf_reader_*.png` as before).
+5. **Practice task:** in `pdf_app.py` change `FIRST_PAGES` to 1 and run `python3 -I test_pdf_open.py notes 1 300`.
+   Do the notes still land in the same place? Why?
+6. **Terms:** lazy loading / تحميل عند الحاجة · background / في الخلفية · cache / نسخة محفوظة مؤقتاً ·
+   equivalence test / اختبار إن القديم والجديد بيدّوا نفس النتيجة

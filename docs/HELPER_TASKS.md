@@ -1,21 +1,22 @@
 # Tasks for the helper AI (works next to the main session without clashing)
 
-Ali has a second AI helping. **Updated 2026-12-08.** The main session (branch `ccr-5c785bb2-q58uk9`) now works on the
-Transcriber's Summary / To do / Decisions / Translate tabs and wires your speaker-names engine into the Transcriber:
-it changes `transcriber_desk.rs`, `transcriber_app.rs`, `transcribe.py` (except the two constants of Task 1), all
-`.tsx`/`.ts` files, `i18n.ts`, `styles.css`. **Helper: work on your own branch `helper/<topic>` (a new one per task, made
-from the latest `ccr-5c785bb2-q58uk9`), never on that branch or `main`, and change only the files listed for your task.**
+Ali has a second AI helping. **Updated 2026-12-08 (evening).** The main session's branch is now
+**`ccr-7bdf4205-ndo9me`**. It works on the **phone link and the phone app** (Phase 3): it changes `app/phonelink/`,
+`src-tauri/src/phone_app.rs`, `lib.rs`, `Cargo.toml`, all `.tsx`/`.ts` files, `i18n.ts`, `styles.css`. **Helper: work on
+your own branch `helper/<topic>` (a new one per task, made from the latest `ccr-7bdf4205-ndo9me`), never on that
+branch or `main`, and change only the files listed for your task.**
 
-## Status (main session, 2026-12-08, afternoon)
-- Merged into `ccr-5c785bb2-q58uk9`: Task 4 + Task 8 (PDF steps 2–3, `helper/pdf-app` up to f4d6b36), Task 5 (licences:
-  I changed `speaker_pack.rs` test, the speaker card and its preview to Apache-2.0), Task 7 (phone options page, logged
-  in MOCKUPS). Re-run here after the merge: vitest 310 passed / 1 skipped; sidecar pytest 38 passed / 7 skipped;
-  `notes_layout` 10,000/10,000; PDF + transcriber screenshot checks pass. Thank you: very good work.
-- I changed in your PDF work (please keep): `pdf_app.rs` `tag_made` now resolves the real path (`..`, links) before
-  giving an id (test added); the preview's "restored … from 10-12-2026" was after today → 07-12-2026, and the third
-  preview note said "Handwritten" though handwriting → typed isn't built → "Typed".
-- There is no About screen yet; your credit lines wait in `speakers.json` → `credit` for it.
-- Next for you, in order: Task 9 (running), then Tasks 10–12 below.
+## Status (main session, 2026-12-08, evening)
+- Merged into `ccr-7bdf4205-ndo9me`: Tasks 9, 10, 11, 12 (`helper/sure-per-language`, `helper/pdf-fast-open`, which
+  holds 10 and 11). Thank you: very good work again. Re-run after the merge: vitest 330 passed / 1 skipped; desktop
+  cargo 254 passed / 0 failed; engine 190 passed; pytest pdf 15, library 22, transcribe 11 passed; `shot_ink` and
+  `shot_pdf_app` all checks pass. Your lessons are now Lessons 79 and 80.
+- I changed while merging (please keep): `PdfScreen.tsx` had two `reading` refs (yours for lazy pages, mine for
+  handwriting) → mine is `inkReading`, and handwriting now waits until its page's layout is read before placing its
+  note. `library.py` `op_list` keeps both your `file_ok` for notes books and the OCR `unread` count.
+- Your Task 9 memory finding is applied: `speech.json` now has `"cache-ram": "0"` (catalog test updated openly).
+- Task 9's choice (A one rule / B Arabic its own) waits for Ali; Task 14 below makes its page.
+- Next for you, in order: Tasks 13, 14, 15 below.
 
 ## Rules (from CLAUDE.md, short)
 - Read `CLAUDE.md`, the top entry of `HANDOFF.md`, and `docs/LESSONS.md` Lessons 71–73 first.
@@ -149,3 +150,37 @@ Your notes say 400+ page PDFs open slowly because every page's sentences are rea
 50 / 200 / 400 / 800 pages, this box, before), then read sentences only for the pages on screen plus a few ahead, in
 the background for the rest, without changing any result (notes must still find their sentence: same 10,000-case
 test). Report before → after.
+
+## Task 13 — Phone app build probe (Android), so the phone app can be built (measure, no app changes)
+Branch `helper/android-probe`. Files: a new folder `app/mobile-probe/` only, and `docs/HELPER_NOTES.md`.
+Ali's phone is an **Honor (Android)**. The plan: Tauri 2 mobile reusing the React screens, with `app/phonelink`
+(iroh 1.6.0) as the phone's side of the link.
+- In this sandbox: install the Android command-line tools, platform, build-tools and NDK (exact versions written
+  down; `dl.google.com` is reachable), plus `rustup target add aarch64-linux-android`.
+- Prove three things, each with its exact command and time: (1) `app/phonelink` cross-compiles for
+  `aarch64-linux-android` (iroh + ring included); (2) a minimal Tauri 2 app in `app/mobile-probe/` (one screen, one
+  command that calls `superapp_phonelink::pairing::read_qr` on a fixed string) builds a **debug APK**; (3) its size
+  (APK and the .so inside). If (2) fails, say exactly where and why.
+- Licences: Android SDK/NDK are Apache-2.0 / Google SDK terms; note which parts ship inside the APK (only those
+  matter). Nothing in `app/desktop` changes; nothing is installed on Ali's devices; no workflow files.
+- Write the steps as a short guide the main session can follow, and a lesson (LESSONS format).
+
+## Task 14 — Options page: "Not sure" marks (Ali decides; mock-ups only)
+Branch `helper/notsure-options`. Files: `mockups/notsure_options.html`, `docs/HELPER_NOTES.md`.
+Ali said the coral "not sure" lines are too many on good Arabic lines. Two measured ways exist (your Task 9 and the
+main session's re-check, numbers in HELPER_NOTES "Not sure re-check"), plus one idea not built:
+- **A** keep one rule (more wrong lines caught, about 1 good Arabic line in 6–8 coloured);
+- **B** Arabic its own rule (−0.07 / 0.04: about 1 in 12, but about 1 more wrong line in 13 slips through uncoloured);
+- **W** colour single **words** instead of whole lines (the model's word scores are already saved per token) —
+  measure it first on the saved runs (how many good lines get any coloured word; how many bad lines get one).
+Make the options page the CLAUDE.md way: each option a mock-up of the **same** real Transcriber screen (an Egyptian
+Arabic voice note about a crane lift, 8 lines, numbers that add up), checkbox + note box per option, sticky "Copy my
+picks" bar (localStorage in try/catch), light + dark, desktop + phone, English only, one marked "Recommended".
+Publish nothing yourself; the main session publishes it in Ali's account.
+
+## Task 15 — Speech engine memory through the app's router (cache-ram 0)
+Branch `helper/speech-memory`. Files: `app/engine/` tests only (+ `docs/HELPER_NOTES.md`).
+`speech.json` now sets `"cache-ram": "0"`. Check it really reaches the engine the way the app starts it (the router
+preset from `superapp_engine::speech::router_preset`), then run 300 FLEURS clips **through the router** and record
+the engine's memory every 25 clips (before: without the key; after: with it). Same transcripts both ways (compare
+text). Report before → after; add a test that the preset line for speech holds `cache-ram = 0`.
