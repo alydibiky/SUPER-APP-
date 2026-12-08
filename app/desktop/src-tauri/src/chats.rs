@@ -300,12 +300,20 @@ impl ChatStore {
         &self.dir
     }
 
-    /// A new id: the time in ms and a counter, so two chats made in the same ms still differ.
+    /// A new id: the time in ms and a counter, so two chats made in the same ms still differ. The counter is
+    /// shared by every store in the app (the window, the phone and the ask box each have their own store on the
+    /// same folder: one counter each gave two new chats the same id, and the second overwrote the first), and an id
+    /// whose file is already there is never given out.
     pub fn new_id(&self) -> String {
-        let n = self
-            .counter
-            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        format!("c{}-{n}", now_ms())
+        static SHARED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        loop {
+            self.counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let n = SHARED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let id = format!("c{}-{n}", now_ms());
+            if !self.path(&id).map(|p| p.exists()).unwrap_or(false) {
+                return id;
+            }
+        }
     }
 
     fn path(&self, id: &str) -> Result<PathBuf, StoreError> {

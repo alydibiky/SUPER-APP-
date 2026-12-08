@@ -10,6 +10,7 @@ import { builtText, commitText, KEY_ADDRESS, screensNow, testerError } from "./t
 import { mbText, meaningLine, savedSetLine } from "./chatText";
 import { AddonsSection } from "./OcrParts";
 import { PhoneSection } from "./PhoneSection";
+import { ShortcutSection } from "./ShortcutSection";
 import { t, type Lang } from "./i18n";
 
 export function SettingsScreen({ lang, onWizard }: { lang: Lang; onWizard?: () => void }) {
@@ -93,6 +94,7 @@ export function SettingsScreen({ lang, onWizard }: { lang: Lang; onWizard?: () =
           </div>
         )}
       </section>
+      <ShortcutSection lang={lang} />
       <PhoneSection lang={lang} />
       <AddonsSection lang={lang} />
       <DatesSection lang={lang} />
