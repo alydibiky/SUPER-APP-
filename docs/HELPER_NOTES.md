@@ -2,6 +2,106 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## PDF app — step 1 of 3: the notes engine (Ali's R5 + N5 + C3, OK'd combined page)
+- **Status:** ✅ built and tested (2026-12-08). Steps 2 (PDF → Word/Excel, layout first) and 3 (the screen) are next.
+- **Branch:** `helper/pdf-app` (from `helper/pdf-options`).
+- **What it does (Ali's words → code):**
+  - "next to its sentence and given space" → each note belongs to a **sentence**; the page that has notes is made
+    220 pt wider (on the left for an Arabic page) and the note sits in that margin at its sentence's height. It never
+    covers the text. One placement rule (`notes_layout.js`) is shared by the screen and the saved copy, so both look the same.
+  - "when I open them next time it has the notes written neatly" → notes are kept in a notes file keyed by the PDF's
+    SHA-256 (written safely: temp file → replace, old copy kept as .bak). A note remembers its sentence by its words +
+    the words around it, so it finds it again even if the PDF changed a little (a page added, a line wrapped
+    differently, a word changed, a sentence repeated elsewhere).
+  - "save notes" + C3 "layout and format is the same" → **Save with notes** writes a NEW file "<name> (notes).pdf". The
+    original is never touched (SHA-256 checked before and after). Each page's own drawing is kept byte for byte (only
+    wrapped); the notes are added as a separate drawing beside it, the sentences highlighted. The new copy is read back
+    and checked; a copy that fails a check is deleted.
+- **Files (all new, in `app/sidecar/pdf/`):** `pdf_notes.py`, `notes_layout.js`, `test_pdf_notes.py`, `test_notes_layout.mjs`.
+  No new library (pypdfium2, pypdf, Pillow are already locked in `requirements.txt`).
+- **Shared file changed — main session please review:** `app/sidecar/library/library.py`, `pdf_page_text()` (the
+  shared PDF reader). Four objective bugs found by printing real PDFs; the change is small and backwards compatible:
+  1. **An emoji (👍) anywhere on a page sent the whole page down the "keep PDFium's order" fallback**, so every Arabic
+     word on it came out backwards. Cause: an emoji takes two of PDFium's places but one letter of its text. Fixed by
+     reading letter by letter (`_page_letters`), both halves in either order.
+  2. **A number touching an Arabic word was reversed** ("17.3متر" read as "3.71"). `_rtl_word` turns only the Arabic part.
+  3. **A list number at the start of an Arabic line read ".1" / ")b"** → put back as "1." / "b)".
+  4. New optional `skip=` argument: letters to leave out (the notes in a saved copy's margin are read apart).
+  `library` tests: 18 passed, 2 skipped (same as before).
+- **Numbers (before → after):**
+  | Test | Cases | Result |
+  |---|---|---|
+  | Sentence splitter, generator | 10,000 (83.8 % different shapes) | 90.45 % → **100 %** |
+  | Sentence splitter, held-out (seeds 800001+) | 2,500 (94.3 % shapes) | **100 %** |
+  | Finding a note's sentence again, generator | 9,401 (8 kinds of change) | 96.75 % → **99.99 %** |
+  | Same, held-out (seeds 900001+) | 2,342 | **99.96 %** |
+  | Margin placement rule (JS) | 10,000 + 2,500 held-out | **100 %** (3 planted bugs all caught) |
+  | Real printed PDFs (Chromium print, EN + AR), sentences found | 30 → 40 held-out | 42 % → 95.1 % → **96.2 %** held-out |
+  | Real PDFs, saved copy passes every check | 30 / 40 held-out | 8/10 → **40/40** held-out |
+  | Real PDFs, every note found again in the saved copy | 56 → 79 held-out | 10/16 → **79/79** held-out |
+  pytest `app/sidecar/pdf`: 6 passed (the real-PDF test runs when `PDF_BROWSER` is set).
+- **Said openly (test fixes, not code fixes):**
+  - The "word changed" anchor test expected "the most alike sentence anywhere", ignoring the neighbouring words, so it
+    expected a *different* similar sentence (the same rule with other numbers). Fixed in the test: the right answer is
+    the edited sentence in its own place, or an untouched word-for-word copy.
+  - The real-PDF test page ran Arabic and English sentences on inside ONE paragraph. Printed, the browser reorders such
+    wrapped lines for the eye and no reader can undo it. Real bilingual manuals keep one language per paragraph, so the
+    test does too (English words inside an Arabic sentence stay).
+- **Real bugs found and fixed in my own code on the way:** a wrapped unit ("t.") cut as a list item; "1." cut off its
+  list item; list items without a full stop joined (now "the next number" starts an item); headings found by the
+  letters' height failed on short lines (now the PDF's font size); notes joined into the page's own lines (so they could
+  not be found again) → the notes are a separate drawing and the page's own letters are counted; an "invisible text"
+  setting leaked into the notes and printed them **blank** → fixed, and a new **picture check** compares the drawn margin
+  with the notes as printed (planted the bug again: caught 40/40).
+- **Still open (honest):** ~4 % of real-PDF sentences are cut differently than written: an emoji right before an Arabic
+  full stop, and two bullet items run together when the gap between them is very small. Notes on them still save and
+  come back (79/79), they just cover a slightly different stretch. PDFium also gives some Arabic letters inside the notes
+  drawing the wrong place, so selecting note text in the saved copy can be off; the check reads the notes from the
+  printed strip instead.
+- **Next:** step 2 (PDF → Word with a layout check page by page, tables → Excel with formulas), then step 3 (the screen:
+  Edge-like tabs and toolbar, write / fill / sign, notes lane). Task 1 calibration is still running (523/600 clips).
+
+### Lesson (for LESSONS.md): Notes that stay beside their sentence
+1. **Analogy:** a sticky note on a book page falls off if you only remember "page 12, 3 cm from the top". Remember
+   the *sentence* and its neighbours instead ("after 'wear a helmet', before 'check the slings'"), and you can put the
+   note back even in a new printing of the book where everything moved. **Real:** each note stores its sentence, 32
+   letters before and after, and a fingerprint of the page. To find it again the code scores every candidate sentence:
+   how alike the words are + how alike the neighbours are.
+2. **Key code** (`pdf_notes.py`, `find_anchor`, shortened):
+   ```python
+   for p in range(len(pages)):                       # look on every page
+       ft, where = _folded_map(pages[p]["text"])     # text folded: أ=ا, ة=ه, spaces, Eastern digits
+       for m in re.finditer(re.escape(q), ft):       # the sentence word for word
+           a, b = where[m.start()], where[m.end() - 1] + 1
+           score = 2.5 + ctx(text, a, b) + home      # 2.5 = exact words; ctx 0–2 = same neighbours
+           ...                                       # home = +0.25 on the note's own page
+       for s in pages[p]["sentences"]:               # or a sentence ≥ 85 % alike (a word changed)
+           r = difflib.SequenceMatcher(None, _fold(s["text"]), q).ratio()
+           if r >= 0.85: score = 2 * r + ctx(...) + home
+   best = max(candidates)                            # ties → nearest page, then nearest place
+   ```
+   `ctx` squares each likeness, so a chance 40 % likeness counts 0.16 and real neighbours count 1.
+3. **Safety:** the original PDF is never written to (SHA-256 checked before and after). The new copy is read back:
+   same number of pages, each page's text exactly as before, every note drawn (picture check); if anything fails the
+   copy is deleted and the app says why. The notes file is written to a temp file and swapped in, with the last good
+   copy kept, so a crash never leaves broken notes. The notes file name is checked to be a 64-letter fingerprint, so a
+   bad name can't write outside the notes folder.
+4. **How it looks:** the page keeps its exact look; a pale strip is added beside it (left for Arabic pages) with each
+   note at its sentence's height and the sentence highlighted in yellow. Picture of the combined page:
+   https://claude.ai/artifact/AZxpWw5QRsf1itdYRCofXj (step 3).
+   ```
+   ┌──────────── page (unchanged) ───────────┐┌── margin 220 pt ──┐
+   │ Stop lifting when the wind is above …   ││                   │
+   │ ███Is the permit No. 857 still valid?███ ││ ▌Ask Hany for the │
+   │ Max. load at full extension is 1.3 t.   ││ ▌rigging plan     │
+   └─────────────────────────────────────────┘└───────────────────┘
+   ```
+5. **Practice task:** in `test_pdf_notes.py`, add a ninth kind of change to `make_anchor_case`: "two sentences swap
+   places". What should `find_anchor` answer? Run `python3 test_pdf_notes.py anchors 1 2000` and see if it agrees.
+6. **Terms:** anchor / مرساة (علامة بتربط الملاحظة بجملتها) · fingerprint, SHA-256 / بصمة الملف · fuzzy match / مطابقة
+   تقريبية · margin / هامش · reading order / ترتيب القراءة · right-to-left (RTL) / من اليمين للشمال · form XObject /
+   رسمة جوه الـPDF لوحدها · atomic write / حفظ مرة واحدة من غير نص نص · held-out test / اختبار على حالات جديدة متشافتش قبل كده.
+
 ## Task 3 — PDF app options page (FULL_PLAN §9.2)
 - **Status:** ✅ options done; Ali picked; combined page waiting on his OK (2026-12-07)
 - **Branch:** `helper/pdf-options` (made from `helper/sure-calibration`, so it carries these notes)
