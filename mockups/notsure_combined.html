@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>"Not sure" marks: A + W</title>
+<meta name="claude:search" content="Combined mock-up of a transcription screen that colours lines the speech model is not sure about and marks the doubtful word inside them. One crane-lift voice note on a laptop window and a phone, with a numbered list of what was understood, a checkbox and note per line, and a bar that copies the picks.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE a product mock-up page in the app's agreed look (same as phone_options.html)
+   IDEA a smoke alarm's sensitivity: more alarms and fewer misses, or fewer alarms and more misses
+   PICTURE each option = the real Transcriber screen (laptop + phone) on one crane-lift voice note
+   COLOUR and TYPE N5: white glass + gold by day, Nile teal-black by night, coral = "not sure"; IBM Plex Sans + Arabic
+   LAYOUT one column: plain explanation, the meter rows, then each option; sticky picks bar */
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.94),rgba(13,32,38,.92));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.14));--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:130px}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:26px;margin:40px 0 6px;line-height:1.2}
+.lead{max-width:72ch;color:var(--mute);margin:0 0 8px}
+button{font:inherit;cursor:pointer}
+.themes{display:flex;gap:6px;margin:14px 0}
+.themes button{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:9px;min-height:44px;padding:6px 14px}
+.themes button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:var(--gold)}
+.alarm{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:12px;margin-top:14px}
+.card{background:var(--win);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card b{display:block;font-size:18px;margin-bottom:4px}
+/* meters: 100 lines as a bar */
+.meters{background:var(--win);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:14px}
+.mrow{display:grid;grid-template-columns:7em minmax(0,1fr) 9.5em;gap:10px;align-items:center;margin:8px 0;font-size:15px}
+.track{height:16px;border-radius:99px;background:var(--soft);overflow:hidden;display:flex}
+.track i{display:block;height:100%}
+.ok{background:var(--teal)}.miss{background:var(--coral)}.ann{background:var(--gold)}
+.mrow span:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mh{font-weight:600;margin:14px 0 2px}
+.small{font-size:13px;color:var(--mute);margin:6px 0 0}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:6px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:21px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold)}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.todo{background:var(--coral2);color:var(--coral);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 10px;max-width:80ch}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.oh input:focus-visible,#copy:focus-visible,.themes button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* laptop window + phone */
+.dv{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px;align-items:start}
+.cap{font-size:12px;color:var(--mute);margin:0 0 4px}
+.w{display:grid;grid-template-columns:52px 160px minmax(0,1fr);border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{background:var(--rail)}
+.sd{background:var(--side);color:#dcecea;padding:14px 10px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.sd span{padding:6px 8px;border-radius:7px}.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:14px;display:flex;flex-direction:column;gap:6px}
+.ph{border:8px solid #10181b;border-radius:30px;background:var(--win);padding:14px 10px;font-size:13px;display:flex;flex-direction:column;gap:6px;box-shadow:0 10px 30px rgba(0,0,0,.15)}
+.tt{font-weight:600;margin-bottom:4px}
+.ln{display:grid;grid-template-columns:3.2em minmax(0,1fr);gap:8px;padding:6px 8px;border-radius:8px;border:1px solid transparent}
+.ln time{color:var(--mute);font-variant-numeric:tabular-nums;font-size:12px;padding-top:2px}
+.ln p{margin:0;direction:rtl;text-align:right}
+.ln small{display:block;color:var(--mute);font-size:12px;direction:ltr;text-align:left}
+.ln.c{background:var(--coral2);border-color:color-mix(in srgb,var(--coral) 40%,transparent)}
+.ln.c small b{color:var(--coral)}
+.wd{background:var(--coral2);color:var(--coral);border-bottom:2px solid var(--coral);border-radius:3px;padding:0 2px}
+.tag{font-size:12px;border-radius:6px;padding:1px 6px;margin-inline-start:6px;white-space:nowrap}
+.tag.t{background:color-mix(in srgb,var(--teal) 16%,transparent);color:var(--teal)}
+.tag.f{background:var(--gold2);color:var(--gold)}
+.tag.m{background:var(--coral2);color:var(--coral)}
+.sum{font-size:14px;margin:8px 0 0}
+.pickbar{position:fixed;left:0;right:0;bottom:0;background:var(--win);border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;gap:12px;align-items:center;flex-wrap:wrap;backdrop-filter:blur(10px);z-index:5}
+.pickbar .txt{flex:1 1 16em;white-space:pre-line;font-size:14px}
+.btn{border:0;border-radius:9px;padding:8px 16px;min-height:44px;background:var(--gold);color:var(--ongold);font-weight:600}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:34px;max-width:90ch}
+@media(max-width:760px){.dv{grid-template-columns:minmax(0,1fr)}.w{grid-template-columns:minmax(0,1fr)}.rl,.sd{display:none}.ph{max-width:300px}}
+@media(max-width:600px){.mrow{grid-template-columns:minmax(0,1fr);gap:2px}.mrow span:last-child{text-align:left}}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <h1>“Not sure” marks: A + W together</h1>
+  <p class="lead">Your pick: keep A’s rule for which lines turn coral, and inside those lines mark the word the speech model doubts most, so you know where to listen. Below: the same crane-lift voice note on the laptop and the phone, then what I understood. Tick each line you agree with, add notes, then OK.</p>
+  <div class="themes" role="group" aria-label="Theme"><button data-th="auto">Auto</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div>
+  <div id="pic"></div>
+  <h2>What I understood</h2>
+  <div id="opts"></div>
+  <p class="sample" id="sample"></p>
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<script>
+{
+/* Measured (Arabic FLEURS clips held out from tuning, real speech model). Two separate checks:
+   main session: 27 wrong lines + 195 good lines; helper: 39 wrong lines. Ranges = the two checks. */
+const R={A:{caught:[92,96],good:[12,17]},B:{caught:[85,93],good:[6,8]}};
+/* One example voice note (example, in the shape of Ali's work): 38 + 2 = 40 t on the hook. */
+const L=[["00:00","Ali","صباح الخير يا أحمد، الونش وصل الموقع؟"],
+ ["00:04","Ahmed","أيوه وصل من ربع ساعة، والرجالة بيفردوا الرجول."],
+ ["00:10","Ali","الحمل كام طن بالظبط؟"],
+ ["00:13","Ahmed","الحمل 48 طن، والبلوك 2 طن، يعني 40 طن على الخطاف."],
+ ["00:21","Ali","والنص قطر كام؟"],
+ ["00:24","Ahmed","12 متر من مركز الونش."],
+ ["00:28","Ali","تمام، ابعتلي صورة الأرضية قبل ما ترفعوا."],
+ ["00:34","Ahmed","حاضر، هبعتها دلوقتي."]];
+const WRONG=3, FINE=6; // line 4 was heard wrong (he said 38, the text says 48); line 7 is right
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function lines(mode,big){return L.map(([t,who,x],i)=>{
+  const c=((mode==="A"||mode==="AW")&&(i===WRONG||i===FINE))||(mode==="B"&&i===WRONG);
+  const txt=(mode==="W"||mode==="AW")&&i===WRONG?esc(x).replace("48",'<span class="wd">48</span>'):esc(x);
+  const tag=!big?"":i===WRONG?(c||mode==="W"?'<span class="tag t">really wrong · caught</span>':'<span class="tag m">really wrong · missed</span>'):(c?'<span class="tag f">fine · checked for nothing</span>':"");
+  return `<div class="ln${c?" c":""}"><time>${t}</time><div><small>${c?"<b>▶ not sure, listen again</b> · ":""}${who}${tag}</small><p>${txt}</p></div></div>`}).join("")}
+function scr(mode,label){return `<div class="dv"><div><p class="cap">Laptop · Transcriber</p><div class="w"><div class="rl"></div><div class="sd"><span>Chat</span><span class="on">Transcriber</span><span>Libraries</span><span>PDF</span></div><div class="mn"><div class="tt">Voice note · GC-15 lift check · 0:38</div>${lines(mode,true)}<p class="sum">${label}</p></div></div></div><div><p class="cap">Phone</p><div class="ph"><div class="tt">GC-15 lift check</div>${lines(mode,false)}</div></div></div>`}
+const O=[
+ {c:"NS-U1",t:"A’s rule stays: the same lines turn coral as today (out of 100 wrong lines, 92–96 are coloured; out of 100 good lines, 12–17 are coloured too)."},
+ {c:"NS-U2",t:"Inside a coral line, the word the model doubts most gets a stronger coral mark (here “48”), so you know where to listen. At most 2 words per line."},
+ {c:"NS-U3",t:"Words are marked only inside coral lines. Plain lines stay plain: no stray marks."},
+ {c:"NS-U4",t:"When no single word stands out, the line stays coral with no word marked (the ▶ still plays the line)."},
+ {c:"NS-U5",t:"Same on the laptop and the phone, light and dark. Saved Word / PDF / SRT files stay as they are today."},
+ {c:"NS-U6",t:"Before building, I measure it on real Arabic clips: in how many wrong lines the marked word is really the wrong one, and how often it points at a right word. If it is poor, I tell you the number and keep A alone."},
+ {c:"OK",t:"OK, build it like this."}];
+let ans={};try{ans=JSON.parse(localStorage.getItem("notsure_combined_picks")||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem("notsure_combined_picks",JSON.stringify(ans))}catch(e){}};
+const bars=(k)=>{const a=R[k];return `<div class="mrow"><span><b>${k}</b> wrong lines</span><div class="track" aria-hidden="true"><i class="ok" style="width:${a.caught[0]}%"></i><i class="miss" style="width:${100-a.caught[0]}%"></i></div><span>${a.caught[0]}–${a.caught[1]} of 100 caught</span></div><div class="mrow"><span><b>${k}</b> good lines</span><div class="track" aria-hidden="true"><i class="ann" style="width:${a.good[1]}%"></i></div><span>${a.good[0]}–${a.good[1]} of 100 coloured</span></div>`};
+const __m=`<p class="mh">Measured on Arabic speech the rules were not tuned on</p>${bars("A")}${bars("B")}<p class="small">Teal = wrong lines coloured (good). Coral = wrong lines left plain (the risk). Gold = good lines coloured (extra checks). Ranges come from two separate checks (27 and 39 wrong lines). English is the same with both: about 3 in 100 good lines coloured.</p>`;
+function pickText(){return Object.keys(ans).filter(k=>ans[k]&&(ans[k].on||ans[k].note)).sort((a,b)=>O.findIndex(o=>o.c===a)-O.findIndex(o=>o.c===b)).map(k=>(ans[k].on?k:k+" (note only)")+(ans[k].note?": "+ans[k].note.trim():"")).join("\n")}
+function bar(){const t=pickText();document.getElementById("picked").textContent=t||"Tick each line you agree with (and OK), add notes, then press Copy.";document.getElementById("copy").textContent="Copy my picks"}
+document.getElementById("pic").innerHTML=scr("AW","1 coral line with “48” marked: the place to listen. The fine line at 00:28 is coral by A’s rule, but no word stands out, so nothing inside it is marked.");
+document.getElementById("opts").innerHTML=O.map(o=>`<section class="opt" style="margin-top:14px"><div class="oh"><label style="font-size:17px;font-weight:500;align-items:flex-start"><input type="checkbox" data-c="${o.c}" ${ans[o.c]?.on?"checked":""}><span><span class="code">${o.c}</span> ${o.t}</span></label></div><textarea class="note" data-n="${o.c}" placeholder="Note (optional)" aria-label="Note for ${o.c}">${esc(ans[o.c]?.note||"")}</textarea></section>`).join("");
+document.getElementById("sample").textContent="Example voice note in the shape of your work: load 38 t + hook block 2 t = 40 t on the hook; the model wrote 48 in line 4. Line counts are real measurements (Arabic FLEURS clips not used for tuning). The word marks are not measured yet (NS-U6).";
+document.querySelectorAll("[data-c]").forEach(el=>el.addEventListener("change",e=>{const c=e.target.dataset.c;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()}));
+document.querySelectorAll("[data-n]").forEach(el=>el.addEventListener("input",e=>{const c=e.target.dataset.n;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()}));
+document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||"No picks yet";const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{document.getElementById("copy").textContent="Copied ✓";setTimeout(bar,1500)},show)}catch(e){show()}});
+let th="auto";try{th=localStorage.getItem("notsure_theme")||"auto"}catch(e){}
+const setTh=v=>{th=v;if(v==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.dataset.theme=v;document.querySelectorAll("[data-th]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.th===v)));try{localStorage.setItem("notsure_theme",v)}catch(e){}};
+document.querySelectorAll("[data-th]").forEach(b=>b.addEventListener("click",()=>setTh(b.dataset.th)));setTh(th);
+bar();
+}
+</script>
+</body>
+</html>
