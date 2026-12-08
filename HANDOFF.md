@@ -38,7 +38,7 @@ Keep each entry short. A new session should know where to start within one minut
   - Vitest 41 files 356 passed / 1 skipped: new 10,000 waiting lists + held-out, Ali's numbers 14.4 / 3.1 / 22.8 MB, notes, and 10,000 arrived files where Open is never offered for a runnable file (mutation: dropping .lnk fails 273).
   - `shot_mobile.cjs` and `shot_phone.cjs`: all checks pass (light/dark, 390/1280).
   - photo_report pytest 4 passed. Phone core: 10,000 + held-out 777777 0 wrong. Mobile shell `cargo check` clean.
-  - Full suites: see the commit message.
+  - Full suites on the final code: desktop `cargo test` 42 test binaries, 278 passed / 0 failed / 10 ignored; phonelink `cargo test` 10 binaries, 20 passed / 0 failed / 1 ignored (incl. 2,500 phone days in debug).
 - **Open (honest):** one run of the phonelink `phone_days_with_a_bad_line` (debug build, 2,500 days, run while other builds ran) failed once. The message was cut off by my grep. It then passed 8 times: about 37,500 days in total, plus 2 × 10,000. Ids are random, so the send order of photos taken in the same millisecond differs from run to run. The next failure prints the seed and reason: keep the full output and investigate (not "flaky" until the cause is known).
 - **Not done:**
   - Android "Share › Super App" target: needs the Android project (gen/android), PX13.
