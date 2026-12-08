@@ -2,6 +2,39 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## Task 5 — Speaker pack: licences confirmed + About credits
+- **Status:** ✅ checked on the model pages 2026-12-08. Branch `helper/speaker-licences` (from `ccr-5c785bb2-q58uk9`
+  2092000). File changed: `app/engine/catalog/speakers.json` only (new fields `licence_check` {checked, shown, links},
+  `credit`; the CAM++ `licence` value).
+- **⚠ Said loudly: CAM++ zh+en is NOT CC-BY-4.0. Its page says "Apache License 2.0".** That still allows business
+  use (no change of model needed), but it means:
+  1. `app/desktop/src-tauri/tests/speaker_pack.rs:63` expects `["Apache-2.0", "MIT", "CC-BY-4.0"]` and will now fail.
+     It is the main session's file (not on Task 5's list), so I did not touch it: please change it to
+     `["Apache-2.0", "MIT", "Apache-2.0"]`.
+  2. Apache-2.0 asks that its text goes with the model. The converted copy we download
+     (`csukuangfj/speaker-embedding-models`) has **no LICENSE file**, so the About → Open-source licences screen should
+     show the Apache-2.0 text for CAM++ (the same 11,357-byte text as 3D-Speaker's LICENSE, sha256
+     `c71d239d…0ab4`, link below). I did not add a download for it: `speaker_pack.rs` only fetches the `files` lists,
+     and the app already ships the Apache-2.0 text for sherpa-onnx.
+- **Exactly as shown (checked 2026-12-08):**
+  | Part | Page | Shown there |
+  |---|---|---|
+  | Segmentation (the file we download) | https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/blob/9403a6902bb58e3d5ae8c7e77c3422de279db2e0/LICENSE | "MIT License — Copyright (c) 2022 CNRS" |
+  | Segmentation (original) | https://huggingface.co/pyannote/segmentation-3.0 (commit e66f3d3b) | card `license: mit`; LICENSE "MIT License — Copyright (c) 2023 CNRS" ("this model uses MIT license and will always remain open-source") |
+  | CAM++ zh+en advanced (chosen) | https://modelscope.cn/models/iic/speech_campplus_sv_zh_en_16k-common_advanced (master 6d377c98, tag v1.0.0 8f015938) | card `license: Apache License 2.0`; API `"License":"Apache License 2.0"` |
+  | CAM++ en VoxCeleb (the alternative I measured) | https://modelscope.cn/models/iic/speech_campplus_sv_en_voxceleb_16k | API `"License":"Apache License 2.0"` |
+  | 3D-Speaker code (makers of CAM++) | https://github.com/modelscope/3D-Speaker/blob/065629c313eaf1a01c65c640c46d77e61e9607b4/LICENSE | Apache License, Version 2.0 |
+- **About → Open-source licences: the credit text (also in `speakers.json` → `credit`):**
+  - *pyannote segmentation 3.0* — Alexis Plaquet, Hervé Bredin (CNRS, pyannote.audio). MIT License, © 2022–2023 CNRS.
+    ONNX conversion: k2-fsa/sherpa-onnx (Apache-2.0). https://huggingface.co/pyannote/segmentation-3.0
+  - *CAM++ speaker verification (zh + en, 16 kHz, advanced)* — Hui Wang, Siqi Zheng, Yafeng Chen, Luyao Cheng,
+    Qian Chen (3D-Speaker, Alibaba DAMO Academy). Apache License 2.0. Paper: arXiv:2303.00332.
+    https://modelscope.cn/models/iic/speech_campplus_sv_zh_en_16k-common_advanced · ONNX conversion: k2-fsa/sherpa-onnx
+    (Apache-2.0).
+  - *sherpa-onnx 2.0.3* — k2-fsa (Next-gen Kaldi). Apache License 2.0. https://github.com/k2-fsa/sherpa-onnx
+- **Nothing downloaded** for this check (page text and API answers only); sizes and checksums unchanged
+  (total 53,966,322 bytes).
+
 ## PDF app — step 1 of 3: the notes engine (Ali's R5 + N5 + C3, OK'd combined page)
 - **Status:** ✅ built and tested (2026-12-08). Steps 2 (PDF → Word/Excel, layout first) and 3 (the screen) are next.
 - **Branch:** `helper/pdf-app` (from `helper/pdf-options`).
