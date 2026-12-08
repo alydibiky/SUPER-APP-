@@ -32,6 +32,7 @@ Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSO
   | Rust `library_spec` test (only page/sentence/words pass; bad SHA, none, > 5,000, PDF refusal) | — | `cargo test pdf_app` **5/5** |
   | Screen (light/dark × 1280/390): offer, ask text, library list, Not now changes nothing, Add → result line | 4 runs | **all pass** (`docs/img/pdf_notes_library_*.png`) |
   | vitest; `tsc` | 314 | **313 passed, 1 skipped**; clean |
+  | Whole `cargo test`; library pytest | — | **236 passed, 0 failed** (10 ignored, as before); **9/9** |
 - **Said openly (checker / generator fixes, no app change):**
   1. The first 500 cases showed "old notes left" after adding again: my checker looked for passages of the old book
      **number**, and SQLite gives the new notes book that same free number. Checker now compares the notes book's
