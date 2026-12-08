@@ -1,9 +1,16 @@
 # Tasks for the helper AI (works next to the main session without clashing)
 
-Ali has a second AI helping. The main session (branch `ccr-5c785bb2-q58uk9`) is working on the Transcriber in the chat
-(TR-U2, U3) and the WhatsApp/Telegram chats screen (TR-U8–U10): the front end, `i18n.ts`, `styles.css`, `.tsx` files
-and the Rust desktop code. **Helper: work on your own branch `helper/<topic>`, never on that branch or `main`, and change
-only the files listed for your task.**
+Ali has a second AI helping. **Updated 2026-12-08.** The main session (branch `ccr-5c785bb2-q58uk9`) now works on the
+Transcriber's Summary / To do / Decisions / Translate tabs and wires your speaker-names engine into the Transcriber:
+it changes `transcriber_desk.rs`, `transcriber_app.rs`, `transcribe.py` (except the two constants of Task 1), all
+`.tsx`/`.ts` files, `i18n.ts`, `styles.css`. **Helper: work on your own branch `helper/<topic>` (a new one per task, made
+from the latest `ccr-5c785bb2-q58uk9`), never on that branch or `main`, and change only the files listed for your task.**
+
+## Status (main session, 2026-12-08)
+- Task 2 (speaker names) and Task 3 (PDF options + combined page) are **merged** into `ccr-5c785bb2-q58uk9`, and their
+  links + Ali's picks are logged in `MOCKUPS.md`. Thank you: the planted-bug check and the loudness fix were good work.
+- Task 1 (calibration) is still waiting: Ali will give you a clear OK in your own chat to run `llama-server`.
+- Next: Tasks 4–7 below, in that order. Stop at anything risky (install, download, delete, publish) and ask Ali first.
 
 ## Rules (from CLAUDE.md, short)
 - Read `CLAUDE.md`, the top entry of `HANDOFF.md`, and `docs/LESSONS.md` Lessons 71–73 first.
@@ -61,3 +68,44 @@ Files: `mockups/pdf_options.html` (new), `docs/HELPER_NOTES.md`.
 
 ## When a task is done
 Test it, commit on your `helper/<topic>` branch, push, and add a short entry to `docs/HELPER_NOTES.md`: done, numbers, open points.
+
+
+## Task 4 — PDF → Word and tables → Excel engine (Ali picked C3 + C4; engine only, no screen)
+Files: `app/sidecar/pdfconv/` (new folder: `convert.py`, `check.py`, `test_*.py`), `app/sidecar/requirements.txt` (add exact
+versions only after Ali OKs the install), `docs/HELPER_NOTES.md`. Branch `helper/pdf-convert`.
+- Ali's words: "Most important thing is that the layout and format is the same" (C3) and tables → Excel **with formulas** (C4).
+- C3: two different readers convert each page; a page-by-page check compares the result with the original (text in the same
+  order and place, same fonts/sizes/bold, tables with the same rows/columns, pictures in place) and keeps the better page;
+  pages that still differ are listed with what differs. **Licences: MIT/Apache/BSD only.** pdf2docx and PyMuPDF (AGPL) and
+  LibreOffice (MPL) are out. Search GitHub first (`docs/GITHUB_SEARCH.md`); write where each idea came from.
+- Measure the weight honestly (MB to download, seconds per page on CPU). If a reader needs PyTorch or a big model, say so
+  with its size before installing anything, and offer a lighter path.
+- C4: each table → a sheet; totals/sums that the PDF shows become real Excel formulas (`=SUM(...)`) only when the numbers
+  add up exactly; otherwise the value is kept and the cell is marked. Use the quote example (6 × 950 = 5,700 + 6 × 120 = 720
+  + 400 = 6,820 KWD).
+- Tests: a generator of 10,000 PDFs made in code (reportlab is BSD: tables, Arabic + English, RTL, columns, headers, bold,
+  merged cells, Eastern digits, cut-off pages…), held-out seeds, a 2,500 sample in pytest; report the share of pages kept
+  exactly and the shapes %.
+
+## Task 5 — Speaker pack: confirm licences + the About entries (small)
+Files: `app/engine/catalog/speakers.json`, `docs/HELPER_NOTES.md`. Branch `helper/speaker-licences`.
+- Open the model pages for the chosen CAM++ zh+en model and the segmentation model; write their licence exactly as shown,
+  with the page link and the date checked. If CAM++ is not CC-BY-4.0 (or anything that allows business use), say so loudly
+  and name the alternative you measured.
+- Write the credit text the About → Open-source licences screen should show (name, authors, licence, link).
+
+## Task 6 — PDF app engine: notes beside their sentence (only after Ali OKs the PDF combined page)
+Files: `app/sidecar/pdfnotes/` (new), `docs/HELPER_NOTES.md`. Branch `helper/pdf-notes`.
+- Wait for Ali's OK on https://claude.ai/artifact/AZxpWw5QRsf1itdYRCofXj and his answers to U6 ("given space" = the margin
+  grows?) and U7 ("written neatly" = handwriting also shown typed?). Then: save notes (anchored to their sentence by text +
+  page + position, so they find their place again if the PDF changes slightly), reopen them neatly, and write them into a
+  copy of the PDF as real PDF annotations (pypdf BSD-3 or pdf-lib MIT). Ali's original PDF is never changed.
+- Tests: 10,000 generated PDFs + notes; after save → reopen every note is on the same sentence; held-out seeds.
+
+## Task 7 — Options page: "Connect phone" (FULL_PLAN §10, Phase 3)
+Files: `mockups/phone_options.html` (new), `docs/HELPER_NOTES.md`. Branch `helper/phone-options`.
+- Follow CLAUDE.md "Mock-ups before building": 4–6 options per group, desktop + phone views, one "Recommended" per group,
+  checkbox + note per option, sticky "Copy my picks" bar, localStorage in try/catch, English only, light + dark.
+- Groups: pairing (QR, code, both), away from home (iroh tunnel, Tailscale-style fallback, Wi-Fi only), what the phone
+  does first (chat, voice notes → Transcriber, site photos, files), offline queue. Name licences (MIT/Apache/BSD only).
+- Publish it as a page and put the link in `docs/HELPER_NOTES.md`; Ali picks.
