@@ -2,6 +2,65 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## Task 23 — Connections options page (`helper/connect-options`, 2026-12-08)
+
+**Status:** built and checked; **not published** (the main session publishes). File: `mockups/connect_options.html` (English only, light + dark, desktop 1280 + phone 390). Three groups, 12 options, each with checkbox + note; one sticky "Copy my picks" bar.
+
+**AP · Which apps first (tick the ones Ali uses).** Each card shows what it reads, what it can send, and its privacy note.
+
+| | App | Helper (exact version) |
+|---|---|---|
+| AP1 | Excel and files on OneDrive | `ms-365-mcp-server` 0.202.0 (Softeria, MIT, Node) |
+| AP2 | Gmail | `workspace-mcp` 2.10.0 (taylorwilsdon/google_workspace_mcp, MIT, Python) |
+| AP3 | Outlook mail | `ms-365-mcp-server` 0.202.0 |
+| AP4 | Google Drive | `workspace-mcp` 2.10.0, `drive.file` only for uploads |
+| AP5 | WhatsApp Business | Meta's official Cloud API through a **small connector of our own** |
+
+Suggested order: files first (AP1), then the mail Ali really uses (AP2 or AP3).
+
+**CN · Connections screen:**
+- CN1 app cards;
+- CN2 permission table;
+- CN3 connect from the chat when needed;
+- **CN4 — Recommended: "Read first, sending later"**: every app starts read-only, sending is a separate step per app, and each send still shows the card;
+- CN5 activity list first.
+
+**AF · Ask-before-send card:**
+- **AF1 — Recommended:** the full email (from, to, subject, text, attachment) with Send / Edit / Don't send.
+- AF2: one line, press to open the full email.
+
+The sample is the quote Q-2026-0147 for Delta Steel Co.: total 313,745.10 EGP, deposit 94,123.53. These are the same numbers as the quotes page, checked.
+
+**Privacy table (per connection):**
+- the sign-in permissions asked (e.g. `gmail.readonly`, plus `gmail.send` only when sending is allowed; `Files.Read`; `drive.file`);
+- where the data goes: read on the PC by the AI on the PC, never copied to another server;
+- the sign-in key is kept in Windows Credential Manager;
+- what Disconnect removes.
+
+**✓ checks: 5/5 green.**
+- licences allowed; exact versions; every app lists reads, sends, permissions and privacy;
+- **every "Send" button on the page is inside an ask-before-send card;**
+- the card's total = subtotal − discount + VAT, deposit = 30 %.
+- Mutation: a Send button outside a card → ✗ (caught).
+- Playwright: 0 errors, no overflow, 0 clipped, light/dark × 1280/390.
+
+**Fixed openly:**
+- The checker caught **my own sample mistake**: the card's amounts were in tenths of a pound, not piasters (it showed 31,374.51 instead of 313,745.10). Fixed in the data; the check was not changed.
+- Two display bugs: the "asks first" tag took the card's style (a class-name clash), and the gold/plain buttons were swapped (Send must be the gold one).
+
+**Research (licences from npm / PyPI, 8 Dec 2026):**
+- Not picked:
+  - `@modelcontextprotocol/server-gdrive` (archived);
+  - `@gongrzhe/server-gmail-autoauth-mcp` 1.1.11 (ISC, no update since Aug 2025);
+  - npm WhatsApp helpers (`whatsapp-business-mcp-server` 1.1.0 MIT, `whatsapp-mcp-server` 1.0.0 MIT: single-maintainer projects, used only as ideas);
+  - anything for personal WhatsApp (against WhatsApp's terms).
+- WhatsApp Business: *reading* needs a webhook (a public HTTPS address), so for now it is **send only**, with Meta's approved templates.
+
+**Open points for the main session / Ali:**
+1. The Microsoft helper is Node: ship Node (~30 MB) or write the few Graph calls ourselves (Rust/Python). Decide when building.
+2. Our own Google/Microsoft app registrations are needed (sign-in screens show "Super App"). Google's review is needed for `gmail.readonly` if more than 100 users ever use it.
+3. Publish, log in MOCKUPS.md, and wait for Ali's AP/CN/AF picks.
+
 ## Task 14 — Options page: "Not sure" marks (A / B / W, + E = W + B) — Ali decides
 - **Status:** ✅ page made + W measured 2026-12-08, in this cloud box (not the PX13). On the session branch
   `ccr-f1e0b890-sxka2i` (Ali asked for Tasks 13–15 there), not `helper/notsure-options`; said openly.
