@@ -2,6 +2,38 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## Task 21 — Morning dashboard options page (`helper/dashboard-options`, 2026-12-08)
+
+**Status:** built and checked; **not published** (the main session publishes). File: `mockups/dashboard_options.html` (English only, light + dark, desktop 1280 + phone 390).
+
+**Options:**
+- **DB1** Four boxes (classic): money tiles + cranes / papers / jobs today / calls.
+- **DB2 — Recommended:** "Needs you first": the urgent list (C04 licence blocks J-124, C10 inspection blocks quote J-131, 436,560 EGP 9 days late, 12 calls, 2 papers soon), then the crane bar, today's jobs and the money. It matches FL3 (fleet) and CR4 (customers), so the app feels like one thing.
+- **DB3** The yard: 12 crane squares (colour + word + icon; red ring = expired papers).
+- **DB4** Money first: a big "owed" number + quoted → invoiced → paid bars on one scale.
+- **DB5** A morning note in words: the AI writes it, code checks every number, and each number opens its rows (Ali's AI1 rule).
+
+**One sample table (marked "sample"):** 12 cranes (same as the fleet page) + 15 money papers (6 quotes, 6 invoices, 3 payments; same jobs as the customers page).
+- Cranes: 7 working + 3 idle + 2 in service = 12.
+- December 1–8: quoted 2,713,445 · invoiced 210,900 · paid 684,000 EGP.
+- Owed 1,606,260 EGP (3 invoices; 436,560 late), the same as the customers page.
+- Papers: 2 expired (C10 inspection, C04 road licence) + 3 within 30 days (C02 inspection 15 Dec, C07 insurance 18 Dec, C06 inspection 20 Dec) = 5.
+- Jobs today: 5 jobs using exactly the 7 working cranes.
+
+**✓ checks (code, recounted a second, separate way, compared with what is *shown*): 6/6 green.**
+- **Mutation 1:** the "paid" box shows +1,000 → ✗ money check.
+- **Mutation 2:** C08 marked working with no job → ✗ "6 jobs use exactly the 8 working cranes".
+- Playwright: 0 errors, no overflow, 0 clipped, light/dark × 1280/390. The hover tooltip on the bars works ("2 in service: C03, C12").
+
+**Charts guidance followed (dataviz skill):**
+- Crane split = one segmented bar (3 parts) with a legend; money = stat tiles, not charts; DB4 = one axis only.
+- Colours validated with the palette checker: light and dark both pass the colour-blind checks (worst ΔE 12.6 / 12.8). Light mode has a contrast warning, so the numbers are always written as text and there is a table view.
+- **Fixed openly:** the "2 in service" segment label was cut off (the overflow check missed it because the text was clipped inside the segment); the segments now show numbers only, and the legend names them.
+
+**Ideas:** Tremor (Apache-2.0): KPI cards with a sub-note; Apache Superset (Apache-2.0): one filter row above everything (later). Metabase is AGPL, so only the general idea of a written summary is used, no code.
+
+**For the main session:** publish, log in MOCKUPS.md, and wait for Ali's pick.
+
 ## Task 14 — Options page: "Not sure" marks (A / B / W, + E = W + B) — Ali decides
 - **Status:** ✅ page made + W measured 2026-12-08, in this cloud box (not the PX13). On the session branch
   `ccr-f1e0b890-sxka2i` (Ali asked for Tasks 13–15 there), not `helper/notsure-options`; said openly.

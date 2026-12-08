@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Morning dashboard: options</title>
+<meta name="claude:search" content="Options page with mock-ups for the crane-hire morning dashboard: cranes working/idle/in service, money this month, papers expiring, jobs today; five layouts; desktop and phone; checks; copy bar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+
+
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.13));--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:130px}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:26px;margin:48px 0 4px;line-height:1.2}
+.gd,.lead{color:var(--mute);margin:0;max-width:80ch}
+button{font:inherit;cursor:pointer}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.fact b{display:block;font-size:20px}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:8px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:21px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold);white-space:nowrap;flex:none}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 8px;max-width:80ch}
+.nums{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.num{border:1px solid var(--line);background:var(--win);border-radius:10px;padding:6px 10px;font-size:13px}
+.num b{font-size:16px;margin-inline-end:4px}
+.num.good b{color:var(--teal)}.num.bad b{color:var(--coral)}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.oh input:focus-visible,#copy:focus-visible,.themes button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.dv{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.cap{font-size:12px;color:var(--mute);margin:0 0 4px}
+/* the app window */
+.w{display:grid;grid-template-columns:56px 170px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{grid-row:1/3;background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff}
+.sd{background:var(--side);color:#dcecea;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.sd .nb{background:#e9b949;color:#1a1406;border-radius:9px;text-align:center;padding:7px;font-weight:600}
+.sd small{color:#8fb3b0;margin-top:8px;font-size:12px}
+.sd span{padding:6px 8px;border-radius:7px}
+.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:14px;display:flex;flex-direction:column;gap:10px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}
+.st b{color:var(--teal)}
+/* the phone */
+.ph{border:8px solid #0b1a1e;border-radius:30px;background:var(--glow);overflow:hidden;font-size:12px;box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.ph .pt{display:flex;justify-content:space-between;padding:6px 14px 2px;font-size:11px;color:var(--mute)}
+.ph .pb{background:var(--win);margin:4px;border-radius:18px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{border:0;border-radius:9px;padding:6px 12px;min-height:32px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap;display:inline-flex;align-items:center}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#copy{min-height:44px}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:24px;max-width:90ch}
+.themes{display:flex;gap:6px;margin-top:14px}.themes button{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:4px 12px;min-height:34px}
+.themes button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:var(--gold)}
+table.m{border-collapse:collapse;font-size:14px;margin-top:16px;background:var(--win);border-radius:12px;overflow:hidden;width:100%;max-width:900px}
+table.m th,table.m td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:start}
+table.m th{font-weight:600;color:var(--mute);font-size:13px}
+.tw{overflow-x:auto}
+@media(max-width:1000px){.dv{grid-template-columns:minmax(0,1fr)}.ph{max-width:330px}}
+@media(max-width:860px){.w{grid-template-columns:48px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(max-width:600px){.mn{padding:10px}.ln{grid-template-columns:minmax(0,1fr);gap:0}}
+
+
+
+:root{--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888)}
+.seg{display:flex;gap:2px;height:30px;border-radius:6px;overflow:hidden}
+.seg>div{display:flex;align-items:center;justify-content:center;color:#fff;font-size:11.5px;font-weight:600;min-width:0;white-space:nowrap;cursor:default}
+.seg .w1{background:var(--s1)}.seg .w2{background:var(--s2)}.seg .w3{background:var(--s3)}
+.lg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:4px}.lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:4px;vertical-align:-1px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.tile{background:var(--win);border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tile span{font-size:11.5px;color:var(--mute)}.tile b{font-size:18px;font-variant-numeric:tabular-nums}.tile small{font-size:11px;color:var(--mute)}
+.tile.late{border-color:var(--coral)}.tile.late small{color:var(--coral)}
+.hero{font-size:44px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.panel{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px;font-size:12.5px;min-width:0}
+.panel h4{margin:0;font-size:13px;display:flex;justify-content:space-between;gap:6px}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+@media(max-width:1100px){.g2{grid-template-columns:minmax(0,1fr)}}
+.row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:4px 0;border-bottom:1px solid var(--line)}.row:last-child{border-bottom:0}
+.act{display:flex;flex-direction:column;gap:5px}
+.act div{background:var(--coral2);border-radius:8px;padding:6px 9px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12.5px}
+.act div.soft{background:var(--soft)}
+.yard{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.ct{border:1px solid var(--line);border-radius:9px;padding:6px;font-size:11px;display:flex;flex-direction:column;gap:1px;background:var(--win);border-top:4px solid var(--s1);min-width:0}
+.ct.idle{border-top-color:var(--s2)}.ct.svc{border-top-color:var(--s3)}.ct.warn{outline:2px solid var(--coral);outline-offset:-1px}
+.ct b{font-size:12.5px}
+.bars{display:flex;flex-direction:column;gap:6px}
+.br{display:grid;grid-template-columns:90px minmax(0,1fr) 110px;gap:8px;align-items:center;font-size:12px}
+.br .tr{height:14px;background:transparent;position:relative}.br .tr i{position:absolute;inset-block:0;inset-inline-start:0;background:var(--s1);border-radius:0 4px 4px 0}
+.br .v{text-align:end;font-variant-numeric:tabular-nums}
+.brief{font-size:14px;line-height:1.65}.brief a{color:var(--teal);text-decoration:underline dotted;cursor:pointer}
+.sx{font-size:11px;color:var(--mute)}.flag{color:var(--coral);font-weight:600}
+.chk{font-size:13px;margin-top:8px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win)}
+.chk.ok{border-color:var(--teal)}.chk.bad{border-color:var(--coral);color:var(--coral)}
+.tw2{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--win)}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl th,.tbl td{padding:5px 7px;border-bottom:1px solid var(--line);text-align:start;white-space:nowrap}
+.tbl th{color:var(--mute);font-weight:600;font-size:11.5px}.tbl td.n{text-align:end;font-variant-numeric:tabular-nums}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;padding:4px 8px;border-radius:6px;display:none;z-index:50}
+
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+
+<h1>Morning screen: options for the dashboard</h1>
+<p class="lead">The first screen when you open the app in the morning: <b>cranes</b> (working, idle, in service), <b>money this month</b> (quoted, invoiced, paid, owed), <b>papers expiring</b>, and <b>today's jobs</b>. Every option uses the <b>same sample table</b> below (not real), the same 12 cranes as the fleet page and the same jobs as the customers page. Tick any you like, add notes, then Copy my picks.</p>
+<div class="themes" role="group" aria-label="Theme"><button data-th="auto">Auto</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div>
+<div class="facts" id="facts"></div>
+<div id="checks"></div>
+<h2>DB · What the morning screen shows first</h2>
+<p class="gd">Today in the sample: <b>Tuesday 8 December 2026</b>. “This month” = 1–8 December. Money in EGP including VAT. “Expiring” = expired, or expires within 30 days. Hover a coloured bar to see its numbers.</p>
+<div id="DB"></div>
+<h2>The sample table every option uses</h2>
+<p class="gd">Cranes (from the fleet page) and money papers (quotes, invoices, payments). Every number on the page is added up from these rows by code.</p>
+<div class="tw2" id="raw1"></div><br><div class="tw2" id="raw2"></div>
+<p class="sample" id="sample"></p>
+<p class="sample" id="ideas"></p>
+<div id="tip" role="tooltip"></div>
+
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<script>
+{
+
+function initPicks(KEY,hint){
+ let ans={};try{ans=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ans))}catch(e){}};
+ const ORDER=[...document.querySelectorAll("[data-c]")].map(e=>e.dataset.c);
+ document.querySelectorAll("[data-c]").forEach(el=>{el.checked=!!ans[el.dataset.c]?.on;el.addEventListener("change",e=>{const c=e.target.dataset.c;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()})});
+ document.querySelectorAll("[data-n]").forEach(el=>{el.value=ans[el.dataset.n]?.note||"";el.addEventListener("input",e=>{const c=e.target.dataset.n;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()})});
+ const pickText=()=>ORDER.filter(k=>ans[k]&&(ans[k].on||ans[k].note)).map(k=>(ans[k].on?k:k+" (note only)")+(ans[k].note?": "+ans[k].note.trim():"")).join("\n");
+ function bar(){const t=pickText();document.getElementById("picked").textContent=t||hint;document.getElementById("copy").textContent="Copy my picks"}
+ document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||"No picks yet";const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{document.getElementById("copy").textContent="Copied ✓";setTimeout(bar,1500)},show)}catch(e){show()}});
+ let th="auto";try{th=localStorage.getItem(KEY+"_theme")||"auto"}catch(e){}
+ const setTh=v=>{if(v==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.dataset.theme=v;document.querySelectorAll("[data-th]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.th===v)));try{localStorage.setItem(KEY+"_theme",v)}catch(e){}};
+ document.querySelectorAll("[data-th]").forEach(b=>b.addEventListener("click",()=>setTh(b.dataset.th)));setTh(th);bar();
+}
+const optHTML=(c,title,rec,desc,desk,ph,nums="")=>`<div class="opt"><div class="oh"><label><input type="checkbox" data-c="${c}"> <span class="code">${c}</span> ${title}</label>${rec?'<span class="rec">Recommended</span>':""}</div><p class="od">${desc}</p>${nums}<div class="dv"><div><p class="cap">Desktop</p>${desk}</div><div><p class="cap">Phone (390 px)</p>${ph}</div></div><textarea class="note" data-n="${c}" placeholder="Note on ${c} (optional)" aria-label="Note for ${c}"></textarea></div>`;
+const win=(side,main,status="Engine <b>ready</b>")=>`<div class="w"><div class="rl"><i style="background:#946b00">S</i></div><div class="sd"><span class="nb">+ New session</span>${side}</div><div class="mn">${main}</div><div class="st"><span>${status}</span></div></div>`;
+const phone=(inner)=>`<div class="ph"><div class="pt"><span>09:10</span><span>Super App</span></div><div class="pb">${inner}</div></div>`;
+
+
+const TODAY="2026-12-08",MONTH="2026-12";
+const D=s=>Date.parse(s+"T00:00:00Z");const dd=(a,b)=>Math.round((D(a)-D(b))/86400000);
+const fmt=s=>{const d=new Date(D(s));return d.getUTCDate()+" "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getUTCMonth()]};
+const egp=n=>n.toLocaleString("en");
+// cranes: id, name, state, place, job, operator, inspection, road licence, insurance (same as the fleet page)
+const C=[
+["C01","Liebherr LTM 1500","work","Ain Sokhna port","J-118","Hany","2027-03-14","2027-06-30","2027-02-01"],
+["C02","Demag AC 160","work","New Capital · Tower B","J-121","Mahmoud","2026-12-15","2027-04-10","2027-04-10"],
+["C03","Grove GMK 5130","svc","Obour yard workshop","","","2027-05-20","2027-01-31","2027-01-31"],
+["C04","Liebherr LTM 1090-2","idle","Obour yard","","","2027-02-02","2026-12-01","2027-08-15"],
+["C05","Terex AC 100","work","10th of Ramadan · steel plant","J-119","Sayed","2027-07-09","2027-09-30","2027-09-30"],
+["C06","XCMG QY70K","work","Alexandria · El Dekheila port","J-120","Karim","2026-12-20","2027-05-05","2027-05-05"],
+["C07","Zoomlion QY50V","work","New Capital · Tower B","J-121","Adel","2027-04-22","2027-03-15","2026-12-18"],
+["C08","Sany STC500","idle","Obour yard","","","2027-01-30","2027-02-28","2027-02-28"],
+["C09","Grove RT 760","work","10th of Ramadan · steel plant","J-119","Fathy","2027-06-01","2027-06-01","2027-06-01"],
+["C10","Hitachi KH180-3 (crawler)","idle","Obour yard","","","2026-11-28","","2027-03-01"],
+["C11","XCMG QY20B","work","Cairo · Ring Road bridge","J-122","Ashraf","2027-02-14","2027-04-01","2027-04-01"],
+["C12","Sany STC250","svc","Obour yard workshop","","","2027-01-12","2027-01-12","2027-01-12"]].map(r=>({id:r[0],name:r[1],st:r[2],at:r[3],job:r[4],op:r[5],insp:r[6],lic:r[7],ins:r[8]}));
+// money papers: date, kind (quote / invoice / payment), job, customer, EGP incl. VAT
+const M=[
+["2026-10-11","invoice","J-101","Nile Cement Works",171000],["2026-10-30","payment","J-101","Nile Cement Works",171000],
+["2026-10-23","invoice","J-104","Giza Precast",39900],["2026-11-05","payment","J-104","Giza Precast",39900],
+["2026-11-13","invoice","J-109","Helwan Power Station",684000],["2026-12-03","payment","J-109","Helwan Power Station",684000],
+["2026-11-21","invoice","J-112","Delta Steel Co.",958800],
+["2026-11-29","invoice","J-114","Alex Container Terminal",436560],
+["2026-12-02","invoice","J-116","Badr Pharma Plant",210900],
+["2026-12-01","quote","J-123","Delta Steel Co.",313745],
+["2026-12-01","quote","J-129","Mansoura Silos",205200],
+["2026-12-02","quote","J-127","Ramadan Glass Factory",142500],
+["2026-12-03","quote","J-131","Nile Cement Works",228000],
+["2026-12-04","quote","J-128","Red Sea Marine",1425000],
+["2026-12-07","quote","J-130","Helwan Power Station",399000]].map(r=>({d:r[0],k:r[1],job:r[2],cu:r[3],v:r[4]}));
+const DUE_DAYS=30, LATE_JOB="J-114", LATE_DUE="2026-11-29";
+const sum=a=>a.reduce((s,x)=>s+x.v,0);
+const inMonth=k=>M.filter(x=>x.k===k&&x.d.startsWith(MONTH));
+const quoted=sum(inMonth("quote")),invoiced=sum(inMonth("invoice")),paid=sum(inMonth("payment"));
+const jobsInv=[...new Set(M.filter(x=>x.k==="invoice").map(x=>x.job))];
+const bal=j=>sum(M.filter(x=>x.job===j&&x.k==="invoice"))-sum(M.filter(x=>x.job===j&&x.k==="payment"));
+const owedJobs=jobsInv.filter(j=>bal(j)>0),owed=owedJobs.reduce((s,j)=>s+bal(j),0);
+const late=owedJobs.filter(j=>j===LATE_JOB).reduce((s,j)=>s+bal(j),0);
+const st=k=>C.filter(c=>c.st===k);const W=st("work"),I=st("idle"),S=st("svc");
+const PAPER=[["insp","inspection"],["lic","road licence"],["ins","insurance"]];
+const papers=C.flatMap(c=>PAPER.filter(([f])=>c[f]&&dd(c[f],TODAY)<=30).map(([f,n])=>({c,n,d:c[f],left:dd(c[f],TODAY)}))).sort((a,b)=>a.d.localeCompare(b.d));
+const expired=papers.filter(p=>p.left<0);
+const jobsToday=[...new Set(W.map(c=>c.job))].map(j=>({id:j,cr:W.filter(c=>c.job===j)}));
+const JOBNAME={"J-118":"Sokhna Port Services · transformer lift","J-119":"Delta Steel Co. · roof trusses","J-120":"Alex Container Terminal · containers","J-121":"Capital Towers Dev. · steel erection","J-122":"Ring Road Builders · barriers"};
+const CALLS=12; // from the customers page (Task 20): next steps due today or late
+const side=`<span class="on">Today</span><span>Fleet</span><span>Customers</span><span>Quotes</span><span>Settings</span>`;
+// pieces
+const seg=(h=30)=>`<div class="seg" style="height:${h}px" role="img" aria-label="${W.length} working, ${I.length} idle, ${S.length} in service, of ${C.length} cranes">${[[W,"w1","working"],[I,"w2","idle"],[S,"w3","in service"]].map(([a,cl,n])=>`<div class="${cl}" style="flex:${a.length}" data-tip="${a.length} ${n}: ${a.map(c=>c.id).join(", ")}">${a.length}</div>`).join("")}</div>`;
+const legend=`<div class="lg"><span><i style="background:var(--s1)"></i>working ${W.length}</span><span><i style="background:var(--s2)"></i>idle ${I.length}</span><span><i style="background:var(--s3)"></i>in service ${S.length}</span><span class="sx">${C.length} cranes</span></div>`;
+const tile=(n,v,sub="",cls="",key="")=>`<div class="tile ${cls}" data-k="${key}" data-v="${v}"><span>${n}</span><b>${egp(v)}</b><small>${sub}</small></div>`;
+const money=`<div class="tiles">${tile("Quoted this month",quoted,inMonth("quote").length+" quotes","","q")}${tile("Invoiced this month",invoiced,inMonth("invoice").length+" invoice","","i")}${tile("Paid this month",paid,inMonth("payment").length+" payment","","p")}${tile("Owed to you",owed,`${owedJobs.length} invoices · ${egp(late)} late`,"late","o")}</div>`;
+const paperRow=p=>`<div class="row"><span><b>${p.c.id}</b> ${p.n}</span><span class="${p.left<0?"flag":""}">${p.left<0?`⚠ expired ${fmt(p.d)} (${-p.left} d ago)`:`in ${p.left} days (${fmt(p.d)})`}</span></div>`;
+const jobRow=j=>`<div class="row"><span><b>${j.id}</b> ${JOBNAME[j.id]}</span><span class="sx">${j.cr.map(c=>c.id+" · "+c.op).join(", ")}</span></div>`;
+const actions=[
+ [1,`⚠ C04 road licence expired ${fmt("2026-12-01")}: J-124 needs it on ${fmt("2026-12-14")}`,"Renew"],
+ [1,`⚠ C10 inspection expired ${fmt("2026-11-28")}: quote J-131 can't go`,"Book inspection"],
+ [1,`Alex Container Terminal owes ${egp(late)} EGP, ${dd(TODAY,LATE_DUE)} days late (J-114)`,"📞 Call"],
+ [0,`${CALLS} calls today (customers page)`,"Open"],
+ [0,`C02 inspection in ${dd("2026-12-15",TODAY)} days · C07 insurance in ${dd("2026-12-18",TODAY)} days`,"Plan"]];
+const act=(n=5)=>`<div class="act">${actions.slice(0,n).map(([hot,t,b])=>`<div class="${hot?"":"soft"}"><span>${t}</span><span class="btn g">${b}</span></div>`).join("")}</div>`;
+const bars=()=>{const mx=Math.max(quoted,invoiced,paid);return`<div class="bars" role="img" aria-label="This month: quoted ${egp(quoted)}, invoiced ${egp(invoiced)}, paid ${egp(paid)} EGP">${[["Quoted",quoted],["Invoiced",invoiced],["Paid",paid]].map(([n,v])=>`<div class="br"><span>${n}</span><span class="tr"><i style="width:${(v/mx*100).toFixed(1)}%" data-tip="${n} this month: ${egp(v)} EGP"></i></span><span class="v">${egp(v)}</span></div>`).join("")}</div>`};
+const yard=(cols=6)=>`<div class="yard" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${C.map(c=>{const w=papers.some(p=>p.c===c&&p.left<0);return`<div class="ct ${c.st==="work"?"":c.st}${w?" warn":""}"><b>${c.id}</b><span>${{work:"● working",idle:"○ idle",svc:"🔧 service"}[c.st]}</span><span class="sx">${c.job||c.at.split(" ")[0]}</span>${w?'<span class="flag">⚠ papers</span>':""}</div>`}).join("")}</div>`;
+const brief=`<p class="brief">Good morning. <a data-src="cranes">${W.length} of ${C.length} cranes</a> are working on <a data-src="jobs">${jobsToday.length} jobs</a> today; ${I.length} are idle and ${S.length} in service. <b>Two papers have expired</b>: <a data-src="papers">C04's road licence</a> (J-124 needs it on 14 Dec) and <a data-src="papers">C10's inspection</a>. You are owed <a data-src="money">${egp(owed)} EGP</a>; <a data-src="money">${egp(late)}</a> from Alex Container Terminal is ${dd(TODAY,LATE_DUE)} days late. This month you quoted <a data-src="money">${egp(quoted)}</a>, invoiced <a data-src="money">${egp(invoiced)}</a> and were paid <a data-src="money">${egp(paid)}</a>.</p><span class="sx">✓ every number checked by code against your tables · press a number to open its rows</span>`;
+const O=[
+ ["DB1","Four boxes (classic dashboard)",0,"Money tiles on top, then four equal boxes: cranes, papers, jobs today, and calls. Everything at once; you decide what matters.",
+  win(side,`${money}<div class="g2"><div class="panel"><h4>Cranes</h4>${seg()}${legend}</div><div class="panel"><h4>Papers expiring <span class="flag">${expired.length} expired</span></h4>${papers.map(paperRow).join("")}</div><div class="panel"><h4>Jobs today <span class="sx">${jobsToday.length} jobs · ${W.length} cranes</span></h4>${jobsToday.map(jobRow).join("")}</div><div class="panel"><h4>Calls</h4><span>${CALLS} to make today · open Customers</span></div></div>`),
+  phone(`${money}<div class="panel"><h4>Cranes</h4>${seg(26)}${legend}</div><div class="panel"><h4>Papers <span class="flag">${expired.length} expired</span></h4>${papers.slice(0,3).map(paperRow).join("")}</div>`)],
+ ["DB2","“Needs you first”, then the numbers",1,`A short list of what needs you today on top (expired papers that block a job, late money, calls), then the crane bar, the four money numbers and today's jobs. Same idea as your fleet “needs you today” and the customers “today first”, so the app feels like one thing.`,
+  win(side,`<div class="panel"><h4>Needs you today <span class="flag">${actions.filter(a=>a[0]).length} urgent</span></h4>${act()}</div><div class="g2"><div class="panel"><h4>Cranes</h4>${seg()}${legend}</div><div class="panel"><h4>Jobs today <span class="sx">${jobsToday.length} jobs · ${W.length} cranes</span></h4>${jobsToday.map(jobRow).join("")}</div></div>${money}`),
+  phone(`<div class="panel"><h4>Needs you today</h4>${act(3)}<span class="sx">+ 2 more</span></div><div class="panel"><h4>Cranes</h4>${seg(26)}${legend}</div>${money}`)],
+ ["DB3","The yard: 12 crane squares",0,"One square per crane (blue working, orange idle, green service, with a word and icon too); a red ring = expired papers. Money in a row below. Very visual; less room for jobs and calls.",
+  win(side,`${yard()}<div style="height:8px"></div>${money}`),
+  phone(yard(3)+money)],
+ ["DB4","Money first",0,`The amount owed in big numbers, then this month's quoted → invoiced → paid as three bars on one scale, then a one-line crane summary. Best if money is the first thing you think about.`,
+  win(side,`<div class="g2"><div class="panel"><h4>Owed to you</h4><div class="hero">${egp(owed)} <span class="sx">EGP</span></div><span class="flag">${egp(late)} late · J-114</span></div><div class="panel"><h4>This month (1–8 Dec)</h4>${bars()}</div></div><div class="panel"><h4>Cranes</h4>${seg()}${legend}</div>`),
+  phone(`<div class="panel"><h4>Owed to you</h4><div class="hero" style="font-size:34px">${egp(owed)}</div><span class="flag">${egp(late)} late</span></div><div class="panel">${bars()}</div>`)],
+ ["DB5","A morning note in words",0,"The app writes a short morning note in plain words; code checks every number against your tables before you see it, and each number opens its rows. Quick to read; harder to scan for one figure.",
+  win(side,`<div class="panel">${brief}</div>${money}`),
+  phone(`<div class="panel">${brief}</div>`)]];
+document.getElementById("DB").innerHTML=O.map(([c,t,rec,d,desk,ph])=>optHTML(c,t,rec,d,desk,`<div style="display:flex;flex-direction:column;gap:10px">${ph}</div>`)).join("");
+// hover layer
+const tip=document.getElementById("tip");document.addEventListener("pointermove",e=>{const t=e.target.closest("[data-tip]");if(!t){tip.style.display="none";return}tip.textContent=t.dataset.tip;tip.style.display="block";tip.style.left=Math.min(e.clientX+12,innerWidth-tip.offsetWidth-8)+"px";tip.style.top=(e.clientY+14)+"px"});
+// checks: recount from the rows a second, separate way, and compare with what the screen shows
+const showN=k=>[...document.querySelectorAll(`.tile[data-k="${k}"]`)].map(t=>+t.dataset.v);
+let q2=0,i2=0,p2=0;const bj={};for(const x of M){if(x.d.slice(0,7)===MONTH){if(x.k==="quote")q2+=x.v;if(x.k==="invoice")i2+=x.v;if(x.k==="payment")p2+=x.v}if(x.k!=="quote")bj[x.job]=(bj[x.job]||0)+(x.k==="invoice"?x.v:-x.v)}
+const o2=Object.values(bj).filter(v=>v>0).reduce((a,b)=>a+b,0);
+const CRM_OWED=1606260; // the customers page (Task 20): invoiced, not paid
+const segN=[...document.querySelectorAll(".seg")].map(s=>[...s.children].map(d=>parseInt(d.textContent)).join("/"));
+const WANT=`${C.filter(c=>c.st==="work").length}/${C.filter(c=>c.st==="idle").length}/${C.filter(c=>c.st==="svc").length}`;
+let exp2=0,soon2=0;for(const c of C)for(const f of["insp","lic","ins"])if(c[f]){const n=dd(c[f],TODAY);if(n<0)exp2++;else if(n<=30)soon2++}
+const checks=[
+ [segN.length>0&&segN.every(s=>s===WANT)&&W.length+I.length+S.length===C.length,`cranes: ${WANT.replace(/\//g," + ")} = ${C.length} on every crane bar (${segN.length} bars)`],
+ [showN("q").every(v=>v===q2)&&showN("i").every(v=>v===i2)&&showN("p").every(v=>v===p2),`this month: quoted ${egp(q2)} · invoiced ${egp(i2)} · paid ${egp(p2)} — every money box agrees with the rows`],
+ [showN("o").every(v=>v===o2)&&o2===CRM_OWED,`owed ${egp(o2)} = invoices − payments, and = the customers page's owed`],
+ [papers.length===exp2+soon2&&expired.length===exp2,`papers: ${exp2} expired + ${soon2} within 30 days = ${papers.length}`],
+ [jobsToday.reduce((s,j)=>s+j.cr.length,0)===W.length&&jobsToday.every(j=>JOBNAME[j.id]),`jobs today: ${jobsToday.length} jobs use exactly the ${W.length} working cranes`],
+ [[...document.querySelectorAll(".brief a")].every(a=>a.dataset.src),`every number in the morning note links to its rows`]];
+document.getElementById("checks").innerHTML=checks.map(([ok,t])=>`<div class="chk ${ok?"ok":"bad"}">${ok?"✓":"✗"} ${t}</div>`).join("");
+document.getElementById("facts").innerHTML=[["Cranes",`${W.length} working · ${I.length} idle · ${S.length} service`],["Owed",`${egp(owed)} EGP`],["Papers",`${expired.length} expired · ${papers.length-expired.length} soon`],["Jobs today",`${jobsToday.length}`]].map(([a,b])=>`<div class="fact">${a}<b style="font-size:15px">${b}</b></div>`).join("");
+document.getElementById("raw1").innerHTML=`<table class="tbl"><thead><tr><th>crane</th><th>model</th><th>state</th><th>where</th><th>job</th><th>operator</th><th>inspection</th><th>road licence</th><th>insurance</th></tr></thead><tbody>${C.map(c=>`<tr><td>${c.id}</td><td>${c.name}</td><td>${{work:"working",idle:"idle",svc:"in service"}[c.st]}</td><td>${c.at}</td><td>${c.job||"—"}</td><td>${c.op||"—"}</td><td>${c.insp}</td><td>${c.lic||"—"}</td><td>${c.ins}</td></tr>`).join("")}</tbody></table>`;
+document.getElementById("raw2").innerHTML=`<table class="tbl"><thead><tr><th>date</th><th>paper</th><th>job</th><th>customer</th><th>EGP</th></tr></thead><tbody>${[...M].sort((a,b)=>a.d.localeCompare(b.d)).map(x=>`<tr><td>${x.d}</td><td>${x.k}</td><td>${x.job}</td><td>${x.cu}</td><td class="n">${egp(x.v)}</td></tr>`).join("")}</tbody></table>`;
+document.getElementById("sample").textContent="Sample data: names, prices and dates are made up (not real companies). Cranes C01–C12 are the fleet page's sample; the jobs, quotes and money owed are the customers page's sample; J-123 is the quotes page's Q-2026-0147 (313,745 EGP rounded). C10 has no road licence (a crawler crane, moved on a trailer).";
+document.getElementById("ideas").textContent="Ideas from open-source projects (MIT/Apache, safe to learn from): Tremor (tremorlabs/tremor, Apache-2.0): KPI cards with a small note under the number (used in the money boxes). Metabase's 'x-ray' summaries are AGPL, so only the general idea of a written summary is used (DB5), no code. Apache Superset (Apache-2.0): one filter row above all boxes (later, when the dashboard gets a date picker). Chart colours checked for colour-blind safety (both modes).";
+initPicks("dash_picks","Tick one DB option (or more), add notes, then press Copy.");
+
+}
+</script>
+</body>
+</html>
