@@ -2,6 +2,53 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## Task 19 — Phone offline search: speed and correctness on a big library — ✅ measured (offline.rs unchanged)
+- **Status:** ✅ 2026-12-08, branch `helper/phone-search`. One new file: `app/phonelink/tests/offline_search_big.rs`.
+  `offline.rs` is **not** changed; the proposed change is below for the main session.
+- **What it does:**
+  - Builds libraries of 1,000 / 20,000 / 50,000 passages in 3 saved libraries ("Manuals", "Site reports",
+    "تقارير") and many books. Each passage has 30–70 crane words (40 Arabic + 40 English + 12 filler) plus 2 rare
+    words of its own (a made-up Arabic word, an English code or a number like 31,245.67).
+  - Each query takes 1–2 of a passage's rare words and up to 3 more of its words, typed in many ways: ة→ه,
+    ا→أ/إ/آ, ي→ى, tashkeel/tatweel, hidden direction marks, و/ب/ف/ك before ال, Eastern and Persian digits,
+    CAPITALS, plurals, extra spaces / new lines / tabs / Arabic comma, padding. It may add words no library has
+    ("where", "صفحة") or a cut-off half word.
+  - A query may also be limited to its own library (must be found) or to another library (must not be found).
+- **Checks per query:**
+  - the passage is **first**, scores 100 when it holds every word asked, and there is no tie at the top;
+  - scores are 1–100 and best first;
+  - no hit comes from another library when one is chosen.
+- **Results:**
+  | Run | Queries | Wrong | Different shapes |
+  |---|---|---|---|
+  | release, 1k + 20k + 50k, seed 1919 | 10,000 | **0** | 7,133 (71 %) |
+  | release, held-out seed 808080 | 10,000 | **0** | 7,244 (72 %) |
+  | default unit run (debug: 1k + 20k), seed 1919 | 2,500 | **0** | 2,095 (83 %) |
+- **Generator bug found and fixed (said openly):** the first "rare" words had only 16³ = 4,096 forms, so at 20,000
+  passages two passages shared a "rare" word. 159 of 2,000 were reported wrong, but they were unrealistic cases, not
+  a search bug. Now 5 syllables (about a million per kind), and a new test `rare_words_are_really_rare` checks
+  100,000 of each stay unique after cleaning.
+- **Speed and memory** (`cargo test --release --test offline_search_big speed -- --ignored --nocapture`, 200 queries
+  per size, **this cloud box's x86 CPU, not a phone**: a mid-range Android phone is likely 2–4× slower):
+  | Passages | Saved copy (JSON) | Memory (RSS growth) | p50 | p95 | max |
+  |---|---|---|---|---|---|
+  | 1,000 | 1.1 MB | 4.5 MB | 0.4 ms | 1.4 ms | 1.9 ms |
+  | 20,000 | 21.6 MB | 79.6 MB | 14.3 ms | 53.0 ms | 67.0 ms |
+  | 50,000 | 54.0 MB | 111.8 MB | 52.3 ms | **176.1 ms** | 218.1 ms |
+  At 50,000 the slow queries pass 150 ms here, so on a phone 20,000 will likely pass it too.
+- **Where the time goes:** `search` reads every word of every passage **twice per query word**: once to count
+  how many passages hold it (the weight), once to score. One query word = one full pass = 15.1 ms at 50,000
+  (5.7 ms at 20,000). A query with 4–5 words makes 8–10 passes. Memory: every passage keeps its text **and** its
+  words as separate strings (about 52 words each).
+- **Proposal for the main session (not built here):** build a word index once when the saved copy is loaded
+  (word → list of passage numbers), and keep it beside `Saved`.
+  - Measured: built in 4 / 113 / 311 ms for 1k / 20k / 50k (100,092 words at 50k). One lookup takes 0.9 µs.
+  - Weight = the length of the word's list. Score = add the weight to each passage in the list. The work is then
+    the size of the lists for the words asked, not the whole library, so it should drop to about 1 ms.
+  - Results stay the same, so keep this test as the check: same hits, same order, before and after.
+  - Optional: store words as numbers (u32 ids) to cut memory roughly in half at 50k.
+- **Open:** run the speed test on the real phone once the first APK exists.
+
 ## Task 14 — Options page: "Not sure" marks (A / B / W, + E = W + B) — Ali decides
 - **Status:** ✅ page made + W measured 2026-12-08, in this cloud box (not the PX13). On the session branch
   `ccr-f1e0b890-sxka2i` (Ali asked for Tasks 13–15 there), not `helper/notsure-options`; said openly.
