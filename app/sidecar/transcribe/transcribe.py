@@ -190,10 +190,13 @@ def sureness(text: str, probs: list) -> dict:
             "low": round(sum(1 for v in toks if v < math.log(0.5)) / n, 4), "least": round(min(toks), 4) if toks else 0.0}
 
 
-# A line is "not sure" (shown in coral with ▶) when the model's own word scores are low. Set from 300 measured
-# clips (Lesson 73): see asr_eval.py "chat:" and the numbers in docs/LESSONS.md.
-SURE_MEAN = -0.35
-SURE_LOW = 0.12
+# A line is "not sure" (shown in coral with ▶) when the model's own word scores are low: mean = average log-chance of
+# its tokens, low = share of tokens it gave under a 50 % chance. Calibrated 2026-12-08 on FLEURS ar_eg + en_us test
+# clips with the real speech model (asr_eval.py "chat:"): 150 tune + 150 held-out per language; bad = WER ≥ 30 %,
+# good = WER ≤ 5 %. Held-out: bad lines caught 1/9 → 9/9, good lines flagged 0 % → 10.3 % (Arabic 19.7 %, English
+# 3.1 %). Was -0.35 / 0.12, which caught almost nothing. Numbers: docs/HELPER_NOTES.md, Task 1.
+SURE_MEAN = -0.06
+SURE_LOW = 0.04
 
 
 def is_sure(r: dict) -> bool:
