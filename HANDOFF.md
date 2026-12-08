@@ -15,6 +15,25 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-08 (36) — Shortcut K1 + Q1 built (Ali ticked S1–S9); a chat-id clash fixed; Windows build test fixed
+- **Done:**
+  - Ctrl+Alt+Space from any program opens a small ask box (own window, 600 × 440, always on top). Enter asks, and the answer appears in the box: the same `send_with`, models and checks as the app. Esc, the keys again, or a click outside hides it. "Open in the app" opens its chat in the main window. The box has its own chat desk, so the main window's open chat is untouched; each opening starts a new saved chat. Files:
+    - Rust: `src-tauri/src/shortcut.rs` (keys rules, `shortcut.json`, `ShortcutDesk` + `Registrar`), `ask_box.rs` (`AskBox`), `shortcut_app.rs` (plugin, ask window, the icon by the clock with Open / Ask… / Shortcut settings… / Quit, tooltip warning when the keys are taken, commands).
+    - `lib.rs`: closing the main window hides it, so the app keeps running by the clock (S1).
+    - `capabilities/default.json`: the "ask" window gets core:default only.
+    - Dependencies: `tauri-plugin-global-shortcut =2.4.1` (MIT/Apache), and the tauri feature `tray-icon`.
+    - Screens: `src/AskBox.tsx`, `src/ShortcutSection.tsx` (Settings → Shortcuts: keys, state, Change… records the pressed keys, Turn off/on, Try again, Back to Ctrl+Alt+Space), `src/shortcut.ts`, App listens for `open_chat` / `open_settings`, EN keys `sc.*` / `ask.*`, styles `.askbox*` / `.sc-*`.
+  - **Bug found and fixed (real):** two chat stores on one folder (window / phone / ask box) could give two new chats the same id in the same ms, and the second overwrote the first. Fixed in the one place, `chats.rs` `new_id` (a shared counter, never an id already on disk). New test `stores_on_one_folder_never_give_the_same_id`: fails on the old code, passes now.
+  - **Windows build 48154679640 (merge b91d18d) failed** in `app/engine/tests/catalog.rs` `router_presets_10k_folders`. It is the known test-rule mistake from entry (~30): the app writes `/` on purpose, and the test expected `\` on Windows. **Fixed in the test, stated openly** (the app is right). New merge + build started.
+- **Tests:**
+  - `tests/shortcut.rs`: HARD written keys 10,000 (0 wrong, 87 % shapes), held-out seed 8080801 10,000 (0 wrong); 2,000 random change runs held-out (0 wrong); 2 broken versions caught (Alt+Space allowed; old keys not given back).
+  - vitest `tests/shortcut.test.ts`: 10,000 key presses, 0 wrong. That input has only 224 possible shapes, all covered, so the 60 % share can't apply (said openly).
+  - Totals: vitest 41 files 346 passed / 1 skipped; tsc clean; desktop `cargo test` 269 passed / 0 failed; clippy 7 warnings before and after (none new); `scripts/shot_shortcut.cjs` all checks pass (ask box 600 × 440 light/dark; Settings 1280/390 light/dark; taken state).
+- **Not done / blocked:** the real shortcut, tray and ask window can only be tried on Windows (the PX13 / the installer): global keys can't be pressed in this container. Things to check on the PX13: the keys work over Excel; a click outside hides the box; the tray menu; Quit.
+- **Waiting on Ali:** save `SCREENS_SIGNING_KEY` (file sent); "OK build" for the installer with packed Python; try the shortcut on the PX13 once the build is green.
+- **Next step:** read the new Windows run (link in the chat). If green, Ali installs it and tries Ctrl+Alt+Space over Excel. If red, read the log first; never "fix the test" unless the test's rule is wrong, and say so.
+- **Lesson:** Lesson 87 — One shortcut from any program, and two chats that got the same name.
+
 ### 2026-12-08 (35) — Phone link voice/sync + phone screens U5–U7; signing key; shortcut K1+Q1 combined; merge to main
 - **Done:**
   - Phone link (Rust `phone_app.rs`): requests `voice` (sound file in base64, safe file name, written once per id via `queue::Seen`, saved in `data/phone/voice`), `result` (the transcript back), `sync` (saved chats + the ticked libraries' passages, `library.py op_offline`). Settings → Phone: "Kept on the phone" (tick libraries, sizes add up: 3.1 + 84.2 + 9.6 = 96.9 MB) and "Arrived from the phone" (done / failed / waiting / being written). Commands `phone_keep_view`, `phone_keep_set`, `phone_arrived`.

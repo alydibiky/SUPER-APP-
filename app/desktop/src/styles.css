@@ -721,3 +721,24 @@ span.wd { cursor: default; }
 /* Settings → Phone link: kept on the phone, arrived from the phone */
 .phone-keep label { display: flex; gap: 8px; align-items: center; min-block-size: 36px; }
 .phone-keep input { inline-size: 18px; block-size: 18px; accent-color: var(--acc); }
+
+/* Ali's K1 + Q1: the small ask box (its own window, 600 × 440) and Settings → Shortcuts */
+.askbox { box-sizing: border-box; min-block-size: 100vh; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+  background: var(--winbg); color: var(--ink); border: 1px solid var(--line); }
+.askbox-note { margin: 0; font-size: 12px; color: var(--mute); }
+.askbox-in { font: inherit; font-size: 16px; line-height: 1.5; resize: none; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--acc);
+  background: var(--mainbg); color: var(--ink); }
+.askbox-in:focus-visible { outline: 3px solid var(--acc); outline-offset: 1px; }
+.askbox-out { flex: 1; overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; backdrop-filter: var(--blur); }
+.askbox-q { margin: 0 0 6px; color: var(--mute); font-size: 14px; white-space: pre-wrap; }
+.askbox-a { margin: 0; font-size: 16px; line-height: 1.6; white-space: pre-wrap; }
+.askbox-wait { margin: 0; color: var(--mute); }
+.askbox-err { margin: 6px 0 0; color: var(--amb); }
+.askbox-ft { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; font-size: 12px; color: var(--mute); margin-block-start: auto; }
+.sc-keys { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.sc-keys kbd { font: 600 13px/1 inherit; font-family: inherit; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); border-block-end-width: 2px; background: var(--card); color: var(--ink); }
+.sc-state.free { color: var(--run); }
+.sc-state.taken { color: var(--amb); }
+.sc-press { border: 2px dashed var(--acc); border-radius: 10px; padding: 10px 12px; outline: none; }
+.sc-press:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
+.sc-err { color: var(--amb); margin: 4px 0 0; }

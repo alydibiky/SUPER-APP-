@@ -4341,3 +4341,52 @@ the phone had started (in real use, Ali taps it first).
 6. **Terms:** queue / قائمة انتظار · id / رقم مميز لكل حاجة · state / الحالة (مستني، اتبعت، خلص) ·
    offline / من غير نت · sync / مزامنة (نخلّي النسختين زي بعض) · idempotent / تتعمل مرة واحدة حتى لو اتبعتت مرتين ·
    signing key / مفتاح توقيع (بيثبت إن النسخة جاية مننا)
+
+
+## Lesson 87 — One shortcut from any program, and two chats that got the same name (اختصار واحد من أي برنامج، وشاتين خدوا نفس الاسم)
+
+1. **Analogy:** a doorbell that rings in your office wherever you are in the building. The building (Windows)
+   gives each bell button to one office only: if another company already has "Ctrl+Alt+Space", you can't have it,
+   and you should be told, not left pressing a dead button. **Real:** the app asks Windows for the keys with the
+   official Tauri plugin `tauri-plugin-global-shortcut` (pinned 2.4.1, MIT/Apache). Pressing them opens a small
+   window of its own (the ask box) over Excel; Esc, the keys again, or a click outside hides it. One shared place,
+   `src-tauri/src/shortcut.rs`, decides which keys can be used (Windows' own like Alt+Space and Win+L, and the ones
+   every program uses like Ctrl+C, are refused with a reason) and keeps the choice in `shortcut.json`. Closing the
+   main window now leaves the app running by the clock, so the shortcut keeps working; its menu there has Quit.
+   **The bug it found:** the window, the phone and the ask box each keep their own list of chats on the same folder.
+   Each counted new chats on its own, so two chats made in the same millisecond got the same name, and the second
+   one overwrote the first. Now one counter is shared by all of them, and a name already on disk is never used.
+2. **Key code** (`app/desktop/src-tauri/src/shortcut.rs`, `set_keys`):
+   ```rust
+   let k = Keys::parse(text).map_err(String::from)?;   // the rules first: "apps_use", "windows_uses", ...
+   if let Some(old) = g.1.take() { self.reg.unregister(&old); }   // give the old keys back to Windows
+   match self.reg.register(&k) {                         // ask Windows for the new ones
+       Ok(()) => { g.1 = Some(k.clone()); g.0 = Saved { keys: k.text(), on: true }; /* save */ }
+       Err(_) => {                                       // another program holds them
+           if let Ok(old) = Keys::parse(&g.0.keys) {     // take the old keys again,
+               if self.reg.register(&old).is_ok() { g.1 = Some(old); }   // so a working shortcut keeps working
+           }
+           return Err("taken".into());                  // and the screen says so
+       }
+   }
+   ```
+3. **Safety:** a refused change never loses working keys (a test runs 2,000 random changes while other programs take
+   and free keys). The app never holds two shortcuts. The ask box never reads what you copied or what is on the
+   screen (S8), and nothing is sent anywhere: the question goes to the same local models, and is saved as a normal
+   chat on the laptop. The settings recorder keeps the keys to itself (they don't also open the Ctrl K bar).
+4. **How it looks:** `docs/img/askbox_answer_light.png` / `_dark`, `shortcut_settings_*`, `shortcut_taken_*`,
+   `shortcut_change_*`:
+   ```
+   ┌ Excel: Lift plan ─────────────────────────────┐
+   │   ┌───────────────────────────────────────┐   │
+   │   │ الحمولة 12.5 طن ... نسبة كام؟           │   │   ← you typed this after Ctrl+Alt+Space
+   │   │ الإجمالي 14 طن ... 14 ÷ 17.5 = 80٪       │   │   ← the answer, sums by code
+   │   │ Enter: ask · Esc: hide   [Open in the app]│   │
+   │   └───────────────────────────────────────┘   │
+   └───────────────────────────────────────────────┘
+   ```
+5. **Practice task:** in `shortcut.rs` change `(k.key == "Space" || k.key == "F4")` to `(k.key == "F4")` and run
+   `cargo test --test shortcut`. Read which test fails (Alt+Space, Windows' window menu), then put it back.
+6. **Terms:** global shortcut / اختصار شغّال في أي برنامج · register / نحجز المفاتيح من ويندوز · tray icon / أيقونة جنب
+   الساعة · focus / الشباك اللي إنت شغّال فيه دلوقتي · id collision / اسمين زي بعض لحاجتين مختلفتين · atomic counter /
+   عدّاد مشترك مابيتلخبطش لو اتنين عدّوا في نفس اللحظة

@@ -32,6 +32,9 @@ pub mod ocr_pack;
 pub mod ocr_app;
 pub mod ink_read;
 pub mod phone_app;
+pub mod shortcut;
+pub mod ask_box;
+pub mod shortcut_app;
 pub mod tabs;
 pub mod money_turn;
 pub mod tester;
@@ -1097,8 +1100,19 @@ pub fn run() {
         }))
         // DOC-U5 (U1): Windows' own file / folder picker, used from Rust only (the screens get no file access)
         .plugin(tauri_plugin_dialog::init())
+        // Ali's K1 + Q1: Ctrl+Alt+Space from any program opens the small ask box
+        .plugin(shortcut_app::plugin())
         // DOC-U5 (U2): files or folders dropped on the window become chips (paths stay in Rust)
         .on_window_event(|w, e| {
+            shortcut_app::on_window_event(w, e);
+            // S1: closing the window keeps the app running by the clock, so the shortcut still works
+            // (the icon's menu has "Quit Super App")
+            if let tauri::WindowEvent::CloseRequested { api, .. } = e {
+                if w.label() == "main" {
+                    api.prevent_close();
+                    let _ = w.hide();
+                }
+            }
             if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = e {
                 let app = w.app_handle().clone();
                 let paths = paths.clone();
@@ -1306,6 +1320,7 @@ pub fn run() {
                 })
             };
             app.manage(recipe());
+            shortcut_app::setup(app, recipe.clone(), data.clone());
             {
                 // the phone's chats, voice notes (→ the Transcriber) and offline copy (chats + chosen libraries)
                 let pc = phone_app::PhoneChat::new(recipe.clone(), data.as_ref().map(|d| d.join("phone").join("asked.json")));
@@ -1457,6 +1472,13 @@ pub fn run() {
             library_scan,
             pdf_read_ink,
             phone_app::phone_view,
+            shortcut_app::shortcut_view,
+            shortcut_app::shortcut_set,
+            shortcut_app::shortcut_on,
+            shortcut_app::shortcut_retry,
+            shortcut_app::ask_send,
+            shortcut_app::ask_hide,
+            shortcut_app::ask_open_in_app,
             phone_app::phone_on,
             phone_app::phone_pair,
             phone_app::phone_cancel,
