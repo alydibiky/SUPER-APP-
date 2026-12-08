@@ -3956,3 +3956,37 @@ Everything is unpacked into `lib.new/` first and renamed to `lib/` only at the e
 - *Size on disk:* about 290 MB (the page guessed 380 MB). The wheels are deleted after unpacking, and Settings shows the real measured number.
 
 **4. Practice task for Ali.** Open `app/engine/catalog/ocr.json`, find `numpy`, and copy its `url` into a browser. When the file arrives, open PowerShell and run `Get-FileHash <file> -Algorithm SHA256`. Is the hash the same as the catalog's `sha256`? Then change one letter of the catalog's hash in your head: what would the app do? (Answer: delete the file, say "The download didn't pass its check", and install nothing.)
+
+## Lesson 77 — Handwriting turned into typed text (الكتابة بخط إيدك بتتحوّل لكلام مكتوب)
+
+**1. What we built and why.** *Analogy:* you scribble a note in a manual's margin, and a colleague who reads your handwriting well writes it neatly on a sticky note beside the same line. Your scribble stays, and the sticky note can be read by anyone.
+*Real:* when Ali writes with **Draw** in the PDF app, strokes made within 2.5 s and close together become **one** writing. A moment after he stops, the app draws that writing black on white as a picture and asks the **vision model already on the laptop** (the "Photos" job) what it says. The answer becomes a **"Handwritten"** card beside the nearest sentence, labelled "Read from your handwriting by the AI: check it". **See my handwriting** shows the ink in the card. Ali can tap the text to correct it, and his correction is kept. If the model says it is a drawing (an arrow or a circle), nothing is added.
+
+**2. The key code** (`app/desktop/src-tauri/src/ink_read.rs`, `clean`):
+```rust
+if let Some(i) = s.rfind("</think>") { s = s[i + 8..].trim().to_string(); } // drop the model's thinking
+for fence in ["```text", "```plaintext", "```"] { s = s.replace(fence, ""); } // drop code fences
+if up.contains("NOT_WRITING") { return Err("not_writing"); }            // a drawing stays a drawing
+if up.contains("CANT_READ")   { return Err("cant_read"); }              // never guess
+// "The text says: …" → just the words; spaces tidied; quotes taken off
+if s.chars().count() > MAX_CHARS || lines.len() > 6 { return Err("cant_read"); } // an essay is not a margin note
+Ok(s)
+```
+The model decides the fuzzy part (what the letters are). **Code** checks the shape of the answer before Ali sees it.
+
+**3. Safety.**
+- *Privacy:* the picture goes only to the engine on `127.0.0.1` (this laptop). Nothing is sent out.
+- *Invented text:* the card always says it was read by the AI and must be checked. The ink is never deleted, and "can't read" shows nothing instead of a guess.
+- *One copy:* erasing the ink also removes its typed card, so you never get a card for writing that is gone.
+- *Bug found and fixed on the way:* the "Restored…" line above the page disappeared at the first change, so the page jumped up under the pen and the 2nd stroke landed in the wrong place. Now that line stays until you press ✕, and the screenshot script checks that the page never moves between strokes.
+- *Measured:* 10,000 / 10,000 generated writings grouped, drawn and placed beside the right sentence (held-out seed too); 10,000 / 10,000 model-style answers cleaned to the exact note. **Not yet measured:** how well the real vision model reads Ali's real handwriting. That needs the PX13 with the model loaded.
+
+**4. How it looks.** `docs/img/pdf_ink_light_1280.png`, `pdf_ink_dark_1280.png`, `pdf_ink_*_390.png` (phone: the card sits under its sentence).
+
+**5. Practice task.** In `ink.ts`, `JOIN_MS = 2500`. If you write slowly, would 4000 be better? What goes wrong if it is too big? (Answer: two separate notes written quickly one after the other would join into one card.)
+
+**6. New terms.**
+- vision model / موديل بيشوف الصور
+- stroke / خط القلم الواحد
+- debounce (wait for a pause) / استنّى لحد ما يقف
+- data URL / صورة متحطّة جوّه النص نفسه

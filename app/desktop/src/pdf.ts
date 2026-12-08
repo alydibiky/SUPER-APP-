@@ -11,11 +11,13 @@ export interface Sentence { start: number; end: number; text: string; rects: num
 export interface PageLayout { w: number; h: number; text: string; rtl: boolean; sentences: Sentence[] }
 export interface Anchor { page: number; start: number; end: number; quote: string; prefix: string; suffix: string; page_sha: string }
 export interface Where { page: number; start: number; end: number; how: "same" | "moved" | "fuzzy" | "lost" | string }
-export interface Note { id: string; text: string; label: string; anchor: Anchor; where?: Where }
+export interface Note { id: string; text: string; label: string; anchor: Anchor; where?: Where; ink?: string }
 export type MarkKind = "highlight" | "ink" | "text" | "sign" | "stamp" | "cover" | "rect";
 export interface Mark {
   id: string; kind: MarkKind; page: number; color: string;
   rect?: number[]; rects?: number[][]; strokes?: number[][][]; width?: number; text?: string; size?: number; img?: string;
+  /** ink only: tried by the Photos model ("note" = a Handwritten note was made from it). */
+  read?: "note" | "not_writing" | "cant_read";
 }
 export interface Field { name: string; type: "text" | "choice" | "box"; value: string; page: number; rect: number[] }
 export interface Toc { title: string; page: number; level: number }
@@ -179,6 +181,15 @@ export async function pdfPick(many: boolean, pictures = false): Promise<FileView
 export async function pdfCall<T = Answer>(op: string, ids: string[], args: Record<string, unknown> = {}): Promise<T> {
   if (inTauri()) return invoke<T>("pdf_call", { op, ids, args });
   return preview(op, ids, args) as T;
+}
+
+/** U7: a picture of Ali's ink (PNG, base64) → the typed words, read on this laptop by the Photos model.
+ * Errors: "busy", "not_ready", "no_model" (try later), "not_writing", "cant_read" (it stays a drawing).
+ * The preview (outside the app) plays a labelled example reading. */
+export async function pdfReadInk(png: string): Promise<string> {
+  if (inTauri()) return invoke<string>("pdf_read_ink", { png });
+  await new Promise((r) => setTimeout(r, 400));
+  return "Check the wind on site before the 7 am lift";
 }
 
 export async function pdfOpenMade(id: string, folder: boolean): Promise<void> {

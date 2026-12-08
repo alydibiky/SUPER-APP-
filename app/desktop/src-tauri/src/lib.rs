@@ -30,6 +30,7 @@ pub mod chat_exports;
 pub mod speaker_pack;
 pub mod ocr_pack;
 pub mod ocr_app;
+pub mod ink_read;
 pub mod tabs;
 pub mod money_turn;
 pub mod tester;
@@ -610,6 +611,16 @@ fn correction_delete(chat: tauri::State<'_, chat::ChatDesk>, id: u64) -> Result<
 fn correction_restore(chat: tauri::State<'_, chat::ChatDesk>, id: u64) -> Result<(), String> {
     corr(&chat)?.restore(id).map_err(|e| e.code())
 }
+/// PDF app U7: a picture of Ali's ink (PNG, base64) → the typed words, read on this laptop by the Photos model.
+#[tauri::command]
+async fn pdf_read_ink(app: tauri::AppHandle, png: String) -> Result<String, String> {
+    if png.len() > 4_000_000 || png.is_empty() { return Err("cant_read".into()); }
+    tauri::async_runtime::spawn_blocking(move || {
+        let (host, desk, chat) = (app.state::<EngineHost>(), app.state::<ModelsDesk>(), app.state::<chat::ChatDesk>());
+        chat.read_ink(&host, &desk, &png)
+    }).await.map_err(|_| "disk".to_string())?
+}
+
 /// L-U4: every switched-on correction's question is asked again; code's verdict says pass / fail.
 /// → [passed, failed, no answer]. "busy" when a chat is answering (try again in a moment).
 #[tauri::command]
@@ -1428,6 +1439,7 @@ pub fn run() {
             library_remove,
             library_watch,
             library_scan,
+            pdf_read_ink,
             ocr_app::ocr_view,
             ocr_app::ocr_download,
             ocr_app::ocr_pause_download,

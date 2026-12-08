@@ -100,3 +100,5 @@
   .pdfview { overflow: visible; background: #fff; padding: 0; }
   .pdfpage { box-shadow: none; }
 }
+/* U7: the ink a Handwritten note was read from, shown on tap */
+.pdfnote .inkpic { display: block; max-width: 100%; margin-top: 6px; border-radius: 6px; border: 1px solid var(--line, #d9d4c7); background: #fff; }

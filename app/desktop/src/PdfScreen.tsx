@@ -8,13 +8,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import "./pdf.css";
 import { t, type Key, type Lang } from "./i18n";
 import {
-  box, highlightRects, lane, makeAnchor, markAt, movePage, newId, parseParts, turnsByPage, pdfCall, pdfOpenMade, pdfPick, restoredParts, sentenceAt, zoomStep,
+  box, highlightRects, lane, makeAnchor, markAt, markBox, movePage, newId, parseParts, turnsByPage, pdfCall, pdfOpenMade, pdfPick, pdfReadInk, restoredParts, sentenceAt, zoomStep,
   type Answer, type FileView, type Hit, type Mark, type Note, type Opened, type Rendered,
   coverSize, textRect,
 } from "./pdf";
 import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "./engine";
 import { PdfOfficeOffer } from "./PdfOffice";
+import { addStroke, dropInk, inkSvg, sentenceNear, waitingInk } from "./ink";
 
 type Tool = "" | "highlight" | "draw" | "erase" | "text" | "cover" | "sign" | "stamp" | "note";
 type Panel = "" | "contents" | "search" | "sign" | "organise" | "convert";
@@ -76,7 +77,7 @@ export function PdfScreen({ lang, onAsk }: { lang: Lang; onAsk?: () => void }) {
   const keepTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   function changed(notes: Note[], marks: Mark[]) {
     if (!tab?.doc) return;
-    patch(on, { notes, marks, restored: null });
+    patch(on, { notes, marks }); // the "Restored" line stays until its ✕: hiding it here moved the page under the pen
     const id = tab.file.id, sha = tab.doc.sha;
     if (keepTimer.current) clearTimeout(keepTimer.current);
     keepTimer.current = setTimeout(() => { pdfCall("keep", [id], { sha, data: { notes, marks } }).catch(() => setDone({ text: tr("pdf.err.keep"), bad: true })); }, 500);
@@ -269,6 +270,33 @@ function Pages({ lang, tab, tool, color, narrow, sign, onPage, onZoom, onFill, o
   const [heights, setHeights] = useState<Record<string, number>>({});
   const wrap = useRef<HTMLDivElement>(null);
   const asked = useRef(new Set<string>());
+  // U7 handwriting: the last stroke (so the next one joins the same writing), the latest tab (for answers that
+  // come back later), and whether a reading is on its way (one at a time)
+  const lastStroke = useRef<{ id: string; at: number } | null>(null);
+  const latest = useRef(tab); latest.current = tab;
+  const reading = useRef(false);
+  const [inkTry, setInkTry] = useState(0);
+  useEffect(() => {
+    if (reading.current || drag) return;
+    const m = waitingInk(tab.marks, tab.notes)[0];
+    if (!m) return;
+    const wait = setTimeout(async () => {
+      reading.current = true;
+      let read: Mark["read"] | null = null, text = "";
+      try { text = await pdfReadInk(await inkPng(m)); read = "note"; }
+      catch (e) { const c = String(e); if (c.includes("not_writing")) read = "not_writing"; else if (c.includes("cant_read")) read = "cant_read"; }
+      reading.current = false;
+      const now = latest.current;
+      if (!read || !now.marks.some((x) => x.id === m.id && x.strokes?.length === m.strokes?.length)) { if (read) setInkTry((n) => n + 1); return; } // engine not ready: try again on the next change; strokes added meanwhile: read again
+      const marks = now.marks.map((x) => (x.id === m.id ? { ...x, read } : x));
+      const s = read === "note" ? sentenceNear(doc.layout[m.page], markBox(m)) : null;
+      if (!s) { onChange(now.notes, marks); return; }
+      const anchor = await makeAnchor(doc.layout, m.page, s.start, s.end);
+      const n: Note = { id: newId("n"), text, ink: m.id, label: t(lang, "pdf.handwritten", { d: today() }), anchor, where: { page: m.page, start: s.start, end: s.end, how: "same" } };
+      onChange([...now.notes, n], marks);
+    }, Date.now() - (lastStroke.current?.at ?? 0) < JOIN_WAIT ? JOIN_WAIT : 300);
+    return () => clearTimeout(wait);
+  }, [tab.marks, tab.notes, drag, inkTry]);
 
   useEffect(() => {
     const el = wrap.current;
@@ -321,7 +349,7 @@ function Pages({ lang, tab, tool, color, narrow, sign, onPage, onZoom, onFill, o
     const pt = at(e, p);
     if (tool === "erase") {
       const m = markAt(tab.marks, p, pt[0], pt[1]);
-      if (m) onChange(tab.notes, tab.marks.filter((x) => x !== m));
+      if (m) { const d = dropInk(tab.notes, tab.marks, m.id); onChange(d.notes, d.marks); }
       return;
     }
     if (tool === "text") { setTyping({ page: p, at: pt, kind: "text" }); return; }
@@ -359,7 +387,9 @@ function Pages({ lang, tab, tool, color, narrow, sign, onPage, onZoom, onFill, o
     if (tool === "highlight" && (r[2] - r[0] > 2)) {
       onChange(tab.notes, [...tab.marks, { id: newId("h"), kind: "highlight", page: drag.page, color: color.highlight, rects: highlightRects(doc.layout[drag.page], r[3] - r[1] < 4 ? [r[0], r[1] - 6, r[2], r[3] + 6] : r) }]);
     } else if (tool === "draw" && drag.pts.length > 1) {
-      onChange(tab.notes, [...tab.marks, { id: newId("i"), kind: "ink", page: drag.page, color: color.draw, width: 1.6, strokes: [drag.pts] }]);
+      const r2 = addStroke(tab.marks, drag.page, color.draw, drag.pts, Date.now(), lastStroke.current, () => newId("i"));
+      lastStroke.current = { id: r2.id, at: Date.now() };
+      onChange(tab.notes, r2.marks);
     } else if (tool === "cover" && r[2] - r[0] > 4 && r[3] - r[1] > 4) {
       setTyping({ page: drag.page, at: [r[0], r[1], r[2], r[3]], kind: "cover" });
     }
@@ -419,7 +449,7 @@ function Pages({ lang, tab, tool, color, narrow, sign, onPage, onZoom, onFill, o
                   {placed.cards.map((c) => {
                     const n = notes.find((x) => x.id === c.id)!;
                     return (
-                      <NoteCard key={n.id} lang={lang} n={n} top={c.top * k} lineTo={(c.want - c.top) * k} editing={editing === n.id}
+                      <NoteCard key={n.id} lang={lang} n={n} ink={tab.marks.find((x) => x.id === n.ink)} top={c.top * k} lineTo={(c.want - c.top) * k} editing={editing === n.id}
                         onEdit={() => setEditing(n.id)} onText={(v) => setNote(n.id, v)} onDone={() => setEditing(null)} onDrop={() => dropNote(n.id)}
                         onHeight={(h) => setHeights((m) => (Math.abs((m[n.id] ?? 0) - h / k) < 1 ? m : { ...m, [n.id]: h / k }))} />
                     );
@@ -432,7 +462,7 @@ function Pages({ lang, tab, tool, color, narrow, sign, onPage, onZoom, onFill, o
                 {notes.map((n) => (
                   <div key={n.id}>
                     <p className="quote small mute">“{n.anchor.quote.slice(0, 90)}”</p>
-                    <NoteCard lang={lang} n={n} editing={editing === n.id} onEdit={() => setEditing(n.id)} onText={(v) => setNote(n.id, v)} onDone={() => setEditing(null)} onDrop={() => dropNote(n.id)} />
+                    <NoteCard lang={lang} n={n} ink={tab.marks.find((x) => x.id === n.ink)} editing={editing === n.id} onEdit={() => setEditing(n.id)} onText={(v) => setNote(n.id, v)} onDone={() => setEditing(null)} onDrop={() => dropNote(n.id)} />
                   </div>
                 ))}
               </div>
@@ -472,10 +502,11 @@ function TypeBox({ lang, k, at, cover, onDone }: { lang: Lang; k: number; at: nu
   );
 }
 
-function NoteCard({ lang, n, top, lineTo, editing, onEdit, onText, onDone, onDrop, onHeight }: {
-  lang: Lang; n: Note; top?: number; lineTo?: number; editing: boolean; onEdit: () => void; onText: (v: string) => void; onDone: () => void; onDrop: () => void; onHeight?: (h: number) => void;
+function NoteCard({ lang, n, ink, top, lineTo, editing, onEdit, onText, onDone, onDrop, onHeight }: {
+  lang: Lang; n: Note; ink?: Mark; top?: number; lineTo?: number; editing: boolean; onEdit: () => void; onText: (v: string) => void; onDone: () => void; onDrop: () => void; onHeight?: (h: number) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [see, setSee] = useState(false);
   useEffect(() => { if (ref.current && onHeight) onHeight(ref.current.offsetHeight); });
   return (
     <div ref={ref} className={"pdfnote" + (editing ? " edit" : "")} style={top !== undefined ? { top } : undefined} data-testid="pdf-note">
@@ -485,6 +516,11 @@ function NoteCard({ lang, n, top, lineTo, editing, onEdit, onText, onDone, onDro
         ? <><textarea autoFocus dir="auto" value={n.text} placeholder={t(lang, "pdf.note_hint")} onChange={(e) => onText(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") onDone(); }} />
             <div className="row"><button className="gold mini" onClick={onDone}>{t(lang, "pdf.done")}</button><button className="ghost mini coralbtn" onClick={onDrop}>{t(lang, "pdf.delete_note")}</button></div></>
         : <button className="notetext" dir="auto" onClick={onEdit}>{n.text || <span className="mute">{t(lang, "pdf.note_hint")}</span>}</button>}
+      {n.ink && <>
+        <div className="small mute">{t(lang, "pdf.hand_check")}</div>
+        {ink && <button className="link small" onClick={() => setSee(!see)} data-testid="pdf-see-ink">{t(lang, see ? "pdf.hide_hand" : "pdf.see_hand")}</button>}
+        {see && ink && <img className="inkpic" alt={t(lang, "pdf.my_hand")} src={"data:image/svg+xml;utf8," + encodeURIComponent(inkSvg(ink, 40).svg)} />}
+      </>}
     </div>
   );
 }
@@ -666,4 +702,18 @@ function Convert({ lang, tab, setDone }: { lang: Lang; tab: Tab; setDone: (d: Do
       )}
     </div>
   );
+}
+
+/** U7: wait this long after the last stroke before reading (more strokes of the same writing may come). */
+const JOIN_WAIT = 2600;
+/** The ink as a PNG (base64, no prefix) for the Photos model: black on white, about 96 px high writing. */
+async function inkPng(m: Mark): Promise<string> {
+  const { svg, w, h } = inkSvg(m);
+  const img = new Image();
+  img.src = "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+  await img.decode();
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  c.getContext("2d")!.drawImage(img, 0, 0);
+  return c.toDataURL("image/png").split(",")[1];
 }

@@ -66,7 +66,7 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   // highlight by dragging over a line, then erase it
   await page.getByTestId("pdf-tool-highlight").click();
   await page.getByTestId("pdf-view").evaluate((e) => { e.scrollTop = 0; }); // typing the note scrolled it into view
-  const pb2 = await pg.boundingBox(); // the "restored" line closed at the first change: the page moved up
+  const pb2 = await pg.boundingBox(); // the page as it is now (the "restored" line stays until its ✕)
   await page.mouse.move(pb2.x + 80 * k, pb2.y + 400 * k);
   await page.mouse.down(); await page.mouse.move(pb2.x + 300 * k, pb2.y + 402 * k, { steps: 4 }); await page.mouse.up();
   const hl = await page.locator(".pdfmarks .mk").count();

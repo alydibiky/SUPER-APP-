@@ -15,6 +15,14 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-08 (30) — Handwriting → typed text in the PDF app (U7, Ali: "yes I want it")
+- **Done:** Draw strokes written close together (≤ 2.5 s, ≤ 36 pt) join one writing (`src/ink.ts`). After a pause it is drawn black on white and read by the installed Photos (vision) model (`pdf_read_ink` → `ChatDesk::read_ink` → `ink_read.rs`; code cleans the answer, and "not writing" or "can't read" add nothing). The result is a "Handwritten" note card beside the nearest sentence with "check it" and "See my handwriting". Erasing the ink removes its card. **Bug fixed:** the "Restored" line vanished at the first edit and moved the page under the pen. Lesson 77. The OCR work (entry 29) is now committed and pushed (833899d).
+- **Tests:** ink generator 10,000/10,000 (seeds 777 and 9001 held-out); answer cleaner 10,000/10,000 (seeds 31 and 99); vitest 38 files 325 passed / 1 skipped; cargo 249 passed / 0 failed / 10 ignored; shot_ink + shot_pdf_app all checks pass.
+- **Not done:** the real reading quality on Ali's handwriting (Arabic and English) is not measured: it needs the PX13 with a vision model loaded. Ali said PX13 measuring is for later.
+- **Waiting on Ali:** nothing new.
+- **Next step:** Task "not sure" marks (Ali: "try to improve it as much as u can"). Build llama-server, get Qwen3-ASR + FLEURS clips, make per-clip jsonl with asr_eval.py, then use sure_pick.py per-language thresholds with tune and held-out sets.
+- **Lesson:** look at the screenshot, not just the checks. The picture showed only one stroke in the card, which led to the page-jump bug.
+
 ### 2026-12-08 (29) — OCR pack + screens built (Ali: "OK combined build"); phone page re-published; helper PDF fixes merged
 - **Done:** OCR-U1–U8 exactly as the combined page: `ocr.json` (16 pinned files, 122.6 MB, made by `scripts/make_ocr_catalog.py`), `ocr_pack.rs` (checked download, safe unzip in Rust, `installed.json` last, Remove), `ocr_app.rs` (download → read at once, read/pause/resume, events), `library.py` (`unread` per book; stand-ins for requests/tqdm; letter list from the model's `inference.yml`), chat `Citations.unread`, screens `OcrParts.tsx` + `ocrText.ts` (gold line, chat line, after-adding card, one ask sheet + failed-check sheet, progress + bottom bar + done note, Settings · Add-ons). Lesson 76. Screenshots `docs/img/ocr_*`.
 - **Measured:** RapidOCR 3.9.2 kept (3.10.1 came out today, ~1 page better: re-measure in 2 weeks). 60 books: found 79.8 %, words 83.4 %, numbers 53.8 %; held-out 30: 84.5 / 83.7 / 59.6 %. Real wheels unpack: 1,937 files, ~290 MB on disk (page said 380).
