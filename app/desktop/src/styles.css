@@ -655,3 +655,8 @@ button.mini { padding: 3px 10px; font-size: .85em; min-height: 0; }
 .cxbtn { min-block-size: 30px; padding: 2px 10px; }
 .trflag-line { background: color-mix(in srgb, var(--amb) 10%, transparent); border-radius: 6px; padding-inline: 4px; }
 .cxchat > div { display: contents; }
+/* TR-U6: the speaker pack's ask (the ASK mock-up) */
+.spktable { inline-size: 100%; border-collapse: collapse; margin-block: 6px; }
+.spktable th, .spktable td { text-align: start; padding: 4px 6px; border-block-end: 1px solid var(--line); }
+.spktable .r { text-align: end; }
+.spktable .num { font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -8,9 +8,9 @@ import { inTauri } from "./engine";
 import type { Item as ModelItem } from "./models";
 
 export interface Line { start: number; end: number; text: string; sure: boolean; language: string; speaker: string }
-export type TrState = "waiting" | "needs_reader" | "needs_model" | "reading" | "done" | "failed";
+export type TrState = "waiting" | "needs_reader" | "needs_model" | "reading" | "naming" | "done" | "failed";
 export interface ItemView { id: string; name: string; from: string; added_ms: number; state: TrState | string; error: string; seconds: number; done_s: number; cut_short: boolean; lines: number; unsure: number; speakers: number }
-export interface Item { id: string; name: string; source: string; from: string; added_ms: number; state: TrState | string; error: string; seconds: number; done_s: number; cut_short: boolean; lines: Line[]; names: Record<string, string>; tabs: Record<string, string>; model: string }
+export interface Item { id: string; name: string; source: string; from: string; added_ms: number; state: TrState | string; error: string; seconds: number; done_s: number; cut_short: boolean; lines: Line[]; names: Record<string, string>; tabs: Record<string, string>; model: string; names_error?: string }
 export type TrEvent = { id: string; view?: ItemView; line?: Line | null; done_s?: number; total_s?: number };
 
 // ---------- pure helpers (tested in tests/transcriber.test.ts) ----------
@@ -69,9 +69,10 @@ export function mono(chs: Float32Array[]): Float32Array {
 }
 
 /** The tag a recording gets in the list. */
-export type Tag = { key: "done" | "waiting" | "reading" | "needs_model" | "needs_reader" | "failed" | "cut"; pct?: number };
+export type Tag = { key: "done" | "waiting" | "reading" | "naming" | "needs_model" | "needs_reader" | "failed" | "cut"; pct?: number };
 export function tagOf(v: Pick<ItemView, "state" | "done_s" | "seconds" | "cut_short">): Tag {
   if (v.state === "reading") return { key: "reading", pct: Math.round(share(v.done_s, v.seconds) * 100) };
+  if (v.state === "naming") return { key: "naming" };
   if (v.state === "done") return { key: v.cut_short ? "cut" : "done" };
   if (v.state === "needs_model" || v.state === "needs_reader" || v.state === "failed" || v.state === "waiting") return { key: v.state };
   return { key: "waiting" };
@@ -193,6 +194,30 @@ export async function onTranscriber(cb: (e: TrEvent) => void): Promise<() => voi
   return () => {};
 }
 
+// ---------- TR-U6: the speaker pack (asked first) ----------
+export interface PackPart { what: string; size: number; licence: string }
+export interface PackView { state: "missing" | "downloading" | "installing" | "installed" | "failed" | "paused" | string; have: number; total: number; error: string; parts: PackPart[] }
+let previewPack: PackView = {
+  state: "missing", have: 0, total: 53966322, error: "",
+  parts: [{ what: "Speaker finder (sherpa-onnx)", size: 19691183, licence: "Apache-2.0" }, { what: "Finds where a voice starts and stops", size: 5993974, licence: "MIT" }, { what: "Voice fingerprint: tells voices apart", size: 28281165, licence: "CC-BY-4.0" }],
+};
+export async function speakersView(): Promise<PackView | null> {
+  if (inTauri()) return invoke<PackView>("speakers_view").catch(() => null);
+  return { ...previewPack };
+}
+export async function speakersDownload(): Promise<void> {
+  if (inTauri()) { await invoke("speakers_download"); return; }
+  previewPack = { ...previewPack, state: "downloading", have: 21_000_000 };
+}
+export async function speakersPause(): Promise<void> { if (inTauri()) await invoke("speakers_pause"); }
+export async function trName(id: string): Promise<Item> { return invoke<Item>("transcriber_name", { id }); }
+/** "Not now" on the speaker ask is remembered on this laptop (the ask comes back from the 👤 link). */
+const SPK_KEY = "sa_spk_notnow";
+export function spkNotNow(): boolean { try { return localStorage.getItem(SPK_KEY) === "1"; } catch { return false; } }
+export function setSpkNotNow(): void { try { localStorage.setItem(SPK_KEY, "1"); } catch { /* storage off: it asks again next time */ } }
+/** 53966322 → "54 MB" (MB = 1,000,000 bytes, as the download sizes are written). */
+export const mb = (b: number) => (b >= 10_000_000 ? `${Math.round(b / 1_000_000)} MB` : `${(Math.round(b / 100_000) / 10).toFixed(1)} MB`);
+
 // ---------- preview (browser only): Ali's example from the mock-up ----------
 
 const view = (p: Item): ItemView => ({
@@ -268,6 +293,10 @@ export function languages(lines: Line[]): string[] {
   return [...m.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
 }
 // Browser previews only: "?tr=nomodel" shows a recording waiting for the speech model and the download ask.
+// "?tr=nospk": the first recording written before the speaker pack (no names) → the speaker ask shows.
+if (!inTauri() && typeof location !== "undefined" && location.search.includes("tr=nospk")) {
+  preview[0] = { ...preview[0], names: {}, lines: preview[0].lines.map((l) => ({ ...l, speaker: "" })) };
+}
 if (!inTauri() && typeof location !== "undefined" && location.search.includes("tr=nomodel")) {
   previewNoModel();
   preview[2] = { ...preview[2], state: "needs_model" };

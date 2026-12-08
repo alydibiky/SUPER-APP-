@@ -171,3 +171,26 @@ describe("a recording in the chat", () => {
     expect(shapes.size).toBeGreaterThan(20);
   });
 });
+
+describe("TR-U6 speaker pack on the screen", () => {
+  it("sizes as the ask shows them, and the rows add up", async () => {
+    const { mb, tagOf } = await import("../src/transcriber");
+    expect(mb(53966322)).toBe("54 MB");
+    expect(mb(5993974)).toBe("6.0 MB");
+    expect(mb(19691183)).toBe("20 MB");
+    expect(mb(999)).toBe("0.0 MB");
+    expect(19691183 + 5993974 + 28281165).toBe(53966322);
+    expect(tagOf({ state: "naming", done_s: 0, seconds: 10, cut_short: false })).toEqual({ key: "naming" });
+  });
+  it("Not now is remembered, and broken storage never breaks the screen", async () => {
+    const { setSpkNotNow, spkNotNow } = await import("../src/transcriber");
+    const m = new Map<string, string>();
+    (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+    expect(spkNotNow()).toBe(false);
+    setSpkNotNow();
+    expect(spkNotNow()).toBe(true);
+    (globalThis as { localStorage?: unknown }).localStorage = { getItem: () => { throw new Error("off"); }, setItem: () => { throw new Error("full"); }, removeItem: () => {} };
+    expect(spkNotNow()).toBe(false);
+    expect(() => setSpkNotNow()).not.toThrow();
+  });
+});

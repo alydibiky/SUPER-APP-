@@ -142,3 +142,54 @@ def der(truth: list, guess: list, step: float = 0.01, collar: float = 0.0) -> di
     best = best or 0
     return {"der": round((miss + false + best) / max(speech, 1), 4), "missed": miss, "false": false, "confused": best,
             "speech_s": round(speech * step, 2), "true_speakers": len(tn), "found_speakers": len(gn), "match": match}
+
+
+# ---------- how the app calls this (src-tauri/src/speaker_pack.rs, transcriber_app.rs) ----------
+
+def install(wheels: list, site: str) -> dict:
+    """The speaker pack's Python parts (wheels, already checked by SHA-256 in Rust) unpacked into the app's own
+    folder `site` (a wheel is a zip; nothing is installed into Windows or the app's Python itself). Unpacked into a
+    new folder first and swapped in at the end, so a half unpack is never used. Same safe unzip as chat exports."""
+    import shutil
+    from chat_export import safe_unzip
+    tmp = site.rstrip("/\\") + ".new"
+    shutil.rmtree(tmp, ignore_errors=True)
+    os.makedirs(tmp, exist_ok=True)
+    for w in wheels:
+        safe_unzip(w, tmp)
+    if not os.path.isfile(os.path.join(tmp, "sherpa_onnx", "__init__.py")):
+        shutil.rmtree(tmp, ignore_errors=True)
+        return {"error": "pack_broken"}
+    shutil.rmtree(site, ignore_errors=True)
+    os.replace(tmp, site)
+    return {"ok": True}
+
+
+def name(spec: dict) -> dict:
+    """{"wav", "lines", "site", "models", "num_speakers"?} → {"lines": each with "speaker", "turns", "speakers": n}.
+    The lines' text and times are never changed; only "speaker" is set."""
+    import sys
+    site = spec.get("site") or ""
+    if site and site not in sys.path:
+        sys.path.insert(0, site)
+    try:
+        turns = diarize(spec["wav"], spec.get("num_speakers"), spec.get("models"))
+    except (ImportError, FileNotFoundError):
+        return {"error": "no_pack"}
+    except Exception as e:  # noqa: BLE001 - said as a short code; the text is kept without names
+        return {"error": "names_failed", "why": str(e)[:200]}
+    lines = assign(spec.get("lines") or [], turns)
+    return {"lines": lines, "turns": turns, "speakers": len({t["speaker"] for t in turns})}
+
+
+if __name__ == "__main__":
+    import json
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    s = json.load(sys.stdin)
+    if s.get("op") == "install":
+        print(json.dumps(install(s.get("wheels") or [], s["site"])))
+    elif s.get("op") == "name":
+        print(json.dumps(name(s), ensure_ascii=False))
+    else:
+        print(json.dumps({"error": "unknown_op"}))

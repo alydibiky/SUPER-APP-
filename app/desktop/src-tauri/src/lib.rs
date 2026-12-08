@@ -26,6 +26,7 @@ pub mod library_meaning;
 pub mod transcriber_app;
 pub mod transcriber_desk;
 pub mod chat_exports;
+pub mod speaker_pack;
 pub mod money_turn;
 pub mod tester;
 pub mod tester_desk;
@@ -1339,6 +1340,13 @@ pub fn run() {
                     data.as_ref().map(|d| d.join("transcripts")).unwrap_or_else(|| std::path::PathBuf::from("transcripts")),
                     docs_dir.join("Transcripts"),
                 )));
+                // TR-U6: the speaker pack (asked first on the screen), in the app's data
+                if let Ok((files, parts)) = speaker_pack::from_catalog(speaker_pack::CATALOG) {
+                    app.manage(Arc::new(speaker_pack::SpeakerPack::new(
+                        data.as_ref().map(|d| d.join("packs").join("speakers")).unwrap_or_else(|| std::path::PathBuf::from("packs/speakers")),
+                        files, parts, code_tool::python(), script.with_file_name("speakers.py"),
+                    )));
+                }
                 // TR-U8–U10: chat exports, read by chat_export.py (next to transcribe.py)
                 app.manage(Arc::new(chat_exports::ExportDesk::new(
                     code_tool::python(),
@@ -1469,6 +1477,10 @@ pub fn run() {
             transcriber_app::chatx_save,
             transcriber_app::chatx_remove,
             transcriber_app::chatx_sound,
+            transcriber_app::speakers_view,
+            transcriber_app::speakers_download,
+            transcriber_app::speakers_pause,
+            transcriber_app::transcriber_name,
             transcriber_app::transcriber_stop,
             transcriber_app::transcriber_retry,
             transcriber_app::transcriber_rename,

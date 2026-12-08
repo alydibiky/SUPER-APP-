@@ -67,6 +67,23 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   await sideways(p2, tag + " model");
   await p2.getByTestId("tr-model").screenshot({ path: `${out}/transcriber_model_${tag}.png` });
   await p2.close();
+  // TR-U6: the speaker pack asks first (real sizes; the rows add up to the total)
+  const p4 = await open(width, scheme, "?tr=nospk");
+  const sask = clean(await p4.getByTestId("spk-ask").innerText());
+  for (const want of ["Name the speakers? (one-time download)", "Speaker finder (sherpa-onnx) 20 MB Apache-2.0", "Finds where a voice starts and stops 6.0 MB MIT", "Voice fingerprint: tells voices apart 28 MB CC-BY-4.0: free for business, credited in About", "About 54 MB in all, checked (SHA-256) before use.", "Download 54 MB"])
+    if (!sask.includes(want)) fail(`${tag}: speaker ask lacks "${want}": ${sask}`);
+  if ((await p4.getByTestId("spk-link").count()) !== 1) fail(`${tag}: no "Name the speakers…" link on a recording without names`);
+  await sideways(p4, tag + " speakers");
+  await p4.getByTestId("spk-ask").screenshot({ path: `${out}/transcriber_speakers_${tag}.png` });
+  await p4.getByTestId("spk-yes").click();
+  if (!clean(await p4.getByTestId("spk-ask").innerText()).includes("Getting the speaker pack… 21 MB of 54 MB")) fail(`${tag}: speaker download progress`);
+  await p4.close();
+  const p5 = await open(width, scheme, "?tr=nospk");
+  await p5.getByTestId("spk-no").click();
+  if ((await p5.getByTestId("spk-ask").count()) !== 0) fail(`${tag}: Not now didn't close the ask`);
+  await p5.getByTestId("spk-link").click();
+  if ((await p5.getByTestId("spk-ask").count()) !== 1) fail(`${tag}: the link didn't bring the ask back`);
+  await p5.close();
   // TR-U8–U10: a WhatsApp chat as one readable record (W1 + W2 + W3)
   const p3 = await open(width, scheme);
   if ((await p3.getByTestId("cx-item").count()) !== 1) fail(`${tag}: chats in the list`);

@@ -3696,3 +3696,58 @@ let vt = voice_text(v, items.get(&v.item));
 - record / سجل
 
 **Measured:** opening exports (Python): 10,000 + held-out 2,500: 0 wrong (87 % / 96 % different shapes). The record (Rust): 10,000 + held-out 2,500: every message once, in order, each voice note exactly its own text and tag; 148 / 129 shapes. Screen helpers: 10,000 + held-out: all pass. Screenshots light/dark, 1280 + 390: all checks pass.
+
+
+### Lesson 73d — Speaker names: who said which line (TR-U6) (أسماء المتكلمين: مين قال أنهي سطر)
+
+#### Part 1 (by the helper AI): telling voices apart, and giving each line its speaker
+1. **Analogy:** a meeting's minutes-taker who can't see the room. First they notice *when* a voice starts and stops; then,
+   for each stretch, they compare the voice to the ones heard before ("sounds like the first man"); last, each written
+   line gets the name of whoever was talking longest while it was said.
+   **Real explanation:** a small model (segmentation) marks speech; a second (CAM++) turns each stretch into a "voice
+   fingerprint" (embedding / بصمة صوت), a list of numbers; fingerprints that are close are grouped (clustering / تجميع)
+   as one speaker. `assign()` then matches transcript lines to these turns by overlap in time.
+2. **Key code** (`speakers.py`):
+   ```python
+   for s, e, who in ts:                       # turns, sorted by start time
+       if s > b or (s == b and b > a):        # this turn starts after the line ends: no later one can overlap
+           break
+       share = (min(b, e) - max(a, s)) if b > a else (1.0 if s <= a < e else 0.0)  # shared seconds; a 0-length line: "talking right then?"
+       if share > 0:                          # touching edges share 0 seconds: they don't count
+           got[who] = got.get(who, 0.0) + share   # add up all turns of the same person
+           first.setdefault(who, s)           # when this person first spoke in the line (for ties)
+   best = min(got, key=lambda w: (-round(got[w], 9), first[w], w)) if got else ""  # most time, then earliest, then name
+   ```
+3. **Safety:** the recording never leaves the laptop; the pack downloads only after Ali says yes and every file is
+   checked by size + SHA-256 before use. Broken times never crash: that line just gets no name. A wrong name is a
+   *label*, never a change to the text; Ali can rename speakers. Licences: MIT + Apache-2.0 + CC-BY-4.0 (credit in About).
+4. **How it looks:** `Speaker 1  0:00  يا باشمهندس الونش الـ 100 طن وصل…` / `Speaker 2  0:13  تمام، استخدم الألواح…`
+   (see R2 on `mockups/transcriber_options.html`).
+5. **Practice task for Ali:** two turns: Hany 0–5 s, Ali 5–9 s. Which name does a line from 4 s to 8 s get, and why?
+   (Answer: Ali: 3 s with Ali vs 1 s with Hany.) Then: what does a line from 9 s to 12 s get? (Nobody, `""`: it only touches.)
+6. **Terms:** speaker diarization / "مين اتكلم امتى"; embedding / بصمة الصوت (أرقام); clustering / تجميع؛ overlap / تداخل
+   في الوقت؛ tie / تعادل؛ held-out set / اختبار بأرقام جديدة محدش شافها.
+
+#### Part 2: the one-time download and naming each recording
+**1. Analogy.** Like buying a new tool for your workshop: the shop tells you its price and size first, you say yes, and before you use it you check it's the right part (the SHA-256 is its serial number). Until every part is checked, the tool isn't "installed".
+**Real explanation:** `speaker_pack.rs` reads the five files from `speakers.json` (pinned commits, sizes, SHA-256), downloads each one with the same safe downloader as the models (resume, size check, checksum), then `speakers.py install` unpacks the two Python wheels into the app's own folder. A wheel is a zip file, so nothing is installed into Windows. `installed.json` is written last. After each recording is written out, the worker runs `speakers.py name`. Code then checks that the lines came back with the same text and times, and that only names were added.
+
+**2. Key code** (`speaker_pack.rs`):
+```rust
+let got: Vec<Line> = serde_json::from_value(r["lines"].clone())?;   // the lines, with names
+if got.len() != lines.len()                                          // same number of lines…
+    || got.iter().zip(lines).any(|(a, b)| a.text != b.text           // …same words…
+        || a.start != b.start || a.end != b.end) {                   // …same times
+    return Err("names_changed_text".into());                         // else: keep the text without names
+}
+```
+
+**3. Safety.** Asks first, with every part, its size and its licence (rows add up to the 54 MB shown; a test checks it). A wrong file is deleted and nothing counts as installed. Pause keeps what came. Remove deletes only the pack's folder. If naming fails, the text is kept as written and a line says why.
+
+**4. How it looks.** ![The speaker ask](img/transcriber_speakers_light_1280.png)
+
+**5. Practice task.** In `tests/speaker_pack.rs`, add a check that `from_catalog` gives the segmentation model the name `segmentation.onnx` and that its URL contains its pinned commit `9403a690`.
+
+**6. Terms.** wheel / ملف بايثون جاهز (zip); checksum / بصمة الملف؛ marker file / ملف علامة؛ diarization / مين اتكلم امتى.
+
+**Measured:** naming rule 10,000 + held-out 2,500: 100 % (helper). Real mixes: 98 % speaker count right, 97.7 % lines named right, 0 % people mixed up (helper, 100 + 100). End to end in the app's way here: 10 of 10 two-person recordings named right; 15–32 s of sound took 1.9–4.8 s on this cloud box (the PX13 is still to be measured).

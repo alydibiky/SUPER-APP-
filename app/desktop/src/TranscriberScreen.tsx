@@ -9,7 +9,8 @@ import { t, type Lang } from "./i18n";
 import {
   clock, errKey, isArabic, languages, mergeLines, plainText, share, speechDownload, speechView, startRecording, tagOf, trAddChips, trGet, trList,
   trPick, trRecord, trRemove, trRename, trRetry, trSave, trSound, trStop, trToLibrary, whenText, who, onTranscriber,
-  type Item, type ItemView, type Recorder,
+  mb, setSpkNotNow, speakersDownload, speakersPause, speakersView, spkNotNow, trName,
+  type Item, type ItemView, type PackView, type Recorder,
 } from "./transcriber";
 import type { Item as ModelItem } from "./models";
 import { ChatExportView } from "./ChatExportView";
@@ -22,6 +23,9 @@ export function TranscriberScreen({ lang, open }: { lang: Lang; open?: { id: str
   const [item, setItem] = useState<Item | null>(null);
   const [model, setModel] = useState<ModelItem | null>(null);
   const [askModel, setAskModel] = useState(false);
+  const [pack, setPack] = useState<PackView | null>(null);
+  const [askSpk, setAskSpk] = useState(false);
+  const [spkSeen, setSpkSeen] = useState(spkNotNow());
   const [rec, setRec] = useState<{ r: Recorder; t0: number } | null>(null);
   const [recTick, setRecTick] = useState(0);
   const [note, setNote] = useState("");
@@ -43,7 +47,16 @@ export function TranscriberScreen({ lang, open }: { lang: Lang; open?: { id: str
     setSel((s) => (s && (l.some((x) => x.id === s) || cs.some((x) => x.id === s)) ? s : newest));
   }).catch(() => setList([]));
   const loadModel = () => speechView().then(setModel).catch(() => {});
-  useEffect(() => { refresh(); loadModel(); }, []);
+  const loadPack = () => speakersView().then((p) => {
+    setPack((old) => { if (old && old.state !== "installed" && p?.state === "installed") setNote("✓ " + t(lang, "spk.done")); return p; });
+  }).catch(() => {});
+  useEffect(() => { refresh(); loadModel(); loadPack(); }, []);
+  // the speaker pack's download: its progress until it is there
+  useEffect(() => {
+    if (pack?.state !== "downloading" && pack?.state !== "installing") return;
+    const h = setInterval(loadPack, 1000);
+    return () => clearInterval(h);
+  }, [pack?.state]);
   const isChat = (id: string | null) => !!id && chats.some((x) => x.id === id);
   useEffect(() => { setNaming(null); setNote(""); setLibs(null); if (sel && !isChat(sel)) trGet(sel).then(setItem).catch(() => setItem(null)); else setItem(null); }, [sel]);
   const openSeen = useRef(0);
@@ -143,6 +156,7 @@ export function TranscriberScreen({ lang, open }: { lang: Lang; open?: { id: str
   const dl = model?.state === "downloading";
   const anyWaitModel = list?.some((x) => x.state === "needs_model");
   const sub = (x: ItemView) => {
+    if (x.state === "naming") return t(lang, "tr.naming");
     if (x.state === "reading") return t(lang, "tr.readingOf", { done: Math.round(x.done_s / 60), all: Math.max(1, Math.round(x.seconds / 60)) });
     if (x.state === "waiting") return t(lang, "tr.waiting");
     if (x.state === "needs_reader") return t(lang, "tr.needsReader");
@@ -174,6 +188,27 @@ export function TranscriberScreen({ lang, open }: { lang: Lang; open?: { id: str
           )}
           {dl && <div className="mute small">{t(lang, "tr.modelGetting", { have: (model!.have_mb / 1024).toFixed(1), gb: (model!.size_mb / 1024).toFixed(1) })}</div>}
           {model?.state === "failed" && <div className="warn small">{model.error}</div>}
+        </div>
+      )}
+      {pack && pack.state !== "installed" && (askSpk || ["downloading", "installing", "failed", "paused"].includes(pack.state) || (!spkSeen && !!list?.some((x) => x.state === "done" && x.speakers === 0))) && (
+        <div className="card ask" data-testid="spk-ask">
+          <b>{t(lang, "spk.ask")}</b>
+          <table className="spktable small">
+            <thead><tr><th>{t(lang, "spk.part")}</th><th className="r">{t(lang, "spk.size")}</th><th>{t(lang, "spk.licence")}</th></tr></thead>
+            <tbody>{pack.parts.map((p) => <tr key={p.what}><td>{p.what}</td><td className="r num">{mb(p.size)}</td><td>{p.licence === "CC-BY-4.0" ? t(lang, "spk.cc") : p.licence}</td></tr>)}</tbody>
+          </table>
+          <div className="mute small">{t(lang, "spk.sub", { mb: mb(pack.total) })}</div>
+          {pack.state === "downloading" || pack.state === "installing" ? (<>
+            <div className="bar" role="progressbar" aria-valuenow={Math.round(share(pack.have, pack.total) * 100)}><i style={{ inlineSize: share(pack.have, pack.total) * 100 + "%" }} /></div>
+            <div className="row"><span className="mute small grow">{pack.state === "installing" ? t(lang, "spk.installing") : t(lang, "spk.getting", { have: mb(pack.have), mb: mb(pack.total) })}</span>
+              {pack.state === "downloading" && <button type="button" className="ghost" onClick={() => speakersPause().then(loadPack)} data-testid="spk-pause">{t(lang, "spk.pause")}</button>}</div>
+          </>) : (
+            <div className="row">
+              <button type="button" className="gold" onClick={() => speakersDownload().then(loadPack).catch(() => loadPack())} data-testid="spk-yes">{pack.state === "paused" ? t(lang, "spk.resume") : t(lang, "spk.yes", { mb: mb(pack.total) })}</button>
+              <button type="button" className="ghost" onClick={() => { setSpkNotNow(); setSpkSeen(true); setAskSpk(false); }} data-testid="spk-no">{t(lang, "tr.notNow")}</button>
+            </div>
+          )}
+          {pack.state === "failed" && <div className="warn small">{t(lang, "spk.failed", { why: pack.error })}</div>}
         </div>
       )}
       <div className="row wrap">
@@ -233,6 +268,12 @@ export function TranscriberScreen({ lang, open }: { lang: Lang; open?: { id: str
             {v.state === "failed" && <div className="card small warn" data-testid="tr-failed">{t(lang, errKey(item.error))}{item.lines.length > 0 && " " + t(lang, "tr.keptSoFar", { at: clock(item.done_s) })}</div>}
             {item.cut_short && <div className="card small warn" data-testid="tr-cut">{t(lang, "tr.cutShort")}</div>}
             {v.unsure > 0 && <p className="mute small"><span className="trsure-key" /> {t(lang, "tr.unsureHelp")}</p>}
+            {v.state === "done" && item.lines.length > 0 && v.speakers === 0 && pack && (
+              pack.state === "installed"
+                ? <button type="button" className="ghost" onClick={() => trName(item.id).then((it) => { setItem(it); refresh(); }).catch((e) => setNote(t(lang, "spk.nameFailed", { why: String(e) })))} data-testid="spk-name">👤 {t(lang, "spk.nameNow")}</button>
+                : <button type="button" className="link small" onClick={() => setAskSpk(true)} data-testid="spk-link">{t(lang, "spk.link")}</button>
+            )}
+            {item.names_error && <p className="warn small">{t(lang, "spk.nameFailed", { why: item.names_error })}</p>}
             {item.lines.length === 0 ? (
               <p className="mute">{v.state === "reading" ? t(lang, "tr.firstLines") : sub(v)}</p>
             ) : (

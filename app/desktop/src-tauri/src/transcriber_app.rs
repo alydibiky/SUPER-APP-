@@ -90,6 +90,7 @@ fn work(app: &tauri::AppHandle, d: &TranscriberDesk, it: &mut Item) {
     });
     match r {
         Ok(()) => {
+            name_speakers(app, d, it);
             it.state = "done".into();
             let _ = d.save(it);
             tell(app, it);
@@ -101,6 +102,35 @@ fn work(app: &tauri::AppHandle, d: &TranscriberDesk, it: &mut Item) {
             fail(app, d, it, if e == "slow" || e == "stopped" { &e } else { "helper" });
         }
     }
+}
+
+/// TR-U6: with the speaker pack installed, each line gets its speaker ("Speaker 1"…; Ali renames them).
+/// Without it, or if it fails, the text stays as written (never lost), and `names_error` says why.
+fn name_speakers(app: &tauri::AppHandle, d: &TranscriberDesk, it: &mut Item) {
+    let Some(pack) = app.try_state::<Arc<crate::speaker_pack::SpeakerPack>>() else { return };
+    if !pack.installed() || it.lines.is_empty() { return; }
+    let Some(wav) = d.sound_path(&it.id) else { return };
+    it.state = "naming".into();
+    let _ = d.save(it);
+    tell(app, it);
+    match pack.name(&wav, &it.lines) {
+        Ok(lines) => { it.lines = lines; it.names_error.clear(); }
+        Err(e) => it.names_error = e,
+    }
+}
+
+/// After the pack's download: recordings already written get their names too (one at a time, in the background).
+pub fn name_all_done(app: tauri::AppHandle) {
+    std::thread::spawn(move || {
+        let Ok(d) = desk(&app) else { return };
+        for mut it in d.items().into_iter().filter(|i| i.state == "done" && !i.lines.is_empty() && i.lines.iter().all(|l| l.speaker.is_empty())) {
+            if *d.busy.lock().unwrap() == it.id { continue; }
+            name_speakers(&app, &d, &mut it);
+            it.state = "done".into();
+            let _ = d.save(&it);
+            tell(&app, &it);
+        }
+    });
 }
 
 /// The models' download finished: recordings waiting for the speech model go back in the queue.
@@ -553,5 +583,50 @@ pub async fn chatx_sound(app: tauri::AppHandle, id: String, n: u64) -> Result<ta
         let len = std::fs::metadata(&p).map_err(|_| "not_found".to_string())?.len();
         if len > 64 * 1024 * 1024 { return Err("too_big".into()); }
         std::fs::read(&p).map(tauri::ipc::Response::new).map_err(|_| "not_found".to_string())
+    }).await.map_err(|e| e.to_string())?
+}
+
+// ---------- TR-U6: the speaker pack (asked first on the screen) ----------
+
+fn pack(app: &tauri::AppHandle) -> Result<Arc<crate::speaker_pack::SpeakerPack>, String> {
+    app.try_state::<Arc<crate::speaker_pack::SpeakerPack>>().map(|d| d.inner().clone()).ok_or_else(|| "no_helper".to_string())
+}
+
+#[tauri::command]
+pub fn speakers_view(app: tauri::AppHandle) -> Result<crate::speaker_pack::PackView, String> { Ok(pack(&app)?.view()) }
+
+/// Ali said yes: download (in the background), then name the recordings already written.
+#[tauri::command]
+pub fn speakers_download(app: tauri::AppHandle) -> Result<(), String> {
+    let p = pack(&app)?;
+    if matches!(p.view().state.as_str(), "downloading" | "installing") { return Ok(()); }
+    std::thread::spawn(move || {
+        let free = superapp_engine::download::free_space(&p.dir.parent().map(|d| d.to_path_buf()).unwrap_or_else(|| p.dir.clone()));
+        if p.get(&superapp_engine::download::Web::default(), free, std::time::Duration::from_secs(3)).is_ok() {
+            name_all_done(app);
+        }
+    });
+    Ok(())
+}
+
+#[tauri::command]
+pub fn speakers_pause(app: tauri::AppHandle) -> Result<(), String> {
+    pack(&app)?.cancel.store(true, std::sync::atomic::Ordering::SeqCst);
+    Ok(())
+}
+
+/// One recording again (e.g. after the pack arrived, or to try once more after names_failed).
+#[tauri::command]
+pub async fn transcriber_name(app: tauri::AppHandle, id: String) -> Result<Item, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let d = desk(&app)?;
+        let mut it = d.get(&id).ok_or("unknown")?;
+        if it.state != "done" { return Err("busy".into()); }
+        if !pack(&app)?.installed() { return Err("no_pack".into()); }
+        name_speakers(&app, &d, &mut it);
+        it.state = "done".into();
+        d.save(&it)?;
+        tell(&app, &it);
+        Ok(it)
     }).await.map_err(|e| e.to_string())?
 }

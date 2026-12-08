@@ -74,6 +74,9 @@ pub struct Item {
     pub tabs: std::collections::BTreeMap<String, String>,
     #[serde(default)]
     pub model: String,
+    /// TR-U6: naming the speakers didn't work (the text is kept, without names): a short code
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub names_error: String,
 }
 
 /// The list on the screen: no lines (they can be long).
