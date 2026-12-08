@@ -186,3 +186,20 @@ fn generator_sample_2500() { let f = generator(11, 2_500); assert!(f.is_empty(),
 #[test]
 #[ignore]
 fn generator_10000_and_held_out() { for s in [12, 88_001] { let f = generator(s, 10_000); println!("seed {s}: {} failures", f.len()); assert!(f.is_empty(), "{f:#?}"); } }
+
+/// Windows error 203 on the CI (2026-12-08): the box's environment list was unsorted and lacked
+/// LOCALAPPDATA. The list is now built in one place; this keeps its shape right.
+#[test]
+fn env_block_is_sorted_and_ends_twice() {
+    let v: Vec<(String, String)> = [("SystemRoot", "C:\\Windows"), ("TEMP", "D:\\a b\\tmp"), ("PATH", "x"), ("LOCALAPPDATA", "C:\\Users\\علي\\AppData\\Local"), ("appdata", "y"), ("APPDATA", "z")]
+        .iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect();
+    let b = superapp_codebox::env_block(&v);
+    assert_eq!(&b[b.len() - 2..], &[0, 0]);
+    let text = String::from_utf16(&b[..b.len() - 2]).unwrap();
+    let names: Vec<&str> = text.split('\0').map(|s| s.split('=').next().unwrap()).collect();
+    assert_eq!(names, ["APPDATA", "LOCALAPPDATA", "PATH", "SystemRoot", "TEMP"]);
+    assert!(text.contains("APPDATA=z") && !text.contains("=y") && text.contains("علي"));
+    assert_eq!(superapp_codebox::env_block(&[]), vec![0, 0]);
+}

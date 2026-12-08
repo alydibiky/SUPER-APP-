@@ -163,17 +163,22 @@ fn launch(sc: &SECURITY_CAPABILITIES, python: &Path, runner: &Path, dir: &Path, 
         let sysroot = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into());
         let tmp = dir.join("tmp");
         let py_dir = python.parent().map(|d| d.display().to_string()).unwrap_or_default();
-        let env: Vec<u16> = [
-            format!("SystemRoot={sysroot}"),
-            format!("TEMP={}", tmp.display()),
-            format!("TMP={}", tmp.display()),
-            "PYTHONIOENCODING=utf-8".into(),
-            format!("PATH={py_dir};{sysroot}\\System32"),
-        ]
-        .iter()
-        .flat_map(|s| s.encode_utf16().chain(Some(0)))
-        .chain(Some(0))
-        .collect();
+        // Windows adds its own box folders to this list when it starts a process in the box
+        // (AppContainer): it looks for LOCALAPPDATA and USERPROFILE there, and fails with error 203
+        // ("environment option not found") when they are missing. The names must also be sorted.
+        let mut vars: Vec<(String, String)> = vec![
+            ("SystemRoot".into(), sysroot.clone()),
+            ("TEMP".into(), tmp.display().to_string()),
+            ("TMP".into(), tmp.display().to_string()),
+            ("PYTHONIOENCODING".into(), "utf-8".into()),
+            ("PATH".into(), format!("{py_dir};{sysroot}\\System32")),
+        ];
+        for k in ["LOCALAPPDATA", "USERPROFILE", "APPDATA", "SystemDrive", "USERNAME"] {
+            if let Ok(v) = std::env::var(k) {
+                vars.push((k.into(), v));
+            }
+        }
+        let env = crate::env_block(&vars);
         let cwd = w(dir.as_os_str());
         let mut pi: PROCESS_INFORMATION = std::mem::zeroed();
         let flags = EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT;
