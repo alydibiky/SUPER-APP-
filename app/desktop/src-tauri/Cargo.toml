@@ -32,6 +32,8 @@ jiff = { version = "=1.1.0", default-features = false, features = ["std", "tz-sy
 ureq = "=3.5.2"
 # Phone link (Ali's U1, U3–U7, OK 2026-12-08): pairing + the encrypted link (iroh inside, see app/phonelink).
 superapp_phonelink = { path = "../../phonelink" }
+# base64 MIT OR Apache-2.0 (already in the build through Tauri): a voice note from the phone arrives as base64 text
+base64 = "=0.22.1"
 # The QR code shown on Settings → Phone link (MIT OR Apache-2.0), drawn as SVG only. Exact version.
 qrcode = { version = "=0.15.0", default-features = false, features = ["std", "svg"] }
 # Already in the app through Tauri; named here for the phone link's waiting and timers.

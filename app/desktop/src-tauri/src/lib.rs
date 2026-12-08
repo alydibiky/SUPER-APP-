@@ -1306,7 +1306,15 @@ pub fn run() {
                 })
             };
             app.manage(recipe());
-            app.manage(phone_app::PhoneChat::new(recipe.clone(), data.as_ref().map(|d| d.join("phone").join("asked.json"))));
+            {
+                // the phone's chats, voice notes (→ the Transcriber) and offline copy (chats + chosen libraries)
+                let pc = phone_app::PhoneChat::new(recipe.clone(), data.as_ref().map(|d| d.join("phone").join("asked.json")));
+                let pc = match &data {
+                    Some(d) => pc.with_extras(Arc::new(phone_app::AppExtras { app: app.handle().clone() }), d.join("phone").join("voice")),
+                    None => pc,
+                };
+                app.manage(pc);
+            }
             // LIB-U9: watched folders, looked at every minute while the app runs (only libraries Ali switched on):
             // new books are added by themselves; books taken out are only reported (the screen asks Ali first)
             {

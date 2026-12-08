@@ -12,7 +12,7 @@ use tauri::{Emitter, Manager};
 /// The speech model's own small list (never chosen to chat), like the meaning model's.
 pub struct SpeechDesk(pub ModelsDesk);
 
-fn desk(app: &tauri::AppHandle) -> Result<Arc<TranscriberDesk>, String> {
+pub(crate) fn desk(app: &tauri::AppHandle) -> Result<Arc<TranscriberDesk>, String> {
     app.try_state::<Arc<TranscriberDesk>>().map(|d| d.inner().clone()).ok_or_else(|| "no_helper".to_string())
 }
 

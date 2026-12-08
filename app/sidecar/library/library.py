@@ -1018,6 +1018,15 @@ def op_passage_keys(db) -> dict:
     return {"keys": [[pid, passage_key(t)] for pid, t in db.execute("SELECT id, text FROM passages ORDER BY id")]}
 
 
+def op_offline(db) -> dict:
+    """The phone's offline copy (Ali's F5 / U5): every passage with its book, the page as the book shows it, and its
+    search words worked out here by the same rules as the index (the phone only cleans what Ali types)."""
+    rows = db.execute("SELECT b.title, COALESCE(p.label, CAST(s.page AS TEXT)), s.text FROM passages s "
+                      "JOIN books b ON b.id = s.book LEFT JOIN pages p ON p.book = s.book AND p.page = s.page "
+                      "ORDER BY s.book, s.page, s.id")
+    return {"passages": [{"book": t, "page": str(lab), "text": x, "words": words(x)} for t, lab, x in rows]}
+
+
 def op_passage_texts(db, ids: list) -> dict:
     out = {}
     for k in range(0, len(ids), 500):
@@ -1444,6 +1453,8 @@ def run(spec: dict, lib_dir: str) -> dict:
             return op_by_book(db, str(spec.get("question", ""))[:2000], int(spec.get("per_book", 2)), int(spec.get("books", 10)), spec.get("meaning"))
         if op == "ocr":
             return op_ocr(db, int(spec.get("book", -1)), True, str(spec.get("ocr_dir", "")))
+        if op == "offline":
+            return op_offline(db)
         if op == "passage_keys":
             return op_passage_keys(db)
         if op == "passage_texts":

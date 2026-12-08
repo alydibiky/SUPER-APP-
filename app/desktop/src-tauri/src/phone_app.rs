@@ -52,6 +52,12 @@ pub type Answer<'a> = &'a dyn Fn(&crate::chat::ChatDesk, &str, &mut dyn FnMut(cr
 /// - `ask` {id, chat?, text, today?, clock?}: a question, continuing `chat` (or a new chat). Every step of the
 ///   answer goes back as {"ev": …}; the last part is {"done": true, "chat": id, "answer": …}. The same `id` sent
 ///   again (the phone lost the line) is never answered twice: the kept result goes back.
+/// - `voice` {id, name, data}: a voice note (base64) → the laptop's Transcriber, like a dropped file; the answer is
+///   {"voice": its Transcriber id}. Sent twice (lost line) → added once.
+/// - `result` {voice}: how a voice note the phone sent is going; once written, its lines (times, coloured words).
+///   Only voice notes the phone sent itself can be read this way.
+/// - `sync` {libs?}: the offline copy (Ali's F5 / U5): every chat, and the libraries named in `libs`, each passage
+///   with its search words; plus the names of all libraries, so the phone can offer them.
 pub struct PhoneChat {
     recipe: Arc<dyn Fn() -> crate::chat::ChatDesk + Send + Sync>,
     /// one phone question at a time
@@ -59,12 +65,175 @@ pub struct PhoneChat {
     seen: Mutex<superapp_phonelink::queue::Seen>,
     /// where the taken ids are kept, so a restart never answers one twice (None in tests)
     seen_file: Option<PathBuf>,
+    /// the Transcriber and the libraries (None: `voice`, `result` and `sync`'s libraries answer "not_yet")
+    extras: Option<Arc<dyn PhoneExtras>>,
+    /// where the phone's voice notes are kept (the Transcriber only reads them)
+    inbox: Option<PathBuf>,
+}
+
+/// What the phone link uses from the rest of the app besides chats. The app gives the real Transcriber and
+/// libraries (`AppExtras`); tests give their own.
+pub trait PhoneExtras: Send + Sync {
+    /// a voice note file → the Transcriber's queue (from "phone"); its id
+    fn add_voice(&self, path: &std::path::Path) -> Result<String, String>;
+    fn voice(&self, id: &str) -> Option<crate::transcriber_desk::Item>;
+    fn library_names(&self) -> Vec<String>;
+    /// one library's passages with their words; None = no library by that name
+    fn library(&self, name: &str) -> Option<Result<Vec<superapp_phonelink::offline::Passage>, String>>;
+}
+
+/// The biggest offline copy sent in one go: 1 MB under the link's frame limit (the rest is the message around it).
+pub const SYNC_MAX: usize = superapp_phonelink::link::MAX_FRAME - 1024 * 1024;
+
+/// A voice note's file name, made safe for the laptop's disk; None when it is not a recording the app can read.
+pub fn voice_name(name: &str) -> Option<String> {
+    let safe = crate::transcriber_desk::safe_file_name(name.rsplit(['/', '\\']).next().unwrap_or(""));
+    let p = std::path::Path::new(&safe);
+    let ext = p.extension()?.to_str()?.to_lowercase();
+    let stem = p.file_stem()?.to_str()?.trim();
+    if stem.is_empty() || !crate::transcriber_desk::SOUND_ENDS.contains(&ext.as_str()) { return None; }
+    // Windows keeps some names for devices (CON, NUL, COM1…): such a file can't be written
+    let up = stem.split('.').next().unwrap_or("").to_uppercase();
+    let device = ["CON", "PRN", "AUX", "NUL"].contains(&up.as_str())
+        || ((up.starts_with("COM") || up.starts_with("LPT")) && up.len() == 4 && up.as_bytes()[3].is_ascii_digit());
+    Some(if device { format!("_{safe}") } else { safe })
+}
+
+/// The real Transcriber and libraries.
+pub struct AppExtras { pub app: tauri::AppHandle }
+
+impl PhoneExtras for AppExtras {
+    fn add_voice(&self, path: &std::path::Path) -> Result<String, String> {
+        crate::transcriber_app::add_paths(&self.app, &[path.to_path_buf()], "phone").into_iter().next().map(|v| v.id).ok_or_else(|| "not_added".into())
+    }
+    fn voice(&self, id: &str) -> Option<crate::transcriber_desk::Item> { crate::transcriber_app::desk(&self.app).ok()?.get(id) }
+    fn library_names(&self) -> Vec<String> {
+        crate::lib_desk_of(&self.app).map(|d| d.list().into_iter().map(|l| l.name).collect()).unwrap_or_default()
+    }
+    fn library(&self, name: &str) -> Option<Result<Vec<superapp_phonelink::offline::Passage>, String>> {
+        let d = crate::lib_desk_of(&self.app).ok()?;
+        offline_passages(&d, name)
+    }
+}
+
+/// One library's passages for the phone, by its name (library.py `offline`); None = no library by that name.
+pub fn offline_passages(d: &crate::library_desk::LibraryDesk, name: &str) -> Option<Result<Vec<superapp_phonelink::offline::Passage>, String>> {
+    let l = d.list().into_iter().find(|l| l.name == name)?;
+    Some(d.call(&l, &serde_json::json!({ "op": "offline" }))
+        .and_then(|v| serde_json::from_value(v["passages"].clone()).map_err(|e| e.to_string())))
 }
 
 impl PhoneChat {
     pub fn new(recipe: Arc<dyn Fn() -> crate::chat::ChatDesk + Send + Sync>, seen_file: Option<PathBuf>) -> Self {
         let seen = seen_file.as_ref().and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-        PhoneChat { recipe, one: Mutex::new(()), seen: Mutex::new(seen), seen_file }
+        PhoneChat { recipe, one: Mutex::new(()), seen: Mutex::new(seen), seen_file, extras: None, inbox: None }
+    }
+
+    /// The Transcriber and libraries, and the folder the phone's voice notes are written to.
+    pub fn with_extras(mut self, extras: Arc<dyn PhoneExtras>, inbox: PathBuf) -> Self {
+        self.extras = Some(extras);
+        self.inbox = Some(inbox);
+        self
+    }
+
+    /// Take an id once (false: it was taken before; its kept answer, or "working", has been sent).
+    fn take_once(&self, key: &str, out: &mut dyn FnMut(serde_json::Value)) -> bool {
+        let mut seen = self.seen.lock().unwrap();
+        if seen.take(key) { return true; }
+        match seen.result(key).and_then(|r| serde_json::from_str::<serde_json::Value>(r).ok()) {
+            Some(r) => out(r),
+            None => out(serde_json::json!({ "error": "working" })),
+        }
+        false
+    }
+    fn release(&self, key: &str) { self.seen.lock().unwrap().ids.retain(|(x, _)| x != key); }
+    fn finish(&self, key: &str, r: &serde_json::Value) {
+        let mut seen = self.seen.lock().unwrap();
+        seen.finish(key, &r.to_string());
+        self.keep_seen(&seen);
+    }
+
+    fn voice(&self, body: &serde_json::Value, out: &mut dyn FnMut(serde_json::Value)) {
+        use base64::Engine;
+        use serde_json::json;
+        let s = |k: &str| body.get(k).and_then(|v| v.as_str());
+        let (Some(extras), Some(inbox)) = (&self.extras, &self.inbox) else { return out(json!({ "error": "not_yet" })) };
+        let (Some(qid), Some(name), Some(data)) = (s("id"), s("name"), s("data")) else { return out(json!({ "error": "bad" })) };
+        let key = format!("voice:{qid}");
+        if !self.take_once(&key, out) { return; }
+        let Some(name) = voice_name(name) else { self.release(&key); return out(json!({ "error": "not_sound" })) };
+        let bytes = match base64::engine::general_purpose::STANDARD.decode(data.trim()) {
+            Ok(b) if !b.is_empty() => b,
+            _ => { self.release(&key); return out(json!({ "error": "bad" })) }
+        };
+        // a new file each time: never replaces one already there
+        let mut path = inbox.join(&name);
+        let mut k = 1;
+        while path.exists() {
+            let p = std::path::Path::new(&name);
+            let stem = p.file_stem().and_then(|x| x.to_str()).unwrap_or("voice");
+            let ext = p.extension().and_then(|x| x.to_str()).unwrap_or("");
+            path = inbox.join(format!("{stem} ({k}).{ext}"));
+            k += 1;
+        }
+        let added = std::fs::create_dir_all(inbox).map_err(|e| e.to_string())
+            .and_then(|_| write_atomic(&path, &bytes).map_err(|e| e.to_string()))
+            .and_then(|_| extras.add_voice(&path));
+        match added {
+            Ok(tid) => {
+                let r = json!({ "voice": tid, "state": "waiting" });
+                self.finish(&key, &r);
+                out(r);
+            }
+            Err(e) => { self.release(&key); out(json!({ "error": "not_added", "detail": e })) }
+        }
+    }
+
+    fn result(&self, body: &serde_json::Value, out: &mut dyn FnMut(serde_json::Value)) {
+        use serde_json::json;
+        let Some(extras) = &self.extras else { return out(json!({ "error": "not_yet" })) };
+        let Some(id) = body.get("voice").and_then(|v| v.as_str()) else { return out(json!({ "error": "bad" })) };
+        match extras.voice(id).filter(|it| it.from == "phone") {
+            Some(it) => {
+                let done = it.state == "done";
+                out(json!({ "result": {
+                    "voice": it.id, "name": it.name, "state": it.state, "error": it.error, "seconds": it.seconds,
+                    "done_s": it.done_s, "cut_short": it.cut_short, "names": it.names,
+                    "lines": if done { json!(it.lines) } else { json!([]) },
+                }}))
+            }
+            None => out(json!({ "error": "not_found" })),
+        }
+    }
+
+    fn sync(&self, body: &serde_json::Value, out: &mut dyn FnMut(serde_json::Value)) {
+        use serde_json::json;
+        use superapp_phonelink::offline::{SavedChat, SavedLib, Saved, Turn};
+        let desk = (self.recipe)();
+        let mut chats = vec![];
+        if let Some(st) = desk.store() {
+            for row in st.list() {
+                let Ok(c) = st.load(&row.id) else { continue };
+                let turns = c.turns.iter().flat_map(|t| [Turn { who: "user".into(), text: t.user.clone() }, Turn { who: "app".into(), text: t.answer.clone() }]).collect();
+                chats.push(SavedChat { id: c.id, title: c.title, updated_ms: c.updated_ms, turns });
+            }
+        }
+        let names = self.extras.as_ref().map(|x| x.library_names()).unwrap_or_default();
+        let want: Vec<String> = body.get("libs").and_then(|v| v.as_array()).into_iter().flatten().filter_map(|v| v.as_str().map(str::to_string)).collect();
+        let (mut libs, mut missing, mut failed) = (vec![], vec![], vec![]);
+        for n in want.iter().fold(Vec::<&String>::new(), |mut a, n| { if !a.contains(&n) { a.push(n) } a }) {
+            match self.extras.as_ref().and_then(|x| x.library(n)) {
+                Some(Ok(passages)) => libs.push(SavedLib { name: n.clone(), passages }),
+                Some(Err(_)) => failed.push(n.clone()),
+                None => missing.push(n.clone()),
+            }
+        }
+        let saved = Saved { updated_ms: now_ms(), chats, libs };
+        let r = json!({ "saved": saved, "libraries": names, "missing": missing, "failed": failed, "mb": superapp_phonelink::offline::size_mb(&saved) });
+        if serde_json::to_vec(&r).map(|v| v.len()).unwrap_or(usize::MAX) > SYNC_MAX {
+            return out(json!({ "error": "too_big", "mb": superapp_phonelink::offline::size_mb(&saved), "max_mb": SYNC_MAX / 1_000_000 }));
+        }
+        out(r)
     }
 
     fn keep_seen(&self, seen: &superapp_phonelink::queue::Seen) {
@@ -135,6 +304,9 @@ impl PhoneChat {
                 out(r);
                 chat
             }
+            Some("voice") => { self.voice(body, out); None }
+            Some("result") => { self.result(body, out); None }
+            Some("sync") => { self.sync(body, out); None }
             _ => { out(json!({ "error": "not_yet" })); None }
         }
     }
