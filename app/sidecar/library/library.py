@@ -233,7 +233,51 @@ def column_order(lines: list, raw: str) -> list:
     return out
 
 
-def pdf_page_text(tp) -> tuple:
+def _page_letters(tp, n: int) -> list:
+    """Each of PDFium's n letters as text. A letter outside the basic set (an emoji 👍, some symbols) takes TWO of
+    PDFium's places (UTF-16), while its text gives it ONE: the whole letter goes at the first place, None at the second."""
+    import pypdfium2.raw as pr
+    out, k = [], 0
+    while k < n:
+        u = pr.FPDFText_GetUnicode(tp.raw, k)
+        if 0xD800 <= u <= 0xDFFF and k + 1 < n:  # its two halves, in either order (seen both ways)
+            v = pr.FPDFText_GetUnicode(tp.raw, k + 1)
+            hi, lo = (u, v) if u <= 0xDBFF else (v, u)
+            if 0xD800 <= hi <= 0xDBFF and 0xDC00 <= lo <= 0xDFFF:
+                out += [chr(0x10000 + ((hi - 0xD800) << 10) + (lo - 0xDC00)), None]
+                k += 2
+                continue
+        out.append(chr(u) if u and not 0xD800 <= u <= 0xDFFF else "\ufffd")
+        k += 1
+    return out
+
+
+def _rtl_word(w: list, raw) -> list:
+    """An Arabic 'word' as drawn (left to right) in reading order. Usually just backwards, but a number or English
+    letters drawn touching it (17.3متر, no space in the PDF) still read left to right: only the Arabic part is turned.
+    A dot or comma between two digits belongs to the number."""
+    def ltr(i):
+        ch = raw[w[i][0]]
+        if ch.isdigit() or (ch.isascii() and ch.isalpha()):
+            return True
+        if ch in ".,٫٬:/%" and 0 < i < len(w) - 1:
+            a, b = raw[w[i - 1][0]], raw[w[i + 1][0]]
+            return (a.isdigit() or a.isascii() and a.isalpha()) and (b.isdigit() or b.isascii() and b.isalpha())
+        return False
+    runs = []
+    for i, c in enumerate(w):
+        k = ltr(i)
+        if runs and runs[-1][0] == k:
+            runs[-1][1].append(c)
+        else:
+            runs.append([k, [c]])
+    out = []
+    for k, cs in runs[::-1]:
+        out += cs if k else cs[::-1]
+    return out
+
+
+def pdf_page_text(tp, skip=None) -> tuple:
     """A PDF page's text in READING order, and for each letter the index PDFium gave it (-1 for a space we add).
 
     PDFium's own order can't be trusted for Arabic: some PDFs (Chrome's and Edge's among them) store Arabic left to
@@ -244,14 +288,22 @@ def pdf_page_text(tp) -> tuple:
       2. words are split where there is a real gap (a space, or a gap wider than a fifth of the line's height);
       3. a line with more Arabic words than English ones reads right to left; English words and numbers that sit
          together inside it keep reading left to right (LTM 1100 stays LTM 1100). An English line reads left to right.
-    PDFium's order is kept BETWEEN lines and blocks, so two-column pages are not mixed together."""
+    PDFium's order is kept BETWEEN lines and blocks, so two-column pages are not mixed together.
+    skip: PDFium places to leave out (the notes printed in a saved copy's margin are read apart from the page)."""
     n = tp.count_chars()
     raw = tp.get_text_range(0, n) if n else ""
-    if len(raw) != n:  # PDFium's letters and its text don't line up: keep the text as it is
-        return raw, list(range(len(raw)))
+    if len(raw) != n:  # an emoji takes two of PDFium's places: read letter by letter (an emoji once sent the whole
+        try:           # page down the "keep PDFium's order" path below, with Arabic words backwards)
+            raw = _page_letters(tp, n)
+        except Exception:
+            return raw, list(range(len(raw)))
+        if len(raw) != n:  # PDFium's letters and its text don't line up: keep the text as it is
+            return "".join(c for c in raw if c), list(range(len(raw)))
     chars = []  # (index, left, bottom, right, top) of every letter with a place on the page; None for a break
     for k in range(n):
         c = raw[k]
+        if c is None or (skip and k in skip):
+            continue
         if c in "\r\n":
             chars.append(None)
             continue
@@ -347,7 +399,11 @@ def pdf_page_text(tp) -> tuple:
                 seq += run[::-1]
                 run = []
                 if w is not None:
-                    seq.append(w[::-1])     # an Arabic word reads right to left
+                    seq.append(_rtl_word(w, raw))  # an Arabic word reads right to left
+            # a list number or letter starting an Arabic line ("1." / "b)") is drawn with its dot or bracket on the
+            # far side of it, so letter by letter it comes out ".1" / ")b": put the mark back after it
+            if seq and re.fullmatch(r"[.)\]]([0-9٠-٩]{1,3}|[A-Za-z])", "".join(raw[c[0]] for c in seq[0])):
+                seq[0] = seq[0][1:] + seq[0][:1]
             words_ = seq
         for wi, w in enumerate(words_):
             if wi:
