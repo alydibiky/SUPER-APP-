@@ -3892,3 +3892,16 @@ From `docs/HELPER_NOTES.md` (PDF app steps 2 and 3). Code: `app/desktop/src/PdfS
    fingerprint (SHA-256) / بصمة الملف · fit width / على قد عرض الشاشة · held-out / حالات جديدة محدش شافها.
 
 *Main session addition (2026-12-08):* a made file now gets an id only if its **real** place (after `..` and links are resolved) is inside Documents\Super App\PDF; before, `PDF\..\other.pdf` would have passed the name check. Test: `ids_stay_the_same_and_only_made_files_get_one`.
+
+**Measured on a real model (2026-12-08, added to Lesson 73f).** `tests/tabs.rs` → `tabs_real_model` sends realistic site talk (Egyptian Arabic, English, both; recordings and chats) to a running engine exactly as the app does. The model here is a small stand-in (Qwen3-4B-Instruct Q4_K_M, Apache-2.0, 4 CPU threads in the cloud box): the PX13's own models are too big for this box, so these are not PX13 numbers. Run it on the PX13 with `TAB_PORT=<engine port> TAB_MODEL=<model> cargo test --test tabs tabs_real_model -- --nocapture`.
+
+| Step (same 12 cases, seed 31, unless said) | To do right in the end | Points left ⚠ (all tabs) | Tabs in the text's language |
+|---|---|---|---|
+| Times only checked (before today) | 100 % shown as right, but 8 points had a wrong number or line | 0 (8 wrong ones hidden) | 69 % |
+| + numbers checked | 67 % | 8 of 210 (all 8 real mistakes, checked by hand: 0 false alarms) | 69 % |
+| + "it is said at [time]" in the fix message | 92 % | 2 of 211 | — |
+| + language check | 92 % | 2 of 205 | 79 % |
+| Held-out seed 77 (found: short chat times) | 92 % | 10 of 223 | 86 % |
+| **New seed 2027, after writing short chat times out** | **100 %** | **0 of 175** | **93 %** (To do 83 %) |
+
+The fix round only works if the message says exactly what is wrong **and where the right answer is**: "the number 10 is not in the line it cites; it is said at [0:45]" took To do from 67 % to 92 %. Still open: a small model sometimes writes an Arabic chat's To do in English even when told; the PX13's bigger models are to be measured the same way.
