@@ -161,6 +161,24 @@ impl CodeBox {
 
 /// The full path of the Python to run: as given if it is a path, else looked up in PATH
 /// ("python3", or "python" + ".exe" on Windows).
+/// The environment block for a Windows process started with `CREATE_UNICODE_ENVIRONMENT`: `NAME=value`
+/// strings, each ending in a NUL, sorted by name without regard to case (CreateProcess docs require the
+/// order), and one more NUL at the end. A name given twice keeps the last value.
+pub fn env_block(vars: &[(String, String)]) -> Vec<u16> {
+    let mut v: Vec<(String, String)> = Vec::new();
+    for (k, val) in vars {
+        v.retain(|(old, _)| !old.eq_ignore_ascii_case(k));
+        v.push((k.clone(), val.clone()));
+    }
+    v.sort_by_key(|(k, _)| k.to_uppercase());
+    let mut out: Vec<u16> = v.iter().flat_map(|(k, val)| format!("{k}={val}").encode_utf16().chain(Some(0)).collect::<Vec<u16>>()).collect();
+    if out.is_empty() {
+        out.push(0);
+    }
+    out.push(0);
+    out
+}
+
 pub fn resolve_python(p: &Path) -> Result<PathBuf, BoxError> {
     let found = if p.components().count() > 1 || p.is_absolute() {
         Some(p.to_path_buf())
