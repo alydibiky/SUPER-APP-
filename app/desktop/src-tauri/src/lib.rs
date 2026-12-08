@@ -21,6 +21,7 @@ pub mod file_tool;
 pub mod attach;
 pub mod office;
 pub mod own_tool;
+pub mod pdf_app;
 pub mod library_desk;
 pub mod library_meaning;
 pub mod transcriber_app;
@@ -1320,6 +1321,17 @@ pub fn run() {
                 models_dir.clone(),
                 Arc::new(superapp_engine::download::Web::default()),
             )));
+            // PDF: the PDF screen: notes and marks in the app's data, new copies in Documents/Super App/PDF
+            if let Some(script) = pdf_app::find_script(exe_dir.clone()) {
+                app.manage(pdf_app::PdfDesk::new(
+                    code_tool::python(),
+                    script,
+                    data.as_ref().map(|d| d.join("pdf_notes")).unwrap_or_else(|| std::path::PathBuf::from("pdf_notes")),
+                    docs_dir.join("PDF"),
+                    file_tool::find_browser(),
+                    data.as_ref().map(|d| d.join("tools")),
+                ));
+            }
             // TR: the Transcriber: recordings in the app's data, saved files in Documents/Super App/Transcripts
             if let Some(script) = transcriber_desk::find_script(exe_dir.clone()) {
                 app.manage(Arc::new(transcriber_desk::TranscriberDesk::new(
@@ -1434,6 +1446,9 @@ pub fn run() {
             meaning_view,
             meaning_download,
             meaning_download_pause,
+            pdf_app::pdf_pick,
+            pdf_app::pdf_call,
+            pdf_app::pdf_open_made,
             transcriber_app::transcriber_list,
             transcriber_app::transcriber_get,
             transcriber_app::transcriber_pick,

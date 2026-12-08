@@ -111,7 +111,7 @@ def _parts(pg: dict) -> list:
     while todo:
         g = todo.pop()
         gaps = [b_["base"] - a_["base"] for a_, b_ in zip(g, g[1:])]
-        med = sorted(gaps)[len(gaps) // 2] if gaps else 0
+        med = sorted(gaps)[(len(gaps) - 1) // 2] if gaps else 0  # the lower middle: of 2 gaps, the smaller
         # two tables one under the other: the space between them is bigger than the rows' own spacing
         # (a table's margin added to a row's height: 1.36 x at 13 pt, 1.45 x at 9 pt, measured on printed pages)
         cut = max(range(len(gaps)), key=lambda i: gaps[i]) if gaps else None
@@ -119,12 +119,40 @@ def _parts(pg: dict) -> list:
             todo += [g[cut + 1:], g[:cut + 1]]
             continue
         cols = _columns([L["segs"] for L in g])
+        if cols and not _lined_up([L["segs"] for L in g], cols):
+            cols = None
         if cut is not None and len(g) >= 2 and (not cols or not _table_ok(_grid([L["segs"] for L in g], cols))):
             todo += [g[cut + 1:], g[:cut + 1]]  # not clean as one: try it as two at its widest gap
             continue
         if cols:
             out.append({"lines": g, "start": g[0] is lines[0], "end": g[-1] is lines[-1]})
     return out
+
+
+def _lined_up(rows: list, cols: list, tol: float = 3.0) -> bool:
+    """Below the first row (a header may be centred), the cells of each column share their left edge, their right
+    edge or their middle: a "Signed: ____  Date: ____" line under a "Total" row only overlaps it, it is no row of it."""
+    head = all(number(s["text"]) is None for s in rows[0])  # a header has no numbers ("Total 3,200" is no header)
+    body = rows[1:] if head else rows
+    for c in cols:
+        cells = [s for r in body for s in r if c[0] <= (s["x0"] + s["x1"]) / 2 <= c[1]]
+        if len(cells) < 2:
+            continue
+        if not any(max(f(s) for s in cells) - min(f(s) for s in cells) <= tol
+                   for f in (lambda s: s["x0"], lambda s: s["x1"], lambda s: (s["x0"] + s["x1"]) / 2)):
+            return False
+    return True
+
+
+def _aligned(row: list, rows: list, tol: float = 3.0) -> bool:
+    """A part of one row joins a table only if each of its cells lines up with a cell of that table: a 2-column
+    table's last row is not the first row of the 4-column table after it."""
+    mid = lambda c: (c["x0"] + c["x1"]) / 2  # noqa: E731
+    for s in row:  # its left edge, right edge or middle (a number in an Arabic table sits on the right)
+        if not any(abs(s["x0"] - o["x0"]) <= tol or abs(s["x1"] - o["x1"]) <= tol or abs(mid(s) - mid(o)) <= tol
+                   for r in rows for o in r):
+            return False
+    return True
 
 
 def find_tables(pages: list) -> list:
@@ -149,8 +177,9 @@ def find_tables(pages: list) -> list:
             na, nb = len(_columns(p["rows"])), len(_columns(t["rows"]))
             # the same number of columns on both sides (a 2-column table ending a page and a 4-column one starting
             # the next are two tables); only a part of one row may have fewer (its empty cells: a "Total" row)
-            if cols and (na == nb == len(cols) or (len(p["rows"]) == 1 and na <= nb == len(cols))
-                         or (len(t["rows"]) == 1 and nb <= na == len(cols))):
+            one = p["rows"] if len(p["rows"]) == 1 else t["rows"] if len(t["rows"]) == 1 else None
+            other = t["rows"] if one is p["rows"] else p["rows"]
+            if cols and (na == nb == len(cols) or (one is not None and max(na, nb) == len(cols) and _aligned(one[0], other))):
                 p["rows"], p["page_last"], p["end"] = both, t["page"], t["end"]
                 continue
         merged.append(dict(t))
