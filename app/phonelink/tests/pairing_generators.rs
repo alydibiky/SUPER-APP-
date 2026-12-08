@@ -71,20 +71,36 @@ fn run(n: usize, seed: u64) -> (usize, usize, f64) {
         // earlier wrong tries
         let wrong_before = if r.u(3) == 0 { r.u(7) as u32 } else { 0 };
         for _ in 0..wrong_before {
-            let bad = format!("{:06}", (inv.code.parse::<u64>().unwrap() + 1 + r.u(999_998)) % 1_000_000);
+            let bad = format!("{:06}", (inv.code_at(t0 + 1).parse::<u64>().unwrap() + 1 + r.u(999_998)) % 1_000_000);
             let h = Hello { phone_id: r.b32(), name: "x".into(), proof: Proof::Code(bad), seal: seal(&r.b32()) };
             let _ = check_hello(&mut inv, &h, t0 + 1);
         }
         if wrong_before > 0 { shape.push(format!("tries{wrong_before}")); }
         let closed_by_tries = wrong_before >= MAX_TRIES;
+        // the codes that must work at t0+dt: this minute's, and last minute's during its first 20 seconds
+        let k = dt / ROTATE_MS;
+        let code_of = |m: u64| inv.code_at(t0 + m * ROTATE_MS);
+        let mut valid = vec![code_of(k)];
+        let in_grace = k > 0 && dt % ROTATE_MS < GRACE_MS;
+        if in_grace { valid.push(code_of(k - 1)); }
+        let is_valid = |c: &str| valid.iter().any(|v| v == c);
         let (proof, right) = match kind {
             0..=2 => { shape.push("qr".into()); (Proof::Qr(inv.token), true) }
             3 => { shape.push("qr-wrong".into()); let mut t = inv.token; t[r.u(32) as usize] ^= 1 << r.u(8); (Proof::Qr(t), false) }
-            4..=6 => { shape.push("code".into()); (Proof::Code(messy_code(&mut r, &inv.code.clone(), &mut shape)), true) }
+            4 | 5 => { shape.push("code".into()); let c = inv.code_at(t0 + dt); (Proof::Code(messy_code(&mut r, &c, &mut shape)), true) }
+            6 => {
+                // an older code: last minute's (works only in the grace) or the one before (never)
+                let back = 1 + r.u(2);
+                let c = code_of(k.saturating_sub(back));
+                shape.push(format!("old{back}{}", if in_grace { "-grace" } else { "" }));
+                let ok = is_valid(&c);
+                (Proof::Code(messy_code(&mut r, &c, &mut shape)), ok)
+            }
             7 => {
                 shape.push("code-wrong".into());
-                let other = format!("{:06}", (inv.code.parse::<u64>().unwrap() + 1 + r.u(999_998)) % 1_000_000);
-                (Proof::Code(messy_code(&mut r, &other, &mut shape)), false)
+                let other = format!("{:06}", (inv.code_at(t0 + dt).parse::<u64>().unwrap() + 1 + r.u(999_998)) % 1_000_000);
+                let ok = is_valid(&other);
+                (Proof::Code(messy_code(&mut r, &other, &mut shape)), ok)
             }
             8 => {
                 shape.push("code-junk".into());
@@ -178,8 +194,15 @@ fn damaged_saved_list_pairs_nobody() {
 #[test]
 fn qr_and_code_examples() {
     let inv = Invite::new([7; 32], 0, [9; 32], [0; 32], [1; 32]);
-    assert_eq!(inv.code, "000000");
-    assert_eq!(inv.code_shown(), "000 000");
+    // the code changes each minute; last minute's still works for 20 s, never after
+    let c0 = inv.code_at(0);
+    assert_eq!(c0.len(), 6);
+    assert_eq!(inv.code_shown(59_999), format!("{} {}", &c0[..3], &c0[3..]));
+    assert_ne!(inv.code_at(60_000), c0);
+    assert_eq!(inv.codes_ok(60_000 + 19_999), vec![inv.code_at(60_000), c0.clone()]);
+    assert_eq!(inv.codes_ok(60_000 + 20_000), vec![inv.code_at(60_000)]);
+    assert_eq!(inv.code_left_s(0), 60);
+    assert_eq!(inv.code_left_s(59_001), 1);
     assert_eq!(read_qr(&inv.qr_text()), Some(QrInfo { laptop_id: [7; 32], token: [9; 32] }));
     for bad in ["SUPERAPP1-", "SUPERAPP2-07-09", "hello", &inv.qr_text()[..70], &format!("{}0", inv.qr_text())] {
         assert_eq!(read_qr(bad), None, "{bad}");

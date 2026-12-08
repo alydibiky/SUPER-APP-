@@ -29,7 +29,7 @@ async fn through_the_relay() {
     let phone = Phone { ep: Endpoint::builder(presets::N0).alpns(vec![ALPN.to_vec()]).bind().await.unwrap() };
     let inv = lap.new_invite(0);
     let t = std::time::Instant::now();
-    let end = phone.pair(only_relay.clone(), "phone", Proof::Code(inv.code.clone()), |_| {}).await.unwrap();
+    let end = phone.pair(only_relay.clone(), "phone", Proof::Code(inv.code_at(0)), |_| {}).await.unwrap();
     assert!(matches!(end, PairEnd::Paired { .. }), "{end:?}");
     eprintln!("paired through the relay in {} ms", t.elapsed().as_millis());
     let t = std::time::Instant::now();

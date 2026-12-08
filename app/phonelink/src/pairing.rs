@@ -17,8 +17,12 @@
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 
-/// A code is good for 10 minutes.
+/// An invite (the QR) is good for 10 minutes; then "Pair a phone" is pressed again.
 pub const CODE_MS: u64 = 10 * 60 * 1000;
+/// The 6-digit code changes every 60 seconds (the OK'd mock-up: "Works once, changes every 60 s").
+pub const ROTATE_MS: u64 = 60 * 1000;
+/// The code before still works for 20 seconds, for someone in the middle of typing it.
+pub const GRACE_MS: u64 = 20 * 1000;
 /// Five wrong codes close the invite; a new one needs a new press of the button.
 pub const MAX_TRIES: u32 = 5;
 /// The longest phone name kept.
@@ -53,8 +57,8 @@ pub struct Invite {
     pub laptop_id: [u8; 32],
     /// In the QR only; 32 random bytes, so it cannot be guessed.
     pub token: [u8; 32],
-    /// The 6-digit code to type; short, so tries are limited and it expires.
-    pub code: String,
+    /// Makes the 6-digit codes: one per minute, worked out from this and the minute's number.
+    code_seed: [u8; 32],
     pub made_ms: u64,
     pub tries: u32,
     pub closed: bool,
@@ -64,9 +68,34 @@ pub struct Invite {
 impl Invite {
     /// A new invite from given random bytes (tests pass their own; the app passes `random32()`).
     pub fn new(laptop_id: [u8; 32], now_ms: u64, token: [u8; 32], code_rand: [u8; 32], nonce: [u8; 32]) -> Invite {
+        Invite { laptop_id, token, code_seed: code_rand, made_ms: now_ms, tries: 0, closed: false, nonce }
+    }
+    /// The code for minute `k` of this invite (k = 0 for the first minute).
+    fn code_n(&self, k: u64) -> String {
+        let mut d = Sha256::new();
+        d.update(b"superapp-pair-code-v1");
+        d.update(self.code_seed);
+        d.update(k.to_le_bytes());
+        let h: [u8; 32] = d.finalize().into();
         // 6 digits from 8 random bytes: the bias is below one in 10^13.
-        let n = u64::from_le_bytes(code_rand[..8].try_into().unwrap()) % 1_000_000;
-        Invite { laptop_id, token, code: format!("{n:06}"), made_ms: now_ms, tries: 0, closed: false, nonce }
+        format!("{:06}", u64::from_le_bytes(h[..8].try_into().unwrap()) % 1_000_000)
+    }
+    /// The code to show at this moment.
+    pub fn code_at(&self, now_ms: u64) -> String {
+        self.code_n(now_ms.saturating_sub(self.made_ms) / ROTATE_MS)
+    }
+    /// The codes that work at this moment: the current one, and the one before during its 20-second grace.
+    pub fn codes_ok(&self, now_ms: u64) -> Vec<String> {
+        let el = now_ms.saturating_sub(self.made_ms);
+        let k = el / ROTATE_MS;
+        let mut v = vec![self.code_n(k)];
+        if k > 0 && el % ROTATE_MS < GRACE_MS { v.push(self.code_n(k - 1)); }
+        v
+    }
+    /// Seconds before the shown code changes (the countdown next to it).
+    pub fn code_left_s(&self, now_ms: u64) -> u64 {
+        let el = now_ms.saturating_sub(self.made_ms);
+        (ROTATE_MS - el % ROTATE_MS).div_ceil(1000)
     }
     pub fn fresh(laptop_id: [u8; 32], now_ms: u64) -> Invite {
         Invite::new(laptop_id, now_ms, random32(), random32(), random32())
@@ -81,8 +110,9 @@ impl Invite {
         format!("SUPERAPP1-{}-{}", hex(&self.laptop_id), hex(&self.token))
     }
     /// The code as Ali sees it: "482 913".
-    pub fn code_shown(&self) -> String {
-        format!("{} {}", &self.code[..3], &self.code[3..])
+    pub fn code_shown(&self, now_ms: u64) -> String {
+        let c = self.code_at(now_ms);
+        format!("{} {}", &c[..3], &c[3..])
     }
 }
 
@@ -125,7 +155,7 @@ pub fn check_hello(inv: &mut Invite, h: &Hello, now_ms: u64) -> Result<[u8; 32],
     let ok = match &h.proof {
         Proof::Qr(t) => bool::from(t.ct_eq(&inv.token)),
         Proof::Code(typed) => match clean_code(typed) {
-            Some(c) => bool::from(c.as_bytes().ct_eq(inv.code.as_bytes())),
+            Some(c) => inv.codes_ok(now_ms).iter().fold(false, |any, ok| any | bool::from(c.as_bytes().ct_eq(ok.as_bytes()))),
             None => false,
         },
     };

@@ -31,6 +31,7 @@ pub mod speaker_pack;
 pub mod ocr_pack;
 pub mod ocr_app;
 pub mod ink_read;
+pub mod phone_app;
 pub mod tabs;
 pub mod money_turn;
 pub mod tester;
@@ -1351,6 +1352,8 @@ pub fn run() {
             pdf_app::manage(app, exe_dir.clone(), data.as_deref(), &docs_dir);
             // OCR-U4/U5: the scanned-page reader (asked first), in the app's data
             ocr_app::manage(app, data.as_deref());
+            // U1, U3, U4: the phone link (off until Ali presses "Turn on phone link")
+            phone_app::manage(app, data.as_deref());
             // TR: the Transcriber: recordings in the app's data, saved files in Documents/Super App/Transcripts
             if let Some(script) = transcriber_desk::find_script(exe_dir.clone()) {
                 app.manage(Arc::new(transcriber_desk::TranscriberDesk::new(
@@ -1440,6 +1443,12 @@ pub fn run() {
             library_watch,
             library_scan,
             pdf_read_ink,
+            phone_app::phone_view,
+            phone_app::phone_on,
+            phone_app::phone_pair,
+            phone_app::phone_cancel,
+            phone_app::phone_answer,
+            phone_app::phone_remove,
             ocr_app::ocr_view,
             ocr_app::ocr_download,
             ocr_app::ocr_pause_download,

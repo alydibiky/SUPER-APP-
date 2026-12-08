@@ -20,4 +20,4 @@ subtle = "=2.6.1"
 # The encrypted link (MIT OR Apache-2.0): dials a device by its public key; direct on the same Wi-Fi,
 # through a relay when away (A4). Exact version.
 iroh = "=1.6.0"
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util", "time", "sync"] }
+tokio = { version = "=1.54.1", features = ["rt-multi-thread", "macros", "io-util", "time", "sync"] }

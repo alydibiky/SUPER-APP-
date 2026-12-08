@@ -15,6 +15,17 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-08 (31) — Phone link: pairing + encrypted link + Settings screen; "not sure" re-checked
+- **Done:** Ali OK'd the phone combined page: U1, U3, U4, U5, U6, U7 + OK (U2 "phone finds the laptop on Wi-Fi by itself" **not ticked → not built**; logged in MOCKUPS.md).
+  - `app/phonelink` (new crate): `pairing.rs` (QR + 6-digit code changing every 60 s with 20 s grace, 5 wrong tries in all, 10-min invite, 4 emojis from both keys + sealed random numbers, paired list, safe names) and `link.rs` (iroh 1.6.0 endpoint, framed JSON, pairing with Allow, requests only from paired phones, answers in pieces). Tests: 10,000 pairings 0 wrong (seed 41) + held-out seed 8080 0 wrong, 51 % shapes; `tests/link_local.rs` real link on one machine (2 tests); `tests/link_relay.rs` (ignored: sandbox blocks relay hosts).
+  - Desktop: `src-tauri/src/phone_app.rs` (phone_view/on/pair/cancel/answer/remove; key + on switch + devices.json in app data `phone/`), `src/phone.ts` (+ preview), `src/PhoneSection.tsx` in Settings, styles, EN strings `phone.*`. `scripts/shot_phone.cjs` all checks pass; `docs/img/phone_*` (24). Lesson 78.
+  - Speech "not sure": re-ran 1,128 Arabic + 300 English FLEURS clips; current rule is the best that keeps catching bad lines (Arabic held-out: 26/27 caught, 11.8 % good flagged; English 3.1 %). Kept; tools `sure_runs.py`, `sure_check.py`; numbers in docs/HELPER_NOTES.md.
+  - Tests: vitest 39 files 328 passed / 1 skipped; desktop cargo 135 passed / 0 failed / 5 ignored; phonelink 6 passed / 1 ignored.
+- **Not done / blocked:** relay (away from home) not tested — this sandbox's proxy blocks iroh's relay/DNS hosts; test on PX13 + phone. Status bar "Phone: Wi-Fi / tunnel" not built. Phone app side (U5 saved chats/libraries, U6 Chat + Voice notes + Libraries + Old chats, U7 offline queue) not started — needs an Android build setup (Tauri mobile) decided.
+- **Waiting on Ali:** nothing new; PX13 measurements later.
+- **Next step:** task "Phone app first version": decide the phone build (Tauri 2 Android reusing the React screens + the same `superapp_phonelink` crate as the client), then build U6 home, chat over the link, offline copy (U5) and the queue (U7).
+- **Lesson:** `#[derive(Clone)]` on a struct with a generic `H` asks `H: Clone`; without it `.clone()` copies the reference, and `tokio::spawn` then fails with "borrowed data escapes". Write `Clone` by hand when only `Arc`s are copied.
+
 ### 2026-12-08 (30) — Handwriting → typed text in the PDF app (U7, Ali: "yes I want it")
 - **Done:** Draw strokes written close together (≤ 2.5 s, ≤ 36 pt) join one writing (`src/ink.ts`). After a pause it is drawn black on white and read by the installed Photos (vision) model (`pdf_read_ink` → `ChatDesk::read_ink` → `ink_read.rs`; code cleans the answer, and "not writing" or "can't read" add nothing). The result is a "Handwritten" note card beside the nearest sentence with "check it" and "See my handwriting". Erasing the ink removes its card. **Bug fixed:** the "Restored" line vanished at the first edit and moved the page under the pen. Lesson 77. The OCR work (entry 29) is now committed and pushed (833899d).
 - **Tests:** ink generator 10,000/10,000 (seeds 777 and 9001 held-out); answer cleaner 10,000/10,000 (seeds 31 and 99); vitest 38 files 325 passed / 1 skipped; cargo 249 passed / 0 failed / 10 ignored; shot_ink + shot_pdf_app all checks pass.

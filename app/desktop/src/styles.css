@@ -681,3 +681,14 @@ button.mini { padding: 3px 10px; font-size: .85em; min-height: 0; }
 .ocrparts .num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ocrparts tr.sum td { border-block-end: 0; }
 .ocrprog { display: flex; flex-direction: column; gap: 6px; }
+
+/* Settings → Phone link (U1, U3, U4) */
+.phone .phone-off { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.phone .check { color: var(--run); }
+.phone .phone-qrrow { align-items: flex-start; gap: 16px; margin-block: 8px; }
+.phone .phone-qr { inline-size: 180px; block-size: 180px; background: #fff; border-radius: 10px; padding: 4px; flex: none; }
+.phone .phone-qr svg { inline-size: 100%; block-size: 100%; display: block; }
+.phone .code6 { font-size: 2rem; font-weight: 600; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; margin-block: 2px; }
+.phone .phone-ask { display: flex; flex-direction: column; gap: 6px; margin-block: 8px; max-inline-size: 34em; }
+.phone .phone-emojis { font-size: 2rem; display: flex; gap: 14px; }
+.phone details summary { cursor: pointer; }

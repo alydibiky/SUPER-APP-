@@ -53,10 +53,10 @@ async fn pair_then_ask() {
 
     // wrong code, then the right code typed in Arabic digits
     let inv = lap.new_invite(1_000);
-    let wrong = format!("{:06}", (inv.code.parse::<u32>().unwrap() + 1) % 1_000_000);
+    let wrong = format!("{:06}", (inv.code_at(1_000).parse::<u32>().unwrap() + 1) % 1_000_000);
     let end = phone.pair(la.clone(), "Ali's Honor", Proof::Code(wrong), |_| {}).await.unwrap();
     assert_eq!(end, PairEnd::Refused { why: "wrong".into(), left: Some(4) });
-    let arabic: String = inv.code.chars().map(|c| char::from_u32(0x660 + c.to_digit(10).unwrap()).unwrap()).collect();
+    let arabic: String = inv.code_at(1_000).chars().map(|c| char::from_u32(0x660 + c.to_digit(10).unwrap()).unwrap()).collect();
     let mut seen = None;
     let end = phone.pair(la.clone(), "Ali's Honor", Proof::Code(arabic), |e| seen = Some(e)).await.unwrap();
     let PairEnd::Paired { emojis, laptop } = end else { panic!("{end:?}") };
@@ -98,13 +98,13 @@ async fn five_wrong_codes_close_the_invite() {
     let la = addr_of(lap.router.endpoint());
     let phone = Phone { ep: local_ep().await };
     let inv = lap.new_invite(1_000);
-    let wrong = format!("{:06}", (inv.code.parse::<u32>().unwrap() + 7) % 1_000_000);
+    let wrong = format!("{:06}", (inv.code_at(1_000).parse::<u32>().unwrap() + 7) % 1_000_000);
     for left in (0..5).rev() {
         let end = phone.pair(la.clone(), "x", Proof::Code(wrong.clone()), |_| {}).await.unwrap();
         assert_eq!(end, PairEnd::Refused { why: "wrong".into(), left: Some(left) });
     }
     // now even the right code is refused
-    let end = phone.pair(la.clone(), "x", Proof::Code(inv.code.clone()), |_| {}).await.unwrap();
+    let end = phone.pair(la.clone(), "x", Proof::Code(inv.code_at(1_000)), |_| {}).await.unwrap();
     assert_eq!(end, PairEnd::Refused { why: "closed".into(), left: None });
     assert!(host.asked.lock().unwrap().is_empty());
     lap.stop().await;

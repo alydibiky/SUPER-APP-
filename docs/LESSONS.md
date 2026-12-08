@@ -3990,3 +3990,45 @@ The model decides the fuzzy part (what the letters are). **Code** checks the sha
 - stroke / خط القلم الواحد
 - debounce (wait for a pause) / استنّى لحد ما يقف
 - data URL / صورة متحطّة جوّه النص نفسه
+
+## Lesson 78 — Pairing the phone safely (ربط الموبايل باللابتوب بأمان)
+
+**1. What we built and why.** *Analogy:* a new worker comes to the gate of your yard. He shows the pass you gave him (the QR) or says today's password (the 6-digit code). Then you and he each read 4 pictures off your own cards. If they match, you open the gate (Allow). From then on the guard knows his face (his key), and nobody else gets in.
+*Real:* Settings → **Phone link** has one button, **Turn on phone link**. **Pair a phone** shows a QR and a 6-digit code that changes every 60 s (the code before still works for 20 s, for someone mid-typing). The phone proves it was invited, both screens show **4 emojis**, and **nothing is paired until Ali presses Allow**. After that only paired phones get answers. **Remove…** asks first, then forgets a phone. The link itself is **iroh** (MIT/Apache): each device is known by its public key, the line is encrypted end to end, it goes straight over the Wi-Fi at home and through a relay when away. The relay only passes along sealed packets it can't read.
+
+**2. The key code** (`app/phonelink/src/pairing.rs`):
+```rust
+// step 1: the phone sends a SEAL of its random number (its SHA-256), not the number
+let hello = Hello { phone_id, name, proof, seal: seal(&phone_nonce) };
+// step 2: right code or QR? (5 wrong in all close the invite; it lasts 10 minutes)
+let laptop_nonce = check_hello(&mut invite, &hello, now)?;
+// step 3: the phone opens its seal; it must match what it sent BEFORE seeing the laptop's number
+let emojis = open_seal(&invite, &hello, &phone_nonce)?;
+// step 4: 4 emojis from both keys + both numbers: 64^4 = 16.7 million possibilities
+// the laptop shows "Ali's Honor wants to connect 🐪 ⚓ 🌙 🔑  [Allow] [Refuse]"
+```
+The seal stops a stranger in the middle from trying millions of keys until the emojis happen to match: his number is fixed before he sees the laptop's.
+
+**3. Safety.**
+- *Strangers:* the phone's identity is the key it proves in the encrypted handshake, never a name it claims. An unpaired key gets "not paired" and nothing else (tested with a real stranger endpoint).
+- *Guessing the code:* 5 wrong tries close the invite, even across code changes. The QR's secret is 32 random bytes and can't be guessed. Compares are constant-time.
+- *Mistakes:* Refuse pairs nothing. If a second phone asks, the first question is refused. Allow only answers the phone shown on screen.
+- *Files:* the laptop's key, the on switch and the paired list are kept in the app's own data folder (`phone/`), never in the repository. Writes go to a side file first, so a crash can't leave half a list. A damaged list pairs **nobody**.
+- *Measured:* 10,000 generated pairings, 0 wrong; a held-out seed, 0 wrong; about 51 % different shapes (under the 60 % aim). Real link on one machine: pairing by code in Arabic digits and by QR, Allow, Deny, a stranger refused, the 5-try limit, Remove, and answers in pieces. **Not tested yet:** the relay (away from home). This sandbox blocks the relay hosts, so it gets tested on the PX13 and the phone.
+
+**4. How it looks.** `docs/img/phone_{off,ready,pair,ask,paired,remove}_{light,dark}_{1280,390}.png`.
+```
+📱 Phone ──QR or code──▶ 💻 laptop
+          ◀──its number──
+          ──opens seal──▶  both show 🐪 ⚓ 🌙 🔑 → Ali presses Allow → paired
+```
+
+**5. Practice task.** In `pairing.rs`, `MAX_TRIES = 5`. With a 6-digit code (1,000,000 possibilities), what is the chance a stranger guesses it in 5 tries? (Answer: 5 in 1,000,000 = 0.0005 %. And Ali would still have to press Allow.)
+
+**6. New terms.**
+- pairing / ربط جهازين ببعض
+- public key / المفتاح العام (زي رقم البطاقة اللي الكل يقدر يشوفه)
+- end-to-end encryption / تشفير من الطرف للطرف
+- relay / محطة وسيطة بتوصّل الرسالة من غير ما تقراها
+- commitment (seal) / ختم بتثبّت بيه رقمك قبل ما تشوف رقم التاني
+- constant-time compare / مقارنة بتاخد نفس الوقت دايمًا عشان محدش يخمّن من السرعة

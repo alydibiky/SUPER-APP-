@@ -8,6 +8,7 @@ Each file is the exact `.crate` Cargo downloads for the version locked in `Cargo
 | opus-pure | 0.2.6 | BSD-3-Clause (`licenses/opus-pure/`) | Reading WhatsApp/Telegram voice notes (.opus) in the Transcriber (`app/engine/src/audio.rs`) | https://crates.io/crates/opus-pure · https://github.com/stephenberry/opus-pure |
 | iroh, iroh-base, iroh-relay | 1.6.0 | MIT OR Apache-2.0 (`licenses/iroh*/`; texts from the iroh repository at tag v1.6.0, which the .crate files leave out; parts derived from Tailscale: BSD-3-Clause, `LICENSE-BSD3`) | The phone link: encrypted connection dialled by public key, direct on Wi-Fi, relay when away (`app/phonelink/src/link.rs`) | https://crates.io/crates/iroh · https://github.com/n0-computer/iroh |
 | noq, noq-proto, noq-udp | 1.6.0 | MIT OR Apache-2.0 (`licenses/noq*/`) | iroh's QUIC (the encrypted transport under the phone link) | https://crates.io/crates/noq · https://github.com/n0-computer/noq |
+| qrcode | 0.15.0 | MIT OR Apache-2.0 (`licenses/qrcode/`) | The QR code on Settings → Phone link, drawn as SVG (`app/desktop/src-tauri/src/phone_app.rs`) | https://crates.io/crates/qrcode · https://github.com/kennytm/qrcode-rust |
 
 To build from a kept copy: unpack it into a folder and point Cargo at it with a `[patch.crates-io]` entry
 (`opus-pure = { path = "<folder>" }`).

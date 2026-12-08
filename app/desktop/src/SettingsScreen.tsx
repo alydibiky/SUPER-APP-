@@ -9,6 +9,7 @@ import { dayText as hijriDay, gregText, shiftDay, fixError, hijriMonth, hijriTex
 import { builtText, commitText, KEY_ADDRESS, screensNow, testerError } from "./testerText";
 import { mbText, meaningLine, savedSetLine } from "./chatText";
 import { AddonsSection } from "./OcrParts";
+import { PhoneSection } from "./PhoneSection";
 import { t, type Lang } from "./i18n";
 
 export function SettingsScreen({ lang, onWizard }: { lang: Lang; onWizard?: () => void }) {
@@ -92,6 +93,7 @@ export function SettingsScreen({ lang, onWizard }: { lang: Lang; onWizard?: () =
           </div>
         )}
       </section>
+      <PhoneSection lang={lang} />
       <AddonsSection lang={lang} />
       <DatesSection lang={lang} />
       <TesterSection lang={lang} />
