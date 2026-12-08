@@ -1,0 +1,23 @@
+[package]
+name = "superapp_phonelink"
+version = "0.1.0"
+edition = "2021"
+license = "UNLICENSED"
+publish = false
+
+# Phone link (Ali's picks P4 + A4 + F5 + Q4, combined lines U1, U3–U7, OK 2026-12-08).
+# Pairing rules live here, with no network code, so they can be tested on their own.
+[dependencies]
+# Same exact versions the desktop app already locks.
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+# SHA-256 (MIT OR Apache-2.0): the emoji check and the commitment.
+sha2 = "=0.11.3"
+# The system's secure random numbers (MIT OR Apache-2.0).
+getrandom = "=0.3.4"
+# Compares secrets in constant time (BSD-3-Clause).
+subtle = "=2.6.1"
+# The encrypted link (MIT OR Apache-2.0): dials a device by its public key; direct on the same Wi-Fi,
+# through a relay when away (A4). Exact version.
+iroh = "=1.6.0"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-util", "time", "sync"] }

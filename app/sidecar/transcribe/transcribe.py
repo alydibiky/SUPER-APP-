@@ -195,6 +195,9 @@ def sureness(text: str, probs: list) -> dict:
 # clips with the real speech model (asr_eval.py "chat:"): 150 tune + 150 held-out per language; bad = WER ≥ 30 %,
 # good = WER ≤ 5 %. Held-out: bad lines caught 1/9 → 9/9, good lines flagged 0 % → 10.3 % (Arabic 19.7 %, English
 # 3.1 %). Was -0.35 / 0.12, which caught almost nothing. Numbers: docs/HELPER_NOTES.md, Task 1.
+# Re-checked the same day on more clips (sure_runs.py + sure_check.py: Arabic 700 train + 428 test, English 300):
+# Arabic held-out bad caught 26/27, good flagged 23/195 = 11.8 %; English good flagged 3.1 %. No two-number rule
+# flags fewer good lines without missing a bad one (best: 6.2 % flagged but 25/27 caught), so these stay.
 SURE_MEAN = -0.06
 SURE_LOW = 0.04
 

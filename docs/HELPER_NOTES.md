@@ -456,6 +456,25 @@ Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSO
   finished (resumable).
 - 2026-12-08: 600/600 clips done, 0 errors. Picked and set the thresholds (above).
 
+### Not sure re-check (main session, 2026-12-08)
+Ali asked to improve the "not sure" marks ("1 in 5 good Arabic lines flagged"). Re-ran the real speech model
+(Qwen3-ASR-1.7B Q8_0, llama-server b12966, CPU) on more FLEURS clips and kept every token's score
+(`sure_runs.py`), then tried every pair of 7 measures with one cut-off each (`sure_check.py`).
+Rules were picked on the tune set only (Arabic train 700 clips + English test i<150), then checked once on
+held-out (Arabic test 428 clips + English test i>=150). 0 clips failed to run.
+
+| Rule | Arabic held-out: bad caught | Arabic: good flagged | English held-out: good flagged |
+|---|---|---|---|
+| Now (mean >= -0.06, low <= 0.04) | 26/27 (96.3 %) | 23/195 (11.8 %) | 3/98 (3.1 %) |
+| Best equal-weight pick (mean >= -0.07, wlow <= 0.09) | 25/27 (92.6 %) | 12/195 (6.2 %) | — |
+| Best that catches as many bad lines as now | same as now | same as now | — |
+
+Decision: **keep the rule.** The "19.7 %" came from 150 clips; on 428 held-out clips it is 11.8 %.
+Every rule that flags fewer good lines misses more bad ones, and a missed wrong line is worse than an extra
+coral line. English had only 1 bad clip in 300, too few to fit its own rule, so it stays on the same one.
+Next ways to do better (not built): marking single words rather than whole lines (needs a mock-up), and the
+PX13 run with Ali's own voice notes.
+
 ### Lesson (for LESSONS.md): Teaching the app when to say "I'm not sure"
 1. **Analogy:** a new employee who answers every question with the same confidence is dangerous; you want them to
    say "let me check" exactly when they are likely wrong. We graded 600 of their answers, then set the point where
