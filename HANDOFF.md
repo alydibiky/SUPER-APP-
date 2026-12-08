@@ -21,8 +21,8 @@ Keep each entry short. A new session should know where to start within one minut
 - **Owner note for the other session:** phone app, `phone_app.rs`, `app/phonelink` and the phone screens are owned by the main session now — please send phone changes as notes in HANDOFF, not new copies.
 - **Unused but kept:** `library.py` op `export` (my old paged copy; the laptop now uses `offline`), tested, left in place.
 - **Not done:** older branch `ccr-1f9ea950-txv7fj` (public build copy tool, 13 commits, 2026-12-07) is NOT in main or here — check with Ali before merging. First APK (PX13; then try the camera scan for real), the relay case of U4 (tunnel) only tried for real away from home.
-- **Waiting on Ali:** picks on the photos and files options page (https://claude.ai/artifact/PkAFaExQuRugwsaoshH32A, `mockups/phone_files_options.html`); paste the helper message (Tasks 16–23; no helper branch for them yet). OK to merge this branch to main.
-- **Next step:** when Ali picks: combined page with "What I understood" + OK, then build photos and files; first APK on the PX13 with Ali.
+- **Waiting on Ali:** OK on the photos and files combined page (https://claude.ai/artifact/8uSq9r8dx8zLydr8nT4Gxu; picks S5, U3, B4, D5); paste the helper message (Tasks 16–23; no helper branch for them yet). OK to merge this branch to main.
+- **Next step:** after Ali's OK on PF1–PF9, build photos and files; first APK on the PX13 with Ali.
 - **Lesson:** after a merge, compile every touched language (a Python file lost one line and only pytest's collection showed it).
 
 ### 2026-12-08 (35) — Phone app built (U5–U7); helper's N-E merged (A + W archived); helper Tasks 16–23
