@@ -81,7 +81,29 @@ Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSO
    في الوقت؛ tie / تعادل؛ held-out set / اختبار بأرقام جديدة محدش شافها.
 
 ## Task 1 — "Not sure" calibration (`SURE_MEAN`, `SURE_LOW`)
-- **Status:** ⏸ paused, waiting on Ali's OK to run the speech server (started 2026-12-07)
+- **Status:** ✅ done 2026-12-08 (Ali's OK to run the speech server: "Okay do both tasks", 2026-12-07)
+- **Change:** `SURE_MEAN` −0.35 → **−0.06**, `SURE_LOW` 0.12 → **0.04** (`transcribe.py`, with a comment saying where
+  they come from). New helper `app/sidecar/transcribe/sure_pick.py` (the picker, so anyone can re-run it).
+  pytest `app/sidecar/transcribe`: 6 passed.
+- **How:** the real speech model (Qwen3-ASR-1.7B Q8_0, llama-server b12966, CPU, 4 threads in this cloud box — not
+  the PX13) on 300 FLEURS test clips per language (seed 7). Per clip: WER, `mean` (average log-chance of the tokens),
+  `low` (share of tokens under 50 % chance). Clips 0–149 = **tune** (pick), 150–299 = **held-out** (only checked
+  after). Bad = WER ≥ 30 %, good = WER ≤ 5 %. Rule: catch the most bad lines with at most 10 % of good lines flagged
+  on tune; grid mean −2.00…0, low 0…1.
+- **Results (before → after):**
+  | Set | Bad lines caught | Good lines flagged (false alarm) |
+  |---|---|---|
+  | Tune, both | 1/12 = 8 % → **12/12 = 100 %** | 0 % → 3.0 % |
+  | **Held-out, both** | **1/9 = 11 % → 9/9 = 100 %** | **0 % → 10.3 % (18/174)** |
+  | Held-out Arabic (ar_eg) | 1/9 → 9/9 | 0 % → **19.7 % (15/76)** |
+  | Held-out English (en_us) | 0/0 (no bad clip) | 0 % → 3.1 % (3/98) |
+  Whole runs: Arabic WER 9.31 % (20 bad, 139 good of 300), English WER 4.43 % (1 bad, 200 good); 4.5 / 5.3 s per
+  clip here (not a PX13 speed).
+- **Honest reading:** the old thresholds almost never said "not sure" (they caught 1 bad line in 21). The new ones catch
+  every bad line in both sets, but on held-out Arabic about 1 good line in 5 is also marked "not sure". Only 21 bad
+  clips exist in 600 (English has 1), so the numbers are small; the pick is on tune only and I did NOT re-pick after
+  seeing held-out. If Ali finds too many coral lines in Arabic, the next step is separate thresholds per language
+  (needs more Arabic bad clips, e.g. the ar_eg train set I already have for the speaker test) — Ali's choice.
 - **Branch:** `helper/sure-calibration` (made from `ccr-5c785bb2-q58uk9` at c6a9999)
 - **Files I change:** `app/sidecar/transcribe/transcribe.py` (only `SURE_MEAN`, `SURE_LOW` and their comment), this file.
 
@@ -100,3 +122,33 @@ Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSO
 - 2026-12-07: Ali said "continue with all your tasks". Starting `llama-server` was then **blocked by the safety
   check**: that message isn't a clear enough OK after his "don't build until I give permission". Not worked around.
   ⏸ Still waiting for Ali to say plainly "yes, run llama-server". Did Task 3 meanwhile.
+- 2026-12-07: Ali: "Okay do both tasks" → server started (`--alias speech`, port 8090, local only). The first run was
+  stopped by the cloud box's 30-minute limit and its results lost, so the run was restarted with each clip saved as it
+  finished (resumable).
+- 2026-12-08: 600/600 clips done, 0 errors. Picked and set the thresholds (above).
+
+### Lesson (for LESSONS.md): Teaching the app when to say "I'm not sure"
+1. **Analogy:** a new employee who answers every question with the same confidence is dangerous; you want them to
+   say "let me check" exactly when they are likely wrong. We graded 600 of their answers, then set the point where
+   their own doubt means "check this". **Real:** the speech model gives each word a chance; we turned those into two
+   numbers per line and picked the cut-offs on half the clips, then checked them on the other half.
+2. **Key code** (`transcribe.py`):
+   ```python
+   SURE_MEAN = -0.06   # average log-chance of the line's tokens must be at least this
+   SURE_LOW = 0.04     # and at most 4 % of its tokens may be under a 50 % chance
+   def is_sure(r):     # False → the line is shown in coral with ▶ (listen again)
+       return r.get("mean", 0.0) >= SURE_MEAN and r.get("low", 0.0) <= SURE_LOW
+   ```
+   `sure_pick.py` tries every pair on the tune half and keeps the one with the most bad lines caught minus good lines
+   flagged, never more than 10 % flagged.
+3. **Safety:** this only colours lines; it never changes or hides words. Picking on one half and checking on the other
+   keeps us from fooling ourselves. All clips and the model ran on the machine; nothing was sent anywhere.
+4. **How it looks:** a transcript line the model doubts is coral with a ▶ to replay that moment (the screen is unchanged; only how often it appears changes).
+   ```
+   [00:12] Ahmed:  The crane arrives at seven.
+   [00:15] Ali:  ▶ الونش هيوصل الساعة سبعة ونص      ← coral: "not sure", listen again
+   ```
+5. **Practice task:** run `python3 -I app/sidecar/transcribe/sure_pick.py` on the two result files with `MAX_FA = 0.05`
+   and compare caught / false alarms with the 10 % version.
+6. **Terms:** threshold / حد فاصل · calibration / معايرة · false alarm / إنذار كاذب · held-out set / مجموعة اختبار
+   محجوزة · WER (word error rate) / نسبة الكلمات الغلط · log-probability / لوغاريتم الاحتمال (قد إيه الموديل واثق).
