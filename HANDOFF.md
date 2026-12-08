@@ -15,6 +15,19 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-08 (38) — Open-source licences list built and checked; options page for 2 small screens
+- **Done:** Ali said "do the other tasks" (he will save the signing key later).
+  - `scripts/licences.py` lists every open-source part the Windows app ships: Rust from cargo metadata, npm, Python wheels downloaded by pinned URL with SHA-256 checked, and llama.cpp from `docs/licences_extra.json`. Texts come from each part's own files; standard texts in `docs/licence_texts/` are the fallback.
+  - Output `app/desktop/public/licences.json`: 443 parts (rust 421, python 15, screen 6, engine 1), 318 texts, **0 not safe**. `--check` fails when it is out of date or any licence is unsafe or unknown.
+  - pypdfium2 got its full licence list in `python-windows.lock.json`. `.wheels/` is gitignored.
+  - Options page for 2 screens (A1–A4: where the licences are shown; F1–F4: free the 66.4 GB old model copy): https://claude.ai/artifact/Tr3reGLRxC9Hsggar9DN2q, logged in MOCKUPS.md.
+- **Tests:** `python3 scripts/test_licences.py` passes 4 tests. Generator: 2,500 cases with 0 wrong and 76 % shapes; 10,000 with seed 24680, 0 wrong. Two mutations were caught. Generator fix stated openly: "A/B AND C" without brackets was unrealistic, so the generator now writes brackets.
+- **Windows build:** run 48173160537 (merge 656b957) passed the engine tests this time and was still running at the time of writing.
+- **Not done / blocked:** neither screen is built (needs Ali's picks). The licence check is not yet in the Windows workflow (we don't edit `.github/workflows`).
+- **Waiting on Ali:** picks A? + F? on the options page. The `SCREENS_SIGNING_KEY` secret (later, his choice). PX13 checks.
+- **Next step:** read run 48173160537. If red: log → fix in the shared place → test → merge. If green: give Ali the installer link. Then build Ali's picks.
+- **Lesson:** Lesson 89 — Whose code is inside the app, and is it safe to sell?
+
 ### 2026-12-08 (37) — Windows: Arabic through the Python pipes fixed (all helpers); build re-run
 - **Done:** Windows run 48160129825 got past the engine tests, then failed at "Put Python and the helpers inside the app". The maths tests' "✓" could not be printed in cp1252. Looking closer, this was a **real app bug**: on Windows every Python helper read and wrote its pipe as cp1252. The library, Transcriber, PDF, files and speaker helpers all print Arabic (`ensure_ascii=False`), so on Windows they crashed or garbled any Arabic answer. Setting PYTHONIOENCODING didn't help, because `-I` ignores it.
   - Fixed in one place: `code_tool::py_cmd` (`-X utf8 -I`), used by all 10 starts: chat_exports, file_tool, lib.rs PDF count, library_desk, own_tool, pdf_app, speaker_pack ×2, tool_box, transcriber_desk.

@@ -11,6 +11,7 @@ import { mbText, meaningLine, savedSetLine } from "./chatText";
 import { AddonsSection } from "./OcrParts";
 import { PhoneSection } from "./PhoneSection";
 import { ShortcutSection } from "./ShortcutSection";
+import { AboutSection, LicencesView } from "./LicencesView";
 import { t, type Lang } from "./i18n";
 
 export function SettingsScreen({ lang, onWizard }: { lang: Lang; onWizard?: () => void }) {
@@ -19,6 +20,7 @@ export function SettingsScreen({ lang, onWizard }: { lang: Lang; onWizard?: () =
   const [meaning, setMeaning] = useState<MeaningRow | null>(null);
   const [ask, setAsk] = useState<"trash" | "download" | null>(null);
   const [trashed, setTrashed] = useState(false);
+  const [lic, setLic] = useState(false);
 
   useEffect(() => {
     getWebSettings().then(setS).catch(() => {});
@@ -31,6 +33,7 @@ export function SettingsScreen({ lang, onWizard }: { lang: Lang; onWizard?: () =
     return () => { alive = false; clearInterval(timer); };
   }, []);
 
+  if (lic) return <LicencesView lang={lang} onBack={() => setLic(false)} />;
   if (!s) return null;
   const dl = meaning?.state === "downloading";
   const ready = meaning && ["installed", "loaded", "loading"].includes(meaning.state);
@@ -99,6 +102,7 @@ export function SettingsScreen({ lang, onWizard }: { lang: Lang; onWizard?: () =
       <AddonsSection lang={lang} />
       <DatesSection lang={lang} />
       <TesterSection lang={lang} />
+      <AboutSection lang={lang} onLicences={() => setLic(true)} />
     </div>
   );
 }

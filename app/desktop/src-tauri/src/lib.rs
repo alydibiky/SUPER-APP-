@@ -9,6 +9,7 @@ pub mod wizard;
 pub mod date_turn;
 pub mod host;
 pub mod models;
+pub mod old_copies;
 pub mod memory_store;
 pub mod backup_store;
 pub mod activity_store;
@@ -109,6 +110,18 @@ fn model_download(
 #[tauri::command]
 fn model_download_pause(desk: tauri::State<'_, ModelsDesk>, id: String) -> bool {
     desk.pause_download(&id)
+}
+
+/// F1 (Ali's OK U6–U9): the older model copies kept aside, for the line on the Models screen.
+#[tauri::command]
+fn old_copies_view(old: tauri::State<'_, old_copies::OldCopies>) -> old_copies::View {
+    old.view()
+}
+
+/// "Move to Recycle Bin" (for_good = false), or, only after Windows refused that folder, "Delete for good".
+#[tauri::command]
+async fn old_copies_free(old: tauri::State<'_, old_copies::OldCopies>, folder: String, for_good: bool) -> Result<old_copies::Freed, String> {
+    old.free(&folder, for_good)
 }
 
 /// "Use a model yourself": an id, or null for Automatic.
@@ -1405,6 +1418,10 @@ pub fn run() {
                 )));
                 transcriber_app::start_worker(app.handle().clone());
             }
+            app.manage(old_copies::OldCopies::new(
+                superapp_engine::catalog::old_dir(&models_dir),
+                Box::new(old_copies::SystemBin),
+            ));
             app.manage(ModelsDesk::new(
                 catalog,
                 downloads_dir,
@@ -1462,6 +1479,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            old_copies_view,
+            old_copies_free,
             library_list,
             library_new,
             library_books,

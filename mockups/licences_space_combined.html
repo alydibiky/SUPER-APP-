@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Licences A1 + A3 and old model space F1: what I understood</title>
+<meta name="claude:search" content="Combined mock-up for a desktop AI app: Settings > About opens the open-source licences grouped by part with a search, and the Models screen frees an older model copy (66.4 GB) via the Recycle Bin after asking. What I understood checklist, notes, copy bar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE a product mock-up page in the app's agreed look (same as notsure_options.html)
+   IDEA one keyboard shortcut, pressed while Ali is in another program (Excel lift plan), and what it opens
+   COLOUR N5: white glass + gold by day, Nile teal-black by night; coral = a clash with something Windows already uses
+   LAYOUT two questions (K keys, Q what opens), each option = header + facts + mock-up + note; sticky picks bar */
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.13));--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:130px}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:26px;margin:48px 0 4px;line-height:1.2}
+.gd,.lead{color:var(--mute);margin:0;max-width:80ch}
+button{font:inherit;cursor:pointer}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.fact b{display:block;font-size:20px}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:8px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:21px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold);white-space:nowrap;flex:none}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 8px;max-width:80ch}
+.nums{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.num{border:1px solid var(--line);background:var(--win);border-radius:10px;padding:6px 10px;font-size:13px}
+.num b{font-size:16px;margin-inline-end:4px}
+.num.good b{color:var(--teal)}.num.bad b{color:var(--coral)}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.oh input:focus-visible,#copy:focus-visible,.themes button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.dv{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.cap{font-size:12px;color:var(--mute);margin:0 0 4px}
+/* the app window */
+.w{display:grid;grid-template-columns:56px 170px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{grid-row:1/3;background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff}
+.sd{background:var(--side);color:#dcecea;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.sd .nb{background:#e9b949;color:#1a1406;border-radius:9px;text-align:center;padding:7px;font-weight:600}
+.sd small{color:#8fb3b0;margin-top:8px;font-size:12px}
+.sd span{padding:6px 8px;border-radius:7px}
+.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:14px;display:flex;flex-direction:column;gap:10px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}
+.st b{color:var(--teal)}
+/* the phone */
+.ph{border:8px solid #0b1a1e;border-radius:30px;background:var(--glow);overflow:hidden;font-size:12px;box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.ph .pt{display:flex;justify-content:space-between;padding:6px 14px 2px;font-size:11px;color:var(--mute)}
+.ph .pb{background:var(--win);margin:4px;border-radius:18px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{border:0;border-radius:9px;padding:6px 12px;min-height:32px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap;display:inline-flex;align-items:center}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#copy{min-height:44px}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:24px;max-width:90ch}
+.themes{display:flex;gap:6px;margin-top:14px}.themes button{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:4px 12px;min-height:34px}
+.themes button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:var(--gold)}
+table.m{border-collapse:collapse;font-size:14px;margin-top:16px;background:var(--win);border-radius:12px;overflow:hidden;width:100%;max-width:900px}
+table.m th,table.m td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:start}
+table.m th{font-weight:600;color:var(--mute);font-size:13px}
+.tw{overflow-x:auto}
+@media(max-width:1000px){.dv{grid-template-columns:minmax(0,1fr)}.ph{max-width:330px}}
+@media(max-width:860px){.w{grid-template-columns:48px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(max-width:600px){.mn{padding:10px}.ln{grid-template-columns:minmax(0,1fr);gap:0}}
+
+.desk{position:relative;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:light-dark(#dfe7ea,#0c171b);min-height:300px;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.12)}
+.xl{position:absolute;inset:14px 14px 44px 14px;background:light-dark(#fff,#111d21);border-radius:8px;border:1px solid var(--line);overflow:hidden}
+.xl .tb{background:#1d6f42;color:#fff;padding:5px 10px;font-size:12px}
+.xl table{border-collapse:collapse;width:100%;font-size:12px}
+.xl td{border:1px solid var(--line);padding:3px 6px;color:var(--mute);white-space:nowrap}
+.xl td.h{font-weight:600;color:var(--ink)}
+.task{position:absolute;inset-inline:0;bottom:0;height:34px;background:light-dark(rgba(240,244,246,.95),rgba(5,12,15,.95));border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;justify-content:center}
+.task i{width:22px;height:22px;border-radius:5px;background:var(--soft);display:block}
+.task i.sa{background:#946b00}
+.qb{position:absolute;left:50%;top:44px;transform:translateX(-50%);width:min(440px,86%);background:var(--win);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 40px rgba(0,0,0,.28);padding:10px;display:flex;flex-direction:column;gap:8px}
+.qb .in{border:1px solid var(--gold);border-radius:10px;padding:7px 10px;font-size:14px}
+.qb .an{background:var(--soft);border-radius:10px;padding:8px 10px;line-height:1.6}
+.qb .ft{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:var(--mute);align-items:center}
+.chip{border:1px solid var(--teal);color:var(--teal);border-radius:999px;padding:1px 9px;font-size:12px}
+.chip.on{background:var(--teal2)}
+.kc{display:inline-flex;gap:4px;align-items:center;font-size:13px;font-weight:600}
+.kc kbd{font:600 12px/1 "IBM Plex Sans",sans-serif;border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:4px 7px;background:var(--win);color:var(--ink)}
+.hint{position:absolute;top:10px;right:14px;display:flex;gap:6px;align-items:center;background:var(--win);border:1px solid var(--line);border-radius:10px;padding:4px 8px;font-size:12px}
+.clash{color:var(--coral)}
+.okk{color:var(--teal)}
+.set{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;display:flex;flex-direction:column;gap:6px}
+.set .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.full .w2{position:absolute;inset:14px 14px 44px 14px;border-radius:10px;overflow:hidden;border:1px solid var(--line);display:grid;grid-template-columns:44px 130px minmax(0,1fr);background:var(--glow)}
+.full .w2 .r{background:var(--rail)}.full .w2 .s{background:var(--side);color:#dcecea;padding:8px;font-size:11px;display:flex;flex-direction:column;gap:4px}
+.full .w2 .m{background:var(--win);padding:10px;display:flex;flex-direction:column;justify-content:flex-end;gap:8px}
+.dv2{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+@media(max-width:820px){.dv2{grid-template-columns:minmax(0,1fr)}}
+.ar{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",sans-serif}
+.lst{background:var(--win);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13px}
+.lst .r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:7px 12px;border-bottom:1px solid var(--line)}
+.lst .r small{color:var(--mute)}
+.lst .h{padding:8px 12px;font-weight:600;background:var(--soft)}
+.srch{border:1px solid var(--line);border-radius:9px;padding:6px 10px;color:var(--mute);background:var(--win);font-size:13px}
+.txt{font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;background:var(--soft);border-radius:10px;padding:10px;max-height:150px;overflow:hidden;color:var(--ink)}
+.card{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.conf{border:1px solid var(--coral);background:var(--coral2);border-radius:12px;padding:10px 12px;font-size:13px;display:flex;flex-direction:column;gap:8px}
+.chip{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px}
+.mm{display:flex;flex-direction:column;gap:10px;padding:14px;background:var(--win)}
+
+.grp{background:var(--win);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:13px}
+.grp>.gh{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;gap:8px}
+.grp.op>.gh{background:var(--soft);font-weight:600}
+.grp .r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:6px 12px 6px 28px;border-top:1px solid var(--line)}
+.grp .r small{color:var(--mute)}
+mark{background:var(--gold2);color:inherit;border-radius:3px;padding:0 2px}
+.toast{border:1px solid var(--teal);background:var(--teal2);border-radius:12px;padding:8px 12px;font-size:13px}
+.shot{margin-top:26px}
+.shot h3{margin:0 0 4px;font-size:19px}
+.ul{display:flex;flex-direction:column;gap:12px;margin-top:12px;max-width:900px}
+.ui label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.ui input{width:22px;height:22px;accent-color:#c99a1d;flex:none;margin-top:2px}
+.ui.ok label{font-weight:600;font-size:18px}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <h1>Your picks A1 + A3 + F1: what I understood</h1>
+  <p class="lead">You picked <b>A1</b> (licences under Settings → About), <b>A3</b> (grouped by part of the app) and <b>F1</b> (a line on the Models screen to free the old copy). Below: one combined look, then what I understood. Tick each line that is right, write a note on any line that is wrong, tick OK, then Copy my picks. I build only after your OK.</p>
+  <div class="themes" role="group" aria-label="Theme"><button data-th="auto">Auto</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div>
+  <div class="facts" id="facts"></div>
+  <div id="shots"></div>
+  <h2>One honest point found while combining</h2>
+  <p class="gd" id="honest"></p>
+  <h2>What I understood</h2>
+  <div class="ul" id="ul"></div>
+  <p class="sample" id="sample"></p>
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<script>
+{
+const D={"parts":{"engine":1,"screen":6,"python":15,"rust":421},
+ "some":{"engine":[["llama.cpp","b12966","MIT"]],"screen":[["react","19.3.1","MIT"],["react-dom","19.3.1","MIT"]],"python":[["pypdfium2","5.14.0","Apache-2.0 or BSD-3-Clause, + 17 files for PDFium's parts"],["sympy","1.14.0","BSD-3-Clause"]],"rust":[["tauri","2.13.0","Apache-2.0 or MIT"],["tauri-plugin-global-shortcut","2.4.1","Apache-2.0 or MIT"]]},
+ "old":{"name":"Big brain (2-bit, Q2_0)","gb":66.4,"date":"2026-12-07"},"now":{"name":"Big brain (3.5-bit, IQ3_S)","gb":84.5}};
+const TOTAL=Object.values(D.parts).reduce((a,b)=>a+b,0);   // 1 + 6 + 15 + 421 = 443
+const KIND={engine:"AI engine",screen:"Screens",python:"Python helpers",rust:"App (Rust)"};
+const O=D.old;
+const win=(side,main)=>`<div class="w"><div class="rl"><i style="background:#946b00">S</i></div><div class="sd"><span class="nb">+ New session</span>${side}</div><div class="mn">${main}</div><div class="st"><span>Engine <b>ready</b></span></div></div>`;
+const sideSet=`<span>Models</span><span>Strength tests</span><span class="on">Settings</span>`;
+const sideMod=`<span class="on">Models</span><span>Strength tests</span><span>Settings</span>`;
+const phone=(inner)=>`<div class="ph"><div class="pt"><span>17:20</span><span>Super App</span></div><div class="pb">${inner}</div></div>`;
+const hl=(s,q)=>q?s.replace(new RegExp(q,"ig"),m=>`<mark>${m}</mark>`):s;
+const group=(k,open,q,list)=>{const rows=list||D.some[k];return `<div class="grp${open?" op":""}"><div class="gh"><span>${open?"▾":"▸"} ${KIND[k]}</span><span class="chip">${q?rows.length+" of "+D.parts[k]:D.parts[k]}</span></div>${open?rows.map(r=>`<div class="r"><span><b>${hl(r[0],q)}</b> ${r[1]}<br><small>${hl(r[2],q)}</small></span><small>›</small></div>`).join(""):""}</div>`};
+const groups=(openK)=>Object.keys(D.parts).map(k=>group(k,k===openK)).join("");
+const about=`<div class="card"><b>ℹ About</b><span>Super App 0.1.0 · made for Ali</span><span class="btn g" style="width:max-content">Open-source licences (${TOTAL}) ›</span></div>`;
+const head=`<b>Open-source licences (${TOTAL}) · all safe for commercial use</b>`;
+const q="shortcut";
+const found={rust:[["tauri-plugin-global-shortcut","2.4.1","Apache-2.0 or MIT"]]};
+const searchView=`${head}<div class="srch" style="color:var(--ink)">🔍 ${q}</div>${Object.keys(D.parts).map(k=>found[k]?group(k,true,q,found[k]):"").join("")}<small style="color:var(--mute)">1 part found · the other groups have no match</small>`;
+const textView=`<b>‹ llama.cpp b12966 · MIT · AI engine</b><div class="txt">MIT License\n\nCopyright (c) 2023-2026 The ggml authors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software…</div>`;
+const modelsLine=`<div class="card"><b>Models</b><span>${D.now.name} · ${D.now.gb} GB · <span class="okk">in use</span></span><span style="border-top:1px solid var(--line);padding-top:8px">📦 Older copies kept aside: <b>${O.gb} GB</b> (1 model) <span class="btn g">Free this space…</span></span></div>`;
+const ask=`<div class="conf"><b>Move the older copy to the Recycle Bin?</b><span>${O.name} · ${O.gb} GB · set aside ${O.date}. The model you use now is not touched. You can get it back from the Recycle Bin until you empty it.</span><span><span class="btn">Move to Recycle Bin</span> <span class="btn g">Cancel</span></span></div>`;
+const tooBig=`<div class="conf"><b>Too big for the Recycle Bin</b><span>Windows keeps at most <b>47.6 GB</b> in this drive's Recycle Bin (sample), and the older copy is <b>${O.gb} GB</b>. If you go on, it is deleted for good and can't be brought back.</span><span><span class="btn">Keep it</span> <span class="btn g" style="color:var(--coral);border-color:var(--coral)">Delete ${O.gb} GB for good</span></span></div>`;
+const done=`<div class="card"><b>Models</b><span>${D.now.name} · ${D.now.gb} GB · <span class="okk">in use</span></span></div><div class="toast">✓ ${O.gb} GB moved to the Recycle Bin. You can restore it from there until you empty it.</div>`;
+const S=[
+ ["1 · Settings → About",win(sideSet,about),phone(`<b>Settings → About</b><span>Super App 0.1.0</span><span class="btn g">Open-source licences (${TOTAL}) ›</span>`)],
+ ["2 · The list, grouped (one group opened)",win(sideSet,`${head}<div class="srch">🔍 Search a part or a licence…</div>${groups("python")}`),phone(`${head}<div class="srch">🔍 Search…</div>${groups("engine")}`)],
+ ["3 · Searching: only groups with a match open",win(sideSet,searchView),phone(searchView)],
+ ["4 · Press a part: its licence text",win(sideSet,textView),phone(textView)],
+ ["5 · Models screen: the line, then the ask-first card",win(sideMod,modelsLine+ask),phone(`<span class="cap">The phone has no models: not shown on the phone</span>`)],
+ ["6 · If the Recycle Bin is too small (second ask, in coral)",win(sideMod,modelsLine+tooBig),phone(`<span class="cap">Not on the phone</span>`)],
+ ["7 · After moving: the line is gone",win(sideMod,done),phone(`<span class="cap">Not on the phone</span>`)]];
+document.getElementById("shots").innerHTML=S.map(([t,d,p])=>`<div class="shot"><h3>${t}</h3><div class="dv"><div><p class="cap">Desktop</p>${d}</div><div><p class="cap">Phone</p>${p}</div></div></div>`).join("");
+document.getElementById("honest").textContent=`Windows' Recycle Bin has a size limit (often about 5 % of the drive; on a 1 TB drive about 47 GB). The old copy is ${O.gb} GB, so it may not fit. Windows would then delete it for good. So the app checks the room first: if it fits, screen 5; if not, it says so plainly and asks a second time (screen 6), and "Keep it" is the safe choice. The 47.6 GB on screen 6 is a sample; the real limit is read from Windows.`;
+const U=[
+ ["U1",`Settings → About shows the app's version and one button: “Open-source licences (${TOTAL})”.`],
+ ["U2",`It opens the list grouped by part of the app: AI engine ${D.parts.engine}, Screens ${D.parts.screen}, Python helpers ${D.parts.python}, App (Rust) ${D.parts.rust}. Each group is folded until you press it.`],
+ ["U3","A search box at the top: typing opens only the groups with a match, shows “n of total” and highlights the word."],
+ ["U4","Pressing a part shows its full licence text. Everything is inside the app (works with no internet)."],
+ ["U5","On the phone: the same, under Settings → About, same groups and search."],
+ ["U6",`The Models screen gets one line at the bottom: “Older copies kept aside: ${O.gb} GB (1 model) · Free this space…”. No line when nothing is kept aside. No reminder (F3 not picked).`],
+ ["U7","Pressing it asks first: Move to Recycle Bin / Cancel. The model you use now is never touched."],
+ ["U8","If the Recycle Bin is too small, the app says so and asks a second time (coral) before deleting for good; “Keep it” changes nothing."],
+ ["U9",`After moving: the line goes away and a short note says ${O.gb} GB went to the Recycle Bin. Nothing about models on the phone.`]];
+const ok=["OK","OK: build exactly this"];
+document.getElementById("ul").innerHTML=[...U,ok].map(([c,t])=>`<div class="ui${c==="OK"?" ok":""}"><label><input type="checkbox" data-c="${c}"> <span><span class="code">${c}</span> ${t}</span></label><textarea class="note" data-n="${c}" placeholder="Note on ${c} (optional)" aria-label="Note for ${c}"></textarea></div>`).join("");
+document.getElementById("facts").innerHTML=[["Licences",`${TOTAL} parts: ${D.parts.engine} + ${D.parts.screen} + ${D.parts.python} + ${D.parts.rust}`],["Not safe","0 (checked by code)"],["Old copy",`${O.gb} GB · asks first`]].map(([a,b])=>`<div class="fact">${a}<b style="font-size:15px">${b}</b></div>`).join("");
+document.getElementById("sample").textContent=`Numbers: ${TOTAL} = ${D.parts.engine} engine + ${D.parts.screen} screen + ${D.parts.python} Python + ${D.parts.rust} Rust parts, from scripts/licences.py. ${O.gb} GB and ${D.now.gb} GB from docs/MODELS.md. 47.6 GB on screen 6 is a sample.`;
+const KEY="licfree_combined_picks";
+let ans={};try{ans=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ans))}catch(e){}};
+const ORDER=[...U.map(u=>u[0]),"OK"];
+document.querySelectorAll("[data-c]").forEach(el=>{el.checked=!!ans[el.dataset.c]?.on;el.addEventListener("change",e=>{const c=e.target.dataset.c;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()})});
+document.querySelectorAll("[data-n]").forEach(el=>{el.value=ans[el.dataset.n]?.note||"";el.addEventListener("input",e=>{const c=e.target.dataset.n;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()})});
+function pickText(){return ORDER.filter(k=>ans[k]&&(ans[k].on||ans[k].note)).map(k=>(ans[k].on?k:k+" (note only)")+(ans[k].note?": "+ans[k].note.trim():"")).join("\n")}
+function bar(){const t=pickText();document.getElementById("picked").textContent=t||"Tick each line that is right (U1–U9), add notes, tick OK, then Copy.";document.getElementById("copy").textContent="Copy my picks"}
+document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||"No picks yet";const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{const b=document.getElementById("copy");b.textContent="Copied ✓";setTimeout(bar,1500)},show)}catch(e){show()}});
+let th="auto";try{th=localStorage.getItem("licfree_theme")||"auto"}catch(e){}
+const setTh=v=>{th=v;if(v==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.dataset.theme=v;document.querySelectorAll("[data-th]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.th===v)));try{localStorage.setItem("licfree_theme",v)}catch(e){}};
+document.querySelectorAll("[data-th]").forEach(b=>b.addEventListener("click",()=>setTh(b.dataset.th)));setTh(th);
+bar();
+}
+</script>
+</body>
+</html>
