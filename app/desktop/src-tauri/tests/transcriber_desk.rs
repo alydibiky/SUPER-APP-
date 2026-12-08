@@ -150,20 +150,14 @@ fn voice_notes_go_to_the_windows_reader_with_a_backup() {
 fn lines_names_subtitles_and_text() {
     let mut it = Item { id: "t1".into(), name: "Site call 07-12".into(), seconds: 27.0, model: "Qwen3-ASR 1.7B Q8_0".into(), ..Default::default() };
     it.lines = transcriber_desk::lines_from(&serde_json::json!([
-        { "start": 0.0, "end": 6.2, "text": "يا باشمهندس الونش الـ 100 طن وصل الموقع", "sure": true, "speaker": "Speaker 1", "doubt": [1] },
+        { "start": 0.0, "end": 6.2, "text": "يا باشمهندس الونش الـ 100 طن وصل الموقع", "sure": true, "speaker": "Speaker 1" },
         { "start": 6.2, "end": 13.0, "text": "[IFM-NoTranscript]" },
         { "start": 13.0, "end": 21.0, "text": "  ", "sure": false },
-        { "start": 21.0, "end": 3725.5, "text": "OK, I'll send the photos in 10 minutes", "sure": false, "speaker": "Speaker 2", "doubt": [6, 99, 7, 2] },
+        { "start": 21.0, "end": 3725.5, "text": "OK, I'll send the photos in 10 minutes", "sure": false, "speaker": "Speaker 2" },
         { "text": "no times" }
     ]));
     assert_eq!(it.lines.len(), 2, "empty, no-words and odd pieces are left out");
     assert!(!it.lines[1].sure);
-    // W (Lesson 85): word marks only inside a "not sure" line, at most 2, never past the line's last word
-    assert!(it.lines[0].doubt.is_empty(), "a plain line gets no mark");
-    assert_eq!(it.lines[1].doubt, vec![6, 7]);
-    let back: transcriber_desk::Line = serde_json::from_value(serde_json::to_value(&it.lines[1]).unwrap()).unwrap();
-    assert_eq!(back.doubt, vec![6, 7], "kept when saved");
-    assert!(serde_json::to_value(&it.lines[0]).unwrap().get("doubt").is_none(), "old files stay the same");
     it.names.insert("Speaker 1".into(), "Hany".into());
     let srt = transcriber_desk::srt(&it);
     assert_eq!(srt, "1\n00:00:00,000 --> 00:00:06,200\nHany: يا باشمهندس الونش الـ 100 طن وصل الموقع\n\n2\n00:00:21,000 --> 01:02:05,500\nSpeaker 2: OK, I'll send the photos in 10 minutes\n\n");
@@ -171,6 +165,23 @@ fn lines_names_subtitles_and_text() {
     assert!(txt.contains("[0:00] Hany: يا باشمهندس") && txt.contains("[0:21] Speaker 2: OK"));
     assert_eq!(it.view().unsure, 1);
     assert_eq!(it.view().speakers, 2);
+    // N-E (U1, U5): coloured words come through; a line with one counts as "to check"; numbers past the end, repeats
+    // and junk are dropped; U+FEFF and \x1c are inside a word (the same list of spaces as the helper and the screen)
+    let d = transcriber_desk::lines_from(&serde_json::json!([
+        { "start": 0.0, "end": 2.0, "text": "يا هاني ، المطبخ بكرة", "sure": true, "doubt": [4, 1, 1, 9, -1, "x"] },
+        { "start": 2.0, "end": 4.0, "text": "a\u{feff}b c\u{1c}d e\u{a0}f", "doubt": [3, 4] },
+        { "start": 4.0, "end": 6.0, "text": "plain line" }
+    ]));
+    assert_eq!(d.iter().map(|l| l.doubt.clone()).collect::<Vec<_>>(), vec![vec![1, 4], vec![3], vec![]]);
+    let mut it2 = it.clone();
+    it2.lines = d;
+    assert_eq!(it2.view().unsure, 2, "two lines have a coloured word, none has an edge");
+    // an old saved recording (no "doubt") still opens, and a line with none saves without the field
+    let old: Line = serde_json::from_str(r#"{"start":0,"end":1,"text":"hi"}"#).unwrap();
+    assert!(old.sure && old.doubt.is_empty());
+    assert!(!serde_json::to_string(&old).unwrap().contains("doubt"));
+    // U7: subtitles and Word stay plain text: no marks
+    assert!(!transcriber_desk::srt(&it2).contains("not sure"));
     // Word/PDF: Arabic mostly → right to left; To do only when asked
     let s = transcriber_desk::file_spec(&it, "docx");
     assert_eq!(s["rtl"], true);
@@ -249,11 +260,12 @@ fn real_recording_end_to_end() {
 #[test]
 fn heard_note_examples() {
     let it = Item { id: "t1".into(), name: "Site call 07-12".into(), seconds: 27.0, model: "Qwen3-ASR 1.7B Q8_0".into(),
-        lines: vec![line(0.0, 6.2, "يا باشمهندس الونش الـ 100 طن وصل الموقع", "Speaker 1"), Line { sure: false, ..line(21.0, 27.0, "OK, I'll send the photos in 10 minutes", "Speaker 2") }],
+        lines: vec![line(0.0, 6.2, "يا باشمهندس الونش الـ 100 طن وصل الموقع", "Speaker 1"), Line { sure: false, ..line(21.0, 27.0, "OK, I'll send the photos in 10 minutes", "Speaker 2") },
+            Line { doubt: vec![1, 4], ..line(27.0, 29.0, "يا هاني ، المطبخ بكرة", "") }],
         names: [("Speaker 1".to_string(), "Hany".to_string())].into(), ..Default::default() };
     let h = transcriber_desk::Heard::of(&it);
     let n = transcriber_desk::heard_note(&[h.clone()]);
-    assert!(n.contains("\nRecording \"Site call 07-12\" (0:27):\n[0:00] Hany: يا باشمهندس الونش الـ 100 طن وصل الموقع\n[0:21] Speaker 2: OK, I'll send the photos in 10 minutes (not sure)\n"), "{n}");
+    assert!(n.contains("\nRecording \"Site call 07-12\" (0:27):\n[0:00] Hany: يا باشمهندس الونش الـ 100 طن وصل الموقع\n[0:21] Speaker 2: OK, I'll send the photos in 10 minutes (not sure)\n[0:27] يا هاني ، المطبخ بكرة (not sure of: هاني, بكرة)\n"), "{n}");
     assert!(n.contains("do not repeat it") && n.contains("(not sure)"));
     assert_eq!(transcriber_desk::heard_note(&[]), "");
     // an old saved chat (no "heard") still opens; a new one keeps it
@@ -283,7 +295,10 @@ fn heard_note_10000() {
                 let words: Vec<&str> = (0..r.range(1, 8)).map(|_| WORDS[r.range(0, WORDS.len() as u64 - 1) as usize]).collect();
                 let d = r.range(1, 280) as f64 / 10.0;
                 let sp = ["", "Speaker 1", "Speaker 2", "Speaker 3"][r.range(0, 3) as usize];
-                lines.push(Line { start: t, end: t + d, text: words.join(" "), sure: r.chance(80), language: String::new(), speaker: sp.into(), doubt: vec![] });
+                let text = words.join(" ");
+                let n = text.split_whitespace().count();
+                let doubt: Vec<usize> = if n > 0 && r.chance(30) { (0..n).filter(|_| r.chance(25)).collect() } else { vec![] };
+                lines.push(Line { start: t, end: t + d, text, sure: r.chance(80), language: String::new(), speaker: sp.into(), doubt });
                 t += d;
             }
             let mut names = std::collections::BTreeMap::new();
@@ -299,7 +314,10 @@ fn heard_note_10000() {
         'all: for h in &hs {
             for l in &h.lines {
                 let w = h.names.get(&l.speaker).cloned().unwrap_or_else(|| l.speaker.clone());
-                let want = format!("[{}] {}{}{}\n", transcriber_desk::stamp(l.start, false), if w.is_empty() { String::new() } else { format!("{w}: ") }, l.text, if l.sure { "" } else { " (not sure)" });
+                let ws: Vec<&str> = l.text.split_whitespace().collect();
+                let tag = if !l.sure { " (not sure)".to_string() } else if l.doubt.is_empty() { String::new() }
+                    else { format!(" (not sure of: {})", l.doubt.iter().map(|&i| ws[i]).collect::<Vec<_>>().join(", ")) };
+                let want = format!("[{}] {}{}{}\n", transcriber_desk::stamp(l.start, false), if w.is_empty() { String::new() } else { format!("{w}: ") }, l.text, tag);
                 match note[pos..].find(&want) {
                     Some(i) => pos += i + want.len(),
                     None => {

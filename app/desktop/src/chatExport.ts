@@ -124,7 +124,7 @@ export async function chatxSound(id: string, n: number): Promise<Blob | null> {
 
 // ---------- preview (browser only): Ali's example from the mock-up (W2 + W3) ----------
 
-const L = (start: number, end: number, text: string, sure = true): Line => ({ start, end, text, sure, language: "Arabic", speaker: "" });
+const L = (start: number, end: number, text: string, sure = true, doubt?: number[]): Line => ({ start, end, text, sure, language: "Arabic", speaker: "", doubt });
 const MSGS: Message[] = [
   { n: 0, time: "2026-12-07T10:02:00", sender: "Hany", text: "الونش وصل؟", system: false },
   { n: 1, time: "2026-12-07T10:03:00", sender: "Ali", text: "<Media omitted>", system: false, attachment: { name: null, kind: "voice", omitted: true } },
@@ -147,7 +147,7 @@ let preview: ChatFull | null = {
   },
   heard: {
     "1": { id: "pv1", state: "done", error: "", seconds: 9, done_s: 9, lines: [L(0, 9, "أيوه وصل، ابدأ فرد الرجول بس بعد ما تحط الألواح")] },
-    "2": { id: "pv2", state: "done", error: "", seconds: 6, done_s: 6, lines: [L(0, 6, "الألواح في العربية التانية، عشر دقايق وتوصل")] },
+    "2": { id: "pv2", state: "done", error: "", seconds: 6, done_s: 6, lines: [L(0, 6, "الألواح في العربية التانية، عشر دقايق وتوصل", true, [2])] },
     "3": { id: "pv3", state: "done", error: "", seconds: 14, done_s: 14, lines: [L(0, 14, "تمام يا باشا، الصور هتوصلك كمان عشر دقايق", false)] },
   },
 };

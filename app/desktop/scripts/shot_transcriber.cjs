@@ -1,5 +1,5 @@
 // 🎙 Transcriber (Ali's OK 2026-12-07, TR-U1, U4, U5, U7): the list (Done, Reading… 64 %, waiting), the text with
-// times, ▶ per line, the speaker Ali named (Hany), the coral "not sure" line, rename everywhere, Save as Word,
+// times, ▶ per line, the speaker Ali named (Hany), N-E marks (a coral word + a thin-edged line), rename everywhere, Save as Word,
 // Remove… asks first, and the speech model's download ask. Preview stand-ins only. English, light + dark, 1280 + 390.
 // Usage: npm run dev (port 1420), then NODE_PATH=$(npm root -g) node scripts/shot_transcriber.cjs
 const { chromium } = require("playwright");
@@ -28,7 +28,7 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   const items = page.getByTestId("tr-item");
   if ((await items.count()) !== 3) fail(`${tag}: ${await items.count()} recordings`);
   const first = clean(await items.nth(0).innerText());
-  if (!first.includes("Site call 07-12") || !first.includes("0:27") || !first.includes("1 not sure") || !first.includes("Done")) fail(`${tag}: first: ${first}`);
+  if (!first.includes("Site call 07-12") || !first.includes("0:27") || !first.includes("2 to check") || !first.includes("Done")) fail(`${tag}: first: ${first}`);
   const second = clean(await items.nth(1).innerText());
   if (!second.includes("Reading… 31 of 48 minutes") || !second.includes("64 %") || !second.includes("48:10")) fail(`${tag}: second: ${second}`);
   const lines = page.getByTestId("tr-line");
@@ -37,16 +37,33 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   if (!l0.startsWith("▶ 0:00 Hany يا باشمهندس الونش الـ 100 طن")) fail(`${tag}: line 1: ${l0}`);
   const l2 = clean(await lines.nth(2).innerText());
   if (!l2.startsWith("▶ 0:13 Speaker 2 تمام")) fail(`${tag}: line 3: ${l2}`);
-  if ((await page.locator(".trline.unsure").count()) !== 1) fail(`${tag}: coral lines`);
-  // W (Lesson 85): the doubted word inside the coral line, and nowhere else
-  const dw = page.getByTestId("tr-doubt");
-  if ((await dw.count()) !== 1 || (await dw.innerText()) !== "10" || (await page.locator(".trline.unsure [data-testid=tr-doubt]").count()) !== 1) fail(`${tag}: word mark`);
-  await page.getByTestId("tr-lines").screenshot({ path: `${out}/transcriber_doubt_${tag}.png` });
-  if (!clean(await lines.nth(3).innerText()).endsWith("not sure")) fail(`${tag}: no "not sure" on line 4`);
+  // N-E: line 4 has only a thin edge (no fill, no tag); line 3 has one coral word; the key explains both
+  if ((await page.locator(".trline.unsure").count()) !== 1 || !(await lines.nth(3).evaluate((e) => e.classList.contains("unsure")))) fail(`${tag}: edged lines`);
+  if (clean(await lines.nth(3).innerText()) !== "▶ 0:21 Hany OK, I'll send the photos in 10 minutes") fail(`${tag}: line 4 changed: ${await lines.nth(3).innerText()}`);
+  const fill = await lines.nth(3).evaluate((e) => getComputedStyle(e).backgroundColor);
+  if (fill !== "rgba(0, 0, 0, 0)") fail(`${tag}: edged line has a fill: ${fill}`);
+  const words = page.getByTestId("tr-word");
+  if ((await words.count()) !== 1 || (await words.nth(0).innerText()) !== "ومتبدأش") fail(`${tag}: coloured words: ${await words.allInnerTexts()}`);
+  if (!clean(await lines.nth(2).innerText()).includes("استخدم الألواح 1.2 × 1.2 متر ومتبدأش الرفع غير لما أشوف الصور")) fail(`${tag}: line 3 text changed`);
+  if (clean(await page.getByTestId("tr-key").innerText()) !== "Coral words: the model was not sure of that word (press one to hear its line). A thin coral edge: check the whole line.") fail(`${tag}: key`);
   const head = clean(await page.getByTestId("tr-detail").locator("h2").innerText());
   if (head !== "Site call 07-12 0:27 · 2 speakers · Arabic + English") fail(`${tag}: head: ${head}`);
   await sideways(page, tag);
   await page.getByTestId("transcriber").screenshot({ path: `${out}/transcriber_${tag}.png` });
+  await page.getByTestId("tr-lines").screenshot({ path: `${out}/transcriber_marks_${tag}.png` });
+  // pressing the coloured word plays its line (U4). This browser has no sound device, so play() is stood in for:
+  // it records where the sound was asked to start.
+  // The preview has no sound either, so for this one click the app's sound call answers with an empty WAV.
+  await page.evaluate(() => {
+    HTMLMediaElement.prototype.play = function () { window.__playedAt = this.currentTime; return Promise.resolve(); };
+    window.__TAURI_INTERNALS__ = { invoke: async (cmd) => (cmd === "transcriber_sound" ? new ArrayBuffer(44) : null), transformCallback: () => 0 };
+  });
+  await words.nth(0).click();
+  await page.waitForFunction(() => window.__playedAt !== undefined, null, { timeout: 5000 }).catch(() => {});
+  const at = await page.evaluate(() => window.__playedAt);
+  if (at !== 13.1 || !(await lines.nth(2).evaluate((e) => e.classList.contains("on")))) fail(`${tag}: the coloured word did not play its line (started at ${at})`);
+  await lines.nth(2).locator(".trtime").click(); // ■ stops it
+  await page.evaluate(() => { delete window.__TAURI_INTERNALS__; });
   // rename Speaker 2 → Eng. Ali everywhere
   await lines.nth(2).locator(".trsp").click();
   await page.getByTestId("tr-rename").locator("input").fill("Eng. Ali");
@@ -132,7 +149,10 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   if (!v0.startsWith("Ali · 10:03 · 🎤 voice note 0:09") || !v0.includes("أيوه وصل، ابدأ فرد الرجول") || !v0.includes("Matched by time · 6 s apart")) fail(`${tag}: voice 1: ${v0}`);
   if (!clean(await voices.nth(1).innerText()).includes("Its own file · exact")) fail(`${tag}: voice 2`);
   const v2 = clean(await voices.nth(2).innerText());
-  if (!v2.includes("Not sure · check by playing") || !v2.includes("Right") || !v2.includes("Wrong") || !v2.includes("not sure")) fail(`${tag}: voice 3: ${v2}`);
+  if (!v2.includes("Not sure · check by playing") || !v2.includes("Right") || !v2.includes("Wrong")) fail(`${tag}: voice 3: ${v2}`);
+  if ((await voices.nth(2).locator(".cxline.edge").count()) !== 1) fail(`${tag}: voice 3 has no thin edge`);
+  if ((await voices.nth(1).getByTestId("tr-word").allInnerTexts()).join("|") !== "العربية") fail(`${tag}: voice 2 coloured word`);
+  if ((await p3.locator(".trflag").count()) !== 0) fail(`${tag}: an old "not sure" tag is left`);
   if (!clean(await voices.nth(3).innerText()).includes("No file found for this voice note (deleted from the phone?)")) fail(`${tag}: voice 4`);
   const days = await p3.locator(".cxday").allInnerTexts();
   if (days.join("|") !== "7 Dec 2026|8 Dec 2026") fail(`${tag}: days: ${days}`);
@@ -168,7 +188,8 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   const lines = turn.getByTestId("chat-heard-line");
   if ((await lines.count()) !== 4) fail(`${tag} chat: ${await lines.count()} lines`);
   if (!clean(await lines.nth(0).innerText()).startsWith("▶ 0:00 Hany يا باشمهندس")) fail(`${tag} chat line 1: ${await lines.nth(0).innerText()}`);
-  if ((await turn.locator(".trline.unsure").count()) !== 1) fail(`${tag} chat: coral`);
+  if ((await turn.locator(".trline.unsure").count()) !== 1) fail(`${tag} chat: edged lines`);
+  if ((await turn.getByTestId("tr-word").allInnerTexts()).join("|") !== "ومتبدأش") fail(`${tag} chat: coloured words`);
   const meta = clean(await turn.getByTestId("chat-heard").innerText());
   if (!meta.includes("Written out on this laptop · 0:27 · Qwen3-ASR 1.7B Q8_0 · nothing sent")) fail(`${tag} chat meta`);
   const ans = clean(await turn.locator(".ans").innerText());

@@ -3,7 +3,7 @@ known changes (seed 14) + held-out (seed 1414), HARD parts: Arabic/English, East
 punctuation-only tokens, extra spaces, words cut into several tokens."""
 import random
 
-from sure_words_ne import words, wrong_flags
+from sure_words import words, wrong_flags
 
 AR = ["الونش", "هيرفع", "الحمل", "على", "ارتفاع", "متر", "طن", "الساعة", "بكرة", "الموقع", "السلك", "الذراع", "يا", "باشا", "تمام"]
 EN = ["crane", "lift", "load", "boom", "site", "tonnes", "rigging", "permit", "at", "seven", "KOC", "Ahmadi"]

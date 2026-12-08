@@ -1,112 +1,171 @@
-"""W (Ali's pick A + W, 2026-12-08): inside a line that A's rule colours, mark the word the model doubts most.
-Measured on runs saved by sure_runs.py, before anything is built (NS-U6).
+"""Task 14, option W: colour single WORDS the speech model doubts, instead of whole lines. Measure only:
+transcribe.py is not changed. Reads per-clip runs that kept every token's score (sure_runs.py or
+app/engine/tests/speech_memory_run.py output) and compares W with the line rules A and B on the same clips.
 
-A word's score = its lowest token log-probability (a token starting with a space starts a word, as in
-sure_check.py). The marked words: the lowest-scoring word, and a second one if it is also under the cut;
-nothing when no word is under the cut ("no single word stands out", NS-U4).
-Which words are really wrong: the model's words lined up with the correct text (the same cleaning as asr_eval.py);
-a model word that was swapped or added is wrong.
+A word = the tokens from one that starts with a space up to the next; its score = its least sure token.
+A word is coloured when its score < log(P). A word was really wrong when the alignment with the correct
+text (after asr_eval.clean, the same cleaning as every WER here) says it was changed or added.
+Tune (picks P) and held-out (checked once, after) are separate files.
 
-Picked on TUNE only (ar_eg train), then checked once on HELD-OUT (ar_eg test).
-usage: python3 -I sure_words.py ar_train.jsonl ar_test.jsonl"""
-import json, math, sys, os
+usage: python3 -I sure_words.py --tune A.jsonl [B.jsonl...] --held C.jsonl [D.jsonl...]
+"""
+from __future__ import annotations
+
+import json
+import math
+import os
+import sys
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from asr_eval import clean  # the same cleaning as every earlier measurement
-import transcribe as T  # the app's own word scores and marking
+from asr_eval import clean, score  # noqa: E402  (same cleaning and WER as every earlier measurement)
 
 END = ("<|im_end|>", "</s>", "<|endoftext|>")
-SURE_MEAN, SURE_LOW = -0.06, 0.04  # A's rule (transcribe.py), unchanged
+BAD, GOOD, MAX_FA = 0.30, 0.05, 0.10
 
 
-def words_scored(toks):
-    """[(word, score)]: the app's own rule (transcribe.word_scores)."""
-    return [(w, sc) for w, sc in T.word_scores([(t, lp) for t, lp in toks]) if clean(w)]
+def words(toks: list) -> list:
+    """[(word text, least log-prob)] of the transcript part (after <asr_text>)."""
+    k = next((j for j, t in enumerate(toks) if "<asr_text>" in t[0]), -1)
+    out = []
+    for tok, lp in toks[k + 1:]:
+        if tok in END:
+            continue
+        if not out or tok.startswith((" ", "Ġ")):
+            out.append([tok, lp])
+        else:
+            out[-1][0] += tok
+            out[-1][1] = min(out[-1][1], lp)
+    return [(w.strip(), lp) for w, lp in out]
 
 
-def line_scores(toks):
-    k = next((j for j, x in enumerate(toks) if "<asr_text>" in x[0]), -1)
-    lp = [x[1] for x in toks[k + 1:] if x[0] not in END] or [0.0]
-    return sum(lp) / len(lp), sum(v < math.log(.5) for v in lp) / len(lp)
-
-
-def wrong_flags(ref, hyp_words):
-    """For each model word: True when it is swapped or added (lined up with the correct text)."""
+def wrong_flags(ref: str, hyp_words: list) -> list:
+    """For each model word: True when the alignment marks any of its cleaned parts changed or added,
+    None when it cleans to nothing (punctuation only: never coloured, never counted)."""
+    parts = [clean(w).split() for w in hyp_words]
+    h = [p for ps in parts for p in ps]
     r = clean(ref).split()
-    h = [clean(w) for w in hyp_words]
-    n, m = len(h), len(r)
-    d = [[0] * (m + 1) for _ in range(n + 1)]
-    for i in range(n + 1):
-        d[i][0] = i
-    for j in range(m + 1):
-        d[0][j] = j
-    for i in range(1, n + 1):
-        for j in range(1, m + 1):
-            d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (h[i - 1] != r[j - 1]))
-    bad = [False] * n
-    i, j = n, m
-    while i > 0 or j > 0:
-        if i > 0 and j > 0 and d[i][j] == d[i - 1][j - 1] + (h[i - 1] != r[j - 1]):
-            bad[i - 1] = h[i - 1] != r[j - 1]
+    # Levenshtein table, then walk back to mark each hyp word right (match) or wrong (sub / insert)
+    d = [[0] * (len(h) + 1) for _ in range(len(r) + 1)]
+    for i in range(len(r) + 1): d[i][0] = i
+    for j in range(len(h) + 1): d[0][j] = j
+    for i in range(1, len(r) + 1):
+        for j in range(1, len(h) + 1):
+            d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (r[i - 1] != h[j - 1]))
+    bad = [False] * len(h)
+    i, j = len(r), len(h)
+    while j > 0:  # on a tie prefer: same word, then added word, then missing word, then changed word
+        if i > 0 and r[i - 1] == h[j - 1] and d[i][j] == d[i - 1][j - 1]:
             i, j = i - 1, j - 1
+        elif d[i][j] == d[i][j - 1] + 1:
+            bad[j - 1] = True; j -= 1
         elif i > 0 and d[i][j] == d[i - 1][j] + 1:
-            bad[i - 1] = True
             i -= 1
         else:
-            j -= 1
-    return bad
+            bad[j - 1] = True; i, j = i - 1, j - 1
+    out, n = [], 0
+    for ps in parts:
+        out.append(None if not ps else any(bad[n:n + len(ps)])); n += len(ps)
+    return out
 
 
-def marked(ws, cut):
-    order = sorted(range(len(ws)), key=lambda i: ws[i][1])
-    return [i for i in order[:2] if ws[i][1] < cut]
+def clip(c: dict) -> dict:
+    """One clip: its WER, the line numbers of transcribe.sureness(), and its words with right/wrong."""
+    text = c.get("text") if "text" in c else (c.get("lang", "") + "<asr_text>" + c["hyp"])
+    k = text.find("<asr_text>")
+    hyp = text[k + 10:].strip() if k >= 0 else text.strip()
+    e, n, _, _ = score(c["ref"], hyp)
+    ws = words(c["toks"])
+    k2 = next((j for j, t in enumerate(c["toks"]) if "<asr_text>" in t[0]), -1)
+    lp = [t[1] for t in c["toks"][k2 + 1:]] if k2 >= 0 else [t[1] for t in c["toks"]]  # = sureness(): end token kept
+    lang = "ar" if any("؀" <= ch <= "ۿ" for ch in c["ref"]) else "en"
+    return {"wer": e / max(n, 1), "lang": lang, "mean": sum(lp) / max(len(lp), 1),
+            "low": sum(v < math.log(.5) for v in lp) / max(len(lp), 1),
+            "words": [(w, s, b) for (w, s), b in zip(ws, wrong_flags(c["ref"], [w for w, _ in ws]))]}
 
 
-def measure(rows, cut):
-    """Lines A colours that have a wrong word: how often a marked word is wrong (hit); all marked words: share wrong
-    (precision); coloured lines with no wrong word: share with a mark (stray)."""
-    hit = tot_w = marks = right_marks = stray = tot_ok = nomark = 0
-    for c in rows:
-        mean, low = line_scores(c["toks"])
-        if mean >= SURE_MEAN and low <= SURE_LOW:
-            continue  # a plain line: no word is ever marked (NS-U3)
-        ws = words_scored(c["toks"])
-        if not ws:
-            continue
-        bad = wrong_flags(c["ref"], [w for w, _ in ws])
-        mk = marked(ws, cut)
-        marks += len(mk)
-        right_marks += sum(bad[i] for i in mk)
-        if any(bad):
-            tot_w += 1
-            hit += any(bad[i] for i in mk)
-            nomark += not mk
-        else:
-            tot_ok += 1
-            stray += bool(mk)
-    return {"coloured_with_a_wrong_word": tot_w, "a_marked_word_is_wrong": hit, "no_word_marked": nomark,
-            "marks": marks, "marks_on_wrong_words": right_marks, "coloured_lines_all_right": tot_ok, "of_them_with_a_mark": stray}
+def line_rule(m, lo):
+    return lambda c: not (c["mean"] >= m and c["low"] <= lo)  # True = the line is coloured "not sure"
 
 
-def pct(a, b):
-    return f"{a}/{b} = {100 * a / max(b, 1):.1f} %"
+def word_rule(p):
+    t = math.log(p)
+    return lambda c: [w for w in c["words"] if w[2] is not None and w[1] < t]  # the coloured words
+
+
+def report(name: str, cl: list, flag) -> dict:
+    """flag(c) -> True/False for a line rule, or the list of coloured words for W."""
+    bad = [c for c in cl if c["wer"] >= BAD]; good = [c for c in cl if c["wer"] <= GOOD]
+    r = {"name": name, "bad": len(bad), "good": len(good),
+         "caught": sum(bool(flag(c)) for c in bad), "flagged": sum(bool(flag(c)) for c in good)}
+    allw = [w for c in cl for w in c["words"] if w[2] is not None]
+    if allw and name.startswith("W"):  # word numbers only for the word rule
+        col = [w for c in cl for w in flag(c)]
+        r.update(words=len(allw), wrong=sum(w[2] for w in allw), coloured=len(col),
+                 coloured_wrong=sum(w[2] for w in col),
+                 good_words_coloured=sum(len(flag(c)) for c in good), good_words=sum(len([w for w in c["words"] if w[2] is not None]) for c in good))
+    return r
+
+
+def show(r: dict) -> str:
+    s = (f"{r['name']}: bad lines with a mark {r['caught']}/{r['bad']} = {100 * r['caught'] / max(r['bad'], 1):.1f} %, "
+         f"good lines with a mark {r['flagged']}/{r['good']} = {100 * r['flagged'] / max(r['good'], 1):.1f} %")
+    if "coloured" in r:
+        s += (f"; coloured words {r['coloured']}/{r['words']} = {100 * r['coloured'] / max(r['words'], 1):.1f} %, "
+              f"of them really wrong {r['coloured_wrong']}/{r['coloured']} = {100 * r['coloured_wrong'] / max(r['coloured'], 1):.1f} %, "
+              f"wrong words coloured {r['coloured_wrong']}/{r['wrong']} = {100 * r['coloured_wrong'] / max(r['wrong'], 1):.1f} %")
+    return s
+
+
+def rules(A, B, bp):
+    """The four options on the page: A, B, W, and E = W's words + a thin coral edge on lines rule B doubts."""
+    W = word_rule(bp)
+    E = lambda c: bool(W(c)) or B(c)  # marked when a word is coloured or the line has an edge
+    return (("A one rule", A), ("B Arabic its own", B), (f"W words < {bp:.2f}", W), ("E words + edge", E))
+
+
+def page_numbers(held: list, A, B, bp) -> dict:
+    """Held-out numbers for mockups/notsure_options.html (MEAS)."""
+    out = {}
+    ar = [c for c in held if c["lang"] == "ar"]; en = [c for c in held if c["lang"] == "en"]
+    for (name, f), k in zip(rules(A, B, bp), "ABWE"):
+        ra, re_ = report(name, ar, f), report(name, en, f)
+        out[k] = {"good": ra["good"], "good_marked": ra["flagged"], "bad": ra["bad"], "bad_marked": ra["caught"],
+                  "en_good": re_["good"], "en_good_marked": re_["flagged"]}
+        if k == "W":
+            out[k].update(words=ra["words"], col=ra["coloured"], col_wrong=ra["coloured_wrong"], wrong=ra["wrong"])
+    return out
+
+
+def load(paths: list) -> list:
+    return [clip(json.loads(l)) for p in paths for l in open(p, encoding="utf-8")]
+
+
+def main(argv: list) -> None:
+    i = argv.index("--held")
+    tune, held = load(argv[argv.index("--tune") + 1:i]), load(argv[i + 1:])
+    A = line_rule(-0.06, 0.04)                        # today, every language
+    B = lambda c: line_rule(-0.07, 0.04)(c) if c["lang"] == "ar" else A(c)  # Task 9: Arabic its own
+    grid = [x / 100 for x in range(2, 91)]
+    best, bp = None, None
+    for p in grid:  # same rule as Tasks 1 and 9: most bad caught with at most 10 % good marked, on tune
+        r = report("", tune, word_rule(p))
+        if r["flagged"] <= MAX_FA * r["good"]:
+            key = (r["caught"] / max(r["bad"], 1) - r["flagged"] / max(r["good"], 1), p)
+            if best is None or key > best: best, bp = key, p
+    print(f"W picked on tune: a word is coloured when its chance < {bp:.2f}")
+    for setname, cl in (("tune", tune), ("held-out", held)):
+        for lang in ("ar", "en"):
+            sub = [c for c in cl if c["lang"] == lang]
+            if not sub: continue
+            print(f"--- {setname} {lang}: {len(sub)} clips, WER {sum(c['wer'] for c in sub) / len(sub):.3f}")
+            for name, f in rules(A, B, bp):
+                print("  " + show(report(name, sub, f)))
+    if os.environ.get("PAGE_JSON"):
+        json.dump(page_numbers(held, A, B, bp), open(os.environ["PAGE_JSON"], "w"), indent=1)
+    print("--- held-out, W at other chances (to see the trade-off; not picked on these)")
+    for p in (0.1, 0.2, 0.3, 0.4, 0.5):
+        print("  " + show(report(f"W < {p:.2f} ar", [c for c in held if c["lang"] == "ar"], word_rule(p))))
 
 
 if __name__ == "__main__":
-    tune = [json.loads(x) for x in open(sys.argv[1])]
-    held = [json.loads(x) for x in open(sys.argv[2])]
-    best = None
-    for cut in [math.log(p / 100) for p in range(5, 96, 5)]:
-        r = measure(tune, cut)
-        # most coloured lines pointed at their mistake, minus marks on right words; at least half the marks right
-        prec = r["marks_on_wrong_words"] / max(r["marks"], 1)
-        score = r["a_marked_word_is_wrong"] / max(r["coloured_with_a_wrong_word"], 1) + prec
-        if prec >= 0.5 and (best is None or score > best[0]):
-            best = (score, cut, r)
-    if best is None:
-        print("no cut keeps half the marks on wrong words: W is not worth building"); sys.exit(0)
-    _, cut, r = best
-    print(f"picked on tune: a word is marked when its chance is under {math.exp(cut):.0%}")
-    for name, rr in (("TUNE", r), ("HELD-OUT", measure(held, cut))):
-        print(f"{name}: coloured lines with a mistake where a marked word IS the mistake: {pct(rr['a_marked_word_is_wrong'], rr['coloured_with_a_wrong_word'])}"
-              f" (no word marked: {rr['no_word_marked']}); marks on wrong words: {pct(rr['marks_on_wrong_words'], rr['marks'])};"
-              f" coloured lines with no mistake that still get a mark: {pct(rr['of_them_with_a_mark'], rr['coloured_lines_all_right'])}")
+    main(sys.argv[1:])

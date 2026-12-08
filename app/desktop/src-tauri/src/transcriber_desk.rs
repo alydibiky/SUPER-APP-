@@ -39,9 +39,14 @@ pub struct Line {
     /// "Speaker 1"… once speaker names are installed (TR-U6); empty before
     #[serde(default)]
     pub speaker: String,
-    /// W (NS-U2–U4): in a "not sure" line, the words the model doubts most (positions in the text split at spaces)
+    /// N-E (U1): numbers of the words (split on spaces) the model gave under a 42 % chance → coloured coral
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub doubt: Vec<usize>,
+}
+
+impl Line {
+    /// N-E (U5): a line to check = a thin coral edge (the line rule) or at least one coloured word.
+    pub fn to_check(&self) -> bool { !self.sure || !self.doubt.is_empty() }
 }
 fn yes() -> bool { true }
 
@@ -118,7 +123,7 @@ impl Item {
             done_s: self.done_s,
             cut_short: self.cut_short,
             lines: self.lines.len(),
-            unsure: self.lines.iter().filter(|l| !l.sure).count(),
+            unsure: self.lines.iter().filter(|l| l.to_check()).count(),
             speakers: sp.len(),
         }
     }
@@ -357,18 +362,19 @@ pub fn lines_from(v: &Value) -> Vec<Line> {
     v.as_array().into_iter().flatten().filter_map(|p| {
         let text = p["text"].as_str()?.trim().to_string();
         if superapp_engine::speech::is_empty_text(&text) { return None; }
+        let n = text.split_whitespace().count();
+        let mut doubt: Vec<usize> = p["doubt"].as_array().into_iter().flatten().filter_map(|i| i.as_u64())
+            .map(|i| i as usize).filter(|&i| i < n).collect();
+        doubt.sort_unstable();
+        doubt.dedup();
         Some(Line {
             start: p["start"].as_f64()?,
             end: p["end"].as_f64()?,
+            text,
             sure: p["sure"].as_bool().unwrap_or(true),
             language: p["language"].as_str().unwrap_or("").to_string(),
             speaker: p["speaker"].as_str().unwrap_or("").to_string(),
-            // only in a "not sure" line, and only positions that exist in its text (NS-U3)
-            doubt: if p["sure"].as_bool() == Some(false) {
-                let n = text.split_whitespace().count();
-                p["doubt"].as_array().into_iter().flatten().filter_map(|x| x.as_u64()).map(|x| x as usize).filter(|&x| x < n).take(2).collect()
-            } else { vec![] },
-            text,
+            doubt, // only word numbers that exist in this text (never past the end), in order, once each
         })
     }).collect()
 }
@@ -457,17 +463,25 @@ impl Heard {
 /// The most transcript text given to the model (about 15,000 words); a longer one is cut and the model is told.
 pub const HEARD_CHARS: usize = 90_000;
 
+/// What the chat's model is told about a doubtful line: the whole line, or the words the speech model doubted.
+fn unsure_tag(l: &Line) -> String {
+    if !l.sure { return " (not sure)".into(); }
+    let ws: Vec<&str> = l.text.split_whitespace().collect();
+    let d: Vec<&str> = l.doubt.iter().filter_map(|&i| ws.get(i).copied()).collect();
+    if d.is_empty() { String::new() } else { format!(" (not sure of: {})", d.join(", ")) }
+}
+
 /// The note the chat's model gets: the recordings' text with times and speakers, "(not sure)" on doubtful lines,
 /// and what to do with it (the user already sees the text, so: answer what they asked, quote times).
 pub fn heard_note(heard: &[Heard]) -> String {
     if heard.is_empty() { return String::new(); }
-    let mut s = String::from("The user attached recordings. They were written out on this laptop by the speech model, and the full text with times is already shown to the user above your answer: do not repeat it. Answer what the user asked (for example the to-do list, a summary, decisions, who said what) from this text, in the user's language, and give the time of each point like [0:13]. Lines marked (not sure) may be misheard: say so when your answer depends on one. If the user only asked to write it out, reply with one short sentence.\n");
+    let mut s = String::from("The user attached recordings. They were written out on this laptop by the speech model, and the full text with times is already shown to the user above your answer: do not repeat it. Answer what the user asked (for example the to-do list, a summary, decisions, who said what) from this text, in the user's language, and give the time of each point like [0:13]. Lines marked (not sure), and words listed after (not sure of:), may be misheard: say so when your answer depends on one. If the user only asked to write it out, reply with one short sentence.\n");
     let mut used = 0usize;
     for h in heard {
         s.push_str(&format!("\nRecording \"{}\" ({}{}):\n", h.name, stamp(h.seconds, false), if h.cut_short { ", the file ends early" } else { "" }));
         for l in &h.lines {
             let w = h.names.get(&l.speaker).cloned().unwrap_or_else(|| l.speaker.clone());
-            let line = format!("[{}] {}{}{}\n", stamp(l.start, false), if w.is_empty() { String::new() } else { format!("{w}: ") }, l.text, if l.sure { "" } else { " (not sure)" });
+            let line = format!("[{}] {}{}{}\n", stamp(l.start, false), if w.is_empty() { String::new() } else { format!("{w}: ") }, l.text, unsure_tag(l));
             if used + line.chars().count() > HEARD_CHARS {
                 s.push_str(&format!("(the rest, from {}, is left out here because it is long; it is in the Transcriber)\n", stamp(l.start, false)));
                 return s;

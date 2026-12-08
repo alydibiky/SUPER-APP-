@@ -15,6 +15,7 @@ import array
 import io
 import json
 import math
+import re
 import sys
 import urllib.request
 import wave
@@ -172,59 +173,71 @@ def ask_chat(url: str, wav: bytes, model: str = SURE_MODEL) -> dict:
 
 
 def sureness(text: str, probs: list) -> dict:
-    """The words' text without the model's "language X<asr_text>" start, and three numbers about how sure it was:
-    mean (average log-probability of the words' tokens), low (share of tokens under 50 %), least (the lowest)."""
+    """The words' text without the model's "language X<asr_text>" start, and how sure it was: mean (average
+    log-probability of the words' tokens), low (share of tokens under 50 %), least (the lowest), and doubt: the
+    numbers of the words (text.split() order) the model gave under a WORD_SURE chance (N-E, Ali's OK 2026-12-08)."""
     k = text.find("<asr_text>")
     lang = text[:k].replace("language", "").strip() if k >= 0 else ""
-    words = text[k + len("<asr_text>"):].strip() if k >= 0 else text.strip()
-    toks, seen = [], False
+    words = trim(text[k + len("<asr_text>"):] if k >= 0 else text)
+    toks, seen, after = [], False, []
     for t in probs:  # only the tokens after <asr_text>
         if seen:
             toks.append(t.get("logprob", 0.0))
+            after.append(t)
         elif "<asr_text>" in t.get("token", ""):
             seen = True
     if not seen:
         toks = [t.get("logprob", 0.0) for t in probs]
+        after = list(probs)
     n = max(len(toks), 1)
-    r = {"text": words, "language": lang, "mean": round(sum(toks) / n, 4),
-         "low": round(sum(1 for v in toks if v < math.log(0.5)) / n, 4), "least": round(min(toks), 4) if toks else 0.0}
-    r["doubt"] = doubt_words(words, word_scores([(t.get("token", ""), t.get("logprob", 0.0)) for t in probs])) if not is_sure(r) else []
-    return r
+    return {"text": words, "language": lang, "mean": round(sum(toks) / n, 4),
+            "low": round(sum(1 for v in toks if v < math.log(0.5)) / n, 4), "least": round(min(toks), 4) if toks else 0.0,
+            "doubt": doubted_words(words, after)}
 
 
-END_TOKENS = ("<|im_end|>", "</s>", "<|endoftext|>")
+# N-E (Ali's OK 2026-12-08): a word is coloured coral when the model gave it under a 42 % chance. Picked on FLEURS
+# ar_eg dev 295 + en_us 150 clips, checked once on 300 + 150 other clips: 81 % of coloured words were really wrong,
+# 6.5 % of good Arabic lines got one (docs/HELPER_NOTES.md, Task 14; sure_words.py measures it).
+WORD_SURE = 0.42
+_END = ("<|im_end|>", "</s>", "<|endoftext|>")
+# What counts as a space between words: Unicode's White_Space list, the same in Rust (split_whitespace) and on the
+# screen (lineText.ts SPACES). Python's own split() also splits on 4 control marks (\x1c-\x1f) and the screen's \s
+# on U+FEFF, so each side writes the list out: a word number then means the same word everywhere.
+SPACES = "\t\n\x0b\x0c\r \x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000"
+_WORD = re.compile(f"[^{SPACES}]+")
+_LEAD = re.compile(f"^[{SPACES}]+")
+_EDGE = re.compile(f"^[{SPACES}]+|[{SPACES}]+$")
 
 
-def word_scores(toks: list) -> list:
-    """[(word, score)] from (token, log-probability) pairs after <asr_text>: a token starting with a space starts a
-    word; a word's score is its lowest token. The one place this is decided (sure_words.py measures with it)."""
-    k = next((j for j, (tok, _) in enumerate(toks) if "<asr_text>" in tok), -1)
-    out = []
-    for tok, lp in toks[k + 1:]:
-        if tok in END_TOKENS:
+def trim(text: str) -> str:
+    """Spaces off both ends, by the same list (Python's strip() would also cut a \x1c the other sides keep)."""
+    return _EDGE.sub("", text)
+
+
+def split_words(text: str) -> list:
+    return _WORD.findall(text)
+
+
+def doubted_words(words: str, toks: list) -> list:
+    """Numbers of the words in split_words(words) the model doubted. The tokens are laid over the text letter by letter, so
+    a word is doubted when any of its letters came from a token under WORD_SURE. A word with no letter or digit
+    (a lone comma) is never coloured. Tokens that don't match the text are skipped: never guessed."""
+    spans = [m.span() for m in _WORD.finditer(words)]  # (start, end) of each word in words
+    low = [False] * len(words)
+    full, at = "".join(t.get("token", "") for t in toks if t.get("token", "") not in _END), 0
+    lead = len(full) - len(_LEAD.sub("", full))  # the text was trimmed: the tokens' first spaces are not in it
+    if trim(full) != words:
+        return []  # the tokens are not this text (cut or changed): colour nothing rather than the wrong word
+    at = -lead
+    for t in toks:
+        tok = t.get("token", "")
+        if tok in _END:
             continue
-        if not out or tok.startswith((" ", "Ġ")):
-            out.append([tok.replace("Ġ", " ").strip(), lp])
-        else:
-            out[-1][0] += tok
-            out[-1][1] = min(out[-1][1], lp)
-    return [(w, sc) for w, sc in out if w.strip()]
-
-
-# W (Ali's A + W, NS-U2–U4, 2026-12-08): inside a "not sure" line, the words the model doubts most are marked so
-# Ali knows where to listen: at most DOUBT_MAX words, each under a DOUBT_CUT chance; none when no word is that low.
-# Measured with sure_words.py (FLEURS ar_eg: picked on train 300, checked once on test 428): docs/HELPER_NOTES.md.
-DOUBT_MAX = 2
-DOUBT_CUT = math.log(0.75)
-
-
-def doubt_words(text: str, scored: list) -> list:
-    """The positions (0-based, in text.split()) of the words to mark. Nothing when the model's words don't line up
-    one-to-one with the text's (better no mark than a mark on the wrong word)."""
-    if not scored or len(scored) != len(text.split()):
-        return []
-    low = sorted(range(len(scored)), key=lambda i: scored[i][1])[:DOUBT_MAX]
-    return sorted(i for i in low if scored[i][1] < DOUBT_CUT)
+        if t.get("logprob", 0.0) < math.log(WORD_SURE):
+            for j in range(max(at, 0), min(at + len(tok), len(words))):
+                low[j] = True
+        at += len(tok)
+    return [i for i, (a, b) in enumerate(spans) if any(low[a:b]) and any(ch.isalnum() for ch in words[a:b])]
 
 
 # A line is "not sure" (shown in coral with ▶) when the model's own word scores are low: mean = average log-chance of
@@ -237,10 +250,22 @@ def doubt_words(text: str, scored: list) -> list:
 # flags fewer good lines without missing a bad one (best: 6.2 % flagged but 25/27 caught), so these stay.
 SURE_MEAN = -0.06
 SURE_LOW = 0.04
+# N-E (Ali's OK 2026-12-08, U2): Arabic gets its own line rule, measured in Tasks 9 and 14 (held-out Arabic: good
+# lines with an edge 14.5 % → 5.1 %, wrong lines 19/19 → 18/19). Other languages keep the rule above.
+SURE_AR = (-0.07, 0.04)
+
+
+def is_arabic(r: dict) -> bool:
+    lang = (r.get("language") or "").strip().lower()
+    if lang:
+        return lang.startswith("arab")
+    return any("\u0600" <= ch <= "\u06ff" for ch in r.get("text") or "")
 
 
 def is_sure(r: dict) -> bool:
-    return r.get("mean", 0.0) >= SURE_MEAN and r.get("low", 0.0) <= SURE_LOW
+    """False → the line gets a thin coral edge (check the whole line)."""
+    mean, low = SURE_AR if is_arabic(r) else (SURE_MEAN, SURE_LOW)
+    return r.get("mean", 0.0) >= mean and r.get("low", 0.0) <= low
 
 
 def transcribe(data: bytes, ask, language: str = "", on_piece=None) -> dict:
@@ -253,14 +278,13 @@ def transcribe(data: bytes, ask, language: str = "", on_piece=None) -> dict:
         r = ask(wav_bytes(x[int(a * RATE):int(b * RATE)]), language)
         if not isinstance(r, dict):
             r = {"text": r}
-        text = (r.get("text") or "").strip()
+        text = trim(r.get("text") or "")
         if text and text != "[IFM-NoTranscript]":
             p = {"start": a, "end": b, "text": text}
             if "mean" in r:
                 p["sure"] = is_sure(r)
                 p["language"] = r.get("language", "")
-                if r.get("doubt"):
-                    p["doubt"] = r["doubt"]
+                p["doubt"] = [i for i in r.get("doubt", []) if i < len(split_words(text))]
             pieces.append(p)
             if on_piece:
                 on_piece(p, b, total)

@@ -1,0 +1,465 @@
+commit d0dbcb651efdec30811ba3f569efb6763e8a61a3
+Author: Claude <noreply@anthropic.com>
+Date:   Tue Dec 8 17:14:55 2026 +0000
+
+    Transcriber: mark the doubtful word inside not-sure lines (Ali's A + W, NS-U1-U6)
+    
+    Measured first on 428 never-seen Arabic clips: 90.2 % of wrong coral lines get a
+    mark on the real mistake. Accuracy options measured; the current model stays.
+    Lesson 82; tests: 10,000 + held-out in Python and the screen, Rust lines_from.
+    
+    [skip ci]
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+    Claude-Session: https://claude.ai/code/session_017pXTuGYGPKpwgVc2VncDk2
+
+diff --git a/app/desktop/scripts/shot_transcriber.cjs b/app/desktop/scripts/shot_transcriber.cjs
+index bc4a31f..7f9f21e 100644
+--- a/app/desktop/scripts/shot_transcriber.cjs
++++ b/app/desktop/scripts/shot_transcriber.cjs
+@@ -38,6 +38,10 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
+   const l2 = clean(await lines.nth(2).innerText());
+   if (!l2.startsWith("▶ 0:13 Speaker 2 تمام")) fail(`${tag}: line 3: ${l2}`);
+   if ((await page.locator(".trline.unsure").count()) !== 1) fail(`${tag}: coral lines`);
++  // W (Lesson 82): the doubted word inside the coral line, and nowhere else
++  const dw = page.getByTestId("tr-doubt");
++  if ((await dw.count()) !== 1 || (await dw.innerText()) !== "10" || (await page.locator(".trline.unsure [data-testid=tr-doubt]").count()) !== 1) fail(`${tag}: word mark`);
++  await page.getByTestId("tr-lines").screenshot({ path: `${out}/transcriber_doubt_${tag}.png` });
+   if (!clean(await lines.nth(3).innerText()).endsWith("not sure")) fail(`${tag}: no "not sure" on line 4`);
+   const head = clean(await page.getByTestId("tr-detail").locator("h2").innerText());
+   if (head !== "Site call 07-12 0:27 · 2 speakers · Arabic + English") fail(`${tag}: head: ${head}`);
+diff --git a/app/desktop/src-tauri/src/transcriber_desk.rs b/app/desktop/src-tauri/src/transcriber_desk.rs
+index bdbfcf7..2f4d9f3 100644
+--- a/app/desktop/src-tauri/src/transcriber_desk.rs
++++ b/app/desktop/src-tauri/src/transcriber_desk.rs
+@@ -39,6 +39,9 @@ pub struct Line {
+     /// "Speaker 1"… once speaker names are installed (TR-U6); empty before
+     #[serde(default)]
+     pub speaker: String,
++    /// W (NS-U2–U4): in a "not sure" line, the words the model doubts most (positions in the text split at spaces)
++    #[serde(default, skip_serializing_if = "Vec::is_empty")]
++    pub doubt: Vec<usize>,
+ }
+ fn yes() -> bool { true }
+ 
+@@ -357,10 +360,15 @@ pub fn lines_from(v: &Value) -> Vec<Line> {
+         Some(Line {
+             start: p["start"].as_f64()?,
+             end: p["end"].as_f64()?,
+-            text,
+             sure: p["sure"].as_bool().unwrap_or(true),
+             language: p["language"].as_str().unwrap_or("").to_string(),
+             speaker: p["speaker"].as_str().unwrap_or("").to_string(),
++            // only in a "not sure" line, and only positions that exist in its text (NS-U3)
++            doubt: if p["sure"].as_bool() == Some(false) {
++                let n = text.split_whitespace().count();
++                p["doubt"].as_array().into_iter().flatten().filter_map(|x| x.as_u64()).map(|x| x as usize).filter(|&x| x < n).take(2).collect()
++            } else { vec![] },
++            text,
+         })
+     }).collect()
+ }
+diff --git a/app/desktop/src-tauri/tests/transcriber_desk.rs b/app/desktop/src-tauri/tests/transcriber_desk.rs
+index de46b0a..60bc3c2 100644
+--- a/app/desktop/src-tauri/tests/transcriber_desk.rs
++++ b/app/desktop/src-tauri/tests/transcriber_desk.rs
+@@ -22,7 +22,7 @@ fn tone(secs: f32) -> Vec<f32> {
+ }
+ 
+ fn line(s: f64, e: f64, t: &str, sp: &str) -> Line {
+-    Line { start: s, end: e, text: t.into(), sure: true, language: String::new(), speaker: sp.into() }
++    Line { start: s, end: e, text: t.into(), sure: true, language: String::new(), speaker: sp.into(), doubt: vec![] }
+ }
+ 
+ #[test]
+@@ -150,14 +150,20 @@ fn voice_notes_go_to_the_windows_reader_with_a_backup() {
+ fn lines_names_subtitles_and_text() {
+     let mut it = Item { id: "t1".into(), name: "Site call 07-12".into(), seconds: 27.0, model: "Qwen3-ASR 1.7B Q8_0".into(), ..Default::default() };
+     it.lines = transcriber_desk::lines_from(&serde_json::json!([
+-        { "start": 0.0, "end": 6.2, "text": "يا باشمهندس الونش الـ 100 طن وصل الموقع", "sure": true, "speaker": "Speaker 1" },
++        { "start": 0.0, "end": 6.2, "text": "يا باشمهندس الونش الـ 100 طن وصل الموقع", "sure": true, "speaker": "Speaker 1", "doubt": [1] },
+         { "start": 6.2, "end": 13.0, "text": "[IFM-NoTranscript]" },
+         { "start": 13.0, "end": 21.0, "text": "  ", "sure": false },
+-        { "start": 21.0, "end": 3725.5, "text": "OK, I'll send the photos in 10 minutes", "sure": false, "speaker": "Speaker 2" },
++        { "start": 21.0, "end": 3725.5, "text": "OK, I'll send the photos in 10 minutes", "sure": false, "speaker": "Speaker 2", "doubt": [6, 99, 7, 2] },
+         { "text": "no times" }
+     ]));
+     assert_eq!(it.lines.len(), 2, "empty, no-words and odd pieces are left out");
+     assert!(!it.lines[1].sure);
++    // W (Lesson 82): word marks only inside a "not sure" line, at most 2, never past the line's last word
++    assert!(it.lines[0].doubt.is_empty(), "a plain line gets no mark");
++    assert_eq!(it.lines[1].doubt, vec![6, 7]);
++    let back: transcriber_desk::Line = serde_json::from_value(serde_json::to_value(&it.lines[1]).unwrap()).unwrap();
++    assert_eq!(back.doubt, vec![6, 7], "kept when saved");
++    assert!(serde_json::to_value(&it.lines[0]).unwrap().get("doubt").is_none(), "old files stay the same");
+     it.names.insert("Speaker 1".into(), "Hany".into());
+     let srt = transcriber_desk::srt(&it);
+     assert_eq!(srt, "1\n00:00:00,000 --> 00:00:06,200\nHany: يا باشمهندس الونش الـ 100 طن وصل الموقع\n\n2\n00:00:21,000 --> 01:02:05,500\nSpeaker 2: OK, I'll send the photos in 10 minutes\n\n");
+@@ -277,7 +283,7 @@ fn heard_note_10000() {
+                 let words: Vec<&str> = (0..r.range(1, 8)).map(|_| WORDS[r.range(0, WORDS.len() as u64 - 1) as usize]).collect();
+                 let d = r.range(1, 280) as f64 / 10.0;
+                 let sp = ["", "Speaker 1", "Speaker 2", "Speaker 3"][r.range(0, 3) as usize];
+-                lines.push(Line { start: t, end: t + d, text: words.join(" "), sure: r.chance(80), language: String::new(), speaker: sp.into() });
++                lines.push(Line { start: t, end: t + d, text: words.join(" "), sure: r.chance(80), language: String::new(), speaker: sp.into(), doubt: vec![] });
+                 t += d;
+             }
+             let mut names = std::collections::BTreeMap::new();
+diff --git a/app/desktop/src/TranscriberScreen.tsx b/app/desktop/src/TranscriberScreen.tsx
+index 7b7d08e..f21e425 100644
+--- a/app/desktop/src/TranscriberScreen.tsx
++++ b/app/desktop/src/TranscriberScreen.tsx
+@@ -11,6 +11,7 @@ import {
+   trPick, trRecord, trRemove, trRename, trRetry, trSave, trSound, trStop, trToLibrary, whenText, who, onTranscriber,
+   mb, setSpkNotNow, speakersDownload, speakersPause, speakersView, spkNotNow, trName,
+   type Item, type ItemView, type PackView, type Recorder,
++  lineParts,
+ } from "./transcriber";
+ import type { Item as ModelItem } from "./models";
+ import { ChatExportView } from "./ChatExportView";
+@@ -178,7 +179,7 @@ export function TranscriberScreen({ lang, open }: { lang: Lang; open?: { id: str
+                       <button type="button" className="trtime" onClick={() => play(i)} aria-label={t(lang, "tr.playLine", { at: clock(l.start) })}>{playing === i ? "■" : "▶"} {clock(l.start)}</button>
+                       <div className="grow">
+                         {l.speaker && <button type="button" className="trsp" onClick={() => setNaming({ label: l.speaker, name: item.names[l.speaker] ?? "" })} title={t(lang, "tr.renameHint")}>{who(item.names, l)}</button>}{l.speaker && " "}
+-                        <span dir={isArabic(l.text) ? "rtl" : "auto"} lang={isArabic(l.text) ? "ar" : undefined}>{l.text}</span>
++                        <span dir={isArabic(l.text) ? "rtl" : "auto"} lang={isArabic(l.text) ? "ar" : undefined}>{lineParts(l).map((w, k) => w.doubt ? <mark key={k} className="trdoubt" data-testid="tr-doubt" title={t(lang, "tr.doubtWord")}>{w.text}</mark> : w.text)}</span>
+                         {!l.sure && <span className="trflag small">{t(lang, "tr.notSure")}</span>}
+                       </div>
+                     </div>
+diff --git a/app/desktop/src/i18n.ts b/app/desktop/src/i18n.ts
+index 98692c0..5579c08 100644
+--- a/app/desktop/src/i18n.ts
++++ b/app/desktop/src/i18n.ts
+@@ -1746,6 +1746,7 @@ const EN = {
+   "tr.cutShort": "This file ends early (it was cut short, maybe still downloading). The text covers the part that is there.",
+   "tr.unsureHelp": "Coral lines: the model was not sure. Press ▶ to hear them.",
+   "tr.notSure": "not sure",
++  "tr.doubtWord": "The word the model doubts most: listen here",
+   "tr.firstLines": "The first lines appear here as soon as they are written…",
+   "tr.renameHint": "Rename this speaker everywhere",
+   "tr.renameAsk": "Name for {label}",
+diff --git a/app/desktop/src/styles.css b/app/desktop/src/styles.css
+index 711528a..d34fd3c 100644
+--- a/app/desktop/src/styles.css
++++ b/app/desktop/src/styles.css
+@@ -628,6 +628,7 @@ button.mini { padding: 3px 10px; font-size: .85em; min-height: 0; }
+ .trline { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 6px 8px; border-radius: 8px; border-inline-start: 3px solid transparent; line-height: 1.6; }
+ .trline.on { background: var(--acc2); }
+ .trline.unsure { border-inline-start-color: var(--amb); background: color-mix(in srgb, var(--amb) 8%, transparent); }
++.trdoubt { background: color-mix(in srgb, var(--amb) 16%, transparent); color: var(--amb); border-bottom: 2px solid var(--amb); border-radius: 3px; padding: 0 2px; font-weight: 600; }
+ .trtime { all: unset; cursor: pointer; color: var(--mute); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+ .trtime:hover { color: var(--acc); }
+ .trsp { all: unset; cursor: pointer; font-weight: 600; color: var(--run); margin-inline-end: 2px; border-block-end: 1px dashed currentColor; }
+diff --git a/app/desktop/src/transcriber.ts b/app/desktop/src/transcriber.ts
+index 740280f..98cb7dc 100644
+--- a/app/desktop/src/transcriber.ts
++++ b/app/desktop/src/transcriber.ts
+@@ -7,7 +7,20 @@ import { listen } from "@tauri-apps/api/event";
+ import { inTauri } from "./engine";
+ import type { Item as ModelItem } from "./models";
+ 
+-export interface Line { start: number; end: number; text: string; sure: boolean; language: string; speaker: string }
++export interface Line { start: number; end: number; text: string; sure: boolean; language: string; speaker: string; doubt?: number[] }
++
++/** The line cut into words and the spaces between them, with the doubtful words marked
++ *  (NS-U2/U3: only inside a "not sure" line, at most 2). Positions count words the way the
++ *  sidecar does (split on spaces); a position past the end is ignored. */
++export function lineParts(l: Line): { text: string; doubt: boolean }[] {
++  const marks = l.sure ? [] : (l.doubt ?? []).slice(0, 2);
++  let w = -1;
++  return l.text.split(/(\s+)/).filter((x) => x !== "").map((x) => {
++    if (/^\s+$/.test(x)) return { text: x, doubt: false };
++    w += 1;
++    return { text: x, doubt: marks.includes(w) };
++  });
++}
+ export type TrState = "waiting" | "needs_reader" | "needs_model" | "reading" | "naming" | "done" | "failed";
+ export interface ItemView { id: string; name: string; from: string; added_ms: number; state: TrState | string; error: string; seconds: number; done_s: number; cut_short: boolean; lines: number; unsure: number; speakers: number }
+ export interface Item { id: string; name: string; source: string; from: string; added_ms: number; state: TrState | string; error: string; seconds: number; done_s: number; cut_short: boolean; lines: Line[]; names: Record<string, string>; tabs: Record<string, string>; model: string; names_error?: string }
+@@ -230,7 +243,7 @@ export const PREVIEW_LINES: Line[] = [
+   { start: 0, end: 6.2, text: "يا باشمهندس الونش الـ 100 طن وصل الموقع الساعة 7 الصبح", sure: true, language: "Arabic", speaker: "Speaker 1" },
+   { start: 6.2, end: 13.1, text: "الأرض طرية عند الركن الشمالي، محتاجين ألواح خشب تحت الرجول", sure: true, language: "Arabic", speaker: "Speaker 1" },
+   { start: 13.1, end: 21.4, text: "تمام، استخدم الألواح 1.2 × 1.2 متر ومتبدأش الرفع غير لما أشوف الصور", sure: true, language: "Arabic", speaker: "Speaker 2" },
+-  { start: 21.4, end: 27.0, text: "OK, I'll send the photos in 10 minutes", sure: false, language: "English", speaker: "Speaker 1" },
++  { start: 21.4, end: 27.0, text: "OK, I'll send the photos in 10 minutes", sure: false, language: "English", speaker: "Speaker 1", doubt: [6] },
+ ];
+ 
+ let preview: Item[] = [
+diff --git a/app/desktop/tests/transcriber.test.ts b/app/desktop/tests/transcriber.test.ts
+index 7f2941f..803cf7e 100644
+--- a/app/desktop/tests/transcriber.test.ts
++++ b/app/desktop/tests/transcriber.test.ts
+@@ -2,7 +2,7 @@
+ // examples first, then generators: every run 2,500 HARD cases each; TR_N=10000 for the full run, TR_SEED for a
+ // held-out set (new seeds). The times must be the same as the Rust side's (subtitles, Word, .txt).
+ import { describe, expect, it } from "vitest";
+-import { clock, errKey, isArabic, languages, mergeLines, mono, plainText, share, tagOf, wav16, whenText, PREVIEW_LINES, type Line } from "../src/transcriber";
++import { clock, errKey, isArabic, languages, lineParts, mergeLines, mono, plainText, share, tagOf, wav16, whenText, PREVIEW_LINES, type Line } from "../src/transcriber";
+ import { STRINGS } from "../src/i18n";
+ import screen from "../src/TranscriberScreen.tsx?raw";
+ import deskRs from "../src-tauri/src/transcriber_desk.rs?raw";
+@@ -194,3 +194,50 @@ describe("TR-U6 speaker pack on the screen", () => {
+     expect(() => setSpkNotNow()).not.toThrow();
+   });
+ });
++
++// W (Ali's A + W, NS-U2–U5, 2026-12-08, Lesson 82): the doubted words inside a coral line. Positions count words the
++// way the sidecar and Rust do (split on spaces). HARD lines: extra spaces, line breaks, tabs, direction marks,
++// Eastern digits, emoji, mixed Arabic/English.
++describe("word marks inside not-sure lines", () => {
++  it("Ali's example: 48 is marked, the text is unchanged", () => {
++    const l: Line = { start: 13, end: 21, text: "الحمل 48 طن، والبلوك 2 طن", sure: false, language: "Arabic", speaker: "Speaker 1", doubt: [1] };
++    const p = lineParts(l);
++    expect(p.filter((x) => x.doubt).map((x) => x.text)).toEqual(["48"]);
++    expect(p.map((x) => x.text).join("")).toBe(l.text);
++    expect(lineParts({ ...l, sure: true }).some((x) => x.doubt)).toBe(false); // NS-U3: plain lines stay plain
++    expect(lineParts({ ...l, doubt: undefined }).some((x) => x.doubt)).toBe(false); // NS-U4 / old saved notes
++    expect(lineParts({ ...l, doubt: [0, 1, 2] }).filter((x) => x.doubt).length).toBe(2); // at most 2
++    expect(PREVIEW_LINES.flatMap(lineParts).filter((x) => x.doubt).map((x) => x.text)).toEqual(["10"]);
++    expect(screen).toContain('data-testid="tr-doubt"');
++    expect(EN["tr.doubtWord"]).toBeTruthy();
++  });
++  it(`${N} HARD lines: the marked words are exactly the asked ones, the text is never changed`, () => {
++    const r = rng(SEED + 82);
++    const pick = <T,>(a: T[]) => a[Math.floor(r() * a.length)];
++    const W = ["الونش", "48", "٤٨", "طن،", "والبلوك", "OK,", "photos", "1.2", "×", "💪", "\u200fالحمل", "LTM\u200e", "مش", "boom"];
++    const GAP = [" ", " ", "  ", "\n", "\t", " \n "];
++    const shapes = new Set<string>();
++    let wrong = 0;
++    for (let k = 0; k < N; k++) {
++      const n = 1 + Math.floor(r() * 12);
++      const words = Array.from({ length: n }, () => pick(W));
++      const lead = r() < 0.2 ? pick(GAP) : "", tail = r() < 0.2 ? pick(GAP) : "";
++      let text = lead;
++      words.forEach((w, i) => { text += w + (i < n - 1 ? pick(GAP) : ""); });
++      text += tail;
++      const sure = r() < 0.2;
++      const doubt = Array.from({ length: Math.floor(r() * 4) }, () => Math.floor(r() * (n + 2)));
++      const want = sure ? [] : doubt.slice(0, 2).filter((i) => i < n);
++      const p = lineParts({ start: 0, end: 1, text, sure, language: "", speaker: "", doubt });
++      const got: number[] = [];
++      let w = -1;
++      for (const x of p) if (!/^\s+$/.test(x.text)) { w++; if (x.doubt) got.push(w); }
++      const ok = p.map((x) => x.text).join("") === text && w === n - 1
++        && JSON.stringify(got) === JSON.stringify([...new Set(want)].sort((a, b) => a - b));
++      if (!ok) wrong++;
++      shapes.add(`${n}|${words.map((x) => W.indexOf(x) % 5).join("")}|${sure}|${want.length}|${!!lead}${!!tail}`);
++    }
++    expect(wrong).toBe(0);
++    expect(shapes.size / N).toBeGreaterThanOrEqual(0.6);
++  });
++});
+diff --git a/app/sidecar/transcribe/sure_words.py b/app/sidecar/transcribe/sure_words.py
+index 0d8c521..8fd5e21 100644
+--- a/app/sidecar/transcribe/sure_words.py
++++ b/app/sidecar/transcribe/sure_words.py
+@@ -12,24 +12,15 @@ usage: python3 -I sure_words.py ar_train.jsonl ar_test.jsonl"""
+ import json, math, sys, os
+ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+ from asr_eval import clean  # the same cleaning as every earlier measurement
++import transcribe as T  # the app's own word scores and marking
+ 
+ END = ("<|im_end|>", "</s>", "<|endoftext|>")
+ SURE_MEAN, SURE_LOW = -0.06, 0.04  # A's rule (transcribe.py), unchanged
+ 
+ 
+ def words_scored(toks):
+-    """[(word, score)] from the tokens after <asr_text>."""
+-    k = next((j for j, x in enumerate(toks) if "<asr_text>" in x[0]), -1)
+-    out = []
+-    for tok, lp in toks[k + 1:]:
+-        if tok in END:
+-            continue
+-        if not out or tok.startswith((" ", "Ġ")):
+-            out.append([tok.replace("Ġ", " ").strip(), lp])
+-        else:
+-            out[-1][0] += tok
+-            out[-1][1] = min(out[-1][1], lp)
+-    return [(w, s) for w, s in out if clean(w)]
++    """[(word, score)]: the app's own rule (transcribe.word_scores)."""
++    return [(w, sc) for w, sc in T.word_scores([(t, lp) for t, lp in toks]) if clean(w)]
+ 
+ 
+ def line_scores(toks):
+diff --git a/app/sidecar/transcribe/test_doubt.py b/app/sidecar/transcribe/test_doubt.py
+new file mode 100644
+index 0000000..28859f3
+--- /dev/null
++++ b/app/sidecar/transcribe/test_doubt.py
+@@ -0,0 +1,116 @@
++"""W (Ali's A + W, 2026-12-08, Lesson 82): inside a coral "not sure" line, mark the 1–2 words the model doubts most.
++
++Each case builds a line the way the speech model sends it: "language Arabic<asr_text>" then the words cut into
++1–3 tokens (a token starting with a space starts a word), each token with its own chance, sometimes an end token.
++Checked on every case: the marked positions are exactly the lowest words (at most 2, each under 75 %), counted in
++text.split(); plain (sure) lines get no mark; when the words don't line up with the text, no mark at all.
++  python3 -I test_doubt.py <from_seed> <n>     (held-out: a seed range never used while building)
++"""
++from __future__ import annotations
++
++import json
++import math
++import os
++import random
++import sys
++import unittest
++
++sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
++import transcribe as T  # noqa: E402
++
++WORDS = ["الونش", "الحمل", "طن", "والبلوك", "يعني", "على", "الخطاف", "باشمهندس", "الرجول", "ألواح", "خشب", "متبدأش",
++         "الرفع", "48", "38", "1.2", "×", "٤٨", "٣٨", "طن،", "OK,", "I'll", "send", "the", "photos", "crane", "Liebherr",
++         "LTM", "1100", "boom", "💪", "مش", "عارف", "يا", "معلم", "الساعة", "7", "الصبح", "outrigger", "الرجل"]
++
++
++def tokens_of(word: str, r: random.Random) -> list:
++    """Cut a word into 1–3 pieces (never inside nothing)."""
++    k = min(len(word), r.choice([1, 1, 2, 3]))
++    cuts = sorted(r.sample(range(1, len(word)), k - 1)) if k > 1 else []
++    return [word[a:b] for a, b in zip([0] + cuts, cuts + [len(word)])]
++
++
++def make(seed: int) -> dict:
++    r = random.Random(seed)
++    n = r.choice([1, 2, 3, 5, 8, 12, 20])
++    words = [r.choice(WORDS) for _ in range(n)]
++    sure_line = r.random() < 0.2
++    space = r.choice([" ", "Ġ"])
++    toks = [("language", -0.0), (" Arabic", -0.0001), ("<asr_text>", -0.001)]
++    scores, pattern = [], []
++    for i, w in enumerate(words):
++        least = 0.0
++        pieces = tokens_of(w, r)
++        for j, piece in enumerate(pieces):
++            lp = -0.0 if sure_line else r.choice([-0.0, -0.001, -0.02, -0.1, -0.3, -0.9, -2.5, -0.2876821, -0.2876822])
++            least = min(least, lp)
++            lead = (space if (i > 0 or r.random() < 0.5) else "") if j == 0 else ""
++            toks.append((lead + piece, lp))
++        scores.append(least)
++        pattern.append((WORDS.index(w) % 7, len(pieces), least < T.DOUBT_CUT))
++    if r.random() < 0.6:
++        toks.append((r.choice(T.END_TOKENS), -0.0))
++    text = "language Arabic<asr_text>" + "".join(t.replace("Ġ", " ") for t, _ in toks[3:] if t not in T.END_TOKENS)
++    broken = r.random() < 0.1  # the model's words don't line up with the text (e.g. text changed after): no marks
++    if broken:
++        text += " زيادة"
++    shape = (tuple(pattern), sure_line, broken, space)
++    return {"text": text, "probs": [{"token": t, "logprob": lp} for t, lp in toks], "words": words, "scores": scores,
++            "broken": broken, "shape": shape}
++
++
++def expect(c: dict, sure: bool) -> list:
++    if sure or c["broken"]:
++        return []
++    low = sorted(range(len(c["scores"])), key=lambda i: c["scores"][i])[:2]
++    return sorted(i for i in low if c["scores"][i] < math.log(0.75))
++
++
++def check(c: dict) -> list:
++    r = T.sureness(c["text"], c["probs"])
++    bad = []
++    if r["text"].split()[:len(c["words"])] != c["words"]:
++        bad.append(f"words {r['text'].split()} != {c['words']}")
++    want = expect(c, T.is_sure(r))
++    if r["doubt"] != want:
++        bad.append(f"doubt {r['doubt']} != {want}")
++    if len(r["doubt"]) > 2 or any(not 0 <= i < len(r["text"].split()) for i in r["doubt"]):
++        bad.append("mark out of range or more than 2")
++    if T.is_sure(r) and r["doubt"]:
++        bad.append("a plain line got a mark")
++    return bad
++
++
++def run(start: int, n: int) -> dict:
++    ok, fails, shapes = 0, [], set()
++    for seed in range(start, start + n):
++        c = make(seed)
++        shapes.add(c["shape"])
++        b = check(c)
++        if b:
++            fails.append((seed, b[:2]))
++        else:
++            ok += 1
++    return {"lines": n, "right": ok, "wrong": n - ok, "shapes_pct": round(100 * len(shapes) / n, 1), "fails": fails[:5]}
++
++
++class Doubt(unittest.TestCase):
++    def test_2500_lines(self):
++        r = run(1, 2500)
++        self.assertEqual(r["wrong"], 0, r)
++
++    def test_the_rule(self):
++        cut = math.log(0.75)
++        s = [("الحمل", -0.01), ("48", -2.0), ("طن", -0.5), ("والبلوك", -0.4)]
++        self.assertEqual(T.doubt_words("الحمل 48 طن والبلوك", s), [1, 2])       # the two lowest, under 75 %
++        self.assertEqual(T.doubt_words("الحمل 48 طن والبلوك", s[:1] + [("48", cut + 0.01)] + s[2:3] + [("x", -0.01)]), [2])
++        self.assertEqual(T.doubt_words("الحمل 48", [("الحمل", -0.01), ("48", -0.1)]), [])  # no word stands out (NS-U4)
++        self.assertEqual(T.doubt_words("الحمل 48 طن", s[:2]), [])               # don't line up: no mark
++        self.assertEqual(T.doubt_words("", []), [])
++        # a token without a space joins the word before; the lowest piece is the word's score; end tokens are skipped
++        self.assertEqual(T.word_scores([("<asr_text>", 0), ("ال", -0.1), ("حمل", -0.9), (" 4", -0.2), ("8", -3.0), ("<|im_end|>", -5)]),
++                         [("الحمل", -0.9), ("48", -3.0)])
++
++
++if __name__ == "__main__":
++    print(json.dumps(run(int(sys.argv[1]), int(sys.argv[2]))))
+diff --git a/app/sidecar/transcribe/transcribe.py b/app/sidecar/transcribe/transcribe.py
+index 285983d..b96dadd 100644
+--- a/app/sidecar/transcribe/transcribe.py
++++ b/app/sidecar/transcribe/transcribe.py
+@@ -186,8 +186,45 @@ def sureness(text: str, probs: list) -> dict:
+     if not seen:
+         toks = [t.get("logprob", 0.0) for t in probs]
+     n = max(len(toks), 1)
+-    return {"text": words, "language": lang, "mean": round(sum(toks) / n, 4),
+-            "low": round(sum(1 for v in toks if v < math.log(0.5)) / n, 4), "least": round(min(toks), 4) if toks else 0.0}
++    r = {"text": words, "language": lang, "mean": round(sum(toks) / n, 4),
++         "low": round(sum(1 for v in toks if v < math.log(0.5)) / n, 4), "least": round(min(toks), 4) if toks else 0.0}
++    r["doubt"] = doubt_words(words, word_scores([(t.get("token", ""), t.get("logprob", 0.0)) for t in probs])) if not is_sure(r) else []
++    return r
++
++
++END_TOKENS = ("<|im_end|>", "</s>", "<|endoftext|>")
++
++
++def word_scores(toks: list) -> list:
++    """[(word, score)] from (token, log-probability) pairs after <asr_text>: a token starting with a space starts a
++    word; a word's score is its lowest token. The one place this is decided (sure_words.py measures with it)."""
++    k = next((j for j, (tok, _) in enumerate(toks) if "<asr_text>" in tok), -1)
++    out = []
++    for tok, lp in toks[k + 1:]:
++        if tok in END_TOKENS:
++            continue
++        if not out or tok.startswith((" ", "Ġ")):
++            out.append([tok.replace("Ġ", " ").strip(), lp])
++        else:
++            out[-1][0] += tok
++            out[-1][1] = min(out[-1][1], lp)
++    return [(w, sc) for w, sc in out if w.strip()]
++
++
++# W (Ali's A + W, NS-U2–U4, 2026-12-08): inside a "not sure" line, the words the model doubts most are marked so
++# Ali knows where to listen: at most DOUBT_MAX words, each under a DOUBT_CUT chance; none when no word is that low.
++# Measured with sure_words.py (FLEURS ar_eg: picked on train 300, checked once on test 428): docs/HELPER_NOTES.md.
++DOUBT_MAX = 2
++DOUBT_CUT = math.log(0.75)
++
++
++def doubt_words(text: str, scored: list) -> list:
++    """The positions (0-based, in text.split()) of the words to mark. Nothing when the model's words don't line up
++    one-to-one with the text's (better no mark than a mark on the wrong word)."""
++    if not scored or len(scored) != len(text.split()):
++        return []
++    low = sorted(range(len(scored)), key=lambda i: scored[i][1])[:DOUBT_MAX]
++    return sorted(i for i in low if scored[i][1] < DOUBT_CUT)
+ 
+ 
+ # A line is "not sure" (shown in coral with ▶) when the model's own word scores are low: mean = average log-chance of
+@@ -222,6 +259,8 @@ def transcribe(data: bytes, ask, language: str = "", on_piece=None) -> dict:
+             if "mean" in r:
+                 p["sure"] = is_sure(r)
+                 p["language"] = r.get("language", "")
++                if r.get("doubt"):
++                    p["doubt"] = r["doubt"]
+             pieces.append(p)
+             if on_piece:
+                 on_piece(p, b, total)

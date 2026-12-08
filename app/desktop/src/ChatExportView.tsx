@@ -10,6 +10,7 @@ import {
 } from "./chatExport";
 import { clock, isArabic, onTranscriber, share, trSound } from "./transcriber";
 import { TabsView } from "./TabsView";
+import { LineText } from "./LineText";
 import { CHAT_TABS, chatxTab } from "./tabsText";
 
 const PAGE = 300;
@@ -45,8 +46,9 @@ export function ChatExportView({ lang, id, onChanged, onRemoved }: { lang: Lang;
   const byN = new Map(e.voices.map((x) => [x.n, x]));
   const act = (p: Promise<ChatFull | null>) => { setBusy(true); p.then((x) => { if (x) { setC(x); mine.current = new Set(x.export.voices.map((q) => q.item).filter(Boolean)); onChanged(); } }).catch((er) => setNote(t(lang, "cx.failed", { why: String(er) }))).finally(() => setBusy(false)); };
   const save = (kind: "docx" | "pdf" | "txt") => chatxSave(id, kind).then((p) => setNote("✓ " + t(lang, "tr.saved", { path: p }))).catch((er) => setNote(t(lang, "tr.saveFailed", { why: String(er) })));
-  const play = async (x: Voice) => {
-    if (playing === x.n) { audio.current?.pause(); setPlaying(null); return; }
+  // line: a coloured word was pressed → just its line (N-E U4), from the written-out sound
+  const play = async (x: Voice, line?: { start: number; end: number }) => {
+    if (playing === x.n && !line) { audio.current?.pause(); setPlaying(null); return; }
     audio.current?.pause();
     const h = c.heard[String(x.n)];
     // written out: the sound as the model heard it; else the file itself (to check it before Right / Wrong)
@@ -54,6 +56,10 @@ export function ChatExportView({ lang, id, onChanged, onRemoved }: { lang: Lang;
     if (!b) { setNote(t(lang, "tr.noPlay")); return; }
     const el = new Audio(URL.createObjectURL(b));
     el.onended = () => { setPlaying(null); URL.revokeObjectURL(el.src); };
+    if (line && h?.state === "done") {
+      el.currentTime = line.start;
+      el.ontimeupdate = () => { if (el.currentTime >= line.end) { el.pause(); setPlaying(null); } };
+    }
     audio.current = el;
     setPlaying(x.n);
     void el.play().catch(() => setPlaying(null));
@@ -114,7 +120,7 @@ export function ChatExportView({ lang, id, onChanged, onRemoved }: { lang: Lang;
                   <span className="mute small">{t(lang, tag === "wrong" ? "cx.saidWrong" : "cx.noFile")}{tag === "wrong" && <> <button type="button" className="link small" onClick={() => act(chatxCheck(id, x.n, ""))}>{t(lang, "cx.undo")}</button></>}</span>
                 ) : (<>
                   {h?.state === "done" && (h.lines.length ? h.lines.map((l, i) => (
-                    <span key={i} className={l.sure ? "" : "trflag-line"} dir={isArabic(l.text) ? "rtl" : "auto"} lang={isArabic(l.text) ? "ar" : undefined}>{l.text}{!l.sure && <span className="trflag small">{t(lang, "tr.notSure")}</span>}</span>
+                    <span key={i} className={l.sure ? "cxline" : "cxline edge"} data-testid="cx-line"><LineText lang={lang} text={l.text} doubt={l.doubt} onPlay={() => void play(x, l)} /></span>
                   )) : <span className="mute small">{t(lang, "tr.err.no_sound")}</span>)}
                   {h && h.state !== "done" && h.state !== "failed" && (<span className="small mute">{h.state === "reading" && h.seconds ? t(lang, "cx.writingOne", { pct: Math.round(share(h.done_s, h.seconds) * 100) }) : t(lang, "tr.waiting")}</span>)}
                   {h?.state === "failed" && <span className="warn small">{t(lang, "cx.oneFailed")}</span>}
