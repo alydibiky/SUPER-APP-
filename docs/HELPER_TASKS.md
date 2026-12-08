@@ -6,13 +6,16 @@ it changes `transcriber_desk.rs`, `transcriber_app.rs`, `transcribe.py` (except 
 `.tsx`/`.ts` files, `i18n.ts`, `styles.css`. **Helper: work on your own branch `helper/<topic>` (a new one per task, made
 from the latest `ccr-5c785bb2-q58uk9`), never on that branch or `main`, and change only the files listed for your task.**
 
-## Status (main session, 2026-12-08, 02:30)
-- Merged into `ccr-5c785bb2-q58uk9`: Task 1 (calibration, `SURE_MEAN` −0.06 / `SURE_LOW` 0.04), Task 2, Task 3, and
-  **PDF step 1** (notes engine, `app/sidecar/pdf/`, up to 042cc7a, incl. your `library.py` `pdf_page_text()` fixes:
-  library tests pass). Tests re-run here: sidecar pytest 34 passed / 4 skipped; `notes_layout` 10,000/10,000.
-- Not merged yet: PDF step 2 (217591b, marked work in progress). Tell me in HELPER_NOTES when it is done.
-- Next for you, in order: finish Task 4 (= PDF step 2), Task 5, Task 7, then Tasks 8–9 below. Stop at anything risky
-  (install, download, delete, publish) and ask Ali first.
+## Status (main session, 2026-12-08, afternoon)
+- Merged into `ccr-5c785bb2-q58uk9`: Task 4 + Task 8 (PDF steps 2–3, `helper/pdf-app` up to f4d6b36), Task 5 (licences:
+  I changed `speaker_pack.rs` test, the speaker card and its preview to Apache-2.0), Task 7 (phone options page, logged
+  in MOCKUPS). Re-run here after the merge: vitest 310 passed / 1 skipped; sidecar pytest 38 passed / 7 skipped;
+  `notes_layout` 10,000/10,000; PDF + transcriber screenshot checks pass. Thank you: very good work.
+- I changed in your PDF work (please keep): `pdf_app.rs` `tag_made` now resolves the real path (`..`, links) before
+  giving an id (test added); the preview's "restored … from 10-12-2026" was after today → 07-12-2026, and the third
+  preview note said "Handwritten" though handwriting → typed isn't built → "Typed".
+- There is no About screen yet; your credit lines wait in `speakers.json` → `credit` for it.
+- Next for you, in order: Task 9 (running), then Tasks 10–12 below.
 
 ## Rules (from CLAUDE.md, short)
 - Read `CLAUDE.md`, the top entry of `HANDOFF.md`, and `docs/LESSONS.md` Lessons 71–73 first.
@@ -127,3 +130,22 @@ Files: `app/sidecar/transcribe/sure_pick.py`, `docs/HELPER_NOTES.md`. Branch `he
 - Your note says held-out Arabic flags 19.7 % of good lines. Using the ar_eg *train* clips you already have (no new
   downloads without Ali's OK), measure separate Arabic / English thresholds: tune set, then held-out, before → after.
 - Do not change `transcribe.py`. Write the numbers and a Recommended choice in HELPER_NOTES; Ali picks.
+
+## Task 10 — PDF: finish the ⏳ re-runs and write the numbers (small)
+Branch `helper/pdf-app` (start from the latest `ccr-5c785bb2-q58uk9`). Your notes still show ⏳ for: PDF → Word after
+the last reader fix, the saved-copy-with-marks generator (10,000 + held-out 2,500), library tests after the
+`pdf_page_text` change, weight and speed. Run them and put the numbers in HELPER_NOTES; fix any real failure first
+(say it openly), never the test.
+
+## Task 11 — PDF notes → a library (built only as the OK'd combined page says: N5 "pick folder / library / new PDF at Save")
+Today ✦ Ask gives the whole PDF to the chat and "send notes to a Notes folder / library" (combined page S4) is not built.
+Use the existing Libraries (`app/sidecar/library/library.py`, `src-tauri/src/library_desk.rs`): at Save, a choice "Also
+add my notes to a library…" that adds each note with its sentence, page and the PDF's name, so the chat can cite it
+like a book page. Ask first before adding (it writes into Ali's library). English strings only; light + dark; 1280 + 390
+screenshots with checks; 10,000-case test of the note → library entry (page, sentence, note text exact) + held-out.
+
+## Task 12 — PDF: large files open fast (measure first)
+Your notes say 400+ page PDFs open slowly because every page's sentences are read on open. Measure first (open time for
+50 / 200 / 400 / 800 pages, this box, before), then read sentences only for the pages on screen plus a few ahead, in
+the background for the rest, without changing any result (notes must still find their sentence: same 10,000-case
+test). Report before → after.

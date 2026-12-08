@@ -187,7 +187,46 @@ def _own_boxes(pdf_path: str) -> dict:
         return {}
 
 
+def _upright(pdf_path: str, work: str) -> str:
+    """A PDF with turned pages (/Rotate) → a copy whose pages are drawn upright as SEEN (the turn moved into the
+    drawing), so every place and every reading is the page as Ali sees it; the same file when nothing is turned.
+    (Saving notes turned a page in the middle and its own text then read differently: refused as page_1_text.)"""
+    from pypdf import PdfReader, PdfWriter
+    r = PdfReader(pdf_path)
+    if r.is_encrypted or all(pg.rotation % 360 == 0 for pg in r.pages):
+        return pdf_path
+    from pypdf import Transformation
+    w = PdfWriter(clone_from=r)
+    own = _own_boxes(pdf_path)
+    for pi, pg in enumerate(w.pages):
+        if pg.rotation % 360:
+            if pi in own:  # the page's own area turns with it (else the marks on a turned copy read as page text)
+                mb = pg.mediabox  # the same turn pypdf gives the drawing in transfer_rotation_to_content
+                t = Transformation().translate(-float(mb.left + mb.width / 2), -float(mb.bottom + mb.height / 2)).rotate(-pg.rotation)
+                c1, c2 = t.apply_on(mb.lower_left), t.apply_on(mb.upper_right)
+                t = t.translate(-min(c1[0], c2[0]), -min(c1[1], c2[1]))
+                x0, y0, x1, y1 = own[pi]["box"]
+                (a0, b0), (a1, b1) = t.apply_on((x0, y0)), t.apply_on((x1, y1))
+                own[pi] = {**own[pi], "box": [min(a0, a1), min(b0, b1), max(a0, a1), max(b0, b1)]}
+            pg.transfer_rotation_to_content()
+    if own:
+        w.add_metadata({BOXES_KEY: json.dumps({str(k): v for k, v in sorted(own.items())})})
+    out = os.path.join(work, "upright.pdf")
+    with open(out, "wb") as f:
+        w.write(f)
+    return out
+
+
 def page_layout(pdf_path: str) -> list:
+    """Each page as SEEN (a turned page is read upright). See _page_layout."""
+    work = tempfile.mkdtemp(prefix="pdfup_")
+    try:
+        return _page_layout(_upright(pdf_path, work))
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def _page_layout(pdf_path: str) -> list:
     """Each page: {"w", "h", "text", "rtl", "sentences": [{"start", "end", "text", "rects": [[x0, top, x1, bottom], …]}]}
     in PDF points, top-left origin (what the screen and the margin use). One rect per line the sentence covers."""
     import pypdfium2 as pdfium
@@ -410,12 +449,23 @@ def save_version(src: str, notes: list, out_dir: str, browser: str, pages: list 
     Arabic page), the notes printed there beside their sentence, and the sentence highlighted. The original is
     checked by SHA-256 before and after; the new copy is read back: the same page count, each page's own text still
     there, every note's words printed on its page. A copy that fails the check is deleted."""
+    before = sha_file(src)
+    original = src
+    os.makedirs(out_dir, exist_ok=True)
+    up_dir = tempfile.mkdtemp(prefix="pdfup_", dir=out_dir)
+    try:
+        src = _upright(src, up_dir)  # turned pages are saved upright, exactly as they are seen
+        return _save_version(original, src, before, notes, out_dir, browser, pages)
+    finally:
+        shutil.rmtree(up_dir, ignore_errors=True)
+
+
+def _save_version(original: str, src: str, before: str, notes: list, out_dir: str, browser: str, pages) -> dict:
     from pypdf import PdfReader, PdfWriter
     from pypdf.annotations import Highlight
     from pypdf.generic import ArrayObject, FloatObject
     from pdf_html import print_pdf
-    before = sha_file(src)
-    pages = pages or page_layout(src)
+    pages = pages or _page_layout(src)
     by_page: dict = {}
     lost = []
     for nt in notes:
@@ -467,11 +517,11 @@ def save_version(src: str, notes: list, out_dir: str, browser: str, pages: list 
                     quad = ArrayObject([FloatObject(v) for v in (l, t, rr, t, l, b, rr, b)])
                     writer.add_annotation(pi, Highlight(rect=(l, b, rr, t), quad_points=quad, highlight_color="f5d76e"))
         writer.add_metadata({BOXES_KEY: json.dumps({str(k): {"box": [round(v, 3) for v in b["box"]], "chars": b["chars"]} for k, b in sorted(own.items())})})
-        out = out_name(src, out_dir)
+        out = out_name(original, out_dir)
         with open(out, "wb") as f:
             writer.write(f)
         problems = check_version(src, out, by_page, pages, strips)
-        if sha_file(src) != before:
+        if sha_file(original) != before:
             problems.append("original_changed")
         if problems:
             os.remove(out)

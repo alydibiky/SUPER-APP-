@@ -3860,3 +3860,35 @@ pub fn why(point: &str, src: &[Src]) -> Option<&'static str> {
 **5. Practice task.** What does `tabs::numbers("KWD 6,820 at 7:30")` give? (Answer: 6820, 7, 30.) Then: why is `[0:13]` in a point not counted as the number 13?
 **6. Terms.** number check / مراجعة الأرقام · digit / رقم · Arabic-Indic digits ٠١٢ / الأرقام الهندية · thousands separator / فاصل الآلاف · false alarm / إنذار كاذب.
 **Numbers.** Stand-in AI, now with a "wrong number" fault: 10,000 cases (7,728 bad planted → 4,294 fixed when told, 3,112 marked, 0 shown as checked, 436 shapes) + held-out seed 8675309 2,500 (258 shapes). Screen: 10,000 + held-out pass. Two old examples changed openly (one translation dropped "100 t" and "1.2 × 1.2 m"; one expectation counted a number word as required).
+
+
+## Lesson 75 — The 📄 PDF screen: one screen, many tools, and the screen never touches a file (written by the helper AI, merged 2026-12-08) (شاشة الـPDF: شاشة واحدة وأدوات كتير، والشاشة عمرها ما تلمس ملف)
+
+From `docs/HELPER_NOTES.md` (PDF app steps 2 and 3). Code: `app/desktop/src/PdfScreen.tsx`, `src-tauri/src/pdf_app.rs`, `app/sidecar/pdf/`.
+
+1. **Analogy:** a bank teller window. You (the screen) never walk into the vault; you hand a slip "account 7, take
+   out 100" and the teller (Rust) checks the slip, fetches from the right drawer and hands back the result. You can't
+   write "the vault next door" on the slip: the teller only reads the boxes the slip has.
+   **Real:** the PDF screen only knows short ids ("f1"); Rust keeps the real paths and allows each op only its own
+   few settings; Python does the work and checks it.
+2. **Key code** (`pdf_app.rs`, `build_spec`, shortened):
+   ```rust
+   let allowed = OPS.iter().find(|(o, _)| *o == op).map(|(_, a)| *a).ok_or("op")?; // unknown op → refused
+   for k in allowed {                                    // only this op's own settings pass
+       if let Some(v) = a.get(*k) { s.insert((*k).to_string(), v.clone()); }
+   }
+   if let Some(v) = s.get("sha") { if !sha_ok(v) { return Err("sha".into()); } } // 64 hex letters, no "../"
+   s.insert("path".into(), p(&files[0]));                 // the real path: from Rust's own list, never the screen
+   s.insert("out_dir".into(), p(&desk.out_dir));          // Documents\Super App\PDF, set by Rust only
+   ```
+3. **Safety:** a screen bug or a strange PDF can't make the app write outside Documents\Super App\PDF or read a file
+   Ali didn't pick; Save never overwrites (a free name each time) and the original's fingerprint is checked; a new
+   file that fails its picture check is deleted. Signatures stay on this laptop. Nothing is sent anywhere.
+4. **How it looks:** `docs/img/pdf_reader_light_1280.png` (notes beside their sentences),
+   `pdf_fill_dark_1280.png` (the permit), `pdf_organise_light_390.png` (phone), `pdf_convert_light_1280.png`.
+5. **Practice task:** in `pdf_app.rs`, add `"numbers"` the setting `"start"` (the first page number). Run
+   `cargo test pdf_app` — which test shows the setting now passes, and which would fail if you forgot it in `OPS`?
+6. **Terms:** whitelist / قايمة المسموح بيه بس · id / رقم تعريف قصير · sandbox / مكان معزول · layer / طبقة فوق الصفحة ·
+   fingerprint (SHA-256) / بصمة الملف · fit width / على قد عرض الشاشة · held-out / حالات جديدة محدش شافها.
+
+*Main session addition (2026-12-08):* a made file now gets an id only if its **real** place (after `..` and links are resolved) is inside Documents\Super App\PDF; before, `PDF\..\other.pdf` would have passed the name check. Test: `ids_stay_the_same_and_only_made_files_get_one`.
