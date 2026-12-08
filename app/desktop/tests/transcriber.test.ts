@@ -195,7 +195,7 @@ describe("TR-U6 speaker pack on the screen", () => {
   });
 });
 
-// W (Ali's A + W, NS-U2–U5, 2026-12-08, Lesson 82): the doubted words inside a coral line. Positions count words the
+// W (Ali's A + W, NS-U2–U5, 2026-12-08, Lesson 85): the doubted words inside a coral line. Positions count words the
 // way the sidecar and Rust do (split on spaces). HARD lines: extra spaces, line breaks, tabs, direction marks,
 // Eastern digits, emoji, mixed Arabic/English.
 describe("word marks inside not-sure lines", () => {

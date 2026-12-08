@@ -1,0 +1,25 @@
+[package]
+name = "superapp_mobile_probe"
+version = "0.1.0"
+edition = "2021"
+license = "UNLICENSED"
+publish = false
+
+# Task 13 probe: proves a Tauri 2 Android build with the phone link crate inside. Not the phone app.
+[lib]
+name = "superapp_mobile_probe_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "=2.8.0", features = [] }
+
+[dependencies]
+# Same exact versions the desktop app locks.
+tauri = { version = "=2.13.0", features = [] }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+superapp_phonelink = { path = "../../phonelink" }
+
+[profile.dev]
+# Keeps the debug APK and the sandbox's build folder small (no debug info); still a debug build.
+debug = 0

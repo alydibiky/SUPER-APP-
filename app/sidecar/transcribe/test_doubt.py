@@ -1,4 +1,4 @@
-"""W (Ali's A + W, 2026-12-08, Lesson 82): inside a coral "not sure" line, mark the 1–2 words the model doubts most.
+"""W (Ali's A + W, 2026-12-08, Lesson 85): inside a coral "not sure" line, mark the 1–2 words the model doubts most.
 
 Each case builds a line the way the speech model sends it: "language Arabic<asr_text>" then the words cut into
 1–3 tokens (a token starting with a space starts a word), each token with its own chance, sometimes an end token.

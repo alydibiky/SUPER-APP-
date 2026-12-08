@@ -4153,8 +4153,107 @@ compare the number of shapes with the normal run. Why does it go down?
 60 % shapes. Two generator mistakes were fixed openly (not the app): the generator's laptop never opened a chat
 the phone had started (in real use, Ali taps it first).
 
+## Lesson 82 — Building for a phone from a laptop (cross-compiling) (ازاي بنبني تطبيق الموبايل من اللابتوب)
+*(Built by the helper AI, Task 13; 2026-12-08.)*
 
-## Lesson 82 — Marking the doubtful word inside a "not sure" line (الكلمة المشكوك فيها)
+1. **Analogy:** a bakery in Cairo baking bread for a shop in Kuwait: same recipe, but the oven settings and the
+   packaging follow Kuwait's rules. **Real:** the laptop (x86-64, Windows/Linux) compiles our Rust code for the
+   phone's chip (ARM64, Android). The NDK gives the "oven" (a C compiler and linker for Android); Gradle does the
+   "packaging" (the APK, the box Android installs).
+2. **Key code** (`app/mobile-probe/src-tauri/src/lib.rs`, shortened):
+   ```rust
+   #[tauri::command]                                   // the screen can call this by name
+   fn probe_read_qr() -> String {
+       describe(TEST_QR)                               // the SAME pairing code the laptop uses
+   }
+   #[cfg_attr(mobile, tauri::mobile_entry_point)]      // on a phone, Android starts the app here
+   pub fn run() {
+       tauri::Builder::default()
+           .invoke_handler(tauri::generate_handler![probe_read_qr])  // only this one command is allowed
+           .run(tauri::generate_context!())
+           .expect("the probe app could not start");
+   }
+   ```
+   and the one line that makes cross-compiling work:
+   `export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$NDK/…/aarch64-linux-android24-clang` (the phone's linker).
+3. **Safety:** the probe has one command and no file, network or camera permission (`core:default` only). A debug
+   APK is signed with a throw-away key; a release key is a secret, never committed. Nothing was installed on
+   Ali's phone; installing needs his OK.
+4. **How it looks:**
+   ```
+   app/phonelink (Rust) ──cargo + NDK clang──▶ libsuperapp_mobile_probe_lib.so (ARM64, 9.3 MB)
+   ui/index.html ───────────────────────────┐            │
+                                            ▼            ▼
+                                 Gradle ─▶ app-arm64-debug.apk ─▶ Honor phone
+   ```
+5. **Practice task:** run `file` on `target/aarch64-linux-android/debug/deps/link_local-*` and on a program built
+   for the laptop. What word tells you which chip each one is for?
+6. **Terms:** cross-compile / تجميع لجهاز تاني · target / الجهاز المستهدف · NDK / أدوات أندرويد للغات C و Rust ·
+   APK / ملف تثبيت التطبيق على أندرويد · linker / الرابط (اللي بيجمّع الأجزاء في ملف واحد) · Gradle / أداة بناء أندرويد
+
+## Lesson 83 — Point at the word, not the whole line (نلوّن الكلمة مش السطر كله)
+*(Built by the helper AI, Task 14; 2026-12-08.)*
+
+1. **Analogy:** a teacher who circles one wrong word helps more than one who paints the whole sentence red, but a
+   teacher who circles words still misses some mistakes, so she also puts a small tick in the margin when the
+   whole sentence feels off. **Real:** the speech model scores every piece of every word. Instead of colouring a
+   whole line when its average is low (A/B), we colour only the words it doubted (W), and keep a thin edge from
+   the line rule (E) for wrong lines with no doubted word.
+2. **Key code** (`app/sidecar/transcribe/sure_words.py`, shortened):
+   ```python
+   for tok, lp in toks[k + 1:]:                 # the tokens after <asr_text> (the words, not "language Arabic")
+       if tok in END: continue                  # the end-of-answer token is not a word
+       if not out or tok.startswith((" ", "Ġ")):
+           out.append([tok, lp])                # a space starts a new word
+       else:
+           out[-1][0] += tok                    # the rest of the same word
+           out[-1][1] = min(out[-1][1], lp)     # a word is as unsure as its least sure piece
+   coloured = [w for w in words if w[1] < math.log(0.42)]   # under a 42 % chance → coral
+   ```
+3. **Safety:** colour never changes or hides a word; a missed mark only means one fewer hint, so we measured how
+   often that happens (14 % of wrong words get coloured) instead of promising more. All runs were on 127.0.0.1;
+   nothing was sent anywhere.
+4. **How it looks:** `mockups/notsure_options.html` (N-E):
+   ```
+   ▶ 0:26  Hany  على نص قطر 18 متر الجدول بيقول [17] طن …     ← thin coral edge + the doubted word
+   ▶ 0:34  Hany  هنفرد الرجول كلها [والبلاطات] تحت كل رجل
+   ```
+5. **Practice task:** run `sure_words.py` with the held-out files and read the "W at other chances" lines. At which
+   chance does W start marking good lines? Why is nothing coloured below 20 %? (Hint: the model always picks its
+   most likely piece.)
+6. **Terms:** word-level confidence / ثقة الموديل في كل كلمة · alignment / مطابقة الكلمات بالترتيب ·
+   false alarm / إنذار كدّاب · token / قطعة من الكلمة · held-out set / عينة مخبّية للاختبار
+
+## Lesson 84 — A cache that never helps only eats memory (ذاكرة مؤقتة مابتفيدش بتاكل الرامات وبس)
+*(Built by the helper AI, Task 15; 2026-12-08.)*
+
+1. **Analogy:** a secretary photocopies every letter "in case we need it again". For contracts that come back,
+   that saves time. For voice notes, every one is new: the copies are never used, and the cupboard fills until
+   there is no room to work. **Real:** llama-server keeps old prompts in memory (`cache-ram`, default up to 8 GB) to
+   skip re-reading a prompt that starts the same. A recording's sound is always new, so nothing is re-used; the
+   engine only grows. `cache-ram 0` turns the copying off.
+2. **Key code** (`app/engine/tests/speech_memory.rs`, shortened):
+   ```rust
+   fake_installed(&dir);                                        // the model's files at their exact sizes
+   let ini = superapp_engine::speech::router_preset(&dir);      // what host.rs writes for the engine
+   let s = section(&ini, "speech");                             // only the [speech] part
+   let get = |k: &str| s.iter().filter(|(a, _)| a == k).map(|(_, v)| v.as_str()).collect::<Vec<_>>();
+   assert_eq!(get("cache-ram"), vec!["0"]);                     // exactly one line, and it is 0
+   assert_eq!(get("ctx-size"), vec!["4096"]);
+   ```
+3. **Safety:** memory: with the key the speech engine can't grow until Windows starts swapping or the engine is
+   killed in the middle of Ali's recording. Privacy: everything ran on 127.0.0.1; no recording left the machine.
+4. **How it looks:**
+   ```
+   engine memory (GB)   before ▁▂▃▄▅▅▆▇█  4.6 → 11.1 over 300 clips
+                        after  ▁▁▁▁▁▁▁▁▁  4.6 → 4.8 and stays
+   ```
+5. **Practice task:** open `app/engine/catalog/speech.json`, remove `"cache-ram": "0"`, and run
+   `cargo test --test speech_memory`. Read the message; then put the line back.
+6. **Terms:** cache / ذاكرة مؤقتة (نسخ محفوظة للاستخدام تاني) · RSS / الذاكرة اللي البرنامج ماسكها فعلاً ·
+   preset / ملف الإعدادات الجاهزة · router / الموزّع (اللي بيشغّل الموديل المطلوب) · memory leak-like growth / ذاكرة بتكبر من غير فايدة
+
+## Lesson 85 — Marking the doubtful word inside a "not sure" line (الكلمة المشكوك فيها)
 
 **1. What we built and why.** Think of a teacher marking an exam. A red line in the margin says "something here
 is wrong"; a circle around one word says **where**. The coral line (A) was the red margin. Now the app also

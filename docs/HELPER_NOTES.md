@@ -2,6 +2,229 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## Task 14 — Options page: "Not sure" marks (A / B / W, + E = W + B) — Ali decides
+- **Status:** ✅ page made + W measured 2026-12-08, in this cloud box (not the PX13). On the session branch
+  `ccr-f1e0b890-sxka2i` (Ali asked for Tasks 13–15 there), not `helper/notsure-options`; said openly.
+  **Not published** (the main session publishes it in Ali's account).
+- **Page:** `mockups/notsure_options.html` — one group "N · How not sure is shown", 4 options (N-A, N-B, N-W, N-E),
+  each the **same** Transcriber screen (Hany's Egyptian Arabic voice note about a crane lift at Ahmadi, 8 lines:
+  12.5 + 0.9 + 0.6 = 14 t, 14 / 17.5 = 80 %, sums made by code on the page), desktop + phone, light + dark,
+  checkbox + note per option, sticky "Copy my picks" bar (select-text fallback), picks in localStorage (try/catch),
+  measured numbers above each mock-up. **Recommended: N-E.** Checked with Playwright at 1280 and 390, light and dark:
+  4 options, no sideways scroll, no script errors, ticking + a note fill the bar ("N-W: test note").
+- **Files added besides the page (said openly):** `app/sidecar/transcribe/sure_words.py` (measure only, like
+  `sure_pick.py`) + `test_sure_words.py`. `transcribe.py` not changed.
+- **How W was measured:** the saved runs of earlier tasks were not in the repo, so new runs were made with every token's
+  score kept (`app/engine/tests/speech_memory_run.py`, the same engine and router as Task 15): Arabic FLEURS ar_eg
+  **dev 295** + English en_us test i<150 = **tune** (picks the word cut-off); Arabic **test 300** (Task 15's "after"
+  run, seed 7) + English i≥150 = **held-out** (checked once). 0 errors. A word = its tokens; its score = its least
+  sure token; coloured when the chance < cut-off. A coloured word is "really wrong" when the alignment with the correct
+  text (asr_eval `clean`, the same as every WER) says it was changed or added. Picked on tune by the same rule as
+  Tasks 1/9 (most wrong lines marked, ≤ 10 % good lines marked): **chance < 0.42**.
+  `python3 -I sure_words.py --tune ar_dev.jsonl en_tune.jsonl --held ar_test.jsonl en_held.jsonl`
+- **Results, held-out Arabic (300 clips: 19 wrong lines = WER ≥ 30 %, 138 good = WER ≤ 5 %):**
+  | Option | Good lines with a mark | Wrong lines with a mark | Good English lines with a mark |
+  |---|---|---|---|
+  | A · one rule (today) | 20/138 = **14.5 %** (≈ 1 in 7) | 19/19 = **100 %** | 3/99 = 3.0 % |
+  | B · Arabic its own (−0.07 / 0.04) | 7/138 = **5.1 %** | 18/19 = 94.7 % | 3.0 % |
+  | W · words < 0.42 | 9/138 = 6.5 % | 15/19 = 78.9 % | 0/99 = 0 % |
+  | **E · W + thin edge from B — Recommended** | 12/138 = 8.7 % | 18/19 = **94.7 %** | 3.0 % |
+  W's words: 75 of 5,422 words coloured (1.4 %); **61/75 = 81 % really wrong**; but only 61/434 = 14 % of the wrong
+  words get coloured (the model is often confidently wrong). Every good line W marks has exactly **one** coloured word.
+  E's 12 good-line marks: 5 a single word, 3 a thin edge only, 4 both. The one wrong line B misses (WER 39 %) has no
+  coloured word either, so E misses it too. Mid lines (5–30 % WER, 143): A marks 78, B 61, W 39.
+- **Honest limits:** only 19 wrong Arabic lines → the "wrong lines" column is rough (±10 points). Task 9 measured B
+  on other clips at 8.1 % / 84.6 %; this run gives 5.1 % / 94.7 %. English has 1 wrong line in 300, so its column
+  only shows false alarms. **Words have no times:** Qwen3-ASR gives a time per line, so pressing a coloured word
+  can only replay its line (the page says so).
+- **Why E is recommended:** Ali's complaint is coral on good Arabic lines. E cuts it from 1 in 7 lines (full coral
+  fill) to 1 in 11, and most of those are one small coloured word instead of a whole line, while marking as many
+  wrong lines as B (18/19) and pointing at the word in 15 of them. If Ali wants the fewest marks: B. If he wants
+  nothing missed: A.
+- **If Ali picks E (for the main session):** `transcribe.py` keeps per-token scores per line (they are already read
+  in `ask_chat`), adds `words: [{text, sure}]` with the 0.42 cut-off and B's Arabic line rule; the screen draws
+  `.wd` words + a thin `border-inline-start` edge (no fill). Tests: `test_sure_words.py` style.
+- **Tests:** `test_sure_words.py`: 10,000 generated transcripts with known changes (seed 14) **0 wrong**, held-out
+  2,500 (seed 1414) **0 wrong**, 64 shapes (Arabic + English, Eastern digits, tashkeel, punctuation-only tokens,
+  added / missing / changed words) + one token-to-word case. **Bug found by it and fixed before use:** on a tie
+  the first alignment walk marked a right word wrong ("a b" heard as "b X"): **541 of 10,000** cases wrong with the
+  old walk; now it prefers same word → added → missing → changed. `pytest app/sidecar/transcribe`: 14 passed, 1 skipped.
+
+### Lesson (for LESSONS.md): Point at the word, not the whole line
+1. **Analogy:** a teacher who circles one wrong word helps more than one who paints the whole sentence red, but a
+   teacher who circles words still misses some mistakes, so she also puts a small tick in the margin when the
+   whole sentence feels off. **Real:** the speech model scores every piece of every word. Instead of colouring a
+   whole line when its average is low (A/B), we colour only the words it doubted (W), and keep a thin edge from
+   the line rule (E) for wrong lines with no doubted word.
+2. **Key code** (`app/sidecar/transcribe/sure_words.py`, shortened):
+   ```python
+   for tok, lp in toks[k + 1:]:                 # the tokens after <asr_text> (the words, not "language Arabic")
+       if tok in END: continue                  # the end-of-answer token is not a word
+       if not out or tok.startswith((" ", "Ġ")):
+           out.append([tok, lp])                # a space starts a new word
+       else:
+           out[-1][0] += tok                    # the rest of the same word
+           out[-1][1] = min(out[-1][1], lp)     # a word is as unsure as its least sure piece
+   coloured = [w for w in words if w[1] < math.log(0.42)]   # under a 42 % chance → coral
+   ```
+3. **Safety:** colour never changes or hides a word; a missed mark only means one fewer hint, so we measured how
+   often that happens (14 % of wrong words get coloured) instead of promising more. All runs were on 127.0.0.1;
+   nothing was sent anywhere.
+4. **How it looks:** `mockups/notsure_options.html` (N-E):
+   ```
+   ▶ 0:26  Hany  على نص قطر 18 متر الجدول بيقول [17] طن …     ← thin coral edge + the doubted word
+   ▶ 0:34  Hany  هنفرد الرجول كلها [والبلاطات] تحت كل رجل
+   ```
+5. **Practice task:** run `sure_words.py` with the held-out files and read the "W at other chances" lines. At which
+   chance does W start marking good lines? Why is nothing coloured below 20 %? (Hint: the model always picks its
+   most likely piece.)
+6. **Terms:** word-level confidence / ثقة الموديل في كل كلمة · alignment / مطابقة الكلمات بالترتيب ·
+   false alarm / إنذار كدّاب · token / قطعة من الكلمة · held-out set / عينة مخبّية للاختبار
+
+## Task 15 — Speech engine memory through the app's router (`cache-ram 0`)
+- **Status:** ✅ measured 2026-12-08 in this cloud box (4 CPUs, CPU only, not the PX13). On the session branch
+  `ccr-f1e0b890-sxka2i` (Ali asked for Tasks 13–15 there), not `helper/speech-memory`; said openly.
+  Files: `app/engine/tests/speech_memory.rs` (new test), `app/engine/tests/speech_memory_run.py` (the run + compare
+  script), this file. No app code changed.
+- **It reaches the engine ✅:** the preset written by the real `superapp_engine::speech::router_preset()` (test
+  `write_real_speech_preset`) holds `cache-ram = 0`; the router started with the app's exact arguments
+  (`--models-dir … --models-max 0 --no-models-autoload --models-preset …`, as `host.rs`) and `POST /models/load`
+  (as `router.rs`) starts the speech engine as
+  `llama-server … --alias speech --ctx-size 4096 --cache-ram 0 --model …/speech/Qwen3-ASR-1.7B-Q8_0.gguf --mmproj …`
+  (read from the engine process's own command line).
+- **New test:** `speech_preset_holds_cache_ram_0` (exactly one `cache-ram = 0` and `ctx-size = 4096` inside
+  `[speech]`, the two files by full path, values safe for llama.cpp's preset reader, and the Team P sections never
+  carry a `[speech]`). Checked that it **fails** with `cache-ram` taken out of `speech.json` and passes with it back.
+  `cargo test --test speech_memory`: 2 passed.
+- **300 FLEURS ar_eg test clips through the router** (seed 7, the same clips as Task 1), llama.cpp b12966 built from
+  source (commit `9a811bab…`), model files checked against `speech.json`'s SHA-256. Engine memory (RSS of the engine
+  process the router started), MB:
+  | clips | 0 | 25 | 50 | 75 | 100 | 125 | 150 | 175 | 200 | 225 | 250 | 275 | 300 |
+  |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+  | before (no key) | 4560 | 5284 | 5785 | 6316 | 6856 | 7363 | 7876 | 8453 | 8977 | 9463 | 10028 | 10575 | 11122 |
+  | **after (`cache-ram 0`)** | 4560 | 4802 | 4824 | 4819 | 4828 | 4835 | 4823 | 4822 | 4825 | 4818 | 4824 | 4820 | 4825 |
+  Peak (VmHWM, router + engine): **11,183 MB → 4,906 MB**. Before it was still climbing (~22 MB per clip).
+- **Transcripts:** **275/300 the same, 25 differ** — so the earlier note in Task 9 ("transcripts are the
+  same either way") was **not exactly right**; said openly. Why: re-running 60 clips with each setting on a fresh
+  engine gives **60/60 identical** both times, so each setting repeats exactly; the 25 differences come from the
+  cache itself (a new recording re-uses saved pieces of earlier prompts, which shifts the numbers a tiny bit; the
+  first 19 clips, before anything was saved, match). Accuracy is the same: WER **9.31 % → 9.37 %** (17 clips scored
+  differently: 9 better, 8 worse). A plus for `cache-ram 0`: the same recording now always gives the same text,
+  whatever was transcribed before it.
+- **Speed:** 4.35 → 4.23 s per clip (no slower; this box, CPU only). Errors: 0 in both runs.
+- **For the main session:** keep `cache-ram 0`. On the PX13 the engine would otherwise grow by about 22 MB per
+  clip (here 4.6 → 11.1 GB in 300 clips, still climbing; llama-server's default allows up to 8 GB of saved prompts).
+  `speech.json`'s note says "same transcripts" — better "same accuracy; with 0 the same recording always gives the
+  same text" (your file, not changed by me).
+- **Whole engine suite:** `cargo test --no-fail-fast` in `app/engine`: **192 passed, 0 failed** (190 + my 2).
+- **📣 Found while testing (not mine, not changed):** the first full run failed once in `download_sample_2500_every_run`
+  (its seeds change with the clock). Found the window (956) and the seed: **9392332** — `kind 4 expect_ok false: got
+  Err(Network("could not connect"))`. That case's fake server lies about the size **and** fails to connect up to 29 %
+  of the time; all 8 tries failed before the lie was seen, so the downloader honestly gave up with "could not
+  connect". The download code is right; the generator only accepts "size mismatch" for kind 4. Suggest: accept
+  `Network` for kinds 4/5 when `p_open_fail > 0` (as kind 0–3 already do), and add seed 9392332 as a fixed case.
+  Passed 3/3 when re-run alone (other windows).
+- **Re-run it:** `SPEECH_MODELS_DIR=<models> SPEECH_PRESET_OUT=after.ini cargo test --test speech_memory`, then
+  `python3 -I tests/speech_memory_run.py <llama-server> <models> after.ini <fleurs>/ar_eg/test.tsv <fleurs>/ar_eg/test
+  300 7 after.jsonl mem_after.jsonl` (and the same with the `cache-ram` line removed from a copy of the preset), then
+  `python3 -I tests/speech_memory_run.py compare before.jsonl after.jsonl mem_before.jsonl mem_after.jsonl`.
+
+### Lesson (for LESSONS.md): A cache that never helps only eats memory
+1. **Analogy:** a secretary photocopies every letter "in case we need it again". For contracts that come back,
+   that saves time. For voice notes, every one is new: the copies are never used, and the cupboard fills until
+   there is no room to work. **Real:** llama-server keeps old prompts in memory (`cache-ram`, default up to 8 GB) to
+   skip re-reading a prompt that starts the same. A recording's sound is always new, so nothing is re-used; the
+   engine only grows. `cache-ram 0` turns the copying off.
+2. **Key code** (`app/engine/tests/speech_memory.rs`, shortened):
+   ```rust
+   fake_installed(&dir);                                        // the model's files at their exact sizes
+   let ini = superapp_engine::speech::router_preset(&dir);      // what host.rs writes for the engine
+   let s = section(&ini, "speech");                             // only the [speech] part
+   let get = |k: &str| s.iter().filter(|(a, _)| a == k).map(|(_, v)| v.as_str()).collect::<Vec<_>>();
+   assert_eq!(get("cache-ram"), vec!["0"]);                     // exactly one line, and it is 0
+   assert_eq!(get("ctx-size"), vec!["4096"]);
+   ```
+3. **Safety:** memory: with the key the speech engine can't grow until Windows starts swapping or the engine is
+   killed in the middle of Ali's recording. Privacy: everything ran on 127.0.0.1; no recording left the machine.
+4. **How it looks:**
+   ```
+   engine memory (GB)   before ▁▂▃▄▅▅▆▇█  4.6 → 11.1 over 300 clips
+                        after  ▁▁▁▁▁▁▁▁▁  4.6 → 4.8 and stays
+   ```
+5. **Practice task:** open `app/engine/catalog/speech.json`, remove `"cache-ram": "0"`, and run
+   `cargo test --test speech_memory`. Read the message; then put the line back.
+6. **Terms:** cache / ذاكرة مؤقتة (نسخ محفوظة للاستخدام تاني) · RSS / الذاكرة اللي البرنامج ماسكها فعلاً ·
+   preset / ملف الإعدادات الجاهزة · router / الموزّع (اللي بيشغّل الموديل المطلوب) · memory leak-like growth / ذاكرة بتكبر من غير فايدة
+
+## Task 13 — Phone app build probe (Android): 2 of 3 proved here, the APK step blocked by this box's network
+- **Status:** ⚠ partly done 2026-12-08, in this cloud box (4 CPUs, not the PX13). Ali asked for Tasks 13–15 on the
+  session branch `ccr-f1e0b890-sxka2i` (made from the latest `ccr-7bdf4205-ndo9me`), so this is not on a
+  `helper/android-probe` branch; said openly. Files: `app/mobile-probe/` (new) + this file. Nothing in `app/desktop`
+  changed; nothing installed on Ali's devices; no workflow files.
+- **Short guide for the main session:** `app/mobile-probe/GUIDE.md` (exact versions, commands, times, sizes).
+- **Tools installed here (exact):** Android command-line tools `17093898` (sha256 `c71a5ad0…`), `platforms;android-37.0`,
+  `build-tools;37.0.0`, `platform-tools`, `ndk;28.2.13676358`, Rust target `aarch64-linux-android` (Rust 1.97.0),
+  `@tauri-apps/cli` 2.13.0. sdkmanager download + unzip: **22.6 s**; Rust target 3.2 s.
+- **(1) `app/phonelink` cross-compiles for Android ✅** — `cargo build --target aarch64-linux-android`: **55.1 s**
+  (iroh 1.6.0, ring 0.17.14 with its C parts built by the NDK clang); `cargo test --no-run` for the same target:
+  +2.1 s, all 6 test programs link as `ELF 64-bit … ARM aarch64 … /system/bin/linker64`; release build 1 min 52.9 s.
+- **(2) a minimal Tauri 2 app → debug APK ⚠** — `app/mobile-probe/`: one screen, one command `probe_read_qr` that
+  calls `superapp_phonelink::pairing::read_qr` on a fixed QR text; tauri 2.13.0 / tauri-build 2.8.0 (the desktop's
+  exact versions). `tauri android init`: 0.3 s. `tauri android build --debug --apk --target aarch64`: the **Rust part
+  built** (`libsuperapp_mobile_probe_lib.so`, 1 min 29 s), then **Gradle failed**: Maven Central answers
+  `429 Too Many Requests` to Gradle for `org.jetbrains.kotlin:kotlin-gradle-plugin-annotations:2.4.21` /
+  `kotlin-gradle-plugins-bom:2.4.21` (curl gets the same files fine). 7 tries (one Gradle worker, waits up to
+  100 s, the last one about 40 min later): the same file each time. Pointing Gradle at a mirror of Maven Central was **refused by this box's safety
+  check**, so I did not do it. Where it stops: the `:buildSrc` plugin download, before any project code. It is
+  this box's network, not the project; on the PX13 the same three commands should finish (to confirm).
+- **(3) sizes:** `.so` debug 24.9 MB (12.9 MB stripped); release **15.4 MB → 9.3 MB stripped → ≈ 3.5 MB
+  compressed** (what the APK would carry). APK size: not measured (step 2). Estimate ≈ 6–8 MB with AndroidX; to be
+  measured.
+- **Licences — what ships inside the APK:** our Rust code + Rust std + crates (all MIT/Apache-2.0/BSD, as the
+  desktop), AndroidX webkit / appcompat / activity-ktx / lifecycle-process and Material (Apache-2.0), the Tauri
+  Android glue (MIT/Apache-2.0). **Not** shipped: SDK, NDK, build-tools, Gradle (build tools only). The `.so` links
+  only Android's own system libraries (libc, libm, libdl, liblog, libandroid), so no NDK libc++ is bundled.
+- **Tests:** `superapp_mobile_probe` has one unit test (`describe()` reads the fixed QR / refuses "hello"); it can't
+  run in this box as a desktop test (no GTK libraries here) — said openly; it runs on Windows/the PX13.
+- **Open:** APK + its size (Gradle step on a normal network); then the real phone app (React screens in phone mode +
+  `superapp_phonelink` as the client).
+
+### Lesson (for LESSONS.md): Building for a phone from a laptop (cross-compiling)
+1. **Analogy:** a bakery in Cairo baking bread for a shop in Kuwait: same recipe, but the oven settings and the
+   packaging follow Kuwait's rules. **Real:** the laptop (x86-64, Windows/Linux) compiles our Rust code for the
+   phone's chip (ARM64, Android). The NDK gives the "oven" (a C compiler and linker for Android); Gradle does the
+   "packaging" (the APK, the box Android installs).
+2. **Key code** (`app/mobile-probe/src-tauri/src/lib.rs`, shortened):
+   ```rust
+   #[tauri::command]                                   // the screen can call this by name
+   fn probe_read_qr() -> String {
+       describe(TEST_QR)                               // the SAME pairing code the laptop uses
+   }
+   #[cfg_attr(mobile, tauri::mobile_entry_point)]      // on a phone, Android starts the app here
+   pub fn run() {
+       tauri::Builder::default()
+           .invoke_handler(tauri::generate_handler![probe_read_qr])  // only this one command is allowed
+           .run(tauri::generate_context!())
+           .expect("the probe app could not start");
+   }
+   ```
+   and the one line that makes cross-compiling work:
+   `export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$NDK/…/aarch64-linux-android24-clang` (the phone's linker).
+3. **Safety:** the probe has one command and no file, network or camera permission (`core:default` only). A debug
+   APK is signed with a throw-away key; a release key is a secret, never committed. Nothing was installed on
+   Ali's phone; installing needs his OK.
+4. **How it looks:**
+   ```
+   app/phonelink (Rust) ──cargo + NDK clang──▶ libsuperapp_mobile_probe_lib.so (ARM64, 9.3 MB)
+   ui/index.html ───────────────────────────┐            │
+                                            ▼            ▼
+                                 Gradle ─▶ app-arm64-debug.apk ─▶ Honor phone
+   ```
+5. **Practice task:** run `file` on `target/aarch64-linux-android/debug/deps/link_local-*` and on a program built
+   for the laptop. What word tells you which chip each one is for?
+6. **Terms:** cross-compile / تجميع لجهاز تاني · target / الجهاز المستهدف · NDK / أدوات أندرويد للغات C و Rust ·
+   APK / ملف تثبيت التطبيق على أندرويد · linker / الرابط (اللي بيجمّع الأجزاء في ملف واحد) · Gradle / أداة بناء أندرويد
+
 ## Task 12 — Large PDFs open fast (measured first; no result changed)
 - **Status:** ✅ built and tested in this container 2026-12-08 (not yet on the PX13). Branch `helper/pdf-fast-open`,
   made from `helper/pdf-notes-library` (Task 11) because it changes the same files; said openly.

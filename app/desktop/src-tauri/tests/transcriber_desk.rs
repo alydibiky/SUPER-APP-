@@ -158,7 +158,7 @@ fn lines_names_subtitles_and_text() {
     ]));
     assert_eq!(it.lines.len(), 2, "empty, no-words and odd pieces are left out");
     assert!(!it.lines[1].sure);
-    // W (Lesson 82): word marks only inside a "not sure" line, at most 2, never past the line's last word
+    // W (Lesson 85): word marks only inside a "not sure" line, at most 2, never past the line's last word
     assert!(it.lines[0].doubt.is_empty(), "a plain line gets no mark");
     assert_eq!(it.lines[1].doubt, vec![6, 7]);
     let back: transcriber_desk::Line = serde_json::from_value(serde_json::to_value(&it.lines[1]).unwrap()).unwrap();
