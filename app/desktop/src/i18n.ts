@@ -1746,6 +1746,7 @@ const EN = {
   "tr.cutShort": "This file ends early (it was cut short, maybe still downloading). The text covers the part that is there.",
   "tr.unsureHelp": "Coral lines: the model was not sure. Press ▶ to hear them.",
   "tr.notSure": "not sure",
+  "tr.doubtWord": "The word the model doubts most: listen here",
   "tr.firstLines": "The first lines appear here as soon as they are written…",
   "tr.renameHint": "Rename this speaker everywhere",
   "tr.renameAsk": "Name for {label}",

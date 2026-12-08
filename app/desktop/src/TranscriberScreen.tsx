@@ -11,6 +11,7 @@ import {
   trPick, trRecord, trRemove, trRename, trRetry, trSave, trSound, trStop, trToLibrary, whenText, who, onTranscriber,
   mb, setSpkNotNow, speakersDownload, speakersPause, speakersView, spkNotNow, trName,
   type Item, type ItemView, type PackView, type Recorder,
+  lineParts,
 } from "./transcriber";
 import type { Item as ModelItem } from "./models";
 import { ChatExportView } from "./ChatExportView";
@@ -178,7 +179,7 @@ export function TranscriberScreen({ lang, open }: { lang: Lang; open?: { id: str
                       <button type="button" className="trtime" onClick={() => play(i)} aria-label={t(lang, "tr.playLine", { at: clock(l.start) })}>{playing === i ? "■" : "▶"} {clock(l.start)}</button>
                       <div className="grow">
                         {l.speaker && <button type="button" className="trsp" onClick={() => setNaming({ label: l.speaker, name: item.names[l.speaker] ?? "" })} title={t(lang, "tr.renameHint")}>{who(item.names, l)}</button>}{l.speaker && " "}
-                        <span dir={isArabic(l.text) ? "rtl" : "auto"} lang={isArabic(l.text) ? "ar" : undefined}>{l.text}</span>
+                        <span dir={isArabic(l.text) ? "rtl" : "auto"} lang={isArabic(l.text) ? "ar" : undefined}>{lineParts(l).map((w, k) => w.doubt ? <mark key={k} className="trdoubt" data-testid="tr-doubt" title={t(lang, "tr.doubtWord")}>{w.text}</mark> : w.text)}</span>
                         {!l.sure && <span className="trflag small">{t(lang, "tr.notSure")}</span>}
                       </div>
                     </div>

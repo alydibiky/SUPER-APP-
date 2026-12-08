@@ -2,7 +2,7 @@
 // examples first, then generators: every run 2,500 HARD cases each; TR_N=10000 for the full run, TR_SEED for a
 // held-out set (new seeds). The times must be the same as the Rust side's (subtitles, Word, .txt).
 import { describe, expect, it } from "vitest";
-import { clock, errKey, isArabic, languages, mergeLines, mono, plainText, share, tagOf, wav16, whenText, PREVIEW_LINES, type Line } from "../src/transcriber";
+import { clock, errKey, isArabic, languages, lineParts, mergeLines, mono, plainText, share, tagOf, wav16, whenText, PREVIEW_LINES, type Line } from "../src/transcriber";
 import { STRINGS } from "../src/i18n";
 import screen from "../src/TranscriberScreen.tsx?raw";
 import deskRs from "../src-tauri/src/transcriber_desk.rs?raw";
@@ -192,5 +192,52 @@ describe("TR-U6 speaker pack on the screen", () => {
     (globalThis as { localStorage?: unknown }).localStorage = { getItem: () => { throw new Error("off"); }, setItem: () => { throw new Error("full"); }, removeItem: () => {} };
     expect(spkNotNow()).toBe(false);
     expect(() => setSpkNotNow()).not.toThrow();
+  });
+});
+
+// W (Ali's A + W, NS-U2–U5, 2026-12-08, Lesson 82): the doubted words inside a coral line. Positions count words the
+// way the sidecar and Rust do (split on spaces). HARD lines: extra spaces, line breaks, tabs, direction marks,
+// Eastern digits, emoji, mixed Arabic/English.
+describe("word marks inside not-sure lines", () => {
+  it("Ali's example: 48 is marked, the text is unchanged", () => {
+    const l: Line = { start: 13, end: 21, text: "الحمل 48 طن، والبلوك 2 طن", sure: false, language: "Arabic", speaker: "Speaker 1", doubt: [1] };
+    const p = lineParts(l);
+    expect(p.filter((x) => x.doubt).map((x) => x.text)).toEqual(["48"]);
+    expect(p.map((x) => x.text).join("")).toBe(l.text);
+    expect(lineParts({ ...l, sure: true }).some((x) => x.doubt)).toBe(false); // NS-U3: plain lines stay plain
+    expect(lineParts({ ...l, doubt: undefined }).some((x) => x.doubt)).toBe(false); // NS-U4 / old saved notes
+    expect(lineParts({ ...l, doubt: [0, 1, 2] }).filter((x) => x.doubt).length).toBe(2); // at most 2
+    expect(PREVIEW_LINES.flatMap(lineParts).filter((x) => x.doubt).map((x) => x.text)).toEqual(["10"]);
+    expect(screen).toContain('data-testid="tr-doubt"');
+    expect(EN["tr.doubtWord"]).toBeTruthy();
+  });
+  it(`${N} HARD lines: the marked words are exactly the asked ones, the text is never changed`, () => {
+    const r = rng(SEED + 82);
+    const pick = <T,>(a: T[]) => a[Math.floor(r() * a.length)];
+    const W = ["الونش", "48", "٤٨", "طن،", "والبلوك", "OK,", "photos", "1.2", "×", "💪", "\u200fالحمل", "LTM\u200e", "مش", "boom"];
+    const GAP = [" ", " ", "  ", "\n", "\t", " \n "];
+    const shapes = new Set<string>();
+    let wrong = 0;
+    for (let k = 0; k < N; k++) {
+      const n = 1 + Math.floor(r() * 12);
+      const words = Array.from({ length: n }, () => pick(W));
+      const lead = r() < 0.2 ? pick(GAP) : "", tail = r() < 0.2 ? pick(GAP) : "";
+      let text = lead;
+      words.forEach((w, i) => { text += w + (i < n - 1 ? pick(GAP) : ""); });
+      text += tail;
+      const sure = r() < 0.2;
+      const doubt = Array.from({ length: Math.floor(r() * 4) }, () => Math.floor(r() * (n + 2)));
+      const want = sure ? [] : doubt.slice(0, 2).filter((i) => i < n);
+      const p = lineParts({ start: 0, end: 1, text, sure, language: "", speaker: "", doubt });
+      const got: number[] = [];
+      let w = -1;
+      for (const x of p) if (!/^\s+$/.test(x.text)) { w++; if (x.doubt) got.push(w); }
+      const ok = p.map((x) => x.text).join("") === text && w === n - 1
+        && JSON.stringify(got) === JSON.stringify([...new Set(want)].sort((a, b) => a - b));
+      if (!ok) wrong++;
+      shapes.add(`${n}|${words.map((x) => W.indexOf(x) % 5).join("")}|${sure}|${want.length}|${!!lead}${!!tail}`);
+    }
+    expect(wrong).toBe(0);
+    expect(shapes.size / N).toBeGreaterThanOrEqual(0.6);
   });
 });

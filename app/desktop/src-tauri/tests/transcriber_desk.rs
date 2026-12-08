@@ -22,7 +22,7 @@ fn tone(secs: f32) -> Vec<f32> {
 }
 
 fn line(s: f64, e: f64, t: &str, sp: &str) -> Line {
-    Line { start: s, end: e, text: t.into(), sure: true, language: String::new(), speaker: sp.into() }
+    Line { start: s, end: e, text: t.into(), sure: true, language: String::new(), speaker: sp.into(), doubt: vec![] }
 }
 
 #[test]
@@ -150,14 +150,20 @@ fn voice_notes_go_to_the_windows_reader_with_a_backup() {
 fn lines_names_subtitles_and_text() {
     let mut it = Item { id: "t1".into(), name: "Site call 07-12".into(), seconds: 27.0, model: "Qwen3-ASR 1.7B Q8_0".into(), ..Default::default() };
     it.lines = transcriber_desk::lines_from(&serde_json::json!([
-        { "start": 0.0, "end": 6.2, "text": "يا باشمهندس الونش الـ 100 طن وصل الموقع", "sure": true, "speaker": "Speaker 1" },
+        { "start": 0.0, "end": 6.2, "text": "يا باشمهندس الونش الـ 100 طن وصل الموقع", "sure": true, "speaker": "Speaker 1", "doubt": [1] },
         { "start": 6.2, "end": 13.0, "text": "[IFM-NoTranscript]" },
         { "start": 13.0, "end": 21.0, "text": "  ", "sure": false },
-        { "start": 21.0, "end": 3725.5, "text": "OK, I'll send the photos in 10 minutes", "sure": false, "speaker": "Speaker 2" },
+        { "start": 21.0, "end": 3725.5, "text": "OK, I'll send the photos in 10 minutes", "sure": false, "speaker": "Speaker 2", "doubt": [6, 99, 7, 2] },
         { "text": "no times" }
     ]));
     assert_eq!(it.lines.len(), 2, "empty, no-words and odd pieces are left out");
     assert!(!it.lines[1].sure);
+    // W (Lesson 82): word marks only inside a "not sure" line, at most 2, never past the line's last word
+    assert!(it.lines[0].doubt.is_empty(), "a plain line gets no mark");
+    assert_eq!(it.lines[1].doubt, vec![6, 7]);
+    let back: transcriber_desk::Line = serde_json::from_value(serde_json::to_value(&it.lines[1]).unwrap()).unwrap();
+    assert_eq!(back.doubt, vec![6, 7], "kept when saved");
+    assert!(serde_json::to_value(&it.lines[0]).unwrap().get("doubt").is_none(), "old files stay the same");
     it.names.insert("Speaker 1".into(), "Hany".into());
     let srt = transcriber_desk::srt(&it);
     assert_eq!(srt, "1\n00:00:00,000 --> 00:00:06,200\nHany: يا باشمهندس الونش الـ 100 طن وصل الموقع\n\n2\n00:00:21,000 --> 01:02:05,500\nSpeaker 2: OK, I'll send the photos in 10 minutes\n\n");
@@ -277,7 +283,7 @@ fn heard_note_10000() {
                 let words: Vec<&str> = (0..r.range(1, 8)).map(|_| WORDS[r.range(0, WORDS.len() as u64 - 1) as usize]).collect();
                 let d = r.range(1, 280) as f64 / 10.0;
                 let sp = ["", "Speaker 1", "Speaker 2", "Speaker 3"][r.range(0, 3) as usize];
-                lines.push(Line { start: t, end: t + d, text: words.join(" "), sure: r.chance(80), language: String::new(), speaker: sp.into() });
+                lines.push(Line { start: t, end: t + d, text: words.join(" "), sure: r.chance(80), language: String::new(), speaker: sp.into(), doubt: vec![] });
                 t += d;
             }
             let mut names = std::collections::BTreeMap::new();

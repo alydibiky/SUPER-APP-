@@ -7,7 +7,20 @@ import { listen } from "@tauri-apps/api/event";
 import { inTauri } from "./engine";
 import type { Item as ModelItem } from "./models";
 
-export interface Line { start: number; end: number; text: string; sure: boolean; language: string; speaker: string }
+export interface Line { start: number; end: number; text: string; sure: boolean; language: string; speaker: string; doubt?: number[] }
+
+/** The line cut into words and the spaces between them, with the doubtful words marked
+ *  (NS-U2/U3: only inside a "not sure" line, at most 2). Positions count words the way the
+ *  sidecar does (split on spaces); a position past the end is ignored. */
+export function lineParts(l: Line): { text: string; doubt: boolean }[] {
+  const marks = l.sure ? [] : (l.doubt ?? []).slice(0, 2);
+  let w = -1;
+  return l.text.split(/(\s+)/).filter((x) => x !== "").map((x) => {
+    if (/^\s+$/.test(x)) return { text: x, doubt: false };
+    w += 1;
+    return { text: x, doubt: marks.includes(w) };
+  });
+}
 export type TrState = "waiting" | "needs_reader" | "needs_model" | "reading" | "naming" | "done" | "failed";
 export interface ItemView { id: string; name: string; from: string; added_ms: number; state: TrState | string; error: string; seconds: number; done_s: number; cut_short: boolean; lines: number; unsure: number; speakers: number }
 export interface Item { id: string; name: string; source: string; from: string; added_ms: number; state: TrState | string; error: string; seconds: number; done_s: number; cut_short: boolean; lines: Line[]; names: Record<string, string>; tabs: Record<string, string>; model: string; names_error?: string }
@@ -230,7 +243,7 @@ export const PREVIEW_LINES: Line[] = [
   { start: 0, end: 6.2, text: "يا باشمهندس الونش الـ 100 طن وصل الموقع الساعة 7 الصبح", sure: true, language: "Arabic", speaker: "Speaker 1" },
   { start: 6.2, end: 13.1, text: "الأرض طرية عند الركن الشمالي، محتاجين ألواح خشب تحت الرجول", sure: true, language: "Arabic", speaker: "Speaker 1" },
   { start: 13.1, end: 21.4, text: "تمام، استخدم الألواح 1.2 × 1.2 متر ومتبدأش الرفع غير لما أشوف الصور", sure: true, language: "Arabic", speaker: "Speaker 2" },
-  { start: 21.4, end: 27.0, text: "OK, I'll send the photos in 10 minutes", sure: false, language: "English", speaker: "Speaker 1" },
+  { start: 21.4, end: 27.0, text: "OK, I'll send the photos in 10 minutes", sure: false, language: "English", speaker: "Speaker 1", doubt: [6] },
 ];
 
 let preview: Item[] = [

@@ -4152,3 +4152,58 @@ compare the number of shapes with the normal run. Why does it go down?
 ~70 % different shapes. Laptop + phone requests: 10,000 runs 0 wrong (seed 5) + held-out 0 wrong (seed 31337),
 60 % shapes. Two generator mistakes were fixed openly (not the app): the generator's laptop never opened a chat
 the phone had started (in real use, Ali taps it first).
+
+
+## Lesson 82 — Marking the doubtful word inside a "not sure" line (الكلمة المشكوك فيها)
+
+**1. What we built and why.** Think of a teacher marking an exam. A red line in the margin says "something here
+is wrong"; a circle around one word says **where**. The coral line (A) was the red margin. Now the app also
+circles the 1 or 2 words the speech model (موديل الكلام) was least sure of (W), so you press ▶ and listen for that
+word only. The model gives every piece of a word a chance (احتمال); a word's chance is its weakest piece; the two
+lowest words under 75 % get the mark. Plain lines get nothing. Saved Word/PDF/SRT files don't change.
+
+**2. The key code** (`app/sidecar/transcribe/transcribe.py`):
+```python
+def word_scores(toks):
+    for tok, lp in toks[k + 1:]:                    # only the words after <asr_text>
+        if tok in END_TOKENS: continue              # "end of answer" is not a word
+        if not out or tok.startswith((" ", "Ġ")):   # a space starts a new word
+            out.append([tok.replace("Ġ", " ").strip(), lp])
+        else:                                       # no space: same word, keep its weakest piece
+            out[-1][0] += tok; out[-1][1] = min(out[-1][1], lp)
+
+def doubt_words(text, scored):
+    if not scored or len(scored) != len(text.split()):
+        return []                                   # words don't line up: no mark beats a wrong mark
+    low = sorted(range(len(scored)), key=lambda i: scored[i][1])[:DOUBT_MAX]   # the 2 lowest
+    return sorted(i for i in low if scored[i][1] < DOUBT_CUT)                 # … under 75 %
+```
+Rust (`transcriber_desk.rs` `lines_from`) keeps the marks only for coral lines, at most 2, never past the last
+word. The screen (`transcriber.ts` `lineParts`) cuts the line into words and wraps the marked ones in `<mark>`.
+
+**3. Safety.**
+- *A mark on the wrong word* would send you to the wrong place. If the model's words and the text don't line up
+  one-to-one, nothing is marked. On 428 real clips they lined up 171/171.
+- *Old saved recordings* have no marks and open exactly as before (`doubt` is left out when empty).
+- *Your text is never changed.* The 10,000-case screen test joins the pieces back and checks they equal the line.
+- *Measured before building (NS-U6).* Picked on 300 clips, checked once on 428 never-seen clips: in 90.2 % of the
+  wrong coral lines, a mark is on the real mistake.
+
+**4. How it looks.**
+
+![word mark, light](img/transcriber_doubt_light_1280.png)
+![word mark, dark, phone width](img/transcriber_doubt_dark_390.png)
+
+**5. Practice.** In `transcribe.py`, change `DOUBT_MAX = 2` to `1`, then run `python3 -I test_doubt.py 1 2000`
+from `app/sidecar/transcribe`. It fails. Look at `expect()` in `test_doubt.py`: it writes Ali's pick (2 words,
+75 %) by hand instead of reading `T.DOUBT_MAX`. Why is that safer? Put it back to 2.
+
+**6. New terms.**
+
+| English | Egyptian Arabic |
+|---|---|
+| token (piece of a word) | توكن (حتة من الكلمة) |
+| log-probability (the model's chance, as a log) | لوغاريتم الاحتمال (فرصة الموديل إنه صح) |
+| word mark | علامة على الكلمة |
+| line up / alignment | ترتيب الكلمات قصاد بعض |
+| held-out set | مجموعة اختبار ما شافهاش قبل كده |

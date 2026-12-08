@@ -38,6 +38,10 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   const l2 = clean(await lines.nth(2).innerText());
   if (!l2.startsWith("▶ 0:13 Speaker 2 تمام")) fail(`${tag}: line 3: ${l2}`);
   if ((await page.locator(".trline.unsure").count()) !== 1) fail(`${tag}: coral lines`);
+  // W (Lesson 82): the doubted word inside the coral line, and nowhere else
+  const dw = page.getByTestId("tr-doubt");
+  if ((await dw.count()) !== 1 || (await dw.innerText()) !== "10" || (await page.locator(".trline.unsure [data-testid=tr-doubt]").count()) !== 1) fail(`${tag}: word mark`);
+  await page.getByTestId("tr-lines").screenshot({ path: `${out}/transcriber_doubt_${tag}.png` });
   if (!clean(await lines.nth(3).innerText()).endsWith("not sure")) fail(`${tag}: no "not sure" on line 4`);
   const head = clean(await page.getByTestId("tr-detail").locator("h2").innerText());
   if (head !== "Site call 07-12 0:27 · 2 speakers · Arabic + English") fail(`${tag}: head: ${head}`);

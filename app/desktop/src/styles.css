@@ -628,6 +628,7 @@ button.mini { padding: 3px 10px; font-size: .85em; min-height: 0; }
 .trline { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 6px 8px; border-radius: 8px; border-inline-start: 3px solid transparent; line-height: 1.6; }
 .trline.on { background: var(--acc2); }
 .trline.unsure { border-inline-start-color: var(--amb); background: color-mix(in srgb, var(--amb) 8%, transparent); }
+.trdoubt { background: color-mix(in srgb, var(--amb) 16%, transparent); color: var(--amb); border-bottom: 2px solid var(--amb); border-radius: 3px; padding: 0 2px; font-weight: 600; }
 .trtime { all: unset; cursor: pointer; color: var(--mute); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .trtime:hover { color: var(--acc); }
 .trsp { all: unset; cursor: pointer; font-weight: 600; color: var(--run); margin-inline-end: 2px; border-block-end: 1px dashed currentColor; }

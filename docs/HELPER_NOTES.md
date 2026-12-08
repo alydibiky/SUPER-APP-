@@ -698,6 +698,40 @@ coral line. English had only 1 bad clip in 300, too few to fit its own rule, so 
 Next ways to do better (not built): marking single words rather than whole lines (needs a mock-up), and the
 PX13 run with Ali's own voice notes.
 
+### Speech accuracy and word marks (W) (main session, 2026-12-08)
+Ali: "make it as accurate as possible so we don't need these things often", then A + W (NS-U1–U6 OK).
+Same engine and clips as above (FLEURS ar_eg, Egyptian speakers; train 300 = tune, test 428 = held-out).
+
+**Accuracy (train 300, word error rate over all words; "bad" = clip WER >= 30 %):**
+
+| Option | WER | bad clips | time per clip |
+|---|---|---|---|
+| Now: Qwen3-ASR-1.7B Q8_0 | **11.41 %** | 23 | 5.5 s |
+| Arabic-dialect fine-tune (`oddadmix/qwen3-asr-1.7b-arabic-dialectal-v2`, Q8_0) | 13.02 % | 36 | about the same |
+| Now + hint "كلام باللهجة المصرية." | 11.77 % | 25 | about the same |
+| Now, BF16 (no shrinking) | 11.43 % | 22 | 8.1 s |
+
+Decision: **keep the current model.** The dialect model was worse on 106 clips and better on 60; the hint
+didn't help; BF16 has the same accuracy and is 47 % slower. Held-out (test 428) with the current model: **9.35 %**.
+The next real gain needs Ali's own voice notes on the PX13 (and Jais-ASR, which needs its makers' engine).
+
+**W: mark the most doubtful words inside coral lines** (`transcribe.py` `word_scores`, `doubt_words`).
+Rule picked on tune only (`sure_words.py`, needs >= 50 % of marks on real mistakes): at most 2 words, each under
+a 75 % chance. Checked once on held-out:
+
+| Held-out (428 clips) | max 2 under 75 % (built) | max 1 under 50 % |
+|---|---|---|
+| coral lines with a mistake where a marked word IS the mistake | **138/153 = 90.2 %** | 96/153 = 62.7 % (37 get no mark) |
+| marks that sit on a wrong word | 188/332 = 56.6 % | 96/127 = 75.6 % |
+| coral lines with no mistake that still get a mark | 18/18 | 11/18 |
+
+Through the app's own function on the same 428 clips: 171 coral lines; the model's words lined up with the
+text in 171/171 (0 mismatches), so every coral line got its mark(s). In practice NS-U4 ("no mark when no word
+stands out") rarely fires, because a line is coral when some of its words are low. Honest reading: in 9 of 10
+coral lines that really have a mistake, a mark sits on the mistake; about 4 in 10 marks sit on a right word
+(often next to the mistake). The stricter variant is right more often per mark, but leaves 1 in 4 wrong lines
+with no mark, so the tune pick stays.
+
 ### Lesson (for LESSONS.md): Teaching the app when to say "I'm not sure"
 1. **Analogy:** a new employee who answers every question with the same confidence is dangerous; you want them to
    say "let me check" exactly when they are likely wrong. We graded 600 of their answers, then set the point where

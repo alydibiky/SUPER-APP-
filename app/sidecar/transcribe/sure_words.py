@@ -12,24 +12,15 @@ usage: python3 -I sure_words.py ar_train.jsonl ar_test.jsonl"""
 import json, math, sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from asr_eval import clean  # the same cleaning as every earlier measurement
+import transcribe as T  # the app's own word scores and marking
 
 END = ("<|im_end|>", "</s>", "<|endoftext|>")
 SURE_MEAN, SURE_LOW = -0.06, 0.04  # A's rule (transcribe.py), unchanged
 
 
 def words_scored(toks):
-    """[(word, score)] from the tokens after <asr_text>."""
-    k = next((j for j, x in enumerate(toks) if "<asr_text>" in x[0]), -1)
-    out = []
-    for tok, lp in toks[k + 1:]:
-        if tok in END:
-            continue
-        if not out or tok.startswith((" ", "Ġ")):
-            out.append([tok.replace("Ġ", " ").strip(), lp])
-        else:
-            out[-1][0] += tok
-            out[-1][1] = min(out[-1][1], lp)
-    return [(w, s) for w, s in out if clean(w)]
+    """[(word, score)]: the app's own rule (transcribe.word_scores)."""
+    return [(w, sc) for w, sc in T.word_scores([(t, lp) for t, lp in toks]) if clean(w)]
 
 
 def line_scores(toks):

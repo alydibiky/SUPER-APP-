@@ -39,6 +39,9 @@ pub struct Line {
     /// "Speaker 1"… once speaker names are installed (TR-U6); empty before
     #[serde(default)]
     pub speaker: String,
+    /// W (NS-U2–U4): in a "not sure" line, the words the model doubts most (positions in the text split at spaces)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub doubt: Vec<usize>,
 }
 fn yes() -> bool { true }
 
@@ -357,10 +360,15 @@ pub fn lines_from(v: &Value) -> Vec<Line> {
         Some(Line {
             start: p["start"].as_f64()?,
             end: p["end"].as_f64()?,
-            text,
             sure: p["sure"].as_bool().unwrap_or(true),
             language: p["language"].as_str().unwrap_or("").to_string(),
             speaker: p["speaker"].as_str().unwrap_or("").to_string(),
+            // only in a "not sure" line, and only positions that exist in its text (NS-U3)
+            doubt: if p["sure"].as_bool() == Some(false) {
+                let n = text.split_whitespace().count();
+                p["doubt"].as_array().into_iter().flatten().filter_map(|x| x.as_u64()).map(|x| x as usize).filter(|&x| x < n).take(2).collect()
+            } else { vec![] },
+            text,
         })
     }).collect()
 }

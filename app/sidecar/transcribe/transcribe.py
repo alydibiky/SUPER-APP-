@@ -186,8 +186,45 @@ def sureness(text: str, probs: list) -> dict:
     if not seen:
         toks = [t.get("logprob", 0.0) for t in probs]
     n = max(len(toks), 1)
-    return {"text": words, "language": lang, "mean": round(sum(toks) / n, 4),
-            "low": round(sum(1 for v in toks if v < math.log(0.5)) / n, 4), "least": round(min(toks), 4) if toks else 0.0}
+    r = {"text": words, "language": lang, "mean": round(sum(toks) / n, 4),
+         "low": round(sum(1 for v in toks if v < math.log(0.5)) / n, 4), "least": round(min(toks), 4) if toks else 0.0}
+    r["doubt"] = doubt_words(words, word_scores([(t.get("token", ""), t.get("logprob", 0.0)) for t in probs])) if not is_sure(r) else []
+    return r
+
+
+END_TOKENS = ("<|im_end|>", "</s>", "<|endoftext|>")
+
+
+def word_scores(toks: list) -> list:
+    """[(word, score)] from (token, log-probability) pairs after <asr_text>: a token starting with a space starts a
+    word; a word's score is its lowest token. The one place this is decided (sure_words.py measures with it)."""
+    k = next((j for j, (tok, _) in enumerate(toks) if "<asr_text>" in tok), -1)
+    out = []
+    for tok, lp in toks[k + 1:]:
+        if tok in END_TOKENS:
+            continue
+        if not out or tok.startswith((" ", "Ġ")):
+            out.append([tok.replace("Ġ", " ").strip(), lp])
+        else:
+            out[-1][0] += tok
+            out[-1][1] = min(out[-1][1], lp)
+    return [(w, sc) for w, sc in out if w.strip()]
+
+
+# W (Ali's A + W, NS-U2–U4, 2026-12-08): inside a "not sure" line, the words the model doubts most are marked so
+# Ali knows where to listen: at most DOUBT_MAX words, each under a DOUBT_CUT chance; none when no word is that low.
+# Measured with sure_words.py (FLEURS ar_eg: picked on train 300, checked once on test 428): docs/HELPER_NOTES.md.
+DOUBT_MAX = 2
+DOUBT_CUT = math.log(0.75)
+
+
+def doubt_words(text: str, scored: list) -> list:
+    """The positions (0-based, in text.split()) of the words to mark. Nothing when the model's words don't line up
+    one-to-one with the text's (better no mark than a mark on the wrong word)."""
+    if not scored or len(scored) != len(text.split()):
+        return []
+    low = sorted(range(len(scored)), key=lambda i: scored[i][1])[:DOUBT_MAX]
+    return sorted(i for i in low if scored[i][1] < DOUBT_CUT)
 
 
 # A line is "not sure" (shown in coral with ▶) when the model's own word scores are low: mean = average log-chance of
@@ -222,6 +259,8 @@ def transcribe(data: bytes, ask, language: str = "", on_piece=None) -> dict:
             if "mean" in r:
                 p["sure"] = is_sure(r)
                 p["language"] = r.get("language", "")
+                if r.get("doubt"):
+                    p["doubt"] = r["doubt"]
             pieces.append(p)
             if on_piece:
                 on_piece(p, b, total)
