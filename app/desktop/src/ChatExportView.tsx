@@ -9,6 +9,8 @@ import {
   tagOfVoice, toSend, type ChatFull, type Voice,
 } from "./chatExport";
 import { clock, isArabic, onTranscriber, share, trSound } from "./transcriber";
+import { TabsView } from "./TabsView";
+import { CHAT_TABS, chatxTab } from "./tabsText";
 
 const PAGE = 300;
 
@@ -88,6 +90,7 @@ export function ChatExportView({ lang, id, onChanged, onRemoved }: { lang: Lang;
           </div>
         </div>
       )}
+      <TabsView lang={lang} id={id} first="tab.chat" kinds={CHAT_TABS} load={(k, again) => chatxTab(id, k, again)}>
       <div className="card cxchat" data-testid="cx-chat">
         {msgs.map((m) => {
           const { day, time } = dayTime(m.time);
@@ -134,6 +137,7 @@ export function ChatExportView({ lang, id, onChanged, onRemoved }: { lang: Lang;
         })}
         {e.messages.length > shown && <button type="button" className="link small" onClick={() => setShown(shown + PAGE)} data-testid="cx-more">{t(lang, "cx.more", { n: e.messages.length - shown })}</button>}
       </div>
+      </TabsView>
       <p className="mute small">{t(lang, "cx.which")}</p>
     </section>
   );

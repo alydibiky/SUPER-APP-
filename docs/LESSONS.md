@@ -3751,3 +3751,48 @@ if got.len() != lines.len()                                          // same num
 **6. Terms.** wheel / ملف بايثون جاهز (zip); checksum / بصمة الملف؛ marker file / ملف علامة؛ diarization / مين اتكلم امتى.
 
 **Measured:** naming rule 10,000 + held-out 2,500: 100 % (helper). Real mixes: 98 % speaker count right, 97.7 % lines named right, 0 % people mixed up (helper, 100 + 100). End to end in the app's way here: 10 of 10 two-person recordings named right; 15–32 s of sound took 1.9–4.8 s on this cloud box (the PX13 is still to be measured).
+
+### Lesson 73e — Summary, To do, Translate and Decisions tabs: the AI writes, code checks every time (TR-U5, TR-U10) (تبويبات الملخص والمطلوب والترجمة والقرارات: الذكاء يكتب والكود يراجع كل وقت)
+
+**1. What we built and why.** Think of a site engineer who writes the minutes of a meeting, and a clerk who checks each line against the tape: "you wrote that Hany said this at 0:13 — let me play 0:13." The AI is the engineer (it understands and writes). Code is the clerk (it checks that every `[time]` is a real line of the text). A wrong time goes back to the AI once with the exact problem; what is still wrong is shown with ⚠, never hidden.
+Above every finished recording there are now tabs: **Text | Summary | To do | Translate**; above a chat: **Chat with text | Summary | To do | Decisions**. A tab is written the first time it is opened, kept, and written again only if the text changed or Ali presses **Write again**. Each point has its time as a ▶ chip (a recording: press it to hear that line) or as the chat's own date and time. Long recordings are cut into parts of 24,000 letters, each part summarised, then joined once more.
+
+**2. The key code** (`app/desktop/src/tabsText.ts`):
+```ts
+export function points(text: string): Point[] {
+  return (text ?? "").split("\n").map((l) => l.trim())
+    .filter((l) => l && l !== "- none")              // empty lines and "none" are not points
+    .map((l) => {
+      const warn = l.includes("⚠");                  // code could not confirm it
+      const times = cites(l);                          // [0:13], [2026-12-07 10:03]
+      const words = l.replace(/^- /, "")
+        .replace(/\s*⚠.*$/, "")                       // the flag shows as a chip, not as words
+        .replace(/\s*\[[0-9: -]+\]/g, "").trim();     // times become ▶ chips
+      return { words, times, warn };
+    });
+}
+export function secondsOf(at: string): number {      // "0:13" → 13; a chat date → NaN (no ▶)
+  if (!/^\d+(:\d{1,2}){1,2}$/.test(at)) return NaN;
+  return at.split(":").reduce((a, x) => a * 60 + Number(x), 0);
+}
+```
+The checking itself is in Rust (`src-tauri/src/tabs.rs`: `check_list`, `check_translation`, `mark`), so the screen can never show a point as checked that code did not check.
+
+**3. Safety.** Everything is written by the model on the laptop; nothing is sent. A made-up time (e.g. `[99:59:59]`) can't look real: it is marked ⚠ "time not found in the text". A translation that drops or swaps a line is caught line by line (every source line must be there once, in order, with its time); a missing line is put back in the original language with "⚠ not translated". If the model is busy or not ready, the tab says so plainly instead of showing an empty list. A kept tab remembers a fingerprint (hash) of the text, so a renamed speaker or new lines make it write again instead of showing old points.
+
+**4. How it looks.** `docs/img/transcriber_tabs_{light,dark}_{1280,390}.png` (Summary with ▶ times), `transcriber_translate_*` (line by line in English), `transcriber_decisions_*` (a chat's decision with its date and time).
+
+**5. Practice task.** In `tests/tabsText.test.ts`, add an example: `points("- call the crane owner — Ali [1:02:05] ⚠ time not found in the text")`. What should `words`, `times` and `warn` be? Then check `secondsOf("1:02:05")` by hand (1 hour + 2 minutes + 5 seconds).
+
+**6. New terms.**
+| English | Egyptian Arabic |
+|---|---|
+| tab | تبويب (تاب) |
+| summary | ملخص |
+| to-do list | قايمة المطلوب |
+| decision | قرار |
+| cite (a time) | يستشهد بوقت / يذكر الوقت |
+| hash (fingerprint of a text) | بصمة النص |
+| regular expression (regex) | نمط بحث في النص |
+
+**Numbers.** Rust engine (stand-in AI with real faults): 10,000 cases — 7,292 bad answers planted, 3,970 fixed when told, 2,974 marked ⚠, 0 shown as checked when wrong, 385 shapes; held-out seed 8675309: 2,500 pass. Screen: 10,000 HARD cases + held-out seed 8675309 pass; 2,500 on every run. Screenshot checks pass (light/dark, 1280/390).

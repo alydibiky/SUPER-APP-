@@ -14,6 +14,8 @@ import {
 } from "./transcriber";
 import type { Item as ModelItem } from "./models";
 import { ChatExportView } from "./ChatExportView";
+import { TabsView } from "./TabsView";
+import { RECORDING_TABS, trTab } from "./tabsText";
 import { chatxList, chatxOpen, cxErr, isChatDrop, type ChatFull, type ExportView } from "./chatExport";
 
 export function TranscriberScreen({ lang, open }: { lang: Lang; open?: { id: string; n: number } | null }) {
@@ -274,6 +276,22 @@ export function TranscriberScreen({ lang, open }: { lang: Lang; open?: { id: str
                 : <button type="button" className="link small" onClick={() => setAskSpk(true)} data-testid="spk-link">{t(lang, "spk.link")}</button>
             )}
             {item.names_error && <p className="warn small">{t(lang, "spk.nameFailed", { why: item.names_error })}</p>}
+            {v.state === "done" && item.lines.length > 0 ? (
+              <TabsView lang={lang} id={item.id} first="tab.text" kinds={RECORDING_TABS} load={(k, again) => trTab(item.id, k, again)} onPlay={(sec) => { const k = item.lines.findIndex((l) => Math.abs(l.start - sec) < 1); if (k >= 0) play(k); }}>
+                <div className="card trlines" data-testid="tr-lines">
+                  {item.lines.map((l, i) => (
+                    <div key={i} className={"trline" + (l.sure ? "" : " unsure") + (playing === i ? " on" : "")} data-testid="tr-line">
+                      <button type="button" className="trtime" onClick={() => play(i)} aria-label={t(lang, "tr.playLine", { at: clock(l.start) })}>{playing === i ? "■" : "▶"} {clock(l.start)}</button>
+                      <div className="grow">
+                        {l.speaker && <button type="button" className="trsp" onClick={() => setNaming({ label: l.speaker, name: item.names[l.speaker] ?? "" })} title={t(lang, "tr.renameHint")}>{who(item.names, l)}</button>}{l.speaker && " "}
+                        <span dir={isArabic(l.text) ? "rtl" : "auto"} lang={isArabic(l.text) ? "ar" : undefined}>{l.text}</span>
+                        {!l.sure && <span className="trflag small">{t(lang, "tr.notSure")}</span>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </TabsView>
+            ) : (<>
             {item.lines.length === 0 ? (
               <p className="mute">{v.state === "reading" ? t(lang, "tr.firstLines") : sub(v)}</p>
             ) : (
@@ -290,6 +308,7 @@ export function TranscriberScreen({ lang, open }: { lang: Lang; open?: { id: str
                 ))}
               </div>
             )}
+            </>)}
             {naming && (
               <div className="card ask libq" data-testid="tr-rename">
                 <b>{t(lang, "tr.renameAsk", { label: naming.label })}</b>

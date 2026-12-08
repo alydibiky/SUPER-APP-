@@ -84,6 +84,32 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   await p5.getByTestId("spk-link").click();
   if ((await p5.getByTestId("spk-ask").count()) !== 1) fail(`${tag}: the link didn't bring the ask back`);
   await p5.close();
+  // TR-U5: the tabs above the text: Summary (each point with ▶ at its time), To do, Translate (line by line)
+  const p6 = await open(width, scheme);
+  const tabsBar = clean(await p6.getByTestId("tr-tabs").innerText());
+  if (tabsBar !== "Text Summary To do Translate") fail(`${tag}: tabs: ${tabsBar}`);
+  await p6.getByTestId("tab-summary").click();
+  await p6.getByTestId("tab-point").first().waitFor();
+  const sp = p6.getByTestId("tab-point");
+  if ((await sp.count()) !== 4) fail(`${tag}: ${await sp.count()} summary points`);
+  if (!clean(await sp.nth(2).innerText()).startsWith("▶ 0:13 المهندس طلب ألواح 1.2 × 1.2 متر")) fail(`${tag}: summary 3: ${await sp.nth(2).innerText()}`);
+  if (!clean(await p6.getByTestId("tab-body").innerText()).includes("every time was checked against it.")) fail(`${tag}: no checked line`);
+  await sideways(p6, tag + " summary");
+  await p6.getByTestId("tr-detail").screenshot({ path: `${out}/transcriber_tabs_${tag}.png` });
+  await sp.nth(2).locator(".trtime").click();
+  if ((await p6.locator(".trline").count()) !== 0) fail(`${tag}: ▶ in a tab left the tab`);
+  await p6.getByTestId("tab-todo").click();
+  await p6.getByTestId("tab-point").first().waitFor();
+  const td = clean(await p6.getByTestId("tab-point").nth(0).innerText());
+  if (!td.startsWith("▶ 0:13") || !td.includes("— Hany")) fail(`${tag}: to do: ${td}`);
+  await p6.getByTestId("tab-translate").click();
+  await p6.getByTestId("tab-point").first().waitFor();
+  const tl = p6.getByTestId("tab-point");
+  if ((await tl.count()) !== 4 || !clean(await tl.nth(1).innerText()).startsWith("▶ 0:06 Hany: The ground is soft")) fail(`${tag}: translate: ${await tl.nth(1).innerText()}`);
+  await p6.getByTestId("tr-detail").screenshot({ path: `${out}/transcriber_translate_${tag}.png` });
+  await p6.getByRole("tab", { name: "Text" }).click();
+  if ((await p6.getByTestId("tr-line").count()) !== 4) fail(`${tag}: Text tab didn't come back`);
+  await p6.close();
   // TR-U8–U10: a WhatsApp chat as one readable record (W1 + W2 + W3)
   const p3 = await open(width, scheme);
   if ((await p3.getByTestId("cx-item").count()) !== 1) fail(`${tag}: chats in the list`);
@@ -109,6 +135,15 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   // Right → "Checked by you"; Wrong → no file, with Undo
   await p3.getByTestId("cx-right").click();
   if (!clean(await voices.nth(2).innerText()).includes("Checked by you")) fail(`${tag}: right`);
+  // TR-U10: the chat's tabs: Summary / To do / Decisions, each point with the chat's own time
+  if (clean(await p3.getByTestId("tr-tabs").innerText()) !== "Chat with text Summary To do Decisions") fail(`${tag}: chat tabs`);
+  await p3.getByTestId("tab-decisions").click();
+  await p3.getByTestId("tab-point").first().waitFor();
+  const dc = clean(await p3.getByTestId("tab-point").nth(0).innerText());
+  if (!dc.startsWith("2026-12-07 10:03 مفيش فرد للرجول")) fail(`${tag}: decision: ${dc}`);
+  if ((await p3.getByTestId("tab-point").locator("button.trtime").count()) !== 0) fail(`${tag}: a chat time shown as ▶`);
+  await sideways(p3, tag + " decisions");
+  await p3.getByTestId("cx-detail").screenshot({ path: `${out}/transcriber_decisions_${tag}.png` });
   await p3.close();
 }
 // TR-U2/U3: a recording in the chat: the exact text above the answer; a long one goes on in the Transcriber

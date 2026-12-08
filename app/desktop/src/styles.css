@@ -660,3 +660,13 @@ button.mini { padding: 3px 10px; font-size: .85em; min-height: 0; }
 .spktable th, .spktable td { text-align: start; padding: 4px 6px; border-block-end: 1px solid var(--line); }
 .spktable .r { text-align: end; }
 .spktable .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* TR-U5 / TR-U10: the tabs (Text | Summary | To do | Translate; Chat with text | Summary | To do | Decisions) */
+.trtabs { display: flex; gap: 4px; flex-wrap: wrap; border-block-end: 1px solid var(--line); margin-block: 6px; }
+.trtabs button { all: unset; cursor: pointer; padding: 6px 12px; border-radius: 8px 8px 0 0; color: var(--mute); font-weight: 600; }
+.trtabs button.on { color: var(--ink); box-shadow: inset 0 -2px 0 var(--acc); }
+.trtabs button:focus-visible { outline: 2px solid var(--acc); }
+.trtab { padding: 10px 12px; }
+.trpoints { margin: 0; padding-inline-start: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.trpoints li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; line-height: 1.6; }
+.trpoints li.warn-pt { border-inline-start: 3px solid var(--amb); padding-inline-start: 6px; background: color-mix(in srgb, var(--amb) 8%, transparent); border-radius: 6px; }
+.trpoints [lang="ar"] { font-family: "IBM Plex Sans Arabic", "IBM Plex Sans", sans-serif; }
