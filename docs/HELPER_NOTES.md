@@ -2,6 +2,38 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## Task 17 — Options page: crane fleet manager — ✅ page made (Ali decides)
+- **Status:** ✅ 2026-12-08, branch `helper/fleet-options`. **Not published** (the main session publishes it in Ali's
+  account). File: `mockups/fleet_options.html`.
+- **Page:** one group "FL · How the fleet is shown", 5 options, each with the same 12 sample cranes, a list and one crane's page, desktop + phone
+  (390 px, two phone screens: list and crane page), light/dark, checkbox + note each, sticky "Copy my picks"
+  (select-text fallback), picks in localStorage (try/catch), English only.
+  - FL1 table + crane page beside it · FL2 cards · **FL3 "Needs you today" first, then the list (Recommended)** ·
+    FL4 grouped by site · FL5 this month on a calendar (S service / I inspection / P papers).
+- **Sample (marked "sample"):** 12 cranes from all 8 makes (XCMG, Sany, Hitachi, Liebherr, Demag, Terex, Zoomlion,
+  Grove), 20–500 t, built 1987–2008, 7 sites. Today = 8 Dec 2026. Status: 7 working + 3 idle + 2 in service = 12.
+  "Needs you" (expired, ≤ 14 days, or a working crane ≤ 25 h from service): **7 things on 7 cranes**. They are C04's road
+  licence (expired 7 days ago), C10's inspection (expired 10 days ago), C11's and C01's service (10 h and 20 h),
+  C02's inspection (7 days), C07's insurance (10 days) and C06's inspection (12 days).
+- **Numbers checked by the page itself** (6 ✓ lines at the top, computed from the one table at the bottom):
+  - the status counts add up to 12;
+  - hours to service = next service − hours;
+  - every crane is within one 250 h service step;
+  - the "needs you" count matches;
+  - all cranes are 20–500 t and built 1987–2008;
+  - working cranes have a job and an operator, the others have none.
+- **Checked:** Playwright at 1280 and 390, light and dark. 0 script errors, no sideways scroll, nothing clipped,
+  5 options, 6/6 checks ✓, ticking + a note fill the bar ("FL1: test note").
+- **GitHub search first** (`gh api search/repositories`): LubeLogger (`hargata/lubelog`, MIT, 3.0k ★) reminders
+  due by date **or** by distance/hours, whichever comes first, with urgency levels. That idea is used for service by
+  hours and papers by date. OdoDash (MIT) and mashina (MIT) supplied the idea of one vehicle's page with its papers and
+  history. Not usable: Snipe-IT, Fleetbase (AGPL). No code copied; ideas only.
+- **Why FL3:** Ali's ask is "what needs Ali today". FL3 puts the 7 items first (expired first) and keeps the
+  full list one scroll below. FL5's calendar is good for planning but doesn't fit a phone.
+- **Open points for the build (after Ali picks):** where the real data comes from (Ali's Excel sheets → an import,
+  or typed in the app), the service interval per crane (250 h is a sample), the hours per day used for FL5
+  (10 h sample), and the papers each crane has (road licence, insurance, lifting inspection, operator licence?).
+
 ## Task 14 — Options page: "Not sure" marks (A / B / W, + E = W + B) — Ali decides
 - **Status:** ✅ page made + W measured 2026-12-08, in this cloud box (not the PX13). On the session branch
   `ccr-f1e0b890-sxka2i` (Ali asked for Tasks 13–15 there), not `helper/notsure-options`; said openly.
