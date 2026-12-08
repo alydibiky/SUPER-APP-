@@ -630,3 +630,60 @@ pub async fn transcriber_name(app: tauri::AppHandle, id: String) -> Result<Item,
         Ok(it)
     }).await.map_err(|e| e.to_string())?
 }
+
+// ---------- TR-U5 / TR-U10: Summary / To do / Decisions / Translate (the AI writes; code checks every [time]) ----------
+
+/// Ask the AI for a tab; the last error (e.g. "busy": the chat is answering) is kept to tell the screen.
+fn tab_write(app: &tauri::AppHandle, kind: &str, src: &[crate::tabs::Src], chat: bool) -> Result<crate::tabs::Tab, String> {
+    let max = if kind == "translate" { 9000 } else { 1500 };
+    let mut last = String::new();
+    let r = crate::tabs::write(kind, src, chat, &mut |what: &str, body: &str| {
+        let desk = app.state::<crate::chat::ChatDesk>();
+        match desk.ask_long(&app.state::<EngineHost>(), &app.state::<ModelsDesk>(), &format!("{body}\n\n{what}"), max) {
+            Ok(a) => Some(a),
+            Err(e) => { last = e; None }
+        }
+    });
+    r.map_err(|e| if e == "no_answer" && !last.is_empty() { last } else { e })
+}
+
+/// The tab, written once and kept; written again when asked or when the text changed since (a rename).
+#[tauri::command]
+pub async fn transcriber_tab(app: tauri::AppHandle, id: String, kind: String, again: bool) -> Result<crate::tabs::Tab, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let d = desk(&app)?;
+        let it = d.get(&id).ok_or("unknown")?;
+        if it.state != "done" || it.lines.is_empty() { return Err("empty".into()); }
+        let src = transcriber_desk::tab_source(&it);
+        let hash = crate::tabs::source_hash(&src);
+        if !again {
+            if let (Some(text), Some(info)) = (it.tabs.get(&kind), it.tabs_info.get(&kind)) {
+                if info.source_hash == hash { return Ok(crate::tabs::Tab { text: text.clone(), ..info.clone() }); }
+            }
+        }
+        let tab = tab_write(&app, &kind, &src, false)?;
+        let mut it = d.get(&id).ok_or("unknown")?;
+        it.tabs.insert(kind.clone(), tab.text.clone());
+        it.tabs_info.insert(kind, crate::tabs::Tab { text: String::new(), ..tab.clone() });
+        d.save(&it)?;
+        Ok(tab)
+    }).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+pub async fn chatx_tab(app: tauri::AppHandle, id: String, kind: String, again: bool) -> Result<crate::tabs::Tab, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if kind == "translate" { return Err("kind".into()); }
+        let x = exports(&app)?;
+        let e = x.get(&id).ok_or("unknown")?;
+        let items = export_items(&app, &e);
+        let src = crate::chat_exports::tab_source(&e, &items);
+        let hash = crate::tabs::source_hash(&src);
+        if !again {
+            if let Some(t) = e.tabs.get(&kind).filter(|t| t.source_hash == hash) { return Ok(t.clone()); }
+        }
+        let tab = tab_write(&app, &kind, &src, true)?;
+        x.set_tab(&id, &kind, tab.clone())?;
+        Ok(tab)
+    }).await.map_err(|e| e.to_string())?
+}

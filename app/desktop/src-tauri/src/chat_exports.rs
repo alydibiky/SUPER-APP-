@@ -67,6 +67,9 @@ pub struct Export {
     /// W2: the phone's Voice Notes folder Ali pointed at ("" if none)
     #[serde(default)]
     pub voice_dir: String,
+    /// TR-U10: Summary / To do / Decisions, once asked
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub tabs: BTreeMap<String, crate::tabs::Tab>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
@@ -178,6 +181,13 @@ impl ExportDesk {
         serde_json::from_slice(&std::fs::read(self.file(id)).ok()?).ok()
     }
 
+    pub fn set_tab(&self, id: &str, kind: &str, tab: crate::tabs::Tab) -> Result<Export, String> {
+        let mut e = self.get(id).ok_or("unknown")?;
+        e.tabs.insert(kind.into(), tab);
+        self.save(&e)?;
+        Ok(e)
+    }
+
     pub fn save(&self, e: &Export) -> Result<(), String> {
         if !ok_id(&e.id) { return Err("unknown".into()); }
         let _g = self.lock.lock().unwrap();
@@ -238,6 +248,7 @@ impl ExportDesk {
             date_guess: r["date_guess"].as_bool().unwrap_or(false),
             voices: voices_from(&r["voices"]),
             voice_dir: String::new(),
+            tabs: BTreeMap::new(),
         };
         if e.messages.is_empty() { return Err("no_chat".into()); }
         self.save(&e)?;
@@ -346,6 +357,12 @@ pub fn rows(e: &Export, items: &BTreeMap<String, Item>) -> Vec<Row> {
         };
         Row { time: when(m["time"].as_str().unwrap_or("")), who: m["sender"].as_str().unwrap_or("").to_string(), text }
     }).collect()
+}
+
+/// The chat as the tabs' source: "[2026-12-07 10:02] Hany: words" (system lines left out).
+pub fn tab_source(e: &Export, items: &BTreeMap<String, Item>) -> Vec<crate::tabs::Src> {
+    let sys: std::collections::HashSet<usize> = e.messages.iter().enumerate().filter(|(_, m)| m["system"].as_bool().unwrap_or(false)).map(|(i, _)| i).collect();
+    rows(e, items).into_iter().enumerate().filter(|(i, _)| !sys.contains(i)).map(|(_, r)| crate::tabs::Src { at: r.time, who: r.who, text: r.text }).collect()
 }
 
 /// Save as text.

@@ -27,6 +27,7 @@ pub mod transcriber_app;
 pub mod transcriber_desk;
 pub mod chat_exports;
 pub mod speaker_pack;
+pub mod tabs;
 pub mod money_turn;
 pub mod tester;
 pub mod tester_desk;
@@ -1481,6 +1482,8 @@ pub fn run() {
             transcriber_app::speakers_download,
             transcriber_app::speakers_pause,
             transcriber_app::transcriber_name,
+            transcriber_app::transcriber_tab,
+            transcriber_app::chatx_tab,
             transcriber_app::transcriber_stop,
             transcriber_app::transcriber_retry,
             transcriber_app::transcriber_rename,

@@ -74,6 +74,9 @@ pub struct Item {
     pub tabs: std::collections::BTreeMap<String, String>,
     #[serde(default)]
     pub model: String,
+    /// the tabs' checks: points not confirmed by code and the source they were written from (TR-U5)
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub tabs_info: BTreeMap<String, crate::tabs::Tab>,
     /// TR-U6: naming the speakers didn't work (the text is kept, without names): a short code
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub names_error: String,
@@ -394,6 +397,11 @@ pub fn text(it: &Item) -> String {
 
 /// TR-U7: Word or PDF through the app's file maker (the same look as every Word/PDF the app makes): the name,
 /// then one row per line (time, who, text), then To do if it was asked. Arabic transcripts are right to left.
+/// The recording as the tabs' source: "[0:13] Hany: words".
+pub fn tab_source(it: &Item) -> Vec<crate::tabs::Src> {
+    it.lines.iter().map(|l| crate::tabs::Src { at: stamp(l.start, false), who: who(it, l), text: l.text.clone() }).collect()
+}
+
 pub fn file_spec(it: &Item, kind: &str) -> Value {
     let ar = it.lines.iter().map(|l| l.text.chars().filter(|c| ('\u{0600}'..='\u{06FF}').contains(c)).count()).sum::<usize>()
         > it.lines.iter().map(|l| l.text.chars().filter(|c| c.is_ascii_alphabetic()).count()).sum::<usize>();

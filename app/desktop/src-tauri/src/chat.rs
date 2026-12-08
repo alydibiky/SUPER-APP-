@@ -1466,6 +1466,27 @@ impl ChatDesk {
         out
     }
 
+    /// TR tabs (Summary / To do / Decisions / Translate): one question with room for a long answer, no history,
+    /// nothing saved. Err("busy") while the chat is answering (the screen says to try again in a moment).
+    pub fn ask_long(&self, host: &EngineHost, desk: &ModelsDesk, text: &str, max_tokens: u32) -> Result<String, String> {
+        if self.busy.swap(true, Ordering::SeqCst) { return Err("busy".into()); }
+        let out = (|| {
+            let port = host.port().filter(|_| host.status().state == "ready").ok_or("not_ready")?;
+            let job = format!("{:?}", detect(text, false).job);
+            let engine = host.models();
+            let loaded: Vec<(String, &str, Option<u64>)> = engine.iter().map(|m| (m.id.clone(), m.state, m.size_mb)).collect();
+            let model = desk.view_for(&loaded, host.budget_mb(), host.reserve_mb, None).plans.into_iter().find(|p| p.job == job).and_then(|p| p.model).ok_or("no_model")?;
+            if !engine.iter().any(|m| m.id == model && m.state == "loaded") && !host.load(&model).ok { return Err("no_model".to_string()); }
+            let today = self.today.lock().unwrap().clone();
+            let msgs = messages(today.as_deref(), None, &[], text);
+            let cancel = AtomicBool::new(false);
+            stream::chat(port, &model, &msgs, Some(max_tokens), &cancel, &mut |_| {}).map_err(|e| format!("engine_{e:?}"))
+                .map(|a| superapp_engine::agent::text_calls(&a.text).0)
+        })();
+        self.busy.store(false, Ordering::SeqCst);
+        out
+    }
+
     /// S (strength tests, with tools): the whole answer pipeline on this desk, no internet, the model fixed
     /// for this question when given; returns the final text (after any checks) and forgets the question.
     /// Used on a separate desk with only the maths and code tools, so Ali's chats, memory and files are never touched.
