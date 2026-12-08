@@ -199,7 +199,7 @@ export interface PackPart { what: string; size: number; licence: string }
 export interface PackView { state: "missing" | "downloading" | "installing" | "installed" | "failed" | "paused" | string; have: number; total: number; error: string; parts: PackPart[] }
 let previewPack: PackView = {
   state: "missing", have: 0, total: 53966322, error: "",
-  parts: [{ what: "Speaker finder (sherpa-onnx)", size: 19691183, licence: "Apache-2.0" }, { what: "Finds where a voice starts and stops", size: 5993974, licence: "MIT" }, { what: "Voice fingerprint: tells voices apart", size: 28281165, licence: "CC-BY-4.0" }],
+  parts: [{ what: "Speaker finder (sherpa-onnx)", size: 19691183, licence: "Apache-2.0" }, { what: "Finds where a voice starts and stops", size: 5993974, licence: "MIT" }, { what: "Voice fingerprint: tells voices apart", size: 28281165, licence: "Apache-2.0" }],
 };
 export async function speakersView(): Promise<PackView | null> {
   if (inTauri()) return invoke<PackView>("speakers_view").catch(() => null);

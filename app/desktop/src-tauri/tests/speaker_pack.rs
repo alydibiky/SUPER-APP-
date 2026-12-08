@@ -60,7 +60,7 @@ fn catalog_rows_add_up_to_the_real_download() {
     let total: u64 = files.iter().map(|f| f.size).sum();
     assert_eq!(total, 53_966_322, "the size the ask shows is the real total");
     assert_eq!(parts.iter().map(|p| p.size).sum::<u64>(), total, "the ask's rows add up");
-    assert_eq!(parts.iter().map(|p| p.licence.as_str()).collect::<Vec<_>>(), ["Apache-2.0", "MIT", "CC-BY-4.0"]);
+    assert_eq!(parts.iter().map(|p| p.licence.as_str()).collect::<Vec<_>>(), ["Apache-2.0", "MIT", "Apache-2.0"]);
     for f in &files {
         assert_eq!(f.sha256.len(), 64, "{} has a checksum", f.save_as);
         assert!(f.url.starts_with("https://huggingface.co/") || f.url.starts_with("https://files.pythonhosted.org/"), "{}", f.url);

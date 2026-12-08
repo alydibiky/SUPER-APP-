@@ -70,7 +70,7 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   // TR-U6: the speaker pack asks first (real sizes; the rows add up to the total)
   const p4 = await open(width, scheme, "?tr=nospk");
   const sask = clean(await p4.getByTestId("spk-ask").innerText());
-  for (const want of ["Name the speakers? (one-time download)", "Speaker finder (sherpa-onnx) 20 MB Apache-2.0", "Finds where a voice starts and stops 6.0 MB MIT", "Voice fingerprint: tells voices apart 28 MB CC-BY-4.0: free for business, credited in About", "About 54 MB in all, checked (SHA-256) before use.", "Download 54 MB"])
+  for (const want of ["Name the speakers? (one-time download)", "Speaker finder (sherpa-onnx) 20 MB Apache-2.0", "Finds where a voice starts and stops 6.0 MB MIT", "Voice fingerprint: tells voices apart 28 MB Apache-2.0", "About 54 MB in all, checked (SHA-256) before use.", "Download 54 MB"])
     if (!sask.includes(want)) fail(`${tag}: speaker ask lacks "${want}": ${sask}`);
   if ((await p4.getByTestId("spk-link").count()) !== 1) fail(`${tag}: no "Name the speakers…" link on a recording without names`);
   await sideways(p4, tag + " speakers");
@@ -93,7 +93,7 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   const sp = p6.getByTestId("tab-point");
   if ((await sp.count()) !== 4) fail(`${tag}: ${await sp.count()} summary points`);
   if (!clean(await sp.nth(2).innerText()).startsWith("▶ 0:13 المهندس طلب ألواح 1.2 × 1.2 متر")) fail(`${tag}: summary 3: ${await sp.nth(2).innerText()}`);
-  if (!clean(await p6.getByTestId("tab-body").innerText()).includes("every time was checked against it.")) fail(`${tag}: no checked line`);
+  if (!clean(await p6.getByTestId("tab-body").innerText()).includes("every time and number was checked against it.")) fail(`${tag}: no checked line`);
   await sideways(p6, tag + " summary");
   await p6.getByTestId("tr-detail").screenshot({ path: `${out}/transcriber_tabs_${tag}.png` });
   await sp.nth(2).locator(".trtime").click();
@@ -102,6 +102,10 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   await p6.getByTestId("tab-point").first().waitFor();
   const td = clean(await p6.getByTestId("tab-point").nth(0).innerText());
   if (!td.startsWith("▶ 0:13") || !td.includes("— Hany")) fail(`${tag}: to do: ${td}`);
+  const tdw = clean(await p6.getByTestId("tab-point").nth(2).innerText());
+  if (!tdw.startsWith("▶ 0:00") || !tdw.endsWith("a number not in that line") || (await p6.locator(".warn-pt").count()) !== 1) fail(`${tag}: to do flag: ${tdw}`);
+  if (!clean(await p6.getByTestId("tab-body").innerText()).includes("1 could not be confirmed (⚠).")) fail(`${tag}: to do count`);
+  await p6.getByTestId("tr-detail").screenshot({ path: `${out}/transcriber_todo_flag_${tag}.png` });
   await p6.getByTestId("tab-translate").click();
   await p6.getByTestId("tab-point").first().waitFor();
   const tl = p6.getByTestId("tab-point");

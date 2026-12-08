@@ -3720,7 +3720,7 @@ let vt = voice_text(v, items.get(&v.item));
    ```
 3. **Safety:** the recording never leaves the laptop; the pack downloads only after Ali says yes and every file is
    checked by size + SHA-256 before use. Broken times never crash: that line just gets no name. A wrong name is a
-   *label*, never a change to the text; Ali can rename speakers. Licences: MIT + Apache-2.0 + CC-BY-4.0 (credit in About).
+   *label*, never a change to the text; Ali can rename speakers. Licences: MIT + Apache-2.0 + Apache-2.0 (credit in About). (Corrected 2026-12-08: the voice fingerprint model was first written down as CC-BY-4.0; its model page says Apache-2.0.)
 4. **How it looks:** `Speaker 1  0:00  يا باشمهندس الونش الـ 100 طن وصل…` / `Speaker 2  0:13  تمام، استخدم الألواح…`
    (see R2 on `mockups/transcriber_options.html`).
 5. **Practice task for Ali:** two turns: Hany 0–5 s, Ali 5–9 s. Which name does a line from 4 s to 8 s get, and why?
@@ -3841,3 +3841,22 @@ From `docs/HELPER_NOTES.md` (PDF app step 1). Code: `app/sidecar/pdf/pdf_notes.p
 6. **Terms:** anchor / مرساة (علامة بتربط الملاحظة بجملتها) · fingerprint, SHA-256 / بصمة الملف · fuzzy match / مطابقة
    تقريبية · margin / هامش · reading order / ترتيب القراءة · right-to-left (RTL) / من اليمين للشمال · form XObject /
    رسمة جوه الـPDF لوحدها · atomic write / حفظ مرة واحدة من غير نص نص · held-out test / اختبار على حالات جديدة متشافتش قبل كده.
+
+### Lesson 73f — Code checks the numbers in a tab too (الكود بيراجع الأرقام كمان)
+
+**1. What and why.** The clerk from Lesson 73e checked only that "0:13" is a real moment. But a summary that says "the **220** t crane" while the line at 0:13 says "**100** طن" has a real time and a wrong number, and numbers are exactly what Ali acts on (tonnes, pounds, sizes, hours). Rule AI1: money and measurements are checked by code. So now every number in a point must appear in the line(s) it cites, and a translated line must keep every number its original wrote with digits.
+**2. Key code** (`src-tauri/src/tabs.rs`):
+```rust
+pub fn why(point: &str, src: &[Src]) -> Option<&'static str> {
+    let c = cited(point);                                   // the [times] the point names
+    if c.is_empty() || c.iter().any(|t| !src.iter().any(|s| s.at == *t)) { return Some("time"); }
+    // every number in the point must be in those lines (digits, Arabic digits ٣٤, or words like عشر / ten)
+    (!numbers_not_in(point, &cited_lines(&c, src)).is_empty()).then_some("number")
+}
+```
+`numbers()` reads "6,820" as 6820, "1.2" as 1.2, "٣٤" as 34 and "7:00" as 7; the cited [time] itself is not counted as a number.
+**3. Safety.** A wrong number goes back to the AI once ("the number 220 is not in the line it cites"); if it is still wrong, the point stays, marked "⚠ a number not in that line". A translated line with a changed number is kept, marked, with the original's words under it. Honest limit: a number the original wrote only as a word ("عشر دقايق") may become "10" but is not required, because Egyptian words like مية (water / 100), تمن (price / 8), نص (text / half) can't be trusted as numbers. A sum the AI works out itself ("1,500 + 500 = 2,000 pounds") is flagged too, since the line doesn't say 2,000.
+**4. How it looks.** `docs/img/transcriber_todo_flag_{light,dark}_{1280,390}.png`: the third To do point is coral with "a number not in that line".
+**5. Practice task.** What does `tabs::numbers("KWD 6,820 at 7:30")` give? (Answer: 6820, 7, 30.) Then: why is `[0:13]` in a point not counted as the number 13?
+**6. Terms.** number check / مراجعة الأرقام · digit / رقم · Arabic-Indic digits ٠١٢ / الأرقام الهندية · thousands separator / فاصل الآلاف · false alarm / إنذار كاذب.
+**Numbers.** Stand-in AI, now with a "wrong number" fault: 10,000 cases (7,728 bad planted → 4,294 fixed when told, 3,112 marked, 0 shown as checked, 436 shapes) + held-out seed 8675309 2,500 (258 shapes). Screen: 10,000 + held-out pass. Two old examples changed openly (one translation dropped "100 t" and "1.2 × 1.2 m"; one expectation counted a number word as required).

@@ -1,10 +1,15 @@
 // TR-U5 / TR-U10 (Ali's OK 2026-12-07; the R3 + W3 mock-ups): the tabs above a transcript or a chat record.
 // The first tab is the text itself (children); the others are written by the AI on first open, checked by code
-// (every [time] real), kept, and shown here with ▶ on each time. ⚠ = a point code could not confirm.
+// (every [time] real, every number in its line), kept, and shown here with ▶ on each time. ⚠ = a point code could
+// not confirm, with why (time / number / not translated / numbers differ).
 import { useEffect, useState, type ReactNode } from "react";
 import { t, type Lang } from "./i18n";
 import { isArabic } from "./transcriber";
-import { points, secondsOf, tabErr, type Tab, type TabKind } from "./tabsText";
+import { points, secondsOf, tabErr, type Tab, type TabKind, type Why } from "./tabsText";
+
+const FLAG: Record<Exclude<Why, "">, "tab.timeNotFound" | "tab.numberNotFound" | "tab.notTranslated" | "tab.numbersDiffer"> = {
+  time: "tab.timeNotFound", number: "tab.numberNotFound", untranslated: "tab.notTranslated", numbers: "tab.numbersDiffer",
+};
 
 export function TabsView({ lang, id, first, kinds, load, onPlay, children }: {
   lang: Lang; id: string; first: "tab.text" | "tab.chat"; kinds: TabKind[];
@@ -43,7 +48,8 @@ export function TabsView({ lang, id, first, kinds, load, onPlay, children }: {
                     : <span key={at} className="trtime">{at}</span>;
                 })}
                 <span dir={isArabic(p.words) ? "rtl" : "auto"} lang={isArabic(p.words) ? "ar" : undefined}>{p.words}</span>
-                {p.warn && <span className="trflag small">{t(lang, on === "translate" ? "tab.notTranslated" : "tab.timeNotFound")}</span>}
+                {p.warn && <span className="trflag small">{t(lang, FLAG[p.why || "time"])}</span>}
+                {p.original && <span className="mute small orig" dir="auto" lang={isArabic(p.original) ? "ar" : undefined}>{t(lang, "tab.original")} {p.original}</span>}
               </li>
             ))}
           </ul>
