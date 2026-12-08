@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window may use Tauri's basic features only. No file, shell or network access is given to the screens.",
-  "windows": ["main"],
+  "description": "The main window and the small ask box (Ctrl+Alt+Space) may use Tauri's basic features only. No file, shell or network access is given to the screens.",
+  "windows": ["main", "ask"],
   "permissions": ["core:default"]
 }

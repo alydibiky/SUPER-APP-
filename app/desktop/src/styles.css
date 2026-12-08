@@ -725,6 +725,51 @@ span.wd { cursor: default; }
 .mvoice { padding: 10px 12px; }
 .mline { padding: 2px 0 2px 8px; border-inline-start: 2px solid transparent; line-height: 1.6; }
 .mline.edge { border-inline-start-color: var(--amb); }
-.mnav { position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 6px 0 10px; background: var(--mainbg); backdrop-filter: var(--blur); border-top: 1px solid var(--line); }
+.mtiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mtile { min-height: 84px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; font-size: 16px; font-weight: 600; }
+.mtile:focus-visible, .mrow:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.mnav { position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px 0 10px; background: var(--mainbg); backdrop-filter: var(--blur); border-top: 1px solid var(--line); }
 .mnav button { background: none; border: 0; color: var(--mute); font: inherit; padding: 8px 4px; border-radius: 10px; min-height: 44px; }
 .mnav button.on { color: var(--ink, inherit); background: color-mix(in srgb, var(--acc) 12%, transparent); font-weight: 600; }
+/* (archived phone screens PhoneApp.tsx, archive/phone-ui-example/: their .pm-* styles kept for one release) */
+.pm { max-inline-size: 480px; margin-inline: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-block-size: 100vh; }
+.pm-top { display: flex; justify-content: space-between; align-items: center; font-size: 18px; }
+.pm-example { margin: 0; }
+.pm-banner { display: flex; flex-direction: column; gap: 4px; }
+.pm-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pm-tiles > p, .pm-tiles > .pm-qline { grid-column: 1 / -1; }
+.pm-tile { min-block-size: 84px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); font-size: 16px; font-weight: 600; display: grid; place-items: center; }
+.pm-tile:focus-visible, .pm-row:focus-visible, .pm-qline:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.pm-qline { text-align: start; cursor: pointer; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+.pm-pane { display: flex; flex-direction: column; gap: 8px; }
+.pm-pane input { min-block-size: 44px; border-radius: 10px; border: 1px solid var(--line); padding: 8px 12px; background: var(--card); color: inherit; font: inherit; }
+.pm-row { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); text-align: start; min-block-size: 44px; font: inherit; color: inherit; }
+.pm-msg { padding: 8px 12px; border-radius: 12px; max-inline-size: 88%; line-height: 1.6; }
+.pm-msg.me { align-self: flex-end; background: var(--acc2); }
+.pm-msg.ai { align-self: flex-start; background: var(--card); border: 1px solid var(--line); }
+.pm-hit { gap: 2px; }
+.pm-bell { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* Settings → Phone link: kept on the phone, arrived from the phone */
+.phone-keep label { display: flex; gap: 8px; align-items: center; min-block-size: 36px; }
+.phone-keep input { inline-size: 18px; block-size: 18px; accent-color: var(--acc); }
+
+/* Ali's K1 + Q1: the small ask box (its own window, 600 × 440) and Settings → Shortcuts */
+.askbox { box-sizing: border-box; min-block-size: 100vh; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+  background: var(--winbg); color: var(--ink); border: 1px solid var(--line); }
+.askbox-note { margin: 0; font-size: 12px; color: var(--mute); }
+.askbox-in { font: inherit; font-size: 16px; line-height: 1.5; resize: none; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--acc);
+  background: var(--mainbg); color: var(--ink); }
+.askbox-in:focus-visible { outline: 3px solid var(--acc); outline-offset: 1px; }
+.askbox-out { flex: 1; overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; backdrop-filter: var(--blur); }
+.askbox-q { margin: 0 0 6px; color: var(--mute); font-size: 14px; white-space: pre-wrap; }
+.askbox-a { margin: 0; font-size: 16px; line-height: 1.6; white-space: pre-wrap; }
+.askbox-wait { margin: 0; color: var(--mute); }
+.askbox-err { margin: 6px 0 0; color: var(--amb); }
+.askbox-ft { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; font-size: 12px; color: var(--mute); margin-block-start: auto; }
+.sc-keys { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.sc-keys kbd { font: 600 13px/1 inherit; font-family: inherit; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); border-block-end-width: 2px; background: var(--card); color: var(--ink); }
+.sc-state.free { color: var(--run); }
+.sc-state.taken { color: var(--amb); }
+.sc-press { border: 2px dashed var(--acc); border-radius: 10px; padding: 10px 12px; outline: none; }
+.sc-press:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
+.sc-err { color: var(--amb); margin: 4px 0 0; }

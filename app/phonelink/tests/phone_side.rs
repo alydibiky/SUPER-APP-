@@ -40,7 +40,12 @@ impl Laptop {
         if self.net == Net::Down { return Err("no line".into()); }
         let t = body["t"].as_str().unwrap_or("");
         let out = match t {
-            "sync" => vec![json!({ "chats": self.chats, "libs": self.libs.iter().map(|(i, n, _)| json!({"id": i, "name": n})).collect::<Vec<_>>() })],
+            "sync" => {
+                // like phone_app.rs: the libraries the phone names (none named: the laptop's ticks, here none)
+                let want: Vec<String> = body["libs"].as_array().into_iter().flatten().filter_map(|v| v.as_str().map(str::to_string)).collect();
+                let libs: Vec<Value> = self.libs.iter().filter(|(_, n, _)| want.contains(n)).map(|(_, n, ps)| json!({"name": n, "passages": ps})).collect();
+                vec![json!({ "saved": {"updated_ms": 0, "chats": self.chats, "libs": libs}, "libraries": self.libs.iter().map(|l| &l.1).collect::<Vec<_>>() })]
+            }
             "ask" => {
                 let id = body["id"].as_str().unwrap().to_string();
                 if !self.seen.take(&id) {
@@ -73,29 +78,17 @@ impl Laptop {
                     *self.voice_work.entry(id.clone()).or_default() += 1;
                     let rec = format!("r{}", self.recs.len());
                     self.recs.insert(rec.clone(), (id.clone(), 1 + (id.len() as u32 % 3)));
-                    let r = json!({"queued": true, "rec": rec, "name": body["name"]});
+                    let r = json!({"voice": rec, "state": "waiting"});
                     self.seen.finish(&id, &r.to_string());
                     vec![r]
                 }
             }
-            "voice_state" => {
-                let rec = body["rec"].as_str().unwrap();
+            "result" => {
+                let rec = body["voice"].as_str().unwrap();
                 match self.recs.get_mut(rec) {
                     None => vec![json!({"error": "not_found"})],
-                    Some((pid, left)) if *left == 0 => vec![json!({"rec": rec, "state": "done", "lines": [{"start": 0.0, "end": 1.0, "text": format!("written {pid}"), "sure": true}]})],
-                    Some((_, left)) => { *left -= 1; vec![json!({"rec": rec, "state": "reading"})] }
-                }
-            }
-            "lib" => {
-                let id = body["id"].as_str().unwrap();
-                let after = body["after"].as_u64().unwrap() as usize;
-                match self.libs.iter().find(|l| l.0 == id) {
-                    None => vec![json!({"error": "not_found"})],
-                    Some((i, n, ps)) => {
-                        let end = (after + 7).min(ps.len());
-                        let next = if end < ps.len() { json!(end) } else { Value::Null };
-                        vec![json!({"lib": i, "name": n, "passages": ps[after..end], "next": next, "total": ps.len()})]
-                    }
+                    Some((pid, left)) if *left == 0 => vec![json!({"result": {"voice": rec, "state": "done", "lines": [{"start": 0.0, "end": 1.0, "text": format!("written {pid}"), "sure": true}]}})],
+                    Some((_, left)) => { *left -= 1; vec![json!({"result": {"voice": rec, "state": "reading", "lines": []}})] }
                 }
             }
             _ => vec![json!({"error": "not_yet"})],
@@ -123,7 +116,7 @@ fn one(seed: u64, shapes: &mut std::collections::HashSet<String>) -> Result<(), 
         let n = r.u(30) as usize;
         let mut ps: Vec<Passage> = (0..n).map(|i| passage(&mut r, &format!("Book {l}"), i + 1)).collect();
         if l == 0 { let t = "Liebherr LTM 1100 torque 610 Nm"; ps.push(Passage { book: "Manual".into(), page: "187".into(), words: superapp_phonelink::offline::words(t), text: t.into() }); }
-        lap.libs.push((format!("L{l}"), format!("Library {l}"), ps));
+        lap.libs.push((format!("Library {l}"), format!("Library {l}"), ps));
     }
     let lap = Mutex::new(lap);
     let mut core = Mutex::new(PhoneCore::open(&dir));
@@ -165,8 +158,11 @@ fn one(seed: u64, shapes: &mut std::collections::HashSet<String>) -> Result<(), 
             }
             _ => {}
         }
-        let line = rt.block_on(pump(&core, now, 60_000, |b| { let o = lap.lock().unwrap().handle(&b); async move { o } }));
-        if net == Net::Down && line != Line::NoLine { return Err("says connected with no line".into()); }
+        let calls = std::cell::Cell::new(0u32);
+        let line = rt.block_on(pump(&core, now, 60_000, |b| { calls.set(calls.get() + 1); let o = lap.lock().unwrap().handle(&b); async move { o } }));
+        if net == Net::Down && line == Line::Connected { return Err("says connected with no line".into()); }
+        // a round that sent nothing must not say "no line" (the screen would show "not reachable" between syncs)
+        if (calls.get() == 0) != (line == Line::Quiet) { return Err(format!("{} calls but {line:?}", calls.get())); }
         now += r.u(120_000);
     }
     shapes.insert(shape);
@@ -201,7 +197,7 @@ fn one(seed: u64, shapes: &mut std::collections::HashSet<String>) -> Result<(), 
         let (_, name, ps) = l.libs.iter().find(|x| &x.0 == id).unwrap();
         let got = c.saved.libs.iter().find(|x| &x.name == name).ok_or("library not kept")?;
         if &got.passages != ps { return Err(format!("library {name}: {} of {} passages", got.passages.len(), ps.len())); }
-        if id == "L0" && !c.search("torque of the LTM 1100", Some(name)).iter().any(|h| h.page == "187") { return Err("search can't find page 187".into()); }
+        if id == "Library 0" && !c.search("torque of the LTM 1100", Some(name)).iter().any(|h| h.page == "187") { return Err("search can't find page 187".into()); }
     }
     drop(c);
     let _ = std::fs::remove_dir_all(&dir);

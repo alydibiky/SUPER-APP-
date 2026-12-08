@@ -1,7 +1,8 @@
 // Phone app screens (Ali's U5–U7, 2026-12-08): the helpers in src/mobile.ts. Ali's numbers first (3.1 + 84.2 + 9.6
 // = 96.9 MB), then generators: MB_N (default 2,500; 10,000 for the full run), MB_SEED for a held-out set.
 import { describe, expect, it } from "vitest";
-import { keptMb, lineKey, toBase64, voiceStep, mLibs, mKeep, mAsk, mChat, PREVIEW_CHATS_MB, type MLib, type MVoice } from "../src/mobile";
+import { phoneBarKey } from "../src/phone";
+import { keptMb, lineKey, mScan, pairWhyKey, toBase64, voiceStep, mLibs, mKeep, mAsk, mChat, PREVIEW_CHATS_MB, type MLib, type MVoice } from "../src/mobile";
 import { STRINGS } from "../src/i18n";
 import screen from "../src/MobileApp.tsx?raw";
 
@@ -53,5 +54,66 @@ describe("phone app", () => {
       if (back.length !== n || back.some((x, i) => x !== b[i])) wrong++;
     }
     expect(wrong).toBe(0);
+  });
+});
+
+import { mmss } from "../src/phone";
+describe("voice note length", () => {
+  it("m:ss never shows 60 seconds or 0:00 for almost a minute", () => {
+    expect([mmss(0), mmss(59.4), mmss(59.6), mmss(61), mmss(3599.5), mmss(-3), mmss(NaN)]).toEqual(["0:00", "0:59", "1:00", "1:01", "60:00", "0:00", "0:00"]);
+    for (let s = 0; s < 10000; s += 0.37) { const [m, ss] = mmss(s).split(":").map(Number); expect(m * 60 + ss).toBe(Math.round(s)); expect(ss).toBeLessThan(60); }
+  });
+});
+
+describe("pairing by QR (U1)", () => {
+  it("each failure shows a line that exists, in the right words", () => {
+    for (const w of ["scan_first", "not_a_code", "camera", "refused", "timeout", "", "x"]) {
+      const k = pairWhyKey(w);
+      expect(EN[k], w).toBeTruthy();
+    }
+    expect(pairWhyKey("scan_first")).toBe("mb.scan_first");
+    expect(pairWhyKey("not_a_code")).toBe("mb.not_a_code");
+    expect(pairWhyKey("camera")).toBe("mb.camera");
+    expect(pairWhyKey("busy")).toBe("mb.pairFail");
+  });
+  it("the preview scan gives a code the pairing reads as a QR", async () => {
+    expect(await mScan()).toMatch(/^SUPERAPP1-[0-9a-f]{64}-[0-9a-f]{64}$/);
+  });
+});
+
+describe("laptop status bar: Phone: Wi-Fi / tunnel (U4)", () => {
+  // the expected answer is worked out here from the rule written out, never from phoneBarKey
+  const run = (seed: number) => {
+    let s = seed >>> 0;  // mulberry32: an even spread (a plain LCG's low bits repeat, so few cases showed a phone)
+    const rnd = (k: number) => { s = (s + 0x6d2b79f5) >>> 0; let x = Math.imul(s ^ (s >>> 15), 1 | s); x ^= x + Math.imul(x ^ (x >>> 7), 61 | x); return ((x ^ (x >>> 14)) >>> 0) % k; };
+    const now = 1_800_000_000_000;
+    let wrong = 0, shown = 0;
+    for (let i = 0; i < 10_000; i++) {
+      const on = rnd(5) !== 0;
+      const devices = Array.from({ length: rnd(4) }, (_, j) => ({
+        id: String(j), name: "p", paired_ms: 0,
+        seen_ms: now - [0, 30_000, 149_000, 151_000, 3_600_000, -2_000, -60_000][rnd(7)],
+        way: ["wifi", "tunnel", "", undefined, "WIFI"][rnd(5)],
+      }));
+      let best: (typeof devices)[number] | null = null;
+      for (const d of devices) {
+        const age = now - d.seen_ms;
+        if ((d.way === "wifi" || d.way === "tunnel") && age <= 150_000 && age >= -5_000 && (!best || d.seen_ms > best.seen_ms)) best = d;
+      }
+      const want = !on || !best ? null : best.way === "wifi" ? "phone.barWifi" : "phone.barTunnel";
+      if (want) shown++;
+      if (phoneBarKey({ on, devices }, now) !== want) wrong++;
+    }
+    return { wrong, shown };
+  };
+  it("10,000 random device lists", () => {
+    const r = run(20261208);
+    expect(r.wrong).toBe(0);
+    expect(r.shown).toBeGreaterThan(2_000);
+  });
+  it("held-out: 10,000 more from a new seed", () => expect(run(777_777).wrong).toBe(0));
+  it("its lines exist", () => {
+    expect(EN["phone.barWifi"]).toBe("Phone: Wi-Fi");
+    expect(EN["phone.barTunnel"]).toBe("Phone: tunnel");
   });
 });

@@ -159,8 +159,8 @@ impl SpeakerPack {
     fn unpack(&self) -> Result<(), String> {
         self.set(|v| v.state = "installing".into());
         let wheels: Vec<PathBuf> = self.files.iter().filter(|f| f.save_as.starts_with("wheels/")).map(|f| self.dir.join(&f.save_as)).collect();
-        let mut cmd = std::process::Command::new(&self.python);
-        cmd.arg("-I").arg(&self.script);
+        let mut cmd = crate::code_tool::py_cmd(&self.python);
+        cmd.arg(&self.script);
         let spec = serde_json::json!({ "op": "install", "wheels": wheels, "site": self.site() });
         let r = crate::file_tool::run_json(cmd, &spec.to_string(), Duration::from_secs(600))?;
         if let Some(e) = r["error"].as_str() { return Err(e.to_string()); }
@@ -179,8 +179,8 @@ impl SpeakerPack {
     /// Who spoke when in `wav`; the lines come back with "speaker" set (text and times unchanged).
     pub fn name(&self, wav: &Path, lines: &[crate::transcriber_desk::Line]) -> Result<Vec<crate::transcriber_desk::Line>, String> {
         if !self.installed() { return Err("no_pack".into()); }
-        let mut cmd = std::process::Command::new(&self.python);
-        cmd.arg("-I").arg(&self.script);
+        let mut cmd = crate::code_tool::py_cmd(&self.python);
+        cmd.arg(&self.script);
         let spec = serde_json::json!({ "op": "name", "wav": wav, "lines": lines, "site": self.site(), "models": self.dir });
         let r = crate::file_tool::run_json(cmd, &spec.to_string(), Duration::from_secs(6 * 60 * 60))?;
         if let Some(e) = r["error"].as_str() { return Err(e.to_string()); }

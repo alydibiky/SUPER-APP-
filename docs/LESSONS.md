@@ -4295,7 +4295,137 @@ the phone had started (in real use, Ali taps it first).
 6. **Terms:** token / قطعة من الكلمة (الموديل بيكتب بيها) · probability / احتمال (الموديل متأكد قد إيه) ·
    whitespace / المسافات (أي علامة بتفصل بين كلمتين) · index / رقم الكلمة في السطر · shared component / جزء مشترك
    (نفس الكود في كل الشاشات) · held-out set / حالات جديدة ماشفناهاش وإحنا بنظبط
-## Lesson 86 — (archived, replaced by N-E, Lesson 85) Marking the doubtful word inside a "not sure" line (الكلمة المشكوك فيها)
+
+
+## Lesson 86 — A waiting list that never loses or repeats a question (قائمة انتظار مابتضيعش ولا بتكرر سؤال)
+
+1. **Analogy:** a site clerk with a notebook. When the office phone line is down, he writes every request in the
+   book ("waiting"). When the line is back, he calls them in, oldest first, ticks "sent", and when the office
+   answers he ticks "done". He never writes the same request twice, and a request the office already answered is
+   never sent again. **Real:** the phone keeps a queue (قائمة انتظار). Each item has an id and a state:
+   waiting → sent → done, or failed (then "Try again" puts it back to waiting). The laptop keeps a list of ids it
+   has already handled (`queue::Seen`), so a voice note sent twice after a bad connection is written **once**.
+   The phone also keeps a saved copy of your chats and the libraries you tick ("Kept on the phone", Settings →
+   Phone), so you can read and search them with no connection.
+2. **Key code** (`app/desktop/src/phoneMode.ts`):
+   ```ts
+   export function step(q: Queue, ev: QEvent): Queue {
+     if (ev.e === "add") {
+       if (q.items.some((i) => i.id === ev.item.id)) return q;            // added twice → kept once
+       return { ...q, items: [...q.items, { ...ev.item, state: "waiting" }] };
+     }
+     const it = q.items.find((x) => x.id === ev.id);
+     if (!it) return q;                                                   // unknown id: change nothing
+     if (ev.e === "delivered" && it.state === "waiting") /* → sent */;
+     if (ev.e === "done" && (it.state === "waiting" || it.state === "sent")) /* → done, once */;
+     if (ev.e === "retry" && it.state === "failed") /* → waiting again */;
+     // any other event (e.g. "delivered" after "done") is ignored: states never go backwards
+   }
+   ```
+3. **Safety:** nothing is lost (the list is saved in the phone's storage, wrapped in try/catch), nothing is done
+   twice (ids, on both sides), and states never go backwards (a test throws 10,000 random event orders at it).
+   Voice file names from the phone are cleaned on the laptop (no folders, no "..", sound types only, Windows
+   device names like `CON` get a `_`), so a phone can't write outside `data/phone/voice`. The saved copy on the
+   phone holds only the libraries you ticked, and its size is shown before you tick (e.g. 96.9 MB). Privacy: it
+   all goes laptop ↔ phone over the paired, encrypted link; nothing goes to the internet.
+4. **How it looks:** `docs/img/phoneapp_queue_done_light_390.png`, `phoneapp_libs_offline_dark_390.png`,
+   `phone_keep_light_1280.png`:
+   ```
+   [No connection]  Laptop not reachable — you can still read saved chats and libraries (updated 17:20)
+   🔔 3 voice notes written · 1 answer ready   OK
+   💬 "Load at 12 m?"                       done
+   🎙 Voice note · GC-15 ground check · 1:12  done
+   ```
+5. **Practice task:** in `phoneMode.ts` delete the line `if (q.items.some(...)) return q;` and run
+   `npx vitest run tests/phoneMode.test.ts`. Read which test fails ("added twice"), then put it back.
+6. **Terms:** queue / قائمة انتظار · id / رقم مميز لكل حاجة · state / الحالة (مستني، اتبعت، خلص) ·
+   offline / من غير نت · sync / مزامنة (نخلّي النسختين زي بعض) · idempotent / تتعمل مرة واحدة حتى لو اتبعتت مرتين ·
+   signing key / مفتاح توقيع (بيثبت إن النسخة جاية مننا)
+
+
+## Lesson 87 — One shortcut from any program, and two chats that got the same name (اختصار واحد من أي برنامج، وشاتين خدوا نفس الاسم)
+
+1. **Analogy:** a doorbell that rings in your office wherever you are in the building. The building (Windows)
+   gives each bell button to one office only: if another company already has "Ctrl+Alt+Space", you can't have it,
+   and you should be told, not left pressing a dead button. **Real:** the app asks Windows for the keys with the
+   official Tauri plugin `tauri-plugin-global-shortcut` (pinned 2.4.1, MIT/Apache). Pressing them opens a small
+   window of its own (the ask box) over Excel; Esc, the keys again, or a click outside hides it. One shared place,
+   `src-tauri/src/shortcut.rs`, decides which keys can be used (Windows' own like Alt+Space and Win+L, and the ones
+   every program uses like Ctrl+C, are refused with a reason) and keeps the choice in `shortcut.json`. Closing the
+   main window now leaves the app running by the clock, so the shortcut keeps working; its menu there has Quit.
+   **The bug it found:** the window, the phone and the ask box each keep their own list of chats on the same folder.
+   Each counted new chats on its own, so two chats made in the same millisecond got the same name, and the second
+   one overwrote the first. Now one counter is shared by all of them, and a name already on disk is never used.
+2. **Key code** (`app/desktop/src-tauri/src/shortcut.rs`, `set_keys`):
+   ```rust
+   let k = Keys::parse(text).map_err(String::from)?;   // the rules first: "apps_use", "windows_uses", ...
+   if let Some(old) = g.1.take() { self.reg.unregister(&old); }   // give the old keys back to Windows
+   match self.reg.register(&k) {                         // ask Windows for the new ones
+       Ok(()) => { g.1 = Some(k.clone()); g.0 = Saved { keys: k.text(), on: true }; /* save */ }
+       Err(_) => {                                       // another program holds them
+           if let Ok(old) = Keys::parse(&g.0.keys) {     // take the old keys again,
+               if self.reg.register(&old).is_ok() { g.1 = Some(old); }   // so a working shortcut keeps working
+           }
+           return Err("taken".into());                  // and the screen says so
+       }
+   }
+   ```
+3. **Safety:** a refused change never loses working keys (a test runs 2,000 random changes while other programs take
+   and free keys). The app never holds two shortcuts. The ask box never reads what you copied or what is on the
+   screen (S8), and nothing is sent anywhere: the question goes to the same local models, and is saved as a normal
+   chat on the laptop. The settings recorder keeps the keys to itself (they don't also open the Ctrl K bar).
+4. **How it looks:** `docs/img/askbox_answer_light.png` / `_dark`, `shortcut_settings_*`, `shortcut_taken_*`,
+   `shortcut_change_*`:
+   ```
+   ┌ Excel: Lift plan ─────────────────────────────┐
+   │   ┌───────────────────────────────────────┐   │
+   │   │ الحمولة 12.5 طن ... نسبة كام؟           │   │   ← you typed this after Ctrl+Alt+Space
+   │   │ الإجمالي 14 طن ... 14 ÷ 17.5 = 80٪       │   │   ← the answer, sums by code
+   │   │ Enter: ask · Esc: hide   [Open in the app]│   │
+   │   └───────────────────────────────────────┘   │
+   └───────────────────────────────────────────────┘
+   ```
+5. **Practice task:** in `shortcut.rs` change `(k.key == "Space" || k.key == "F4")` to `(k.key == "F4")` and run
+   `cargo test --test shortcut`. Read which test fails (Alt+Space, Windows' window menu), then put it back.
+6. **Terms:** global shortcut / اختصار شغّال في أي برنامج · register / نحجز المفاتيح من ويندوز · tray icon / أيقونة جنب
+   الساعة · focus / الشباك اللي إنت شغّال فيه دلوقتي · id collision / اسمين زي بعض لحاجتين مختلفتين · atomic counter /
+   عدّاد مشترك مابيتلخبطش لو اتنين عدّوا في نفس اللحظة
+
+
+## Lesson 88 — Arabic through a pipe on Windows (العربي في "الماسورة" على ويندوز)
+
+1. **Analogy:** two people pass notes through a window. One writes in Arabic letters; the other reads with an
+   English-only alphabet card and either stops ("I can't read this") or copies nonsense. Both need the same card:
+   UTF-8. **Real:** the app talks to its Python helpers (library, Transcriber, PDF, files, maths, the code box) through
+   a pipe (ماسورة: the helper's input and output). On Linux pipes are UTF-8; on Windows Python uses the old cp1252
+   card, so any Arabic answer crashed ("charmap can't encode") or came back garbled. Our tests run on Linux, so only
+   the Windows build saw it. The app had also asked for UTF-8 with a setting (PYTHONIOENCODING), but `-I` (the
+   safety switch that ignores the user's own Python folders) also ignores such settings. Now every helper starts
+   through **one** function, `code_tool::py_cmd`, which passes `-X utf8`, a switch `-I` doesn't ignore.
+2. **Key code** (`app/desktop/src-tauri/src/code_tool.rs`):
+   ```rust
+   pub fn py_cmd(python: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
+       let mut c = std::process::Command::new(python);
+       c.args(["-X", "utf8", "-I"]);   // UTF-8 pipes, and nothing planted in the user's folders can load
+       c
+   }
+   // every helper: let mut cmd = crate::code_tool::py_cmd(&self.python); cmd.arg(&self.script);
+   ```
+3. **Safety:** `-I` is kept, so nothing changes in what Python may load. A test (`tests/python_utf8.rs`) makes a
+   Windows-like Latin-1 setting on Linux and shows Arabic and ✓ come back exactly with `py_cmd`, and fail the old
+   way. A second test reads the app's code and fails if any helper is started without `py_cmd`, so the old way can't
+   come back. Nothing about Ali's data changes; it only stops answers from being lost on Windows.
+4. **How it looks:**
+   ```
+   before (Windows):  app ──"الحمولة…"──► helper ──✗ UnicodeEncodeError (cp1252)
+   after:             app ──"الحمولة…"──► helper (-X utf8) ──"الإجمالي 14 طن … ✓"──► app
+   ```
+5. **Practice task:** in `code_tool.rs` remove `"-X", "utf8",` and run `cargo test --test python_utf8`. Read the two
+   failures, then put it back.
+6. **Terms:** pipe / ماسورة (الطريق اللي البرنامجين بيكلّموا بعض منه) · encoding / ترميز (كارت الحروف) ·
+   UTF-8 / الترميز اللي بيكتب كل اللغات · cp1252 / ترميز ويندوز القديم (إنجليزي وأوروبي بس) · locale / إعدادات
+   اللغة في الجهاز · regression test / اختبار بيمنع الغلطة ترجع
+## Lesson 89 — (archived, replaced by N-E, Lesson 85) Marking the doubtful word inside a "not sure" line (الكلمة المشكوك فيها)
 
 > Archived 2026-12-08: Ali's later OK was N-E (Lesson 85). The code is in `archive/notsure-aw/`.
 
@@ -4351,7 +4481,7 @@ from `app/sidecar/transcribe`. It fails. Look at `expect()` in `test_doubt.py`: 
 | line up / alignment | ترتيب الكلمات قصاد بعض |
 | held-out set | مجموعة اختبار ما شافهاش قبل كده |
 
-## Lesson 87 — The phone app: a notebook that keeps working with no signal (تطبيق الموبايل اللي بيشتغل من غير شبكة)
+## Lesson 90 — The phone app: a notebook that keeps working with no signal (تطبيق الموبايل اللي بيشتغل من غير شبكة)
 
 **1. What we built and why.** Think of a site engineer with a notebook and a messenger. He writes his questions
 and voice notes in the notebook even with no signal; when the messenger reaches the office, he hands over the
@@ -4385,11 +4515,18 @@ loop {
 - *Damaged files:* a broken saved file is put aside (`.bad`), never deleted, and the rest still opens.
 - *Privacy:* everything stays on the phone and the laptop; the link is encrypted, and only a phone you allowed
   (QR + Allow + 4 emojis) is answered. The phone's key is made on the phone and never leaves it.
+- *Two builders, one app (2026-12-08):* two sessions built phone parts at the same time. We kept ONE of each:
+  the laptop's way of answering (`voice` → `result`, `sync` with libraries by name), the phone's core above, and
+  one phone screen (`MobileApp.tsx`, now with the other design's home tiles and waiting list). The extra copies
+  are in `archive/phone-dup-main/` and `archive/phone-ui-example/`. A contract test
+  (`tests/phone_requests.rs` `the_phone_app_and_the_laptop_agree`) runs the phone's core against the real laptop
+  code, so if one side changes its words, a test fails before Ali sees it.
 - *A real bug the test found in the test itself:* taking the same lock three times in one line froze it (0 % CPU).
   Lesson: look at CPU before waiting longer.
 
 **4. How it looks.**
 
+![phone home](img/mobile_home_light_390.png)
 ![phone chats](img/mobile_chat_light_390.png)
 ![phone voice notes, dark](img/mobile_voice_dark_390.png)
 
@@ -4406,3 +4543,101 @@ Why? (Hint: look at the 60 rounds "then a good line for a while".)
 | round (one try to send everything) | لفّة إرسال |
 | deadlock (waiting for yourself) | قفل مستني نفسه |
 | app data folder | مجلد بيانات التطبيق |
+| contract test (both sides agree) | اختبار اتفاق الطرفين |
+
+## Lesson 91 — Scanning the laptop's QR with the phone camera (مسح كود QR بكاميرا الموبايل)
+
+**1. What we built and why.** Like a hotel key card: the first time, the front desk (the laptop) prints a card
+(the QR) and you hold it to the door (the phone camera); after that, a short PIN (the 6-digit code) is enough.
+The phone's connect screen now has one gold button, **Scan the laptop's QR code**, that opens the camera; what
+it reads goes to the same pairing code as before (Lesson 80), and the laptop still asks Ali to press **Allow**
+and compare the 4 emojis. If something goes wrong, the screen says why in plain words.
+
+**2. The key code** (`app/desktop/src/mobile.ts`):
+```ts
+export async function mScan(): Promise<string> {
+  if (!inTauri()) return "SUPERAPP1-" + "ab".repeat(32) + "-" + "cd".repeat(32); // preview: a sample QR
+  try {
+    const p = await invoke<{ camera: string }>("plugin:barcode-scanner|request_permissions");
+    if (p?.camera !== "granted") return "camera";          // no camera permission → its own message
+    const r = await invoke<{ content: string }>("plugin:barcode-scanner|scan", { windowed: false, formats: ["QR_CODE"] });
+    return r?.content ?? "";                               // "" = Ali pressed back
+  } catch { return ""; }
+}
+```
+- The camera part is Tauri's own plugin (`tauri-plugin-barcode-scanner` 2.5.3, Apache-2.0 OR MIT), added only for
+  phone builds, so the laptop app does not grow.
+- `pairWhyKey` turns every failure into one of four lines that exist (a test checks each one).
+
+**3. Safety.** The camera is used only after Ali presses the button, and the phone asks his permission first.
+Nothing from the picture is kept: only the text of the code is read. A scanned code alone connects nothing: the
+laptop must still show the code, and Ali must press Allow and see the same 4 emojis on both screens.
+
+**4. How it looks.**
+
+![phone connect screen](img/mobile_connect_light_390.png)
+![phone connect screen, dark](img/mobile_connect_dark_390.png)
+
+**5. Practice.** In the browser, open the app with `?phone&line=unpaired`. Type `123456` and press Connect: which
+message shows, and why? Then press the scan button (in the preview it uses a sample QR): what changes?
+
+**6. New terms.**
+
+| English | Egyptian Arabic |
+|---|---|
+| camera permission | إذن الكاميرا |
+| scan | مسح / سكان |
+| plugin (an add-on part) | إضافة |
+| first time only | أول مرة بس |
+
+## Lesson 92 — "Wi-Fi at home, tunnel away": how the app knows which way it went (الواي فاي في البيت والنفق برّه)
+
+**1. What we built and why.** Think of a parcel: when you hand it to your neighbour yourself, it went *straight*;
+when it goes through the post office, it went *through a middleman*. The phone link works the same: at home the
+phone talks **straight** to the laptop over the Wi-Fi; away, the packets go through a relay (a sealed tunnel).
+Now both screens say which: the phone shows "Connected · Wi-Fi · PX13" or "Connected · tunnel · PX13", and the
+laptop's status bar shows "📱 Phone: Wi-Fi" or "📱 Phone: tunnel" while the phone was heard from in the last
+2.5 minutes.
+
+**2. The key code** (`app/phonelink/src/link.rs`, `way_of`):
+```rust
+pub fn way_of(paths: impl IntoIterator<Item = iroh::TransportAddr>) -> &'static str {
+    let home = |ip: IpAddr| match ip {
+        IpAddr::V4(a) => a.is_private() || a.is_link_local() || a.is_loopback(),   // 10.x, 192.168.x, 169.254.x …
+        IpAddr::V6(a) => match a.to_ipv4_mapped() {                               // an IPv4 address dressed as IPv6
+            Some(m) => m.is_private() || m.is_link_local() || m.is_loopback(),
+            None => a.is_unique_local() || a.is_unicast_link_local() || a.is_loopback(),
+        },
+    };
+    let any_home = paths.into_iter().any(|p| matches!(p, TransportAddr::Ip(sa) if home(sa.ip())));
+    if any_home { "wifi" } else { "tunnel" }                                     // relay, or straight over the internet
+}
+```
+- It looks at the connection's open paths **after** the answer, because the straight path often opens a moment
+  after the first packets (which go through the relay).
+
+**3. Safety and a real bug found.** The label is information only: it never changes who may connect. While
+building it we found a real bug: the phone runs a round every 5 s but checks in with the laptop only every
+minute, and a round that sent nothing said "no line", so the phone would have shown "No line" most of the time
+while connected. Fixed in the one shared place (`pump` now says `Quiet` when it sent nothing, and the screen keeps
+what it showed); the 10,000-day test now checks that every round that sent nothing says `Quiet`.
+Tests: `way_of` 10,000 random path sets + held-out 10,000, 0 wrong (the right answer is worked out from the
+address ranges written by hand); with one range removed on purpose, 505 cases failed, so the test bites. The real
+link test checks "wifi" on both ends. Laptop status bar: 10,000 + held-out 10,000 device lists, 0 wrong.
+
+**4. How it looks.**
+
+![laptop status bar, tunnel](img/phone_bar_tunnel_light.png)
+![laptop status bar, Wi-Fi, dark](img/phone_bar_wifi_dark.png)
+
+**5. Practice.** Is `192.168.1.20` "wifi" or "tunnel"? And `172.32.0.1`? Check your answer in `tests/way_of.rs`
+(look for "just outside 172.16/12").
+
+**6. New terms.**
+
+| English | Egyptian Arabic |
+|---|---|
+| direct path | طريق مباشر |
+| relay (middleman server) | سيرفر وسيط |
+| private address (home network) | عنوان داخلي (شبكة البيت) |
+| status bar | شريط الحالة |

@@ -143,8 +143,8 @@ impl PdfDesk {
         let files: Vec<PathBuf> = ids.iter().map(|i| self.path_of(i).ok_or_else(|| "unknown".to_string())).collect::<Result<_, _>>()?;
         if files.iter().any(|f| !f.is_file()) { return Err("not_found".into()); }
         let spec = build_spec(op, &files, args, self)?;
-        let mut cmd = std::process::Command::new(&self.python);
-        cmd.arg("-I").arg(&self.script);
+        let mut cmd = crate::code_tool::py_cmd(&self.python);
+        cmd.arg(&self.script);
         let mut r = file_tool::run_json(cmd, &spec.to_string(), wait_for(op))?;
         self.tag_made(&mut r);
         Ok(r)

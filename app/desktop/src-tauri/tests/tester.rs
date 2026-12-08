@@ -332,7 +332,9 @@ fn the_desk_flow_and_its_guards() {
 fn downloaded_screens_get_the_same_security_rule() {
     let conf: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tauri.conf.json")).unwrap()).unwrap();
     assert_eq!(conf["app"]["security"]["csp"].as_str(), Some(tester_desk::CSP));
-    assert_eq!(tester_desk::public_key(), None, "no signing key yet: waiting for Ali's OK");
+    // the key pair made 2026-12-08 (Ali: "do 3"): the public half is built in, 32 bytes, and a real Ed25519 key
+    let pk = tester_desk::public_key().expect("the public key is built into the app");
+    assert!(ed25519_dalek::VerifyingKey::from_bytes(&pk).is_ok(), "not a valid Ed25519 public key");
 }
 
 /// End to end: a bundle made by scripts/screens_bundle.cjs (the build server's script) from the real

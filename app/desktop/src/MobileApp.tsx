@@ -6,11 +6,11 @@ import { t, type Lang } from "./i18n";
 import { LineText } from "./LineText";
 import { isArabic } from "./transcriber";
 import {
-  keptMb, lineKey, mAddVoice, mAsk, mChat, mChats, mKeep, mLibs, mPair, mSearch, mState, mVoices, voiceStep, PREVIEW_CHATS_MB,
-  type MChat, type MHit, type MLib, type MobileState, type MTurn, type MVoice,
+  keptMb, lineKey, mAddVoice, mAsk, mChat, mChats, mKeep, mLibs, mPair, mQueue, mScan, pairWhyKey, type PairWhy, mSearch, mState, mVoices, queueStep, voiceStep, PREVIEW_CHATS_MB,
+  type MChat, type MHit, type MLib, type MobileState, type MQItem, type MTurn, type MVoice,
 } from "./mobile";
 
-type Tab = "chats" | "voice" | "libs";
+type Tab = "home" | "chats" | "voice" | "libs";
 
 function Bubble({ turn, lang }: { turn: MTurn; lang: Lang }) {
   const ar = isArabic(turn.text);
@@ -24,7 +24,8 @@ function Bubble({ turn, lang }: { turn: MTurn; lang: Lang }) {
 
 export function MobileApp({ lang = "en" }: { lang?: Lang }) {
   const [st, setSt] = useState<MobileState | null>(null);
-  const [tab, setTab] = useState<Tab>("chats");
+  const [tab, setTab] = useState<Tab>("home");
+  const [queue, setQueue] = useState<MQItem[]>([]);
   const [chats, setChats] = useState<MChat[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [turns, setTurns] = useState<MTurn[]>([]);
@@ -35,6 +36,7 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
   const [hits, setHits] = useState<MHit[] | null>(null);
   const [code, setCode] = useState("");
   const [paired, setPaired] = useState<string | null>(null);
+  const [why, setWhy] = useState<PairWhy | "">("");
   const [rec, setRec] = useState<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
 
@@ -43,6 +45,7 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
     setChats(await mChats());
     setVoices(await mVoices());
     setLibs(await mLibs());
+    setQueue(await mQueue());
   }, []);
   // light / dark: the same saved choice as the laptop app ("system" follows the phone)
   useEffect(() => { try { document.documentElement.dataset.theme = localStorage.getItem("sa_theme") ?? "system"; } catch { /* private mode */ } }, []);
@@ -79,7 +82,18 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
   const pick = async (f: File | undefined) => { if (f) { await mAddVoice(f.name, new Uint8Array(await f.arrayBuffer())); await load(); } };
   const keep = async (id: string, k: boolean) => setLibs(await mKeep(id, k));
   const find = async () => setHits(await mSearch(q, null));
-  const pair = async () => { const r = await mPair(code); setPaired(r.ok ? r.emojis : null); };
+  const pair = async (proof: string) => {
+    setWhy("");
+    const r = await mPair(proof);
+    setPaired(r.ok ? r.emojis : null);
+    if (!r.ok) setWhy(pairWhyKey(r.why));
+    else void load();
+  };
+  const scan = async () => {
+    const got = await mScan();
+    if (got === "camera") setWhy(pairWhyKey("camera"));
+    else if (got) await pair(got);
+  };
 
   if (!st) return null;
   const line = st.line;
@@ -98,9 +112,31 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
           <div className="card">
             <b>{t(lang, "mb.connect")}</b>
             <span className="msub">{t(lang, "mb.connectSub")}</span>
+            <button type="button" className="gold" onClick={() => void scan()} data-testid="mb-scan">📷 {t(lang, "mb.scanBtn")}</button>
+            <span className="msub">{t(lang, "mb.orCode")}</span>
             <input className="minput" inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} placeholder={t(lang, "mb.codeHint")} aria-label={t(lang, "mb.codeHint")} />
-            <button type="button" className="gold" onClick={() => void pair()}>{t(lang, "mb.connectBtn")}</button>
+            <button type="button" onClick={() => void pair(code)} data-testid="mb-pair">{t(lang, "mb.connectBtn")}</button>
+            {why && <span className="mwarn" role="alert" data-testid="mb-why">{t(lang, why)}</span>}
             {paired && <span data-testid="mb-emojis">{t(lang, "mb.checkEmojis", { e: paired })}</span>}
+          </div>
+        </section>
+      ) : tab === "home" ? (
+        <section className="mbody" data-testid="mb-home">
+          <div className="mtiles">
+            <button type="button" className="mtile" onClick={() => { setOpen(null); setTab("chats"); }} data-testid="mb-tile-chat">💬 {t(lang, "mb.chat")}</button>
+            <button type="button" className="mtile" onClick={() => setTab("voice")} data-testid="mb-tile-voice">🎙 {t(lang, "mb.voiceNote")}</button>
+            <button type="button" className="mtile" onClick={() => setTab("libs")} data-testid="mb-tile-libs">📚 {t(lang, "mb.libs")}</button>
+            <button type="button" className="mtile" onClick={() => { setOpen(null); setTab("chats"); }} data-testid="mb-tile-old">🕘 {t(lang, "mb.oldChats")}</button>
+          </div>
+          <span className="msub">{t(lang, "mb.next")}</span>
+          {queue.length > 0 && <b>{t(lang, "mb.queue")}</b>}
+          <div className="mlist" data-testid="mb-queue">
+            {queue.map((x) => (
+              <div key={x.id} className="mrow" data-testid="mb-qitem">
+                <span>{x.kind === "Question" ? "💬" : x.kind === "Voice" ? "🎙" : "📷"}</span><span className="grow" dir="auto">{x.label}</span>
+                <span className={"tag " + (x.state === "Done" ? "mok" : "mwait")}>{t(lang, queueStep(x.state))}</span>
+              </div>
+            ))}
           </div>
         </section>
       ) : tab === "chats" ? (
@@ -158,9 +194,9 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
 
       {line !== "unpaired" && (
         <nav className="mnav">
-          {(["chats", "voice", "libs"] as Tab[]).map((x) => (
+          {(["home", "chats", "voice", "libs"] as Tab[]).map((x) => (
             <button key={x} type="button" className={tab === x ? "on" : ""} onClick={() => setTab(x)} data-testid={`mb-tab-${x}`}>
-              {x === "chats" ? "💬" : x === "voice" ? "🎙" : "📚"} {t(lang, x === "chats" ? "mb.chats" : x === "voice" ? "mb.voice" : "mb.libs")}
+              {x === "home" ? "🏠" : x === "chats" ? "💬" : x === "voice" ? "🎙" : "📚"} {t(lang, x === "home" ? "mb.home" : x === "chats" ? "mb.chats" : x === "voice" ? "mb.voice" : "mb.libs")}
             </button>
           ))}
         </nav>

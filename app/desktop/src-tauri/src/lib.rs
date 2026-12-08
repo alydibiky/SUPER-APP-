@@ -32,6 +32,9 @@ pub mod ocr_pack;
 pub mod ocr_app;
 pub mod ink_read;
 pub mod phone_app;
+pub mod shortcut;
+pub mod ask_box;
+pub mod shortcut_app;
 pub mod tabs;
 pub mod money_turn;
 pub mod tester;
@@ -1097,8 +1100,19 @@ pub fn run() {
         }))
         // DOC-U5 (U1): Windows' own file / folder picker, used from Rust only (the screens get no file access)
         .plugin(tauri_plugin_dialog::init())
+        // Ali's K1 + Q1: Ctrl+Alt+Space from any program opens the small ask box
+        .plugin(shortcut_app::plugin())
         // DOC-U5 (U2): files or folders dropped on the window become chips (paths stay in Rust)
         .on_window_event(|w, e| {
+            shortcut_app::on_window_event(w, e);
+            // S1: closing the window keeps the app running by the clock, so the shortcut still works
+            // (the icon's menu has "Quit Super App")
+            if let tauri::WindowEvent::CloseRequested { api, .. } = e {
+                if w.label() == "main" {
+                    api.prevent_close();
+                    let _ = w.hide();
+                }
+            }
             if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = e {
                 let app = w.app_handle().clone();
                 let paths = paths.clone();
@@ -1306,7 +1320,16 @@ pub fn run() {
                 })
             };
             app.manage(recipe());
-            app.manage(phone_app::PhoneChat::new(recipe.clone(), data.as_ref().map(|d| d.join("phone").join("asked.json"))));
+            shortcut_app::setup(app, recipe.clone(), data.clone());
+            {
+                // the phone's chats, voice notes (→ the Transcriber) and offline copy (chats + chosen libraries)
+                let pc = phone_app::PhoneChat::new(recipe.clone(), data.as_ref().map(|d| d.join("phone").join("asked.json")));
+                let pc = match &data {
+                    Some(d) => pc.with_extras(Arc::new(phone_app::AppExtras { app: app.handle().clone() }), d.join("phone").join("voice")),
+                    None => pc,
+                };
+                app.manage(pc);
+            }
             // LIB-U9: watched folders, looked at every minute while the app runs (only libraries Ali switched on):
             // new books are added by themselves; books taken out are only reported (the screen asks Ali first)
             {
@@ -1329,8 +1352,8 @@ pub fn run() {
             if let Some(script) = file_tool::find_maker(exe_dir.clone()).map(|m| m.with_file_name("own_files.py")).filter(|p| p.is_file()) {
                 let python = code_tool::python();
                 attach.counter = Some(Box::new(move |pdfs: &[String]| {
-                    let mut cmd = std::process::Command::new(&python);
-                    cmd.arg("-I").arg(&script).arg(std::env::temp_dir());
+                    let mut cmd = code_tool::py_cmd(&python);
+                    cmd.arg(&script).arg(std::env::temp_dir());
                     let r = file_tool::run_json(cmd, &serde_json::json!({ "op": "count", "files": pdfs }).to_string(), std::time::Duration::from_secs(60)).unwrap_or_default();
                     r["files"].as_array().into_iter().flatten().map(|f| f["pages"].as_u64().unwrap_or(0) as u32).collect()
                 }));
@@ -1449,11 +1472,21 @@ pub fn run() {
             library_scan,
             pdf_read_ink,
             phone_app::phone_view,
+            shortcut_app::shortcut_view,
+            shortcut_app::shortcut_set,
+            shortcut_app::shortcut_on,
+            shortcut_app::shortcut_retry,
+            shortcut_app::ask_send,
+            shortcut_app::ask_hide,
+            shortcut_app::ask_open_in_app,
             phone_app::phone_on,
             phone_app::phone_pair,
             phone_app::phone_cancel,
             phone_app::phone_answer,
             phone_app::phone_remove,
+            phone_app::phone_keep_view,
+            phone_app::phone_keep_set,
+            phone_app::phone_arrived,
             ocr_app::ocr_view,
             ocr_app::ocr_download,
             ocr_app::ocr_pause_download,

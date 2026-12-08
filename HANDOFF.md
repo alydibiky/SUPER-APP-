@@ -15,8 +15,18 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-08 (36) — Merged the other session's work; ONE phone app (no duplicates)
+- **Done:** merged `ccr-f1e0b890-sxka2i` (shortcut K1+Q1 ask box, Python UTF-8 on Windows `py_cmd`, phone `voice`/`result`/`sync`, Settings kept/arrived; Lessons 86–88). Two sessions had built phone parts twice; now ONE of each: laptop protocol = the other session's (`phone_app.rs` + `PhoneExtras`), phone core = `app/phonelink/src/phone_side.rs` (switched to that protocol: `voice` → `{"voice":rec}`, poll with `result`, `sync {libs}` by name), phone screen = `MobileApp.tsx` (+ the other design's 4 home tiles and waiting list, `mobile_queue`). Duplicates archived: `archive/phone-dup-main/`, `archive/phone-ui-example/` (README each). `mmss` fixed (59.6 s showed 0:00) in `phone.ts` with a test. Contract test `tests/phone_requests.rs` `the_phone_app_and_the_laptop_agree`. A merge slip in `test_library.py` (lost `finally:`) fixed. Lesson 90 updated. **QR scan on the phone** (Lesson 91): gold "Scan the laptop's QR code" button, `mScan` → Tauri barcode-scanner 2.5.3 (phone builds only, `capabilities/scan.json`), clear failure lines (`pairWhyKey`), preview `?phone&line=unpaired`; the real camera can only be tried on the phone (first APK). **U4 Wi-Fi vs tunnel** (Lesson 92): `link::way_of` + `Phone::request_on`; phone line "Connected · Wi-Fi / tunnel"; laptop status bar "📱 Phone: Wi-Fi / tunnel" (`PhoneBar`, `phoneBarKey`, device `way`). **Bug fixed:** a 5-s round that sent nothing said "no line" (phone would show No line between the 1-minute syncs) → `Line::Quiet`, checked in the 10,000-day test.
+- **Tests:** see the commit; vitest 41 files 345 passed / 1 skipped; `shot_mobile.cjs` all pass (home, chats, voice, libraries; light/dark; 390/1280); library pytest 11 pass; phonelink 10,000 + held-out 777777 after the protocol switch; desktop `cargo test`.
+- **Owner note for the other session:** phone app, `phone_app.rs`, `app/phonelink` and the phone screens are owned by the main session now — please send phone changes as notes in HANDOFF, not new copies.
+- **Unused but kept:** `library.py` op `export` (my old paged copy; the laptop now uses `offline`), tested, left in place.
+- **Not done:** older branch `ccr-1f9ea950-txv7fj` (public build copy tool, 13 commits, 2026-12-07) is NOT in main or here — check with Ali before merging. First APK (PX13; then try the camera scan for real), the relay case of U4 (tunnel) only tried for real away from home.
+- **Waiting on Ali:** paste the helper message (Tasks 16–23; no helper branch for them yet). OK to merge this branch to main.
+- **Next step:** photos and files from the phone (needs a mock-up first: options page), then first APK on the PX13 with Ali.
+- **Lesson:** after a merge, compile every touched language (a Python file lost one line and only pytest's collection showed it).
+
 ### 2026-12-08 (35) — Phone app built (U5–U7); helper's N-E merged (A + W archived); helper Tasks 16–23
-- **Done:** merged helper Tasks 13–15 and its N-E "not sure" build (Ali's later OK); A + W archived in `archive/notsure-aw/` (Lesson 86). Phone app: `app/phonelink/src/phone_side.rs` (`PhoneCore`: ask, voice notes, sync, kept libraries in pieces, offline search, waiting list; `pump`: one round of sending), screens `app/desktop/src/MobileApp.tsx` + `mobile.ts` (preview `?phone`, build `--mode phone`), shell `app/mobile/src-tauri` (`mobile_*` commands, 5 s send loop, phone key kept on the phone). Lesson 87. Helper Tasks 16–23 written (`docs/HELPER_TASKS.md`).
+- **Done:** merged helper Tasks 13–15 and its N-E "not sure" build (Ali's later OK); A + W archived in `archive/notsure-aw/` (Lesson 89). Phone app: `app/phonelink/src/phone_side.rs` (`PhoneCore`: ask, voice notes, sync, kept libraries in pieces, offline search, waiting list; `pump`: one round of sending), screens `app/desktop/src/MobileApp.tsx` + `mobile.ts` (preview `?phone`, build `--mode phone`), shell `app/mobile/src-tauri` (`mobile_*` commands, 5 s send loop, phone key kept on the phone). Lesson 90. Helper Tasks 16–23 written (`docs/HELPER_TASKS.md`).
 - **Tests:** `tests/phone_side.rs` 10,000 days 0 wrong (99.9 % shapes) + held-out seed 777777 10,000 0 wrong; mutation check (laptop without "never twice") fails 105/300 — the test bites; `phone_side_link.rs` over the real link passes; whole phonelink suite green; vitest 40 files 340 passed / 1 skipped; `shot_mobile.cjs` all checks pass (light/dark, 390/1280); desktop `cargo test` green after the N-E merge.
 - **Not done:** first APK (Gradle blocked here → PX13, `app/mobile/README.md`); QR camera screen; Wi-Fi vs tunnel label (status says Connected / No line); photos, files.
 - **Waiting on Ali:** paste the helper message (Tasks 16–23).
@@ -39,6 +49,51 @@ Keep each entry short. A new session should know where to start within one minut
 - **Waiting on Ali:** OK on the A + W combined page; helper message for Tasks 13 and 15.
 - **Lesson:** a converted model that loads is not yet a working model: check a few clips against the original before spending hours on it (the first conversion failed to load; the second matched).
 ### 2026-12-08 (33h) — Helper Tasks 13–15 done on `ccr-f1e0b890-sxka2i`; "not sure" N-E picked, combined page out
+### 2026-12-08 (37) — Windows: Arabic through the Python pipes fixed (all helpers); build re-run
+- **Done:** Windows run 48160129825 got past the engine tests, then failed at "Put Python and the helpers inside the app". The maths tests' "✓" could not be printed in cp1252. Looking closer, this was a **real app bug**: on Windows every Python helper read and wrote its pipe as cp1252. The library, Transcriber, PDF, files and speaker helpers all print Arabic (`ensure_ascii=False`), so on Windows they crashed or garbled any Arabic answer. Setting PYTHONIOENCODING didn't help, because `-I` ignores it.
+  - Fixed in one place: `code_tool::py_cmd` (`-X utf8 -I`), used by all 10 starts: chat_exports, file_tool, lib.rs PDF count, library_desk, own_tool, pdf_app, speaker_pack ×2, tool_box, transcriber_desk.
+  - The code box (`codebox/src/windows.rs`, `linux.rs`) gets `-X utf8` too.
+  - `maths/test_solver.py` writes its own report as UTF-8 (the build console is cp1252). This is a test-output change, stated openly; the solver is unchanged.
+- **Tests:**
+  - New `tests/python_utf8.rs`. With a Windows-like Latin-1 setting (made with `localedef`), Arabic and ✓ come back exactly; the old way fails. Every helper must start through `py_cmd` (source check). A broken `py_cmd` makes both tests fail.
+  - Maths tests under Latin-1: old file 7 errors (the same 7 as Windows), now OK.
+  - Desktop `cargo test` 271 passed / 0 failed; codebox 9 passed; clippy 7 → 7.
+- **Not done / blocked:** later Windows steps (app host tests, installer) have not run since early December. They may show more Windows-only problems.
+- **Next step:** read the new run. If red, read the log first, fix the cause in the shared place, and add the test.
+- **Lesson:** Lesson 88 — Arabic through a pipe on Windows.
+
+### 2026-12-08 (36) — Shortcut K1 + Q1 built (Ali ticked S1–S9); a chat-id clash fixed; Windows build test fixed
+- **Done:**
+  - Ctrl+Alt+Space from any program opens a small ask box (own window, 600 × 440, always on top). Enter asks, and the answer appears in the box: the same `send_with`, models and checks as the app. Esc, the keys again, or a click outside hides it. "Open in the app" opens its chat in the main window. The box has its own chat desk, so the main window's open chat is untouched; each opening starts a new saved chat. Files:
+    - Rust: `src-tauri/src/shortcut.rs` (keys rules, `shortcut.json`, `ShortcutDesk` + `Registrar`), `ask_box.rs` (`AskBox`), `shortcut_app.rs` (plugin, ask window, the icon by the clock with Open / Ask… / Shortcut settings… / Quit, tooltip warning when the keys are taken, commands).
+    - `lib.rs`: closing the main window hides it, so the app keeps running by the clock (S1).
+    - `capabilities/default.json`: the "ask" window gets core:default only.
+    - Dependencies: `tauri-plugin-global-shortcut =2.4.1` (MIT/Apache), and the tauri feature `tray-icon`.
+    - Screens: `src/AskBox.tsx`, `src/ShortcutSection.tsx` (Settings → Shortcuts: keys, state, Change… records the pressed keys, Turn off/on, Try again, Back to Ctrl+Alt+Space), `src/shortcut.ts`, App listens for `open_chat` / `open_settings`, EN keys `sc.*` / `ask.*`, styles `.askbox*` / `.sc-*`.
+  - **Bug found and fixed (real):** two chat stores on one folder (window / phone / ask box) could give two new chats the same id in the same ms, and the second overwrote the first. Fixed in the one place, `chats.rs` `new_id` (a shared counter, never an id already on disk). New test `stores_on_one_folder_never_give_the_same_id`: fails on the old code, passes now.
+  - **Windows build 48154679640 (merge b91d18d) failed** in `app/engine/tests/catalog.rs` `router_presets_10k_folders`. It is the known test-rule mistake from entry (~30): the app writes `/` on purpose, and the test expected `\` on Windows. **Fixed in the test, stated openly** (the app is right). New merge + build started.
+- **Tests:**
+  - `tests/shortcut.rs`: HARD written keys 10,000 (0 wrong, 87 % shapes), held-out seed 8080801 10,000 (0 wrong); 2,000 random change runs held-out (0 wrong); 2 broken versions caught (Alt+Space allowed; old keys not given back).
+  - vitest `tests/shortcut.test.ts`: 10,000 key presses, 0 wrong. That input has only 224 possible shapes, all covered, so the 60 % share can't apply (said openly).
+  - Totals: vitest 41 files 346 passed / 1 skipped; tsc clean; desktop `cargo test` 269 passed / 0 failed; clippy 7 warnings before and after (none new); `scripts/shot_shortcut.cjs` all checks pass (ask box 600 × 440 light/dark; Settings 1280/390 light/dark; taken state).
+- **Not done / blocked:** the real shortcut, tray and ask window can only be tried on Windows (the PX13 / the installer): global keys can't be pressed in this container. Things to check on the PX13: the keys work over Excel; a click outside hides the box; the tray menu; Quit.
+- **Waiting on Ali:** save `SCREENS_SIGNING_KEY` (file sent); "OK build" for the installer with packed Python; try the shortcut on the PX13 once the build is green.
+- **Next step:** read the new Windows run (link in the chat). If green, Ali installs it and tries Ctrl+Alt+Space over Excel. If red, read the log first; never "fix the test" unless the test's rule is wrong, and say so.
+- **Lesson:** Lesson 87 — One shortcut from any program, and two chats that got the same name.
+
+### 2026-12-08 (35) — Phone link voice/sync + phone screens U5–U7; signing key; shortcut K1+Q1 combined; merge to main
+- **Done:**
+  - Phone link (Rust `phone_app.rs`): requests `voice` (sound file in base64, safe file name, written once per id via `queue::Seen`, saved in `data/phone/voice`), `result` (the transcript back), `sync` (saved chats + the ticked libraries' passages, `library.py op_offline`). Settings → Phone: "Kept on the phone" (tick libraries, sizes add up: 3.1 + 84.2 + 9.6 = 96.9 MB) and "Arrived from the phone" (done / failed / waiting / being written). Commands `phone_keep_view`, `phone_keep_set`, `phone_arrived`.
+  - Phone screens (`src/PhoneApp.tsx`, logic in `src/phoneMode.ts`), opened with `?phone` (`&net=off`, `&screen=queue`): home tiles, ask, saved chats, library search offline (U5), waiting list waiting → sent → done with the 🔔 told once (U6/U7). Example data until the phone shell exists.
+  - Signing key: new Ed25519 pair; public half in `app/desktop/src-tauri/tester_public_key.txt` (test checks it's valid and a signed bundle verifies). Private half given to Ali as a file to save as GitHub secret `SCREENS_SIGNING_KEY` (never committed).
+  - Shortcut: options page (K/Q) → Ali picked **K1 + Q1** → combined page with What I understood S1–S9: https://claude.ai/artifact/SW3ZxUHVfzFBn5iL2ctcvy (`mockups/shortcut_combined.html`).
+  - Bug found and fixed: the example link in phone mode stopped after React's development re-start (timers cleared but ids kept as "on the way") → the cleanup now forgets both. Test-rule correction stated openly: the phoneMode generator called sent → failed "backwards"; failure is a real side branch, so the rule was wrong, not the code.
+- **Tests:** vitest 40 files 342 passed / 1 skipped (phoneMode: 10,000 + held-out seed 55501 pass, 2 broken versions caught); tsc clean; desktop `cargo test` 263 passed / 0 failed (phone_requests generator + real library); pytest transcribe 17 passed / 1 skipped, library 23 passed / 2 skipped; `scripts/shot_phone_screens.cjs` all checks pass (390 light/dark + Settings 1280/390).
+- **Not done / blocked:** the real phone shell/APK (needs the PX13 + Android build); the phone screens use example data until then. PX13 real-speed checks still open.
+- **Waiting on Ali:** (1) ~~OK on the shortcut page~~ given: Ali ticked S1–S9; (2) save the private key file as GitHub secret `SCREENS_SIGNING_KEY`, then delete the file; (3) "OK build" for the Windows installer with packed Python.
+- **Next step:** if Ali OKs S1–S9, build the system-wide shortcut (Tauri global-shortcut plugin, pinned version, MIT/Apache) + the ask box window + Settings → Shortcuts; tests for "keys taken".
+- **Lesson:** Lesson 86 — A waiting list that never loses or repeats a question.
+
 ### 2026-12-08 (34) — "Not sure" marks N-E built (Ali's OK U1–U8)
 - **Done:** doubted words (chance < 42 %) are coral + underlined, and pressing one plays its line. A thin coral edge with no fill marks lines the line rule doubts; Arabic has its own rule (−0.07 / 0.04). The whole-line fill and the "not sure" tag are gone, and the key above the text explains both marks. The list says "N to check". Word/PDF/SRT stay plain. Files:
   - helper: `app/sidecar/transcribe/transcribe.py` (`doubted_words`, `is_sure` per language, `doubt` in pieces);

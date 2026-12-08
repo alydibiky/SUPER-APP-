@@ -158,7 +158,8 @@ fn launch(sc: &SECURITY_CAPABILITIES, python: &Path, runner: &Path, dir: &Path, 
         si.lpAttributeList = list;
 
         let q = |p: &Path| format!("\"{}\"", p.display());
-        let mut cmd = w(format!("{} -I {} {}", q(python), q(runner), q(dir)));
+        // -X utf8: Arabic in and out of the run (-I ignores PYTHONIOENCODING; Windows pipes are cp1252 otherwise)
+        let mut cmd = w(format!("{} -X utf8 -I {} {}", q(python), q(runner), q(dir)));
         let sysroot = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into());
         let tmp = dir.join("tmp");
         let py_dir = python.parent().map(|d| d.display().to_string()).unwrap_or_default();

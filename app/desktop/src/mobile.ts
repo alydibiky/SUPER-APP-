@@ -11,6 +11,7 @@ export interface MChat { id: string; title: string; updated_ms: number; waiting?
 export interface MTurn { who: "you" | "app"; text: string; waiting?: boolean; error?: string | null }
 export interface MVoice { id: string; name: string; bytes: number; made_ms: number; state: "waiting" | "sent" | "reading" | "done" | "failed"; error: string; lines: { start: number; end: number; text: string; sure: boolean; doubt?: number[] }[] }
 export interface MLib { id: string; name: string; kept: boolean; have: number; total: number; mb: number }
+export interface MQItem { id: string; kind: "Question" | "Voice" | "Photo"; label: string; state: "Waiting" | "Sent" | "Done"; made_ms: number }
 export interface MHit { lib: string; book: string; page: string; text: string }
 
 /** What the status line says (U4): which way the phone reaches the laptop, or that it can't. */
@@ -86,6 +87,19 @@ export async function mAddVoice(name: string, bytes: Uint8Array): Promise<string
   pv.voices = [{ id, name, bytes: bytes.length, made_ms: NOW, state: "waiting", error: "", lines: [] }, ...pv.voices];
   return id;
 }
+export async function mQueue(): Promise<MQItem[]> {
+  if (inTauri()) return invoke("mobile_queue");
+  return [
+    { id: "q1", kind: "Question", label: "And at 14 m?", state: "Waiting", made_ms: NOW - 60_000 },
+    { id: "v3", kind: "Voice", label: "Voice note 15-18.m4a", state: "Waiting", made_ms: NOW - 120_000 },
+    { id: "v2", kind: "Voice", label: "PTT-20261208-WA0003.opus", state: "Sent", made_ms: NOW - 300_000 },
+    { id: "v1", kind: "Voice", label: "Site call 07-12.m4a", state: "Done", made_ms: NOW - 1_200_000 },
+  ];
+}
+/** The waiting list's tag (U7): waiting → sent → done. */
+export function queueStep(s: MQItem["state"]): "mb.vWaiting" | "mb.vSent" | "mb.vDone" {
+  return s === "Waiting" ? "mb.vWaiting" : s === "Sent" ? "mb.vSent" : "mb.vDone";
+}
 export async function mLibs(): Promise<MLib[]> { return inTauri() ? invoke("mobile_libs") : pv.libs.map((l) => ({ ...l })); }
 export async function mKeep(id: string, keep: boolean): Promise<MLib[]> {
   if (inTauri()) return invoke("mobile_keep", { id, keep });
@@ -100,7 +114,31 @@ export async function mSearch(q: string, lib: string | null): Promise<MHit[]> {
 /** Pair with the laptop: the QR's text, or the 6-digit code (U1). The laptop still asks Allow. */
 export async function mPair(qrOrCode: string): Promise<{ ok: boolean; emojis: string; why: string }> {
   if (inTauri()) return invoke("mobile_pair", { proof: qrOrCode });
-  return { ok: true, emojis: "🐪 ⚓ 🌙 🔧", why: "" };
+  // Preview: like the phone the first time — a QR pairs, a 6-digit code needs a QR first, anything else is not a code.
+  const v = qrOrCode.trim();
+  if (/^superapp1-/i.test(v)) return { ok: true, emojis: "🐪 ⚓ 🌙 🔧", why: "" };
+  return { ok: false, emojis: "", why: /^\d{6}$/.test(v.replace(/\s/g, "")) ? "scan_first" : "not_a_code" };
+}
+/** Pairing by QR (U1): the phone's camera reads the laptop's QR (Tauri barcode-scanner plugin, phone builds only).
+ *  "" = cancelled; "camera" = no camera permission. Preview: a sample QR text. */
+export async function mScan(): Promise<string> {
+  if (!inTauri()) return "SUPERAPP1-" + "ab".repeat(32) + "-" + "cd".repeat(32);
+  try {
+    const p = await invoke<{ camera: string }>("plugin:barcode-scanner|request_permissions");  // the plugin answers { camera }
+    if (p?.camera !== "granted") return "camera";
+    const r = await invoke<{ content: string }>("plugin:barcode-scanner|scan", { windowed: false, formats: ["QR_CODE"] });
+    return r?.content ?? "";
+  } catch { return ""; }
+}
+/** Which line to show after a failed pairing: the known reasons have their own; anything else the general one. */
+export type PairWhy = "mb.scan_first" | "mb.not_a_code" | "mb.camera" | "mb.pairFail";
+export function pairWhyKey(why: string): PairWhy {
+  return why === "scan_first" ? "mb.scan_first" : why === "not_a_code" ? "mb.not_a_code" : why === "camera" ? "mb.camera" : "mb.pairFail";
 }
 /** Previews and screenshots only: show another status line (Wi-Fi, tunnel, no line, not paired). */
 export function setPreviewLine(line: LineState) { pv.state = { ...pv.state, line }; }
+// Preview only: "?phone&line=unpaired" (or wifi, none…) opens the phone screens on that status line.
+if (typeof location !== "undefined") {
+  const want = new URLSearchParams(location.search).get("line");
+  if (want && ["connected", "wifi", "tunnel", "none", "unpaired"].includes(want)) setPreviewLine(want as LineState);
+}

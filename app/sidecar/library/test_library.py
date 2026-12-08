@@ -509,6 +509,29 @@ class LibraryTests(unittest.TestCase):
         finally:
             shutil.rmtree(d, ignore_errors=True)
 
+    def test_offline_copy_for_the_phone(self):
+        # Ali's F5 / U5: every passage, with the page as the book shows it and the index's own words
+        d = tempfile.mkdtemp(prefix="lib_")
+        try:
+            lib = os.path.join(d, "lib")
+            txt = os.path.join(d, "Rigging notes.txt")
+            open(txt, "w", encoding="utf-8").write(("الونش 100 طن: افحص الشاكل قبل الرفع. Check the winch brake. " * 300).strip())
+            L.run({"op": "add", "files": [txt]}, lib)
+            out = L.run({"op": "offline"}, lib)["passages"]
+            db = sqlite3.connect(os.path.join(lib, L.DB_NAME))
+            self.assertEqual(len(out), db.execute("SELECT COUNT(*) FROM passages").fetchone()[0])
+            db.close()
+            self.assertTrue(len(out) > 1)
+            for p in out:
+                self.assertEqual(p["book"], "Rigging notes")
+                self.assertEqual(p["words"], L.words(p["text"]))
+            labels = {p["page"] for p in out}
+            hit = L.run({"op": "search", "question": "winch brake", "limit": 1}, lib)["results"][0]
+            self.assertIn(hit["label"], labels)  # the phone shows the same page names as the laptop
+            self.assertEqual(L.run({"op": "offline"}, os.path.join(d, "empty"))["passages"], [])
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
     def test_screen_parts(self):
         """LIB-U2/U5/U6/U8/U9 + the page of a Word book: what the screens are drawn from."""
         import subprocess

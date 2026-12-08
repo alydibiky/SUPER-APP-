@@ -14,6 +14,7 @@ import { StrengthScreen } from "./StrengthScreen";
 import { ActivityScreen } from "./ActivityScreen";
 import { LibrariesScreen } from "./LibrariesScreen";
 import { OcrBar } from "./OcrParts";
+import { PhoneBar } from "./PhoneSection";
 import { onChat } from "./chat";
 import { TranscriberScreen } from "./TranscriberScreen";
 import { PdfScreen } from "./PdfScreen";
@@ -22,6 +23,7 @@ import { AssistantsScreen } from "./AssistantsScreen";
 import { OrganizerScreen, ProjectScreen } from "./OrganizerScreen";
 import { Palette } from "./Palette";
 import { listChats, onChatsChanged } from "./chat";
+import { onOpenChat, onOpenSettings } from "./shortcut";
 import { understand } from "./orders";
 import { addEntry, realDeps, run, type Go } from "./organizer";
 import { localDigits, plural, t, times, type Key, type Lang } from "./i18n";
@@ -113,6 +115,15 @@ export function App() {
     let alive = true;
     onChatsChanged(() => setChatTick((n) => n + 1)).then((f) => { if (alive) off = f; else f(); });
     return () => { alive = false; off?.(); };
+  }, []);
+  // K1 + Q1: the ask box's "Open in the app" opens its chat here; the clock icon's "Shortcut settings…" opens Settings
+  useEffect(() => {
+    const offs: (() => void)[] = [];
+    let alive = true;
+    const keep = (p: Promise<() => void>) => p.then((f) => { if (alive) offs.push(f); else f(); });
+    keep(onOpenChat((id) => { setOrg(false); setChatOpen((o) => ({ id, n: (o?.n ?? 0) + 1 })); setPlace("chat"); }));
+    keep(onOpenSettings(() => { setFeature("settings"); setPlace("all"); setTimeout(() => document.getElementById("set-keys")?.scrollIntoView({ block: "start" }), 50); }));
+    return () => { alive = false; offs.forEach((f) => f()); };
   }, []);
   // Saved chats: the side list asks the chat screen to open one or start fresh; the screen says when it saved.
   const [chatOpen, setChatOpen] = useState<{ id: string; n: number } | null>(null);
@@ -352,6 +363,7 @@ export function App() {
         <span>{plural(lang, "models", status?.models.length ?? 0)}</span>
         <span data-testid="status-mode">{manual ? t(lang, "mdl.manualStatus", { model: manual }) : t(lang, "mdl.auto")}</span>
         <OcrBar lang={lang} />
+        <PhoneBar lang={lang} />
         {status?.preview && <span className="tag">{t(lang, "ui.demo")}</span>}
         <span className="grow" />
         <span>{n(0)}.{n(1)}.{n(0)}</span>

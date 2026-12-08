@@ -225,8 +225,8 @@ pub fn build(python: &Path, maker: &Path, out: &Path, templates: &Path, browser:
 #[allow(clippy::too_many_arguments)]
 fn build_with(python: &Path, maker: &Path, out: &Path, templates: &Path, browser: Option<&Path>, brand: Option<&Path>, spec: &Value, looks: Option<String>, office: Option<&Path>) -> Result<Value, String> {
     std::fs::create_dir_all(out).map_err(|e| format!("disk: {e}"))?;
-    let mut cmd = Command::new(python);
-    cmd.arg("-I").arg(maker).arg(out).arg(templates);
+    let mut cmd = crate::code_tool::py_cmd(python);
+    cmd.arg(maker).arg(out).arg(templates);
     if let Some(l) = looks { cmd.arg(format!("--looks={l}")); }
     if let Some(b) = browser { cmd.arg(format!("--browser={}", b.display())); }
     if let Some(b) = brand.filter(|b| b.is_dir()) { cmd.arg(format!("--brand={}", b.display())); }

@@ -265,3 +265,27 @@ fn chat_desk_saves_and_reopens() {
     assert!(dir.join("trash").read_dir().unwrap().count() == 1);
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// Found while building the ask box (2026-12-08): the window, the phone and the ask box each have their own store on
+/// the same chats folder. Each store counted on its own, so two new chats made in the same millisecond got the same
+/// id and the second overwrote the first. 3 stores × 400 new chats, as fast as possible: every id differs.
+#[test]
+fn stores_on_one_folder_never_give_the_same_id() {
+    let d = std::env::temp_dir().join(format!("sa_ids_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    let stores: Vec<_> = (0..3).map(|_| superapp_desktop_lib::chats::ChatStore::new(d.clone())).collect();
+    let mut seen = std::collections::HashSet::new();
+    for _ in 0..400 {
+        for s in &stores {
+            assert!(seen.insert(s.new_id()), "an id was given twice");
+        }
+    }
+    // and from threads at the same moment
+    let ids: Vec<String> = std::thread::scope(|sc| {
+        let hs: Vec<_> = (0..4).map(|_| sc.spawn(|| { let s = superapp_desktop_lib::chats::ChatStore::new(d.clone()); (0..300).map(|_| s.new_id()).collect::<Vec<_>>() })).collect();
+        hs.into_iter().flat_map(|h| h.join().unwrap()).collect()
+    });
+    let n = ids.len();
+    assert_eq!(ids.into_iter().collect::<std::collections::HashSet<_>>().len(), n);
+    let _ = std::fs::remove_dir_all(&d);
+}

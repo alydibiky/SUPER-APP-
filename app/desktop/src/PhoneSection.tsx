@@ -2,13 +2,21 @@
 // Off: one button. On: ready line, route, the Windows network steps, "Pair a phone" → QR + 6-digit code that
 // changes every 60 s → the phone asks → 4 emojis + Allow / Refuse → the paired phones, each with Remove… (asks first).
 import { useEffect, useState } from "react";
-import { phoneAnswer, phoneCancel, phoneOn, phonePair, phoneRemove, phoneView, whenText, type PhoneView } from "./phone";
+import { phoneAnswer, phoneArrived, phoneCancel, phoneKeepSet, phoneKeepView, phoneOn, phonePair, phoneRemove, phoneView, whenText, type Arrived, type KeepView, type PhoneView } from "./phone";
+import { mmss, phoneBarKey } from "./phone";
 import { t, type Lang } from "./i18n";
 
 export function PhoneSection({ lang }: { lang: Lang }) {
   const [v, setV] = useState<PhoneView | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const [keep, setKeep] = useState<KeepView | null>(null);
+  const [arrived, setArrived] = useState<Arrived[]>([]);
+  useEffect(() => {
+    // U5 / U7: read once when the section opens (the sizes run the library helper)
+    phoneKeepView().then(setKeep).catch(() => {});
+    phoneArrived().then(setArrived).catch(() => {});
+  }, []);
   useEffect(() => {
     let alive = true;
     const poll = () => phoneView().then((x) => { if (alive) setV(x); }).catch(() => {});
@@ -96,8 +104,50 @@ export function PhoneSection({ lang }: { lang: Lang }) {
             </div>
           )}
           {note && <p className="warn small" role="status">{note}</p>}
+          {keep && (
+            <div className="phone-keep" data-testid="phone-keep">
+              <h3 className="small">{t(lang, "phone.keepTitle")}</h3>
+              <p className="mute small">{t(lang, "phone.keepSub")}</p>
+              <label><input type="checkbox" checked disabled /> {t(lang, "phone.keepChats", { n: keep.chats })} <span className="tag t-ok">{keep.chats_mb} MB</span></label>
+              {keep.libs.map((l) => (
+                <label key={l.name} data-testid="phone-keep-lib">
+                  <input type="checkbox" checked={l.on} onChange={() => {
+                    const names = keep.libs.filter((x) => (x.name === l.name ? !x.on : x.on)).map((x) => x.name);
+                    phoneKeepSet(names).then(setKeep).catch((e) => setNote(String(e)));
+                  }} />
+                  📚 {l.name}
+                  {l.on && l.mb !== null && <span className="tag t-ok">{t(lang, "phone.keepBooks", { n: l.books })} · {l.mb} MB</span>}
+                  {l.failed && <span className="tag t-warn">{t(lang, "phone.keepFailed")}</span>}
+                </label>
+              ))}
+              <p className="small" data-testid="phone-keep-total"><b>{t(lang, "phone.keepTotal", { mb: keep.total_mb })}</b></p>
+            </div>
+          )}
+          <h3 className="small">{t(lang, "phone.arrivedTitle")}</h3>
+          {arrived.length === 0 && <p className="mute small">{t(lang, "phone.arrivedNone")}</p>}
+          {arrived.map((a) => (
+            <div className="setrow wrap" key={a.id} data-testid="phone-arrived">
+              <span className="grow" dir="auto">🎙 {a.name}{a.seconds ? ` · ${mmss(a.seconds)}` : ""}</span>
+              <span className={"tag " + (a.state === "done" ? "t-ok" : a.state === "failed" ? "t-warn" : "t-dl")}>{t(lang, a.state === "done" ? "pm.state.done" : a.state === "failed" ? "pm.state.failed" : a.state === "waiting" ? "pm.state.waiting" : "phone.writing")}</span>
+            </div>
+          ))}
+          {arrived.length > 0 && <p className="mute small">{t(lang, "phone.arrivedHelp")}</p>}
         </>
       )}
     </section>
   );
+}
+
+/** U4: the status bar's "Phone: Wi-Fi / tunnel" (checks every 15 s; nothing when no phone was heard from lately). */
+export function PhoneBar({ lang }: { lang: Lang }) {
+  const [key, setKey] = useState<ReturnType<typeof phoneBarKey>>(null);
+  useEffect(() => {
+    let live = true;
+    const look = () => { phoneView().then((v) => { if (live) setKey(phoneBarKey(v, Date.now())); }).catch(() => {}); };
+    look();
+    const iv = setInterval(look, 15_000);
+    return () => { live = false; clearInterval(iv); };
+  }, []);
+  if (!key) return null;
+  return <span data-testid="phone-bar">📱 {t(lang, key)}</span>;
 }

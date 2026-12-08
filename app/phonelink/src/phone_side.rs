@@ -11,7 +11,7 @@
 //! - Waiting list (U7): first in, first out; a failed send waits longer and is tried again; the same id is never
 //!   done twice on the laptop.
 
-use crate::offline::{self, Hit, Passage, Saved, SavedChat, SavedLib};
+use crate::offline::{self, Hit, Saved, SavedChat};
 use crate::queue::{Kind, Queue, State};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -51,7 +51,7 @@ pub struct Voice {
     pub lines: Vec<Value>,
 }
 
-/// One library Ali chose to keep on the phone.
+/// One library kept on the phone (its name is its id: the laptop's `sync` names libraries).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LibCopy {
     pub id: String,
@@ -70,6 +70,9 @@ pub struct Mine {
     pub libs_there: Vec<(String, String)>,
     pub keep: Vec<LibCopy>,
     pub last_sync_ms: u64,
+    /// libraries were ticked on the phone (otherwise the laptop's ticks in Settings → Phone link are used)
+    #[serde(default)]
+    pub chose: bool,
 }
 
 /// The phone's state, kept in one folder: `saved.json`, `queue.json`, `mine.json`, `voice/`.
@@ -80,9 +83,10 @@ pub struct PhoneCore {
     pub mine: Mine,
 }
 
-/// What the "Phone: …" line says (U4).
+/// What one round learned about the line (U4). `Quiet`: nothing needed sending this round, so nothing was
+/// learned — the screen keeps what it showed (rounds run every 5 s, the sync only every minute).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub enum Line { Connected, NoLine }
+pub enum Line { Connected, NoLine, Quiet }
 
 fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let tmp = path.with_extension("tmp");
@@ -210,11 +214,12 @@ impl PhoneCore {
                 }
             }
             Kind::Voice => {
-                let rec = parts.iter().rev().find_map(|p| p.get("rec").and_then(|r| r.as_str()).map(str::to_string));
+                // the laptop answers {"voice": its Transcriber id} (phone_app.rs)
+                let rec = parts.iter().rev().find_map(|p| p.get("voice").and_then(|r| r.as_str()).map(str::to_string));
                 let Some(v) = self.mine.voices.iter_mut().find(|v| v.id == id) else { return };
                 match (rec, err.as_deref()) {
                     (Some(r), _) => { v.rec = Some(r); v.state = "sent".into(); self.queue.sent(id); }
-                    (None, Some(e @ ("empty" | "too_big" | "bad"))) => {
+                    (None, Some(e @ ("empty" | "too_big" | "bad" | "not_sound"))) => {
                         v.state = "failed".into(); v.error = e.into(); self.queue.done(id, "");
                     }
                     _ => self.queue.failed(id, now),
@@ -229,13 +234,15 @@ impl PhoneCore {
     pub fn polls(&self) -> Vec<(String, Value)> {
         self.mine.voices.iter()
             .filter(|v| matches!(v.state.as_str(), "sent" | "reading"))
-            .filter_map(|v| Some((v.id.clone(), json!({ "t": "voice_state", "rec": v.rec.clone()? }))))
+            .filter_map(|v| Some((v.id.clone(), json!({ "t": "result", "voice": v.rec.clone()? }))))
             .collect()
     }
 
     pub fn on_poll(&mut self, id: &str, reply: Result<Vec<Value>, String>, now: u64) {
         let Ok(parts) = reply else { return };
-        let Some(p) = parts.last() else { return };
+        let Some(last) = parts.last() else { return };
+        // {"result": {state, error, lines}} or {"error": …}
+        let p = last.get("result").unwrap_or(last);
         let Some(v) = self.mine.voices.iter_mut().find(|v| v.id == id) else { return };
         match p.get("state").and_then(|s| s.as_str()) {
             Some("done") => {
@@ -262,59 +269,53 @@ impl PhoneCore {
         self.keep();
     }
 
-    /// The laptop's chats and library list (`sync`): the saved copy is replaced by the laptop's (it holds both
-    /// sides' turns); questions not answered yet stay on the phone.
+    /// What `sync` asks for: the libraries ticked on the phone, or (never ticked here) the laptop's own ticks
+    /// from Settings → Phone link.
+    pub fn sync_body(&self) -> Value {
+        if self.mine.chose { json!({ "t": "sync", "libs": self.mine.keep.iter().map(|k| &k.name).collect::<Vec<_>>() }) } else { json!({ "t": "sync" }) }
+    }
+
+    /// The laptop's offline copy (`sync` → {"saved": {chats, libs}, "libraries": [names]}): the saved copy is
+    /// replaced by the laptop's (it holds both sides' turns); questions not answered yet stay on the phone.
+    /// Too big for one reply: the old copy stays.
     pub fn on_sync(&mut self, reply: Vec<Value>, now: u64) -> bool {
-        let Some(p) = reply.iter().rev().find(|p| p.get("chats").is_some()) else { return false };
-        let Ok(chats) = serde_json::from_value::<Vec<SavedChat>>(p["chats"].clone()) else { return false };
-        self.saved.chats = chats;
+        let Some(p) = reply.iter().rev().find(|p| p.get("saved").is_some()) else { return false };
+        let Ok(saved) = serde_json::from_value::<Saved>(p["saved"].clone()) else { return false };
+        self.saved.chats = saved.chats;
         self.saved.updated_ms = now;
-        self.mine.libs_there = p["libs"].as_array().into_iter().flatten()
-            .filter_map(|l| Some((l["id"].as_str()?.to_string(), l["name"].as_str()?.to_string()))).collect();
-        // a kept library removed on the laptop stays on the phone (Ali removes it himself)
+        // libraries that came complete replace the old copy; a kept one that didn't come (removed on the
+        // laptop, or not readable now) stays as it was
+        for l in saved.libs {
+            self.saved.libs.retain(|x| x.name != l.name);
+            if !self.mine.keep.iter().any(|k| k.name == l.name) {
+                if self.mine.chose { continue; }
+                self.mine.keep.push(LibCopy { id: l.name.clone(), name: l.name.clone(), next: None, total: 0 });
+            }
+            if let Some(k) = self.mine.keep.iter_mut().find(|k| k.name == l.name) { k.total = l.passages.len() as u64; k.next = None; }
+            self.saved.libs.push(l);
+        }
+        self.mine.libs_there = p["libraries"].as_array().into_iter().flatten().filter_map(|n| n.as_str()).map(|n| (n.to_string(), n.to_string())).collect();
         self.mine.last_sync_ms = now;
         self.keep();
         true
     }
 
-    /// Keep a library on the phone (U5). Its passages come in pieces with `lib_requests`.
+    /// Keep a library on the phone (U5); it comes whole with the next `sync`. `id` is the library's name.
     pub fn keep_lib(&mut self, id: &str) -> bool {
-        let Some((_, name)) = self.mine.libs_there.iter().find(|(i, _)| i == id).cloned() else { return false };
+        if !self.mine.libs_there.iter().any(|(i, _)| i == id) { return false; }
         if !self.mine.keep.iter().any(|k| k.id == id) {
-            self.mine.keep.push(LibCopy { id: id.into(), name: name.clone(), next: Some(0), total: 0 });
-            self.saved.libs.retain(|l| l.name != name);
-            self.saved.libs.push(SavedLib { name, passages: vec![] });
+            self.mine.keep.push(LibCopy { id: id.into(), name: id.into(), next: Some(0), total: 0 });
         }
+        self.mine.chose = true;
+        self.mine.last_sync_ms = 0; // ask for it at the next round
         self.keep();
         true
     }
 
     pub fn drop_lib(&mut self, id: &str) {
-        if let Some(k) = self.mine.keep.iter().find(|k| k.id == id).cloned() {
-            self.saved.libs.retain(|l| l.name != k.name);
-        }
+        self.saved.libs.retain(|l| l.name != id);
         self.mine.keep.retain(|k| k.id != id);
-        self.keep();
-    }
-
-    /// The next piece of each kept library that is not complete.
-    pub fn lib_requests(&self) -> Vec<(String, Value)> {
-        self.mine.keep.iter().filter_map(|k| Some((k.id.clone(), json!({ "t": "lib", "id": k.id, "after": k.next? })))).collect()
-    }
-
-    pub fn on_lib(&mut self, id: &str, reply: Vec<Value>) {
-        let Some(p) = reply.iter().rev().find(|p| p.get("passages").is_some()) else { return };
-        let Some(k) = self.mine.keep.iter_mut().find(|k| k.id == id) else { return };
-        let Ok(ps) = serde_json::from_value::<Vec<Passage>>(p["passages"].clone()) else { return };
-        let name = k.name.clone();
-        let lib = match self.saved.libs.iter_mut().find(|l| l.name == name) {
-            Some(l) => l,
-            None => { self.saved.libs.push(SavedLib { name: name.clone(), passages: vec![] }); self.saved.libs.last_mut().unwrap() }
-        };
-        if k.next == Some(0) { lib.passages.clear(); } // a fresh copy starts clean
-        lib.passages.extend(ps);
-        k.total = p["total"].as_u64().unwrap_or(k.total);
-        k.next = p["next"].as_u64();
+        self.mine.chose = true;
         self.keep();
     }
 
@@ -358,7 +359,7 @@ fn add_turns(saved: &mut Saved, chat: &str, q: &str, answer: &str, now: u64) {
 
 /// One round with the laptop: sync (every `sync_every_ms`), send what waits (oldest first), ask how far voice
 /// notes are, fetch the next piece of kept libraries. `send` is the real link (or a test's fake laptop).
-/// Returns whether the laptop answered at all.
+/// Returns whether the laptop answered at all (`Quiet` when nothing was sent).
 pub async fn pump<F, Fut>(core: &std::sync::Mutex<PhoneCore>, now: u64, sync_every_ms: u64, send: F) -> Line
 where
     F: Fn(Value) -> Fut,
@@ -366,8 +367,10 @@ where
 {
     let due_sync = { let c = core.lock().unwrap(); now.saturating_sub(c.mine.last_sync_ms) >= sync_every_ms || c.mine.last_sync_ms == 0 };
     let mut line = Line::NoLine;
+    let mut tried = due_sync;
     if due_sync {
-        if let Ok(r) = send(json!({ "t": "sync" })).await { line = Line::Connected; core.lock().unwrap().on_sync(r, now); }
+        let body = core.lock().unwrap().sync_body();
+        if let Ok(r) = send(body).await { line = Line::Connected; core.lock().unwrap().on_sync(r, now); }
     }
     // a line again: everything waiting may go now
     if line == Line::Connected { core.lock().unwrap().queue.online(now); }
@@ -375,6 +378,7 @@ where
     loop {
         let next = core.lock().unwrap().next_send(now);
         let Some((id, body)) = next else { break };
+        tried = true;
         let r = send(body).await;
         if r.is_ok() { line = Line::Connected; }
         let failed = r.is_err();
@@ -385,14 +389,11 @@ where
     if line == Line::Connected || !due_sync {
         let polls = core.lock().unwrap().polls();
         for (id, body) in polls {
+            tried = true;
             let r = send(body).await;
             if r.is_ok() { line = Line::Connected; }
             core.lock().unwrap().on_poll(&id, r, now);
         }
-        let libs = core.lock().unwrap().lib_requests();
-        for (id, body) in libs {
-            if let Ok(r) = send(body).await { line = Line::Connected; core.lock().unwrap().on_lib(&id, r); }
-        }
     }
-    line
+    if tried { line } else { Line::Quiet }
 }

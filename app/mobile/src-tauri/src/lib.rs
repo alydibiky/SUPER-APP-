@@ -59,8 +59,15 @@ impl App {
     pub async fn round(&self) {
         let Some(addr) = self.laptop_addr() else { return };
         let Ok(phone) = self.phone().await else { *self.line.lock().unwrap() = "none"; return };
-        let line = pump(&self.core, now_ms(), 60_000, |b| { let a = addr.clone(); async move { phone.request(a, b).await } }).await;
-        *self.line.lock().unwrap() = if line == Line::Connected { "connected" } else { "none" };
+        let way = std::sync::Mutex::new("connected");
+        let line = pump(&self.core, now_ms(), 60_000, |b| {
+            let a = addr.clone();
+            let way = &way;
+            async move { phone.request_on(a, b).await.map(|(out, w)| { *way.lock().unwrap() = w; out }) }
+        }).await;
+        // U4: "Connected · Wi-Fi" at home, "Connected · tunnel" away; a quiet round keeps what was shown
+        let w = *way.lock().unwrap();
+        match line { Line::Connected => *self.line.lock().unwrap() = w, Line::NoLine => *self.line.lock().unwrap() = "none", Line::Quiet => {} }
     }
 
     pub fn state(&self) -> Value {
@@ -134,6 +141,11 @@ type St<'a> = tauri::State<'a, Arc<App>>;
     s.core.lock().unwrap().add_voice(&name, &bytes, now_ms()).map_err(str::to_string)
 }
 #[tauri::command] fn mobile_libs(s: St) -> Value { s.libs() }
+/// The waiting list (U7), newest first: questions and voice notes, waiting → sent → done.
+#[tauri::command] fn mobile_queue(s: St) -> Value {
+    let c = s.core.lock().unwrap();
+    json!(c.queue.items.iter().rev().take(50).map(|i| json!({ "id": i.id, "kind": i.kind, "label": i.label, "state": i.state, "made_ms": i.made_ms })).collect::<Vec<_>>())
+}
 #[tauri::command] fn mobile_keep(s: St, id: String, keep: bool) -> Value {
     { let mut c = s.core.lock().unwrap(); if keep { c.keep_lib(&id); } else { c.drop_lib(&id); } }
     s.libs()
@@ -147,8 +159,10 @@ type St<'a> = tauri::State<'a, Arc<App>>;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        .setup(|app| {
+    let b = tauri::Builder::default();
+    #[cfg(mobile)]
+    let b = b.plugin(tauri_plugin_barcode_scanner::init());
+    b.setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
             let a = Arc::new(App::new(dir));
@@ -161,7 +175,7 @@ pub fn run() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![mobile_state, mobile_chats, mobile_chat, mobile_ask, mobile_voices, mobile_voice, mobile_libs, mobile_keep, mobile_search, mobile_pair])
+        .invoke_handler(tauri::generate_handler![mobile_state, mobile_chats, mobile_chat, mobile_ask, mobile_voices, mobile_voice, mobile_libs, mobile_queue, mobile_keep, mobile_search, mobile_pair])
         .run(tauri::generate_context!())
         .expect("the phone app could not start");
 }

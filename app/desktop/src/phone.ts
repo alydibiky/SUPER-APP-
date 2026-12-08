@@ -4,7 +4,18 @@
 import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "./engine";
 
-export interface PhoneDevice { id: string; name: string; paired_ms: number; seen_ms: number }
+export interface PhoneDevice { id: string; name: string; paired_ms: number; seen_ms: number; way?: string }
+
+/** U4, the laptop's status bar: "Phone: Wi-Fi" / "Phone: tunnel" while a paired phone was heard from in the last
+ *  2.5 minutes (the phone checks in every minute); nothing otherwise. The latest-seen phone decides. */
+export const PHONE_BAR_MS = 150_000;
+export function phoneBarKey(v: Pick<PhoneView, "on" | "devices">, now: number): "phone.barWifi" | "phone.barTunnel" | null {
+  if (!v.on) return null;
+  const recent = v.devices.filter((d) => (d.way === "wifi" || d.way === "tunnel") && d.seen_ms <= now + 5_000 && now - d.seen_ms <= PHONE_BAR_MS);
+  if (!recent.length) return null;
+  const last = recent.reduce((a, b) => (b.seen_ms > a.seen_ms ? b : a));
+  return last.way === "wifi" ? "phone.barWifi" : "phone.barTunnel";
+}
 export interface PhoneView {
   on: boolean; starting: boolean; ready: boolean; error: string | null;
   pair: { qr_svg: string; code: string; code_left: number; left: number } | null;
@@ -40,6 +51,12 @@ function previewPair(): PhoneView["pair"] {
   const el = Date.now() - pairAt;
   if (el > 600_000) { pairAt = 0; return null; }
   return { qr_svg: previewQr(), code: "482 913", code_left: Math.ceil((60_000 - (el % 60_000)) / 1000), left: Math.ceil((600_000 - el) / 1000) };
+}
+
+// Preview only: "?phoneway=tunnel" (or wifi) shows a paired phone heard from just now, for the status bar.
+if (typeof location !== "undefined") {
+  const w = new URLSearchParams(location.search).get("phoneway");
+  if (w === "wifi" || w === "tunnel") prev = { ...prev, on: true, ready: true, devices: [{ id: PREVIEW_PHONE_ID, name: "Ali's Honor", paired_ms: Date.now() - 86_400_000, seen_ms: Date.now(), way: w }] };
 }
 
 function view(): PhoneView { return { ...prev, pair: previewPair(), devices: [...prev.devices] }; }
@@ -101,3 +118,54 @@ export function whenText(ms: number, now = Date.now()): string {
   const day = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(d.getFullYear() !== n.getFullYear() ? { year: "numeric" } : {}) });
   return `${day}, ${time}`;
 }
+
+// ---------- U5 kept on the phone, U7 arrived from the phone ----------
+
+export interface KeepLib { name: string; on: boolean; books: number; mb: number | null; failed: boolean }
+export interface KeepView { chats: number; chats_mb: number; libs: KeepLib[]; total_mb: number }
+export interface Arrived { id: string; name: string; state: string; added_ms: number; seconds: number }
+
+// the combined page's example: chats 3.1 MB + Crane manuals 84.2 MB + Permits 9.6 MB = 96.9 MB
+const PREVIEW_LIBS: KeepLib[] = [
+  { name: "Crane manuals", on: true, books: 6, mb: 84.2, failed: false },
+  { name: "Permits", on: true, books: 12, mb: 9.6, failed: false },
+  { name: "Study", on: false, books: 0, mb: null, failed: false },
+];
+let prevKeep: KeepView = keepTotals({ chats: 42, chats_mb: 3.1, libs: PREVIEW_LIBS, total_mb: 0 });
+
+/** The total is the chats plus the ticked libraries, worked out (never typed). */
+export function keepTotals(v: KeepView): KeepView {
+  const sum = v.chats_mb + v.libs.filter((l) => l.on).reduce((s, l) => s + (l.mb ?? 0), 0);
+  return { ...v, total_mb: Math.round(sum * 10) / 10 };
+}
+
+export async function phoneKeepView(): Promise<KeepView> {
+  if (inTauri()) return invoke<KeepView>("phone_keep_view");
+  return prevKeep;
+}
+
+export async function phoneKeepSet(libs: string[]): Promise<KeepView> {
+  if (inTauri()) return invoke<KeepView>("phone_keep_set", { libs });
+  const sizes: Record<string, [number, number]> = { "Crane manuals": [6, 84.2], Permits: [12, 9.6], Study: [3, 21.5] };
+  prevKeep = keepTotals({ ...prevKeep, libs: prevKeep.libs.map((l) => {
+    const on = libs.includes(l.name);
+    return { ...l, on, books: on ? sizes[l.name][0] : 0, mb: on ? sizes[l.name][1] : null };
+  }) });
+  return prevKeep;
+}
+
+export async function phoneArrived(): Promise<Arrived[]> {
+  if (inTauri()) return invoke<Arrived[]>("phone_arrived");
+  const t0 = Date.UTC(2026, 11, 8, 15, 20);
+  return [
+    { id: "t3", name: "Voice note · rigging plan", state: "reading", added_ms: t0 - 60_000, seconds: 125 },
+    { id: "t2", name: "Voice note · Al-Sayer call back", state: "done", added_ms: t0 - 120_000, seconds: 48 },
+    { id: "t1", name: "Voice note · GC-15 ground check", state: "done", added_ms: t0 - 180_000, seconds: 72 },
+  ];
+}
+
+/** A voice note's length as "m:ss". Rounded once, then split (59.6 s is "1:00", never "0:00"). */
+export const mmss = (s: number): string => {
+  const r = Math.round(Math.max(0, Number.isFinite(s) ? s : 0));
+  return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, "0")}`;
+};

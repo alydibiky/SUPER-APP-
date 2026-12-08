@@ -15,7 +15,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "=2.8.0", features = [] }
 
 [dependencies]
-tauri = { version = "=2.13.0", features = [] }
+tauri = { version = "=2.13.0", features = ["tray-icon"] }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
 superapp-engine = { path = "../../engine" }
@@ -32,7 +32,7 @@ jiff = { version = "=1.1.0", default-features = false, features = ["std", "tz-sy
 ureq = "=3.5.2"
 # Phone link (Ali's U1, U3–U7, OK 2026-12-08): pairing + the encrypted link (iroh inside, see app/phonelink).
 superapp_phonelink = { path = "../../phonelink" }
-# phone voice notes arrive as base64 inside the link's JSON (already in the lock through Tauri)
+# base64 MIT OR Apache-2.0 (already in the build through Tauri): a voice note from the phone arrives as base64 text
 base64 = "=0.22.1"
 # The QR code shown on Settings → Phone link (MIT OR Apache-2.0), drawn as SVG only. Exact version.
 qrcode = { version = "=0.15.0", default-features = false, features = ["std", "svg"] }
@@ -45,6 +45,8 @@ tauri-plugin-autostart = "=2.7.0"
 tauri-plugin-single-instance = "=2.5.5"
 # DOC-U5 (Ali's OK U1): the 📎 menu's "Files…" / "A folder…" (Windows' own picker, real paths so originals stay untouched).
 tauri-plugin-dialog = "=2.9.0"
+# Ali's K1 + Q1 (2026-12-08): Ctrl+Alt+Space from any program. Official Tauri plugin, MIT OR Apache-2.0.
+tauri-plugin-global-shortcut = "=2.4.1"
 
 # Windows' own safe store for the tester's GitHub key (Microsoft's bindings, MIT OR Apache-2.0).
 [target.'cfg(windows)'.dependencies]

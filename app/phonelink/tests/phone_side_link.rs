@@ -19,7 +19,12 @@ impl Host for Lap {
     fn handle(&self, _p: &str, b: Value, parts: mpsc::UnboundedSender<Value>) {
         let id = b["id"].as_str().unwrap_or("").to_string();
         let out = match b["t"].as_str().unwrap_or("") {
-            "sync" => json!({ "chats": *self.chats.lock().unwrap(), "libs": [{"id": "L1", "name": "Crane manuals"}] }),
+            "sync" => {
+                let t = "LTM 1100 load chart 12 m radius 18.6 t";
+                let want = b["libs"].as_array().is_some_and(|a| a.iter().any(|x| x == "Crane manuals"));
+                let libs = if want { json!([{"name": "Crane manuals", "passages": [{"book": "LTM 1100 manual", "page": "187", "text": t, "words": words(t)}]}]) } else { json!([]) };
+                json!({ "saved": {"updated_ms": 0, "chats": *self.chats.lock().unwrap(), "libs": libs}, "libraries": ["Crane manuals"] })
+            }
             "ask" if !self.seen.lock().unwrap().take(&id) => serde_json::from_str(self.seen.lock().unwrap().result(&id).unwrap()).unwrap(),
             "ask" => {
                 *self.asked.lock().unwrap() += 1;
@@ -31,9 +36,8 @@ impl Host for Lap {
                 let _ = parts.send(json!({"ev": "Piece"}));
                 r
             }
-            "voice" => { *self.voices.lock().unwrap() += 1; assert!(b["data"].as_str().unwrap().len() > 100); json!({"queued": true, "rec": "r1"}) }
-            "voice_state" => json!({"rec": "r1", "state": "done", "lines": [{"start": 0.0, "end": 2.0, "text": "الحمل 48 طن", "sure": false, "doubt": [1]}]}),
-            "lib" => { let t = "LTM 1100 load chart 12 m radius 18.6 t"; json!({"lib": "L1", "name": "Crane manuals", "passages": [{"book": "LTM 1100 manual", "page": "187", "text": t, "words": words(t)}], "next": null, "total": 1}) }
+            "voice" => { *self.voices.lock().unwrap() += 1; assert!(b["data"].as_str().unwrap().len() > 100); json!({"voice": "r1", "state": "waiting"}) }
+            "result" => json!({"result": {"voice": "r1", "state": "done", "lines": [{"start": 0.0, "end": 2.0, "text": "الحمل 48 طن", "sure": false, "doubt": [1]}]}}),
             _ => json!({"error": "not_yet"}),
         };
         let _ = parts.send(out);
@@ -72,9 +76,20 @@ async fn phone_app_over_the_real_link() {
     assert!(matches!(phone.pair(la.clone(), "Ali's Honor", Proof::Qr(qr.token), |_| {}).await.unwrap(), PairEnd::Paired { .. }));
     let send = |b: Value| { let p = &phone; let a = la.clone(); async move { p.request(a, b).await } };
     assert_eq!(pump(&core, 10 * 60_000, 60_000, send).await, Line::Connected);
-    assert!(core.lock().unwrap().keep_lib("L1"));
+    assert!(core.lock().unwrap().keep_lib("Crane manuals"));
     pump(&core, 20 * 60_000, 60_000, send).await;
     pump(&core, 21 * 60_000, 60_000, send).await;
+    // U4: on the same network the phone says "Wi-Fi" (here both ends are on this machine, straight, no relay)
+    let (_, way) = phone.request_on(la.clone(), serde_json::json!({ "t": "ping" })).await.unwrap();
+    assert_eq!(way, "wifi");
+    // …and the laptop notes the same for its status bar ("Phone: Wi-Fi")
+    let mut lap_way = String::new();
+    for _ in 0..40 {
+        lap_way = state.devices.lock().unwrap().list[0].way.clone();
+        if !lap_way.is_empty() { break; }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert_eq!(lap_way, "wifi");
 
     {
     let c = core.lock().unwrap();

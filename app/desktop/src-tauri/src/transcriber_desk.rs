@@ -17,7 +17,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, VecDeque};
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -326,8 +325,8 @@ impl TranscriberDesk {
     pub fn write(&self, it: &mut Item, port: u16, on_line: &mut dyn FnMut(&Value)) -> Result<(), String> {
         let spec = json!({ "op": "transcribe", "path": self.dir(&it.id).join("sound.wav").to_string_lossy(),
             "engine": format!("http://127.0.0.1:{port}"), "model": superapp_engine::speech::ID, "progress": true });
-        let mut cmd = Command::new(&self.python);
-        cmd.arg("-I").arg(&self.script);
+        let mut cmd = crate::code_tool::py_cmd(&self.python);
+        cmd.arg(&self.script);
         let r = crate::library_desk::run_lines_until(cmd, &spec.to_string(), WAIT, &self.stop, on_line)?;
         if let Some(e) = r.get("error").and_then(|e| e.as_str()) { return Err(e.to_string()); }
         it.lines = lines_from(&r["pieces"]);

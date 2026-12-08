@@ -24,5 +24,9 @@ iroh = "=1.6.0"
 tokio = { version = "=1.54.1", features = ["time", "sync"] }
 superapp_phonelink = { path = "../../phonelink" }
 
+# Pairing by QR (Ali's U1): the camera reads the laptop's QR. Phone builds only (Android/iOS); Apache-2.0 OR MIT.
+[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
+tauri-plugin-barcode-scanner = "=2.5.3"
+
 [profile.dev]
 debug = 0
