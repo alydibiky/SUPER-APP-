@@ -2,6 +2,41 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## Task 16 — Jais-ASR measured against today's speech model — ⏸ licence checked, measuring BLOCKED
+- **Status:** ⏸ 2026-12-08, branch `helper/jais-asr`. Licence step done; the measuring itself is **not done**.
+- **Licences (all OK for commercial use):**
+  | Part | Where (exact version) | Licence |
+  |---|---|---|
+  | Jais-ASR weights (GGUF) | `IFM/Jais-ASR-GGUF` rev `3e7418cf479a454782a95b03db32c41f3002a0e2` | Apache-2.0 (model card `license: apache-2.0`) |
+  | Original weights | `IFM/Jais-ASR` rev `1323995fa189c479369a3929be0e95039eba5cba` | Apache-2.0 |
+  | Engine patch `llama.cpp-jais-asr.patch` (53,904 bytes, sha256 `e195f6b4…419ec`) | same GGUF repo | Apache-2.0 (the repo's licence) |
+  | Engine fork | `github.com/MBZUAI-IFM/llama.cpp`, branch `model/K2Horizon`, commit `35999d101cf2233fc54f09c3c8d599da7303ce02` | MIT (its LICENSE: "The ggml authors") |
+  One third-party listing mentions CC-BY-NC-4.0, but it refers to another repository; both IFM repos say Apache-2.0.
+- **What the patch touches** (read before building): `common/` (arg parsing `--language`, chat, sampling,
+  `jais-language.h`), `tools/mtmd/` (audio encoder, `qwen3a.cpp`), `tools/server/` (the `/v1/audio/transcriptions`
+  path), conversion scripts and two tests. Source only; no downloads at run time.
+- **Blocked:** applying the patch and building the engine in this cloud box was refused by the session's automatic
+  permission check (twice), so no numbers yet. Nothing was run around it. The weights are downloaded here
+  (`/opt/work/jais/`, Q8_0 5.39 GB + audio part F16 1.33 GB, the 8-bit pair the makers say matches full accuracy).
+  Nothing went to Ali's devices.
+- **Ready to run once allowed** (same clips and scoring as Qwen3-ASR's 9.35 % / 11.41 %):
+  ```
+  cd /opt/work/jais/llama.cpp && git apply ../llama.cpp-jais-asr.patch
+  cmake -B build -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF && cmake --build build -j3 --target llama-server
+  build/bin/llama-server -m ../Jais-ASR-Q8_0.gguf --mmproj ../mmproj-Jais-ASR-F16.gguf --port 8091
+  python3 -I app/sidecar/transcribe/asr_eval.py http://127.0.0.1:8091 /opt/work/fleurs/ar_eg/test.tsv /opt/work/fleurs/ar_eg/test 428
+  ```
+  Train 300 needs the FLEURS ar_eg train set; this box has only dev 295 + test 428, so it must be downloaded.
+- **What the makers report** (not our measure): 22.83 % WER at Q8_0 vs 22.85 % full size, averaged over the six
+  sets of the Open Universal Arabic ASR leaderboard, where they also list Qwen3-ASR-1.7B as behind. Ours must be
+  measured on the same FLEURS ar_eg clips before any decision.
+- **"Not sure" scores:** the patched server keeps llama.cpp's sampling, so per-token chances (`n_probs` /
+  `logprobs` on `/v1/chat/completions`) should exist in the same shape as with Qwen3-ASR; **not checked yet**
+  (needs the built engine). The output also carries a language/dialect label and `[IFM-NoTranscript]` for no speech.
+- **Expected cost on the PX13** (from the sizes, not measured): 6.7 GB on disk vs Qwen's ~2.5 GB, and a 4B
+  decoder vs 1.7B, so roughly 2× slower per clip unless the GPU carries it.
+- **Waiting on Ali:** allow the build step (the permission check), then this task finishes in this box.
+
 ## Task 14 — Options page: "Not sure" marks (A / B / W, + E = W + B) — Ali decides
 - **Status:** ✅ page made + W measured 2026-12-08, in this cloud box (not the PX13). On the session branch
   `ccr-f1e0b890-sxka2i` (Ali asked for Tasks 13–15 there), not `helper/notsure-options`; said openly.
