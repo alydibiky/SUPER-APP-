@@ -2,6 +2,72 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## Task 12 — Large PDFs open fast (measured first; no result changed)
+- **Status:** ✅ built and tested in this container 2026-12-08 (not yet on the PX13). Branch `helper/pdf-fast-open`,
+  made from `helper/pdf-notes-library` (Task 11) because it changes the same files; said openly.
+- **Before → after** (Chrome-printed PDFs, 14 paragraphs a page, Arabic + English; this cloud box's CPU, not the PX13):
+  | Pages | Open before | Open after | Answer to the screen before → after |
+  |---|---|---|---|
+  | 50 | 2.35 s | **0.28 s** | 0.76 MB → 0.06 MB |
+  | 200 | 9.06 s | **0.20 s** | 3.04 MB → 0.07 MB |
+  | 400 | 18.28 s | **0.25 s** | 6.08 MB → 0.08 MB |
+  | 800 | 36.85 s | **0.41 s** | 12.2 MB → 0.09 MB |
+  As the app really calls it (a new helper process): 800 pages **38.5 s → 0.59 s**. The rest of the pages are read
+  while Ali reads: 40 pages ≈ 1.9 s a step, all 800 within about 40 s, the pages around the one on screen first.
+- **What changed and why it gives the same results:**
+  1. Opening reads the sentences of the first 4 pages and of every page that has a note (`page_layout(path, want)`);
+     each page is read on its own, so a page read later is exactly the page read at once (checked below).
+  2. A note is placed at once only when its page is unchanged and its sentence is in its place (find_anchor's own
+     first test, `_same_place`); any other note makes the app read every page and run find_anchor as before.
+  3. Page sizes and turns come from PDFium without loading each page (2.7 s of the 3.4 s left at 800 pages), and the
+     file's index is read once by pypdf instead of three times (`pdf_notes.reader`). A turn that isn't a multiple of
+     90 counts as 0, as PDFium does; encrypted or odd files load each page as before.
+  4. The screen (`PdfScreen.tsx`): pages near the screen first, then the rest 40 at a time (`layoutToRead`,
+     `mergeLayout` in `pdf.ts`); a note, highlight or Read aloud on a page not read yet reads that page first.
+     New op `layout_pages` (≤ 200 page numbers, checked in Rust and Python).
+- **Numbers:**
+  | Test | Cases | Result |
+  |---|---|---|
+  | Notes land where find_anchor on every page puts them (the 8 change kinds of the notes generator inside 5–100-page PDFs, 0–6 more notes) | 10,000 seeds (9,384 cases, 77.1 % shapes; 3,382 opened without reading every page) | **100 %** |
+  | Held-out (seeds 9,100,001+) | 9,366 cases (76.4 % shapes) | **100 %** |
+  | Real printed PDFs: pages read at open and later = read all at once; notes in the same place (20 % with a changed page, so every page is read) | 604 files, 2,152 pages (4 big + 400 marks copies with turned pages/notes + 200 tables) | **604/604** |
+  | Sizes and turns without loading each page = loading each page | 14,929 pages, 10,509 files + odd turns (−90, 450, 45, 89…) | **all equal** |
+  | vitest generator `layoutToRead`/`mergeLayout` (near pages first, nothing twice, every page read in ≤ len/40 + 2 steps) | 10,000 + held-out 2,500 | **pass**; whole vitest 316: **315 passed, 1 skipped** |
+  | pytest PDF (incl. a 2,500 sample) | — | **19 passed** |
+  | `cargo test pdf_app` (incl. `layout_pages` checks) | 6 | **6/6** |
+  | Screen (light/dark × 1280/390): the manual opens like a large PDF (page 2 not read) and every page gets read | 4 runs | **all pass** |
+- **Said openly:** (a) the first notes run had 34.1 % different shapes because the filler page counts came from short
+  fixed lists; the generator now draws them from ranges (77.1 %, every case still passes). (b) The vitest generator
+  timed out once at 30 s while the Python runs used the CPU (no wrong answer); its checks are now gathered and asserted
+  once per case, with a 180 s limit. (c) The disk filled up during the runs: I deleted my own old generated test
+  folders and two Rust build caches (rebuildable), nothing of Ali's.
+- **Still open:** Search still reads every page when Ali searches (it is a separate step, not part of opening;
+  ~45 ms a page here). Not measured on the PX13.
+- **Shared files:** none outside the PDF files (`pdf_app.py`, `pdf_notes.py`, `pdf_app.rs`, `pdf.ts`, `PdfScreen.tsx`,
+  tests, the shot script). New: `app/sidecar/pdf/test_pdf_open.py`.
+
+### Lesson (for LESSONS.md): Open the book at the page you need, read the rest while the reader reads
+1. **Analogy:** a waiter doesn't cook the whole menu before seating you; he brings the bread at once and cooks the
+   rest while you read the menu. **Real:** opening a PDF used to read every page's sentences first (800 pages: 37 s).
+   Now it reads the first pages and the pages with Ali's notes (0.4 s), and the screen asks for the rest in steps.
+2. **Key code** (`pdf_app.py`, `op_open`, shortened):
+   ```python
+   want = set(range(min(n, FIRST_PAGES)))           # the pages on screen first
+   for x in kept_notes:
+       want.add(x["anchor"]["page"])                 # and every page that has a note
+   pages = N.page_layout(path, want)                 # the others are None, read later
+   notes, pages = place_notes(kept_notes, pages,     # a note whose sentence moved:
+                              lambda: N.page_layout(path))  # read every page, exactly as before
+   ```
+3. **Safety:** results can't change: each page is read the same way whenever it is read, a moved note still searches
+   every page, and 20,000 generated cases + 604 real files compare old and new. A page number from the screen is
+   checked (≤ 200 numbers, whole numbers) in Rust and again in Python. Nothing leaves the laptop.
+4. **How it looks:** nothing new to see; the screen opens at once (`docs/img/pdf_reader_*.png` as before).
+5. **Practice task:** in `pdf_app.py` change `FIRST_PAGES` to 1 and run `python3 -I test_pdf_open.py notes 1 300`.
+   Do the notes still land in the same place? Why?
+6. **Terms:** lazy loading / تحميل عند الحاجة · background / في الخلفية · cache / نسخة محفوظة مؤقتاً ·
+   equivalence test / اختبار إن القديم والجديد بيدّوا نفس النتيجة
+
 ## Task 11 — PDF notes → a library (combined page S4 / U8: "Notes also to 📚 'Crane manuals' library")
 - **Status:** ✅ built and tested in this container 2026-12-08 (not yet on the PX13). Branch `helper/pdf-notes-library`,
   made from `helper/pdf-app` 8a05dab (= the latest `ccr-5c785bb2-q58uk9` 8fb7d5f + my 4 PDF fix commits you haven't
