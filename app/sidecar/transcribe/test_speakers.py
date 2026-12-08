@@ -3,7 +3,7 @@ counting (a sweep over every moment where something starts or stops, in whole ce
 And, when the speaker pack is given, a real measurement on FLEURS recordings joined from different people.
 
   python3 -I test_speakers.py assign <from_seed> <n>          → pass rate + share of different shapes
-  python3 -I test_speakers.py real <fleurs_dir> <models> <n> [seed]   → diarization error rate + speaker count
+  python3 -I test_speakers.py real <fleurs_dir> <models> <n> [seed] [raw]  → diarization error rate + speaker count
   pytest: a 2,500-case sample must all pass; the real test runs only with SPEAKERS_MODELS and FLEURS_DIR set.
 
 HARD parts: zero-length lines and turns, lines and turns out of order, turns touching a line's edge, start > end,
@@ -157,21 +157,54 @@ def _wav(path: str, x: list) -> None:
                 + b"data" + struct.pack("<I", 2 * len(a)) + a.tobytes())
 
 
-def run_real(fleurs: str, models: str, n: int, seed: int = 11, out_dir: str = "/tmp") -> dict:
+def _gain(x: list, target_db: float) -> list:
+    """The clip with its loud part (95th percentile of 30 ms frames) set to target_db; never clipped above ±1."""
+    from transcribe import loudness
+    db = sorted(loudness(x))
+    if not db:
+        return x
+    g = 10 ** ((target_db - db[int(0.95 * (len(db) - 1))]) / 20)
+    return [max(-1.0, min(1.0, v * g)) for v in x]
+
+
+def _voiced(x: list) -> tuple:
+    """(start, end) in seconds of the voice inside one clip: frames within 35 dB of the loudest part (FLEURS clips
+    are clean read speech with quiet ends). Uses the app's own loudness meter."""
+    from transcribe import loudness, FRAME
+    db = loudness(x)
+    if not db:
+        return 0.0, 0.0
+    top = sorted(db)[int(0.95 * (len(db) - 1))]
+    on = [i for i, v in enumerate(db) if v > top - 35]
+    return (on[0] * FRAME, min((on[-1] + 1) * FRAME, len(x) / 16000)) if on else (0.0, len(x) / 16000)
+
+
+def run_real(fleurs: str, models: str, n: int, seed: int = 11, out_dir: str = "/tmp", level: bool = True) -> dict:
     """FLEURS has no speaker id, so different people are made sure by gender: one man + one woman = 2 speakers,
-    alternating 2–4 times with 0.3–1.5 s pauses; one clip alone = 1 speaker. Said openly in the notes."""
+    alternating 2–4 times with 0.3–1.5 s pauses; one clip alone = 1 speaker. Said openly in the notes.
+    level=True: some FLEURS clips are ~40 dB quieter than others (almost silent), which no real call has, so each clip
+    is set to the same loudness and then given a random 0–12 dB gap. level=False keeps the clips as they are."""
     from transcribe import read_wav
     r = random.Random(seed)
     sets = {}
     for lang in ("ar_eg", "en_us"):
-        rows = _tsv(os.path.join(fleurs, lang, "test.tsv"))
-        sets[lang] = {g: [os.path.join(fleurs, lang, "test", f) for f, gg in rows if gg == g] for g in ("MALE", "FEMALE")}
-    ders, right, res = [], 0, []
+        sets[lang] = {"MALE": [], "FEMALE": []}
+        for split in ("test", "train"):  # ar_eg's test set has women only: its men come from the train set
+            tsv, folder = os.path.join(fleurs, lang, split + ".tsv"), os.path.join(fleurs, lang, split)
+            if os.path.isfile(tsv) and os.path.isdir(folder):
+                for f, g in _tsv(tsv):
+                    if g in sets[lang] and os.path.isfile(os.path.join(folder, f)):
+                        sets[lang][g].append(os.path.join(folder, f))
+        if not (sets[lang]["MALE"] and sets[lang]["FEMALE"]):
+            raise SystemExit(f"{lang}: need clips of both men and women (test or train set)")
+    ders, raws, right, res, lines, lines_ok = [], [], 0, [], 0, 0
     for i in range(n):
         lang = r.choice(list(sets))
         two = r.random() < 0.75
         picks = [r.choice(sets[lang]["MALE"]), r.choice(sets[lang]["FEMALE"])] if two else [r.choice(sets[lang][r.choice(["MALE", "FEMALE"])])]
         audio = [read_wav(open(p, "rb").read()) for p in picks]
+        if level:  # realistic loudness: same level first, then a random 0–12 dB gap (someone further from the phone)
+            audio = [_gain(a, -20.0 - r.uniform(0, 12)) for a in audio]
         x, truth, t = [], [], 0.0
         order = [0, 1] * r.randint(1, 2) if two else [0]
         part = {k: 0 for k in range(len(picks))}
@@ -180,7 +213,8 @@ def run_real(fleurs: str, models: str, n: int, seed: int = 11, out_dir: str = "/
             half = len(clip) // (order.count(k))
             piece = clip[part[k] * half:(part[k] + 1) * half]
             part[k] += 1
-            truth.append({"start": round(t, 3), "end": round(t + len(piece) / 16000, 3), "speaker": "AB"[k]})
+            a0, b0 = _voiced(piece)  # the truth is where the voice is, not the clip's quiet start and end
+            truth.append({"start": round(t + a0, 3), "end": round(t + b0, 3), "speaker": "AB"[k]})
             x += piece
             t += len(piece) / 16000
             gap = r.uniform(0.3, 1.5)
@@ -189,14 +223,26 @@ def run_real(fleurs: str, models: str, n: int, seed: int = 11, out_dir: str = "/
         path = os.path.join(out_dir, f"mix_{seed}_{i}.wav")
         _wav(path, x)
         guess = S.diarize(path, None, models)
-        d = S.der(truth, guess)
+        raw, d = S.der(truth, guess), S.der(truth, guess, collar=0.25)
         ders.append(d["der"])
+        raws.append(raw["der"])
         right += d["found_speakers"] == d["true_speakers"]
-        res.append({"lang": lang, **d})
+        # what Ali sees: each piece of the recording as one transcript line → does it get the right person's name?
+        got = S.assign([{"start": tt["start"], "end": tt["end"]} for tt in truth], guess)
+        for tt, g in zip(truth, got):
+            lines += 1
+            lines_ok += bool(g["speaker"]) and d["match"].get(tt["speaker"]) == g["speaker"]
+        res.append({"lang": lang, "two": two, "der_raw": raw["der"], **{k: v for k, v in d.items() if k != "match"}})
         os.remove(path)
     ders.sort()
     return {"clips": n, "der_mean": round(100 * sum(ders) / n, 2), "der_median": round(100 * ders[n // 2], 2),
-            "count_right": round(100 * right / n, 1), "per": res}
+            "der_raw_mean": round(100 * sum(raws) / n, 2), "count_right": round(100 * right / n, 1),
+            "lines": lines, "line_name_right": round(100 * lines_ok / max(lines, 1), 2),
+            "by_lang": {L: {"clips": sum(1 for x in res if x["lang"] == L),
+                            "der_mean": round(100 * sum(x["der"] for x in res if x["lang"] == L) / max(1, sum(1 for x in res if x["lang"] == L)), 2),
+                            "count_right": round(100 * sum(x["found_speakers"] == x["true_speakers"] for x in res if x["lang"] == L) / max(1, sum(1 for x in res if x["lang"] == L)), 1)}
+                        for L in sets},
+            "per": res}
 
 
 class TestAssign(unittest.TestCase):
@@ -231,7 +277,7 @@ if __name__ == "__main__":
         print(json.dumps(run_assign(int(sys.argv[2]), int(sys.argv[3])), ensure_ascii=False))
     elif len(sys.argv) > 1 and sys.argv[1] == "real":
         a = sys.argv
-        r = run_real(a[2], a[3], int(a[4]), int(a[5]) if len(a) > 5 else 11)
+        r = run_real(a[2], a[3], int(a[4]), int(a[5]) if len(a) > 5 else 11, level=not (len(a) > 6 and a[6] == "raw"))
         r.pop("per")
         print(json.dumps(r))
     else:

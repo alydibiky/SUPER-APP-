@@ -20,7 +20,7 @@ Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSO
 - **Open:** after Ali's picks → one combined page with "What I understood" (main session or me, as Ali says).
 
 ## Task 2 — Speaker names engine (TR-U6)
-- **Status:** 🟡 code + generated tests done; **real measurement waits for Ali's OK** (it installs sherpa-onnx and runs the two models)
+- **Status:** ✅ code + 10,000 tests + real measurement done (Ali OK'd install + run, 2026-12-07). Wiring into the screen is the main session's.
 - **Branch:** `helper/speaker-names` (made from `helper/sure-calibration`)
 - **Files:** `app/sidecar/transcribe/speakers.py`, `app/sidecar/transcribe/test_speakers.py`, `app/engine/catalog/speakers.json` (all new), this file.
 - **Built:**
@@ -47,10 +47,29 @@ Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSO
   answer-checker didn't swap a line whose start > end (the generator makes such lines next to turns at negative times).
   The rule says swap, so the checker now swaps. `speakers.py` was not changed for this.
 - **pytest:** `python3 -m pytest app/sidecar/transcribe -q` → 9 passed, 1 skipped (the real test, without the models).
-- **Open:** (1) the real run on FLEURS (`python3 -I test_speakers.py real <fleurs> <models> 100` + held-out seed):
-  FLEURS has **no speaker id**, so "different people" is made sure by gender (one man + one woman); 1- and 2-speaker
-  mixes only. (2) confirm CAM++'s licence on its model page. (3) wiring into transcriber_desk / the screen is the main
-  session's (front end + Rust are theirs).
+- **Real measurement (2026-12-08, sherpa-onnx 2.0.3 pinned, CPU 4 cores, no numpy, both model files checked by SHA-256):**
+  FLEURS has **no speaker id**, so two different people are made sure by gender (one man + one woman, alternating 2–4
+  times, 0.3–1.5 s pauses); 25 % of mixes are one person. `ar_eg` test has women only, so its men come from the
+  `ar_eg` train set. Scored with the usual 0.25 s collar; the truth is trimmed to where the voice is.
+  | Mixes | Model | Count right | Lines named right | DER |
+  |---|---|---|---|---|
+  | 100, seed 11, untouched levels | CAM++ VoxCeleb | 87 % | 90.7 % | 16.7 % |
+  | 100, seed 11, untouched levels | CAM++ zh+en | 90 % | 91.5 % | 16.0 % |
+  | 100, seed 12, untouched levels | VoxCeleb / zh+en | 84 % / 86 % | 88.7 % / 89.5 % | 17.5 % / 17.2 % |
+  | 100, seed 11, realistic levels | both (same) | 98 % | 98.4 % | 11.7 % |
+  | **100 held-out, seed 12, realistic levels** | **zh+en (chosen)** | **98 %** (Arabic 97.8, English 98.1) | **97.7 %** | **12.7 %** |
+  People mixed up: **0 %** in every run. Errors left: 2 of 100 two-person mixes heard as one person; the rest of the DER
+  is short pauses inside read sentences (counted as speech in the truth).
+- **Said openly (test fix #2):** the first runs were weak in English (count right 78 %). Cause: some FLEURS `en_us`
+  clips are ~40 dB quieter than others (peak −55…−60 dB vs −15…−20 dB): the quiet voice was simply not heard. No real
+  call has a 40 dB gap, so the mix maker now sets each clip to the same loudness and then adds a random 0–12 dB gap
+  (someone further from the phone). The untouched-level numbers stay in the table; `... real ... raw` still runs them.
+- **Model chosen:** CAM++ zh+en "advanced" (28.3 MB): same as VoxCeleb on realistic mixes, slightly better untouched,
+  1.3 MB smaller. `speakers.json` updated: pack total **53.97 MB**.
+- **Speed (this cloud box, while the speech test also ran):** ≈2–3 s for a 20–30 s mix.
+- **Open:** (1) confirm CAM++'s licence on its model page; (2) wiring into transcriber_desk / the screen is the main
+  session's; (3) measure on the PX13 at real speed; (4) a real 3-person test needs recordings with known speakers
+  (FLEURS can only guarantee 2 by gender).
 
 ### Lesson (for LESSONS.md): Telling voices apart, and giving each line its speaker
 1. **Analogy:** a meeting's minutes-taker who can't see the room. First they notice *when* a voice starts and stops; then,

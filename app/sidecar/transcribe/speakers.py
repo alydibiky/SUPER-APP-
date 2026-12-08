@@ -103,10 +103,11 @@ def diarize(wav_path: str, num_speakers: int | None = None, models: str | None =
     return out
 
 
-def der(truth: list, guess: list, step: float = 0.01) -> dict:
+def der(truth: list, guess: list, step: float = 0.01, collar: float = 0.0) -> dict:
     """Diarization error rate, measured on 10 ms steps: (missed speech + false speech + wrong speaker) / speech,
     with guessed names matched to true names in the way that gives the fewest errors. Overlapping speech is counted
-    per frame by its first speaker (FLEURS mixtures have none)."""
+    per frame by its first speaker (FLEURS mixtures have none). collar: seconds around every true start/end that are
+    not scored (the usual 0.25 s: nobody agrees on the exact 10 ms a voice starts). "match" = true name → guessed name."""
     from itertools import permutations
 
     def frames(turns):
@@ -120,16 +121,24 @@ def der(truth: list, guess: list, step: float = 0.01) -> dict:
     a, b = frames(truth), frames(guess)
     n = max(len(a), len(b))
     a, b = a + [None] * (n - len(a)), b + [None] * (n - len(b))
+    if collar > 0:
+        skip = set()
+        for t in truth:
+            for edge in (t["start"], t["end"]):
+                skip.update(range(max(0, int(round((edge - collar) / step))), min(n, int(round((edge + collar) / step)))))
+        keep = [i for i in range(n) if i not in skip]
+        a, b = [a[i] for i in keep], [b[i] for i in keep]
     speech = sum(1 for x in a if x is not None)
     miss = sum(1 for x, y in zip(a, b) if x is not None and y is None)
     false = sum(1 for x, y in zip(a, b) if x is None and y is not None)
     tn, gn = sorted({x for x in a if x}), sorted({y for y in b if y})
     pad = gn + [None] * max(0, len(tn) - len(gn))
-    best = None
+    best, match = None, {}
     for perm in permutations(pad, len(tn)) if len(pad) <= 8 else [tuple(pad[:len(tn)])]:
         m = dict(zip(tn, perm))
         wrong = sum(1 for x, y in zip(a, b) if x is not None and y is not None and m.get(x) != y)
-        best = wrong if best is None else min(best, wrong)
+        if best is None or wrong < best:
+            best, match = wrong, m
     best = best or 0
     return {"der": round((miss + false + best) / max(speech, 1), 4), "missed": miss, "false": false, "confused": best,
-            "speech_s": round(speech * step, 2), "true_speakers": len(tn), "found_speakers": len(gn)}
+            "speech_s": round(speech * step, 2), "true_speakers": len(tn), "found_speakers": len(gn), "match": match}
