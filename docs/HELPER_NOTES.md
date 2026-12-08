@@ -2,8 +2,108 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## PDF app — step 1 of 3: the notes engine (Ali's R5 + N5 + C3, OK'd combined page)
+- **Status:** ✅ built and tested (2026-12-08). Steps 2 (PDF → Word/Excel, layout first) and 3 (the screen) are next.
+- **Branch:** `helper/pdf-app` (from `helper/pdf-options`).
+- **What it does (Ali's words → code):**
+  - "next to its sentence and given space" → each note belongs to a **sentence**; the page that has notes is made
+    220 pt wider (on the left for an Arabic page) and the note sits in that margin at its sentence's height. It never
+    covers the text. One placement rule (`notes_layout.js`) is shared by the screen and the saved copy, so both look the same.
+  - "when I open them next time it has the notes written neatly" → notes are kept in a notes file keyed by the PDF's
+    SHA-256 (written safely: temp file → replace, old copy kept as .bak). A note remembers its sentence by its words +
+    the words around it, so it finds it again even if the PDF changed a little (a page added, a line wrapped
+    differently, a word changed, a sentence repeated elsewhere).
+  - "save notes" + C3 "layout and format is the same" → **Save with notes** writes a NEW file "<name> (notes).pdf". The
+    original is never touched (SHA-256 checked before and after). Each page's own drawing is kept byte for byte (only
+    wrapped); the notes are added as a separate drawing beside it, the sentences highlighted. The new copy is read back
+    and checked; a copy that fails a check is deleted.
+- **Files (all new, in `app/sidecar/pdf/`):** `pdf_notes.py`, `notes_layout.js`, `test_pdf_notes.py`, `test_notes_layout.mjs`.
+  No new library (pypdfium2, pypdf, Pillow are already locked in `requirements.txt`).
+- **Shared file changed — main session please review:** `app/sidecar/library/library.py`, `pdf_page_text()` (the
+  shared PDF reader). Four objective bugs found by printing real PDFs; the change is small and backwards compatible:
+  1. **An emoji (👍) anywhere on a page sent the whole page down the "keep PDFium's order" fallback**, so every Arabic
+     word on it came out backwards. Cause: an emoji takes two of PDFium's places but one letter of its text. Fixed by
+     reading letter by letter (`_page_letters`), both halves in either order.
+  2. **A number touching an Arabic word was reversed** ("17.3متر" read as "3.71"). `_rtl_word` turns only the Arabic part.
+  3. **A list number at the start of an Arabic line read ".1" / ")b"** → put back as "1." / "b)".
+  4. New optional `skip=` argument: letters to leave out (the notes in a saved copy's margin are read apart).
+  `library` tests: 18 passed, 2 skipped (same as before).
+- **Numbers (before → after):**
+  | Test | Cases | Result |
+  |---|---|---|
+  | Sentence splitter, generator | 10,000 (83.8 % different shapes) | 90.45 % → **100 %** |
+  | Sentence splitter, held-out (seeds 800001+) | 2,500 (94.3 % shapes) | **100 %** |
+  | Finding a note's sentence again, generator | 9,401 (8 kinds of change) | 96.75 % → **99.99 %** |
+  | Same, held-out (seeds 900001+) | 2,342 | **99.96 %** |
+  | Margin placement rule (JS) | 10,000 + 2,500 held-out | **100 %** (3 planted bugs all caught) |
+  | Real printed PDFs (Chromium print, EN + AR), sentences found | 30 → 40 held-out | 42 % → 95.1 % → **96.2 %** held-out |
+  | Real PDFs, saved copy passes every check | 30 / 40 held-out | 8/10 → **40/40** held-out |
+  | Real PDFs, every note found again in the saved copy | 56 → 79 held-out | 10/16 → **79/79** held-out |
+  pytest `app/sidecar/pdf`: 6 passed (the real-PDF test runs when `PDF_BROWSER` is set).
+- **Said openly (test fixes, not code fixes):**
+  - The "word changed" anchor test expected "the most alike sentence anywhere", ignoring the neighbouring words, so it
+    expected a *different* similar sentence (the same rule with other numbers). Fixed in the test: the right answer is
+    the edited sentence in its own place, or an untouched word-for-word copy.
+  - The real-PDF test page ran Arabic and English sentences on inside ONE paragraph. Printed, the browser reorders such
+    wrapped lines for the eye and no reader can undo it. Real bilingual manuals keep one language per paragraph, so the
+    test does too (English words inside an Arabic sentence stay).
+- **Real bugs found and fixed in my own code on the way:** a wrapped unit ("t.") cut as a list item; "1." cut off its
+  list item; list items without a full stop joined (now "the next number" starts an item); headings found by the
+  letters' height failed on short lines (now the PDF's font size); notes joined into the page's own lines (so they could
+  not be found again) → the notes are a separate drawing and the page's own letters are counted; an "invisible text"
+  setting leaked into the notes and printed them **blank** → fixed, and a new **picture check** compares the drawn margin
+  with the notes as printed (planted the bug again: caught 40/40).
+- **Still open (honest):** ~4 % of real-PDF sentences are cut differently than written: an emoji right before an Arabic
+  full stop, and two bullet items run together when the gap between them is very small. Notes on them still save and
+  come back (79/79), they just cover a slightly different stretch. PDFium also gives some Arabic letters inside the notes
+  drawing the wrong place, so selecting note text in the saved copy can be off; the check reads the notes from the
+  printed strip instead.
+- **Next:** step 2 (PDF → Word with a layout check page by page, tables → Excel with formulas), then step 3 (the screen:
+  Edge-like tabs and toolbar, write / fill / sign, notes lane). Task 1 calibration is still running (523/600 clips).
+
+### Lesson (for LESSONS.md): Notes that stay beside their sentence
+1. **Analogy:** a sticky note on a book page falls off if you only remember "page 12, 3 cm from the top". Remember
+   the *sentence* and its neighbours instead ("after 'wear a helmet', before 'check the slings'"), and you can put the
+   note back even in a new printing of the book where everything moved. **Real:** each note stores its sentence, 32
+   letters before and after, and a fingerprint of the page. To find it again the code scores every candidate sentence:
+   how alike the words are + how alike the neighbours are.
+2. **Key code** (`pdf_notes.py`, `find_anchor`, shortened):
+   ```python
+   for p in range(len(pages)):                       # look on every page
+       ft, where = _folded_map(pages[p]["text"])     # text folded: أ=ا, ة=ه, spaces, Eastern digits
+       for m in re.finditer(re.escape(q), ft):       # the sentence word for word
+           a, b = where[m.start()], where[m.end() - 1] + 1
+           score = 2.5 + ctx(text, a, b) + home      # 2.5 = exact words; ctx 0–2 = same neighbours
+           ...                                       # home = +0.25 on the note's own page
+       for s in pages[p]["sentences"]:               # or a sentence ≥ 85 % alike (a word changed)
+           r = difflib.SequenceMatcher(None, _fold(s["text"]), q).ratio()
+           if r >= 0.85: score = 2 * r + ctx(...) + home
+   best = max(candidates)                            # ties → nearest page, then nearest place
+   ```
+   `ctx` squares each likeness, so a chance 40 % likeness counts 0.16 and real neighbours count 1.
+3. **Safety:** the original PDF is never written to (SHA-256 checked before and after). The new copy is read back:
+   same number of pages, each page's text exactly as before, every note drawn (picture check); if anything fails the
+   copy is deleted and the app says why. The notes file is written to a temp file and swapped in, with the last good
+   copy kept, so a crash never leaves broken notes. The notes file name is checked to be a 64-letter fingerprint, so a
+   bad name can't write outside the notes folder.
+4. **How it looks:** the page keeps its exact look; a pale strip is added beside it (left for Arabic pages) with each
+   note at its sentence's height and the sentence highlighted in yellow. Picture of the combined page:
+   https://claude.ai/artifact/AZxpWw5QRsf1itdYRCofXj (step 3).
+   ```
+   ┌──────────── page (unchanged) ───────────┐┌── margin 220 pt ──┐
+   │ Stop lifting when the wind is above …   ││                   │
+   │ ███Is the permit No. 857 still valid?███ ││ ▌Ask Hany for the │
+   │ Max. load at full extension is 1.3 t.   ││ ▌rigging plan     │
+   └─────────────────────────────────────────┘└───────────────────┘
+   ```
+5. **Practice task:** in `test_pdf_notes.py`, add a ninth kind of change to `make_anchor_case`: "two sentences swap
+   places". What should `find_anchor` answer? Run `python3 test_pdf_notes.py anchors 1 2000` and see if it agrees.
+6. **Terms:** anchor / مرساة (علامة بتربط الملاحظة بجملتها) · fingerprint, SHA-256 / بصمة الملف · fuzzy match / مطابقة
+   تقريبية · margin / هامش · reading order / ترتيب القراءة · right-to-left (RTL) / من اليمين للشمال · form XObject /
+   رسمة جوه الـPDF لوحدها · atomic write / حفظ مرة واحدة من غير نص نص · held-out test / اختبار على حالات جديدة متشافتش قبل كده.
+
 ## Task 3 — PDF app options page (FULL_PLAN §9.2)
-- **Status:** ✅ done, waiting on Ali's picks (2026-12-07)
+- **Status:** ✅ options done; Ali picked; combined page waiting on his OK (2026-12-07)
 - **Branch:** `helper/pdf-options` (made from `helper/sure-calibration`, so it carries these notes)
 - **Files:** `mockups/pdf_options.html` (new), this file. `MOCKUPS.md` not touched (main session: please log it there).
 - **Link:** https://claude.ai/artifact/D15HZp7b5Sz28ZP2RF34Bc
@@ -17,7 +117,21 @@ Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSO
 - **Licences named per option:** pdf.js Apache-2.0, PDFium BSD-3 (pypdfium2 Apache-2.0/BSD-3), pdf-lib MIT, Docling MIT, python-docx MIT, openpyxl MIT, pypdf BSD-3, Pillow MIT-CMU. No MuPDF/PyMuPDF.
 - **Said openly:** FULL_PLAN §9.2 lists **pdf2docx** (built on PyMuPDF, AGPL) and **LibreOffice** (MPL-2.0) as converters. Both break the licence rule, so they are not in the options; the page says so.
 - **Checked:** Chromium at 1280 px light, 390 px dark, 360 px light: 0 script errors, nothing wider than the screen, 23 options, exactly 1 Recommended per group, tick + note → picks bar + localStorage (`pdf_picks`, try/catch) work. English only.
-- **Open:** after Ali's picks → one combined page with "What I understood" (main session or me, as Ali says).
+- **Ali's picks (2026-12-07), his words kept:**
+  - **R5**: "And also allow me to edit and write and sign, everything and save notes and when I open them next time it has the notes written neatly and make it like Microsoft Edge in the other things"
+  - **W5**
+  - **N5**: "And they can be next to its sentence and given space if u understand what I mean"
+  - **E4**
+  - **C3**: "Most important thing is that the layout and format is the same"
+  - **C4**
+- **Combined page (waiting on Ali's OK):** https://claude.ai/artifact/AZxpWw5QRsf1itdYRCofXj (`mockups/pdf_combined.html`).
+  Six steps (Edge-like reader · write/fill/sign · notes beside their sentence with a widened margin · reopen neat + save ·
+  pages + tools · PDF → Word layout-first + Excel), each with "What I understood" lines U1–U12 (tick + note) and a final OK.
+  Two open questions to Ali on the page: is "given space" = the margin grows and the page moves over (U6)? Is "written
+  neatly" = handwriting also shown as neat typed text, ink kept (U7)?
+  Checked in Chromium at 1280 light, 800 dark, 390 dark, 360 light: 0 script errors, nothing wider than the screen,
+  picks bar + localStorage (`pdfc_picks`) work.
+- **Next:** Ali's OK (or changes) → build. Main session: please log both links + picks in `MOCKUPS.md`.
 
 ## Task 2 — Speaker names engine (TR-U6)
 - **Status:** ✅ code + 10,000 tests + real measurement done (Ali OK'd install + run, 2026-12-07). Wiring into the screen is the main session's.
@@ -100,7 +214,29 @@ Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSO
    في الوقت؛ tie / تعادل؛ held-out set / اختبار بأرقام جديدة محدش شافها.
 
 ## Task 1 — "Not sure" calibration (`SURE_MEAN`, `SURE_LOW`)
-- **Status:** ⏸ paused, waiting on Ali's OK to run the speech server (started 2026-12-07)
+- **Status:** ✅ done 2026-12-08 (Ali's OK to run the speech server: "Okay do both tasks", 2026-12-07)
+- **Change:** `SURE_MEAN` −0.35 → **−0.06**, `SURE_LOW` 0.12 → **0.04** (`transcribe.py`, with a comment saying where
+  they come from). New helper `app/sidecar/transcribe/sure_pick.py` (the picker, so anyone can re-run it).
+  pytest `app/sidecar/transcribe`: 6 passed.
+- **How:** the real speech model (Qwen3-ASR-1.7B Q8_0, llama-server b12966, CPU, 4 threads in this cloud box — not
+  the PX13) on 300 FLEURS test clips per language (seed 7). Per clip: WER, `mean` (average log-chance of the tokens),
+  `low` (share of tokens under 50 % chance). Clips 0–149 = **tune** (pick), 150–299 = **held-out** (only checked
+  after). Bad = WER ≥ 30 %, good = WER ≤ 5 %. Rule: catch the most bad lines with at most 10 % of good lines flagged
+  on tune; grid mean −2.00…0, low 0…1.
+- **Results (before → after):**
+  | Set | Bad lines caught | Good lines flagged (false alarm) |
+  |---|---|---|
+  | Tune, both | 1/12 = 8 % → **12/12 = 100 %** | 0 % → 3.0 % |
+  | **Held-out, both** | **1/9 = 11 % → 9/9 = 100 %** | **0 % → 10.3 % (18/174)** |
+  | Held-out Arabic (ar_eg) | 1/9 → 9/9 | 0 % → **19.7 % (15/76)** |
+  | Held-out English (en_us) | 0/0 (no bad clip) | 0 % → 3.1 % (3/98) |
+  Whole runs: Arabic WER 9.31 % (20 bad, 139 good of 300), English WER 4.43 % (1 bad, 200 good); 4.5 / 5.3 s per
+  clip here (not a PX13 speed).
+- **Honest reading:** the old thresholds almost never said "not sure" (they caught 1 bad line in 21). The new ones catch
+  every bad line in both sets, but on held-out Arabic about 1 good line in 5 is also marked "not sure". Only 21 bad
+  clips exist in 600 (English has 1), so the numbers are small; the pick is on tune only and I did NOT re-pick after
+  seeing held-out. If Ali finds too many coral lines in Arabic, the next step is separate thresholds per language
+  (needs more Arabic bad clips, e.g. the ar_eg train set I already have for the speaker test) — Ali's choice.
 - **Branch:** `helper/sure-calibration` (made from `ccr-5c785bb2-q58uk9` at c6a9999)
 - **Files I change:** `app/sidecar/transcribe/transcribe.py` (only `SURE_MEAN`, `SURE_LOW` and their comment), this file.
 
@@ -119,3 +255,33 @@ Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSO
 - 2026-12-07: Ali said "continue with all your tasks". Starting `llama-server` was then **blocked by the safety
   check**: that message isn't a clear enough OK after his "don't build until I give permission". Not worked around.
   ⏸ Still waiting for Ali to say plainly "yes, run llama-server". Did Task 3 meanwhile.
+- 2026-12-07: Ali: "Okay do both tasks" → server started (`--alias speech`, port 8090, local only). The first run was
+  stopped by the cloud box's 30-minute limit and its results lost, so the run was restarted with each clip saved as it
+  finished (resumable).
+- 2026-12-08: 600/600 clips done, 0 errors. Picked and set the thresholds (above).
+
+### Lesson (for LESSONS.md): Teaching the app when to say "I'm not sure"
+1. **Analogy:** a new employee who answers every question with the same confidence is dangerous; you want them to
+   say "let me check" exactly when they are likely wrong. We graded 600 of their answers, then set the point where
+   their own doubt means "check this". **Real:** the speech model gives each word a chance; we turned those into two
+   numbers per line and picked the cut-offs on half the clips, then checked them on the other half.
+2. **Key code** (`transcribe.py`):
+   ```python
+   SURE_MEAN = -0.06   # average log-chance of the line's tokens must be at least this
+   SURE_LOW = 0.04     # and at most 4 % of its tokens may be under a 50 % chance
+   def is_sure(r):     # False → the line is shown in coral with ▶ (listen again)
+       return r.get("mean", 0.0) >= SURE_MEAN and r.get("low", 0.0) <= SURE_LOW
+   ```
+   `sure_pick.py` tries every pair on the tune half and keeps the one with the most bad lines caught minus good lines
+   flagged, never more than 10 % flagged.
+3. **Safety:** this only colours lines; it never changes or hides words. Picking on one half and checking on the other
+   keeps us from fooling ourselves. All clips and the model ran on the machine; nothing was sent anywhere.
+4. **How it looks:** a transcript line the model doubts is coral with a ▶ to replay that moment (the screen is unchanged; only how often it appears changes).
+   ```
+   [00:12] Ahmed:  The crane arrives at seven.
+   [00:15] Ali:  ▶ الونش هيوصل الساعة سبعة ونص      ← coral: "not sure", listen again
+   ```
+5. **Practice task:** run `python3 -I app/sidecar/transcribe/sure_pick.py` on the two result files with `MAX_FA = 0.05`
+   and compare caught / false alarms with the 10 % version.
+6. **Terms:** threshold / حد فاصل · calibration / معايرة · false alarm / إنذار كاذب · held-out set / مجموعة اختبار
+   محجوزة · WER (word error rate) / نسبة الكلمات الغلط · log-probability / لوغاريتم الاحتمال (قد إيه الموديل واثق).
