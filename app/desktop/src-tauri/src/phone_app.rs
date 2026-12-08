@@ -4,6 +4,7 @@
 //! - `phone_pair` / `phone_cancel`: a new QR + code, or stop showing it;
 //! - `phone_answer`: Allow or Refuse for the phone that asks;
 //! - `phone_remove`: forget a paired phone (the screen asks first).
+//!
 //! Nothing connects without Allow. The laptop's key, the on switch and the paired phones are kept in the app's
 //! data folder (`phone/`); nothing is sent anywhere until Ali turns the link on.
 use serde::Serialize;
