@@ -21,7 +21,37 @@ for (const width of [390, 1280]) for (const scheme of ["light", "dark"]) {
   // home (U6 tiles + U7 waiting list)
   if ((await page.getByTestId("mb-qitem").count()) !== 4) fail(`${tag}: waiting list`);
   if (!(await page.getByTestId("mb-queue").innerText()).includes("sent")) fail(`${tag}: queue states`);
+  // PF8: the batch (6 photos, smaller copies sent 3.1 of 14.4 MB), files, and Send all now = 22.8 MB
+  if ((await page.getByTestId("mb-batch").count()) !== 1) fail(`${tag}: batch row`);
+  if (!(await page.getByTestId("mb-batch").innerText()).includes("Smaller copies sent (3.1 MB). Originals (14.4 MB) go on Wi-Fi.")) fail(`${tag}: batch MB`);
+  if (!(await page.getByTestId("mb-note").innerText()).includes("Site report made: 2026-12-08 Ahmadi GC-15 report.pdf")) fail(`${tag}: report note`);
+  if ((await page.getByTestId("mb-sendall").innerText()) !== "Send all now on 4G (22.8 MB)") fail(`${tag}: send all`);
   await page.screenshot({ path: `${out}/mobile_home_${tag}.png` });
+  // PF1/PF2: photos → site typed once → the 4 choices, the last one for this site first; Ask says it needs the model
+  await page.getByTestId("mb-tile-photos").click();
+  const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+  await page.locator('[data-testid="mb-photos"] input[type=file]:not([capture])').setInputFiles([1, 2, 3].map((k) => ({ name: `IMG_${k}.jpg`, mimeType: "image/jpeg", buffer: jpg })));
+  await page.getByTestId("mb-batchask").waitFor();
+  if (!(await page.getByTestId("mb-batchask").innerText()).includes("3 photos · what now?")) fail(`${tag}: what now`);
+  await page.getByTestId("mb-site").fill("Ahmadi GC-15");
+  await page.waitForTimeout(200);
+  if (!(await page.getByTestId("mb-choice-report").getAttribute("class"))?.includes("on")) fail(`${tag}: last choice not offered first`);
+  if (!(await page.getByTestId("mb-choice-ask").innerText()).includes("needs the picture model")) fail(`${tag}: ask says the model is needed`);
+  await page.screenshot({ path: `${out}/mobile_photos_${tag}.png`, fullPage: true });
+  await page.getByTestId("mb-sendphotos").click();
+  await page.waitForTimeout(300);
+  if ((await page.getByTestId("mb-batch").count()) !== 2) fail(`${tag}: new batch not in the list`);
+  // PF6: files
+  await page.getByTestId("mb-tile-files").click().catch(() => {});
+  await page.getByTestId("mb-tab-home").click();
+  await page.getByTestId("mb-tile-files").click();
+  if ((await page.getByTestId("mb-fileout").count()) !== 2) fail(`${tag}: files`);
+  if (!(await page.getByTestId("mb-files").innerText()).includes("waiting for Wi-Fi")) fail(`${tag}: big file waits`);
+  await page.screenshot({ path: `${out}/mobile_files_${tag}.png`, fullPage: true });
+  await page.getByTestId("mb-sendall").click();
+  await page.waitForTimeout(200);
+  if (await page.getByTestId("mb-sendall").count()) fail(`${tag}: send all stays`);
+  await page.getByTestId("mb-tab-home").click();
   await page.getByTestId("mb-tile-chat").click();
   if ((await page.getByTestId("mb-chatrow").count()) !== 3) fail(`${tag}: chats`);
   if (!(await page.getByTestId("mb-waiting").innerText()).includes("2")) fail(`${tag}: waiting`);
@@ -30,6 +60,12 @@ for (const width of [390, 1280]) for (const scheme of ["light", "dark"]) {
   await page.getByTestId("mb-turn").nth(2).waitFor();
   if (!(await page.getByTestId("mb-chat").innerText()).includes("18.6 t at 12 m")) fail(`${tag}: chat`);
   await page.screenshot({ path: `${out}/mobile_chat_${tag}.png` });
+  // PF7 (B4): the quote chat keeps the files the laptop made
+  await page.getByRole("button", { name: /Chats/ }).first().click();
+  await page.getByTestId("mb-chatrow").nth(1).click();
+  await page.getByTestId("mb-backs").waitFor();
+  if ((await page.getByTestId("mb-back").count()) !== 2) fail(`${tag}: files back`);
+  await page.screenshot({ path: `${out}/mobile_backs_${tag}.png`, fullPage: true });
   await page.getByTestId("mb-tab-voice").click();
   if ((await page.getByTestId("mb-voice").count()) !== 3) fail(`${tag}: voices`);
   if ((await page.getByTestId("tr-word").count()) !== 1 || (await page.getByTestId("tr-word").innerText()) !== "48") fail(`${tag}: N-E mark`);

@@ -31,6 +31,13 @@ struct Laptop {
     libs: Vec<(String, String, Vec<Passage>)>,
     net: Net,
     next_chat: u32,
+    // photos and files (PF1–PF9): how many times each arrived small / in full, and with what
+    small: HashMap<String, u32>,
+    full: HashMap<String, u32>,
+    photo_meta: HashMap<String, (String, String, u64, u64)>, // id -> (site, choice, n, i)
+    files_back: HashMap<String, Vec<(String, String)>>,      // ask id -> files made (name, text)
+    // D5 broken: a full photo (that has a smaller copy) or a big file sent away from home
+    d5_broken: Vec<String>,
 }
 
 const WORDS: &[&str] = &["الونش", "الحمل", "طن", "boom", "Liebherr", "رجول", "outrigger", "٤٨", "48", "الخطاف", "مش", "كام", "crane", "site"];
@@ -65,7 +72,12 @@ impl Laptop {
                     let c = self.chats.iter_mut().find(|x| x.id == chat).unwrap();
                     c.turns.push(Turn { who: "you".into(), text: q });
                     c.turns.push(Turn { who: "app".into(), text: answer.clone() });
-                    let r = json!({"done": true, "chat": chat, "answer": answer});
+                    let mut r = json!({"done": true, "chat": chat, "answer": answer});
+                    // B4: some answers made files; they come with the answer
+                    if let Some(f) = self.files_back.get(&id) {
+                        use base64::Engine;
+                        r["files"] = json!(f.iter().map(|(n, t)| json!({"name": n, "data": base64::engine::general_purpose::STANDARD.encode(t)})).collect::<Vec<_>>());
+                    }
                     self.seen.finish(&id, &r.to_string());
                     vec![json!({"ev": "piece"}), r]
                 }
@@ -91,6 +103,23 @@ impl Laptop {
                     Some((_, left)) => { *left -= 1; vec![json!({"result": {"voice": rec, "state": "reading", "lines": []}})] }
                 }
             }
+            "photo" | "file" => {
+                let id = body["id"].as_str().unwrap().to_string();
+                let small = body["small"].as_bool().unwrap_or(false);
+                let key = format!("{t}:{id}:{small}");
+                if !self.seen.take(&key) {
+                    vec![match self.seen.result(&key) { Some(r) => serde_json::from_str(r).unwrap(), None => json!({"error": "working"}) }]
+                } else {
+                    *(if small { &mut self.small } else { &mut self.full }).entry(id.clone()).or_default() += 1;
+                    if t == "photo" {
+                        self.photo_meta.insert(id.clone(), (body["site"].as_str().unwrap_or("").into(), body["choice"].as_str().unwrap_or("").into(), body["n"].as_u64().unwrap_or(0), body["i"].as_u64().unwrap_or(0)));
+                    }
+                    let mut r = json!({"got": if small { "small" } else { "full" }});
+                    if body["choice"] == "ask" { r["note"] = json!("no_picture_model"); }
+                    self.seen.finish(&key, &r.to_string());
+                    vec![r]
+                }
+            }
             _ => vec![json!({"error": "not_yet"})],
         };
         if self.net == Net::LoseReply { return Err("line dropped".into()); }
@@ -110,7 +139,8 @@ fn one(seed: u64, shapes: &mut std::collections::HashSet<String>) -> Result<(), 
     let dir = std::env::temp_dir().join(format!("ps_{seed}_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let rt = tokio::runtime::Builder::new_current_thread().build().unwrap();
-    let mut lap = Laptop { chats: vec![], seen: Seen::default(), work: HashMap::new(), recs: HashMap::new(), voice_work: HashMap::new(), libs: vec![], net: Net::Up, next_chat: 0 };
+    let mut lap = Laptop { chats: vec![], seen: Seen::default(), work: HashMap::new(), recs: HashMap::new(), voice_work: HashMap::new(), libs: vec![], net: Net::Up, next_chat: 0,
+        small: HashMap::new(), full: HashMap::new(), photo_meta: HashMap::new(), files_back: HashMap::new(), d5_broken: vec![] };
     // the laptop's libraries; one has a planted page the phone must find
     for l in 0..1 + r.u(3) {
         let n = r.u(30) as usize;
@@ -124,12 +154,17 @@ fn one(seed: u64, shapes: &mut std::collections::HashSet<String>) -> Result<(), 
     let mut asked: Vec<(String, Option<String>)> = vec![]; // phone id, chat it was asked in (if known)
     let mut voices: Vec<String> = vec![];
     let mut kept = vec![];
+    let mut photos: Vec<(String, String, String, u64, u64, bool)> = vec![]; // id, site, choice, n, i, has a smaller copy
+    let mut files: Vec<String> = vec![];
+    let mut backs: Vec<(String, String, String)> = vec![]; // ask id, name, text
     let mut shape = String::new();
     let steps = 4 + r.u(16);
     for _ in 0..steps {
         let net = match r.u(10) { 0 | 1 => Net::Down, 2 => Net::LoseReply, 3 => Net::Busy, _ => Net::Up };
         lap.lock().unwrap().net = net;
-        let act = r.u(6);
+        let act = r.u(9);
+        // U4/D5: home Wi-Fi or away, and now and then "Send all now on 4G"
+        { let mut c = core.lock().unwrap(); c.set_way(if r.chance(40) { "wifi" } else { "tunnel" }); if r.chance(8) { c.send_all_now(now); } }
         shape.push(match net { Net::Up => 'u', Net::Down => 'd', Net::LoseReply => 'l', Net::Busy => 'b' });
         shape.push(char::from(b'0' + act as u8));
         match act {
@@ -156,10 +191,56 @@ fn one(seed: u64, shapes: &mut std::collections::HashSet<String>) -> Result<(), 
                 let after = { let c = core.lock().unwrap(); (c.mine.clone(), c.queue.clone(), c.saved.clone()) };
                 if before != after { return Err("lost something over a restart".into()); }
             }
+            6 => {
+                // a batch of site photos (S5); some can be made smaller (D5), some are big
+                let k = 1 + r.u(4) as usize;
+                let site = ["GC-15", " Ahmadi  GC-15 ", "موقع الأحمدي", "KOC-7"][r.u(4) as usize];
+                let choice = ["ask", "report", "library", "save"][r.u(4) as usize];
+                let batch: Vec<(String, Vec<u8>)> = (0..k).map(|i| (["IMG_2041.jpg", "  ", "pad/1.jpg", "صورة.png"][r.u(4) as usize].to_string(), vec![(i % 251) as u8 + 1; 50 + r.u(400) as usize])).collect();
+                let ids = core.lock().unwrap().add_photos(&batch, site, choice, now).map_err(|e| e.to_string())?;
+                let mut c = core.lock().unwrap();
+                for (i, id) in ids.iter().enumerate() {
+                    // the bytes above are not a real picture: give some photos a smaller copy and a big size, as a
+                    // real 12 MP photo would have (the real shrinking is tested in `small_copy_of_a_real_photo`)
+                    let shrink = r.chance(60);
+                    let o = c.mine.outs.iter_mut().find(|o| &o.id == id).unwrap();
+                    if shrink {
+                        let f = format!("{}.small.jpg", o.file);
+                        std::fs::write(&f, b"small").unwrap();
+                        o.small = Some(f); o.small_bytes = 5;
+                    }
+                    if r.chance(50) { o.bytes = 2_000_000 + r.u(8_000_000); }
+                    photos.push((id.clone(), superapp_phonelink::pairing::clean_text(site), choice.into(), k as u64, i as u64 + 1, shrink));
+                }
+                c.keep();
+            }
+            7 => {
+                // a file picked or shared (PF6); some are over 5 MB
+                let id = core.lock().unwrap().add_file(["KOC lifting permit.pdf", "Load chart 100t.pdf", "../x.docx", "تصريح.pdf"][r.u(4) as usize], &vec![7u8; 10 + r.u(300) as usize], now).map_err(|e| e.to_string())?;
+                if r.chance(40) { let mut c = core.lock().unwrap(); c.mine.outs.iter_mut().find(|o| o.id == id).unwrap().bytes = 5_242_881 + r.u(10_000_000); c.keep(); }
+                files.push(id);
+            }
+            8 => {
+                // a question whose answer makes a file (B4)
+                if let Some(id) = core.lock().unwrap().ask("Make the Al-Sayer quote", None, now) {
+                    let made = vec![("Quote Q-2026-114.docx".to_string(), format!("docx {id}")), ("Quote Q-2026-114.pdf".to_string(), format!("pdf {id}"))];
+                    for (n, t) in &made { backs.push((id.clone(), n.clone(), t.clone())); }
+                    lap.lock().unwrap().files_back.insert(id.clone(), made);
+                    asked.push((id, None));
+                }
+            }
             _ => {}
         }
+        // D5: watch what goes out this round against what the phone may send now
+        let (away, outs) = { let c = core.lock().unwrap(); (c.mine.way != "wifi" && !c.mine.all_now, c.mine.outs.clone()) };
         let calls = std::cell::Cell::new(0u32);
-        let line = rt.block_on(pump(&core, now, 60_000, |b| { calls.set(calls.get() + 1); let o = lap.lock().unwrap().handle(&b); async move { o } }));
+        let line = rt.block_on(pump(&core, now, 60_000, |b| {
+            calls.set(calls.get() + 1);
+            if away && matches!(b["t"].as_str(), Some("photo" | "file")) && b["small"] != true {
+                let o = outs.iter().find(|o| Some(o.id.as_str()) == b["id"].as_str()).unwrap();
+                if o.small.is_some() || o.bytes > superapp_phonelink::phone_side::WIFI_OVER { lap.lock().unwrap().d5_broken.push(o.id.clone()); }
+            }
+            let o = lap.lock().unwrap().handle(&b); async move { o } }));
         if net == Net::Down && line == Line::Connected { return Err("says connected with no line".into()); }
         // a round that sent nothing must not say "no line" (the screen would show "not reachable" between syncs)
         if (calls.get() == 0) != (line == Line::Quiet) { return Err(format!("{} calls but {line:?}", calls.get())); }
@@ -168,6 +249,7 @@ fn one(seed: u64, shapes: &mut std::collections::HashSet<String>) -> Result<(), 
     shapes.insert(shape);
     // then a good line for a while: everything must arrive
     lap.lock().unwrap().net = Net::Up;
+    core.lock().unwrap().set_way("wifi"); // home: the originals and big files go now
     for _ in 0..60 {
         now += 6 * 60_000;
         rt.block_on(pump(&core, now, 60_000, |b| { let o = lap.lock().unwrap().handle(&b); async move { o } }));
@@ -193,6 +275,26 @@ fn one(seed: u64, shapes: &mut std::collections::HashSet<String>) -> Result<(), 
         if l.voice_work.get(v).copied().unwrap_or(0) != 1 { return Err("voice note written twice".into()); }
         if mine.lines.first().and_then(|x| x["text"].as_str()) != Some(&format!("written {v}")) { return Err("wrong lines".into()); }
     }
+    if !l.d5_broken.is_empty() { return Err(format!("sent in full away from home: {:?}", l.d5_broken)); }
+    for (id, site, choice, n, i, shrink) in &photos {
+        if l.full.get(id).copied().unwrap_or(0) != 1 { return Err(format!("photo {id} arrived in full {:?} times", l.full.get(id))); }
+        let sm = l.small.get(id).copied().unwrap_or(0);
+        if sm > 1 || (!shrink && sm != 0) { return Err(format!("photo {id}: smaller copy {sm} times")); }
+        if l.photo_meta.get(id) != Some(&(site.clone(), choice.clone(), *n, *i)) { return Err(format!("photo {id}: batch data {:?}", l.photo_meta.get(id))); }
+        let o = c.mine.outs.iter().find(|o| &o.id == id).unwrap();
+        if o.state != "done" { return Err(format!("photo {id} {}", o.state)); }
+        if choice == "ask" && o.note != "no_picture_model" { return Err("the picture-model note did not come back".into()); }
+    }
+    for id in &files {
+        if l.full.get(id).copied().unwrap_or(0) != 1 || l.small.contains_key(id) { return Err(format!("file {id} arrived {:?} times", l.full.get(id))); }
+    }
+    for (ask, name, text) in &backs {
+        let a = c.mine.asks.iter().find(|a| &a.id == ask).unwrap();
+        let got: Vec<_> = c.backs(a.chat.as_deref().unwrap_or("")).into_iter().filter(|b| &b.ask == ask && &b.name == name).collect();
+        if got.len() != 1 { return Err(format!("file {name} of {ask} kept {} times", got.len())); }
+        if std::fs::read_to_string(&got[0].file).ok().as_deref() != Some(text.as_str()) { return Err("file kept wrong".into()); }
+    }
+    if c.mine.all_now { return Err("send-all-now left on with nothing waiting".into()); }
     for id in &kept {
         let (_, name, ps) = l.libs.iter().find(|x| &x.0 == id).unwrap();
         let got = c.saved.libs.iter().find(|x| &x.name == name).ok_or("library not kept")?;
@@ -241,5 +343,67 @@ fn small_rules() {
     assert!(dir.join("queue.bad").exists());
     assert_eq!(c.waiting(), 0);
     assert_eq!(c.mine.asks.len(), 1, "the other files still open");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn small_copy_of_a_real_photo() {
+    use superapp_phonelink::phone_side::{small_copy, SMALL_SIDE};
+    // a real 12 MP-sized photo (4000 × 3000, JPEG quality 95) with detail, like a site photo
+    let img = image::RgbImage::from_fn(4000, 3000, |x, y| image::Rgb([(x * 7 % 256) as u8, (y * 5 % 256) as u8, ((x ^ y) % 256) as u8]));
+    let mut big = vec![];
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut big, 95).encode_image(&img).unwrap();
+    let (small, _) = small_copy(&big);
+    let small = small.expect("a big photo gets a smaller copy");
+    let back = image::load_from_memory(&small).unwrap();
+    assert_eq!((back.width(), back.height()), (SMALL_SIDE, 1536), "long side 2048, same shape (4:3)");
+    assert!(small.len() * 10 <= big.len() * 8, "at least 20 % smaller: {} vs {}", small.len(), big.len());
+    // a PNG screenshot is read too
+    let mut png = vec![];
+    image::DynamicImage::ImageRgb8(img.clone()).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+    assert!(small_copy(&png).0.is_some());
+    // already small: not made "smaller" (it would not save anything)
+    let tiny = image::RgbImage::from_pixel(640, 480, image::Rgb([200, 180, 40]));
+    let mut t = vec![];
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut t, 60).encode_image(&tiny).unwrap();
+    assert!(small_copy(&t).0.is_none());
+    // not a picture (or one the phone can't read, e.g. HEIC): no copy, and the original goes on Wi-Fi only if big
+    assert_eq!(small_copy(b"not a picture at all").0, None);
+    assert_eq!(small_copy(&[]).0, None);
+}
+
+#[test]
+fn photo_and_file_rules() {
+    use superapp_phonelink::phone_side::MAX_FILE;
+    let dir = std::env::temp_dir().join(format!("ps_photo_rules_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut c = PhoneCore::open(&dir);
+    let p = |n: &str, k: usize| (n.to_string(), vec![1u8; k]);
+    assert_eq!(c.add_photos(&[], "GC-15", "report", 1), Err("empty"));
+    assert_eq!(c.add_photos(&[p("a.jpg", 10)], "   ", "report", 1), Err("no_site"), "PF1: the site name is typed once");
+    assert_eq!(c.add_photos(&[p("a.jpg", 10)], "\u{200f} \u{2066}", "report", 1), Err("no_site"), "only invisible marks is no name");
+    assert_eq!(c.add_photos(&[p("a.jpg", 10)], "GC-15", "print", 1), Err("bad_choice"));
+    assert_eq!(c.add_photos(&[p("a.jpg", 10), p("b.jpg", 0)], "GC-15", "report", 1), Err("empty"));
+    assert_eq!(c.add_photos(&[p("a.jpg", MAX_FILE + 1)], "GC-15", "report", 1), Err("too_big"), "PF9: 22 MB per photo");
+    assert_eq!(c.waiting(), 0, "a refused batch keeps nothing");
+    let ids = c.add_photos(&[p("a.jpg", 10), p("b.jpg", 10)], " GC-15 ", "library", 2).unwrap();
+    assert_eq!(ids.len(), 2);
+    assert_eq!(c.last_choice("GC-15").as_deref(), Some("library"), "S5: the last choice for that site");
+    assert_eq!(c.last_choice("KOC-7"), None);
+    let o = &c.mine.outs[1];
+    assert_eq!((o.n, o.i, o.site.as_str(), o.choice.as_str()), (2, 2, "GC-15", "library"));
+    assert_eq!(c.add_file("x.pdf", &vec![0u8; MAX_FILE + 1], 3), Err("too_big"));
+    assert_eq!(c.add_file("x.pdf", &[], 3), Err("empty"));
+    let f = c.add_file("C:\\Users\\Ali\\KOC permit.pdf", b"%PDF", 3).unwrap();
+    assert_eq!(c.mine.outs.iter().find(|o| o.id == f).unwrap().name, "KOC permit.pdf", "only the file's own name");
+    // D5: a file over 5 MB waits for Wi-Fi away from home; "Send all now" lets it go
+    c.mine.outs.iter_mut().find(|o| o.id == f).unwrap().bytes = 6_000_000;
+    c.set_way("tunnel");
+    let mut sent = vec![];
+    while let Some((id, _)) = c.next_send(10) { sent.push(id.clone()); c.on_reply(&id, Ok(vec![json!({"got": "full"})]), 10); }
+    assert!(!sent.contains(&f) && sent.len() == 2, "the two small photos go, the big file waits");
+    assert_eq!(c.wifi_waiting(), 1);
+    c.send_all_now(11);
+    assert_eq!(c.next_send(11).map(|x| x.0), Some(f.clone()));
     let _ = std::fs::remove_dir_all(&dir);
 }

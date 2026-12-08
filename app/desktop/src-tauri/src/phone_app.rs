@@ -73,6 +73,8 @@ pub struct PhoneChat {
     inbox: Option<PathBuf>,
     /// the libraries Ali chose to keep on the phone (Settings → Phone link, U5): phone/offline.json
     keep_file: Option<PathBuf>,
+    /// one photo or file at a time (the batch records are read and written whole)
+    photos_one: Mutex<()>,
 }
 
 /// Settings → Phone link → "Kept on the phone" (U5): the chats, and each library with its tick and size.
@@ -81,9 +83,14 @@ pub struct KeepView { pub chats: usize, pub chats_mb: f64, pub libs: Vec<KeepLib
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct KeepLib { pub name: String, pub on: bool, pub books: usize, pub mb: Option<f64>, pub failed: bool }
 
-/// Settings → Phone link → "Arrived from the phone" (U7): the voice notes the phone sent, newest first.
-#[derive(Serialize, Clone, Debug, PartialEq)]
-pub struct Arrived { pub id: String, pub name: String, pub state: String, pub added_ms: u64, pub seconds: f64 }
+/// Settings → Phone link → "Arrived from the phone" (U7, PF6): what the phone sent, newest first.
+/// kind: "voice" | "photos" (one row per batch) | "file". `path`: the file or folder to open ("" for a voice note);
+/// photos: `count` of `n` here, `note` what was done (report:…, library:Sites, saved:…, no_picture_model).
+#[derive(Serialize, Clone, Debug, PartialEq, Default)]
+pub struct Arrived {
+    pub id: String, pub name: String, pub state: String, pub added_ms: u64, pub seconds: f64,
+    pub kind: String, pub path: String, pub count: u32, pub n: u32, pub note: String, pub bytes: u64,
+}
 
 /// What the phone link uses from the rest of the app besides chats. The app gives the real Transcriber and
 /// libraries (`AppExtras`); tests give their own.
@@ -96,6 +103,23 @@ pub trait PhoneExtras: Send + Sync {
     fn library_names(&self) -> Vec<String>;
     /// one library's passages with their words; None = no library by that name
     fn library(&self, name: &str) -> Option<Result<Vec<superapp_phonelink::offline::Passage>, String>>;
+    /// Documents/Super App (photos and files from the phone go to its Phone folder); None: `photo` and `file`
+    /// answer "not_yet"
+    fn docs(&self) -> Option<PathBuf> { None }
+    /// photo_report.py (PF3)
+    fn photo_report(&self, _spec: &serde_json::Value) -> Result<serde_json::Value, String> { Err("not_yet".into()) }
+    /// the PDF → a library (PF4), made if missing; the old copy taken out first
+    fn to_library(&self, _lib: &str, _pdf: &std::path::Path, _old: Option<i64>) -> Result<i64, String> { Err("not_yet".into()) }
+    /// PF2: a picture model is installed
+    fn picture_model(&self) -> bool { false }
+}
+
+/// The photo arm's makers, from the extras.
+struct ExtrasMakers<'a>(&'a dyn PhoneExtras);
+impl crate::phone_inbox::Makers for ExtrasMakers<'_> {
+    fn photo_report(&self, spec: &serde_json::Value) -> Result<serde_json::Value, String> { self.0.photo_report(spec) }
+    fn to_library(&self, lib: &str, pdf: &std::path::Path, old: Option<i64>) -> Result<i64, String> { self.0.to_library(lib, pdf, old) }
+    fn picture_model(&self) -> bool { self.0.picture_model() }
 }
 
 /// The biggest offline copy sent in one go: 1 MB under the link's frame limit (the rest is the message around it).
@@ -115,6 +139,20 @@ pub fn voice_name(name: &str) -> Option<String> {
     Some(if device { format!("_{safe}") } else { safe })
 }
 
+/// PF6: "Open" on something the phone sent. Nothing runs by itself: a file that could run a program (or be
+/// opened as one) is only shown in its folder.
+pub fn may_open(name: &str) -> bool {
+    const RUNS: [&str; 34] = ["exe", "com", "bat", "cmd", "msi", "msp", "msix", "appx", "appxbundle", "ps1", "psm1", "vbs", "vbe", "js", "jse",
+        "wsf", "wsh", "scr", "pif", "lnk", "url", "reg", "hta", "cpl", "jar", "msc", "inf", "dll", "sys", "application", "gadget", "scf", "settingcontent-ms", "iso"];
+    let n = name.trim().trim_end_matches(['.', ' ']).to_lowercase();
+    match n.rsplit_once('.') { Some((_, ext)) => !RUNS.contains(&ext.trim()), None => false }
+}
+
+/// What a library can take (PF6 "Add to library"): PDF, Word, text, Markdown.
+pub fn is_book(name: &str) -> bool {
+    matches!(name.rsplit_once('.').map(|(_, e)| e.to_lowercase()).as_deref(), Some("pdf" | "docx" | "txt" | "md"))
+}
+
 /// The real Transcriber and libraries.
 pub struct AppExtras { pub app: tauri::AppHandle }
 
@@ -131,6 +169,27 @@ impl PhoneExtras for AppExtras {
         let d = crate::lib_desk_of(&self.app).ok()?;
         offline_passages(&d, name)
     }
+    fn docs(&self) -> Option<PathBuf> { self.app.path().document_dir().ok().map(|d| d.join("Super App")) }
+    fn photo_report(&self, spec: &serde_json::Value) -> Result<serde_json::Value, String> {
+        let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(std::path::Path::to_path_buf));
+        let script = crate::file_tool::find_maker(exe_dir).map(|m| m.with_file_name("photo_report.py")).filter(|p| p.is_file()).ok_or("no_helper")?;
+        let browser = crate::file_tool::find_browser().ok_or("pdf_engine")?;
+        let mut cmd = crate::code_tool::py_cmd(crate::code_tool::python());
+        cmd.arg(script).arg(format!("--browser={}", browser.to_string_lossy()));
+        crate::file_tool::run_json(cmd, &spec.to_string(), std::time::Duration::from_secs(300))
+    }
+    fn to_library(&self, lib: &str, pdf: &std::path::Path, old: Option<i64>) -> Result<i64, String> {
+        let d = crate::lib_desk_of(&self.app)?;
+        let l = match d.list().into_iter().find(|l| l.name == lib) { Some(l) => l, None => d.create(lib, now_ms())? };
+        // the report made again (the originals came): the old copy leaves the library (its file was replaced)
+        if let Some(b) = old { let _ = d.remove(&l.id, b); }
+        let r = d.add(&l.id, &[pdf.to_path_buf()], &mut |_| {})?;
+        let book = ["added", "already"].iter().find_map(|k| r[*k].as_array().and_then(|a| a.first()).and_then(|b| b["book"].as_i64()))
+            .ok_or_else(|| r["refused"][0]["why"].as_str().unwrap_or("not_added").to_string())?;
+        // PF4: the photos' words are read by the scanned-pages reader when it is installed (busy: read later from Libraries)
+        let _ = crate::ocr_app::ocr_read(self.app.clone(), l.id.clone(), vec![book]);
+        Ok(book)
+    }
 }
 
 /// One library's passages for the phone, by its name (library.py `offline`); None = no library by that name.
@@ -143,7 +202,7 @@ pub fn offline_passages(d: &crate::library_desk::LibraryDesk, name: &str) -> Opt
 impl PhoneChat {
     pub fn new(recipe: Arc<dyn Fn() -> crate::chat::ChatDesk + Send + Sync>, seen_file: Option<PathBuf>) -> Self {
         let seen = seen_file.as_ref().and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-        PhoneChat { recipe, one: Mutex::new(()), seen: Mutex::new(seen), seen_file, extras: None, inbox: None, keep_file: None }
+        PhoneChat { recipe, one: Mutex::new(()), seen: Mutex::new(seen), seen_file, extras: None, inbox: None, keep_file: None, photos_one: Mutex::new(()) }
     }
 
     /// The Transcriber and libraries, and the folder the phone's voice notes are written to.
@@ -215,7 +274,18 @@ impl PhoneChat {
     /// The voice notes the phone sent, newest first (at most `max`).
     pub fn arrived(&self, max: usize) -> Vec<Arrived> {
         let mut v: Vec<Arrived> = self.extras.as_ref().map(|x| x.voices()).unwrap_or_default().into_iter().filter(|it| it.from == "phone")
-            .map(|it| Arrived { id: it.id, name: it.name, state: it.state, added_ms: it.added_ms, seconds: it.seconds }).collect();
+            .map(|it| Arrived { id: it.id, name: it.name, state: it.state, added_ms: it.added_ms, seconds: it.seconds, kind: "voice".into(), ..Default::default() }).collect();
+        if let Some(ib) = self.inbox_store() {
+            v.extend(ib.batches().into_iter().map(|b| {
+                let count = b.photos.len() as u32;
+                let state = if count < b.n { "arriving" } else if b.photos.iter().all(|p| p.full) { "done" } else { "copies" };
+                Arrived { id: b.batch, name: b.site, state: state.into(), added_ms: b.added_ms, kind: "photos".into(),
+                    path: if b.pdf.is_empty() { b.photos.first().map(|p| p.path.clone()).unwrap_or(b.folder) } else { b.pdf }, count, n: b.n, note: b.note,
+                    bytes: b.photos.iter().map(|p| p.bytes).sum(), ..Default::default() }
+            }));
+            v.extend(ib.files().into_iter().map(|f| Arrived { id: f.id, name: f.name, state: "done".into(), added_ms: f.added_ms,
+                kind: "file".into(), path: f.path, count: 1, n: 1, bytes: f.bytes, ..Default::default() }));
+        }
         v.sort_by(|a, b| b.added_ms.cmp(&a.added_ms).then(b.id.cmp(&a.id)));
         v.truncate(max);
         v
@@ -271,6 +341,41 @@ impl PhoneChat {
                 out(r);
             }
             Err(e) => { self.release(&key); out(json!({ "error": "not_added", "detail": e })) }
+        }
+    }
+
+    /// The phone folder (batches.json, files.json) and Documents/Super App.
+    fn inbox_store(&self) -> Option<crate::phone_inbox::Inbox> {
+        let state = self.inbox.as_ref()?.parent()?.to_path_buf();
+        Some(crate::phone_inbox::Inbox { state, docs: self.extras.as_ref()?.docs()? })
+    }
+
+    /// `photo` and `file` (PF1–PF9): see phone_inbox.rs.
+    fn photo_or_file(&self, body: &serde_json::Value, out: &mut dyn FnMut(serde_json::Value)) {
+        use base64::Engine;
+        use serde_json::json;
+        let s = |k: &str| body.get(k).and_then(|v| v.as_str());
+        let (Some(extras), Some(ib)) = (&self.extras, self.inbox_store()) else { return out(json!({ "error": "not_yet" })) };
+        let (Some(t), Some(qid), Some(data)) = (s("t"), s("id"), s("data")) else { return out(json!({ "error": "bad" })) };
+        let small = t == "photo" && body.get("small").and_then(|v| v.as_bool()).unwrap_or(false);
+        let key = format!("{t}:{qid}:{small}");
+        if !self.take_once(&key, out) { return; }
+        // a too-big file is refused before it is decoded
+        if data.len() > crate::phone_inbox::MAX_FILE.div_ceil(3) * 4 + 4 { self.release(&key); return out(json!({ "error": "too_big" })) }
+        let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(data.trim()) else { self.release(&key); return out(json!({ "error": "bad" })) };
+        let _one = self.photos_one.lock().unwrap_or_else(|e| e.into_inner());
+        let r = if t == "photo" {
+            ib.photo(body, &bytes, &ExtrasMakers(extras.as_ref()), now_ms())
+        } else {
+            ib.file(qid, s("name").unwrap_or(""), &bytes, now_ms())
+        };
+        match r {
+            Ok(r) => { self.finish(&key, &r); out(r) }
+            Err(e) => {
+                self.release(&key);
+                // refused for good (the phone stops trying) or not saved this time (it tries again)
+                out(json!({ "error": e }))
+            }
         }
     }
 
@@ -348,7 +453,7 @@ impl PhoneChat {
                     let mut seen = self.seen.lock().unwrap();
                     if !seen.take(&qid) {
                         match seen.result(&qid).and_then(|r| serde_json::from_str::<serde_json::Value>(r).ok()) {
-                            Some(r) => out(r),
+                            Some(mut r) => { crate::phone_inbox::with_files(&mut r, SYNC_MAX); out(r) }
                             None => out(json!({ "error": "working" })),
                         }
                         return None;
@@ -377,17 +482,22 @@ impl PhoneChat {
                     self.seen.lock().unwrap().ids.retain(|(x, _)| x != &qid);
                     return None;
                 }
-                let r = json!({ "done": true, "chat": chat, "answer": kept.map(|t| t.answer).unwrap_or_default() });
+                // B4: the files this answer made go back with it (kept here as paths; read when sent, also again)
+                let paths = kept.as_ref().map(crate::phone_inbox::made_paths).unwrap_or_default();
+                let mut r = json!({ "done": true, "chat": chat, "answer": kept.map(|t| t.answer).unwrap_or_default() });
+                if !paths.is_empty() { r["file_paths"] = json!(paths); }
                 let mut seen = self.seen.lock().unwrap();
                 seen.finish(&qid, &r.to_string());
                 self.keep_seen(&seen);
                 drop(seen);
+                crate::phone_inbox::with_files(&mut r, SYNC_MAX);
                 out(r);
                 chat
             }
             Some("voice") => { self.voice(body, out); None }
             Some("result") => { self.result(body, out); None }
             Some("sync") => { self.sync(body, out); None }
+            Some("photo") | Some("file") => { self.photo_or_file(body, out); None }
             _ => { out(json!({ "error": "not_yet" })); None }
         }
     }
@@ -647,6 +757,44 @@ pub async fn phone_arrived(app: tauri::AppHandle) -> Result<Vec<Arrived>, String
     tauri::async_runtime::spawn_blocking(move || Ok(phone_chat(&app)?.arrived(10))).await.map_err(|e| e.to_string())?
 }
 
+/// "Arrived from the phone": one row, found by its id (the screen never sends a path).
+fn arrived_path(app: &tauri::AppHandle, id: &str) -> Result<(PathBuf, String), String> {
+    let pc = phone_chat(app)?;
+    let row = pc.arrived(10_000).into_iter().find(|a| a.id == id && a.kind != "voice").ok_or("not_found")?;
+    let phone = AppExtras { app: app.clone() }.docs().ok_or("not_found")?.join("Phone");
+    Ok((PathBuf::from(row.path), phone.to_string_lossy().into()))
+}
+
+/// PF6 Open (or its folder). Only inside Documents/Super App/Phone; a file that could run something: folder only.
+#[tauri::command]
+pub async fn phone_arrived_open(app: tauri::AppHandle, id: String, folder: bool) -> Result<(), String> {
+    let (path, phone) = arrived_path(&app, &id)?;
+    let name = path.file_name().and_then(|x| x.to_str()).unwrap_or("");
+    if !folder && !may_open(name) { return Err("show_only".into()); }
+    crate::file_tool::open_saved(std::path::Path::new(&phone), &path.to_string_lossy(), folder)
+}
+
+/// PF6 Add to library: the file (or the site report) into the library Ali picks.
+#[tauri::command]
+pub async fn phone_arrived_library(app: tauri::AppHandle, id: String, lib: String) -> Result<serde_json::Value, String> {
+    let (path, _) = arrived_path(&app, &id)?;
+    if !is_book(&path.to_string_lossy()) { return Err("not_a_book".into()); }
+    tauri::async_runtime::spawn_blocking(move || crate::lib_add(&app, &lib, &[path])).await.map_err(|e| e.to_string())?
+}
+
+/// PF6 Save: a copy where Ali chooses (Windows' own Save box); the one in Phone/ stays.
+#[tauri::command]
+pub async fn phone_arrived_save(app: tauri::AppHandle, id: String) -> Result<bool, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let (path, _) = arrived_path(&app, &id)?;
+    let name = path.file_name().and_then(|x| x.to_str()).unwrap_or("file").to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(to) = app.dialog().file().set_file_name(&name).blocking_save_file().and_then(|p| p.into_path().ok()) else { return Ok(false) };
+        if std::fs::canonicalize(&to).ok() == std::fs::canonicalize(&path).ok() { return Ok(true); }
+        std::fs::copy(&path, &to).map(|_| true).map_err(|e| e.to_string())
+    }).await.map_err(|e| e.to_string())?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -677,6 +825,15 @@ mod tests {
         assert_eq!(d2.key().unwrap(), k);
         assert_eq!(d2.state.devices.lock().unwrap().list, devs.list);
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn only_safe_files_open() {
+        for n in ["Quote 12.pdf", "photo.JPG", "notes.txt", "Rates 2026.xlsx", "عرض سعر.docx", "a.b.pdf"] { assert!(may_open(n), "{n}"); }
+        for n in ["setup.exe", "run.BAT", "x.pdf.exe", "invoice.pdf.lnk", "a.js", "macro.vbs", "noext", "trick.exe.", "trick.exe ", "s.scr", "p.ps1", "l.url", "x.reg", "x.iso"] {
+            assert!(!may_open(n), "{n}");
+        }
+        assert!(is_book("Site report.PDF") && is_book("a.docx") && !is_book("photo.jpg") && !is_book("x.xlsx"));
     }
 
     #[test]

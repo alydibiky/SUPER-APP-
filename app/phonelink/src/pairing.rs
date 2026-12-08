@@ -300,14 +300,19 @@ impl Devices {
 
 /// A phone's name as shown: control characters and direction tricks removed, spaces collapsed, at most 40 letters.
 pub fn clean_name(name: &str) -> String {
+    let cut = clean_text(name);
+    if cut.is_empty() { "Phone".to_string() } else { cut }
+}
+
+/// The same cleaning, with no default: "" when nothing visible is left (a site name, S5).
+pub fn clean_text(name: &str) -> String {
     let kept: String = name
         .chars()
         .map(|c| if c.is_whitespace() { ' ' } else { c })
         .filter(|c| !c.is_control() && !matches!(*c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{61C}' | '\u{FEFF}'))
         .collect();
     let joined = kept.split(' ').filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ");
-    let cut: String = joined.chars().take(NAME_MAX).collect();
-    if cut.is_empty() { "Phone".to_string() } else { cut }
+    joined.chars().take(NAME_MAX).collect()
 }
 
 pub fn hex(b: &[u8]) -> String {

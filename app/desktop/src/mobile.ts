@@ -11,7 +11,7 @@ export interface MChat { id: string; title: string; updated_ms: number; waiting?
 export interface MTurn { who: "you" | "app"; text: string; waiting?: boolean; error?: string | null }
 export interface MVoice { id: string; name: string; bytes: number; made_ms: number; state: "waiting" | "sent" | "reading" | "done" | "failed"; error: string; lines: { start: number; end: number; text: string; sure: boolean; doubt?: number[] }[] }
 export interface MLib { id: string; name: string; kept: boolean; have: number; total: number; mb: number }
-export interface MQItem { id: string; kind: "Question" | "Voice" | "Photo"; label: string; state: "Waiting" | "Sent" | "Done"; made_ms: number }
+export interface MQItem { id: string; kind: "Question" | "Voice" | "Photo" | "File"; label: string; state: "Waiting" | "Sent" | "Done"; made_ms: number }
 export interface MHit { lib: string; book: string; page: string; text: string }
 
 /** What the status line says (U4): which way the phone reaches the laptop, or that it can't. */
@@ -134,6 +134,114 @@ export async function mScan(): Promise<string> {
 export type PairWhy = "mb.scan_first" | "mb.not_a_code" | "mb.camera" | "mb.pairFail";
 export function pairWhyKey(why: string): PairWhy {
   return why === "scan_first" ? "mb.scan_first" : why === "not_a_code" ? "mb.not_a_code" : why === "camera" ? "mb.camera" : "mb.pairFail";
+}
+// ---------- Photos and Files (Ali's PF1–PF9, OK 2026-12-08) ----------
+
+export type Choice = "ask" | "report" | "library" | "save";
+export const CHOICES: Choice[] = ["ask", "report", "library", "save"];
+export interface MOut {
+  id: string; kind: "photo" | "file"; name: string; bytes: number; small_bytes: number; small_sent: boolean;
+  state: "waiting" | "sent" | "done" | "failed"; error: string; note: string; site: string; batch: string; choice: string;
+  n: number; i: number; made_ms: number; waits_wifi: boolean;
+}
+export interface MOuts { way: string; all_now: boolean; wifi_waiting: number; outs: MOut[] }
+export interface MBack { ask: string; name: string; bytes: number }
+
+/** Tenths of a MB (1 MB = 1,000,000 bytes), so every total is the sum of the numbers shown. */
+export const tenths = (bytes: number): number => Math.round(Math.max(0, bytes) / 100_000);
+export const mb = (t: number): string => (t / 10).toFixed(1);
+
+/** One photo's or file's tag in the waiting list (PF8): waiting → sent → done, or waiting for Wi-Fi. */
+export type OutKey = "mb.vWaiting" | "mb.vSent" | "mb.vDone" | "mb.oFailed" | "mb.oWifi" | "mb.oSmallSent";
+export function outStep(o: MOut): OutKey {
+  if (o.state === "failed") return "mb.oFailed";
+  if (o.state === "done") return "mb.vDone";
+  if (o.waits_wifi) return o.small_sent ? "mb.oSmallSent" : "mb.oWifi";
+  return o.state === "sent" ? "mb.vSent" : "mb.vWaiting";
+}
+
+/** What the laptop did with a batch (its note) as a line on the phone. */
+export type NoteKey = "mb.nReport" | "mb.nLibrary" | "mb.nLibraryFailed" | "mb.nSaved" | "mb.nNoModel" | "mb.nReportFailed";
+export function noteLine(note: string): { key: NoteKey; f: string } | null {
+  const n = (note ?? "").trim();
+  if (!n) return null;
+  if (n === "no_picture_model") return { key: "mb.nNoModel", f: "" };
+  const [kind, ...rest] = n.split(":");
+  const f = rest.join(":");
+  if (kind === "report" && f.endsWith("|library_failed")) return { key: "mb.nLibraryFailed", f: f.slice(0, -"|library_failed".length) };
+  if (kind === "report") return { key: "mb.nReport", f };
+  if (kind === "library") return { key: "mb.nLibrary", f };
+  if (kind === "saved") return { key: "mb.nSaved", f };
+  return { key: "mb.nReportFailed", f: "" };
+}
+
+/** One row per batch of photos (PF8): how many, what went (smaller or original), what waits for Wi-Fi. */
+export interface BatchRow { batch: string; site: string; n: number; done: number; failed: number; sentT: number; fullT: number; wifiT: number; note: string; made_ms: number }
+export function batches(outs: MOut[]): BatchRow[] {
+  const by = new Map<string, BatchRow>();
+  for (const o of outs) {
+    if (o.kind !== "photo") continue;
+    const b = by.get(o.batch) ?? { batch: o.batch, site: o.site, n: o.n, done: 0, failed: 0, sentT: 0, fullT: 0, wifiT: 0, note: "", made_ms: o.made_ms };
+    b.fullT += tenths(o.bytes);
+    if (o.state === "done") { b.done += 1; b.sentT += tenths(o.bytes); }
+    else if (o.small_sent) b.sentT += tenths(o.small_bytes);
+    if (o.state === "failed") b.failed += 1;
+    if (o.waits_wifi) b.wifiT += tenths(o.bytes);
+    if (o.note) b.note = o.note;
+    by.set(o.batch, b);
+  }
+  return [...by.values()].sort((a, b) => b.made_ms - a.made_ms);
+}
+/** "Send all now on 4G" (PF8): what it would send, in tenths of a MB. */
+export function wifiTenths(outs: MOut[]): number { return outs.filter((o) => o.waits_wifi).reduce((a, o) => a + tenths(o.bytes), 0); }
+
+// the combined page's example: 6 site photos 14.4 MB, smaller 3.1 MB; a permit 1.1 MB, a load chart 8.4 MB (over 5 MB)
+const PH = [2.3, 2.6, 2.4, 2.2, 2.5, 2.4], SM = [0.5, 0.6, 0.5, 0.4, 0.6, 0.5];
+let pvOuts: MOuts = { way: "tunnel", all_now: false, wifi_waiting: 7, outs: [
+  { id: "f2", kind: "file", name: "Load chart 100t.pdf", bytes: 8_400_000, small_bytes: 0, small_sent: false, state: "waiting", error: "", note: "", site: "", batch: "", choice: "", n: 0, i: 0, made_ms: NOW - 30_000, waits_wifi: true },
+  { id: "f1", kind: "file", name: "KOC lifting permit.pdf", bytes: 1_100_000, small_bytes: 0, small_sent: false, state: "done", error: "", note: "saved:KOC lifting permit.pdf", site: "", batch: "", choice: "", n: 0, i: 0, made_ms: NOW - 40_000, waits_wifi: false },
+  ...PH.map((m, k) => ({ id: `ph${k + 1}`, kind: "photo" as const, name: `IMG_2026120${k + 1}.jpg`, bytes: m * 1_000_000, small_bytes: SM[k] * 1_000_000, small_sent: true,
+    state: "sent" as const, error: "", note: k === 5 ? "report:2026-12-08 Ahmadi GC-15 report.pdf" : "", site: "Ahmadi GC-15", batch: "b1", choice: "report", n: 6, i: k + 1, made_ms: NOW - 60_000, waits_wifi: true })).reverse(),
+] };
+let pvChoices: Record<string, Choice> = { "Ahmadi GC-15": "report" };
+const pvBacks: Record<string, MBack[]> = { c2: [{ ask: "q2", name: "Quote Q-2026-114.docx", bytes: 200_000 }, { ask: "q2", name: "Quote Q-2026-114.pdf", bytes: 300_000 }] };
+
+export async function mPhotos(files: { name: string; bytes: Uint8Array }[], site: string, choice: Choice): Promise<string[]> {
+  if (inTauri()) return invoke("mobile_photos", { names: files.map((f) => f.name), datas: files.map((f) => toBase64(f.bytes)), site, choice });
+  const s = site.trim();
+  if (!files.length || !s) throw new Error(!files.length ? "empty" : "no_site");
+  const batch = `b${Date.now()}`;
+  const outs: MOut[] = files.map((f, k) => ({ id: `${batch}-${k}`, kind: "photo", name: f.name, bytes: f.bytes.length, small_bytes: 0, small_sent: false, state: "waiting",
+    error: "", note: "", site: s, batch, choice, n: files.length, i: k + 1, made_ms: Date.now(), waits_wifi: false }));
+  pvOuts = { ...pvOuts, outs: [...outs.reverse(), ...pvOuts.outs] };
+  pvChoices = { ...pvChoices, [s]: choice };
+  return outs.map((o) => o.id);
+}
+export async function mLastChoice(site: string): Promise<Choice | null> {
+  if (inTauri()) return invoke("mobile_last_choice", { site });
+  return pvChoices[site.trim()] ?? null;
+}
+export async function mFile(name: string, bytes: Uint8Array): Promise<string> {
+  if (inTauri()) return invoke("mobile_file", { name, data: toBase64(bytes) });
+  const id = `f${pvOuts.outs.length + 1}`;
+  pvOuts = { ...pvOuts, outs: [{ id, kind: "file", name, bytes: bytes.length, small_bytes: 0, small_sent: false, state: "waiting", error: "", note: "", site: "", batch: "", choice: "", n: 0, i: 0, made_ms: Date.now(), waits_wifi: bytes.length > 5 * 1024 * 1024 }, ...pvOuts.outs] };
+  return id;
+}
+export async function mOuts(): Promise<MOuts> { return inTauri() ? invoke("mobile_outs") : { ...pvOuts, outs: [...pvOuts.outs] }; }
+export async function mSendAll(): Promise<MOuts> {
+  if (inTauri()) return invoke("mobile_send_all");
+  pvOuts = { ...pvOuts, all_now: true, wifi_waiting: 0, outs: pvOuts.outs.map((o) => ({ ...o, waits_wifi: false })) };
+  return mOuts();
+}
+export async function mBacks(chat: string): Promise<MBack[]> { return inTauri() ? invoke("mobile_backs", { chat }) : [...(pvBacks[chat] ?? [])]; }
+/** Open a file the laptop made (PF7): kept on the phone, so it opens with no signal. */
+export async function mOpenBack(chat: string, b: MBack): Promise<void> {
+  const data: string = inTauri() ? await invoke("mobile_back", { chat, ask: b.ask, name: b.name }) : btoa("example");
+  const bin = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+  const url = URL.createObjectURL(new Blob([bin]));
+  const a = document.createElement("a");
+  a.href = url; a.download = b.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 /** Previews and screenshots only: show another status line (Wi-Fi, tunnel, no line, not paired). */
 export function setPreviewLine(line: LineState) { pv.state = { ...pv.state, line }; }

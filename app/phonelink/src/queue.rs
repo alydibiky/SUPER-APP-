@@ -15,7 +15,7 @@ pub const MAX_WAIT_MS: u64 = 5 * 60_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Kind { Question, Voice, Photo }
+pub enum Kind { Question, Voice, Photo, File }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -75,15 +75,16 @@ impl Queue {
     }
     /// "3 voice notes written · 1 answer ready" for the items done and not yet told; marks them told.
     pub fn tell(&mut self) -> Option<String> {
-        let mut v = 0; let mut q = 0; let mut p = 0;
+        let mut v = 0; let mut q = 0; let mut p = 0; let mut f = 0;
         for i in self.items.iter_mut().filter(|i| i.state == State::Done && !i.told) {
             i.told = true;
-            match i.kind { Kind::Voice => v += 1, Kind::Question => q += 1, Kind::Photo => p += 1 }
+            match i.kind { Kind::Voice => v += 1, Kind::Question => q += 1, Kind::Photo => p += 1, Kind::File => f += 1 }
         }
         let mut parts = vec![];
         if v > 0 { parts.push(format!("{v} voice note{} written", if v == 1 { "" } else { "s" })); }
         if q > 0 { parts.push(format!("{q} answer{} ready", if q == 1 { "" } else { "s" })); }
         if p > 0 { parts.push(format!("{p} photo{} saved", if p == 1 { "" } else { "s" })); }
+        if f > 0 { parts.push(format!("{f} file{} sent", if f == 1 { "" } else { "s" })); }
         (!parts.is_empty()).then(|| parts.join(" · "))
     }
     /// "Waiting to send · 5 items" (waiting + sent but not done).

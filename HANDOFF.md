@@ -15,6 +15,41 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-08 (38) — Photos and files from the phone built (Ali's PF1–PF9 OK)
+- **Done:**
+  - **Phone core** (`app/phonelink/src/phone_side.rs`): batches of photos with the site name and a choice, the last choice per site, files, smaller copies (2048 px, JPEG 80, EXIF kept aside), D5 `go_rule`, "Send all now", files back with the answer (B4), at most 60 photos per batch, 22 MB per file.
+  - **Laptop** `app/desktop/src-tauri/src/phone_inbox.rs` + `phone_app.rs` (`photo` / `file` requests):
+    - photos saved in `Documents/Super App/Phone/<date> <site>/NN name`;
+    - the choice is done when the last photo arrives: report PDF (`sidecar/files/photo_report.py`, browser engine), library "Sites" (made if missing; the old copy is taken out when the report is made again; OCR if the pack is installed), save, or ask (note `no_picture_model`);
+    - the PDF is made again once when the originals arrive;
+    - files go to `Phone/Files` and are never put over another file;
+    - B4 attaches made files (stored as paths; read again when an answer is sent again).
+  - **Arrived from the phone** (Settings › Phone link): Open · Open folder · Add to library · Save a copy… The row is found by its id, never by a path from the screen; a runnable file only opens its folder (`may_open`).
+  - **Phone shell commands:** `mobile_photos`, `mobile_last_choice`, `mobile_file`, `mobile_outs`, `mobile_send_all`, `mobile_backs`, `mobile_back`. The round sets the Wi-Fi / tunnel way on the core.
+  - **Screens** (`MobileApp.tsx`): Photos and Files tiles; the 4 choices, with "Ask about it" saying it needs the picture model; the waiting list ("smaller sent · original on Wi-Fi", "Send all now on 4G (22.8 MB)"); the chat's files with "tap to open". English strings only.
+  - Lesson 93. MOCKUPS row marked OK → built. PLAN progress updated.
+- **Bug found by the new test and fixed:** a site typed "Giza/plant" made the folder "plant", losing the date and "Giza". Now "2026-12-08 Giza plant". The check "nothing typed is lost" is in the generator.
+- **Test mistakes, stated openly** (fixed in the tests, not the app): the examples counted 6 batches where 5 are right; the report check compared against the photos at the end instead of the ones the PDF was made from; the folder check mishandled the "(2)" added for a second batch from the same site.
+- **Tests:**
+  - `tests/phone_inbox.rs`: generator 10,000 days 0 wrong (97.8 % shapes) + held-out seed 900001 10,000 0 wrong (97.6 %).
+  - Mutation check: removing the "make again" rule fails 893/1,000. (Removing only `!made_full` changed nothing, because nothing can trigger the batch after the last original; noted honestly.)
+  - Real report printed through photo_report.py + Chromium; phone core + laptop together (real 3000×2000 JPEGs: copies on the tunnel, originals on Wi-Fi, report made twice); B4 incl. a replayed answer.
+  - Unit `only_safe_files_open`.
+  - Vitest 41 files 356 passed / 1 skipped: new 10,000 waiting lists + held-out, Ali's numbers 14.4 / 3.1 / 22.8 MB, notes, and 10,000 arrived files where Open is never offered for a runnable file (mutation: dropping .lnk fails 273).
+  - `shot_mobile.cjs` and `shot_phone.cjs`: all checks pass (light/dark, 390/1280).
+  - photo_report pytest 4 passed. Phone core: 10,000 + held-out 777777 0 wrong. Mobile shell `cargo check` clean.
+  - Full suites: see the commit message.
+- **Open (honest):** one run of the phonelink `phone_days_with_a_bad_line` (debug build, 2,500 days, run while other builds ran) failed once. The message was cut off by my grep. It then passed 8 times: about 37,500 days in total, plus 2 × 10,000. Ids are random, so the send order of photos taken in the same millisecond differs from run to run. The next failure prints the seed and reason: keep the full output and investigate (not "flaky" until the cause is known).
+- **Not done:**
+  - Android "Share › Super App" target: needs the Android project (gen/android), PX13.
+  - Opening a returned file on a real phone (`mOpenBack` uses a download link): try it on the first APK.
+  - The picture model for "Ask about it".
+  - HEIC photos are refused as `not_image`. A phone camera or picker gives JPEG; check this on the phone.
+- **Waiting on Ali:** paste the helper message (Tasks 16–23); OK to merge this branch to main; older branch `ccr-1f9ea950-txv7fj` (public build copy tool), merge or not.
+- **Next step:** first APK on the PX13 with Ali: pairing by camera, photos from the real camera, share target.
+- **Lesson:** a mutation that "survives" can be a rule that is truly redundant. Check whether anything could ever reach that state before adding a test for it.
+
+
 ### 2026-12-08 (36) — Merged the other session's work; ONE phone app (no duplicates)
 - **Done:** merged `ccr-f1e0b890-sxka2i` (shortcut K1+Q1 ask box, Python UTF-8 on Windows `py_cmd`, phone `voice`/`result`/`sync`, Settings kept/arrived; Lessons 86–88). Two sessions had built phone parts twice; now ONE of each: laptop protocol = the other session's (`phone_app.rs` + `PhoneExtras`), phone core = `app/phonelink/src/phone_side.rs` (switched to that protocol: `voice` → `{"voice":rec}`, poll with `result`, `sync {libs}` by name), phone screen = `MobileApp.tsx` (+ the other design's 4 home tiles and waiting list, `mobile_queue`). Duplicates archived: `archive/phone-dup-main/`, `archive/phone-ui-example/` (README each). `mmss` fixed (59.6 s showed 0:00) in `phone.ts` with a test. Contract test `tests/phone_requests.rs` `the_phone_app_and_the_laptop_agree`. A merge slip in `test_library.py` (lost `finally:`) fixed. Lesson 90 updated. **QR scan on the phone** (Lesson 91): gold "Scan the laptop's QR code" button, `mScan` → Tauri barcode-scanner 2.5.3 (phone builds only, `capabilities/scan.json`), clear failure lines (`pairWhyKey`), preview `?phone&line=unpaired`; the real camera can only be tried on the phone (first APK). **U4 Wi-Fi vs tunnel** (Lesson 92): `link::way_of` + `Phone::request_on`; phone line "Connected · Wi-Fi / tunnel"; laptop status bar "📱 Phone: Wi-Fi / tunnel" (`PhoneBar`, `phoneBarKey`, device `way`). **Bug fixed:** a 5-s round that sent nothing said "no line" (phone would show No line between the 1-minute syncs) → `Line::Quiet`, checked in the 10,000-day test.
 - **Tests:** see the commit; vitest 41 files 345 passed / 1 skipped; `shot_mobile.cjs` all pass (home, chats, voice, libraries; light/dark; 390/1280); library pytest 11 pass; phonelink 10,000 + held-out 777777 after the protocol switch; desktop `cargo test`.
