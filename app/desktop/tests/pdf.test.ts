@@ -69,9 +69,10 @@ describe("lane", () => {
   it("leaves out notes that lost their sentence (they are listed separately)", () => {
     expect(lane(L, [note("n1", 0, 20, "lost")], {}).cards).toHaveLength(0);
   });
-  it("10,000 random pages: cards in sentence order, no overlap, none above the page", () => {
-    const r = rng(42);
-    for (let k = 0; k < 10_000; k++) {
+  // tune set (seed 42, 10,000) + held-out set (new seed, 2,500), run only after the fixes
+  it.each([[42, 10_000], [5_000_001, 2_500]])("random pages (seed %i, %i cases): cards in sentence order, no overlap, none above the page", (seed, count) => {
+    const r = rng(seed);
+    for (let k = 0; k < count; k++) {
       const n = 1 + Math.floor(r() * 8);
       const sentences = Array.from({ length: n }, (_, i) => { const y = Math.floor(r() * 800); return { start: i * 10, end: i * 10 + 9, text: "", rects: [[72, y, 300, y + 12]] }; });
       const page: PageLayout = { w: 595, h: 842, text: "", rtl: false, sentences };
@@ -114,9 +115,9 @@ describe("marks", () => {
 });
 
 describe("Organise", () => {
-  it("moving a page keeps every page exactly once (10,000 random moves)", () => {
-    const r = rng(3);
-    for (let k = 0; k < 10_000; k++) {
+  it.each([[3, 10_000], [5_000_003, 2_500]])("moving a page keeps every page exactly once (seed %i, %i random moves)", (seed, count) => {
+    const r = rng(seed);
+    for (let k = 0; k < count; k++) {
       const n = 1 + Math.floor(r() * 30);
       const order = Array.from({ length: n }, (_, i) => i).sort(() => r() - 0.5);
       const from = Math.floor(r() * n), to = Math.floor(r() * n);

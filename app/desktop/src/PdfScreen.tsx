@@ -5,6 +5,7 @@
 // on a phone each note sits under its sentence. Everything Ali adds is kept by the PDF's fingerprint and comes back
 // next time; Save always makes a NEW copy. Nothing leaves this laptop.
 import { useEffect, useMemo, useRef, useState } from "react";
+import "./pdf.css";
 import { t, type Key, type Lang } from "./i18n";
 import {
   box, highlightRects, lane, makeAnchor, markAt, movePage, newId, parseParts, turnsByPage, pdfCall, pdfOpenMade, pdfPick, restoredParts, sentenceAt, zoomStep,
@@ -12,7 +13,7 @@ import {
 } from "./pdf";
 import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "./engine";
-import { OfficeOffer } from "./ChatScreen";
+import { PdfOfficeOffer } from "./PdfOffice";
 
 type Tool = "" | "highlight" | "draw" | "erase" | "text" | "cover" | "sign" | "stamp" | "note";
 type Panel = "" | "contents" | "search" | "sign" | "organise" | "convert";
@@ -648,7 +649,7 @@ function Convert({ lang, tab, setDone }: { lang: Lang; tab: Tab; setDone: (d: Do
     <div className="col" data-testid="pdf-convert">
       <p className="small mute">{tr("pdf.word_line")}</p>
       <button className="gold" disabled={!!busy} onClick={() => go("to_word")} data-testid="pdf-to-word">{busy === "to_word" ? tr("pdf.word_busy") : tr("pdf.to_word")}</button>
-      {word && !word.ok && word.refused === "office_missing" && <OfficeOffer lang={lang} why="office_missing" />}
+      {word && !word.ok && word.refused === "office_missing" && <PdfOfficeOffer lang={lang} line={tr("pdf.err.office_missing")} />}
       {word?.ok && (
         <div className="score" data-testid="pdf-word-score">
           <p><b>{word.same ? "✓ " : "⚠ "}{tr(word.same ? "pdf.word_same" : "pdf.word_diff", { s: score, r: Number(word.rounds) })}</b></p>

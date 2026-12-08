@@ -923,16 +923,6 @@ impl AttachOut {
     }
 }
 
-/// PDF ✦ Ask: the PDF open on the PDF screen goes to the chat's given files (like 📎); the type box shows it at once.
-#[tauri::command]
-fn pdf_to_chat(app: tauri::AppHandle, id: String) -> Result<(), String> {
-    let p = app.try_state::<pdf_app::PdfDesk>().ok_or("no_helper")?.path_of(&id).ok_or("unknown")?;
-    let desk = app.state::<attach::AttachDesk>();
-    let (added, skipped) = desk.add(&[p]);
-    let _ = app.emit("attach", AttachOut { added, skipped, pending: desk.pending() }.clean());
-    Ok(())
-}
-
 /// U1: 📎 → Files… (any type, several) or A folder… — Windows' own picker, opened from Rust.
 #[tauri::command]
 async fn attach_pick(app: tauri::AppHandle, folder: bool) -> Result<serde_json::Value, String> {
@@ -1331,17 +1321,7 @@ pub fn run() {
                 models_dir.clone(),
                 Arc::new(superapp_engine::download::Web::default()),
             )));
-            // PDF: the PDF screen: notes and marks in the app's data, new copies in Documents/Super App/PDF
-            if let Some(script) = pdf_app::find_script(exe_dir.clone()) {
-                app.manage(pdf_app::PdfDesk::new(
-                    code_tool::python(),
-                    script,
-                    data.as_ref().map(|d| d.join("pdf_notes")).unwrap_or_else(|| std::path::PathBuf::from("pdf_notes")),
-                    docs_dir.join("PDF"),
-                    file_tool::find_browser(),
-                    data.as_ref().map(|d| d.join("tools")),
-                ));
-            }
+            pdf_app::manage(app, exe_dir.clone(), data.as_deref(), &docs_dir);
             // TR: the Transcriber: recordings in the app's data, saved files in Documents/Super App/Transcripts
             if let Some(script) = transcriber_desk::find_script(exe_dir.clone()) {
                 app.manage(Arc::new(transcriber_desk::TranscriberDesk::new(
@@ -1459,7 +1439,7 @@ pub fn run() {
             pdf_app::pdf_pick,
             pdf_app::pdf_call,
             pdf_app::pdf_open_made,
-            pdf_to_chat,
+            pdf_app::pdf_to_chat,
             transcriber_app::transcriber_list,
             transcriber_app::transcriber_get,
             transcriber_app::transcriber_pick,

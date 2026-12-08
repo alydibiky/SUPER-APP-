@@ -234,3 +234,34 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+/// Setup: the PDF screen: notes and marks in the app's data, new copies in Documents/Super App/PDF.
+pub fn manage(app: &tauri::App, exe_dir: Option<PathBuf>, data: Option<&Path>, docs_dir: &Path) {
+    if let Some(script) = find_script(exe_dir) {
+        app.manage(PdfDesk::new(
+            crate::code_tool::python(),
+            script,
+            data.map(|d| d.join("pdf_notes")).unwrap_or_else(|| PathBuf::from("pdf_notes")),
+            docs_dir.join("PDF"),
+            file_tool::find_browser(),
+            data.map(|d| d.join("tools")),
+        ));
+    }
+}
+
+/// The type box's view of a given file: names and counts only, never paths.
+fn screen_view(v: &crate::attach::AttachView) -> crate::attach::AttachView {
+    crate::attach::AttachView { paths: vec![], root: String::new(), ..v.clone() }
+}
+
+/// PDF ✦ Ask: the PDF open on the PDF screen goes to the chat's given files (like 📎); the type box shows it at once.
+#[tauri::command]
+pub fn pdf_to_chat(app: tauri::AppHandle, id: String) -> Result<(), String> {
+    use tauri::Emitter;
+    let p = app.try_state::<PdfDesk>().ok_or("no_helper")?.path_of(&id).ok_or("unknown")?;
+    let desk = app.state::<crate::attach::AttachDesk>();
+    let (added, skipped) = desk.add(&[p]);
+    let view = |v: Vec<crate::attach::AttachView>| v.iter().map(screen_view).collect::<Vec<_>>();
+    let _ = app.emit("attach", json!({ "added": view(added), "skipped": skipped, "pending": view(desk.pending()) }));
+    Ok(())
+}

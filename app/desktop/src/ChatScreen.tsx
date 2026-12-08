@@ -344,7 +344,7 @@ function MathsPanel({ lang, start, onClose, onToChat }: { lang: Lang; start: Mat
 }
 
 /** DOC-U4: "Get LibreOffice" → the size and licence → Download / Not now → progress → ready. Asks first, always. */
-export function OfficeOffer({ lang, why }: { lang: Lang; why: string }) {
+function OfficeOffer({ lang, why }: { lang: Lang; why: string }) {
   const [step, setStep] = useState<OfficeStep>("offer");
   const [offer, setOffer] = useState<Offer | null>(null);
   const [ev, setEv] = useState<OfficeEvent | null>(null);
