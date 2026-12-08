@@ -671,3 +671,13 @@ button.mini { padding: 3px 10px; font-size: .85em; min-height: 0; }
 .trpoints li.warn-pt { border-inline-start: 3px solid var(--amb); padding-inline-start: 6px; background: color-mix(in srgb, var(--amb) 8%, transparent); border-radius: 6px; }
 .trpoints [lang="ar"] { font-family: "IBM Plex Sans Arabic", "IBM Plex Sans", sans-serif; }
 .trpoints .orig { flex-basis: 100%; }
+
+/* OCR-U1–U7: the scanned-page reader (gold line, the one ask sheet, its parts table) */
+.ocrline { border-color: var(--gold, #c99a1d); background: color-mix(in srgb, var(--gold, #c99a1d) 10%, transparent); display: flex; flex-direction: column; gap: 8px; }
+.ocrline.row { flex-direction: row; align-items: center; }
+.ocrask { display: flex; flex-direction: column; gap: 8px; max-inline-size: 640px; }
+.ocrparts { border-collapse: collapse; inline-size: 100%; }
+.ocrparts th, .ocrparts td { text-align: start; padding: 4px 8px; border-block-end: 1px solid var(--line, rgba(0,0,0,.1)); }
+.ocrparts .num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ocrparts tr.sum td { border-block-end: 0; }
+.ocrprog { display: flex; flex-direction: column; gap: 6px; }

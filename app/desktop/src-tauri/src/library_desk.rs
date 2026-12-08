@@ -11,7 +11,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -20,6 +20,8 @@ use superapp_engine::agent::ToolSpec;
 /// Reading a big book can take minutes; a search or a check is fast.
 const ADD_WAIT: Duration = Duration::from_secs(60 * 60);
 const WAIT: Duration = Duration::from_secs(120);
+/// a 1,000-page scanned book at a few seconds a page
+const OCR_WAIT: Duration = Duration::from_secs(12 * 60 * 60);
 /// LIB-U4: a wrong citation goes back to the AI at most this many times.
 pub const CITE_TRIES: usize = 3;
 /// At most this many files from one folder (the helper refuses more than 500 books per library anyway).
@@ -46,6 +48,9 @@ pub struct LibView {
     pub pages: u32,
     /// pages with no text (scanned pictures): read later with OCR (LIB-U8)
     pub picture_pages: u32,
+    /// OCR-U1: scanned pages not read yet (picture pages already read never count again)
+    #[serde(default)]
+    pub unread_pages: u32,
     /// Documents/Super App/Libraries/<name>
     pub folder: String,
 }
@@ -90,6 +95,25 @@ pub struct Citations {
     /// "" = checked; else why the check couldn't run (the screen says so in coral: never shown as "all right")
     #[serde(default)]
     pub error: String,
+    /// OCR-U2: books of this library whose scanned pages aren't read yet (so they weren't searched)
+    #[serde(default)]
+    pub unread: Vec<UnreadBook>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct UnreadBook {
+    pub book: i64,
+    pub title: String,
+    /// scanned pages not read yet
+    pub pages: u32,
+}
+
+/// OCR-U1/U2: the books with scanned pages not read yet, from library.py's book list.
+pub fn unread_of(list: &Value) -> Vec<UnreadBook> {
+    list["books"].as_array().into_iter().flatten()
+        .filter(|b| b["unread"].as_u64().unwrap_or(0) > 0)
+        .map(|b| UnreadBook { book: b["book"].as_i64().unwrap_or(-1), title: b["title"].as_str().unwrap_or("").to_string(), pages: b["unread"].as_u64().unwrap_or(0) as u32 })
+        .collect()
 }
 
 /// A page to show beside the answer (LIB-U3): the picture with gold boxes, or a Word / text section's words.
@@ -302,6 +326,7 @@ impl LibraryDesk {
             books: list.len() as u32,
             pages: list.iter().map(|b| b["pages"].as_u64().unwrap_or(0) as u32).sum(),
             picture_pages: list.iter().map(|b| b["empty_pages"].as_u64().unwrap_or(0) as u32).sum(),
+            unread_pages: list.iter().map(|b| b["unread"].as_u64().unwrap_or(0) as u32).sum(),
             folder: self.folder(l).to_string_lossy().to_string(),
         }
     }
@@ -316,6 +341,16 @@ impl LibraryDesk {
         let _g = self.lock.lock().unwrap_or_else(|e| e.into_inner());
         let spec = json!({ "op": "add", "progress": true, "files": files.iter().map(|p| p.to_string_lossy().to_string()).collect::<Vec<_>>() });
         self.call_lines(&l, &spec, ADD_WAIT, on_line)
+    }
+
+    /// OCR-U6/U7: read one book's scanned pages with the OCR pack in `ocr_dir`; `on_line` hears {page, pages};
+    /// `stop` (Pause) ends it at once. Each page is saved as soon as it is read, so Resume goes on from there.
+    /// The book file must be the one that was added (same fingerprint), and it is only read.
+    pub fn read_scanned(&self, id: &str, book: i64, ocr_dir: &Path, stop: &std::sync::atomic::AtomicBool, on_line: &mut dyn FnMut(&Value)) -> Result<Value, String> {
+        let l = self.get(id).ok_or("no_library")?;
+        let spec = json!({ "op": "ocr", "progress": true, "book": book, "ocr_dir": ocr_dir.to_string_lossy() });
+        let r = run_lines_until(self.cmd(&l), &spec.to_string(), OCR_WAIT, stop, on_line)?;
+        if r["ok"] == true { Ok(r) } else { Err(r["why"].as_str().unwrap_or("failed").to_string()) }
     }
 
     /// LIB-U10: the book leaves this library only; its file is never touched.

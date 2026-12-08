@@ -6,13 +6,13 @@ import { listen } from "@tauri-apps/api/event";
 import { inTauri } from "./engine";
 import type { AttachView } from "./attach";
 
-export interface LibView { id: string; name: string; watch: boolean; books: number; pages: number; picture_pages: number; folder: string }
+export interface LibView { id: string; name: string; watch: boolean; books: number; pages: number; picture_pages: number; unread_pages?: number; folder: string }
 export interface LibUse { id: string; name: string; how: "auto" | "chosen" | string }
 /** One 📖 of an answer as code checked it. problem: "" | no_book | no_page | quote_not_on_page | number_not_on_page */
 export interface CiteView { cite: string; book: number | null; title: string; page: string; mark: string; ok: boolean; problem: string }
-export interface Citations { library: string; name: string; cites: CiteView[]; tries: number; books: number; nothing: number; error: string }
+export interface Citations { library: string; name: string; cites: CiteView[]; tries: number; books: number; nothing: number; error: string; unread?: { book: number; title: string; pages: number }[] }
 export interface PageView { book: number; title: string; page: string; pages: number; picture: string; width: number; height: number; marks: [number, number, number, number][]; text: string; span: number[]; exact: boolean; found: boolean; unsure: boolean }
-export interface BookRow { book: number; title: string; kind: string; pages: number; empty_pages: number; added: string; file_ok: boolean }
+export interface BookRow { book: number; title: string; kind: string; pages: number; empty_pages: number; added: string; file_ok: boolean; /** OCR-U1: scanned pages not read yet */ unread?: number }
 export interface AddOut { added: { book: number; title: string; pages: number; empty_pages: number; kind: string }[]; already: { title: string; file: string }[]; refused: { file: string; why: string }[]; cancelled?: boolean }
 /** A step while books are read: { file, book, books } when a book starts, { page, pages } inside a PDF. */
 export interface AddStep { file?: string; book?: number; books?: number; page?: number; pages?: number }
@@ -121,7 +121,8 @@ let previewLibs: LibView[] = [
 ];
 export const PREVIEW_BOOKS: BookRow[] = [
   { book: 1, title: "Mobile Crane Operating Manual", kind: "pdf", pages: 236, empty_pages: 0, added: "2026-12-07 09:12:00", file_ok: true },
-  { book: 2, title: "Rigging and Lifting Handbook", kind: "pdf", pages: 310, empty_pages: 14, added: "2026-12-07 09:13:00", file_ok: true },
+  { book: 2, title: "Rigging and Lifting Handbook", kind: "pdf", pages: 310, empty_pages: 0, added: "2026-12-07 09:13:00", file_ok: true },
+  { book: 4, title: "LTM 1100 service manual (scan)", kind: "pdf", pages: 46, empty_pages: 46, added: "2026-12-08 08:40:00", file_ok: true, unread: 46 },
   { book: 3, title: "Site Safety Rules 2024", kind: "pdf", pages: 40, empty_pages: 0, added: "2026-12-07 09:14:00", file_ok: true },
 ];
 let previewChoice: string | null = null;

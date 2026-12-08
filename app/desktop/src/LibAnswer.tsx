@@ -2,6 +2,7 @@
 // (LIB-U7): the answer with its 📖 chips (U2), the lines under it (U4–U6), the page beside it (U3), the 📚 picker
 // (U1) and the "Add 3 books to …?" card (U11).
 import { useEffect, useState } from "react";
+import { ChatScanned } from "./OcrParts";
 import { citeFor, libraryList, libraryPage, openable, splitCites, type Citations, type CiteView, type LibView, type PageView } from "./library";
 import { addAsk, chipText, checkLine, everythingLines, libCounts, markLine, metaText, notFoundLines, pageLabel } from "./libraryText";
 import { t, type Lang } from "./i18n";
@@ -45,6 +46,7 @@ export function LibNotes({ lang, citations, onOpen }: { lang: Lang; citations: C
       ))}
       {line && <p className={line.kind === "ok" ? "libcheck" : "warn"} data-testid="lib-check">{line.text}</p>}
       <p className="mute" data-testid="lib-meta">{metaText(lang, citations)}</p>
+      {citations.unread && citations.unread.length > 0 && <ChatScanned lang={lang} id={citations.library} books={citations.unread} />}
       {every && <p className="mute" data-testid="lib-each">{every.head}</p>}
     </div>
   );

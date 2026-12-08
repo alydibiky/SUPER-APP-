@@ -365,3 +365,55 @@ fn meaning_with_the_real_model() {
     let m = bodies[1]["messages"].as_array().unwrap().iter().rev().find(|m| m["role"] == "tool").unwrap().clone();
     println!("known limit (English question → Arabic page): first = {}", m["content"].as_str().unwrap().split("\"cite\":").nth(1).unwrap_or("").chars().take(30).collect::<String>());
 }
+
+/// A picture-only PDF (like a scanner makes) with these lines drawn on its pages; made by Pillow.
+fn scanned_pdf(d: &Path, name: &str, pages: &[&str]) -> PathBuf {
+    let p = d.join("books").join(name);
+    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+    let py = "import sys\nfrom PIL import Image, ImageDraw, ImageFont\nims=[]\nfor t in sys.argv[2:]:\n im=Image.new('RGB',(1240,1754),'white')\n d=ImageDraw.Draw(im)\n try:\n  f=ImageFont.truetype('DejaVuSans.ttf',44)\n except Exception:\n  f=ImageFont.load_default(44)\n d.text((90,200),t,fill='black',font=f)\n ims.append(im)\nims[0].save(sys.argv[1],'PDF',save_all=True,append_images=ims[1:],resolution=150)\n";
+    let ok = std::process::Command::new(superapp_desktop_lib::code_tool::python()).arg("-c").arg(py).arg(&p).args(pages).status().map(|s| s.success()).unwrap_or(false);
+    assert!(ok, "Pillow made the scan");
+    p
+}
+
+/// OCR-U1/U2/U6/U7: a scanned book's pages are counted as unread; a library answer says they weren't searched;
+/// Pause stops at once; reading (with the real OCR pack in SA_OCR_PACK) makes them searchable and never asks again.
+#[test]
+fn scanned_pages_are_said_then_read() {
+    let d = tmp("scan");
+    let Some(desk) = desk(&d) else { return };
+    let id = crane(&d, &desk);
+    let scan = scanned_pdf(&d, "LTM 1100 service manual (scan).pdf", &["Change the hydraulic oil every 2000 hours.", "Grease the slewing ring every 50 hours."]);
+    let r = desk.add(&id, &[scan], &mut |_| {}).unwrap();
+    let book = r["added"][0]["book"].as_i64().unwrap();
+    assert_eq!(r["added"][0]["empty_pages"], 2, "{r}");
+    let v = desk.views();
+    assert_eq!((v[0].picture_pages, v[0].unread_pages), (2, 2));
+    // OCR-U2: the answer comes with the books whose scanned pages weren't searched
+    let chat = ChatDesk::default().with_library(desk.clone());
+    let (_, ev, _) = turn(&chat, vec![ans("", vec![call(json!({"question": "hydraulic oil change interval"}))]), ans("The books I could search don't say it.", vec![])], "How often is the hydraulic oil changed?");
+    let c = cites_of(&ev);
+    assert_eq!(c.unread.len(), 1, "{c:?}");
+    assert_eq!((c.unread[0].book, c.unread[0].title.as_str(), c.unread[0].pages), (book, "LTM 1100 service manual (scan)", 2));
+    // no OCR pack: refused plainly, nothing changes
+    let stop = AtomicBool::new(false);
+    assert_eq!(desk.read_scanned(&id, book, &d.join("no-pack"), &stop, &mut |_| {}).unwrap_err(), "no_ocr_pack");
+    assert_eq!(desk.views()[0].unread_pages, 2);
+    let Some(pack) = std::env::var_os("SA_OCR_PACK") else { println!("SKIPPED reading: set SA_OCR_PACK"); return };
+    let pack = PathBuf::from(pack);
+    // Pause before it starts: stopped, the pages still wait
+    assert_eq!(desk.read_scanned(&id, book, &pack, &AtomicBool::new(true), &mut |_| {}).unwrap_err(), "stopped");
+    // read: one progress line per page, then searchable; the gold line goes away and never comes back
+    let mut steps = vec![];
+    let out = desk.read_scanned(&id, book, &pack, &stop, &mut |s| steps.push(s.clone())).unwrap();
+    assert_eq!(steps, vec![json!({"page": 1, "pages": 2}), json!({"page": 2, "pages": 2})]);
+    assert_eq!(out["read"], 2, "{out}");
+    let v = desk.views();
+    assert_eq!((v[0].picture_pages, v[0].unread_pages), (0, 0));
+    let found = desk.call(&desk.get(&id).unwrap(), &json!({"op": "search", "question": "hydraulic oil 2000 hours", "limit": 3})).unwrap();
+    assert_eq!(found["results"][0]["scanned"], true, "{found}");
+    assert!(found["results"][0]["passage"].as_str().unwrap().contains("2000"), "{found}");
+    let (_, ev, _) = turn(&chat, vec![ans("", vec![call(json!({"question": "hydraulic oil"}))]), ans("Every 2000 hours.", vec![])], "How often is the hydraulic oil changed?");
+    assert!(cites_of(&ev).unread.is_empty());
+    assert_eq!(desk.read_scanned(&id, book, &pack, &stop, &mut |_| {}).unwrap()["read"], 0, "read once");
+}

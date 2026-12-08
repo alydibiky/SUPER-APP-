@@ -1138,7 +1138,7 @@ async function previewLibrary(text: string, emit: (e: ChatEvent) => void): Promi
     + "Use timber mats under every pad on asphalt [Rigging and Lifting Handbook, p. 118].";
   for (const w of ans.split(/(?<= )/)) { emit({ kind: "token", text: w }); await new Promise((r) => setTimeout(r, 4)); }
   const c = (cite: string, book: number, title: string, page: string, mark: string, ok = true, problem = "") => ({ cite, book, title, page, mark, ok, problem });
-  emit({ kind: "citations", citations: { library: "p-crane", name: "Crane manuals", tries: 3, books: everything ? 18 : 0, nothing: everything ? 15 : 0, error: "", cites: [
+  emit({ kind: "citations", citations: { library: "p-crane", name: "Crane manuals", tries: 3, books: everything ? 18 : 0, nothing: everything ? 15 : 0, error: "", unread: [{ book: 4, title: "LTM 1100 service manual (scan)", pages: 46 }], cites: [
     c("[Mobile Crane Operating Manual, p. 42]", 1, "Mobile Crane Operating Manual", "42", "The ground under each pad must be firm and level"),
     c("[Mobile Crane Operating Manual, p. 42]", 1, "Mobile Crane Operating Manual", "42", "Keep at least 1 m between a pad and the edge of any excavation"),
     c("[Site Safety Rules 2024, p. 7]", 3, "Site Safety Rules 2024", "7", "No overhead power line may be inside the working radius; keep 6 m from lines up to 33 kV"),

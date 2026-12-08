@@ -876,7 +876,9 @@ impl ChatDesk {
             }
             answer.text = text;
             if !shown { show_held(emit); shown = true; }
-            emit(ChatEvent::Citations { citations: crate::library_desk::Citations { library: lib.id.clone(), name: lib.name.clone(), cites, tries, books: if every { books } else { 0 }, nothing: if every { nothing } else { 0 }, error } });
+            // OCR-U2: scanned pages that weren't searched are said, never left silent
+            let unread = desk.books(&lib.id).map(|l| crate::library_desk::unread_of(&l)).unwrap_or_default();
+            emit(ChatEvent::Citations { citations: crate::library_desk::Citations { library: lib.id.clone(), name: lib.name.clone(), cites, tries, books: if every { books } else { 0 }, nothing: if every { nothing } else { 0 }, error, unread } });
         }
         if !shown {
             show_held(emit);

@@ -15,6 +15,15 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-08 (29) — OCR pack + screens built (Ali: "OK combined build"); phone page re-published; helper PDF fixes merged
+- **Done:** OCR-U1–U8 exactly as the combined page: `ocr.json` (16 pinned files, 122.6 MB, made by `scripts/make_ocr_catalog.py`), `ocr_pack.rs` (checked download, safe unzip in Rust, `installed.json` last, Remove), `ocr_app.rs` (download → read at once, read/pause/resume, events), `library.py` (`unread` per book; stand-ins for requests/tqdm; letter list from the model's `inference.yml`), chat `Citations.unread`, screens `OcrParts.tsx` + `ocrText.ts` (gold line, chat line, after-adding card, one ask sheet + failed-check sheet, progress + bottom bar + done note, Settings · Add-ons). Lesson 76. Screenshots `docs/img/ocr_*`.
+- **Measured:** RapidOCR 3.9.2 kept (3.10.1 came out today, ~1 page better: re-measure in 2 weeks). 60 books: found 79.8 %, words 83.4 %, numbers 53.8 %; held-out 30: 84.5 / 83.7 / 59.6 %. Real wheels unpack: 1,937 files, ~290 MB on disk (page said 380).
+- **Tests:** Rust 246 passed / 0 failed (new `ocr_pack` 10: 10,000 + 2,500 held-out zip names, 0 escaped; `library_chat` scanned book end to end with the real reader); vitest 37 files, 321 passed (new `ocrText` 10,000 + held-out); pytest library 15 passed / 1 skipped; `scripts/shot_ocr.cjs` all checks pass (4 sizes/themes).
+- **Also:** phone options page re-published in Ali's account https://claude.ai/artifact/8677uz6dYXF1kvYW8JWpvm (the helper's link said "page not found"); helper `pdf-app` fixes merged (pytest pdf+library 29 passed / 6 skipped, pdf screen 19/19).
+- **Ali said (2026-12-08):** OCR "OK combined build"; handwriting → typed text "yes I want it"; "not sure": "try to improve it as much as u can"; Qwen4 + tabs on the PX13 "later when the laptop is with me".
+- **Next step:** handwriting reader for the PDF app (research + measure, then build); "not sure" improvement (needs the speech model run here).
+- **Lesson:** Lesson 76 — The scanned-page reader as a download you say yes to.
+
 ### 2026-12-08 (28) — Tabs check numbers + language (measured on a real model); helper merged: PDF screen, licences, phone options (Ali: "U continue")
 - **Done:** `tabs.rs`: every number in a point must be in the line it cites (digits, Arabic digits, words like عشر/ten), a translated line keeps its original's numbers; the fix message says where the number really is; a list in the wrong language is asked once more; a short chat time "[09:33]" is written out when one line has it; a second answer is kept only if not worse. Screen shows why (`a number not in that line`, `numbers differ from the original` + the original). Lesson 73f. Real-model test `tabs_real_model` (env TAB_PORT/TAB_MODEL/TAB_REAL_N, TAB_SRC=1 prints the cases).
 - **Measured (small stand-in model, not the PX13):** fresh seed 2027: 27 tabs, all right in the end, 0 of 175 points ⚠, 93 % in the text's language. Before today, 8 wrong numbers/lines in 12 cases were shown as checked.

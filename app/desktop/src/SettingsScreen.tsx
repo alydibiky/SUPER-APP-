@@ -8,6 +8,7 @@ import { datesPlanFix, datesSetCalc, datesSetFix, datesSetLine, datesView, type 
 import { dayText as hijriDay, gregText, shiftDay, fixError, hijriMonth, hijriText, monthsList } from "./dateText";
 import { builtText, commitText, KEY_ADDRESS, screensNow, testerError } from "./testerText";
 import { mbText, meaningLine, savedSetLine } from "./chatText";
+import { AddonsSection } from "./OcrParts";
 import { t, type Lang } from "./i18n";
 
 export function SettingsScreen({ lang, onWizard }: { lang: Lang; onWizard?: () => void }) {
@@ -91,6 +92,7 @@ export function SettingsScreen({ lang, onWizard }: { lang: Lang; onWizard?: () =
           </div>
         )}
       </section>
+      <AddonsSection lang={lang} />
       <DatesSection lang={lang} />
       <TesterSection lang={lang} />
     </div>

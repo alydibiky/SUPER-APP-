@@ -28,6 +28,8 @@ pub mod transcriber_app;
 pub mod transcriber_desk;
 pub mod chat_exports;
 pub mod speaker_pack;
+pub mod ocr_pack;
+pub mod ocr_app;
 pub mod tabs;
 pub mod money_turn;
 pub mod tester;
@@ -974,6 +976,7 @@ fn attach_add_recent(desk: tauri::State<'_, attach::AttachDesk>, name: String) -
 fn lib_desk(app: &tauri::AppHandle) -> Result<std::sync::Arc<library_desk::LibraryDesk>, String> {
     app.state::<chat::ChatDesk>().library.clone().ok_or_else(|| "no_helper".to_string())
 }
+pub(crate) fn lib_desk_of(app: &tauri::AppHandle) -> Result<std::sync::Arc<library_desk::LibraryDesk>, String> { lib_desk(app) }
 
 /// LIB-U7: the libraries, each with its books and pages counted.
 #[tauri::command]
@@ -1335,6 +1338,8 @@ pub fn run() {
                 Arc::new(superapp_engine::download::Web::default()),
             )));
             pdf_app::manage(app, exe_dir.clone(), data.as_deref(), &docs_dir);
+            // OCR-U4/U5: the scanned-page reader (asked first), in the app's data
+            ocr_app::manage(app, data.as_deref());
             // TR: the Transcriber: recordings in the app's data, saved files in Documents/Super App/Transcripts
             if let Some(script) = transcriber_desk::find_script(exe_dir.clone()) {
                 app.manage(Arc::new(transcriber_desk::TranscriberDesk::new(
@@ -1423,6 +1428,13 @@ pub fn run() {
             library_remove,
             library_watch,
             library_scan,
+            ocr_app::ocr_view,
+            ocr_app::ocr_download,
+            ocr_app::ocr_pause_download,
+            ocr_app::ocr_remove,
+            ocr_app::ocr_read,
+            ocr_app::ocr_pause,
+            ocr_app::ocr_now,
             library_page,
             library_choose,
             library_choice,

@@ -9,6 +9,7 @@ import { CitedAnswer, LibNotes, PageViewer, viewerAt } from "./LibAnswer";
 import { libraryAddChips, libraryBooks, libraryList, libraryNew, libraryPick, libraryRemove, libraryScan, libraryWatch, onLibrary,
   type AddOut, type AddStep, type BookRow, type CiteView, type Gone, type LibView } from "./library";
 import { addedDate, booksText, libCounts, nameError, pagesText, progressLines } from "./libraryText";
+import { AddedScanned, ReadingCard, ScannedLine, useOcr } from "./OcrParts";
 import { t, type Lang } from "./i18n";
 
 const initials = (s: string) => Array.from(s.replace(/[^\p{L}\p{N} ]/gu, "").trim().split(/\s+/).slice(0, 2).map((w) => Array.from(w)[0] ?? "").join("")).join("").toUpperCase() || "📖";
@@ -36,6 +37,11 @@ export function LibrariesScreen({ lang, open, chatBusy, onAsk }: {
   const [note, setNote] = useState("");
   const [hl, setHl] = useState<number | null>(null);
   const lib = libs?.find((l) => l.id === sel) ?? null;
+  // OCR-U1/U7: the books with scanned pages not read yet; the list is fetched again after each book is read
+  const ocr = useOcr();
+  const unread = books.filter((b) => (b.unread ?? 0) > 0).map((b) => ({ book: b.book, title: b.title, pages: b.unread ?? 0 }));
+  const doneKey = ocr.done ? ocr.done.id + ":" + ocr.done.read : "";
+  useEffect(() => { if (sel && doneKey) { libraryBooks(sel).then(setBooks).catch(() => {}); refresh(sel); } }, [doneKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const selRef = useRef(sel);
   selRef.current = sel;
   const askingRef = useRef(false);
@@ -186,6 +192,8 @@ export function LibrariesScreen({ lang, open, chatBusy, onAsk }: {
               </div>
             )}
             {note && <p className="small libcheck" dir="auto" data-testid="lib-note">{note}</p>}
+            <ScannedLine lang={lang} id={lib.id} books={unread} />
+            <ReadingCard lang={lang} id={lib.id} />
             {prog && (
               <div className="card prog" data-testid="lib-progress">
                 <div className="row"><b className="grow">{prog.head}</b><span className="mute small">{prog.count}</span></div>
@@ -195,6 +203,7 @@ export function LibrariesScreen({ lang, open, chatBusy, onAsk }: {
                 {adding?.out && <button type="button" className="link small" onClick={() => setAdding(null)}>{t(lang, "lib.close")}</button>}
               </div>
             )}
+            {adding?.out && <AddedScanned lang={lang} id={lib.id} added={adding.out.added} onLater={() => setAdding(null)} />}
             {gone.map((g) => (
               <div key={g.book} className="card ask libq" data-testid="lib-gone">
                 <b dir="auto">{t(lang, "lib.goneAsk", { title: g.title, lib: lib.name })}</b>
@@ -211,8 +220,9 @@ export function LibrariesScreen({ lang, open, chatBusy, onAsk }: {
                   <div className="grow">
                     <div className="name" dir="auto">{b.title}</div>
                     <div className="mute small">{t(lang, "lib.bookLine", { pages: pagesText(lang, b.pages), date: addedDate(lang, b.added) })}
-                      {b.empty_pages > 0 && " · " + t(lang, "lib.bookPics", { n: b.empty_pages })}
+                      {(b.unread ?? 0) > 0 && " · " + t(lang, "ocr.bookScanned", { n: b.unread ?? 0 })}
                       {!b.file_ok && <span className="warn"> · {t(lang, "lib.bookMissing")}</span>}</div>
+                    {(b.unread ?? 0) > 0 && <span className={"tag " + (ocr.now?.book === b.book ? "t-dl" : "t-warn")} data-testid="lib-not-searchable">{ocr.now?.book === b.book ? t(lang, "ocr.reading", { page: ocr.now.page, pages: ocr.now.pages }) : t(lang, "ocr.notSearchable")}</span>}
                   </div>
                   <button type="button" className="ghost" onClick={() => setRemoving(b)} data-testid="lib-remove">{t(lang, "lib.remove")}</button>
                 </li>

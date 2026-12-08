@@ -3905,3 +3905,54 @@ From `docs/HELPER_NOTES.md` (PDF app steps 2 and 3). Code: `app/desktop/src/PdfS
 | **New seed 2027, after writing short chat times out** | **100 %** | **0 of 175** | **93 %** (To do 83 %) |
 
 The fix round only works if the message says exactly what is wrong **and where the right answer is**: "the number 10 is not in the line it cites; it is said at [0:45]" took To do from 67 % to 92 %. Still open: a small model sometimes writes an Arabic chat's To do in English even when told; the PX13's bigger models are to be measured the same way.
+
+## Lesson 76 — The scanned-page reader as a download you say yes to (قارئ الصفحات الممسوحة كإضافة بتنزّلها لما تقول آه)
+
+**1. What we built and why.**
+*Everyday analogy:* buying a spare part for a crane. You don't want a parcel to show up uninvited. You want the supplier to tell you first what is inside, how much it weighs and whether it's genuine. When it arrives, you check every part's serial number against the paper before you fit it. If one number is wrong, the whole parcel goes back and nothing gets bolted on.
+*The real thing:* a scanned PDF is only pictures, so the library can't search it (Lesson 70 built the reader). Now the reader is an **add-on / إضافة**, 122.6 MB, downloaded only after Ali says yes:
+- `app/engine/catalog/ocr.json` lists 16 files. Each one has an exact version, size and SHA-256 fingerprint (بصمة الملف), written by `scripts/make_ocr_catalog.py` from PyPI's and Hugging Face's own lists.
+- `ocr_pack.rs` downloads each file through the same checked downloader as the models. It unpacks the Python parts ("wheels", which are zip files) **in Rust**, into `packs/ocr/lib/`. Only then does it write `installed.json`.
+- `ocr_app.rs` holds the buttons: Download, Pause, Remove…, Read them, Pause/Resume. Each book is read by `library.py op_ocr`, and every page is saved as soon as it is read.
+- Screens (OCR-U1–U8, as on the combined page):
+  - the gold line on a library;
+  - the line under a chat answer;
+  - the card after adding books;
+  - Settings · Add-ons;
+  - one ask sheet with every part, its size and licence;
+  - a progress bar on the book, plus a line in the bottom bar;
+  - a done note that lists the pages with almost no text.
+
+**2. The key code** (`ocr_pack.rs`, `unzip_into`):
+```rust
+for i in 0..z.len() {
+    let mut e = z.by_index(i)?;                       // one file inside the wheel (zip)
+    if e.is_dir() { continue; }                       // folders are made as needed
+    let name = e.name()?.to_string();
+    if !safe_rel(&name) { return Err("unpack".into()); } // "../", "C:\", "/abs", "a/." → refused, whole wheel
+    let dest = out.join(name.replace('\\', "/"));     // can only land inside `out`
+    std::fs::create_dir_all(dest.parent().unwrap())?;
+    let mut w = std::fs::File::create(&dest)?;
+    let got = std::io::copy(&mut e.by_ref().take(*budget + 1), &mut w)?; // count real bytes:
+    if got > *budget { return Err("unpack".into()); } //   a zip can lie about its sizes
+    *budget -= got;
+}
+```
+Everything is unpacked into `lib.new/` first and renamed to `lib/` only at the end, so a half-finished unpack is never used.
+
+**3. Safety.**
+- *Nothing by itself:* nothing is downloaded before the gold button, and nothing is read before "Read them". A new scanned book only gets the gold line.
+- *Fingerprints:* every file is checked by SHA-256 when it arrives, and each wheel is checked again right before it is unpacked. A wrong file is deleted, the state becomes "failed", nothing is installed, and the screen says so.
+- *Zip tricks:* a file inside a zip can be named `../../Windows/x.dll`. A generator tried 10,000 such names plus a held-out 2,500: **0 escaped**, and every unsafe name was refused. The generator also found a real bug: a name ending in `/.` gave a confusing disk error. It is now refused cleanly, and a test guards it.
+- *Licences:* every part is MIT, BSD or Apache-2.0. Left out on purpose:
+  - python-bidi (LGPL): `ocr_line` does its job;
+  - requests + certifi (MPL-2.0) and tqdm: RapidOCR only uses them to download models, so empty stand-ins take their place, and any download attempt fails instead of reaching the internet.
+- *Remove…* asks first and deletes only `packs/ocr/`. Pages already read stay searchable (a test checks that Ali's other files stay).
+- *Wrong numbers:* a number from a scanned page is still flagged "(read from a scanned page; check the page)" (Lesson 70).
+- *Measured honestly:*
+  - 60 scanned books (119 pages): the planted fact found on the right page first 79.8 %, words 83.4 %, numbers 53.8 %;
+  - held-out 30 books: 84.5 / 83.7 / 59.6 %.
+  - RapidOCR 3.10.1 (released 2026-12-08) measured slightly better (83.2 / 86.2 % found), but the gap is about one page and the release is one day old. So the pack keeps 3.9.2 (July 2026); measure again later.
+- *Size on disk:* about 290 MB (the page guessed 380 MB). The wheels are deleted after unpacking, and Settings shows the real measured number.
+
+**4. Practice task for Ali.** Open `app/engine/catalog/ocr.json`, find `numpy`, and copy its `url` into a browser. When the file arrives, open PowerShell and run `Get-FileHash <file> -Algorithm SHA256`. Is the hash the same as the catalog's `sha256`? Then change one letter of the catalog's hash in your head: what would the app do? (Answer: delete the file, say "The download didn't pass its check", and install nothing.)

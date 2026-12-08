@@ -777,12 +777,32 @@ def _ocr_engine(ocr_dir: str):
         raise Refused("no_ocr_pack", ocr_dir)
     if lib not in sys.path:
         sys.path.insert(0, lib)
+    m = os.path.join(ocr_dir, "models")
+    keys = os.path.join(m, "arabic_PP-OCRv5_mobile_rec.keys.txt")
+    if not os.path.isfile(keys):  # the letter list comes inside the model's own inference.yml (one per line here)
+        import yaml  # comes with the OCR pack (PyYAML, MIT)
+        with open(os.path.join(m, "inference.yml"), encoding="utf-8") as f:
+            letters = yaml.safe_load(f)["PostProcess"]["character_dict"]
+        with open(keys + ".new", "w", encoding="utf-8", newline="\n") as f:
+            f.write("\n".join(letters) + "\n")
+        os.replace(keys + ".new", keys)
+    # RapidOCR imports requests and tqdm only to download models from the internet: the pack has its models already,
+    # so those two (and requests' parts, one of them MPL-2.0) are not shipped; empty stand-ins let it start, and any
+    # attempt to download would fail instead of reaching the internet
+    import types
+    for name in ("requests", "tqdm"):
+        try:
+            __import__(name)
+        except ImportError:
+            stub = types.ModuleType(name)
+            stub.tqdm = lambda *a, **k: None
+            stub.get = stub.head = lambda *a, **k: (_ for _ in ()).throw(OSError("no downloads in the OCR pack"))
+            sys.modules[name] = stub
     import rapidocr.ch_ppocr_rec.main as recm
     # RapidOCR turns Arabic lines around with python-bidi (LGPL, not shipped): ocr_line does it here instead
     recm.validate_rtl_dependency = lambda: None
     recm.reorder_bidi_for_display = lambda t: tuple(t)
     from rapidocr import LangRec, RapidOCR
-    m = os.path.join(ocr_dir, "models")
     return RapidOCR(params={"Rec.lang_type": LangRec.ARABIC, "Rec.model_path": os.path.join(m, "arabic_PP-OCRv5_mobile_rec.onnx"),
                             "Rec.rec_keys_path": os.path.join(m, "arabic_PP-OCRv5_mobile_rec.keys.txt"), "Global.log_level": "error"})
 
@@ -867,9 +887,16 @@ def op_remove(db, book: int) -> dict:
 
 def op_list(db) -> dict:
     books = [{"book": r[0], "title": r[1], "kind": r[2], "pages": r[3], "empty_pages": r[4], "added": r[5],
-              "file_ok": os.path.isfile(r[6]) and sha(r[6]) == r[7]}
+              "file_ok": os.path.isfile(r[6]) and sha(r[6]) == r[7], "unread": unread_pages(db, r[0]) if r[4] and r[2] == "pdf" else 0}
              for r in db.execute("SELECT id, title, kind, pages, empty_pages, added, path, sha256 FROM books ORDER BY title")]
     return {"books": books}
+
+
+def unread_pages(db, book: int) -> int:
+    """OCR-U1: scanned pages not read yet (a picture page OCR already read stays read, even if it held almost no
+    text, so the library never asks again for a page of photos or drawings)."""
+    return sum(1 for t, a in db.execute("SELECT text, alt FROM pages WHERE book = ? AND ocr = 0", (book,))
+               if len(words(t)) < 3 and len(words(a)) < 3)
 
 
 # ---------- finding ----------
