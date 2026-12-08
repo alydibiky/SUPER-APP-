@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Super App probe</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 24px; background: #fff; color: #10201f; }
+    @media (prefers-color-scheme: dark) { body { background: #0c1a1a; color: #e9f1ef; } }
+    button { font-size: 16px; padding: 10px 16px; border-radius: 10px; border: 0; background: #c9a24a; color: #10201f; }
+    pre { white-space: pre-wrap; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <h1>Phone build probe</h1>
+  <p>One button: the phone reads a fixed pairing QR text with the same Rust code the laptop uses.</p>
+  <button id="go">Read the test QR</button>
+  <pre id="out"></pre>
+  <script>
+    // withGlobalTauri: the bridge is on window.__TAURI__ (no bundler needed for this probe)
+    document.getElementById("go").onclick = async () => {
+      const out = document.getElementById("out");
+      try { out.textContent = await window.__TAURI__.core.invoke("probe_read_qr"); }
+      catch (e) { out.textContent = "Error: " + e; }
+    };
+  </script>
+</body>
+</html>

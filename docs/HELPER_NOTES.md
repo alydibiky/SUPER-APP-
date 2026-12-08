@@ -2,6 +2,75 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## Task 13 — Phone app build probe (Android): 2 of 3 proved here, the APK step blocked by this box's network
+- **Status:** ⚠ partly done 2026-12-08, in this cloud box (4 CPUs, not the PX13). Ali asked for Tasks 13–15 on the
+  session branch `ccr-f1e0b890-sxka2i` (made from the latest `ccr-7bdf4205-ndo9me`), so this is not on a
+  `helper/android-probe` branch; said openly. Files: `app/mobile-probe/` (new) + this file. Nothing in `app/desktop`
+  changed; nothing installed on Ali's devices; no workflow files.
+- **Short guide for the main session:** `app/mobile-probe/GUIDE.md` (exact versions, commands, times, sizes).
+- **Tools installed here (exact):** Android command-line tools `17093898` (sha256 `c71a5ad0…`), `platforms;android-37.0`,
+  `build-tools;37.0.0`, `platform-tools`, `ndk;28.2.13676358`, Rust target `aarch64-linux-android` (Rust 1.97.0),
+  `@tauri-apps/cli` 2.13.0. sdkmanager download + unzip: **22.6 s**; Rust target 3.2 s.
+- **(1) `app/phonelink` cross-compiles for Android ✅** — `cargo build --target aarch64-linux-android`: **55.1 s**
+  (iroh 1.6.0, ring 0.17.14 with its C parts built by the NDK clang); `cargo test --no-run` for the same target:
+  +2.1 s, all 6 test programs link as `ELF 64-bit … ARM aarch64 … /system/bin/linker64`; release build 1 min 52.9 s.
+- **(2) a minimal Tauri 2 app → debug APK ⚠** — `app/mobile-probe/`: one screen, one command `probe_read_qr` that
+  calls `superapp_phonelink::pairing::read_qr` on a fixed QR text; tauri 2.13.0 / tauri-build 2.8.0 (the desktop's
+  exact versions). `tauri android init`: 0.3 s. `tauri android build --debug --apk --target aarch64`: the **Rust part
+  built** (`libsuperapp_mobile_probe_lib.so`, 1 min 29 s), then **Gradle failed**: Maven Central answers
+  `429 Too Many Requests` to Gradle for `org.jetbrains.kotlin:kotlin-gradle-plugin-annotations:2.4.21` /
+  `kotlin-gradle-plugins-bom:2.4.21` (curl gets the same files fine). 7 tries (one Gradle worker, waits up to
+  100 s, the last one about 40 min later): the same file each time. Pointing Gradle at a mirror of Maven Central was **refused by this box's safety
+  check**, so I did not do it. Where it stops: the `:buildSrc` plugin download, before any project code. It is
+  this box's network, not the project; on the PX13 the same three commands should finish (to confirm).
+- **(3) sizes:** `.so` debug 24.9 MB (12.9 MB stripped); release **15.4 MB → 9.3 MB stripped → ≈ 3.5 MB
+  compressed** (what the APK would carry). APK size: not measured (step 2). Estimate ≈ 6–8 MB with AndroidX; to be
+  measured.
+- **Licences — what ships inside the APK:** our Rust code + Rust std + crates (all MIT/Apache-2.0/BSD, as the
+  desktop), AndroidX webkit / appcompat / activity-ktx / lifecycle-process and Material (Apache-2.0), the Tauri
+  Android glue (MIT/Apache-2.0). **Not** shipped: SDK, NDK, build-tools, Gradle (build tools only). The `.so` links
+  only Android's own system libraries (libc, libm, libdl, liblog, libandroid), so no NDK libc++ is bundled.
+- **Tests:** `superapp_mobile_probe` has one unit test (`describe()` reads the fixed QR / refuses "hello"); it can't
+  run in this box as a desktop test (no GTK libraries here) — said openly; it runs on Windows/the PX13.
+- **Open:** APK + its size (Gradle step on a normal network); then the real phone app (React screens in phone mode +
+  `superapp_phonelink` as the client).
+
+### Lesson (for LESSONS.md): Building for a phone from a laptop (cross-compiling)
+1. **Analogy:** a bakery in Cairo baking bread for a shop in Kuwait: same recipe, but the oven settings and the
+   packaging follow Kuwait's rules. **Real:** the laptop (x86-64, Windows/Linux) compiles our Rust code for the
+   phone's chip (ARM64, Android). The NDK gives the "oven" (a C compiler and linker for Android); Gradle does the
+   "packaging" (the APK, the box Android installs).
+2. **Key code** (`app/mobile-probe/src-tauri/src/lib.rs`, shortened):
+   ```rust
+   #[tauri::command]                                   // the screen can call this by name
+   fn probe_read_qr() -> String {
+       describe(TEST_QR)                               // the SAME pairing code the laptop uses
+   }
+   #[cfg_attr(mobile, tauri::mobile_entry_point)]      // on a phone, Android starts the app here
+   pub fn run() {
+       tauri::Builder::default()
+           .invoke_handler(tauri::generate_handler![probe_read_qr])  // only this one command is allowed
+           .run(tauri::generate_context!())
+           .expect("the probe app could not start");
+   }
+   ```
+   and the one line that makes cross-compiling work:
+   `export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$NDK/…/aarch64-linux-android24-clang` (the phone's linker).
+3. **Safety:** the probe has one command and no file, network or camera permission (`core:default` only). A debug
+   APK is signed with a throw-away key; a release key is a secret, never committed. Nothing was installed on
+   Ali's phone; installing needs his OK.
+4. **How it looks:**
+   ```
+   app/phonelink (Rust) ──cargo + NDK clang──▶ libsuperapp_mobile_probe_lib.so (ARM64, 9.3 MB)
+   ui/index.html ───────────────────────────┐            │
+                                            ▼            ▼
+                                 Gradle ─▶ app-arm64-debug.apk ─▶ Honor phone
+   ```
+5. **Practice task:** run `file` on `target/aarch64-linux-android/debug/deps/link_local-*` and on a program built
+   for the laptop. What word tells you which chip each one is for?
+6. **Terms:** cross-compile / تجميع لجهاز تاني · target / الجهاز المستهدف · NDK / أدوات أندرويد للغات C و Rust ·
+   APK / ملف تثبيت التطبيق على أندرويد · linker / الرابط (اللي بيجمّع الأجزاء في ملف واحد) · Gradle / أداة بناء أندرويد
+
 ## Task 12 — Large PDFs open fast (measured first; no result changed)
 - **Status:** ✅ built and tested in this container 2026-12-08 (not yet on the PX13). Branch `helper/pdf-fast-open`,
   made from `helper/pdf-notes-library` (Task 11) because it changes the same files; said openly.
