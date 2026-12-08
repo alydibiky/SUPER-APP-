@@ -54,9 +54,12 @@ Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSO
   1. `app/sidecar/library/library.py` (`pdf_page_text`, the one PDF reader): ligature order by storage direction;
      word breaks at a real gap after a joining letter, after ة, and between a digit and an Arabic letter; a piece of a
      line handed over late joins up to 2 lines back; a stored space with only one neighbour counts only when that
-     neighbour is next to the gap ("عارضة" was read "عار ضة"). Library tests: ⏳ re-run follows.
+     neighbour is next to the gap ("عارضة" was read "عار ضة"). Last change (this push): `split_lines` cuts a line only when the letter heights no longer overlap, so a
+     final ي hanging below the line stays in its word. Library tests after it: **9/9**.
   2. `app/sidecar/pdf/pdf_notes.py`: turned pages are read and saved upright (`_upright`, its own-area boxes turned
-     too), so notes and marks work on them. Notes tests: ⏳ re-run follows.
+     too), so notes and marks work on them. Saved copies now also store how many page objects
+     were the PDF's own (`objs`), and the own text is read with our drawings taken off in memory (`_own_textpage`), so
+     the reading order of a turned page can't be changed by our own marks. Notes + app unit tests: **12/12**.
   3. `app/desktop/src-tauri/src/lib.rs`: **6 lines**: `pub mod pdf_app;`, one setup call `pdf_app::manage(...)`, and
      4 command names in `generate_handler!` (`pdf_pick`, `pdf_call`, `pdf_open_made`, `pdf_to_chat`). Task 8 allowed
      "one shared line"; a command can't be registered from outside that list, so it is the smallest I could make it.
@@ -79,7 +82,9 @@ Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSO
     LibreOffice"). Without it, Word still converts; only the check is skipped and the screen says so.
   - The test generator builds PDFs by **printing HTML with Chrome**, not reportlab (no new library; Chrome prints Arabic
     shaping and right-to-left like the PDFs Ali gets). 10,000 cases + held-out + a 2,500 pytest sample, as asked.
-  - Weight and speed: ⏳ measured with the Word re-run (follows); no new library (python-docx MIT, openpyxl MIT, pypdfium2 Apache-2.0/BSD-3, pypdf BSD-3 were already in the app).
+  - Weight and speed: the new PDF code is ~180 KB of source; speed in this container: 80 Word files in 120 s with 4
+    at once ≈ **6 s per file** including the LibreOffice page check (PX13 not measured yet); 10,000 table cases in
+    ~295 s. No new library (python-docx MIT, openpyxl MIT, pypdfium2 Apache-2.0/BSD-3, pypdf BSD-3 were already in the app).
 - **Numbers:**
   | Test | Cases | Result |
   |---|---|---|
@@ -89,13 +94,27 @@ Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSO
   | Tables, 3rd held-out after those (4,000,001+) | 10,000 (94.1 % shapes) | **100 %** |
   | PDF → Word, own check / independent check (before the last reader fix) | 40 / 40 | **40/40**, **40/40** |
   | PDF → Word, held-out (before the last reader fix) | 80 | **78/80** (both: the checker, see below) |
-  | PDF → Word again after the reader fix | — | ⏳ re-run follows |
+  | PDF → Word again after the reader fix: 40 / fresh held-out (seeds 8,000,001+) | 40 / 80 | **40/40**, **80/80** (independent check). The app's own page check passed 78/80: on 2 pages it asked for one more fix round than needed (stricter, never looser), so those pages came out in the safer layout |
+  | Tables again after the reader fix: same 10,000 / fresh held-out (8,000,001+) | 10,000 / 10,000 (94.5 % / 94.0 % shapes) | **100 %**, **100 %** |
   | Screen helpers (anchors = Python's, lane, erase, organise) | 16 tests: 3 × 10,000 generated + held-out seeds 5,000,001 / 5,000,003 (2 × 2,500) | **all pass** |
   | Whole vitest suite after the merge | 311 | **310 passed, 1 skipped** (as before) |
   | Screen in the browser (light/dark × 1280/390) | 4 runs, ~25 checks each | **all pass** |
-  | Saved copy with marks: generator / held-out | 10,000 (seeds 1+) / 2,500 (seeds 5,000,001+) | ⏳ running, numbers follow in the next push |
+  | Saved copy with marks, 1st run: generator / held-out | 10,000 (seeds 1+) / 2,500 (5,000,001+) | 92.75 % / 91.84 % → bugs fixed (below) |
+  | 2nd run after the fixes, fresh held-out 6,000,001+ | 10,000 / 2,500 | 99.92 % / 99.92 % → the last 10 fixed |
+  | 3rd run, fresh held-out 7,000,001+ | 10,000 (37,222 marks, 5,925 turned pages, 2,668 with notes; 99.9 % shapes) / 2,500 (100 % shapes) | **100 %** / **100 %** |
+  | Whole vitest suite at the end | 314 | **313 passed, 1 skipped**; `tsc` clean; screen checks (light/dark × 1280/390) all pass |
   | Rust `pdf_app` unit tests + whole `cargo test` | 4 | **4/4**; whole `cargo test` after the merge: **234 passed, 0 failed** (10 ignored, as before) |
 - **Said openly:**
+  - Marks bugs found by the generator and fixed in the app (each with a regression test): a page with no notes made
+    the check crash; a hanging final ي was split off its word; our layer's letters were read mixed into the page's own
+    text; typed text wrapped differently in the saved copy than on screen (now `white-space:pre`, one sizing rule
+    `textRect`/`coverSize` in `pdf.ts`); marks were drawn in a different order than made.
+  - Generator fixes (said openly): it made typed text and cover boxes in sizes the screen never makes; it now sizes
+    them with the screen's own rule. The "different shapes" number first counted only the page layout (9.3 %); it now
+    counts the real shape of each case (layout, turn, which marks on which page, note) = 99.9 %.
+  - Checker fixes (said openly): a mark hidden under a later white cover was counted as "not drawn"; it is now only
+    checked when ≥ 50 % of it is still visible. Turned pages with sideways text: the checker can't build lines from
+    sideways letters, so it compares in PDFium's order there.
   - Checker fix (marks): the picture check cropped every page to its own-area box; on pages whose own box is the
     whole page it cut wrongly. It now crops only when the own box differs from the page. Said here because it is a
     change to the checker, not to the app.
