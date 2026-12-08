@@ -41,6 +41,16 @@ fn turn(d: &ChatDesk, rounds: Vec<Answer>, text: &str, allow: bool) -> (Answer, 
 fn notes(ev: &[ChatEvent]) -> Vec<ToolNote> { ev.iter().filter_map(|e| match e { ChatEvent::Tool { phase, note } if phase == "done" => Some(note.clone()), _ => None }).collect() }
 fn asks(ev: &[ChatEvent]) -> Vec<String> { ev.iter().filter_map(|e| match e { ChatEvent::CodeAsk { ask } => Some(ask.why.clone()), _ => None }).collect() }
 
+/// The locked box itself, before any chat: if it can't start on this computer, say Windows' (or Linux's) own
+/// reason here, instead of only "refused:nobox" in the chat tests below (found on the Windows build, 2026-12-08).
+#[test]
+fn the_box_starts_here() {
+    let d = tmp("box");
+    let cb = CodeBox { python: superapp_desktop_lib::code_tool::python_for_tests(), runner: superapp_desktop_lib::code_tool::find_runner(None).expect("runner.py"), root: d.join("runs") };
+    let o = cb.run("print(6 * 7)", &[], &superapp_codebox::Limits::default()).unwrap_or_else(|e| panic!("the box did not start (python {}): {e}", cb.python.display()));
+    assert_eq!(o.stdout.trim(), "42", "stderr: {}", o.stderr);
+}
+
 #[test]
 fn runs_and_the_answer_is_checked_against_the_output() {
     let (d, _) = desk("run");
