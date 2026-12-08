@@ -125,6 +125,13 @@ pub fn python() -> PathBuf {
     python_for(std::env::var_os("SUPERAPP_PYTHON"), exe_dir.as_deref())
 }
 
+/// For the tests: the Python packed into the app when it is there (the Windows build packs it into
+/// src-tauri/python before the app tests, with every library the helpers need), else this machine's own.
+/// `SUPERAPP_PYTHON` still wins. Tests used to name "python3", which Windows doesn't have (run 48166550899).
+pub fn python_for_tests() -> PathBuf {
+    python_for(std::env::var_os("SUPERAPP_PYTHON"), Some(Path::new(env!("CARGO_MANIFEST_DIR"))))
+}
+
 /// The one way the app starts a Python helper (library, Transcriber, PDF, files, maths…).
 /// `-X utf8`: the helpers send Arabic back through a pipe, and on Windows Python would otherwise read and write
 /// pipes as cp1252 ("charmap can't encode"), so every Arabic answer failed or came back garbled. Found by the

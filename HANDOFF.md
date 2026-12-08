@@ -25,6 +25,7 @@ Keep each entry short. A new session should know where to start within one minut
   - Maths tests under Latin-1: old file 7 errors (the same 7 as Windows), now OK.
   - Desktop `cargo test` 271 passed / 0 failed; codebox 9 passed; clippy 7 → 7.
 - **Not done / blocked:** later Windows steps (app host tests, installer) have not run since early December. They may show more Windows-only problems.
+- **Then (run 48166550899):** the app tests ran on Windows for the first time in weeks. `assistants_chat` failed: tests started Python as "python3", which Windows doesn't have. New `code_tool::python_for_tests()` (SUPERAPP_PYTHON, else the Python packed into src-tauri/python, else the system one) is used by every desktop test (9 files). Desktop `cargo test` 271 passed here. Ali gave "OK build" (the main build packs Python into the installer).
 - **Next step:** read the new run. If red, read the log first, fix the cause in the shared place, and add the test.
 - **Lesson:** Lesson 88 — Arabic through a pipe on Windows.
 
