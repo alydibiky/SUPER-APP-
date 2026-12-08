@@ -37,6 +37,9 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   const seen = names.map((n) => order.findIndex((o) => n.startsWith(o))).filter((i) => i >= 0);
   if (JSON.stringify(seen) !== JSON.stringify(order.map((_, i) => i))) fail(`${tag}: toolbar order: ${names.join(" | ")}`);
   await page.locator(".pdfpage img").first().waitFor();
+  // Task 12: the manual opened like a large PDF (page 2 not read yet); its sentences come in while reading
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="pdf-page"]')].every((e) => e.getAttribute("data-read") === "1"), null, { timeout: 5000 })
+    .catch(() => fail(`${tag}: a page's sentences were never read`));
   const notes = page.getByTestId("pdf-note");
   if ((await notes.count()) !== 3) fail(`${tag}: ${await notes.count()} notes`);
   if (width === 1280) {

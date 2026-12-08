@@ -1,6 +1,7 @@
 // 📄 PDF screen helpers: anchors the same as Python's, zoom steps, where a tap lands, the notes lane, Erase, Organise.
 import { describe, expect, it } from "vitest";
 import {
+  layoutToRead, mergeLayout,
   box, coverSize, highlightRects, lane, makeAnchor, markAt, movePage, parseParts, restoredParts, sentenceAt, textRect, turnsByPage, zoomStep, ZOOMS,
   type Mark, type Note, type PageLayout,
 } from "../src/pdf";
@@ -160,4 +161,36 @@ describe("Organise", () => {
   it("turns go by the page's original number, only 90 / 180 / 270", () => {
     expect(turnsByPage({ 0: 90, 2: 360, 4: 450, 5: -90 })).toEqual({ "1": 90, "5": 90, "6": 270 });
   });
+});
+
+describe("large PDFs: pages read later (Task 12)", () => {
+  const page = (i: number): PageLayout => ({ w: 595, h: 842, text: `page ${i}`, rtl: false, sentences: [] });
+  // the pages near the screen first; nothing read twice, nothing skipped; every page read in the end, in few calls
+  it.each([[21, 10_000], [6_000_021, 2_500]])("seed %i × %i", (seed, n) => {
+    const r = rng(seed);
+    for (let c = 0; c < n; c++) {
+      const len = 1 + Math.floor(r() * (r() < 0.2 ? 900 : 60));
+      let lay: (PageLayout | null)[] = Array.from({ length: len }, (_, i) => (i < 4 || r() < 0.1 ? page(i) : null));
+      const near = [...new Set(Array.from({ length: 1 + Math.floor(r() * 3) }, () => Math.floor(r() * len)))];
+      const skip = new Set<number>(r() < 0.1 ? [Math.floor(r() * len)] : []);
+      const next = layoutToRead(lay, near, skip);
+      for (const p of next) { expect(lay[p]).toBeNull(); expect(skip.has(p)).toBe(false); }
+      expect(new Set(next).size).toBe(next.length);
+      const close = near.flatMap((p) => [p - 1, p, p + 1, p + 2, p + 3]).filter((p) => p >= 0 && p < len && !lay[p] && !skip.has(p));
+      if (close.length) expect(next).toEqual([...new Set(close)].sort((a, b) => a - b));
+      else expect(next.length).toBe(Math.min(40, lay.filter((L, i) => !L && !skip.has(i)).length));
+      // keep reading as the screen does: every page that can be read is read, a page already read is never replaced
+      let calls = 0, ps = next, replaced = 0;
+      while (ps.length) {
+        const before = lay;
+        lay = mergeLayout(lay, Object.fromEntries(ps.map((p) => [p, page(p)])));
+        before.forEach((L, i) => { if (L && lay[i] !== L) replaced++; });
+        ps = layoutToRead(lay, near, skip);
+        calls++;
+      }
+      expect(replaced).toBe(0);
+      expect(lay.filter((L, i) => !L && !skip.has(i)).length).toBe(0); // every page that can be read is read
+      expect(calls).toBeLessThanOrEqual(Math.ceil(len / 40) + 2);
+    }
+  }, 180_000);
 });

@@ -21,6 +21,7 @@ Nothing leaves the computer.
 from __future__ import annotations
 
 import base64
+import hashlib
 import html as H
 import io
 import json
@@ -72,12 +73,7 @@ def op_info(spec: dict) -> dict:
     path = spec["path"]
     doc = _doc(path)
     try:
-        pages = []
-        for i in range(len(doc)):
-            pg = doc[i]
-            w, h = pg.get_size()
-            pages.append({"w": round(w, 2), "h": round(h, 2), "turn": pg.get_rotation()})  # w, h as SEEN
-            pg.close()
+        pages = _sizes(path, doc)
         toc = []
         for it in doc.get_toc(max_depth=6):
             if it.page_index is not None:
@@ -88,11 +84,40 @@ def op_info(spec: dict) -> dict:
             "fields": _fields(path)}
 
 
+def _sizes(path: str, doc) -> list:
+    """Each page's size as SEEN and its turn, without loading every page (Task 12: loading 800 pages took 2.7 s).
+    PDFium's size by index is the size as seen; the turn is the page's /Rotate, as PDFium reads it (a value that
+    isn't a multiple of 90 counts as 0). Checked equal to loading each page on 6,616 pages + odd turn values. An
+    encrypted or odd file: each page is loaded, as before."""
+    import ctypes
+    import pypdfium2.raw as R
+    try:
+        rd = N.reader(path)
+        if rd.is_encrypted or len(rd.pages) != len(doc):
+            raise ValueError("load each page")
+        out = []
+        for i in range(len(doc)):
+            sz = R.FS_SIZEF()
+            if not R.FPDF_GetPageSizeByIndexF(doc.raw, i, ctypes.byref(sz)):
+                raise ValueError("size")
+            turn = int(rd.pages[i].rotation)  # pypdf follows a /Rotate inherited from the page tree
+            turn = turn % 360 if turn % 90 == 0 else 0
+            out.append({"w": round(sz.width, 2), "h": round(sz.height, 2), "turn": turn})
+        return out
+    except Exception:  # noqa: BLE001
+        out = []
+        for i in range(len(doc)):
+            pg = doc[i]
+            w, h = pg.get_size()
+            out.append({"w": round(w, 2), "h": round(h, 2), "turn": pg.get_rotation()})  # w, h as SEEN
+            pg.close()
+        return out
+
+
 def _fields(path: str) -> list:
     """Form boxes with their places as Ali sees the page: [{name, type, value, page, rect: [l, t, r, b]}]."""
-    from pypdf import PdfReader
     try:
-        r = PdfReader(path)
+        r = N.reader(path)
         if r.is_encrypted:
             return []
         out = []
@@ -236,12 +261,57 @@ def op_open(spec: dict) -> dict:
     """Everything the screen needs to show a PDF again as Ali left it: pages, contents, form boxes, the sentences
     (for notes), and the kept notes (each with where its sentence is now) and marks."""
     info = op_info(spec)
-    pages = N.page_layout(spec["path"])
     kept = N.load_notes(spec["store"], info["sha"])
-    notes = [{**n, "where": N.find_anchor(n["anchor"], pages)} for n in kept.get("notes", [])
-             if isinstance(n, dict) and isinstance(n.get("anchor"), dict)]
+    kept_notes = [n for n in kept.get("notes", []) if isinstance(n, dict) and isinstance(n.get("anchor"), dict)]
+    n = len(info["pages"])
+    # Task 12: read only the first pages and the pages that have notes now; the screen asks for the rest
+    want = set(range(min(n, FIRST_PAGES)))
+    for x in kept_notes:
+        p = x["anchor"].get("page")
+        if isinstance(p, int) and 0 <= p < n:
+            want.add(p)
+    pages = N.page_layout(spec["path"], want if n > len(want) else None)
+    notes, pages = place_notes(kept_notes, pages, lambda: N.page_layout(spec["path"]))
     marks = [m for m in (clean_mark(x) for x in kept.get("marks", [])) if m]
     return {**info, "layout": pages, "notes": notes, "marks": marks, "saved": kept.get("saved", "")}
+
+
+FIRST_PAGES = 4  # read when a PDF opens (the screen shows 1–2; the rest come while Ali reads)
+MAX_LAYOUT_PAGES = 200
+
+
+def place_notes(kept_notes: list, pages: list, read_all) -> tuple:
+    """Where each note's sentence is now, the same answer as find_anchor on every page: a note whose page was read
+    and whose sentence is still in its place is "same" at once; any other note reads every page (read_all) first."""
+    notes = []
+    for x in kept_notes:
+        where = _same_place(x["anchor"], pages)
+        if where is None:  # the sentence isn't where it was: look on every page, exactly as before
+            if any(p is None for p in pages):
+                pages = read_all()
+            where = N.find_anchor(x["anchor"], pages)
+        notes.append({**x, "where": where})
+    return notes, pages
+
+
+def _same_place(anchor: dict, pages: list):
+    """find_anchor's first answer ("same": the page's text unchanged, the quote in its place), on the pages read."""
+    p0 = anchor.get("page", 0)
+    if isinstance(p0, int) and 0 <= p0 < len(pages) and pages[p0] is not None:
+        t = pages[p0]["text"]
+        if hashlib.sha256(t.encode("utf-8")).hexdigest()[:16] == anchor.get("page_sha") \
+                and t[anchor["start"]:anchor["end"]] == anchor["quote"]:  # the same test as find_anchor's first one
+            return {"page": p0, "start": anchor["start"], "end": anchor["end"], "how": "same"}
+    return None
+
+
+def op_layout_pages(spec: dict) -> dict:
+    """More pages' sentences (the screen asks for the pages near the one on screen, then the rest)."""
+    want = spec.get("pages")
+    if not isinstance(want, list) or not want or len(want) > MAX_LAYOUT_PAGES or not all(isinstance(p, int) and p >= 0 for p in want):
+        raise Refused("pages")
+    pages = N.page_layout(spec["path"], set(want))
+    return {"pages": {str(p): pages[p] for p in sorted(set(want)) if p < len(pages)}}
 
 
 def clean_note(n) -> dict | None:
@@ -727,7 +797,7 @@ OPS = {"open": op_open, "info": op_info, "render": op_render, "thumbs": op_thumb
        "layout": lambda s: {"pages": N.page_layout(s["path"])}, "load": op_load, "keep": op_keep, "save": op_save,
        "compress": op_compress, "images": op_images, "numbers": op_numbers, "password": op_password,
        "merge": op_files, "split": op_files, "pages": op_files, "to_word": op_to_word, "to_excel": op_to_excel,
-       "notes_out": op_notes_out}
+       "notes_out": op_notes_out, "layout_pages": op_layout_pages}
 
 
 def run(spec: dict) -> dict:

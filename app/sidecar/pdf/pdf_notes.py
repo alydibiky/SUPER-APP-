@@ -19,6 +19,7 @@ import datetime
 import difflib
 import hashlib
 import html
+import functools
 import json
 import os
 import re
@@ -231,12 +232,24 @@ def _skip(tp, own: dict, margin: bool = False) -> set:
     return set(range(0, min(k, n))) if margin else set(range(k, n))
 
 
+def reader(pdf_path: str):
+    """One pypdf reading of a file per call of the helper (reading a big PDF's index takes ~0.4 s each time; it
+    was read three times on open). Keyed by the file's size and change time, so a changed file is read again."""
+    st = os.stat(pdf_path)
+    return _reader(os.path.abspath(pdf_path), st.st_size, st.st_mtime_ns)
+
+
+@functools.lru_cache(maxsize=4)
+def _reader(path: str, size: int, mtime: int):
+    from pypdf import PdfReader
+    return PdfReader(path)
+
+
 def _own_boxes(pdf_path: str) -> dict:
     """{page: {"box": [x0, y0, x1, y1], "chars": n}}: each page's own area and its number of PDFium letters, stored by
     save_version in a copy it made (else {})."""
     try:
-        from pypdf import PdfReader
-        info = PdfReader(pdf_path).metadata or {}
+        info = reader(pdf_path).metadata or {}
         return {int(k): v for k, v in json.loads(str(info.get(BOXES_KEY, "{}"))).items()}
     except Exception:
         return {}
@@ -246,8 +259,8 @@ def _upright(pdf_path: str, work: str) -> str:
     """A PDF with turned pages (/Rotate) → a copy whose pages are drawn upright as SEEN (the turn moved into the
     drawing), so every place and every reading is the page as Ali sees it; the same file when nothing is turned.
     (Saving notes turned a page in the middle and its own text then read differently: refused as page_1_text.)"""
-    from pypdf import PdfReader, PdfWriter
-    r = PdfReader(pdf_path)
+    from pypdf import PdfWriter
+    r = reader(pdf_path)
     if r.is_encrypted or all(pg.rotation % 360 == 0 for pg in r.pages):
         return pdf_path
     from pypdf import Transformation
@@ -272,16 +285,17 @@ def _upright(pdf_path: str, work: str) -> str:
     return out
 
 
-def page_layout(pdf_path: str) -> list:
-    """Each page as SEEN (a turned page is read upright). See _page_layout."""
+def page_layout(pdf_path: str, want=None) -> list:
+    """Each page as SEEN (a turned page is read upright). See _page_layout. want = the page numbers (0 = first) to
+    read; the others are None (a large PDF opens with only the pages on screen read, Task 12)."""
     work = tempfile.mkdtemp(prefix="pdfup_")
     try:
-        return _page_layout(_upright(pdf_path, work))
+        return _page_layout(_upright(pdf_path, work), want)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
 
-def _page_layout(pdf_path: str) -> list:
+def _page_layout(pdf_path: str, want=None) -> list:
     """Each page: {"w", "h", "text", "rtl", "sentences": [{"start", "end", "text", "rects": [[x0, top, x1, bottom], …]}]}
     in PDF points, top-left origin (what the screen and the margin use). One rect per line the sentence covers."""
     import pypdfium2 as pdfium
@@ -291,6 +305,9 @@ def _page_layout(pdf_path: str) -> list:
     pages = []
     try:
         for pi in range(len(doc)):
+            if want is not None and pi not in want:
+                pages.append(None)  # not read now (each page is read on its own: reading it later gives the same)
+                continue
             page = doc[pi]
             w, h = page.get_size()
             tp, skip = _own_textpage(page, own.get(pi))

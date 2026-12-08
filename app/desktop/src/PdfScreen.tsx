@@ -8,8 +8,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import "./pdf.css";
 import { t, type Key, type Lang } from "./i18n";
 import {
-  box, highlightRects, lane, makeAnchor, markAt, movePage, newId, parseParts, turnsByPage, pdfCall, pdfNotesToLibrary, pdfOpenMade, pdfPick, restoredParts, sentenceAt, zoomStep,
-  type Answer, type FileView, type Hit, type Mark, type Note, type Opened, type Rendered,
+  box, highlightRects, lane, layoutToRead, makeAnchor, mergeLayout, markAt, movePage, newId, parseParts, turnsByPage, pdfCall, pdfNotesToLibrary, pdfOpenMade, pdfPick, restoredParts, sentenceAt, zoomStep,
+  type Answer, type FileView, type PageLayout, type Hit, type Mark, type Note, type Opened, type Rendered,
   coverSize, textRect,
 } from "./pdf";
 import { invoke } from "@tauri-apps/api/core";
@@ -140,11 +140,21 @@ export function PdfScreen({ lang, onAsk }: { lang: Lang; onAsk?: () => void }) {
     if (!s || !tab?.doc) return;
     if (reading) { s.cancel(); setReading(false); return; }
     const L = tab.doc.layout[page];
-    const u = new SpeechSynthesisUtterance(L?.text ?? "");
+    if (!L) { pageLayouts(tab.file.id, [page]).then((got) => { if (got[page]) readAloud(); }); return; } // read the page first
+    const u = new SpeechSynthesisUtterance(L.text);
     u.lang = L?.rtl ? "ar-EG" : "en-GB";
     u.onend = () => setReading(false);
     s.speak(u);
     setReading(true);
+  }
+
+  // Task 12: more pages' sentences (a large PDF opens with only its first pages read)
+  async function pageLayouts(id: string, ps: number[]): Promise<Record<number, PageLayout>> {
+    const r = await pdfCall<Answer & { pages?: Record<string, PageLayout> }>("layout_pages", [id], { pages: ps }).catch((): Answer => ({ ok: false }));
+    const got: Record<number, PageLayout> = {};
+    if (r.ok && r.pages) for (const [k, v] of Object.entries(r.pages)) got[Number(k)] = v;
+    setTabs((ts) => ts.map((x) => (x.file.id === id && x.doc ? { ...x, doc: { ...x.doc, layout: mergeLayout(x.doc.layout, got) } } : x)));
+    return got;
   }
 
   async function ask() {
@@ -256,7 +266,7 @@ export function PdfScreen({ lang, onAsk }: { lang: Lang; onAsk?: () => void }) {
           {panel && <Side lang={lang} tab={tab} panel={panel} color={color} onClose={() => setPanel("")}
             go={(p) => { setPage(p); document.getElementById(`pdfp-${p}`)?.scrollIntoView({ block: "start" }); }}
             place={(kind, payload) => { setTool(kind); signRef.current = payload; }} setDone={setDone} onHits={(h) => setHits((m) => ({ ...m, [tab.file.id]: h }))} />}
-          <Pages lang={lang} tab={tab} tool={tool} color={color} narrow={narrow} sign={signRef}
+          <Pages lang={lang} tab={tab} tool={tool} color={color} narrow={narrow} sign={signRef} readPages={(ps) => pageLayouts(tab.file.id, ps)}
             onPage={setPage} onZoom={(z) => patch(on, { zoom: z, fit: false })} onFill={(n, v) => patch(on, { fills: { ...tab.fills, [n]: v } })}
             onChange={changed} afterPlace={() => setTool("")} hits={hits[tab.file.id] ?? []} />
         </div>
@@ -291,8 +301,9 @@ function More({ lang, tab, onPick }: { lang: Lang; tab: Tab; onPick: (k: string)
 }
 
 /** The pages: pictures from PDFium, Ali's marks drawn over them in the same points they are saved in. */
-function Pages({ lang, tab, tool, color, narrow, sign, onPage, onZoom, onFill, onChange, afterPlace, hits }: {
+function Pages({ lang, tab, tool, color, narrow, sign, readPages, onPage, onZoom, onFill, onChange, afterPlace, hits }: {
   lang: Lang; tab: Tab; tool: Tool; color: Record<string, string>; narrow: boolean; sign: { current: string };
+  readPages: (ps: number[]) => Promise<Record<number, PageLayout>>;
   onPage: (p: number) => void; onZoom: (z: number) => void; onFill: (n: string, v: string) => void;
   onChange: (notes: Note[], marks: Mark[]) => void; afterPlace: () => void; hits: Hit[];
 }) {
@@ -314,6 +325,20 @@ function Pages({ lang, tab, tool, color, narrow, sign, onPage, onZoom, onFill, o
     const room = el ? el.clientWidth - 28 - (tab.notes.length && !narrow ? 240 : 0) : 0;
     if (tab.fit && el && doc.pages[0]) onZoom(Math.max(25, Math.min(100, Math.floor((room / (doc.pages[0].w * PT)) * 100))));
   }, [tab.fit]);
+
+  // Task 12: the sentences of the pages near the screen are read first, then the rest while Ali reads
+  const reading = useRef(false);
+  const failed = useRef(new Set<number>());
+  const [more, setMore] = useState(0);
+  useEffect(() => {
+    if (reading.current) return;
+    const next = layoutToRead(doc.layout, seen, failed.current);
+    if (!next.length) return;
+    reading.current = true;
+    readPages(next).then((got) => { for (const p of next) if (!got[p]) failed.current.add(p); })
+      .finally(() => { reading.current = false; setMore((m) => m + 1); });
+  }, [doc.layout, seen, more]);
+  const layoutOf = async (p: number): Promise<PageLayout | undefined> => doc.layout[p] ?? (await readPages([p]))[p];
 
   // only the pages near the screen are drawn
   useEffect(() => {
@@ -373,11 +398,12 @@ function Pages({ lang, tab, tool, color, narrow, sign, onPage, onZoom, onFill, o
       return;
     }
     if (tool === "note") {
-      const s = sentenceAt(doc.layout[p], pt[0], pt[1]);
+      const L = await layoutOf(p); // a page not read yet is read first: the same sentence as if it had been
+      const s = sentenceAt(L, pt[0], pt[1]);
       if (!s) return;
       const have = tab.notes.find((n) => n.where?.page === p && n.where.start === s.start);
       if (have) { setEditing(have.id); return; }
-      const anchor = await makeAnchor(doc.layout, p, s.start, s.end);
+      const anchor = await makeAnchor(doc.layout.map((x, i) => (i === p ? L! : x)), p, s.start, s.end);
       const n: Note = { id: newId("n"), text: "", label: t(lang, "pdf.typed", { d: today() }), anchor, where: { page: p, start: s.start, end: s.end, how: "same" } };
       onChange([...tab.notes, n], tab.marks);
       setEditing(n.id);
@@ -391,11 +417,14 @@ function Pages({ lang, tab, tool, color, narrow, sign, onPage, onZoom, onFill, o
     const pt = at(e, p);
     setDrag({ ...drag, b: pt, pts: tool === "draw" ? [...drag.pts, pt] : drag.pts });
   }
-  function up() {
+  async function up() {
     if (!drag) return;
     const r = box(drag.a, drag.b);
     if (tool === "highlight" && (r[2] - r[0] > 2)) {
-      onChange(tab.notes, [...tab.marks, { id: newId("h"), kind: "highlight", page: drag.page, color: color.highlight, rects: highlightRects(doc.layout[drag.page], r[3] - r[1] < 4 ? [r[0], r[1] - 6, r[2], r[3] + 6] : r) }]);
+      setDrag(null);
+      const L = await layoutOf(drag.page); // follows the text lines even on a page not read yet
+      onChange(tab.notes, [...tab.marks, { id: newId("h"), kind: "highlight", page: drag.page, color: color.highlight, rects: highlightRects(L, r[3] - r[1] < 4 ? [r[0], r[1] - 6, r[2], r[3] + 6] : r) }]);
+      return;
     } else if (tool === "draw" && drag.pts.length > 1) {
       onChange(tab.notes, [...tab.marks, { id: newId("i"), kind: "ink", page: drag.page, color: color.draw, width: 1.6, strokes: [drag.pts] }]);
     } else if (tool === "cover" && r[2] - r[0] > 4 && r[3] - r[1] > 4) {
@@ -430,7 +459,7 @@ function Pages({ lang, tab, tool, color, narrow, sign, onPage, onZoom, onFill, o
         const img = imgs[`${tab.file.id}:${p}@${scale}`] ?? Object.entries(imgs).find(([kk]) => kk.startsWith(`${tab.file.id}:${p}@`))?.[1];
         const hl = hits.filter((h) => h.page === p);
         return (
-          <div key={p} id={`pdfp-${p}`} className="pdfpagewrap" data-testid="pdf-page">
+          <div key={p} id={`pdfp-${p}`} className="pdfpagewrap" data-testid="pdf-page" data-read={L ? "1" : "0"}>
             <div className="pdfpagerow" style={{ minHeight: (turned ? W : H) + Math.max(0, (placed?.extra ?? 0) * k) }}>
               <div className="pdfpagebox" style={{ width: turned ? H : W, height: turned ? W : H }}>
                 <div className="pdfpage" style={{ width: W, height: H, transform: `translate(-50%, -50%) rotate(${tab.turn}deg)` }}

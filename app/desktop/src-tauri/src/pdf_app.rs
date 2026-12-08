@@ -44,6 +44,7 @@ pub const OPS: &[(&str, &[&str])] = &[
     ("merge", &[]),
     ("images", &[]),
     ("notes_out", &[]),
+    ("layout_pages", &["pages"]),
 ];
 
 /// Ops that take several files (by id) instead of one.
@@ -86,6 +87,7 @@ pub fn build_spec(op: &str, files: &[PathBuf], args: &Value, desk: &PdfDesk) -> 
     }
     if let Some(v) = s.get("sha") { if !sha_ok(v) { return Err("sha".into()); } }
     if let Some(v) = s.get("password") { if v.as_str().is_none_or(|p| p.is_empty() || p.chars().count() > 128) { return Err("password".into()); } }
+    if let Some(v) = s.get("pages") { if v.as_array().is_none_or(|a| a.is_empty() || a.len() > 200 || !a.iter().all(|x| x.as_u64().is_some_and(|n| n < 100_000))) { return Err("pages".into()); } }
     if let Some(v) = s.get("q") { if v.as_str().is_none_or(|q| q.chars().count() > 300) { return Err("q".into()); } }
     let p = |x: &Path| Value::String(x.to_string_lossy().to_string());
     s.insert("op".into(), json!(op));
@@ -246,6 +248,16 @@ mod tests {
         let m = build_spec("merge", &["/a.pdf".into(), "/b.pdf".into()], &json!({}), &d()).unwrap();
         assert_eq!(m["files"], json!(["/a.pdf", "/b.pdf"]));
         assert!(m.get("path").is_none());
+    }
+
+    #[test]
+    fn layout_pages_checked() {
+        let f = vec![PathBuf::from("a.pdf")];
+        let ok = build_spec("layout_pages", &f, &json!({ "pages": [4, 5, 6] }), &d()).unwrap();
+        assert_eq!(ok["pages"], json!([4, 5, 6]));
+        for bad in [json!([]), json!(["1"]), json!([-1]), json!("1-3"), json!((0..201).collect::<Vec<_>>())] {
+            assert_eq!(build_spec("layout_pages", &f, &json!({ "pages": bad }), &d()), Err("pages".into()));
+        }
     }
 
     #[test]

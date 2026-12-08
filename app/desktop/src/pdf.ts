@@ -21,7 +21,7 @@ export interface Field { name: string; type: "text" | "choice" | "box"; value: s
 export interface Toc { title: string; page: number; level: number }
 export interface FileView { id: string; name: string; size: number }
 export interface Opened {
-  ok: boolean; sha: string; name: string; pages: PageInfo[]; toc: Toc[]; fields: Field[]; layout: PageLayout[];
+  ok: boolean; sha: string; name: string; pages: PageInfo[]; toc: Toc[]; fields: Field[]; layout: (PageLayout | null)[];
   notes: Note[]; marks: Mark[]; saved: string;
 }
 export interface Rendered { img: string; px: number[]; scale: number }
@@ -43,15 +43,31 @@ const letters = (s: string) => Array.from(s);
 
 /** How a note remembers its sentence: the same fields as pdf_notes.make_anchor (32 letters around it, the page's
  *  SHA-256 cut to 16). Checked against Python's own output in the test. */
-export async function makeAnchor(pages: PageLayout[], page: number, start: number, end: number): Promise<Anchor> {
-  const t = letters(pages[page].text);
-  const bytes = new TextEncoder().encode(pages[page].text);
+export async function makeAnchor(pages: (PageLayout | null)[], page: number, start: number, end: number): Promise<Anchor> {
+  const text = pages[page]?.text ?? "";
+  const t = letters(text);
+  const bytes = new TextEncoder().encode(text);
   const hash = await crypto.subtle.digest("SHA-256", bytes);
   const hex = Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
   return {
     page, start, end, quote: t.slice(start, end).join(""),
     prefix: t.slice(Math.max(0, start - 32), start).join(""), suffix: t.slice(end, end + 32).join(""), page_sha: hex,
   };
+}
+
+/** Task 12: a large PDF opens with only its first pages (and its notes' pages) read; these say which pages to read
+ *  next: those around the pages on screen first, then the rest (after the view, then before it), `chunk` at a time.
+ *  Pages that could not be read (`skip`) are not asked again. */
+export function layoutToRead(layout: (PageLayout | null)[], near: number[], skip: Set<number> = new Set(), chunk = 40): number[] {
+  const miss = (p: number) => p >= 0 && p < layout.length && !layout[p] && !skip.has(p);
+  const close = [...new Set(near.flatMap((p) => [p - 1, p, p + 1, p + 2, p + 3]))].filter(miss).sort((a, b) => a - b);
+  if (close.length) return close;
+  const from = Math.max(0, Math.min(layout.length, ...near));
+  return [...Array(layout.length).keys()].map((i) => (from + i) % layout.length).filter(miss).slice(0, chunk);
+}
+/** The pages read later put in their places (a page already there is never replaced). */
+export function mergeLayout(layout: (PageLayout | null)[], got: Record<number, PageLayout>): (PageLayout | null)[] {
+  return layout.map((L, i) => L ?? got[i] ?? null);
 }
 
 /** The sentence under a point (points, top-left of the page as seen); else the nearest one on that line. */
@@ -266,8 +282,10 @@ function preview(op: string, ids: string[], args: Record<string, unknown>): Answ
     case "open": {
       const k = kept[key] ?? { notes: [], marks: [] };
       return { ok: true, sha: key.repeat(64), name: d.name, pages: d.pages.map((p) => ({ w: p.w, h: p.h, turn: 0 })), toc: key === "m" ? [{ title: "7.3 Load chart, main boom", page: 0, level: 0 }, { title: "7.4 Outriggers", page: 1, level: 0 }] : [],
-        fields: d.fields, layout: layoutOf(d), notes: k.notes, marks: k.marks, saved: key === "m" ? "2026-12-07T18:12:00" : "" };
+        // like a large PDF (Task 12): only the first page and the notes' pages are read at open; the screen asks for the rest
+        fields: d.fields, layout: layoutOf(d).map((L, i) => (i === 0 || k.notes.some((n) => n.anchor.page === i) ? L : null)), notes: k.notes, marks: k.marks, saved: key === "m" ? "2026-12-07T18:12:00" : "" };
     }
+    case "layout_pages": { const all = layoutOf(d); return { ok: true, pages: Object.fromEntries((args.pages as number[]).filter((p) => p < all.length).map((p) => [String(p), all[p]])) }; }
     case "render": { const s = Number(args.scale ?? 1.5); const p = d.pages[Number(args.page ?? 0)]; return { ok: true, img: svgPage(d, Number(args.page ?? 0), s), px: [p.w * s, p.h * s], scale: s }; }
     case "thumbs": return { ok: true, thumbs: d.pages.map((_, i) => svgPage(d, i, 0.2)), pages: d.pages.length };
     case "search": {
