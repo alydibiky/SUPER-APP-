@@ -165,7 +165,7 @@ Ali's phone is an **Honor (Android)**. The plan: Tauri 2 mobile reusing the Reac
   matter). Nothing in `app/desktop` changes; nothing is installed on Ali's devices; no workflow files.
 - Write the steps as a short guide the main session can follow, and a lesson (LESSONS format).
 
-## Task 14 — Options page: "Not sure" marks (Ali decides; mock-ups only)
+## Task 14 — Options page: "Not sure" marks (Ali decides; mock-ups only) — **DONE by the main session 2026-12-08, skip it** (`mockups/notsure_options.html`, published in Ali's account)
 Branch `helper/notsure-options`. Files: `mockups/notsure_options.html`, `docs/HELPER_NOTES.md`.
 Ali said the coral "not sure" lines are too many on good Arabic lines. Two measured ways exist (your Task 9 and the
 main session's re-check, numbers in HELPER_NOTES "Not sure re-check"), plus one idea not built:
