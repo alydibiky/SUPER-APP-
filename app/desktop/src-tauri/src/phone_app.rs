@@ -49,6 +49,8 @@ pub type Answer<'a> = &'a dyn Fn(&crate::chat::ChatDesk, &str, &mut dyn FnMut(cr
 /// Requests (JSON, "t"):
 /// - `chats`: the chat list, newest first;
 /// - `chat` {id}: one saved chat with its turns;
+/// - `sync`: every chat (for reading with no connection) and the libraries it can keep;
+/// - `lib` {id, after?}: one piece of a library's passages with their search words;
 /// - `ask` {id, chat?, text, today?, clock?}: a question, continuing `chat` (or a new chat). Every step of the
 ///   answer goes back as {"ev": …}; the last part is {"done": true, "chat": id, "answer": …}. The same `id` sent
 ///   again (the phone lost the line) is never answered twice: the kept result goes back.
@@ -89,6 +91,44 @@ impl PhoneChat {
                         Err(_) => out(json!({ "error": "not_found" })),
                     },
                     _ => out(json!({ "error": "not_found" })),
+                }
+                None
+            }
+            // The phone's offline copy (Ali's F5 / U5): every chat, and the list of libraries it can keep.
+            Some("sync") => {
+                let desk = (self.recipe)();
+                let chats: Vec<superapp_phonelink::offline::SavedChat> = desk.store().map(|st| {
+                    st.list().into_iter().filter_map(|r| st.load(&r.id).ok()).map(|c| superapp_phonelink::offline::SavedChat {
+                        id: c.id,
+                        title: c.title,
+                        updated_ms: c.updated_ms,
+                        turns: c.turns.into_iter().flat_map(|t| [
+                            superapp_phonelink::offline::Turn { who: "you".into(), text: t.user },
+                            superapp_phonelink::offline::Turn { who: "app".into(), text: t.answer },
+                        ]).collect(),
+                    }).collect()
+                }).unwrap_or_default();
+                let libs: Vec<serde_json::Value> = desk.library.as_ref().map(|d| d.list().into_iter().map(|l| json!({ "id": l.id, "name": l.name })).collect()).unwrap_or_default();
+                out(json!({ "chats": chats, "libs": libs }));
+                None
+            }
+            // One piece of a library for the offline copy: its passages after `after`, with the library's own words.
+            Some("lib") => {
+                let desk = (self.recipe)();
+                let after = body.get("after").and_then(|v| v.as_i64()).unwrap_or(0);
+                let found = desk.library.as_ref().and_then(|d| s("id").and_then(|id| d.get(&id)).map(|l| (d, l)));
+                let Some((d, l)) = found else { out(json!({ "error": "not_found" })); return None };
+                match d.call(&l, &json!({ "op": "export", "after": after, "limit": 1000 })) {
+                    Ok(r) => {
+                        let passages: Vec<superapp_phonelink::offline::Passage> = r["passages"].as_array().into_iter().flatten().map(|p| superapp_phonelink::offline::Passage {
+                            book: p["book"].as_str().unwrap_or_default().into(),
+                            page: p["page"].as_str().unwrap_or_default().into(),
+                            text: p["text"].as_str().unwrap_or_default().into(),
+                            words: p["words"].as_array().into_iter().flatten().filter_map(|w| w.as_str().map(str::to_string)).collect(),
+                        }).collect();
+                        out(json!({ "lib": l.id, "name": l.name, "passages": passages, "next": r["next"], "total": r["total"] }));
+                    }
+                    Err(why) => out(json!({ "error": why })),
                 }
                 None
             }

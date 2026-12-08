@@ -236,3 +236,53 @@ fn laptop_and_phone_back_and_forth() {
     let _ = std::fs::remove_dir_all(&d);
     assert_eq!(fails, 0);
 }
+
+/// The phone's offline copy end to end: the laptop sends every chat and a real library in pieces; the phone puts
+/// them together and its own search finds the right page with no laptop.
+#[test]
+fn offline_copy_chats_and_a_library_in_pieces() {
+    use superapp_desktop_lib::library_desk::LibraryDesk;
+    use superapp_phonelink::offline::{self, Saved, SavedLib, Passage};
+    let script = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../sidecar/library/library.py");
+    let sub = dir("sync");
+    let lib = Arc::new(LibraryDesk::new("python3".into(), script, sub.join("libraries"), sub.join("docs")));
+    let l = lib.create("Crane manuals", 1).unwrap();
+    let book = sub.join("ltm.txt");
+    let mut text = String::new();
+    for i in 0..400 { text += &format!("Section {i}. The outrigger pads are checked before every lift. "); }
+    text += "The slewing ring bolts are torqued to 610 Nm every 500 hours. ";
+    std::fs::write(&book, text).unwrap();
+    lib.add(&l.id, &[book], &mut |_| {}).unwrap();
+    let chats = sub.join("chats");
+    let laptop = ChatDesk::with_store(ChatStore::new(chats.clone()));
+    laptop.keep(turn("1"));
+    laptop.keep(turn("2"));
+    let (c, lb) = (chats.clone(), lib.clone());
+    let p = PhoneChat::new(Arc::new(move || ChatDesk::with_store(ChatStore::new(c.clone())).with_library(lb.clone())), None);
+    let a = stand_in(Arc::new(AtomicUsize::new(0)));
+    let mut got = vec![];
+    p.request(&serde_json::json!({ "t": "sync" }), &a, &mut |v| got.push(v));
+    let mut saved: Saved = Saved { chats: serde_json::from_value(got[0]["chats"].clone()).unwrap(), ..Default::default() };
+    assert_eq!(saved.chats.len(), 1);
+    assert_eq!(saved.chats[0].turns.len(), 4);
+    assert_eq!(got[0]["libs"][0]["name"], "Crane manuals");
+    // the library, piece by piece
+    let (mut after, mut pieces, mut passages) = (0i64, 0, Vec::<Passage>::new());
+    loop {
+        let mut part = vec![];
+        p.request(&serde_json::json!({ "t": "lib", "id": l.id, "after": after }), &a, &mut |v| part.push(v));
+        let r = &part[0];
+        assert!(r.get("error").is_none(), "{r}");
+        passages.extend(serde_json::from_value::<Vec<Passage>>(r["passages"].clone()).unwrap());
+        pieces += 1;
+        match r["next"].as_i64() { Some(n) => after = n, None => { assert_eq!(passages.len() as i64, r["total"].as_i64().unwrap()); break } }
+    }
+    assert!(!passages.is_empty() && pieces >= 1);
+    saved.libs.push(SavedLib { name: "Crane manuals".into(), passages });
+    let hits = offline::search(&saved, "what torque for the slewing ring bolts?", None, 3);
+    assert!(hits.first().is_some_and(|h| h.text.contains("610 Nm")), "{hits:?}");
+    // a library that is not there
+    let mut miss = vec![];
+    p.request(&serde_json::json!({ "t": "lib", "id": "nope" }), &a, &mut |v| miss.push(v));
+    assert_eq!(miss[0]["error"], "not_found");
+}
