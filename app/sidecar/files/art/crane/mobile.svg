@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 260" fill="none" stroke="#000" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+<!-- Super App's own drawing (made for the app): a mobile crane, side view -->
+<path d="M28 196h290v-30H196l-18-26h-58v26H28z" fill="#000" fill-opacity=".16"/>
+<path d="M318 196h40v-22l-14-24h-26z" fill="#000" fill-opacity=".3"/>
+<path d="M330 156h12l8 14h-20z"/>
+<circle cx="62" cy="214" r="16"/><circle cx="104" cy="214" r="16"/><circle cx="214" cy="214" r="16"/><circle cx="256" cy="214" r="16"/><circle cx="330" cy="214" r="16"/>
+<path d="M40 196v34h-14M300 196v34h14" stroke-width="5"/>
+<path d="M150 140L372 22" stroke-width="12"/>
+<path d="M164 150L372 30" stroke-width="4"/>
+<path d="M188 166l54-58" stroke-width="7"/>
+<path d="M372 22v118" stroke-width="3"/>
+<rect x="362" y="140" width="20" height="18" rx="3" fill="#000" fill-opacity=".3"/>
+<path d="M372 158v10a10 10 0 1 1-10 10"/>
+</svg>

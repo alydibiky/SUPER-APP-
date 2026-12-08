@@ -3,6 +3,13 @@
 
 *Ali's requirement: all the "dirty work" happens behind the scenes. What he sees is a clean, easy, very smart app that installs in one go and connects to his phone with one button.*
 
+## 0. Everything inside the app (Ali, 3 Dec 2026)
+Ali doesn't want to use any external apps. Every feature lives in the Super App: models, downloads, PDF reading and notes, files, settings. The only exceptions are one-time system settings that no app can change (for example the MyASUS graphics-memory setting). For those, the app shows the steps itself and checks afterwards that the setting worked.
+
+## 0b. The AI does the work, code checks (Ali, 5 Dec 2026: "I want the AI to do most things, not everything is code")
+- The model understands the request, plans, picks tools and skills, and writes the answer and files, the way Claude works.
+- Code is the checker and the guard: exact numbers, dates and money are re-checked; files, deletes, secrets and the code box stay safe. A mismatch goes back to the model to fix before Ali sees it.
+
 ## 1. Install in one go
 - **One installer file** (Tauri .exe/.msi). No separate installs of LM Studio, Python, drivers and so on.
 - **First-run wizard, 3 short screens:** language (Arabic/English) → what he uses it for (work, study, Attune…) → "Get ready".

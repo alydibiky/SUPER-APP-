@@ -1,0 +1,148 @@
+// Settings → Phone link (Ali's U1, U3, U4, OK 2026-12-08). Talks to Rust (src-tauri/src/phone_app.rs).
+// Nothing connects without Allow; Remove asks first (on the screen). Outside the app (browser previews,
+// screenshots) a clearly labelled example plays instead, with the combined page's names.
+import { invoke } from "@tauri-apps/api/core";
+import { inTauri } from "./engine";
+
+export interface PhoneDevice { id: string; name: string; paired_ms: number; seen_ms: number }
+export interface PhoneView {
+  on: boolean; starting: boolean; ready: boolean; error: string | null;
+  pair: { qr_svg: string; code: string; code_left: number; left: number } | null;
+  asking: { name: string; id: string; emojis: { e: string; name: string }[] } | null;
+  devices: PhoneDevice[];
+}
+
+// ---------- the example for previews ----------
+
+const PREVIEW_PHONE_ID = "5f".repeat(32);
+let prev: PhoneView = { on: false, starting: false, ready: false, error: null, pair: null, asking: null, devices: [] };
+let pairAt = 0;
+let askTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** A QR-looking picture for previews only (three corner squares + a fixed pattern); the app draws the real one. */
+export function previewQr(): string {
+  const n = 25, cell = 8, q = 4 * cell;
+  const on = (x: number, y: number) => {
+    const fin = (ox: number, oy: number) => x >= ox && x < ox + 7 && y >= oy && y < oy + 7 &&
+      (x === ox || x === ox + 6 || y === oy || y === oy + 6 || (x >= ox + 2 && x <= ox + 4 && y >= oy + 2 && y <= oy + 4));
+    if (fin(0, 0) || fin(n - 7, 0) || fin(0, n - 7)) return true;
+    if ((x < 8 && y < 8) || (x >= n - 8 && y < 8) || (x < 8 && y >= n - 8)) return false;
+    return ((x * 7 + y * 13 + x * y * 3) % 5) < 2;
+  };
+  let r = "";
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (on(x, y)) r += `<rect x="${q + x * cell}" y="${q + y * cell}" width="${cell}" height="${cell}"/>`;
+  const size = n * cell + 2 * q;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}"><rect width="100%" height="100%" fill="#fff"/><g fill="#000">${r}</g></svg>`;
+}
+
+function previewPair(): PhoneView["pair"] {
+  if (!pairAt) return null;
+  const el = Date.now() - pairAt;
+  if (el > 600_000) { pairAt = 0; return null; }
+  return { qr_svg: previewQr(), code: "482 913", code_left: Math.ceil((60_000 - (el % 60_000)) / 1000), left: Math.ceil((600_000 - el) / 1000) };
+}
+
+function view(): PhoneView { return { ...prev, pair: previewPair(), devices: [...prev.devices] }; }
+
+export async function phoneView(): Promise<PhoneView> {
+  if (inTauri()) return invoke<PhoneView>("phone_view");
+  return view();
+}
+
+export async function phoneOn(on: boolean): Promise<PhoneView> {
+  if (inTauri()) return invoke<PhoneView>("phone_on", { on });
+  prev = { ...prev, on, ready: on, error: null, asking: null };
+  if (!on) pairAt = 0;
+  return view();
+}
+
+/** "Pair a phone": the preview's phone "Ali's Honor" scans 1.5 s later and asks. */
+export async function phonePair(): Promise<PhoneView> {
+  if (inTauri()) return invoke<PhoneView>("phone_pair");
+  pairAt = Date.now();
+  if (askTimer) clearTimeout(askTimer);
+  askTimer = setTimeout(() => {
+    prev = { ...prev, asking: { name: "Ali's Honor", id: PREVIEW_PHONE_ID, emojis: [
+      { e: "🐪", name: "camel" }, { e: "⚓", name: "anchor" }, { e: "🌙", name: "moon" }, { e: "🔑", name: "key" }] } };
+  }, 1500);
+  return view();
+}
+
+export async function phoneCancel(): Promise<PhoneView> {
+  if (inTauri()) return invoke<PhoneView>("phone_cancel");
+  pairAt = 0;
+  return view();
+}
+
+export async function phoneAnswer(id: string, allow: boolean): Promise<PhoneView> {
+  if (inTauri()) return invoke<PhoneView>("phone_answer", { id, allow });
+  if (prev.asking?.id !== id) throw "gone";
+  const name = prev.asking.name;
+  prev = { ...prev, asking: null };
+  if (allow) {
+    pairAt = 0;
+    const now = Date.now();
+    prev.devices = [...prev.devices.filter((d) => d.id !== id), { id, name, paired_ms: now, seen_ms: now }];
+  }
+  return view();
+}
+
+export async function phoneRemove(id: string): Promise<PhoneView> {
+  if (inTauri()) return invoke<PhoneView>("phone_remove", { id });
+  prev = { ...prev, devices: prev.devices.filter((d) => d.id !== id) };
+  return view();
+}
+
+/** "8 Dec, 17:20" (today: "17:20"). */
+export function whenText(ms: number, now = Date.now()): string {
+  const d = new Date(ms), n = new Date(now);
+  const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  if (d.toDateString() === n.toDateString()) return `today ${time}`;
+  const day = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(d.getFullYear() !== n.getFullYear() ? { year: "numeric" } : {}) });
+  return `${day}, ${time}`;
+}
+
+// ---------- U5 kept on the phone, U7 arrived from the phone ----------
+
+export interface KeepLib { name: string; on: boolean; books: number; mb: number | null; failed: boolean }
+export interface KeepView { chats: number; chats_mb: number; libs: KeepLib[]; total_mb: number }
+export interface Arrived { id: string; name: string; state: string; added_ms: number; seconds: number }
+
+// the combined page's example: chats 3.1 MB + Crane manuals 84.2 MB + Permits 9.6 MB = 96.9 MB
+const PREVIEW_LIBS: KeepLib[] = [
+  { name: "Crane manuals", on: true, books: 6, mb: 84.2, failed: false },
+  { name: "Permits", on: true, books: 12, mb: 9.6, failed: false },
+  { name: "Study", on: false, books: 0, mb: null, failed: false },
+];
+let prevKeep: KeepView = keepTotals({ chats: 42, chats_mb: 3.1, libs: PREVIEW_LIBS, total_mb: 0 });
+
+/** The total is the chats plus the ticked libraries, worked out (never typed). */
+export function keepTotals(v: KeepView): KeepView {
+  const sum = v.chats_mb + v.libs.filter((l) => l.on).reduce((s, l) => s + (l.mb ?? 0), 0);
+  return { ...v, total_mb: Math.round(sum * 10) / 10 };
+}
+
+export async function phoneKeepView(): Promise<KeepView> {
+  if (inTauri()) return invoke<KeepView>("phone_keep_view");
+  return prevKeep;
+}
+
+export async function phoneKeepSet(libs: string[]): Promise<KeepView> {
+  if (inTauri()) return invoke<KeepView>("phone_keep_set", { libs });
+  const sizes: Record<string, [number, number]> = { "Crane manuals": [6, 84.2], Permits: [12, 9.6], Study: [3, 21.5] };
+  prevKeep = keepTotals({ ...prevKeep, libs: prevKeep.libs.map((l) => {
+    const on = libs.includes(l.name);
+    return { ...l, on, books: on ? sizes[l.name][0] : 0, mb: on ? sizes[l.name][1] : null };
+  }) });
+  return prevKeep;
+}
+
+export async function phoneArrived(): Promise<Arrived[]> {
+  if (inTauri()) return invoke<Arrived[]>("phone_arrived");
+  const t0 = Date.UTC(2026, 11, 8, 15, 20);
+  return [
+    { id: "t3", name: "Voice note · rigging plan", state: "reading", added_ms: t0 - 60_000, seconds: 125 },
+    { id: "t2", name: "Voice note · Al-Sayer call back", state: "done", added_ms: t0 - 120_000, seconds: 48 },
+    { id: "t1", name: "Voice note · GC-15 ground check", state: "done", added_ms: t0 - 180_000, seconds: 72 },
+  ];
+}

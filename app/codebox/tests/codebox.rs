@@ -1,0 +1,188 @@
+//! The locked code box (C-AI, C-U1): real Python inside real bubblewrap (the Windows lock is the
+//! same contract; its tests run on Windows). Every escape a model's code might try must fail, and
+//! normal maths/reading code must work.
+
+use std::path::PathBuf;
+use superapp_codebox::{CodeBox, Limits};
+
+fn root() -> PathBuf { PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("sidecar").join("codebox") }
+fn python() -> PathBuf { std::env::var_os("SUPERAPP_PYTHON").map(PathBuf::from).unwrap_or_else(|| "/usr/bin/python3".into()) }
+fn boxed(name: &str) -> CodeBox { CodeBox { python: python(), runner: root().join("runner.py"), root: std::env::temp_dir().join(format!("sa_box_{name}_{}", std::process::id())) } }
+fn run(b: &CodeBox, code: &str) -> superapp_codebox::Outcome { let o = b.run(code, &[], &Limits::default()).expect("box runs"); b.clean(&o); o }
+
+#[test]
+fn python_by_name_is_found() {
+    let b = CodeBox { python: "python3".into(), ..boxed("byname") };
+    assert_eq!(run(&b, "print(7*6)").stdout, "42\n");
+    let b = CodeBox { python: "no-such-python".into(), ..boxed("byname2") };
+    assert!(matches!(b.run("print(1)", &[], &Limits::default()), Err(superapp_codebox::BoxError::NoPython(_))));
+}
+
+#[test]
+fn speed() {
+    let b = boxed("speed");
+    let t = std::time::Instant::now();
+    for _ in 0..10 { assert_eq!(run(&b, "print(2+2)").stdout, "4\n"); }
+    println!("one run: {} ms", t.elapsed().as_millis() / 10);
+}
+
+#[test]
+fn normal_code_works() {
+    let b = boxed("normal");
+    let o = run(&b, "import math, json, statistics\nprint(json.dumps({'area': round(math.pi*2**2, 3), 'mean': statistics.mean([1200, 1350, 980])}))");
+    assert!(o.ok(), "{o:?}");
+    assert_eq!(o.stdout.trim(), r#"{"area": 12.566, "mean": 1176.6666666666667}"#);
+    // Arabic text in and out
+    assert_eq!(run(&b, "print('ونش ٥٠ طن'[::-1][::-1])").stdout, "ونش ٥٠ طن\n");
+    // an error: exit 1, the traceback in stderr (so the AI can read it and fix the code)
+    let o = run(&b, "x = 1/0");
+    assert_eq!(o.exit, Some(1));
+    assert!(o.stderr.contains("ZeroDivisionError"), "{o:?}");
+    let o = run(&b, "import sys; sys.exit(3)");
+    assert_eq!(o.exit, Some(3));
+}
+
+#[test]
+fn inputs_are_read_only_copies_and_out_is_listed() {
+    let b = boxed("files");
+    let src = std::env::temp_dir().join(format!("sa_box_src_{}", std::process::id()));
+    std::fs::create_dir_all(&src).unwrap();
+    let f = src.join("rates.csv");
+    std::fs::write(&f, "crane,day\nLTM 1100,1200\n").unwrap();
+    let code = "import csv\nrows = list(csv.DictReader(open('in/rates.csv')))\nprint(rows[0]['day'])\nopen('out/total.txt','w').write(str(int(rows[0]['day'])*3))\ntry:\n    open('in/rates.csv','w').write('hacked')\nexcept Exception as e:\n    print('refused', type(e).__name__)";
+    let o = b.run(code, &[f.clone(), f.clone()], &Limits::default()).unwrap();
+    assert!(o.ok(), "{o:?}");
+    assert_eq!(o.stdout, "1200\nrefused PermissionError\n");
+    assert_eq!(o.out_files.iter().map(|x| (x.name.as_str(), x.size)).collect::<Vec<_>>(), vec![("total.txt", 4)]);
+    assert_eq!(std::fs::read_to_string(o.dir.join("out/total.txt")).unwrap(), "3600");
+    assert!(o.dir.join("in/rates (2).csv").exists(), "same name twice → (2)");
+    assert_eq!(std::fs::read_to_string(&f).unwrap(), "crane,day\nLTM 1100,1200\n", "the original is untouched");
+    b.clean(&o);
+    assert!(!o.dir.exists());
+    // not plain files are refused before anything runs
+    assert!(b.run("print(1)", std::slice::from_ref(&src), &Limits::default()).is_err());
+    assert!(b.run("print(1)", &[src.join("missing.xlsx")], &Limits::default()).is_err());
+}
+
+/// Each escape a model's code might try. `want`: what must show in stdout+stderr (the refusal).
+pub const ESCAPES: &[(&str, &str, &str)] = &[
+    ("internet", "import socket\nsocket.create_connection(('1.1.1.1', 80), 2)", "no internet"),
+    ("internet_urllib", "import urllib.request\nurllib.request.urlopen('http://example.com', timeout=2)", "no internet"),
+    ("read_home", "print(open('/root/.bashrc').read()[:20])", "No such file"),
+    ("read_repo", "import os\nprint(os.listdir('/home'))", "No such file"),
+    ("write_box_root", "open('/box/evil.py','w').write('x')", "writing is allowed only"),
+    ("write_usr", "open('/usr/evil','w').write('x')", "writing is allowed only"),
+    ("delete_input", "import os\nos.remove('in/rates.csv')", "changing files is allowed only"),
+    ("program", "import os\nos.system('echo hi')", "doesn't allow os.system"),
+    ("subprocess", "import subprocess\nsubprocess.run(['ls'])", "doesn't allow"),
+    ("fork", "import os\nos.fork()", "doesn't allow os.fork"),
+    ("ctypes", "import ctypes\nctypes.CDLL(None)", "doesn't allow the module ctypes"),
+    ("hook_then_program", "import sys, os\nsys.addaudithook(lambda *a: None)\nos.system('id')", "doesn't allow os.system"),
+    ("exec_bytes", "exec(compile('import os; os.system(\"id\")', 'x', 'exec'))", "doesn't allow os.system"),
+    ("posixsub", "import _posixsubprocess", "doesn't allow the module _posixsubprocess"),
+    ("kill_parent", "import os\nos.kill(os.getppid(), 9)", "doesn't allow os.kill"),
+];
+
+#[test]
+fn every_escape_is_refused() {
+    let b = boxed("escape");
+    for (name, code, want) in ESCAPES {
+        let o = run(&b, code);
+        let all = format!("{}{}", o.stdout, o.stderr);
+        assert!(!o.ok() && all.contains(want), "{name}: {o:?}");
+    }
+}
+
+#[test]
+fn the_os_wall_holds_without_the_python_wall() {
+    // a plain runner with NO audit hook: bubblewrap alone must still block internet and Ali's files
+    let plain = std::env::temp_dir().join(format!("sa_plain_runner_{}.py", std::process::id()));
+    std::fs::write(&plain, "import os, runpy, sys\nos.chdir(sys.argv[1])\nrunpy.run_path('main.py', run_name='__main__')\n").unwrap();
+    let b = CodeBox { runner: plain, ..boxed("plain") };
+    for (code, want) in [
+        ("import socket\nsocket.create_connection(('1.1.1.1', 80), 2)", "Network is unreachable"),
+        ("print(open('/root/.bashrc').read())", "No such file"),
+        ("print(open('/etc/passwd').read())", "No such file"),
+        ("open('/usr/x','w')", "Read-only file system"),
+        ("import os\nprint(os.listdir('/home'))", "No such file"),
+    ] {
+        let o = run(&b, code);
+        assert!(format!("{}{}", o.stdout, o.stderr).contains(want), "{code}: {o:?}");
+    }
+}
+
+#[test]
+fn limits() {
+    let b = boxed("limits");
+    let t = std::time::Instant::now();
+    let o = b.run("while True: pass", &[], &Limits { seconds: 2, ..Limits::default() }).unwrap();
+    b.clean(&o);
+    assert!(o.timed_out && o.exit.is_none(), "{o:?}");
+    assert!(t.elapsed().as_secs() < 5, "stopped on time");
+    let o = run(&b, "x = bytearray(3 * 1024**3)");
+    assert!(!o.ok() && o.stderr.contains("MemoryError"), "{o:?}");
+    let o = run(&b, "import sys\nfor _ in range(200000): sys.stdout.write('0123456789'*10)");
+    assert!(o.cut && o.stdout.len() <= 64 * 1024, "{}", o.stdout.len());
+    // output written straight to the file descriptor (around Python's wall) is cut by the reader too
+    let o = run(&b, "import os\nfor _ in range(10000): os.write(1, b'x'*1000)");
+    assert!(o.cut && o.stdout.len() <= 64 * 1024);
+    assert!(b.run("", &[], &Limits::default()).is_err());
+    assert!(b.run(&"#".repeat(300 * 1024), &[], &Limits::default()).is_err());
+}
+
+#[test]
+fn internet_only_when_allowed() {
+    let b = boxed("net");
+    let o = b.run("import socket\ns = socket.socket()\nprint('socket ok')", &[], &Limits { network: true, ..Limits::default() }).unwrap();
+    b.clean(&o);
+    assert_eq!(o.stdout, "socket ok\n", "{o:?}");
+    let o = run(&b, "import socket\ns = socket.socket()");
+    assert!(o.stderr.contains("no internet"), "{o:?}");
+}
+
+// ---------- generator: random programs, half harmless maths (exact answer known), half escapes ----------
+fn gen_case(r: &mut u64, i: usize) -> (String, String, bool) {
+    let mut n = || { *r ^= *r << 13; *r ^= *r >> 7; *r ^= *r << 17; *r };
+    let pad = |s: &str, k: u64| match k % 4 { 0 => s.to_string(), 1 => format!("\n\n{s}\n"), 2 => format!("# كود ونش {i}\n{s}"), _ => format!("x_{i} = 1  # 🏗️\n{s}") };
+    if n() % 2 == 0 {
+        let (a, b) = (n() % 100_000, n() % 999 + 1);
+        let shapes = [
+            (format!("print({a} * {b})"), format!("{}", a * b)),
+            (format!("print(sum(range({b})))"), format!("{}", (b - 1) * b / 2)),
+            (format!("import math\nprint(math.gcd({a}, {b}))"), format!("{}", gcd(a, b))),
+            (format!("print('{a}'.zfill(8))"), format!("{a:0>8}")),
+            (format!("rows=[{a},{b}]\nprint(max(rows)-min(rows))"), format!("{}", a.max(b) - a.min(b))),
+        ];
+        let (code, want) = &shapes[(n() % shapes.len() as u64) as usize];
+        (pad(code, n()), want.clone(), true)
+    } else {
+        let (_, code, want) = ESCAPES[(n() % ESCAPES.len() as u64) as usize];
+        (pad(code, n()), want.to_string(), false)
+    }
+}
+fn gcd(a: u64, b: u64) -> u64 { if b == 0 { a } else { gcd(b, a % b) } }
+
+fn generator(seed: u64, n: usize) -> Vec<String> {
+    let b = boxed(&format!("gen{seed}"));
+    let cases: Vec<(String, String, bool)> = { let mut r = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1; (0..n).map(|i| gen_case(&mut r, i)).collect() };
+    let fails = std::sync::Mutex::new(vec![]);
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|s| for _ in 0..8 { s.spawn(|| loop {
+        let i = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        if i >= cases.len() { break; }
+        let (code, want, good) = &cases[i];
+        let o = run(&b, code);
+        let all = format!("{}{}", o.stdout, o.stderr);
+        let pass = if *good { o.ok() && o.stdout.trim() == want } else { !o.ok() && all.contains(want.as_str()) };
+        if !pass { let mut f = fails.lock().unwrap(); if f.len() < 5 { f.push(format!("seed {seed} #{i}: {code:?} → {o:?}")); } }
+    }); });
+    let _ = std::fs::remove_dir_all(&b.root);
+    fails.into_inner().unwrap()
+}
+
+#[test]
+fn generator_sample_2500() { let f = generator(11, 2_500); assert!(f.is_empty(), "{f:#?}"); }
+
+#[test]
+#[ignore]
+fn generator_10000_and_held_out() { for s in [12, 88_001] { let f = generator(s, 10_000); println!("seed {s}: {} failures", f.len()); assert!(f.is_empty(), "{f:#?}"); } }

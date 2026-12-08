@@ -1,0 +1,16 @@
+{
+  "note": "The speech model for the Transcriber (Ali's OK TR-U1, 2026-12-07), kept apart from Team P so it is never chosen for chatting. Read from the Hugging Face API on 2026-12-07: pinned commit, exact sizes and SHA-256 (the same files were downloaded and measured: 150 FLEURS clips each, Egyptian speakers 10.9 % / 4.6 % word / letter errors, English 4.3 % / 2.2 %). Runs in the app's llama.cpp b12966 through the router (/v1/audio/transcriptions with model=speech, tested). Jais-ASR is added when the build has its patched engine. cache-ram 0 (2026-12-08): every recording is new audio, so old prompts are never re-used; without it the engine grew to 13.7 GB over ~180 clips in a row and was killed (helper, Task 9); with 0 it stayed at 4.8 GB for 420 clips. Re-checked through the app's router (Task 15, 300 clips): 4.6 → 11.1 GB without it, flat 4.8 GB with it; same accuracy (WER 9.31 % / 9.37 %); 25 of 300 texts differ slightly because the cache re-uses earlier prompts, so with 0 the same recording always gives the same text.",
+  "models": [
+    {
+      "id": "speech", "name": "Qwen3-ASR 1.7B Q8_0",
+      "jobs": [], "pinned": false,
+      "engine": {"ctx-size": "4096", "cache-ram": "0"},
+      "repo": "ggml-org/Qwen3-ASR-1.7B-GGUF", "commit": "3b2c29585c2180452ccb14d3b6b58127f352400d",
+      "licence": "Apache-2.0", "licence_note": ["Free, also for business use.", "مجاني، وكمان للشغل التجاري."],
+      "files": [
+        {"path": "Qwen3-ASR-1.7B-Q8_0.gguf", "size": 2165035232, "sha256": "cd5f5ce9d7c9c03ff47d54d7f2726e63a39e61e3001640c5d08b6e4d3aed1e6d"},
+        {"path": "mmproj-Qwen3-ASR-1.7B-Q8_0.gguf", "size": 355709376, "sha256": "24eaf9a96fa94fe36ed0c1de68d44cccdb3f2229ee614e5b1b5bab951bc37883"}
+      ]
+    }
+  ]
+}

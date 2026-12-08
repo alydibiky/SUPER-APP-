@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Money with your rates: options</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a product mock-up page in the app's own agreed look
+   IDEA six ideas taken from other search apps (Perplexica/Vane, Open WebUI, ddgs, Gemini Deep Research, Msty), each shown in the Super App chat
+   PICTURE each option is the app window: rail, chat list, the chat answering one real question
+   COLOUR N5: white glass + gold buttons by day, Nile teal-black by night, coral for "needs you"
+   TYPE IBM Plex Sans + IBM Plex Sans Arabic
+   LAYOUT one column of options, each = header + window + note; sticky picks bar at the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.12));--blue:light-dark(#2563eb,#7aa7ff);--violet:light-dark(#7c3aed,#a78bfa);--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:120px}
+[dir=rtl] body,[dir=rtl] .w{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",system-ui,sans-serif}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+.lead{max-width:70ch;color:var(--mute);margin:0}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+.lang{display:flex;gap:6px}
+button{font:inherit;cursor:pointer}
+.lang button,.chip{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px}
+.lang button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:transparent}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.fact b{display:block;font-size:20px;white-space:nowrap}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:12px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:22px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold)}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 12px;max-width:80ch}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.lang button:focus-visible,.oh input:focus-visible,.w button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* the app window */
+.w{display:grid;grid-template-columns:56px 190px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{grid-row:1/3;background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff}
+.sd{background:var(--side);color:#dcecea;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.sd .nb{background:#e9b949;color:#1a1406;border-radius:9px;text-align:center;padding:7px;font-weight:600}
+.sd small{color:#8fb3b0;margin-top:8px;font-size:12px}
+.sd span{padding:6px 8px;border-radius:7px}
+.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:18px;display:flex;flex-direction:column;gap:14px;min-height:430px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}
+.st b{color:var(--teal)}
+.mt{font-size:22px;font-weight:600;margin:0;line-height:1.2}
+.ms{color:var(--mute);margin:-8px 0 0}
+.card{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.grow{flex:1 1 12em}
+.name{font-weight:600}
+.sub{color:var(--mute);font-size:13px}
+.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;white-space:nowrap}
+.t-ok{background:var(--teal2);color:var(--teal)}.t-dl{background:var(--gold2);color:var(--gold)}.t-av{background:var(--soft);color:var(--mute);border:1px solid var(--line)}.t-warn{background:var(--coral2);color:var(--coral)}
+.btn{border:0;border-radius:9px;padding:8px 14px;min-height:38px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--gold)}
+.mem{display:flex;height:46px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--soft)}
+.mem>i{display:flex;align-items:center;padding:0 8px;font-style:normal;font-size:12px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden}
+.ghost{background:repeating-linear-gradient(135deg,var(--gold2) 0 8px,transparent 8px 16px)!important;color:var(--gold)!important;border-inline-start:2px dashed var(--gold)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-inline-end:6px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.seat{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--soft);display:flex;flex-direction:column;gap:6px}
+.seat .tag{align-self:flex-start}
+.seat h4{margin:0;font-size:13px;color:var(--mute);font-weight:500}
+.check{font-size:13px;padding:8px 10px;border-radius:9px;background:var(--teal2);color:var(--teal)}
+.check.bad{background:var(--coral2);color:var(--coral)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12px;color:var(--mute);font-weight:500}
+td.r,th.r{text-align:end}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.step{border-radius:10px;padding:8px 10px;border:1px solid var(--line);font-size:13px}
+.step.done{background:var(--teal2);color:var(--teal)}.step.now{background:var(--gold2);border-color:var(--gold);font-weight:600}
+.ask{border:1px solid var(--gold);background:var(--gold2);border-radius:12px;padding:12px}
+.scroll{overflow-x:auto}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:14px}
+@media(max-width:860px){.w{grid-template-columns:48px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(max-width:600px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.mn{padding:12px}.hide-s{display:none}table{font-size:13px}}
+.you{align-self:flex-end;background:var(--gold2);border:1px solid color-mix(in srgb,var(--gold) 35%,transparent);border-radius:14px;padding:8px 14px;max-width:80%}
+.ans{display:flex;flex-direction:column;gap:8px}
+.meta{font-size:12px;color:var(--mute)}
+.web{border:1px solid var(--teal);background:var(--teal2);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.web b{color:var(--teal)}
+.sent{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:var(--win);border:1px dashed var(--line);border-radius:8px;padding:4px 8px;direction:ltr;unicode-bidi:plaintext}
+.src{display:flex;flex-wrap:wrap;gap:6px}
+.src span{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;background:var(--win)}
+.warnc{border:1px solid var(--coral);background:var(--coral2);border-radius:12px;padding:10px 12px}
+.comp{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--win);margin-top:auto}
+.comp .ph{flex:1;color:var(--mute)}
+.globe{border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:var(--win);color:var(--ink);white-space:nowrap}
+.globe.hot{border-color:var(--teal);background:var(--teal2);color:var(--teal);box-shadow:0 0 0 4px var(--teal2)}
+.ex{font-size:12px;color:var(--coral)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.mini{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--soft)}
+.mini h5{margin:0;font-size:12px;color:var(--mute);font-weight:500}
+.toggle{display:flex;gap:8px;align-items:center;font-size:13px}
+.toggle i{width:34px;height:20px;border-radius:99px;background:var(--teal);position:relative;display:inline-block}
+.toggle i::after{content:"";position:absolute;inset-block-start:3px;inset-inline-end:3px;width:14px;height:14px;border-radius:50%;background:#fff}
+.und{border:1px solid var(--gold);background:var(--gold2);border-radius:12px;padding:12px 16px}.und li{margin:4px 0}.lay{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start;margin-top:24px}@media(max-width:900px){.lay{grid-template-columns:minmax(0,1fr)}}.chk{color:var(--teal)}.unsure{color:var(--coral)}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <div class="top">
+    <div><h1 id="h1"></h1><p class="lead" id="lead"></p></div>
+    <div class="lang" role="group" aria-label="Language"><button id="en" aria-pressed="true">English</button><button id="ar" aria-pressed="false">عربي</button></div>
+  </div>
+  <div class="facts" id="facts"></div>
+  <div id="opts"></div>
+  <p class="sample" id="sample"></p>
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy"></button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<script>
+{
+let L="en";try{L=localStorage.getItem("mon_lang")||"en"}catch(e){}
+const x=(e,a)=>L==="ar"?a:e;
+const AR="٠١٢٣٤٥٦٧٨٩";const n=v=>L==="ar"?String(v).replace(/[0-9]/g,d=>AR[d]):String(v);
+const N=s=>s.split(/(⁨[^⁩]*⁩)/).map(p=>p.startsWith("⁨")?p:p.replace(/\d+/g,n)).join("");
+const iso=s=>"⁨"+s+"⁩";
+const win=(body,on)=>`<div class="w"><div class="rl"><i style="background:#946b00">S</i><i style="background:#0f766e">☰</i><i style="background:#2563eb">✦</i></div><div class="sd"><span class="nb">${x("+ New chat","+ شات جديد")}</span><small>${x("Features","المميزات")}</small><span>${x("Engine","المحرك")}</span><span>${x("Models","الموديلات")}</span><span class="${on==="set"?"on":""}">${x("Settings","الإعدادات")}</span></div><div class="mn">${body}</div><div class="st"><span><b>●</b> ${x("Engine ready","المحرك جاهز")}</span><span>${x("Computed by code","محسوب بالكود")}</span></div></div>`;
+const you=t=>`<div class="you">${N(t)}</div>`;
+const M1=()=>win(`<p class="mt">${x("My exchange rates","أسعار العملات بتاعتي")}</p><p class="ms">${x("The app converts money only with rates you keep here. Nothing is made up.","التطبيق بيحوّل الفلوس بالأسعار اللي انت حاططها هنا بس. مفيش حاجة متألفة.")}</p>
+<div class="card scroll"><table><tr><th>${x("Currency","العملة")}</th><th class="r">${x("Rate","السعر")}</th><th>${x("Day","اليوم")}</th><th>${x("Source","المصدر")}</th><th></th></tr>
+<tr><td>${x("1 EUR → EGP","١ يورو ← جنيه")}</td><td class="r num">${x("53.10","٥٣٫١٠")}</td><td>${N(x("4 Dec 2026","٤ ديسمبر ٢٠٢٦"))}</td><td>${x("NBE","البنك الأهلي")}</td><td><span class="btn g">${x("Edit","تعديل")}</span></td></tr>
+<tr><td>${x("1 USD → EGP","١ دولار ← جنيه")}</td><td class="r num">${x("48.55","٤٨٫٥٥")}</td><td>${N(x("4 Dec 2026","٤ ديسمبر ٢٠٢٦"))}</td><td>${x("NBE","البنك الأهلي")}</td><td><span class="btn g">${x("Edit","تعديل")}</span></td></tr>
+<tr><td>${x("1 SAR → EGP","١ ريال ← جنيه")}</td><td class="r num">${x("12.94","١٢٫٩٤")}</td><td>${N(x("25 Nov 2026","٢٥ نوفمبر ٢٠٢٦"))} <span class="tag t-warn">${N(x("10 days old","من ١٠ أيام"))}</span></td><td>${x("exchange office","صرافة")}</td><td><span class="btn g">${x("Edit","تعديل")}</span></td></tr>
+</table></div>
+<div class="row"><span class="btn">${x("+ Add a rate","+ زوّد سعر")}</span><span class="sub">${x("Delete asks first. Old rates are kept in the history.","المسح بيسأل الأول. الأسعار القديمة بتفضل في السجل.")}</span></div>`,"set");
+const M2=()=>win(`${you(x("5,000 EUR to EGP","٥٬٠٠٠ يورو بكام جنيه"))}<div class="card"><div style="font-size:22px;font-weight:600" class="num">${N(x("5,000 EUR = 265,500.00 EGP","٥٬٠٠٠ يورو = ٢٦٥٬٥٠٠٫٠٠ جنيه"))}</div><div class="sub">${N(x("Rate 1 EUR = 53.10 EGP · NBE · 4 Dec 2026 · computed by code","السعر ١ يورو = ٥٣٫١٠ جنيه · البنك الأهلي · ٤ ديسمبر ٢٠٢٦ · محسوب بالكود"))}</div><div class="row" style="margin-top:8px"><span class="btn g">${x("Change rate","غيّر السعر")}</span><span class="btn g">${x("Copy","انسخ")}</span></div></div>`,"chat");
+const M3=()=>win(`${you(x("1,000 EUR to CNY","١٬٠٠٠ يورو بكام يوان"))}<div class="ask"><b>${x("No EUR → CNY rate in your list yet.","لسه مفيش سعر يورو ← يوان في القايمة بتاعتك.")}</b><div class="row" style="margin-top:8px"><span>${N(x("1 EUR =","١ يورو ="))}</span><span class="globe" style="min-width:7em">&nbsp;</span><span>${x("CNY · source","يوان · المصدر")}</span><span class="globe" style="min-width:8em">${x("e.g. bank","مثلًا البنك")}</span><span class="btn">${x("Save and answer","احفظ وجاوب")}</span></div><div class="sub" style="margin-top:6px">${x("Saved in My exchange rates with today's date.","بيتحفظ في أسعار العملات بتاعتي بتاريخ النهارده.")}</div></div>`,"chat");
+const M4=()=>win(`${you(x("1,000 EUR to CNY","١٬٠٠٠ يورو بكام يوان"))}<div class="ask"><b>${x("No EUR → CNY rate in your list yet.","لسه مفيش سعر يورو ← يوان في القايمة بتاعتك.")}</b><div class="row" style="margin-top:8px"><span class="btn">${x("Get today's rate from the internet","هات سعر النهارده من النت")}</span><span class="btn g">${x("I'll type it","هكتبه أنا")}</span></div><div class="sub" style="margin-top:6px">${x("Follows Settings → Internet (asks first when it's Off). Saved with the site's name and date, e.g. “open.er-api.com · 5 Dec 2026”.","بيمشي على الإعدادات ← الإنترنت (بيسأل الأول لو مقفول). بيتحفظ باسم الموقع والتاريخ، مثلًا «open.er-api.com · ٥ ديسمبر ٢٠٢٦».")}</div></div>`,"chat");
+const M5=()=>win(`${you(x("100 EUR in SAR","١٠٠ يورو بكام ريال"))}<div class="card"><div style="font-size:22px;font-weight:600" class="num">${N(x("100 EUR = 410.36 SAR","١٠٠ يورو = ٤١٠٫٣٦ ريال"))}</div><div class="sub">${N(x("No direct EUR → SAR rate, so through EGP: 100 × 53.10 = 5,310.00 EGP; 5,310.00 ÷ 12.94 = 410.36 SAR.","مفيش سعر يورو ← ريال مباشر، فعن طريق الجنيه: ١٠٠ × ٥٣٫١٠ = ٥٬٣١٠٫٠٠ جنيه؛ ٥٬٣١٠٫٠٠ ÷ ١٢٫٩٤ = ٤١٠٫٣٦ ريال."))}</div><div class="sub">${N(x("Rates: EUR 53.10 (NBE, 4 Dec) · SAR 12.94 (exchange office, 25 Nov — 10 days old)","الأسعار: يورو ٥٣٫١٠ (البنك الأهلي، ٤ ديسمبر) · ريال ١٢٫٩٤ (صرافة، ٢٥ نوفمبر — من ١٠ أيام)"))}</div></div>`,"chat");
+const M6=()=>win(`${you(x("1.500 euro to EGP","١٫٥٠٠ يورو بكام جنيه"))}<div class="ask"><b>${N(x("Do you mean 1.5 euro or 1,500 euro?","تقصد ١٫٥ يورو ولا ١٬٥٠٠ يورو؟"))}</b><div class="row" style="margin-top:8px"><span class="btn g">${N(x("1.5","١٫٥"))}</span><span class="btn g">${N(x("1,500","١٬٥٠٠"))}</span></div><div class="sub" style="margin-top:6px">${x("Same for “دينار” or “lira” alone (which country?) and a question with no target currency.","ونفس الكلام لـ«دينار» أو «ليرة» لوحدها (أنهي بلد؟) ولسؤال من غير العملة اللي عايز تحوّل لها.")}</div></div>`,"chat");
+const OPTS=()=>[
+ {c:"M1",rec:1,t:x("Settings → My exchange rates","الإعدادات ← أسعار العملات بتاعتي"),d:x("A table of your rates: currency, rate, day, source. Add, edit, delete (asks first). A rate older than 7 days gets an “old” tag.","جدول بأسعارك: العملة، السعر، اليوم، المصدر. زوّد، عدّل، امسح (بيسأل الأول). السعر الأقدم من ٧ أيام عليه علامة «قديم»."),v:M1},
+ {c:"M2",rec:1,t:x("The answer in the chat","الرد في الشات"),d:x("Big result, then the exact rate, its source and day, and “computed by code”. “Change rate” opens the rate.","النتيجة كبيرة، وتحتها السعر بالظبط ومصدره ويومه و«محسوب بالكود». «غيّر السعر» بيفتح السعر."),v:M2},
+ {c:"M3",rec:1,t:x("No rate yet → type it right there","مفيش سعر → اكتبه في مكانه"),d:x("The chat asks for the missing rate and saves it in your list, then answers.","الشات بيطلب السعر الناقص ويحفظه في القايمة، وبعدين يجاوب."),v:M3},
+ {c:"M4",t:x("No rate yet → get today's rate from the internet","مفيش سعر → هات سعر النهارده من النت"),d:x("One button fetches it (following your Internet setting) and saves it with the site and date. Optional: the bank's own rate may differ.","زرار واحد بيجيبه (حسب إعداد الإنترنت) ويحفظه باسم الموقع والتاريخ. اختياري: سعر البنك نفسه ممكن يختلف."),v:M4},
+ {c:"M5",rec:1,t:x("Through another currency, shown step by step","عن طريق عملة تانية، خطوة بخطوة"),d:x("When there's no direct rate, it goes through EGP (then USD) and shows each step and each rate's date.","لو مفيش سعر مباشر، بيروح عن طريق الجنيه (وبعدين الدولار) ويوريك كل خطوة وتاريخ كل سعر."),v:M5},
+ {c:"M6",rec:1,t:x("Asks back instead of guessing","بيسأل بدل ما يخمّن"),d:x("“1.500” (1.5 or 1,500?), “دينار” alone, no target currency: two buttons, one tap.","«١٫٥٠٠» (١٫٥ ولا ١٬٥٠٠؟)، «دينار» لوحدها، من غير عملة الهدف: زرارين، دوسة واحدة."),v:M6},
+];
+let ans={};try{ans=JSON.parse(localStorage.getItem("mon_picks")||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem("mon_picks",JSON.stringify(ans))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function pickText(){return Object.keys(ans).filter(k=>ans[k]&&(ans[k].on||ans[k].note)).sort().map(k=>(ans[k].on?k:k+" "+x("(note only)","(ملاحظة بس)"))+(ans[k].note?": "+ans[k].note.trim():"")).join("\n")}
+function bar(){const t=pickText();document.getElementById("picked").textContent=t||x("Tick one or more, add a note if you like, then press Copy.","علّم واحد أو أكتر، واكتب ملاحظة لو حابب، وبعدين دوس نسخ.");document.getElementById("copy").textContent=x("Copy my picks","انسخ اختياراتي")}
+function draw(){
+ document.documentElement.lang=L;document.documentElement.dir=L==="ar"?"rtl":"ltr";
+ document.getElementById("en").setAttribute("aria-pressed",L==="en");document.getElementById("ar").setAttribute("aria-pressed",L==="ar");
+ document.getElementById("h1").textContent=x("Money with your own exchange rates","الفلوس بأسعار العملات بتاعتك");
+ document.getElementById("lead").textContent=x("The engine is built and tested (30,000 cases). Pick how it looks. Several can be combined; “Recommended” marks my suggestion.","المحرك اتعمل واتجرّب (٣٠٬٠٠٠ حالة). اختار شكله. ممكن تجمع أكتر من واحد؛ «مُستحسن» هو اقتراحي.");
+ document.getElementById("facts").innerHTML=[[x("Rates","الأسعار"),x("only yours","بتوعك بس")],[x("Maths","الحساب"),x("exact fractions","كسور بالظبط")],[x("Rounding","التقريب"),x("half up, 2 decimals","نص لفوق، رقمين عشريين")],[x("Tested","متجرّب"),N(x("30,000 cases · 100 %","٣٠٬٠٠٠ حالة · ١٠٠٪"))]].map(([a,b])=>`<div class="fact">${a}<b>${b}</b></div>`).join("");
+ document.getElementById("opts").innerHTML=OPTS().map(o=>`<section class="opt"><div class="oh"><label><input type="checkbox" data-c="${o.c}" ${ans[o.c]?.on?"checked":""}><span class="code">${o.c}</span> ${o.t}</label>${o.rec?`<span class="rec">${x("Recommended","مُستحسن")}</span>`:""}</div><p class="od">${o.d}</p>${o.v()}<textarea class="note" data-n="${o.c}" placeholder="${x("Note (optional)","ملاحظة (اختياري)")}">${esc(ans[o.c]?.note||"")}</textarea></section>`).join("");
+ document.getElementById("sample").textContent=x("Rates in the pictures are examples you'd enter, not real rates.","الأسعار في الصور أمثلة انت بتدخلها، مش أسعار حقيقية.");
+ document.querySelectorAll("[data-c]").forEach(el=>el.addEventListener("change",e=>{const c=e.target.dataset.c;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()}));
+ document.querySelectorAll("[data-n]").forEach(el=>el.addEventListener("input",e=>{const c=e.target.dataset.n;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()}));
+ bar()}
+document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||x("No picks yet","لسه مفيش اختيارات");const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{const b=document.getElementById("copy");b.textContent=x("Copied ✓","اتنسخ ✓");setTimeout(bar,1500)},show)}catch(e){show()}});
+const setL=l=>{L=l;try{localStorage.setItem("mon_lang",l)}catch(e){}draw()};
+document.getElementById("en").addEventListener("click",()=>setL("en"));
+document.getElementById("ar").addEventListener("click",()=>setL("ar"));
+draw();
+}
+</script>
+</body>
+</html>

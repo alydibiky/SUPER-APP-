@@ -1,0 +1,948 @@
+# Helper notes — results from the helper AI (the main session copies them in)
+
+Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
+
+## Task 14 — Options page: "Not sure" marks (A / B / W, + E = W + B) — Ali decides
+- **Status:** ✅ page made + W measured 2026-12-08, in this cloud box (not the PX13). On the session branch
+  `ccr-f1e0b890-sxka2i` (Ali asked for Tasks 13–15 there), not `helper/notsure-options`; said openly.
+  **Not published** (the main session publishes it in Ali's account).
+- **Page:** `mockups/notsure_options.html` — one group "N · How not sure is shown", 4 options (N-A, N-B, N-W, N-E),
+  each the **same** Transcriber screen (Hany's Egyptian Arabic voice note about a crane lift at Ahmadi, 8 lines:
+  12.5 + 0.9 + 0.6 = 14 t, 14 / 17.5 = 80 %, sums made by code on the page), desktop + phone, light + dark,
+  checkbox + note per option, sticky "Copy my picks" bar (select-text fallback), picks in localStorage (try/catch),
+  measured numbers above each mock-up. **Recommended: N-E.** Checked with Playwright at 1280 and 390, light and dark:
+  4 options, no sideways scroll, no script errors, ticking + a note fill the bar ("N-W: test note").
+- **Files added besides the page (said openly):** `app/sidecar/transcribe/sure_words.py` (measure only, like
+  `sure_pick.py`) + `test_sure_words.py`. `transcribe.py` not changed.
+- **How W was measured:** the saved runs of earlier tasks were not in the repo, so new runs were made with every token's
+  score kept (`app/engine/tests/speech_memory_run.py`, the same engine and router as Task 15): Arabic FLEURS ar_eg
+  **dev 295** + English en_us test i<150 = **tune** (picks the word cut-off); Arabic **test 300** (Task 15's "after"
+  run, seed 7) + English i≥150 = **held-out** (checked once). 0 errors. A word = its tokens; its score = its least
+  sure token; coloured when the chance < cut-off. A coloured word is "really wrong" when the alignment with the correct
+  text (asr_eval `clean`, the same as every WER) says it was changed or added. Picked on tune by the same rule as
+  Tasks 1/9 (most wrong lines marked, ≤ 10 % good lines marked): **chance < 0.42**.
+  `python3 -I sure_words.py --tune ar_dev.jsonl en_tune.jsonl --held ar_test.jsonl en_held.jsonl`
+- **Results, held-out Arabic (300 clips: 19 wrong lines = WER ≥ 30 %, 138 good = WER ≤ 5 %):**
+  | Option | Good lines with a mark | Wrong lines with a mark | Good English lines with a mark |
+  |---|---|---|---|
+  | A · one rule (today) | 20/138 = **14.5 %** (≈ 1 in 7) | 19/19 = **100 %** | 3/99 = 3.0 % |
+  | B · Arabic its own (−0.07 / 0.04) | 7/138 = **5.1 %** | 18/19 = 94.7 % | 3.0 % |
+  | W · words < 0.42 | 9/138 = 6.5 % | 15/19 = 78.9 % | 0/99 = 0 % |
+  | **E · W + thin edge from B — Recommended** | 12/138 = 8.7 % | 18/19 = **94.7 %** | 3.0 % |
+  W's words: 75 of 5,422 words coloured (1.4 %); **61/75 = 81 % really wrong**; but only 61/434 = 14 % of the wrong
+  words get coloured (the model is often confidently wrong). Every good line W marks has exactly **one** coloured word.
+  E's 12 good-line marks: 5 a single word, 3 a thin edge only, 4 both. The one wrong line B misses (WER 39 %) has no
+  coloured word either, so E misses it too. Mid lines (5–30 % WER, 143): A marks 78, B 61, W 39.
+- **Honest limits:** only 19 wrong Arabic lines → the "wrong lines" column is rough (±10 points). Task 9 measured B
+  on other clips at 8.1 % / 84.6 %; this run gives 5.1 % / 94.7 %. English has 1 wrong line in 300, so its column
+  only shows false alarms. **Words have no times:** Qwen3-ASR gives a time per line, so pressing a coloured word
+  can only replay its line (the page says so).
+- **Why E is recommended:** Ali's complaint is coral on good Arabic lines. E cuts it from 1 in 7 lines (full coral
+  fill) to 1 in 11, and most of those are one small coloured word instead of a whole line, while marking as many
+  wrong lines as B (18/19) and pointing at the word in 15 of them. If Ali wants the fewest marks: B. If he wants
+  nothing missed: A.
+- **If Ali picks E (for the main session):** `transcribe.py` keeps per-token scores per line (they are already read
+  in `ask_chat`), adds `words: [{text, sure}]` with the 0.42 cut-off and B's Arabic line rule; the screen draws
+  `.wd` words + a thin `border-inline-start` edge (no fill). Tests: `test_sure_words.py` style.
+- **Tests:** `test_sure_words.py`: 10,000 generated transcripts with known changes (seed 14) **0 wrong**, held-out
+  2,500 (seed 1414) **0 wrong**, 64 shapes (Arabic + English, Eastern digits, tashkeel, punctuation-only tokens,
+  added / missing / changed words) + one token-to-word case. **Bug found by it and fixed before use:** on a tie
+  the first alignment walk marked a right word wrong ("a b" heard as "b X"): **541 of 10,000** cases wrong with the
+  old walk; now it prefers same word → added → missing → changed. `pytest app/sidecar/transcribe`: 14 passed, 1 skipped.
+
+### Lesson (for LESSONS.md): Point at the word, not the whole line
+1. **Analogy:** a teacher who circles one wrong word helps more than one who paints the whole sentence red, but a
+   teacher who circles words still misses some mistakes, so she also puts a small tick in the margin when the
+   whole sentence feels off. **Real:** the speech model scores every piece of every word. Instead of colouring a
+   whole line when its average is low (A/B), we colour only the words it doubted (W), and keep a thin edge from
+   the line rule (E) for wrong lines with no doubted word.
+2. **Key code** (`app/sidecar/transcribe/sure_words.py`, shortened):
+   ```python
+   for tok, lp in toks[k + 1:]:                 # the tokens after <asr_text> (the words, not "language Arabic")
+       if tok in END: continue                  # the end-of-answer token is not a word
+       if not out or tok.startswith((" ", "Ġ")):
+           out.append([tok, lp])                # a space starts a new word
+       else:
+           out[-1][0] += tok                    # the rest of the same word
+           out[-1][1] = min(out[-1][1], lp)     # a word is as unsure as its least sure piece
+   coloured = [w for w in words if w[1] < math.log(0.42)]   # under a 42 % chance → coral
+   ```
+3. **Safety:** colour never changes or hides a word; a missed mark only means one fewer hint, so we measured how
+   often that happens (14 % of wrong words get coloured) instead of promising more. All runs were on 127.0.0.1;
+   nothing was sent anywhere.
+4. **How it looks:** `mockups/notsure_options.html` (N-E):
+   ```
+   ▶ 0:26  Hany  على نص قطر 18 متر الجدول بيقول [17] طن …     ← thin coral edge + the doubted word
+   ▶ 0:34  Hany  هنفرد الرجول كلها [والبلاطات] تحت كل رجل
+   ```
+5. **Practice task:** run `sure_words.py` with the held-out files and read the "W at other chances" lines. At which
+   chance does W start marking good lines? Why is nothing coloured below 20 %? (Hint: the model always picks its
+   most likely piece.)
+6. **Terms:** word-level confidence / ثقة الموديل في كل كلمة · alignment / مطابقة الكلمات بالترتيب ·
+   false alarm / إنذار كدّاب · token / قطعة من الكلمة · held-out set / عينة مخبّية للاختبار
+
+## Task 15 — Speech engine memory through the app's router (`cache-ram 0`)
+- **Status:** ✅ measured 2026-12-08 in this cloud box (4 CPUs, CPU only, not the PX13). On the session branch
+  `ccr-f1e0b890-sxka2i` (Ali asked for Tasks 13–15 there), not `helper/speech-memory`; said openly.
+  Files: `app/engine/tests/speech_memory.rs` (new test), `app/engine/tests/speech_memory_run.py` (the run + compare
+  script), this file. No app code changed.
+- **It reaches the engine ✅:** the preset written by the real `superapp_engine::speech::router_preset()` (test
+  `write_real_speech_preset`) holds `cache-ram = 0`; the router started with the app's exact arguments
+  (`--models-dir … --models-max 0 --no-models-autoload --models-preset …`, as `host.rs`) and `POST /models/load`
+  (as `router.rs`) starts the speech engine as
+  `llama-server … --alias speech --ctx-size 4096 --cache-ram 0 --model …/speech/Qwen3-ASR-1.7B-Q8_0.gguf --mmproj …`
+  (read from the engine process's own command line).
+- **New test:** `speech_preset_holds_cache_ram_0` (exactly one `cache-ram = 0` and `ctx-size = 4096` inside
+  `[speech]`, the two files by full path, values safe for llama.cpp's preset reader, and the Team P sections never
+  carry a `[speech]`). Checked that it **fails** with `cache-ram` taken out of `speech.json` and passes with it back.
+  `cargo test --test speech_memory`: 2 passed.
+- **300 FLEURS ar_eg test clips through the router** (seed 7, the same clips as Task 1), llama.cpp b12966 built from
+  source (commit `9a811bab…`), model files checked against `speech.json`'s SHA-256. Engine memory (RSS of the engine
+  process the router started), MB:
+  | clips | 0 | 25 | 50 | 75 | 100 | 125 | 150 | 175 | 200 | 225 | 250 | 275 | 300 |
+  |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+  | before (no key) | 4560 | 5284 | 5785 | 6316 | 6856 | 7363 | 7876 | 8453 | 8977 | 9463 | 10028 | 10575 | 11122 |
+  | **after (`cache-ram 0`)** | 4560 | 4802 | 4824 | 4819 | 4828 | 4835 | 4823 | 4822 | 4825 | 4818 | 4824 | 4820 | 4825 |
+  Peak (VmHWM, router + engine): **11,183 MB → 4,906 MB**. Before it was still climbing (~22 MB per clip).
+- **Transcripts:** **275/300 the same, 25 differ** — so the earlier note in Task 9 ("transcripts are the
+  same either way") was **not exactly right**; said openly. Why: re-running 60 clips with each setting on a fresh
+  engine gives **60/60 identical** both times, so each setting repeats exactly; the 25 differences come from the
+  cache itself (a new recording re-uses saved pieces of earlier prompts, which shifts the numbers a tiny bit; the
+  first 19 clips, before anything was saved, match). Accuracy is the same: WER **9.31 % → 9.37 %** (17 clips scored
+  differently: 9 better, 8 worse). A plus for `cache-ram 0`: the same recording now always gives the same text,
+  whatever was transcribed before it.
+- **Speed:** 4.35 → 4.23 s per clip (no slower; this box, CPU only). Errors: 0 in both runs.
+- **For the main session:** keep `cache-ram 0`. On the PX13 the engine would otherwise grow by about 22 MB per
+  clip (here 4.6 → 11.1 GB in 300 clips, still climbing; llama-server's default allows up to 8 GB of saved prompts).
+  `speech.json`'s note says "same transcripts" — better "same accuracy; with 0 the same recording always gives the
+  same text" (your file, not changed by me).
+- **Whole engine suite:** `cargo test --no-fail-fast` in `app/engine`: **192 passed, 0 failed** (190 + my 2).
+- **📣 Found while testing (not mine, not changed):** the first full run failed once in `download_sample_2500_every_run`
+  (its seeds change with the clock). Found the window (956) and the seed: **9392332** — `kind 4 expect_ok false: got
+  Err(Network("could not connect"))`. That case's fake server lies about the size **and** fails to connect up to 29 %
+  of the time; all 8 tries failed before the lie was seen, so the downloader honestly gave up with "could not
+  connect". The download code is right; the generator only accepts "size mismatch" for kind 4. Suggest: accept
+  `Network` for kinds 4/5 when `p_open_fail > 0` (as kind 0–3 already do), and add seed 9392332 as a fixed case.
+  Passed 3/3 when re-run alone (other windows).
+- **Re-run it:** `SPEECH_MODELS_DIR=<models> SPEECH_PRESET_OUT=after.ini cargo test --test speech_memory`, then
+  `python3 -I tests/speech_memory_run.py <llama-server> <models> after.ini <fleurs>/ar_eg/test.tsv <fleurs>/ar_eg/test
+  300 7 after.jsonl mem_after.jsonl` (and the same with the `cache-ram` line removed from a copy of the preset), then
+  `python3 -I tests/speech_memory_run.py compare before.jsonl after.jsonl mem_before.jsonl mem_after.jsonl`.
+
+### Lesson (for LESSONS.md): A cache that never helps only eats memory
+1. **Analogy:** a secretary photocopies every letter "in case we need it again". For contracts that come back,
+   that saves time. For voice notes, every one is new: the copies are never used, and the cupboard fills until
+   there is no room to work. **Real:** llama-server keeps old prompts in memory (`cache-ram`, default up to 8 GB) to
+   skip re-reading a prompt that starts the same. A recording's sound is always new, so nothing is re-used; the
+   engine only grows. `cache-ram 0` turns the copying off.
+2. **Key code** (`app/engine/tests/speech_memory.rs`, shortened):
+   ```rust
+   fake_installed(&dir);                                        // the model's files at their exact sizes
+   let ini = superapp_engine::speech::router_preset(&dir);      // what host.rs writes for the engine
+   let s = section(&ini, "speech");                             // only the [speech] part
+   let get = |k: &str| s.iter().filter(|(a, _)| a == k).map(|(_, v)| v.as_str()).collect::<Vec<_>>();
+   assert_eq!(get("cache-ram"), vec!["0"]);                     // exactly one line, and it is 0
+   assert_eq!(get("ctx-size"), vec!["4096"]);
+   ```
+3. **Safety:** memory: with the key the speech engine can't grow until Windows starts swapping or the engine is
+   killed in the middle of Ali's recording. Privacy: everything ran on 127.0.0.1; no recording left the machine.
+4. **How it looks:**
+   ```
+   engine memory (GB)   before ▁▂▃▄▅▅▆▇█  4.6 → 11.1 over 300 clips
+                        after  ▁▁▁▁▁▁▁▁▁  4.6 → 4.8 and stays
+   ```
+5. **Practice task:** open `app/engine/catalog/speech.json`, remove `"cache-ram": "0"`, and run
+   `cargo test --test speech_memory`. Read the message; then put the line back.
+6. **Terms:** cache / ذاكرة مؤقتة (نسخ محفوظة للاستخدام تاني) · RSS / الذاكرة اللي البرنامج ماسكها فعلاً ·
+   preset / ملف الإعدادات الجاهزة · router / الموزّع (اللي بيشغّل الموديل المطلوب) · memory leak-like growth / ذاكرة بتكبر من غير فايدة
+
+## Task 13 — Phone app build probe (Android): 2 of 3 proved here, the APK step blocked by this box's network
+- **Status:** ⚠ partly done 2026-12-08, in this cloud box (4 CPUs, not the PX13). Ali asked for Tasks 13–15 on the
+  session branch `ccr-f1e0b890-sxka2i` (made from the latest `ccr-7bdf4205-ndo9me`), so this is not on a
+  `helper/android-probe` branch; said openly. Files: `app/mobile-probe/` (new) + this file. Nothing in `app/desktop`
+  changed; nothing installed on Ali's devices; no workflow files.
+- **Short guide for the main session:** `app/mobile-probe/GUIDE.md` (exact versions, commands, times, sizes).
+- **Tools installed here (exact):** Android command-line tools `17093898` (sha256 `c71a5ad0…`), `platforms;android-37.0`,
+  `build-tools;37.0.0`, `platform-tools`, `ndk;28.2.13676358`, Rust target `aarch64-linux-android` (Rust 1.97.0),
+  `@tauri-apps/cli` 2.13.0. sdkmanager download + unzip: **22.6 s**; Rust target 3.2 s.
+- **(1) `app/phonelink` cross-compiles for Android ✅** — `cargo build --target aarch64-linux-android`: **55.1 s**
+  (iroh 1.6.0, ring 0.17.14 with its C parts built by the NDK clang); `cargo test --no-run` for the same target:
+  +2.1 s, all 6 test programs link as `ELF 64-bit … ARM aarch64 … /system/bin/linker64`; release build 1 min 52.9 s.
+- **(2) a minimal Tauri 2 app → debug APK ⚠** — `app/mobile-probe/`: one screen, one command `probe_read_qr` that
+  calls `superapp_phonelink::pairing::read_qr` on a fixed QR text; tauri 2.13.0 / tauri-build 2.8.0 (the desktop's
+  exact versions). `tauri android init`: 0.3 s. `tauri android build --debug --apk --target aarch64`: the **Rust part
+  built** (`libsuperapp_mobile_probe_lib.so`, 1 min 29 s), then **Gradle failed**: Maven Central answers
+  `429 Too Many Requests` to Gradle for `org.jetbrains.kotlin:kotlin-gradle-plugin-annotations:2.4.21` /
+  `kotlin-gradle-plugins-bom:2.4.21` (curl gets the same files fine). 7 tries (one Gradle worker, waits up to
+  100 s, the last one about 40 min later): the same file each time. Pointing Gradle at a mirror of Maven Central was **refused by this box's safety
+  check**, so I did not do it. Where it stops: the `:buildSrc` plugin download, before any project code. It is
+  this box's network, not the project; on the PX13 the same three commands should finish (to confirm).
+- **(3) sizes:** `.so` debug 24.9 MB (12.9 MB stripped); release **15.4 MB → 9.3 MB stripped → ≈ 3.5 MB
+  compressed** (what the APK would carry). APK size: not measured (step 2). Estimate ≈ 6–8 MB with AndroidX; to be
+  measured.
+- **Licences — what ships inside the APK:** our Rust code + Rust std + crates (all MIT/Apache-2.0/BSD, as the
+  desktop), AndroidX webkit / appcompat / activity-ktx / lifecycle-process and Material (Apache-2.0), the Tauri
+  Android glue (MIT/Apache-2.0). **Not** shipped: SDK, NDK, build-tools, Gradle (build tools only). The `.so` links
+  only Android's own system libraries (libc, libm, libdl, liblog, libandroid), so no NDK libc++ is bundled.
+- **Tests:** `superapp_mobile_probe` has one unit test (`describe()` reads the fixed QR / refuses "hello"); it can't
+  run in this box as a desktop test (no GTK libraries here) — said openly; it runs on Windows/the PX13.
+- **Open:** APK + its size (Gradle step on a normal network); then the real phone app (React screens in phone mode +
+  `superapp_phonelink` as the client).
+
+### Lesson (for LESSONS.md): Building for a phone from a laptop (cross-compiling)
+1. **Analogy:** a bakery in Cairo baking bread for a shop in Kuwait: same recipe, but the oven settings and the
+   packaging follow Kuwait's rules. **Real:** the laptop (x86-64, Windows/Linux) compiles our Rust code for the
+   phone's chip (ARM64, Android). The NDK gives the "oven" (a C compiler and linker for Android); Gradle does the
+   "packaging" (the APK, the box Android installs).
+2. **Key code** (`app/mobile-probe/src-tauri/src/lib.rs`, shortened):
+   ```rust
+   #[tauri::command]                                   // the screen can call this by name
+   fn probe_read_qr() -> String {
+       describe(TEST_QR)                               // the SAME pairing code the laptop uses
+   }
+   #[cfg_attr(mobile, tauri::mobile_entry_point)]      // on a phone, Android starts the app here
+   pub fn run() {
+       tauri::Builder::default()
+           .invoke_handler(tauri::generate_handler![probe_read_qr])  // only this one command is allowed
+           .run(tauri::generate_context!())
+           .expect("the probe app could not start");
+   }
+   ```
+   and the one line that makes cross-compiling work:
+   `export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$NDK/…/aarch64-linux-android24-clang` (the phone's linker).
+3. **Safety:** the probe has one command and no file, network or camera permission (`core:default` only). A debug
+   APK is signed with a throw-away key; a release key is a secret, never committed. Nothing was installed on
+   Ali's phone; installing needs his OK.
+4. **How it looks:**
+   ```
+   app/phonelink (Rust) ──cargo + NDK clang──▶ libsuperapp_mobile_probe_lib.so (ARM64, 9.3 MB)
+   ui/index.html ───────────────────────────┐            │
+                                            ▼            ▼
+                                 Gradle ─▶ app-arm64-debug.apk ─▶ Honor phone
+   ```
+5. **Practice task:** run `file` on `target/aarch64-linux-android/debug/deps/link_local-*` and on a program built
+   for the laptop. What word tells you which chip each one is for?
+6. **Terms:** cross-compile / تجميع لجهاز تاني · target / الجهاز المستهدف · NDK / أدوات أندرويد للغات C و Rust ·
+   APK / ملف تثبيت التطبيق على أندرويد · linker / الرابط (اللي بيجمّع الأجزاء في ملف واحد) · Gradle / أداة بناء أندرويد
+
+## Task 12 — Large PDFs open fast (measured first; no result changed)
+- **Status:** ✅ built and tested in this container 2026-12-08 (not yet on the PX13). Branch `helper/pdf-fast-open`,
+  made from `helper/pdf-notes-library` (Task 11) because it changes the same files; said openly.
+- **Before → after** (Chrome-printed PDFs, 14 paragraphs a page, Arabic + English; this cloud box's CPU, not the PX13):
+  | Pages | Open before | Open after | Answer to the screen before → after |
+  |---|---|---|---|
+  | 50 | 2.35 s | **0.28 s** | 0.76 MB → 0.06 MB |
+  | 200 | 9.06 s | **0.20 s** | 3.04 MB → 0.07 MB |
+  | 400 | 18.28 s | **0.25 s** | 6.08 MB → 0.08 MB |
+  | 800 | 36.85 s | **0.41 s** | 12.2 MB → 0.09 MB |
+  As the app really calls it (a new helper process): 800 pages **38.5 s → 0.59 s**. The rest of the pages are read
+  while Ali reads: 40 pages ≈ 1.9 s a step, all 800 within about 40 s, the pages around the one on screen first.
+- **What changed and why it gives the same results:**
+  1. Opening reads the sentences of the first 4 pages and of every page that has a note (`page_layout(path, want)`);
+     each page is read on its own, so a page read later is exactly the page read at once (checked below).
+  2. A note is placed at once only when its page is unchanged and its sentence is in its place (find_anchor's own
+     first test, `_same_place`); any other note makes the app read every page and run find_anchor as before.
+  3. Page sizes and turns come from PDFium without loading each page (2.7 s of the 3.4 s left at 800 pages), and the
+     file's index is read once by pypdf instead of three times (`pdf_notes.reader`). A turn that isn't a multiple of
+     90 counts as 0, as PDFium does; encrypted or odd files load each page as before.
+  4. The screen (`PdfScreen.tsx`): pages near the screen first, then the rest 40 at a time (`layoutToRead`,
+     `mergeLayout` in `pdf.ts`); a note, highlight or Read aloud on a page not read yet reads that page first.
+     New op `layout_pages` (≤ 200 page numbers, checked in Rust and Python).
+- **Numbers:**
+  | Test | Cases | Result |
+  |---|---|---|
+  | Notes land where find_anchor on every page puts them (the 8 change kinds of the notes generator inside PDFs of 1–104 pages, 0–6 more notes) | 10,000 seeds (9,384 cases, 77.1 % shapes; 3,382 opened without reading every page) | **100 %** |
+  | Held-out (seeds 9,100,001+) | 9,366 cases (76.4 % shapes) | **100 %** |
+  | Real printed PDFs: pages read at open and later = read all at once; notes in the same place (20 % with a changed page, so every page is read) | 604 files, 2,152 pages (4 big + 400 marks copies with turned pages/notes + 200 tables) | **604/604** |
+  | Sizes and turns without loading each page = loading each page | 14,929 pages, 10,509 files + odd turns (−90, 450, 45, 89…) | **all equal** |
+  | vitest generator `layoutToRead`/`mergeLayout` (near pages first, nothing twice, every page read in ≤ len/40 + 2 steps) | 10,000 + held-out 2,500 | **pass**; whole vitest 316: **315 passed, 1 skipped** |
+  | pytest PDF (incl. a 2,500 sample) | — | **19 passed** |
+  | `cargo test pdf_app` (incl. `layout_pages` checks) | 6 | **6/6** |
+  | Screen (light/dark × 1280/390): the manual opens like a large PDF (page 2 not read) and every page gets read | 4 runs | **all pass** |
+- **Said openly:** (a) the first notes run had 34.1 % different shapes because the filler page counts came from short
+  fixed lists; the generator now draws them from ranges (77.1 %, every case still passes). (b) The vitest generator
+  timed out once at 30 s while the Python runs used the CPU (no wrong answer); its checks are now gathered and asserted
+  once per case, with a 180 s limit. (c) The disk filled up during the runs: I deleted my own old generated test
+  folders and two Rust build caches (rebuildable), nothing of Ali's.
+- **Still open:** Search still reads every page when Ali searches (it is a separate step, not part of opening;
+  ~45 ms a page here). Not measured on the PX13.
+- **Shared files:** none outside the PDF files (`pdf_app.py`, `pdf_notes.py`, `pdf_app.rs`, `pdf.ts`, `PdfScreen.tsx`,
+  tests, the shot script). New: `app/sidecar/pdf/test_pdf_open.py`.
+
+### Lesson (for LESSONS.md): Open the book at the page you need, read the rest while the reader reads
+1. **Analogy:** a waiter doesn't cook the whole menu before seating you; he brings the bread at once and cooks the
+   rest while you read the menu. **Real:** opening a PDF used to read every page's sentences first (800 pages: 37 s).
+   Now it reads the first pages and the pages with Ali's notes (0.4 s), and the screen asks for the rest in steps.
+2. **Key code** (`pdf_app.py`, `op_open`, shortened):
+   ```python
+   want = set(range(min(n, FIRST_PAGES)))           # the pages on screen first
+   for x in kept_notes:
+       want.add(x["anchor"]["page"])                 # and every page that has a note
+   pages = N.page_layout(path, want)                 # the others are None, read later
+   notes, pages = place_notes(kept_notes, pages,     # a note whose sentence moved:
+                              lambda: N.page_layout(path))  # read every page, exactly as before
+   ```
+3. **Safety:** results can't change: each page is read the same way whenever it is read, a moved note still searches
+   every page, and 20,000 generated cases + 604 real files compare old and new. A page number from the screen is
+   checked (≤ 200 numbers, whole numbers) in Rust and again in Python. Nothing leaves the laptop.
+4. **How it looks:** nothing new to see; the screen opens at once (`docs/img/pdf_reader_*.png` as before).
+5. **Practice task:** in `pdf_app.py` change `FIRST_PAGES` to 1 and run `python3 -I test_pdf_open.py notes 1 300`.
+   Do the notes still land in the same place? Why?
+6. **Terms:** lazy loading / تحميل عند الحاجة · background / في الخلفية · cache / نسخة محفوظة مؤقتاً ·
+   equivalence test / اختبار إن القديم والجديد بيدّوا نفس النتيجة
+
+## Task 11 — PDF notes → a library (combined page S4 / U8: "Notes also to 📚 'Crane manuals' library")
+- **Status:** ✅ built and tested in this container 2026-12-08 (not yet on the PX13). Branch `helper/pdf-notes-library`,
+  made from `helper/pdf-app` 8a05dab (= the latest `ccr-5c785bb2-q58uk9` 8fb7d5f + my 4 PDF fix commits you haven't
+  merged yet): said openly, so this task doesn't clash with those fixes in the same files.
+- **What Ali gets:** after Save (Ctrl + S), when the PDF has written notes, the result line shows **"Also add my notes
+  to a library…"**. Tapping it **asks first** ("Add my notes to a library? 4 notes from “Operating manual.pdf” go into
+  the library, each with its sentence and page, so the chat can find and cite them. Adding again replaces this PDF's
+  notes there. Nothing leaves this laptop.", a Library list, **Add to library** / **Not now**). Nothing is written
+  before "Add to library". Then: "Added 4 notes to 📚 Crane manuals as “Operating manual (my notes)”. Ask the chat
+  and it cites them by page." No library yet → "make one in 📚 Libraries first".
+- **How it is built:**
+  - `library.py` new op `add_notes`: one **notes book** per PDF ("<name> (my notes)", kind `notes`, keyed by the PDF's
+    SHA-256 so adding again **replaces** it, all or nothing). Each note is its own passage `“<sentence>” — my note:
+    <words>` on a page whose label is the **PDF's page number**, so the chat's search finds the note itself and cites
+    `[Operating manual (my notes), p. 187]`; the citation check and "open the page" (text view, note marked) work as
+    for any book. A notes book never shows "file changed" and is never counted "gone" by a watched folder.
+  - `pdf_app.py` new op `notes_out`: the kept notes of **this file** (by its own SHA-256, never one the screen says),
+    in page order, empty cards left out.
+  - `pdf_app.rs` new command `pdf_notes_to_library(id, lib)`: reads `notes_out`, passes on only page / sentence /
+    words (`library_spec`, ≤ 5,000 notes, SHA checked), calls the chosen library. The screen never sends note text.
+- **Numbers:**
+  | Test | Cases | Result |
+  |---|---|---|
+  | Note → library entry, generator (page, sentence, note text exact; search finds it with the right citation; page opens with it marked; citation check passes; adding again replaces; list/scan) | 10,000 (47,893 notes, 92.2 % different shapes) | **100 %** |
+  | Held-out (seeds 9,000,001+) | 10,000 (48,141 notes, 92.3 % shapes) | **100 %** |
+  | pytest sample (seeds 5,000,011+) + 3 unit tests | 2,500 | **4/4 pass** |
+  | `notes_out` unit test; PDF pytest | — | **16 passed** |
+  | Rust `library_spec` test (only page/sentence/words pass; bad SHA, none, > 5,000, PDF refusal) | — | `cargo test pdf_app` **5/5** |
+  | Screen (light/dark × 1280/390): offer, ask text, library list, Not now changes nothing, Add → result line | 4 runs | **all pass** (`docs/img/pdf_notes_library_*.png`) |
+  | vitest; `tsc` | 314 | **313 passed, 1 skipped**; clean |
+  | Whole `cargo test`; library pytest | — | **236 passed, 0 failed** (10 ignored, as before); **9/9** |
+- **Said openly (checker / generator fixes, no app change):**
+  1. The first 500 cases showed "old notes left" after adding again: my checker looked for passages of the old book
+     **number**, and SQLite gives the new notes book that same free number. Checker now compares the notes book's
+     passages with exactly the new notes.
+  2. "Page opened without the note marked": my test marked the first 200 letters, cutting a word in half; the chat
+     marks whole quoted sentences. Generator now marks whole words.
+  3. The shape share first counted 52.8 %: its key left out the PDF name and page count the generator varies; with
+     them 92.2 %. No case changed.
+- **Different from the combined page (said openly):** the page drew the choices as Save options; built as a question
+  right after Save, because Task 11 says to ask first each time. "Notes also to 📁 Notes › Cranes" is not built (there
+  is no Notes folder yet). In the chat the citation reads `[Operating manual (my notes), p. 187]` (the chat's own chip),
+  not a special "🗒 your note" chip; opening it shows the note's text with the words marked, not the PDF page picture.
+- **Shared files changed — please review:** `app/sidecar/library/library.py` (+ `add_notes` op, `op_list` file_ok
+  for notes, `op_scan` skips notes books), `app/desktop/src-tauri/src/lib.rs` (+1 handler name
+  `pdf_app::pdf_notes_to_library`), `app/desktop/src/i18n.ts` (+15 `EN` lines `pdf.lib.*`, `pdf.err.no_notes`,
+  `no_library`, `library_full`; English only). New: `app/sidecar/library/test_notes_library.py`.
+
+### Lesson (for LESSONS.md): Notes that the chat can cite like a book page
+1. **Analogy:** you write in the margin of a manual, then photocopy those margin notes, each with the line it sits
+   next to and the page number, and file the copies in the right binder on the shelf. Anyone looking in that binder
+   finds "p. 187: max 18.6 t… — my note: plan 14 t". **Real:** each note becomes a small passage in a library, on a
+   "page" labelled with the PDF's page, so the chat's search finds it and cites `[Operating manual (my notes), p. 187]`.
+2. **Key code** (`library.py`, `op_add_notes`, shortened):
+   ```python
+   fp = f"notes:{source}"                          # one notes book per PDF (its SHA-256)
+   with db:                                        # all or nothing
+       if old: delete old book and its search words  # adding again replaces, never doubles
+       title = unique_title(db, notes_title(name))  # "Operating manual (my notes)"
+       for i, page in enumerate(sorted(pages), 1):
+           insert page (label = str(page))          # the PDF's own page number = what is cited
+           for ptxt in pages[page]:                 # one passage per note: “sentence” — my note: words
+               insert passage + its search words
+   ```
+3. **Safety:** it writes into Ali's library, so the app **asks first** every time; "Not now" changes nothing. The
+   screen sends only a short file id and the library's id; Rust and Python read the notes from the store by the file's
+   own fingerprint. Only page, sentence and words reach the library (no paths). All or nothing: a failure leaves the
+   old notes as they were. Nothing leaves the laptop.
+4. **How it looks:** `docs/img/pdf_notes_library_light_1280.png`, `pdf_notes_library_dark_390.png`.
+5. **Practice task:** in `test_notes_library.py`, run `python3 -I test_notes_library.py run 1 200`. Then change
+   `NOTE_SAYS` in `library.py` to `" — note: "` and run again: which checks fail, and why is that good?
+6. **Terms:** library / مكتبة · passage / فقرة · citation / الإشارة للمصدر · all or nothing (transaction) /
+   يا كله يا بلاش · fingerprint (SHA-256) / بصمة الملف · ask first / استأذن الأول
+
+## Task 10 — PDF: the ⏳ re-runs finished (numbers in the PDF entry below)
+- **Status:** ✅ done 2026-12-08. Branch `helper/pdf-app`, merged with the latest `ccr-5c785bb2-q58uk9` (8fb7d5f; your
+  `tag_made`, preview date and "Typed" changes kept; one screenshot clash → yours taken, then all re-made).
+- **📣 Not yet merged on your side:** 4 commits after f4d6b36 (456286a, bbecc59: real fixes found by the marks run, in
+  `pdf_app.py`, `pdf_notes.py`, `library.py` `split_lines`, `pdf.ts`/`PdfScreen.tsx` sizing; each with a regression test).
+- **Numbers (details and fixes said openly in the PDF entry):** marks 92.75 % → **100 %** (10,000) and **100 %** on a
+  fresh held-out 2,500; PDF → Word **40/40** + fresh held-out **80/80**; tables **100 %** on 10,000 + fresh held-out
+  10,000; library tests **9/9**; weight ~180 KB source, ≈ 6 s per Word file with its LibreOffice check (this box).
+- **After the merge:** `tsc` clean; vitest **313 passed, 1 skipped**; PDF pytest **15 passed**; `cargo test pdf_app`
+  **4/4**; screen checks light/dark × 1280/390 **all pass**.
+
+## PDF app — steps 2 and 3 of 3: PDF → Word / Excel, and the PDF screen (Ali's R5 W5 N5 E4 C3 C4)
+- **Status:** ✅ built and tested in this container (2026-12-08). Not yet run on the PX13 (Windows + Edge's engine):
+  see "Still open".
+- **📣 Main session: PDF step 2 (Task 4) is done** and step 3 (Task 8) is built. Branch `helper/pdf-app`, now made
+  from the latest `ccr-5c785bb2-q58uk9` (2092000) with my work merged on top (one small import clash in `App.tsx`,
+  solved by keeping both lines). Screenshots: `docs/img/pdf_*.png` (EN, light + dark, 1280 + 390).
+- **How I read U6 and U7 (for MOCKUPS.md).** Ali did not answer U6/U7 one by one; his answer to the combined page was
+  "OK build the PDF app exactly like the combined page", so I read both as "yes, as the page says":
+  - **U6** (his N5 note: "they can be next to its sentence and given space if u understand what I mean") = the page
+    moves over and the margin grows, so notes never cover the text; a long note pushes the next one down; on the phone
+    each note sits under its sentence. **Built exactly that.**
+  - **U7** (his R5 note: "when I open them next time it has the notes written neatly") = everything comes back in
+    the same place, typed notes in tidy boxes, **and** handwriting also shown as neat typed text. **Built: the first
+    two. NOT built: handwriting → typed text**, because the app has no handwriting reader yet (it needs a model; that
+    is a download + a licence check = Ali's decision). Draw keeps his ink as it is. ⚠ This is the one part of U1–U12
+    not built; please ask Ali if he wants it later (a handwriting model would be its own task).
+  - Said late, openly: Task 8 asked for this paragraph *before* the screen work; I read the tasks file after the
+    screen was mostly built, so it comes with the results instead.
+- **What Ali gets (his words → what was built):**
+  - R5 "like Microsoft Edge": a 📄 **PDF** screen with tabs on top and ONE toolbar in Edge's order: Contents, Search,
+    − zoom +, Rotate, Page view, Read aloud | Highlight, Draw, Erase, Add text | Fill, Sign, Note | ✦ Ask, Organise,
+    Convert | Save, ⋯. Edge's keys: Ctrl + F, Ctrl + S, Ctrl + P, Ctrl + / Ctrl − and Ctrl + scroll. On a narrower
+    window the reading buttons keep only their icons (name on hover); on a phone the rest go into ⋯.
+  - R5 "edit and write and sign, everything": highlight (follows the text lines), pen, erase, typed text, **cover and
+    retype printed text** (white box + new words), form boxes filled in place (Fill jumps to the next empty box),
+    signature drawn once (kept on this laptop) and placed with a tap, company stamp.
+  - R5 "save notes and when I open them next time it has the notes written neatly": every change is kept at once by
+    the PDF's fingerprint; opening the same PDF again shows "Opened again · restored 3 notes, 1 highlight from
+    10-12-2026" and everything comes back in its place.
+  - N5 "next to its sentence and given space": tap a sentence with 🗒 Note on; the card sits in a margin beside that
+    sentence (same rule `notes_layout.js` as the saved copy), with a thin line to it; the page zooms so page + margin
+    fit side by side and a note never covers text. On a phone each note sits under its sentence with the sentence quoted.
+  - Save (Ctrl + S) makes a NEW file "<name> (edited).pdf" in Documents\Super App\PDF: form values, the notes margin,
+    then the marks; each page's own drawing kept byte for byte; checked by pictures; the original's SHA-256 checked
+    before and after. Open / Show in folder.
+  - E4 Organise: page grid (drag, move earlier/later, turn, delete) → "Save as new file"; Merge, Split (e.g. 1-3, 4-6),
+    Compress, Pictures → PDF, Page numbers, Password (AES-256). Every result is a new, checked file.
+  - C3 + C4 Convert: PDF → Word with a per-page layout score; Tables → Excel with real formulas, checked by LibreOffice.
+    If LibreOffice isn't on the laptop, the same "Get LibreOffice" card as the chat asks first.
+  - ✦ Ask: the open PDF is added to the chat's files (like 📎) and the app switches to the chat.
+- **How it is built (safety):** the screen never holds a path. Ali picks with Windows' own picker; Rust
+  (`pdf_app.rs`) gives each file a short id; the screen asks `pdf_call(op, ids, args)`; Rust keeps only that op's
+  allowed settings (a whitelist) and adds where things go itself (notes store, Documents\Super App\PDF, the browser,
+  LibreOffice). A new file gets an id only if it is inside Documents\Super App\PDF. `pdf_app.py` checks every mark and
+  note it is given (kinds, numbers, colours, PNG/JPEG signatures only, sizes) and never raises.
+- **Files:** new `app/sidecar/pdf/{pdf_app.py, test_pdf_app.py, pdf_word.py, pdf_tables.py, test_pdf_word.py,
+  notes_layout.d.ts}`, `app/desktop/src-tauri/src/pdf_app.rs`, `app/desktop/src/{pdf.ts, PdfScreen.tsx}`,
+  `app/desktop/tests/pdf.test.ts`, `app/desktop/scripts/shot_pdf_app.cjs`.
+- **Shared files changed — main session please review (all small):**
+  1. `app/sidecar/library/library.py` (`pdf_page_text`, the one PDF reader): ligature order by storage direction;
+     word breaks at a real gap after a joining letter, after ة, and between a digit and an Arabic letter; a piece of a
+     line handed over late joins up to 2 lines back; a stored space with only one neighbour counts only when that
+     neighbour is next to the gap ("عارضة" was read "عار ضة"). Last change (this push): `split_lines` cuts a line only when the letter heights no longer overlap, so a
+     final ي hanging below the line stays in its word. Library tests after it: **9/9**.
+  2. `app/sidecar/pdf/pdf_notes.py`: turned pages are read and saved upright (`_upright`, its own-area boxes turned
+     too), so notes and marks work on them. Saved copies now also store how many page objects
+     were the PDF's own (`objs`), and the own text is read with our drawings taken off in memory (`_own_textpage`), so
+     the reading order of a turned page can't be changed by our own marks. Notes + app unit tests: **12/12**.
+  3. `app/desktop/src-tauri/src/lib.rs`: **6 lines**: `pub mod pdf_app;`, one setup call `pdf_app::manage(...)`, and
+     4 command names in `generate_handler!` (`pdf_pick`, `pdf_call`, `pdf_open_made`, `pdf_to_chat`). Task 8 allowed
+     "one shared line"; a command can't be registered from outside that list, so it is the smallest I could make it.
+     Everything else (setup, ✦ Ask → chat files) lives in `pdf_app.rs`.
+  4. `app/desktop/src/App.tsx`: **7 lines**: the import, `"pdf"` in `Feature`, the icon, the 📄 PDF feature button
+     and the screen branch. Not in Task 8's list but the screen can't be reached without it.
+  5. `app/desktop/src/i18n.ts`: ~125 new `EN` lines `pdf.*` + `feat.pdf` (allowed; English only, no line removed).
+  6. `app/desktop/vite.config.ts`: 1 line, `server.fs.allow` adds `../sidecar/pdf`, so the screen imports the one
+     margin rule `notes_layout.js` that `pdf_notes.py` also uses (no copy that could drift). Not in the list; if you'd
+     rather not, the other way is a copy under `src/` plus a test that the two files match.
+  - Not changed any more: `styles.css` (PDF styles are in the new `src/pdf.css`) and `ChatScreen.tsx` (the
+    "Get LibreOffice" card for the PDF screen is the new `src/PdfOffice.tsx`, same look, same `office.ts`).
+- **Task 4 (step 2) differs from the tasks file — said openly:**
+  - Task 4 asked for "two different readers convert each page". Built instead (as the OK'd combined page, W5, says):
+    **one reader** (`pdf_page_text` + PDFium boxes) with a **check-and-fix loop**: every page of the Word file is
+    printed back and compared with the PDF page (words, order, place); a page that fails is redone in the safer
+    layout and the score shows on screen.
+  - **LibreOffice (MPL-2.0) is not a converter** here, as Task 4 said; it is used only as the **page checker** (it
+    prints the made .docx/.xlsx back to pictures/values), which the app already offers through DOC-U4 ("Get
+    LibreOffice"). Without it, Word still converts; only the check is skipped and the screen says so.
+  - The test generator builds PDFs by **printing HTML with Chrome**, not reportlab (no new library; Chrome prints Arabic
+    shaping and right-to-left like the PDFs Ali gets). 10,000 cases + held-out + a 2,500 pytest sample, as asked.
+  - Weight and speed: the new PDF code is ~180 KB of source; speed in this container: 80 Word files in 120 s with 4
+    at once ≈ **6 s per file** including the LibreOffice page check (PX13 not measured yet); 10,000 table cases in
+    ~295 s. No new library (python-docx MIT, openpyxl MIT, pypdfium2 Apache-2.0/BSD-3, pypdf BSD-3 were already in the app).
+- **Numbers:**
+  | Test | Cases | Result |
+  |---|---|---|
+  | Tables found + cells, generator | 10,000 (94.5 % different shapes, 18,985 tables, 200 with LibreOffice) | 99.98 % → **100 %** |
+  | Tables, held-out (seeds 2,000,001+) | 10,000 | **99.99 %** (1 failure → reader fix) |
+  | Tables, 2nd held-out after that fix (3,000,001+) | 10,000 | **99.98 %** (2 failures → 2 table fixes) |
+  | Tables, 3rd held-out after those (4,000,001+) | 10,000 (94.1 % shapes) | **100 %** |
+  | PDF → Word, own check / independent check (before the last reader fix) | 40 / 40 | **40/40**, **40/40** |
+  | PDF → Word, held-out (before the last reader fix) | 80 | **78/80** (both: the checker, see below) |
+  | PDF → Word again after the reader fix: 40 / fresh held-out (seeds 8,000,001+) | 40 / 80 | **40/40**, **80/80** (independent check). The app's own page check passed 78/80: on 2 pages it asked for one more fix round than needed (stricter, never looser), so those pages came out in the safer layout |
+  | Tables again after the reader fix: same 10,000 / fresh held-out (8,000,001+) | 10,000 / 10,000 (94.5 % / 94.0 % shapes) | **100 %**, **100 %** |
+  | Screen helpers (anchors = Python's, lane, erase, organise) | 16 tests: 3 × 10,000 generated + held-out seeds 5,000,001 / 5,000,003 (2 × 2,500) | **all pass** |
+  | Whole vitest suite after the merge | 311 | **310 passed, 1 skipped** (as before) |
+  | Screen in the browser (light/dark × 1280/390) | 4 runs, ~25 checks each | **all pass** |
+  | Saved copy with marks, 1st run: generator / held-out | 10,000 (seeds 1+) / 2,500 (5,000,001+) | 92.75 % / 91.84 % → bugs fixed (below) |
+  | 2nd run after the fixes, fresh held-out 6,000,001+ | 10,000 / 2,500 | 99.92 % / 99.92 % → the last 10 fixed |
+  | 3rd run, fresh held-out 7,000,001+ | 10,000 (37,222 marks, 5,925 turned pages, 2,668 with notes; 99.9 % shapes) / 2,500 (100 % shapes) | **100 %** / **100 %** |
+  | Whole vitest suite at the end | 314 | **313 passed, 1 skipped**; `tsc` clean; screen checks (light/dark × 1280/390) all pass |
+  | Rust `pdf_app` unit tests + whole `cargo test` | 4 | **4/4**; whole `cargo test` after the merge: **234 passed, 0 failed** (10 ignored, as before) |
+- **Said openly:**
+  - Marks bugs found by the generator and fixed in the app (each with a regression test): a page with no notes made
+    the check crash; a hanging final ي was split off its word; our layer's letters were read mixed into the page's own
+    text; typed text wrapped differently in the saved copy than on screen (now `white-space:pre`, one sizing rule
+    `textRect`/`coverSize` in `pdf.ts`); marks were drawn in a different order than made.
+  - Generator fixes (said openly): it made typed text and cover boxes in sizes the screen never makes; it now sizes
+    them with the screen's own rule. The "different shapes" number first counted only the page layout (9.3 %); it now
+    counts the real shape of each case (layout, turn, which marks on which page, note) = 99.9 %.
+  - Checker fixes (said openly): a mark hidden under a later white cover was counted as "not drawn"; it is now only
+    checked when ≥ 50 % of it is still visible. Turned pages with sideways text: the checker can't build lines from
+    sideways letters, so it compares in PDFium's order there.
+  - Checker fix (marks): the picture check cropped every page to its own-area box; on pages whose own box is the
+    whole page it cut wrongly. It now crops only when the own box differs from the page. Said here because it is a
+    change to the checker, not to the app.
+  - The PDF is shown with **PDFium pictures** (the engine the checks already use) and written with **pypdf**, not
+    pdf.js / pdf-lib as the combined page said. Same result, one engine less, no new library.
+  - Checker fix (Word): a word broken with "-" at a line end in the PDF was counted as two words; the checker now joins
+    them. This explains the 2 held-out "failures"; the Word files themselves were right.
+  - Table generator: none changed. The two table fixes after the 2nd held-out are real bugs (a header cut into two
+    pieces on one baseline; a table's last two identical rows at the top of the next page were dropped).
+  - The preview pictures in the screenshots are the screen's labelled stand-in ("Example page (preview)"), not a real
+    PDF; the real path (Rust → Python) is tested separately.
+- **Still open (honest):** not run on Windows / the PX13 yet (Edge's engine prints the layers; WebView2's print and
+  speech voices untested). Notes for the AI ("send notes to a Notes folder / library", combined page S4) are not
+  built: there is no Notes folder yet; ✦ Ask gives the whole PDF to the chat instead. Dropping a PDF on the window adds
+  it to the chat, not to the PDF screen. Handwritten notes are not turned into typed text (no handwriting reader in
+  the app yet): Draw keeps the ink. Rotate turns the view only (Organise → Turn makes a turned copy). Large PDFs
+  (400+ pages) open slowly: the sentences of every page are read on open (to be measured on the PX13).
+
+### Lesson (for LESSONS.md): One screen, many tools, and the screen never touches a file
+1. **Analogy:** a bank teller window. You (the screen) never walk into the vault; you hand a slip "account 7, take
+   out 100" and the teller (Rust) checks the slip, fetches from the right drawer and hands back the result. You can't
+   write "the vault next door" on the slip: the teller only reads the boxes the slip has.
+   **Real:** the PDF screen only knows short ids ("f1"); Rust keeps the real paths and allows each op only its own
+   few settings; Python does the work and checks it.
+2. **Key code** (`pdf_app.rs`, `build_spec`, shortened):
+   ```rust
+   let allowed = OPS.iter().find(|(o, _)| *o == op).map(|(_, a)| *a).ok_or("op")?; // unknown op → refused
+   for k in allowed {                                    // only this op's own settings pass
+       if let Some(v) = a.get(*k) { s.insert((*k).to_string(), v.clone()); }
+   }
+   if let Some(v) = s.get("sha") { if !sha_ok(v) { return Err("sha".into()); } } // 64 hex letters, no "../"
+   s.insert("path".into(), p(&files[0]));                 // the real path: from Rust's own list, never the screen
+   s.insert("out_dir".into(), p(&desk.out_dir));          // Documents\Super App\PDF, set by Rust only
+   ```
+3. **Safety:** a screen bug or a strange PDF can't make the app write outside Documents\Super App\PDF or read a file
+   Ali didn't pick; Save never overwrites (a free name each time) and the original's fingerprint is checked; a new
+   file that fails its picture check is deleted. Signatures stay on this laptop. Nothing is sent anywhere.
+4. **How it looks:** `docs/img/pdf_reader_light_1280.png` (notes beside their sentences),
+   `pdf_fill_dark_1280.png` (the permit), `pdf_organise_light_390.png` (phone), `pdf_convert_light_1280.png`.
+5. **Practice task:** in `pdf_app.rs`, add `"numbers"` the setting `"start"` (the first page number). Run
+   `cargo test pdf_app` — which test shows the setting now passes, and which would fail if you forgot it in `OPS`?
+6. **Terms:** whitelist / قايمة المسموح بيه بس · id / رقم تعريف قصير · sandbox / مكان معزول · layer / طبقة فوق الصفحة ·
+   fingerprint (SHA-256) / بصمة الملف · fit width / على قد عرض الشاشة · held-out / حالات جديدة محدش شافها.
+
+## Task 7 — Options page: "Connect phone" (FULL_PLAN §10, Phase 3)
+- **Status:** ✅ published, waiting for Ali's picks. **Page: https://claude.ai/artifact/CAJjm464nhLacfHovRJpUc**
+  (file `mockups/phone_options.html`, branch `helper/phone-options` from `ccr-5c785bb2-q58uk9` 2092000).
+- **Groups (20 options, each with the PX13 window + the Honor phone, a checkbox and a note box):**
+  - **P · Pairing:** P1 QR · P2 6-digit code (SPAKE2) · P3 phone asks, laptop allows (4 emojis) ·
+    **P4 QR, or the code if the camera can't (Recommended)** · P5 QR + Allow on the laptop.
+  - **A · Away from home:** A1 Wi-Fi only · A2 built-in iroh tunnel · A3 Tailscale-style (Tailscale app / Headscale) ·
+    **A4 Wi-Fi at home, iroh away, automatic (Recommended)** · A5 iroh with Tailscale as fallback.
+  - **F · What the phone does first:** F1 chat · F2 voice notes → Transcriber · F3 site photos · F4 files ·
+    **F5 chat + voice notes first, photos + files next (Recommended)**.
+  - **Q · Offline queue:** Q1 none · Q2 queue, send by itself · Q3 queue with an order ·
+    **Q4 queue + status + "done" notification (Recommended)** · Q5 queue + a small model on the phone.
+- Sticky "Copy my picks" bar (select-the-text fallback), picks and theme in localStorage (try/catch), English only,
+  Auto / Light / Dark buttons. Checked in Chromium at 1280 and 390, light and dark: no sideways scroll, no script
+  errors, ticks and notes come back after reload.
+- **Example numbers (added by code on the page):** 3 voice notes 1:12 + 0:48 + 2:05 = 4:05; 6 photos
+  2.3 + 2.6 + 2.4 + 2.2 + 2.5 + 2.4 = 14.4 MB. The QR is a picture pattern only.
+- **Licences (checked 2026-12-08 on crates.io / the repos' LICENSE):** iroh 1.6.0 + iroh-relay 1.6.0, snow 0.10.3,
+  spake2 0.5.0-pre.0, mdns-sd 0.22.1, qrcode 0.15.0, tauri-plugin-barcode-scanner 3.0.0-alpha.3,
+  tauri-plugin-notification 2.8.1: MIT or Apache-2.0; rusqlite 0.43.0 MIT; Tailscale client and Headscale: BSD-3.
+  Said openly: the Tailscale *service* is a company's server (account needed); A1, A2, A4 need no account, and an iroh
+  relay only passes encrypted bytes. spake2's newest release is a pre-release (0.5.0-pre.0); the last stable is
+  0.4.0, to pin at build time.
+- **For MOCKUPS.md:** "Connect phone options — https://claude.ai/artifact/CAJjm464nhLacfHovRJpUc — waiting for picks".
+
+## Task 5 — Speaker pack: licences confirmed + About credits
+- **Status:** ✅ checked on the model pages 2026-12-08. Branch `helper/speaker-licences` (from `ccr-5c785bb2-q58uk9`
+  2092000). File changed: `app/engine/catalog/speakers.json` only (new fields `licence_check` {checked, shown, links},
+  `credit`; the CAM++ `licence` value).
+- **⚠ Said loudly: CAM++ zh+en is NOT CC-BY-4.0. Its page says "Apache License 2.0".** That still allows business
+  use (no change of model needed), but it means:
+  1. `app/desktop/src-tauri/tests/speaker_pack.rs:63` expects `["Apache-2.0", "MIT", "CC-BY-4.0"]` and will now fail.
+     It is the main session's file (not on Task 5's list), so I did not touch it: please change it to
+     `["Apache-2.0", "MIT", "Apache-2.0"]`.
+  2. Apache-2.0 asks that its text goes with the model. The converted copy we download
+     (`csukuangfj/speaker-embedding-models`) has **no LICENSE file**, so the About → Open-source licences screen should
+     show the Apache-2.0 text for CAM++ (the same 11,357-byte text as 3D-Speaker's LICENSE, sha256
+     `c71d239d…0ab4`, link below). I did not add a download for it: `speaker_pack.rs` only fetches the `files` lists,
+     and the app already ships the Apache-2.0 text for sherpa-onnx.
+- **Exactly as shown (checked 2026-12-08):**
+  | Part | Page | Shown there |
+  |---|---|---|
+  | Segmentation (the file we download) | https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/blob/9403a6902bb58e3d5ae8c7e77c3422de279db2e0/LICENSE | "MIT License — Copyright (c) 2022 CNRS" |
+  | Segmentation (original) | https://huggingface.co/pyannote/segmentation-3.0 (commit e66f3d3b) | card `license: mit`; LICENSE "MIT License — Copyright (c) 2023 CNRS" ("this model uses MIT license and will always remain open-source") |
+  | CAM++ zh+en advanced (chosen) | https://modelscope.cn/models/iic/speech_campplus_sv_zh_en_16k-common_advanced (master 6d377c98, tag v1.0.0 8f015938) | card `license: Apache License 2.0`; API `"License":"Apache License 2.0"` |
+  | CAM++ en VoxCeleb (the alternative I measured) | https://modelscope.cn/models/iic/speech_campplus_sv_en_voxceleb_16k | API `"License":"Apache License 2.0"` |
+  | 3D-Speaker code (makers of CAM++) | https://github.com/modelscope/3D-Speaker/blob/065629c313eaf1a01c65c640c46d77e61e9607b4/LICENSE | Apache License, Version 2.0 |
+- **About → Open-source licences: the credit text (also in `speakers.json` → `credit`):**
+  - *pyannote segmentation 3.0* — Alexis Plaquet, Hervé Bredin (CNRS, pyannote.audio). MIT License, © 2022–2023 CNRS.
+    ONNX conversion: k2-fsa/sherpa-onnx (Apache-2.0). https://huggingface.co/pyannote/segmentation-3.0
+  - *CAM++ speaker verification (zh + en, 16 kHz, advanced)* — Hui Wang, Siqi Zheng, Yafeng Chen, Luyao Cheng,
+    Qian Chen (3D-Speaker, Alibaba DAMO Academy). Apache License 2.0. Paper: arXiv:2303.00332.
+    https://modelscope.cn/models/iic/speech_campplus_sv_zh_en_16k-common_advanced · ONNX conversion: k2-fsa/sherpa-onnx
+    (Apache-2.0).
+  - *sherpa-onnx 2.0.3* — k2-fsa (Next-gen Kaldi). Apache License 2.0. https://github.com/k2-fsa/sherpa-onnx
+- **Nothing downloaded** for this check (page text and API answers only); sizes and checksums unchanged
+  (total 53,966,322 bytes).
+
+## Task 9 — "Not sure" per language: measured, nothing changed (Ali picks)
+- **Status:** ✅ measured 2026-12-08. `transcribe.py` NOT changed. Branch `helper/sure-per-language`. No new download:
+  600 more Arabic clips from the ar_eg **train** set already on disk (seed 9), same model and server as Task 1.
+- **How:** Arabic now 900 clips (300 test + 600 train; WER 11.40 %, 79 bad, 311 good), English 300 (as Task 1).
+  Each language split in half: **tune** (pick) / **held-out** (only checked after). Same rule as Task 1: catch the
+  most bad lines (WER ≥ 30 %) with ≤ 10 % good lines (WER ≤ 5 %) flagged on tune. `python3 -I sure_pick.py
+  cal_ar_eg.jsonl cal_en_us.jsonl cal9_ar_train.jsonl` prints every row below.
+- **Results on held-out (the honest number):**
+  | Option | Arabic: bad caught | Arabic: good flagged | English: good flagged |
+  |---|---|---|---|
+  | Before Task 1 (−0.35 / 0.12) | 1/39 = 2.6 % | 0 % | 0 % |
+  | A · today, one shared (−0.06 / 0.04) | 36/39 = **92.3 %** | 27/160 = **16.9 %** | 3/98 = 3.1 % |
+  | A2 · one shared, re-picked with the new clips (−0.06 / 0.07) | 36/39 = 92.3 % | 27/160 = 16.9 % | 3/98 = 3.1 % |
+  | **B · Arabic its own (−0.07 / 0.04), English stays (−0.06 / 0.04) — Recommended** | 33/39 = **84.6 %** | 13/160 = **8.1 %** | 3/98 = 3.1 % |
+  | C · both their own (ar −0.07 / 0.04, en −0.08 / 0.06) | 33/39 = 84.6 % | 13/160 = 8.1 % | 2/98 = 2.0 % |
+  (tune: A ar 38/40 caught, 11.3 % flagged; B ar 35/40, 7.3 %.)
+- **What it means for Ali:** with A, about **1 good Arabic line in 6** is coloured "not sure"; with B about **1 in 12**,
+  but 3 more bad lines in 39 slip through uncoloured (still shown, just not marked). A already breaks the 10 % rule on
+  Arabic held-out; B keeps it.
+- **Why B and not C:** English has only **1** bad clip in 300, so its own pick is tuned on one example; the 3.1 % →
+  2.0 % gain is 1 line in 98. Keep English as it is until there are more bad English clips.
+- **If Ali picks B:** in `transcribe.py` the two numbers become a small table by language (ar: −0.07 / 0.04, other:
+  −0.06 / 0.04), plus a test. That is the main session's file; I did not change it.
+- **📣 For the main session (found while measuring, not changed):** the speech server grew to **13.7 GB** and was
+  killed by the memory limit after ~180 clips in a row. Restarted with `-c 4096 -np 1 --cache-ram 0` it stayed at
+  **4.8 GB** for 420 clips. `app/engine/catalog/speech.json` sets `ctx-size 4096` but not `cache-ram` (llama-server's
+  default keeps up to 8 GB of old prompts). Worth adding `cache-ram` (e.g. 0 or 512) for speech on the PX13's
+  memory; measure there first. Transcripts are the same either way (the cache only saves re-reading).
+- **Said openly:** the 600 new clips were run in two parts because of that crash (same seed, the script resumes where
+  it stopped; no clip run twice). Speed here 4.7 s per Arabic clip, CPU in this cloud box, not the PX13.
+
+### Lesson (for LESSONS.md): One ruler for two languages is too strict for one and too loose for the other
+1. **Analogy:** a teacher marks "check this" on any answer written in shaky handwriting. One pupil always writes
+   shakily, even when right, so half his good answers get the mark; the other's never do. Fairer: learn each pupil's
+   normal handwriting first. **Real:** the speech model is naturally less confident in Egyptian Arabic, so a single
+   confidence line marks many correct Arabic lines "not sure". A separate line per language fixes that.
+2. **Key code** (`sure_pick.py`, shortened):
+   ```python
+   half = len(per) // 2 if "train" in path else 150      # first half picks, second half stays hidden
+   sets[lang] = (t + [c for c in per if c["i"] < half],    # tune: used to choose the numbers
+                 h + [c for c in per if c["i"] >= half])   # held-out: only checked afterwards
+   per = {lang: pick(t) for lang, (t, h) in sets.items()}  # one (mean, low) pair per language
+   print(show(f"held-out {lang} ", h, *th[lang]))          # the honest number: the hidden half
+   ```
+3. **Safety:** nothing leaves the laptop (clips and model are local); only measured, the app is unchanged until Ali
+   picks; numbers on the hidden half, never re-picked after seeing it.
+4. **How it looks:** a transcript where fewer correct Arabic lines are coral ("not sure"): today 27 of 160 good lines,
+   with B 13 of 160.
+5. **Practice task:** run `sure_pick.py` with only `cal_en_us.jsonl`. Why does it say almost nothing useful about
+   English? (Hint: count the bad lines.)
+6. **Terms:** threshold / الحد الفاصل · false alarm / إنذار كدّاب · held-out set / عينة مخبّية للاختبار ·
+   calibration / ضبط المقياس · memory limit / سقف الذاكرة
+
+## PDF app — step 1 of 3: the notes engine (Ali's R5 + N5 + C3, OK'd combined page)
+- **Status:** ✅ built and tested (2026-12-08). Steps 2 (PDF → Word/Excel, layout first) and 3 (the screen) are next.
+- **Branch:** `helper/pdf-app` (from `helper/pdf-options`).
+- **What it does (Ali's words → code):**
+  - "next to its sentence and given space" → each note belongs to a **sentence**; the page that has notes is made
+    220 pt wider (on the left for an Arabic page) and the note sits in that margin at its sentence's height. It never
+    covers the text. One placement rule (`notes_layout.js`) is shared by the screen and the saved copy, so both look the same.
+  - "when I open them next time it has the notes written neatly" → notes are kept in a notes file keyed by the PDF's
+    SHA-256 (written safely: temp file → replace, old copy kept as .bak). A note remembers its sentence by its words +
+    the words around it, so it finds it again even if the PDF changed a little (a page added, a line wrapped
+    differently, a word changed, a sentence repeated elsewhere).
+  - "save notes" + C3 "layout and format is the same" → **Save with notes** writes a NEW file "<name> (notes).pdf". The
+    original is never touched (SHA-256 checked before and after). Each page's own drawing is kept byte for byte (only
+    wrapped); the notes are added as a separate drawing beside it, the sentences highlighted. The new copy is read back
+    and checked; a copy that fails a check is deleted.
+- **Files (all new, in `app/sidecar/pdf/`):** `pdf_notes.py`, `notes_layout.js`, `test_pdf_notes.py`, `test_notes_layout.mjs`.
+  No new library (pypdfium2, pypdf, Pillow are already locked in `requirements.txt`).
+- **Shared file changed — main session please review:** `app/sidecar/library/library.py`, `pdf_page_text()` (the
+  shared PDF reader). Four objective bugs found by printing real PDFs; the change is small and backwards compatible:
+  1. **An emoji (👍) anywhere on a page sent the whole page down the "keep PDFium's order" fallback**, so every Arabic
+     word on it came out backwards. Cause: an emoji takes two of PDFium's places but one letter of its text. Fixed by
+     reading letter by letter (`_page_letters`), both halves in either order.
+  2. **A number touching an Arabic word was reversed** ("17.3متر" read as "3.71"). `_rtl_word` turns only the Arabic part.
+  3. **A list number at the start of an Arabic line read ".1" / ")b"** → put back as "1." / "b)".
+  4. New optional `skip=` argument: letters to leave out (the notes in a saved copy's margin are read apart).
+  `library` tests: 18 passed, 2 skipped (same as before).
+- **Numbers (before → after):**
+  | Test | Cases | Result |
+  |---|---|---|
+  | Sentence splitter, generator | 10,000 (83.8 % different shapes) | 90.45 % → **100 %** |
+  | Sentence splitter, held-out (seeds 800001+) | 2,500 (94.3 % shapes) | **100 %** |
+  | Finding a note's sentence again, generator | 9,401 (8 kinds of change) | 96.75 % → **99.99 %** |
+  | Same, held-out (seeds 900001+) | 2,342 | **99.96 %** |
+  | Margin placement rule (JS) | 10,000 + 2,500 held-out | **100 %** (3 planted bugs all caught) |
+  | Real printed PDFs (Chromium print, EN + AR), sentences found | 30 → 40 held-out | 42 % → 95.1 % → **96.2 %** held-out |
+  | Real PDFs, saved copy passes every check | 30 / 40 held-out | 8/10 → **40/40** held-out |
+  | Real PDFs, every note found again in the saved copy | 56 → 79 held-out | 10/16 → **79/79** held-out |
+  pytest `app/sidecar/pdf`: 6 passed (the real-PDF test runs when `PDF_BROWSER` is set).
+- **Said openly (test fixes, not code fixes):**
+  - The "word changed" anchor test expected "the most alike sentence anywhere", ignoring the neighbouring words, so it
+    expected a *different* similar sentence (the same rule with other numbers). Fixed in the test: the right answer is
+    the edited sentence in its own place, or an untouched word-for-word copy.
+  - The real-PDF test page ran Arabic and English sentences on inside ONE paragraph. Printed, the browser reorders such
+    wrapped lines for the eye and no reader can undo it. Real bilingual manuals keep one language per paragraph, so the
+    test does too (English words inside an Arabic sentence stay).
+- **Real bugs found and fixed in my own code on the way:** a wrapped unit ("t.") cut as a list item; "1." cut off its
+  list item; list items without a full stop joined (now "the next number" starts an item); headings found by the
+  letters' height failed on short lines (now the PDF's font size); notes joined into the page's own lines (so they could
+  not be found again) → the notes are a separate drawing and the page's own letters are counted; an "invisible text"
+  setting leaked into the notes and printed them **blank** → fixed, and a new **picture check** compares the drawn margin
+  with the notes as printed (planted the bug again: caught 40/40).
+- **Still open (honest):** ~4 % of real-PDF sentences are cut differently than written: an emoji right before an Arabic
+  full stop, and two bullet items run together when the gap between them is very small. Notes on them still save and
+  come back (79/79), they just cover a slightly different stretch. PDFium also gives some Arabic letters inside the notes
+  drawing the wrong place, so selecting note text in the saved copy can be off; the check reads the notes from the
+  printed strip instead.
+- **Next:** step 2 (PDF → Word with a layout check page by page, tables → Excel with formulas), then step 3 (the screen:
+  Edge-like tabs and toolbar, write / fill / sign, notes lane). Task 1 calibration is still running (523/600 clips).
+
+### Lesson (for LESSONS.md): Notes that stay beside their sentence
+1. **Analogy:** a sticky note on a book page falls off if you only remember "page 12, 3 cm from the top". Remember
+   the *sentence* and its neighbours instead ("after 'wear a helmet', before 'check the slings'"), and you can put the
+   note back even in a new printing of the book where everything moved. **Real:** each note stores its sentence, 32
+   letters before and after, and a fingerprint of the page. To find it again the code scores every candidate sentence:
+   how alike the words are + how alike the neighbours are.
+2. **Key code** (`pdf_notes.py`, `find_anchor`, shortened):
+   ```python
+   for p in range(len(pages)):                       # look on every page
+       ft, where = _folded_map(pages[p]["text"])     # text folded: أ=ا, ة=ه, spaces, Eastern digits
+       for m in re.finditer(re.escape(q), ft):       # the sentence word for word
+           a, b = where[m.start()], where[m.end() - 1] + 1
+           score = 2.5 + ctx(text, a, b) + home      # 2.5 = exact words; ctx 0–2 = same neighbours
+           ...                                       # home = +0.25 on the note's own page
+       for s in pages[p]["sentences"]:               # or a sentence ≥ 85 % alike (a word changed)
+           r = difflib.SequenceMatcher(None, _fold(s["text"]), q).ratio()
+           if r >= 0.85: score = 2 * r + ctx(...) + home
+   best = max(candidates)                            # ties → nearest page, then nearest place
+   ```
+   `ctx` squares each likeness, so a chance 40 % likeness counts 0.16 and real neighbours count 1.
+3. **Safety:** the original PDF is never written to (SHA-256 checked before and after). The new copy is read back:
+   same number of pages, each page's text exactly as before, every note drawn (picture check); if anything fails the
+   copy is deleted and the app says why. The notes file is written to a temp file and swapped in, with the last good
+   copy kept, so a crash never leaves broken notes. The notes file name is checked to be a 64-letter fingerprint, so a
+   bad name can't write outside the notes folder.
+4. **How it looks:** the page keeps its exact look; a pale strip is added beside it (left for Arabic pages) with each
+   note at its sentence's height and the sentence highlighted in yellow. Picture of the combined page:
+   https://claude.ai/artifact/AZxpWw5QRsf1itdYRCofXj (step 3).
+   ```
+   ┌──────────── page (unchanged) ───────────┐┌── margin 220 pt ──┐
+   │ Stop lifting when the wind is above …   ││                   │
+   │ ███Is the permit No. 857 still valid?███ ││ ▌Ask Hany for the │
+   │ Max. load at full extension is 1.3 t.   ││ ▌rigging plan     │
+   └─────────────────────────────────────────┘└───────────────────┘
+   ```
+5. **Practice task:** in `test_pdf_notes.py`, add a ninth kind of change to `make_anchor_case`: "two sentences swap
+   places". What should `find_anchor` answer? Run `python3 test_pdf_notes.py anchors 1 2000` and see if it agrees.
+6. **Terms:** anchor / مرساة (علامة بتربط الملاحظة بجملتها) · fingerprint, SHA-256 / بصمة الملف · fuzzy match / مطابقة
+   تقريبية · margin / هامش · reading order / ترتيب القراءة · right-to-left (RTL) / من اليمين للشمال · form XObject /
+   رسمة جوه الـPDF لوحدها · atomic write / حفظ مرة واحدة من غير نص نص · held-out test / اختبار على حالات جديدة متشافتش قبل كده.
+
+## Task 3 — PDF app options page (FULL_PLAN §9.2)
+- **Status:** ✅ options done; Ali picked; combined page waiting on his OK (2026-12-07)
+- **Branch:** `helper/pdf-options` (made from `helper/sure-calibration`, so it carries these notes)
+- **Files:** `mockups/pdf_options.html` (new), this file. `MOCKUPS.md` not touched (main session: please log it there).
+- **Link:** https://claude.ai/artifact/D15HZp7b5Sz28ZP2RF34Bc
+- **Groups and options (Recommended in bold):**
+  - R · Reading: R1 page + thumbnails, R2 scroll + contents + search, R3 reader + ✦ Ask panel, R4 two PDFs side by side, **R5 all in one (tabs, scroll, contents, Ask)**.
+  - W · Writing on the page: W1 type anywhere, W2 fill form boxes, W3 pen/highlighter/shapes, W4 signature + stamp, **W5 one toolbar with all four**.
+  - N · Notes: N1 sticky notes, N2 notes panel, N3 app folder, N4 library, **N5 panel + pick folder / library / new PDF at Save**.
+  - E · Pages + tools: E1 page grid, E2 offline tools board, E3 change printed text (re-adds totals, warns), **E4 grid + tools in one screen**.
+  - C · PDF → Word: C1 one converter, C2 two readers best page kept, **C3 C2 + page-by-page check and auto-fix**, C4 tables → Excel with formulas.
+- **Examples:** quote Q-2026-114 (100 t crane 6 × 950 = 5,700 + operator/rigger 6 × 120 = 720 + mob/demob 400 = **6,820 KWD**; total computed in the page's code from the rows), KOC lifting permit, 412-page operating manual p. 187 load chart. All marked as examples.
+- **Licences named per option:** pdf.js Apache-2.0, PDFium BSD-3 (pypdfium2 Apache-2.0/BSD-3), pdf-lib MIT, Docling MIT, python-docx MIT, openpyxl MIT, pypdf BSD-3, Pillow MIT-CMU. No MuPDF/PyMuPDF.
+- **Said openly:** FULL_PLAN §9.2 lists **pdf2docx** (built on PyMuPDF, AGPL) and **LibreOffice** (MPL-2.0) as converters. Both break the licence rule, so they are not in the options; the page says so.
+- **Checked:** Chromium at 1280 px light, 390 px dark, 360 px light: 0 script errors, nothing wider than the screen, 23 options, exactly 1 Recommended per group, tick + note → picks bar + localStorage (`pdf_picks`, try/catch) work. English only.
+- **Ali's picks (2026-12-07), his words kept:**
+  - **R5**: "And also allow me to edit and write and sign, everything and save notes and when I open them next time it has the notes written neatly and make it like Microsoft Edge in the other things"
+  - **W5**
+  - **N5**: "And they can be next to its sentence and given space if u understand what I mean"
+  - **E4**
+  - **C3**: "Most important thing is that the layout and format is the same"
+  - **C4**
+- **Combined page (waiting on Ali's OK):** https://claude.ai/artifact/AZxpWw5QRsf1itdYRCofXj (`mockups/pdf_combined.html`).
+  Six steps (Edge-like reader · write/fill/sign · notes beside their sentence with a widened margin · reopen neat + save ·
+  pages + tools · PDF → Word layout-first + Excel), each with "What I understood" lines U1–U12 (tick + note) and a final OK.
+  Two open questions to Ali on the page: is "given space" = the margin grows and the page moves over (U6)? Is "written
+  neatly" = handwriting also shown as neat typed text, ink kept (U7)?
+  Checked in Chromium at 1280 light, 800 dark, 390 dark, 360 light: 0 script errors, nothing wider than the screen,
+  picks bar + localStorage (`pdfc_picks`) work.
+- **Next:** Ali's OK (or changes) → build. Main session: please log both links + picks in `MOCKUPS.md`.
+
+## Task 2 — Speaker names engine (TR-U6)
+- **Status:** ✅ code + 10,000 tests + real measurement done (Ali OK'd install + run, 2026-12-07). Wiring into the screen is the main session's.
+- **Branch:** `helper/speaker-names` (made from `helper/sure-calibration`)
+- **Files:** `app/sidecar/transcribe/speakers.py`, `app/sidecar/transcribe/test_speakers.py`, `app/engine/catalog/speakers.json` (all new), this file.
+- **Built:**
+  - `assign(lines, turns)`: each line gets the speaker with the most time overlap (summed over that speaker's turns), `""` when none.
+    Rules: start > end read the other way round; broken times → nobody; touching edges don't count; zero-length turns never
+    count; a zero-length line takes whoever is talking at that moment; tie → the speaker whose turn started first, then name.
+    Input lists are not changed; lines keep order and keys.
+  - `diarize(wav_path, num_speakers=None, models=None)`: sherpa-onnx `OfflineSpeakerDiarization` (pyannote segmentation +
+    CAM++ fingerprints), names "Speaker 1, 2…" in order of first appearance. Reads WAV with `transcribe.read_wav`; numpy
+    optional (not in the app's Python). **Not run yet.**
+  - `der(truth, guess)`: diarization error rate on 10 ms steps, best name matching.
+  - `speakers.json`: segmentation `model.onnx` (MIT, commit `9403a690…`, 5,992,913 B), CAM++ VoxCeleb (commit `7829dca2…`,
+    29,596,979 B; zh+en "advanced" kept as the alternative to measure), sherpa-onnx 2.0.3 + sherpa-onnx-core 2.0.3 win_amd64
+    cp313 wheels (Apache-2.0). Sizes + SHA-256 from the HF/PyPI APIs. **Total 55.3 MB** (task said ≈40 MB: the Windows
+    core wheel alone is 17.2 MB).
+- **Numbers (assign):** 10,000 generated cases (seeds 1–10,000): **10,000 pass (100 %)**, shapes 99.2 %. Held-out 2,500
+  (seeds 900,001–902,500): **2,500 pass**, shapes 99.8 %. pytest keeps a 2,500 sample at 100 %. HARD parts and how often they
+  appear in the 10,000: touching edges 8,640, times as text 8,464, zero-length lines 7,182, edge-matching lines 7,152,
+  Arabic-digit times 6,407, overlapping turns 6,073, zero-length turns 5,886, reversed lines 4,319, broken lines 3,550,
+  unsorted turns/lines ~3,000 each, reversed turns 1,769, broken turns 531, turns with no name 389.
+- **The test catches real bugs:** 3 planted bugs, all caught on the 2,500 sample (touching counts as overlap: 1,361 fails;
+  tie by name only: 19; no start/end swap: 176).
+- **Said openly (test fix):** the first 10,000 run gave 9,952 / 10,000. All 48 fails were the **test's** fault: its
+  answer-checker didn't swap a line whose start > end (the generator makes such lines next to turns at negative times).
+  The rule says swap, so the checker now swaps. `speakers.py` was not changed for this.
+- **pytest:** `python3 -m pytest app/sidecar/transcribe -q` → 9 passed, 1 skipped (the real test, without the models).
+- **Real measurement (2026-12-08, sherpa-onnx 2.0.3 pinned, CPU 4 cores, no numpy, both model files checked by SHA-256):**
+  FLEURS has **no speaker id**, so two different people are made sure by gender (one man + one woman, alternating 2–4
+  times, 0.3–1.5 s pauses); 25 % of mixes are one person. `ar_eg` test has women only, so its men come from the
+  `ar_eg` train set. Scored with the usual 0.25 s collar; the truth is trimmed to where the voice is.
+  | Mixes | Model | Count right | Lines named right | DER |
+  |---|---|---|---|---|
+  | 100, seed 11, untouched levels | CAM++ VoxCeleb | 87 % | 90.7 % | 16.7 % |
+  | 100, seed 11, untouched levels | CAM++ zh+en | 90 % | 91.5 % | 16.0 % |
+  | 100, seed 12, untouched levels | VoxCeleb / zh+en | 84 % / 86 % | 88.7 % / 89.5 % | 17.5 % / 17.2 % |
+  | 100, seed 11, realistic levels | both (same) | 98 % | 98.4 % | 11.7 % |
+  | **100 held-out, seed 12, realistic levels** | **zh+en (chosen)** | **98 %** (Arabic 97.8, English 98.1) | **97.7 %** | **12.7 %** |
+  People mixed up: **0 %** in every run. Errors left: 2 of 100 two-person mixes heard as one person; the rest of the DER
+  is short pauses inside read sentences (counted as speech in the truth).
+- **Said openly (test fix #2):** the first runs were weak in English (count right 78 %). Cause: some FLEURS `en_us`
+  clips are ~40 dB quieter than others (peak −55…−60 dB vs −15…−20 dB): the quiet voice was simply not heard. No real
+  call has a 40 dB gap, so the mix maker now sets each clip to the same loudness and then adds a random 0–12 dB gap
+  (someone further from the phone). The untouched-level numbers stay in the table; `... real ... raw` still runs them.
+- **Model chosen:** CAM++ zh+en "advanced" (28.3 MB): same as VoxCeleb on realistic mixes, slightly better untouched,
+  1.3 MB smaller. `speakers.json` updated: pack total **53.97 MB**.
+- **Speed (this cloud box, while the speech test also ran):** ≈2–3 s for a 20–30 s mix.
+- **Open:** (1) confirm CAM++'s licence on its model page; (2) wiring into transcriber_desk / the screen is the main
+  session's; (3) measure on the PX13 at real speed; (4) a real 3-person test needs recordings with known speakers
+  (FLEURS can only guarantee 2 by gender).
+
+### Lesson (for LESSONS.md): Telling voices apart, and giving each line its speaker
+1. **Analogy:** a meeting's minutes-taker who can't see the room. First they notice *when* a voice starts and stops; then,
+   for each stretch, they compare the voice to the ones heard before ("sounds like the first man"); last, each written
+   line gets the name of whoever was talking longest while it was said.
+   **Real explanation:** a small model (segmentation) marks speech; a second (CAM++) turns each stretch into a "voice
+   fingerprint" (embedding / بصمة صوت), a list of numbers; fingerprints that are close are grouped (clustering / تجميع)
+   as one speaker. `assign()` then matches transcript lines to these turns by overlap in time.
+2. **Key code** (`speakers.py`):
+   ```python
+   for s, e, who in ts:                       # turns, sorted by start time
+       if s > b or (s == b and b > a):        # this turn starts after the line ends: no later one can overlap
+           break
+       share = (min(b, e) - max(a, s)) if b > a else (1.0 if s <= a < e else 0.0)  # shared seconds; a 0-length line: "talking right then?"
+       if share > 0:                          # touching edges share 0 seconds: they don't count
+           got[who] = got.get(who, 0.0) + share   # add up all turns of the same person
+           first.setdefault(who, s)           # when this person first spoke in the line (for ties)
+   best = min(got, key=lambda w: (-round(got[w], 9), first[w], w)) if got else ""  # most time, then earliest, then name
+   ```
+3. **Safety:** the recording never leaves the laptop; the pack downloads only after Ali says yes and every file is
+   checked by size + SHA-256 before use. Broken times never crash: that line just gets no name. A wrong name is a
+   *label*, never a change to the text; Ali can rename speakers. Licences: MIT + Apache-2.0 + CC-BY-4.0 (credit in About).
+4. **How it looks:** `Speaker 1  0:00  يا باشمهندس الونش الـ 100 طن وصل…` / `Speaker 2  0:13  تمام، استخدم الألواح…`
+   (see R2 on `mockups/transcriber_options.html`).
+5. **Practice task for Ali:** two turns: Hany 0–5 s, Ali 5–9 s. Which name does a line from 4 s to 8 s get, and why?
+   (Answer: Ali: 3 s with Ali vs 1 s with Hany.) Then: what does a line from 9 s to 12 s get? (Nobody, `""`: it only touches.)
+6. **Terms:** speaker diarization / "مين اتكلم امتى"; embedding / بصمة الصوت (أرقام); clustering / تجميع؛ overlap / تداخل
+   في الوقت؛ tie / تعادل؛ held-out set / اختبار بأرقام جديدة محدش شافها.
+
+## Task 1 — "Not sure" calibration (`SURE_MEAN`, `SURE_LOW`)
+- **Status:** ✅ done 2026-12-08 (Ali's OK to run the speech server: "Okay do both tasks", 2026-12-07)
+- **Change:** `SURE_MEAN` −0.35 → **−0.06**, `SURE_LOW` 0.12 → **0.04** (`transcribe.py`, with a comment saying where
+  they come from). New helper `app/sidecar/transcribe/sure_pick.py` (the picker, so anyone can re-run it).
+  pytest `app/sidecar/transcribe`: 6 passed.
+- **How:** the real speech model (Qwen3-ASR-1.7B Q8_0, llama-server b12966, CPU, 4 threads in this cloud box — not
+  the PX13) on 300 FLEURS test clips per language (seed 7). Per clip: WER, `mean` (average log-chance of the tokens),
+  `low` (share of tokens under 50 % chance). Clips 0–149 = **tune** (pick), 150–299 = **held-out** (only checked
+  after). Bad = WER ≥ 30 %, good = WER ≤ 5 %. Rule: catch the most bad lines with at most 10 % of good lines flagged
+  on tune; grid mean −2.00…0, low 0…1.
+- **Results (before → after):**
+  | Set | Bad lines caught | Good lines flagged (false alarm) |
+  |---|---|---|
+  | Tune, both | 1/12 = 8 % → **12/12 = 100 %** | 0 % → 3.0 % |
+  | **Held-out, both** | **1/9 = 11 % → 9/9 = 100 %** | **0 % → 10.3 % (18/174)** |
+  | Held-out Arabic (ar_eg) | 1/9 → 9/9 | 0 % → **19.7 % (15/76)** |
+  | Held-out English (en_us) | 0/0 (no bad clip) | 0 % → 3.1 % (3/98) |
+  Whole runs: Arabic WER 9.31 % (20 bad, 139 good of 300), English WER 4.43 % (1 bad, 200 good); 4.5 / 5.3 s per
+  clip here (not a PX13 speed).
+- **Honest reading:** the old thresholds almost never said "not sure" (they caught 1 bad line in 21). The new ones catch
+  every bad line in both sets, but on held-out Arabic about 1 good line in 5 is also marked "not sure". Only 21 bad
+  clips exist in 600 (English has 1), so the numbers are small; the pick is on tune only and I did NOT re-pick after
+  seeing held-out. If Ali finds too many coral lines in Arabic, the next step is separate thresholds per language
+  (needs more Arabic bad clips, e.g. the ar_eg train set I already have for the speaker test) — Ali's choice.
+- **Branch:** `helper/sure-calibration` (made from `ccr-5c785bb2-q58uk9` at c6a9999)
+- **Files I change:** `app/sidecar/transcribe/transcribe.py` (only `SURE_MEAN`, `SURE_LOW` and their comment), this file.
+
+### Progress log
+- 2026-12-07: branch made. llama.cpp release binaries can't be downloaded in this cloud box (github.com release
+  pages return 403), so `llama-server` is **built from source at tag `b12966`** (commit `9a811bab3c42…`), CPU only.
+  Downloading `Qwen3-ASR-1.7B-Q8_0.gguf` + `mmproj-Qwen3-ASR-1.7B-Q8_0.gguf` at commit `3b2c2958…` and FLEURS
+  `ar_eg` + `en_us` test clips.
+- 2026-12-07: downloads done. Both model files match the SHA-256 in `app/engine/catalog/speech.json`
+  (`cd5f5ce9…`, `24eaf9a9…`). FLEURS test: `ar_eg` 428 clips, `en_us` 647 clips. Plan: per language one
+  `asr_eval.py chat:` run of 300 clips (seed 7): the first 150 pick the thresholds, the other 150 are the held-out check.
+  "Bad" clip = WER ≥ 30 %, "good" clip = WER ≤ 5 %; pick = most bad caught with ≤ 10 % of good flagged.
+- 2026-12-07: ⏸ **Paused — Ali: "don't build until I give you permission."** The `llama-server` build had already
+  finished (exit 0) when he said it; it has **not been run** and nothing more is built. Waiting on Ali's OK before
+  using it (or deleting it). `SURE_MEAN` / `SURE_LOW` are unchanged.
+- 2026-12-07: Ali said "continue with all your tasks". Starting `llama-server` was then **blocked by the safety
+  check**: that message isn't a clear enough OK after his "don't build until I give permission". Not worked around.
+  ⏸ Still waiting for Ali to say plainly "yes, run llama-server". Did Task 3 meanwhile.
+- 2026-12-07: Ali: "Okay do both tasks" → server started (`--alias speech`, port 8090, local only). The first run was
+  stopped by the cloud box's 30-minute limit and its results lost, so the run was restarted with each clip saved as it
+  finished (resumable).
+- 2026-12-08: 600/600 clips done, 0 errors. Picked and set the thresholds (above).
+
+### Not sure re-check (main session, 2026-12-08)
+Ali asked to improve the "not sure" marks ("1 in 5 good Arabic lines flagged"). Re-ran the real speech model
+(Qwen3-ASR-1.7B Q8_0, llama-server b12966, CPU) on more FLEURS clips and kept every token's score
+(`sure_runs.py`), then tried every pair of 7 measures with one cut-off each (`sure_check.py`).
+Rules were picked on the tune set only (Arabic train 700 clips + English test i<150), then checked once on
+held-out (Arabic test 428 clips + English test i>=150). 0 clips failed to run.
+
+| Rule | Arabic held-out: bad caught | Arabic: good flagged | English held-out: good flagged |
+|---|---|---|---|
+| Now (mean >= -0.06, low <= 0.04) | 26/27 (96.3 %) | 23/195 (11.8 %) | 3/98 (3.1 %) |
+| Best equal-weight pick (mean >= -0.07, wlow <= 0.09) | 25/27 (92.6 %) | 12/195 (6.2 %) | — |
+| Best that catches as many bad lines as now | same as now | same as now | — |
+
+Decision: **keep the rule.** The "19.7 %" came from 150 clips; on 428 held-out clips it is 11.8 %.
+Every rule that flags fewer good lines misses more bad ones, and a missed wrong line is worse than an extra
+coral line. English had only 1 bad clip in 300, too few to fit its own rule, so it stays on the same one.
+Next ways to do better (not built): marking single words rather than whole lines (needs a mock-up), and the
+PX13 run with Ali's own voice notes.
+
+### Lesson (for LESSONS.md): Teaching the app when to say "I'm not sure"
+1. **Analogy:** a new employee who answers every question with the same confidence is dangerous; you want them to
+   say "let me check" exactly when they are likely wrong. We graded 600 of their answers, then set the point where
+   their own doubt means "check this". **Real:** the speech model gives each word a chance; we turned those into two
+   numbers per line and picked the cut-offs on half the clips, then checked them on the other half.
+2. **Key code** (`transcribe.py`):
+   ```python
+   SURE_MEAN = -0.06   # average log-chance of the line's tokens must be at least this
+   SURE_LOW = 0.04     # and at most 4 % of its tokens may be under a 50 % chance
+   def is_sure(r):     # False → the line is shown in coral with ▶ (listen again)
+       return r.get("mean", 0.0) >= SURE_MEAN and r.get("low", 0.0) <= SURE_LOW
+   ```
+   `sure_pick.py` tries every pair on the tune half and keeps the one with the most bad lines caught minus good lines
+   flagged, never more than 10 % flagged.
+3. **Safety:** this only colours lines; it never changes or hides words. Picking on one half and checking on the other
+   keeps us from fooling ourselves. All clips and the model ran on the machine; nothing was sent anywhere.
+4. **How it looks:** a transcript line the model doubts is coral with a ▶ to replay that moment (the screen is unchanged; only how often it appears changes).
+   ```
+   [00:12] Ahmed:  The crane arrives at seven.
+   [00:15] Ali:  ▶ الونش هيوصل الساعة سبعة ونص      ← coral: "not sure", listen again
+   ```
+5. **Practice task:** run `python3 -I app/sidecar/transcribe/sure_pick.py` on the two result files with `MAX_FA = 0.05`
+   and compare caught / false alarms with the 10 % version.
+6. **Terms:** threshold / حد فاصل · calibration / معايرة · false alarm / إنذار كاذب · held-out set / مجموعة اختبار
+   محجوزة · WER (word error rate) / نسبة الكلمات الغلط · log-probability / لوغاريتم الاحتمال (قد إيه الموديل واثق).

@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "tester-screens",
+  "description": "T1 tester build only: checked screens served from the app's own tester:// folder get the same basic features as the installer's screens. Nothing more. Only the tester build serves this address.",
+  "windows": ["main"],
+  "remote": { "urls": ["http://tester.localhost/*", "tester://localhost/*"] },
+  "permissions": ["core:default"]
+}

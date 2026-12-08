@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Libraries: options</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a product mock-up page in the app's own agreed look
+   IDEA code runner, maths solver, files, memory, skills: 4 looks each, exact parts by code
+   PICTURE each option is the app window answering one real question, numbers from the real engine
+   COLOUR N5: white glass + gold buttons by day, Nile teal-black by night, coral for "needs you"
+   TYPE IBM Plex Sans + IBM Plex Sans Arabic
+   LAYOUT one column of options, each = header + window + note; sticky picks bar at the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.12));--blue:light-dark(#2563eb,#7aa7ff);--violet:light-dark(#7c3aed,#a78bfa);--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:120px}
+[dir=rtl] body,[dir=rtl] .w{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",system-ui,sans-serif}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+.lead{max-width:70ch;color:var(--mute);margin:0}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+.lang{display:flex;gap:6px}
+button{font:inherit;cursor:pointer}
+.lang button,.chip{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px}
+.lang button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:transparent}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.fact b{display:block;font-size:20px;white-space:nowrap}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:12px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:22px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold)}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 12px;max-width:80ch}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.lang button:focus-visible,.oh input:focus-visible,.w button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* the app window */
+.w{display:grid;grid-template-columns:56px 190px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{grid-row:1/3;background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff}
+.sd{background:var(--side);color:#dcecea;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.sd .nb{background:#e9b949;color:#1a1406;border-radius:9px;text-align:center;padding:7px;font-weight:600}
+.sd small{color:#8fb3b0;margin-top:8px;font-size:12px}
+.sd span{padding:6px 8px;border-radius:7px}
+.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:18px;display:flex;flex-direction:column;gap:14px;min-height:430px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}
+.st b{color:var(--teal)}
+.mt{font-size:22px;font-weight:600;margin:0;line-height:1.2}
+.ms{color:var(--mute);margin:-8px 0 0}
+.card{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.grow{flex:1 1 12em}
+.name{font-weight:600}
+.sub{color:var(--mute);font-size:13px}
+.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;white-space:nowrap}
+.t-ok{background:var(--teal2);color:var(--teal)}.t-dl{background:var(--gold2);color:var(--gold)}.t-av{background:var(--soft);color:var(--mute);border:1px solid var(--line)}.t-warn{background:var(--coral2);color:var(--coral)}
+.btn{border:0;border-radius:9px;padding:8px 14px;min-height:38px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--gold)}
+.mem{display:flex;height:46px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--soft)}
+.mem>i{display:flex;align-items:center;padding:0 8px;font-style:normal;font-size:12px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden}
+.ghost{background:repeating-linear-gradient(135deg,var(--gold2) 0 8px,transparent 8px 16px)!important;color:var(--gold)!important;border-inline-start:2px dashed var(--gold)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-inline-end:6px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.seat{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--soft);display:flex;flex-direction:column;gap:6px}
+.seat .tag{align-self:flex-start}
+.seat h4{margin:0;font-size:13px;color:var(--mute);font-weight:500}
+.check{font-size:13px;padding:8px 10px;border-radius:9px;background:var(--teal2);color:var(--teal)}
+.check.bad{background:var(--coral2);color:var(--coral)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12px;color:var(--mute);font-weight:500}
+td.r,th.r{text-align:end}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.step{border-radius:10px;padding:8px 10px;border:1px solid var(--line);font-size:13px}
+.step.done{background:var(--teal2);color:var(--teal)}.step.now{background:var(--gold2);border-color:var(--gold);font-weight:600}
+.ask{border:1px solid var(--gold);background:var(--gold2);border-radius:12px;padding:12px}
+.scroll{overflow-x:auto}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:14px}
+@media(max-width:860px){.w{grid-template-columns:48px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(max-width:600px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.mn{padding:12px}.hide-s{display:none}table{font-size:13px}}
+.you{align-self:flex-end;background:var(--gold2);border:1px solid color-mix(in srgb,var(--gold) 35%,transparent);border-radius:14px;padding:8px 14px;max-width:80%}
+.ans{display:flex;flex-direction:column;gap:8px}
+.meta{font-size:12px;color:var(--mute)}
+.web{border:1px solid var(--teal);background:var(--teal2);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.web b{color:var(--teal)}
+.sent{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:var(--win);border:1px dashed var(--line);border-radius:8px;padding:4px 8px;direction:ltr;unicode-bidi:plaintext}
+.src{display:flex;flex-wrap:wrap;gap:6px}
+.src span{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;background:var(--win)}
+.warnc{border:1px solid var(--coral);background:var(--coral2);border-radius:12px;padding:10px 12px}
+.comp{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--win);margin-top:auto}
+.comp .ph{flex:1;color:var(--mute)}
+.globe{border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:var(--win);color:var(--ink);white-space:nowrap}
+.globe.hot{border-color:var(--teal);background:var(--teal2);color:var(--teal);box-shadow:0 0 0 4px var(--teal2)}
+.ex{font-size:12px;color:var(--coral)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.mini{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--soft)}
+.mini h5{margin:0;font-size:12px;color:var(--mute);font-weight:500}
+.toggle{display:flex;gap:8px;align-items:center;font-size:13px}
+.toggle i{width:34px;height:20px;border-radius:99px;background:var(--teal);position:relative;display:inline-block}
+.toggle i::after{content:"";position:absolute;inset-block-start:3px;inset-inline-end:3px;width:14px;height:14px;border-radius:50%;background:#fff}
+.und{border:1px solid var(--gold);background:var(--gold2);border-radius:12px;padding:12px 16px}.und li{margin:4px 0}.lay{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start;margin-top:24px}@media(max-width:900px){.lay{grid-template-columns:minmax(0,1fr)}}.chk{color:var(--teal)}.unsure{color:var(--coral)}
+</style>
+<style>
+.lib{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:12px}
+.lib .col{display:flex;flex-direction:column;gap:6px}
+.libi{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--soft);display:flex;justify-content:space-between;gap:8px}
+.libi.on{border-color:var(--gold);background:var(--gold2)}
+.book{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:8px 2px}
+.cover{width:34px;height:44px;border-radius:4px;background:linear-gradient(160deg,var(--teal),#0b3b3f);color:#fff;font-size:11px;display:grid;place-items:center;font-weight:700}
+.cover.g{background:linear-gradient(160deg,#c99a1d,#6b4d05)}
+.cite{display:inline-flex;gap:4px;align-items:center;border:1px solid var(--teal);background:var(--teal2);color:var(--teal);border-radius:999px;padding:0 8px;font-size:12px;white-space:nowrap;cursor:pointer}
+.sup{font-size:11px;vertical-align:super;color:var(--teal);font-weight:700}
+.pagev{border:1px solid var(--line);border-radius:10px;background:light-dark(#fffdf7,#0f1c1f);padding:14px 16px;font-size:13px;line-height:1.7;position:relative}
+.pagev .pn{position:absolute;inset-block-end:6px;inset-inline-end:10px;font-size:11px;color:var(--mute)}
+mark{background:color-mix(in srgb,#e9b949 45%,transparent);color:inherit;border-radius:3px;padding:0 2px}
+.split{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;align-items:start}
+.perbook{border-inline-start:3px solid var(--teal);padding:4px 10px;display:flex;flex-direction:column;gap:4px}
+.perbook.none{border-color:var(--line);color:var(--mute)}
+.chipbox{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--gold);background:var(--gold2);border-radius:999px;padding:2px 10px;font-size:13px;white-space:nowrap}
+.prog{display:flex;flex-direction:column;gap:6px}
+.comp{flex-wrap:wrap}.comp .ph{flex:1 1 8em}
+@media(max-width:700px){.lib,.split{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <div class="top"><div><h1 id="h1"></h1><p class="lead" id="lead"></p></div></div>
+  <div class="facts" id="facts"></div>
+  <div id="opts"></div>
+  <p class="sample" id="sample"></p>
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<script>
+{
+const FACTS=[["Engine","built + tested"],["Right page first","98.7 % of 10,000"],["Right page in top 3","99.95 %"],["Citation check","10,000 cases · 0 wrong"]];
+const side=(on)=>`<div class="sd"><span class="nb">+ New chat</span><small>Chats</small><span class="${on?"":"on"}">Outrigger check</span><span>Quote Al-Sayer</span><small>Features</small><span class="${on==="lib"?"on":""}">📚 Libraries</span><span>Models</span><span>Skills</span><span>Memory</span><span>What happened</span><span>Settings</span></div>`;
+const win=(body,on)=>`<div class="w"><div class="rl"><i style="background:#946b00">S</i><i style="background:#0f766e">☰</i><i style="background:#2563eb">✦</i></div>${side(on)}<div class="mn">${body}</div><div class="st"><span>Engine <b>ready</b></span><span>Crane manuals · 18 books · 4,212 pages</span><span>Everything on this laptop</span></div></div>`;
+const you=t=>`<div class="you">${t}</div>`;
+const sub=t=>`<div class="sub">${t}</div>`;
+const mt=(t,s)=>`<p class="mt">${t}</p>${s?`<p class="ms sub">${s}</p>`:""}`;
+const Q="What must I check before setting the outriggers?";
+const B1="Mobile Crane Operating Manual", B2="Rigging and Lifting Handbook", B3="Site Safety Rules 2024";
+const cite=(b,p)=>`<span class="cite">📖 ${b} · p. ${p}</span>`;
+const comp=(chip)=>`<div class="comp">${chip?`<span class="chipbox">📚 ${chip} ✕</span>`:""}<span class="ph">Ask anything…</span><span class="globe">📚</span><span class="btn">Send</span></div>`;
+const PAGE=(hi=true)=>`<div class="pagev"><b>4.3 Setting up on site</b><br>Before the outriggers are extended, the operator walks the area. ${hi?"<mark>":""}The ground under each outrigger pad must be firm and level; soft ground, fresh fill and covered trenches are not accepted.${hi?"</mark>":""} Use the pads supplied with the crane. ${hi?"<mark>":""}Keep at least 1 m between a pad and the edge of any excavation.${hi?"</mark>":""} Check that no overhead power line is inside the working radius.<span class="pn">p. 42</span></div>`;
+const checks=`<div class="check">✓ Code checked: every 📖 is a real page of a real book in this library · each sentence is found on its page · the number (1 m) is on p. 42</div>`;
+const ans1=`<div class="ans"><div>Check three things first:</div><div>1. The ground under each pad is firm and level. Soft ground, fresh fill and covered trenches are not accepted. ${cite(B1,42)}</div><div>2. Each pad is at least 1 m from the edge of any excavation. ${cite(B1,42)}</div><div>3. No overhead power line is inside the working radius. ${cite(B3,7)}</div>${checks}<div class="meta">From 📚 Crane manuals · 3 of 18 books had something · read in 2.1 s · nothing sent</div></div>`;
+
+// ---------- L: where you ask, how the answer looks ----------
+const L1=()=>win(`${you(Q)}${ans1}${comp("Crane manuals")}`);
+const L2=()=>win(`${mt("📚 Libraries","Each library is kept apart · stored only on this laptop")}<div class="lib"><div class="col"><div class="libi">History <span class="sub">12</span></div><div class="libi">Fiqh <span class="sub">31</span></div><div class="libi on"><b>Crane manuals</b> <span class="sub">18</span></div><div class="libi">Architecture <span class="sub">6</span></div><div class="libi">Design <span class="sub">9</span></div><span class="btn g">+ New library</span></div><div class="col"><div class="comp" style="margin:0"><span class="ph">Ask Crane manuals…</span><span class="btn">Ask</span></div>${you(Q)}${ans1}</div></div>`,"lib");
+const L3=()=>win(`${you(Q+" Give me everything the books say.")}<div class="ans"><div class="sub">Each book, then combined · 18 books read · 3 had something</div><div class="perbook"><b>${B1}</b><div>Firm, level ground under each pad; nothing soft or freshly filled; 1 m from any excavation edge. ${cite(B1,42)} Use the crane's own pads. ${cite(B1,42)}</div></div><div class="perbook"><b>${B2}</b><div>Spread the load with timber mats if the ground is doubtful. ${cite(B2,118)}</div></div><div class="perbook"><b>${B3}</b><div>No overhead power line inside the working radius. ${cite(B3,7)}</div></div><div class="perbook none">15 other books: nothing about outriggers</div><div><b>Together:</b> firm level ground, the crane's pads (timber mats if unsure), 1 m from excavations, no power lines in reach.</div>${checks}</div>${comp("Crane manuals")}`);
+const L4=()=>win(`<div class="split"><div class="col" style="display:flex;flex-direction:column;gap:10px">${you(Q)}${ans1}</div><div class="col" style="display:flex;flex-direction:column;gap:8px"><div class="row"><b class="grow">${B1}</b><span class="sub">p. 42 of 236</span></div>${PAGE()}<div class="row"><span class="btn g">‹ Previous 📖</span><span class="btn g">Next 📖 ›</span><span class="btn g">Open the book</span></div></div></div>`);
+const L5=()=>win(`<div class="split"><div class="col" style="display:flex;flex-direction:column;gap:10px">${you(Q)}${ans1}<div class="row"><span class="btn g">Everything each book says</span></div>${comp("Crane manuals")}</div><div class="col" style="display:flex;flex-direction:column;gap:8px"><div class="row"><b class="grow">${B1}</b><span class="sub">p. 42</span></div>${PAGE()}<div class="row"><span class="btn g">‹ 📖</span><span class="btn g">📖 ›</span><span class="btn g">Open in 📚 Libraries</span></div></div></div>`);
+
+// ---------- C: how a citation looks ----------
+const ctext=(f)=>`<div class="ans"><div>The ground under each pad must be firm and level${f(B1,42,1)}. Keep each pad at least 1 m from an excavation edge${f(B1,42,1)}. No overhead power line may be inside the working radius${f(B3,7,2)}.</div>`;
+const C1=()=>win(`${you(Q)}${ctext((b,p)=>` [${b}, p. ${p}]`)}${checks}</div>`);
+const C2=()=>win(`${you(Q)}${ctext((b,p,n)=>`<span class="sup">[${n}]</span>`)}<div class="src"><span>[1] ${B1} · p. 42</span><span>[2] ${B3} · p. 7</span></div>${checks}</div>`);
+const C3=()=>win(`${you(Q)}${ctext((b,p)=>` ${cite(b,p)}`)}${checks}</div>`);
+const C4=()=>win(`${you(Q)}${ctext((b,p)=>` ${cite(b,p)}`)}<div class="card"><div class="sub">Tap 📖 → the page opens with the sentence marked:</div>${PAGE()}</div>${checks}</div>`);
+
+// ---------- B: putting books in ----------
+const prog=`<div class="card prog"><div class="row"><b class="grow">Adding 3 books to Crane manuals</b><span class="sub">2 of 3</span></div><div class="bar"><i style="width:68%"></i></div>${sub("✓ Mobile Crane Operating Manual · 236 pages read")}${sub("✓ Rigging and Lifting Handbook · 310 pages read · 14 pages are pictures (scanned) → can be read later with OCR")}${sub("… Site Safety Rules 2024 · page 12 of 40")}${sub("The books are not changed or moved: only their text is kept, in this library's own file")}</div>`;
+const B_1=()=>win(`${mt("📚 Crane manuals","18 books · 4,212 pages")}<div class="row"><span class="btn">+ Add books…</span><span class="btn g">+ A folder…</span><span class="sub">or drop PDF, Word or text files here</span></div>${prog}`,"lib");
+const B_2=()=>win(`${mt("📚 Crane manuals","Watching Documents › Super App › Libraries › Crane manuals")}<div class="card">${sub("Put a book in this folder and it's added by itself. Take it out → it leaves the library (asks first).")}<div class="row" style="margin-top:6px"><span class="btn g">Open the folder</span><span class="toggle"><i></i> Watch the folder</span></div></div>${prog}`,"lib");
+const B_3=()=>win(`${you("Add these to my crane manuals <span class=\"chipbox\">📁 Manuals 2024 · 3 PDFs</span>")}<div class="ask"><b>Add 3 books to 📚 Crane manuals?</b>${sub("586 pages in all · about 1 minute · nothing leaves the laptop")}<div class="row" style="margin-top:8px"><span class="btn">Add</span><span class="btn g">Another library…</span><span class="btn g">Cancel</span></div></div>`);
+const B_4=()=>win(`${mt("📚 Crane manuals","18 books · 4,212 pages")}<div class="row"><span class="btn">+ Add books…</span><span class="btn g">+ A folder…</span><span class="toggle"><i></i> Watch its folder</span></div>${prog}<div class="book"><span class="cover">MC</span><div><div class="name">${B1}</div>${sub("236 pages · added 7 Dec")}</div><span class="btn g">Remove…</span></div><div class="book"><span class="cover g">RL</span><div><div class="name">${B2}</div>${sub("310 pages · 14 need OCR")}</div><span class="btn g">Remove…</span></div><div class="sub">Also from the chat: “add these to my crane manuals” → asks first</div>`,"lib");
+
+const GROUPS=[
+{g:"L · Where you ask, and how the answer looks",d:"The engine is built: it reads each page, finds the right page even when the Arabic is spelled another way, and code checks every citation before you see it.",o:[
+  {c:"L1",t:"Ask in the chat, pick a library",d:"A 📚 chip in the chat box chooses the library. The answer comes in the chat with its book + page.",v:L1},
+  {c:"L2",t:"Its own Libraries screen",d:"Libraries on the left (kept apart), an ask box on top, answers on that page.",v:L2},
+  {c:"L3",t:"Each book, then combined",d:"For complete answers: what each book says, then everything together. Books with nothing are listed too.",v:L3},
+  {c:"L4",t:"The page opens beside the answer",d:"Tap a 📖 and the real page opens on the right, the sentence marked. Previous / next citation.",v:L4},
+  {c:"L5",rec:1,t:"L1 + L2 + L3 + L4 together",d:"Ask from the chat or the Libraries screen; the page opens beside the answer; “Everything each book says” when you want it all.",v:L5}]},
+{g:"C · How a citation looks",d:"Every citation is checked by code: real book, real page, quotes word-for-word, numbers on the page.",o:[
+  {c:"C1",t:"Written in the text",d:"[Book, p. 42] after the sentence. Plain, easy to copy.",v:C1},
+  {c:"C2",t:"Numbers + list below",d:"Like the web search answers: [1] [2], the books listed under the answer.",v:C2},
+  {c:"C3",t:"A 📖 chip after the sentence",d:"Book + page on a small chip; tap it to open the page.",v:C3},
+  {c:"C4",rec:1,t:"C3 + the marked page",d:"The chip, and the page itself with the sentence marked, so you can see it is really there.",v:C4}]},
+{g:"B · Putting books in",d:"PDF, Word or text. The book file is never changed; a scanned page (a picture) is counted and read later with OCR.",o:[
+  {c:"B1",t:"Add books / a folder button",d:"Pick files or a whole folder; a card shows each book being read.",v:B_1},
+  {c:"B2",t:"A watched folder per library",d:"Put a PDF in Documents › Super App › Libraries › Crane manuals and it's added by itself.",v:B_2},
+  {c:"B3",t:"From the chat",d:"“Add these to my crane manuals” with files → asks first.",v:B_3},
+  {c:"B4",rec:1,t:"B1 + B2 + B3",d:"Buttons on the library page, an optional watched folder, and the chat. Remove asks first and never deletes your file.",v:B_4}]},
+];
+let ans={};try{ans=JSON.parse(localStorage.getItem("lib_picks")||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem("lib_picks",JSON.stringify(ans))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ORDER="LCB";
+function pickText(){return Object.keys(ans).filter(k=>ans[k]&&(ans[k].on||ans[k].note)).sort((a,b)=>ORDER.indexOf(a[0])-ORDER.indexOf(b[0])||a.localeCompare(b)).map(k=>(ans[k].on?k:k+" (note only)")+(ans[k].note?": "+ans[k].note.trim():"")).join("\n")}
+function bar(){const t=pickText();document.getElementById("picked").textContent=t||"Tick one or more in each group, add a note if you like, then press Copy.";document.getElementById("copy").textContent="Copy my picks"}
+document.getElementById("h1").textContent="Phase 2 · Libraries: pick how they look";
+document.getElementById("lead").textContent="Your books, kept in separate libraries (History, Fiqh, Crane manuals, Architecture, Design). Ask a question and get the answer with the book and the page. The engine behind it is built and tested; these are the screens. “Recommended” is my suggestion.";
+document.getElementById("facts").innerHTML=FACTS.map(([a,b])=>`<div class="fact">${a}<b>${b}</b></div>`).join("");
+document.getElementById("opts").innerHTML=GROUPS.map(g=>`<div class="grp"><h2>${g.g}</h2><p class="gd">${g.d}</p>${g.o.map(o=>`<section class="opt"><div class="oh"><label><input type="checkbox" data-c="${o.c}" ${ans[o.c]?.on?"checked":""}><span class="code">${o.c}</span> ${o.t}</label>${o.rec?`<span class="rec">Recommended</span>`:""}</div><p class="od">${o.d}</p>${o.v()}<textarea class="note" data-n="${o.c}" placeholder="Note (optional)">${esc(ans[o.c]?.note||"")}</textarea></section>`).join("")}</div>`).join("");
+document.getElementById("sample").textContent="The book names and page text are examples made for this page, not from real books. The test numbers at the top are real (generated libraries of 2–8 Arabic and English books, 1–40 pages each).";
+document.querySelectorAll("[data-c]").forEach(el=>el.addEventListener("change",e=>{const c=e.target.dataset.c;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()}));
+document.querySelectorAll("[data-n]").forEach(el=>el.addEventListener("input",e=>{const c=e.target.dataset.n;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()}));
+document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||"No picks yet";const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{const b=document.getElementById("copy");b.textContent="Copied ✓";setTimeout(bar,1500)},show)}catch(e){show()}});
+bar();
+}
+
+</script>
+</body>
+</html>

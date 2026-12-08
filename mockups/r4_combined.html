@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>R4 combined: report + accuracy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a product mock-up page in the app's own agreed look
+   IDEA six ideas taken from other search apps (Perplexica/Vane, Open WebUI, ddgs, Gemini Deep Research, Msty), each shown in the Super App chat
+   PICTURE each option is the app window: rail, chat list, the chat answering one real question
+   COLOUR N5: white glass + gold buttons by day, Nile teal-black by night, coral for "needs you"
+   TYPE IBM Plex Sans + IBM Plex Sans Arabic
+   LAYOUT one column of options, each = header + window + note; sticky picks bar at the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.12));--blue:light-dark(#2563eb,#7aa7ff);--violet:light-dark(#7c3aed,#a78bfa);--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:120px}
+[dir=rtl] body,[dir=rtl] .w{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",system-ui,sans-serif}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+.lead{max-width:70ch;color:var(--mute);margin:0}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+.lang{display:flex;gap:6px}
+button{font:inherit;cursor:pointer}
+.lang button,.chip{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px}
+.lang button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:transparent}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.fact b{display:block;font-size:20px;white-space:nowrap}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:12px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:22px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold)}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 12px;max-width:80ch}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.lang button:focus-visible,.oh input:focus-visible,.w button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* the app window */
+.w{display:grid;grid-template-columns:56px 190px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{grid-row:1/3;background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff}
+.sd{background:var(--side);color:#dcecea;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.sd .nb{background:#e9b949;color:#1a1406;border-radius:9px;text-align:center;padding:7px;font-weight:600}
+.sd small{color:#8fb3b0;margin-top:8px;font-size:12px}
+.sd span{padding:6px 8px;border-radius:7px}
+.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:18px;display:flex;flex-direction:column;gap:14px;min-height:430px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}
+.st b{color:var(--teal)}
+.mt{font-size:22px;font-weight:600;margin:0;line-height:1.2}
+.ms{color:var(--mute);margin:-8px 0 0}
+.card{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.grow{flex:1 1 12em}
+.name{font-weight:600}
+.sub{color:var(--mute);font-size:13px}
+.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;white-space:nowrap}
+.t-ok{background:var(--teal2);color:var(--teal)}.t-dl{background:var(--gold2);color:var(--gold)}.t-av{background:var(--soft);color:var(--mute);border:1px solid var(--line)}.t-warn{background:var(--coral2);color:var(--coral)}
+.btn{border:0;border-radius:9px;padding:8px 14px;min-height:38px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--gold)}
+.mem{display:flex;height:46px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--soft)}
+.mem>i{display:flex;align-items:center;padding:0 8px;font-style:normal;font-size:12px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden}
+.ghost{background:repeating-linear-gradient(135deg,var(--gold2) 0 8px,transparent 8px 16px)!important;color:var(--gold)!important;border-inline-start:2px dashed var(--gold)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-inline-end:6px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.seat{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--soft);display:flex;flex-direction:column;gap:6px}
+.seat .tag{align-self:flex-start}
+.seat h4{margin:0;font-size:13px;color:var(--mute);font-weight:500}
+.check{font-size:13px;padding:8px 10px;border-radius:9px;background:var(--teal2);color:var(--teal)}
+.check.bad{background:var(--coral2);color:var(--coral)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12px;color:var(--mute);font-weight:500}
+td.r,th.r{text-align:end}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.step{border-radius:10px;padding:8px 10px;border:1px solid var(--line);font-size:13px}
+.step.done{background:var(--teal2);color:var(--teal)}.step.now{background:var(--gold2);border-color:var(--gold);font-weight:600}
+.ask{border:1px solid var(--gold);background:var(--gold2);border-radius:12px;padding:12px}
+.scroll{overflow-x:auto}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:14px}
+@media(max-width:860px){.w{grid-template-columns:48px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(max-width:600px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.mn{padding:12px}.hide-s{display:none}table{font-size:13px}}
+.you{align-self:flex-end;background:var(--gold2);border:1px solid color-mix(in srgb,var(--gold) 35%,transparent);border-radius:14px;padding:8px 14px;max-width:80%}
+.ans{display:flex;flex-direction:column;gap:8px}
+.meta{font-size:12px;color:var(--mute)}
+.web{border:1px solid var(--teal);background:var(--teal2);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.web b{color:var(--teal)}
+.sent{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:var(--win);border:1px dashed var(--line);border-radius:8px;padding:4px 8px;direction:ltr;unicode-bidi:plaintext}
+.src{display:flex;flex-wrap:wrap;gap:6px}
+.src span{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;background:var(--win)}
+.warnc{border:1px solid var(--coral);background:var(--coral2);border-radius:12px;padding:10px 12px}
+.comp{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--win);margin-top:auto}
+.comp .ph{flex:1;color:var(--mute)}
+.globe{border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:var(--win);color:var(--ink);white-space:nowrap}
+.globe.hot{border-color:var(--teal);background:var(--teal2);color:var(--teal);box-shadow:0 0 0 4px var(--teal2)}
+.ex{font-size:12px;color:var(--coral)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.mini{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--soft)}
+.mini h5{margin:0;font-size:12px;color:var(--mute);font-weight:500}
+.toggle{display:flex;gap:8px;align-items:center;font-size:13px}
+.toggle i{width:34px;height:20px;border-radius:99px;background:var(--teal);position:relative;display:inline-block}
+.toggle i::after{content:"";position:absolute;inset-block-start:3px;inset-inline-end:3px;width:14px;height:14px;border-radius:50%;background:#fff}
+.und{border:1px solid var(--gold);background:var(--gold2);border-radius:12px;padding:12px 16px}.und li{margin:4px 0}.lay{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start;margin-top:24px}@media(max-width:900px){.lay{grid-template-columns:minmax(0,1fr)}}.chk{color:var(--teal)}.unsure{color:var(--coral)}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <div class="top">
+    <div><h1 id="h1"></h1><p class="lead" id="lead"></p></div>
+    <div class="lang" role="group" aria-label="Language"><button id="en" aria-pressed="true">English</button><button id="ar" aria-pressed="false">عربي</button></div>
+  </div>
+  <div class="facts" id="facts"></div>
+  <div id="opts"></div>
+  <p class="sample" id="sample"></p>
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy"></button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<script>
+{
+let L="en";try{L=localStorage.getItem("r4c_lang")||"en"}catch(e){}
+const x=(e,a)=>L==="ar"?a:e;
+const AR="٠١٢٣٤٥٦٧٨٩";const n=v=>L==="ar"?String(v).replace(/[0-9]/g,d=>AR[d]):String(v);
+const N=s=>s.split(/(\u2068[^\u2069]*\u2069)/).map(p=>p.startsWith("\u2068")?p:p.replace(/\d+/g,n)).join("");
+const iso=s=>"\u2068"+s+"\u2069";
+const win=(body,status)=>`<div class="w"><div class="rl"><i style="background:#946b00">S</i><i style="background:#0f766e">☰</i><i style="background:#2563eb">✦</i></div><div class="sd"><span class="nb">${x("+ New chat","+ شات جديد")}</span><small>${x("Features","المميزات")}</small><span>${x("Engine","المحرك")}</span><span>${x("Models","الموديلات")}</span><span class="on">${x("Settings","الإعدادات")}</span></div><div class="mn">${body}</div><div class="st"><span><b>●</b> ${x("Engine ready","المحرك جاهز")}</span>${status}</div></div>`;
+
+const W=(b)=>win(b,`<span>${x("Deep · 3 rounds","عميق · ٣ جولات")}</span>`);
+const Q=()=>x("Used Liebherr "+iso("LTM 1100-4.2")+" (2015–2018): price in Europe, and what to check before buying","Liebherr "+iso("LTM 1100-4.2")+" مستعمل (٢٠١٥–٢٠١٨): السعر في أوروبا، وإيه اللي أراجعه قبل الشرا");
+
+const A1=()=>W(`<div class="you">${N(Q())}</div>
+<div class="web"><b>📄 ${x("Research report","تقرير بحث")}</b><div class="sub">${N(x("19 pages read · 7 used · 3 rounds · 2 min 40 s","١٩ صفحة اتقرت · ٧ اتستخدموا · ٣ جولات · ٢ د ٤٠ ث"))}</div>
+<p style="margin:8px 0 2px"><b>${x("In short","باختصار")}</b></p><div class="sub">${N(x("Asking prices are mostly €385,000–€465,000; the middle is €410,000. Check crane hours and the LICCON log first.","أسعار الطلب غالبًا بين ٣٨٥٬٠٠٠ و ٤٦٥٬٠٠٠ €؛ الوسط ٤١٠٬٠٠٠ €. راجع ساعات الونش وسجل LICCON الأول."))}</div>
+<p style="margin:8px 0 2px"><b>1. ${x("Price","السعر")}</b></p>
+<div class="sub">${N(x("€410,000 [1][2] ✓✓ two sites","٤١٠٬٠٠٠ € [1][2] ✓✓ موقعين"))} · ${N(x("€385,000 [3] ✓ one site","٣٨٥٬٠٠٠ € [3] ✓ موقع واحد"))} · ${N(x("€465,000 [4] ✓ one site","٤٦٥٬٠٠٠ € [4] ✓ موقع واحد"))}</div>
+<p style="margin:8px 0 2px"><b>2. ${x("Main boom length","طول الذراع الرئيسي")}</b></p>
+<div class="sub">${N(x("60 m [5] — from Liebherr's own data sheet, 2024.","٦٠ م [5] — من كتالوج Liebherr نفسها، ٢٠٢٤."))} <span class="tag t-ok">${x("Most reliable","الأوثق")}</span></div>
+<div class="sub unsure">${N(x("Another site says 52 m [6] (forum, 2019) — less reliable.","موقع تاني بيقول ٥٢ م [6] (منتدى، ٢٠١٩) — أقل ثقة."))} <u>${x("Why?","ليه؟")}</u></div>
+<div class="mini" style="margin:6px 0"><h5>${x("Why [5] over [6]","ليه [5] بدل [6]")}</h5><div class="sub">[5] ${N(x("maker's own site · dated Mar 2024 · 1 more site agrees → high","موقع الشركة المصنعة · بتاريخ مارس ٢٠٢٤ · موقع كمان متفق ← عالي"))}</div><div class="sub">[6] ${N(x("forum · dated 2019 · no other site agrees → low","منتدى · بتاريخ ٢٠١٩ · مفيش موقع تاني متفق ← واطي"))}</div></div>
+<p style="margin:8px 0 2px"><b>3. ${x("Not sure","مش متأكد")}</b></p><div class="sub unsure">${N(x("Import tax to Egypt: one source [7], from 2023 · old for a price — check it.","جمارك مصر: مصدر واحد [7]، من ٢٠٢٣ · قديم بالنسبة لسعر — راجعها."))}</div>
+<div class="sub unsure">⚠ ${x("“Resale value drops 8 % a year” — no source (not used as a fact).","«القيمة بتقل ٨٪ في السنة» — من غير مصدر (مش متاخدة كمعلومة).").replace("8 %",n(8)+" %")}</div>
+<div class="row" style="margin-top:8px"><span class="btn g">${x("Sources (7)","المصادر (٧)")}</span><span class="btn g">${x("Save as PDF in the app","احفظ PDF في التطبيق")}</span></div>
+<div class="mini" style="margin-top:6px"><h5>${x("Sources","المصادر")}</h5><div class="sub">[1] mascus.com · ${N(x("Nov 2026","نوفمبر ٢٠٢٦"))} · ${x("marketplace","سوق")}</div><div class="sub">[5] liebherr.com · ${N(x("Mar 2024","مارس ٢٠٢٤"))} · ${x("maker","الشركة المصنعة")}</div><div class="sub unsure">[7] ${x("forum","منتدى")} · ${N(x("Mar 2023 · old","مارس ٢٠٢٣ · قديم"))}</div></div></div>`);
+const A3=()=>W(`<div class="you">${N(Q())}</div><div class="web"><b>🗺 ${x("Plan (edit before I start)","الخطة (عدّلها قبل ما أبدأ)")}</b><div class="sub">☑ ${x("Asking prices on dealer sites, 2015–2018 models","أسعار الطلب في مواقع التجار، موديلات ٢٠١٥–٢٠١٨")}</div><div class="sub">☑ ${x("Liebherr's own data sheet for the 4.2","كتالوج Liebherr نفسها للـ 4.2")}</div><div class="sub">☑ ${x("Known problems of the 4.2 (forums, service notes)","مشاكل الـ 4.2 المعروفة (منتديات، نشرات صيانة)")}</div><div class="sub">☑ ${x("Shipping + import to Egypt","الشحن + الجمارك لمصر")}</div><div class="row" style="margin-top:6px"><span class="btn">${x("Start (about 3 min)","ابدأ (حوالي ٣ دقايق)")}</span><span class="btn g">${x("+ Add a question","+ زوّد سؤال")}</span></div></div>`);
+const C9=()=>W(`<div class="you">${N(Q())}</div><div class="ans"><div class="card"><b>1. ${x("Price","السعر")}</b><div>${N(x("€410,000 [1][2][3] ","٤١٠٬٠٠٠ € [1][2][3] "))}<span class="chk">✓✓ ${x("two sites","موقعين")}</span></div><div class="sub">${N(x("[3] is a copy of the article in [2], so it counts once: 3 pages, 2 voices.","[3] نسخة من المقال اللي في [2]، فبيتحسب مرة: ٣ صفحات، صوتين."))}</div><div class="src"><span>[1] mascus.com · ${N(x("Nov 2026","نوفمبر ٢٠٢٦"))}</span><span>[2] truck1.eu · ${N(x("Nov 2026","نوفمبر ٢٠٢٦"))}</span><span>[3] cranenews.net · ${x("copy of [2]","نسخة من [2]")}</span></div></div></div>`);
+const C10=()=>W(`<div class="you">${N(Q())}</div><div class="ans"><div class="card"><b>2. ${x("Main boom length","طول الذراع الرئيسي")}</b><div>${N(x("60 m [5]","٦٠ م [5]"))} <span class="chk">✓</span></div><div class="warnc">⚠ ${N(x("“The 4.2 has a 52 m boom [6]” — in [6], 52 m is written next to the "+iso("LTM 1100-5.2")+", not the 4.2. Not used as a fact.","«الـ "+iso("4.2")+" ذراعه ٥٢ م [6]» — في [6] الـ ٥٢ م مكتوبة جنب "+iso("LTM 1100-5.2")+"، مش الـ "+iso("4.2")+". مش متاخدة كمعلومة."))}</div></div></div>`);
+const C11=()=>W(`<div class="you">${N(Q())}</div><div class="ans"><div class="card"><b>${x("Lifting capacity","قوة الرفع")}</b><div>${N(x("It lifts 100 t [5].","بيرفع ١٠٠ طن [5]."))}</div><div class="warnc">⚠ ${N(x("[5] says “up to 100 t” (the most, at short radius) — the answer dropped “up to”.","[5] بتقول «لحد ١٠٠ طن» (أقصى حاجة، على مسافة قريبة) — الرد شال «لحد»."))}</div><div class="sub">${N(x("Same for “about €400,000” and “from €395,000”: the word must stay.","ونفس الكلام في «حوالي ٤٠٠٬٠٠٠ €» و«ابتداءً من ٣٩٥٬٠٠٠ €»: الكلمة لازم تفضل."))}</div></div></div>`);
+const C12=()=>`<div class="two"><div class="mini"><h5>${x("Code checks (exact, tested)","الكود بيراجع (بالظبط، متجرّب)")}</h5><div>✓ ${x("maker / official site first","موقع الشركة المصنعة / الرسمي الأول")}</div><div>✓ ${x("the page's own date","تاريخ الصفحة نفسها")}</div><div>✓ ${x("two independent sites (copies once)","موقعين مستقلين (النسخ مرة)")}</div><div>✓ ${x("the exact model","الموديل بالظبط")}</div><div>✓ ${x("“up to / about / from” kept","«لحد / حوالي / ابتداءً من» تفضل")}</div><div>✓ ${x("every [n] holds its numbers","كل [n] فيه أرقامه")}</div></div><div class="mini"><h5>${x("Fuzzy — the model would weigh them (not built)","مش بالظبط — الموديل هيوزنها (مش متعملة)")}</h5><div>• ${x("a data sheet or a page that names its own source beats a page that doesn't","كتالوج أو صفحة بتقول مصدرها أحسن من صفحة مش بتقول")}</div><div>• ${x("a seller's own words about his crane = advertising, not proof","كلام البايع عن ونشه = إعلان، مش دليل")}</div><div>• ${x("say when a page looks like filler or an ad","يقول لو الصفحة شكلها حشو أو إعلان")}</div></div></div>`;
+const OPTS=()=>[
+ {c:"U1",t:x("Report inside the chat (A1)","التقرير جوه الشات (A1)"),d:x("A Deep search ends with this card: “In short”, numbered sections, a [n] on every fact, a “Not sure” part, the sources with their dates and kind, and “Save as PDF in the app”.","البحث العميق بيخلص بالكارت ده: «باختصار»، أقسام مترقّمة، [n] على كل معلومة، جزء «مش متأكد»، المصادر بتاريخها ونوعها، و«احفظ PDF في التطبيق»."),v:A1},
+ {c:"U2",t:x("Plan first (A3)","الخطة الأول (A3)"),d:x("Before every Deep search (picked by you or by Auto), the plan card shows the questions it will look up. You tick, edit or add, then press Start. Speed and Balanced don't show a plan, so they stay quick.","قبل كل بحث عميق (انت اخترته أو التلقائي اختاره)، كارت الخطة بيوريك الأسئلة اللي هيدوّر عليها. تعلّم أو تعدّل أو تزوّد، وبعدين تدوس ابدأ. السريع والمتوازن مفيهمش خطة، عشان يفضلوا سريعين."),v:A3},
+ {c:"U3",t:x("Numbers need two sites (B2)","الأرقام لازم موقعين (B2)"),d:x("✓✓ only when two different sites have the same number. The same site counts once, even in another country (mascus.com and mascus.de = one site). ✓ = one site. No mark = not found in any page, and it says so.","✓✓ بس لما موقعين مختلفين عندهم نفس الرقم. نفس الموقع يتحسب مرة، حتى لو في بلد تانية (mascus.com و mascus.de = موقع واحد). ✓ = موقع واحد. من غير علامة = مش موجود في أي صفحة، وبيقول كده."),v:()=>""},
+ {c:"U4",t:x("Dates (B3)","التواريخ (B3)"),d:x("Each source shows the date the page itself gives (its publish date, or the date in its address); otherwise “date unknown”. It never guesses a date. For prices, rates and news, pages older than 6 months are marked “old” and newer pages are preferred.","كل مصدر بيبيّن التاريخ اللي الصفحة نفسها بتديه (تاريخ النشر، أو التاريخ اللي في اللينك)؛ غير كده «التاريخ مش معروف». عمره ما يخمّن تاريخ. في الأسعار والعملات والأخبار، الصفحات الأقدم من ٦ شهور عليها «قديم» والأحدث بتتفضّل."),v:()=>""},
+ {c:"U5",t:x("When sites disagree: the more reliable one wins (B4 + your note)","لما المواقع تختلف: الأوثق يكسب (B4 + ملاحظتك)"),d:x("Code gives every source a reliability level, with reasons you can open (“Why?”): kind of site (maker / official / government → known marketplace or dealer → news → forum or social media), its date, and how many other sites agree. The answer uses the most reliable value; the other is shown small as “another site says … — less reliable”. Both are shown side by side only when both are highly reliable.","الكود بيدي كل مصدر درجة ثقة، بأسباب تقدر تفتحها («ليه؟»): نوع الموقع (الشركة المصنعة / رسمي / حكومي ← سوق أو تاجر معروف ← أخبار ← منتدى أو سوشيال ميديا)، تاريخه، وكام موقع تاني متفق معاه. الرد بيستخدم القيمة الأوثق؛ التانية بتظهر صغيرة «موقع تاني بيقول … — أقل ثقة». الاتنين يظهروا جنب بعض بس لما الاتنين ثقتهم عالية."),v:()=>""},
+ {c:"U6",t:x("Accurate from the first time (your note)","دقيق من أول مرة (ملاحظتك)"),d:x("The same reliability level is used before reading: from the search results, more reliable sites are opened first, and the plan adds the maker's or official site when there is one.","نفس درجة الثقة بتتستخدم قبل القراية: من نتايج البحث، المواقع الأوثق بتتفتح الأول، والخطة بتزوّد موقع الشركة المصنعة أو الموقع الرسمي لو موجود."),v:()=>""},
+ {c:"U7",t:x("Every [n] is checked (B5)","كل [n] متراجع (B5)"),d:x("Code checks each sentence against the source it cites: its numbers must be in that page, and its main words too. If not, the sentence is marked “no source” and not used as a fact.","الكود بيراجع كل جملة على المصدر اللي بتشاور عليه: أرقامها لازم تكون في الصفحة دي، وكلماتها الأساسية كمان. لو لأ، الجملة عليها «من غير مصدر» ومش بتتاخد كمعلومة."),v:()=>""},
+ {c:"U8",t:x("Not built: A2 (report page), B1 (re-ranker)","مش هيتعمل: A2 (صفحة التقرير)، B1 (مُعيد الترتيب)"),d:x("You didn't pick them. The re-ranker can come back later if the tests show the search needs it.","انت ما اخترتهمش. مُعيد الترتيب ممكن يرجع بعدين لو الاختبارات بيّنت إن البحث محتاجه."),v:()=>""},
+ {c:"U9",t:x("Copies count once (C1, Claude's check — built in code)","النسخ تتحسب مرة (C1، مراجعة Claude — متعملة في الكود)"),d:x("Many news sites print the same article. Two pages that copy one article are one voice, so they don't make ✓✓. Same facts in different words are real agreement and do count.","مواقع أخبار كتير بتنشر نفس المقال. صفحتين ناقلين نفس المقال = صوت واحد، فمش بيدّوا ✓✓. نفس المعلومة بكلام مختلف = اتفاق حقيقي وبتتحسب."),v:C9},
+ {c:"U10",t:x("The exact model (C2, Claude's check — built in code)","الموديل بالظبط (C2، مراجعة Claude — متعملة في الكود)"),d:x("A number in the answer about the LTM 1100-4.2 must stand next to “LTM 1100-4.2” in the page, not next to the 1100-5.2 or another version of the same family. If it does, the sentence gets a warning and isn't used as a fact.","أي رقم في الرد عن "+iso("LTM 1100-4.2")+" لازم يكون جنب «"+iso("LTM 1100-4.2")+"» في الصفحة، مش جنب "+iso("1100-5.2")+" أو نسخة تانية من نفس العيلة. لو كده، الجملة عليها تحذير ومش بتتاخد كمعلومة."),v:C10},
+ {c:"U11",t:x("“Up to / about / from” kept (C3, Claude's check — built in code)","«لحد / حوالي / ابتداءً من» تفضل (C3، مراجعة Claude — متعملة في الكود)"),d:x("If the page says “up to 100 t”, “about €400,000” or “from €395,000”, the answer must keep that word. If it drops it, the sentence gets a warning. The model is also told to keep them.","لو الصفحة بتقول «لحد ١٠٠ طن» أو «حوالي ٤٠٠٬٠٠٠ €» أو «ابتداءً من ٣٩٥٬٠٠٠ €»، الرد لازم يحافظ على الكلمة. لو شالها، الجملة عليها تحذير. والموديل كمان متقاله يحافظ عليها."),v:C11},
+ {c:"U12",t:x("All the criteria I (Claude) use, in one place","كل المعايير اللي أنا (Claude) باستخدمها، في مكان واحد"),d:x("Left: the ones code now checks exactly. Right: fuzzy ones that code can't measure exactly; the model could be told to weigh them. Tick U12 if you also want the right-hand ones (they'd be measured on the 10,000-case test before switching on).","الشمال: اللي الكود بيراجعها بالظبط دلوقتي. اليمين: حاجات مش بالظبط الكود ميقدرش يقيسها بالظبط؛ ممكن الموديل يتقاله يوزنها. علّم U12 لو عايز اليمين كمان (هتتقاس على اختبار الـ ١٠٬٠٠٠ حالة قبل ما تشتغل)."),v:C12},
+ {c:"OK",t:x("OK — build exactly this","تمام — اعمل ده بالظبط"),d:x("Tick when everything above is right. Write in a note box what to change.","علّم لما كل اللي فوق يبقى صح. اكتب في خانة الملاحظة اللي عايز تغيّره."),v:()=>""}
+];
+let ans={};try{ans=JSON.parse(localStorage.getItem("r4c_picks")||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem("r4c_picks",JSON.stringify(ans))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function pickText(){return Object.keys(ans).filter(k=>ans[k]&&(ans[k].on||ans[k].note)).sort().map(k=>(ans[k].on?k:k+" "+x("(note only)","(ملاحظة بس)"))+(ans[k].note?": "+ans[k].note.trim():"")).join("\n")}
+function bar(){const t=pickText();document.getElementById("picked").textContent=t||x("Tick one or more, add a note if you like, then press Copy.","علّم واحد أو أكتر، واكتب ملاحظة لو حابب، وبعدين دوس نسخ.");document.getElementById("copy").textContent=x("Copy my picks","انسخ اختياراتي")}
+function draw(){
+ document.documentElement.lang=L;document.documentElement.dir=L==="ar"?"rtl":"ltr";
+ document.getElementById("en").setAttribute("aria-pressed",L==="en");document.getElementById("ar").setAttribute("aria-pressed",L==="ar");
+ document.getElementById("h1").textContent=x("R4 combined: your picks A1 A3 B2 B3 B4 B5","R4 مجمّع: اختياراتك A1 A3 B2 B3 B4 B5");
+ document.getElementById("lead").textContent=x("What I understood, U1–U12 (U9–U12 are new: the criteria I use, from your note). Tick each one that is right, then tick OK.","اللي فهمته، U1–U12 (U9–U12 جداد: المعايير اللي باستخدمها، من ملاحظتك). علّم كل واحدة صح، وبعدين علّم تمام.");
+ document.getElementById("facts").innerHTML=[[x("Finding the right paragraph today","إيجاد الفقرة الصح النهارده"),x("97.2 % (was 80.3 %)","٩٧٫٢٪ (كانت ٨٠٫٣٪)")],[x("Across Arabic ↔ English","بين العربي ↔ الإنجليزي"),x("94.8 % (was 62.0 %)","٩٤٫٨٪ (كانت ٦٢٫٠٪)")],[x("Search sites","مواقع البحث"),x("DDG + Yahoo + Mojeek","DDG + Yahoo + Mojeek")],[x("Every B is","كل B")],].map(([a,b])=>`<div class="fact">${a}<b>${b||x("code + a 10,000-case test","كود + اختبار ١٠٬٠٠٠ حالة")}</b></div>`).join("");
+ document.getElementById("opts").innerHTML=OPTS().map(o=>`<div class="opt"><div class="oh"><label><input type="checkbox" data-c="${o.c}" ${ans[o.c]?.on?"checked":""}><span class="code">${o.c}</span> ${o.t}</label>${o.rec?`<span class="rec">${x("Recommended","مُستحسن")}</span>`:""}</div><p class="od">${o.d}</p>${o.v()}<textarea class="note" data-n="${o.c}" placeholder="${x("Note (optional)","ملاحظة (اختياري)")}">${esc(ans[o.c]?.note||"")}</textarea></div>`).join("");
+ document.getElementById("sample").textContent=x("Prices, sites and dates in the pictures are examples, not real search results.","الأسعار والمواقع والتواريخ في الصور أمثلة، مش نتايج بحث حقيقية.");
+ document.querySelectorAll("[data-c]").forEach(el=>el.addEventListener("change",e=>{const c=e.target.dataset.c;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()}));
+ document.querySelectorAll("[data-n]").forEach(el=>el.addEventListener("input",e=>{const c=e.target.dataset.n;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()}));
+ bar()}
+document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||x("No picks yet","لسه مفيش اختيارات");const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{const b=document.getElementById("copy");b.textContent=x("Copied ✓","اتنسخ ✓");setTimeout(bar,1500)},show)}catch(e){show()}});
+const setL=l=>{L=l;try{localStorage.setItem("r4c_lang",l)}catch(e){}draw()};
+document.getElementById("en").addEventListener("click",()=>setL("en"));
+document.getElementById("ar").addEventListener("click",()=>setL("ar"));
+draw();
+}
+</script>
+</body>
+</html>

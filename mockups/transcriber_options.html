@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transcriber: options</title>
+<meta name="claude:search" content="Options page for a desktop app transcriber: picking the speech model, where to transcribe, how a transcript looks, and turning WhatsApp or Telegram chat exports with voice notes into text. Each option is a mock-up of the app window with a checkbox and a note box, and a bar at the bottom copies the picks.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a product mock-up page in the app's own agreed look
+   IDEA code runner, maths solver, files, memory, skills: 4 looks each, exact parts by code
+   PICTURE each option is the app window answering one real question, numbers from the real engine
+   COLOUR N5: white glass + gold buttons by day, Nile teal-black by night, coral for "needs you"
+   TYPE IBM Plex Sans + IBM Plex Sans Arabic
+   LAYOUT one column of options, each = header + window + note; sticky picks bar at the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.12));--blue:light-dark(#2563eb,#7aa7ff);--violet:light-dark(#7c3aed,#a78bfa);--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:120px}
+[dir=rtl] body,[dir=rtl] .w{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",system-ui,sans-serif}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+.lead{max-width:70ch;color:var(--mute);margin:0}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+.lang{display:flex;gap:6px}
+button{font:inherit;cursor:pointer}
+.lang button,.chip{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px}
+.lang button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:transparent}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.fact b{display:block;font-size:20px;white-space:nowrap}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:12px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:22px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold)}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 12px;max-width:80ch}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.lang button:focus-visible,.oh input:focus-visible,.w button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* the app window */
+.w{display:grid;grid-template-columns:56px 190px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{grid-row:1/3;background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff}
+.sd{background:var(--side);color:#dcecea;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.sd .nb{background:#e9b949;color:#1a1406;border-radius:9px;text-align:center;padding:7px;font-weight:600}
+.sd small{color:#8fb3b0;margin-top:8px;font-size:12px}
+.sd span{padding:6px 8px;border-radius:7px}
+.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:18px;display:flex;flex-direction:column;gap:14px;min-height:430px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}
+.st b{color:var(--teal)}
+.mt{font-size:22px;font-weight:600;margin:0;line-height:1.2}
+.ms{color:var(--mute);margin:-8px 0 0}
+.card{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.grow{flex:1 1 12em}
+.name{font-weight:600}
+.sub{color:var(--mute);font-size:13px}
+.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;white-space:nowrap}
+.t-ok{background:var(--teal2);color:var(--teal)}.t-dl{background:var(--gold2);color:var(--gold)}.t-av{background:var(--soft);color:var(--mute);border:1px solid var(--line)}.t-warn{background:var(--coral2);color:var(--coral)}
+.btn{border:0;border-radius:9px;padding:8px 14px;min-height:38px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--gold)}
+.mem{display:flex;height:46px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--soft)}
+.mem>i{display:flex;align-items:center;padding:0 8px;font-style:normal;font-size:12px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden}
+.ghost{background:repeating-linear-gradient(135deg,var(--gold2) 0 8px,transparent 8px 16px)!important;color:var(--gold)!important;border-inline-start:2px dashed var(--gold)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-inline-end:6px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.seat{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--soft);display:flex;flex-direction:column;gap:6px}
+.seat .tag{align-self:flex-start}
+.seat h4{margin:0;font-size:13px;color:var(--mute);font-weight:500}
+.check{font-size:13px;padding:8px 10px;border-radius:9px;background:var(--teal2);color:var(--teal)}
+.check.bad{background:var(--coral2);color:var(--coral)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12px;color:var(--mute);font-weight:500}
+td.r,th.r{text-align:end}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.step{border-radius:10px;padding:8px 10px;border:1px solid var(--line);font-size:13px}
+.step.done{background:var(--teal2);color:var(--teal)}.step.now{background:var(--gold2);border-color:var(--gold);font-weight:600}
+.ask{border:1px solid var(--gold);background:var(--gold2);border-radius:12px;padding:12px}
+.scroll{overflow-x:auto}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:14px}
+@media(max-width:860px){.w{grid-template-columns:48px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(max-width:600px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.mn{padding:12px}.hide-s{display:none}table{font-size:13px}}
+.you{align-self:flex-end;background:var(--gold2);border:1px solid color-mix(in srgb,var(--gold) 35%,transparent);border-radius:14px;padding:8px 14px;max-width:80%}
+.ans{display:flex;flex-direction:column;gap:8px}
+.meta{font-size:12px;color:var(--mute)}
+.web{border:1px solid var(--teal);background:var(--teal2);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.web b{color:var(--teal)}
+.sent{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:var(--win);border:1px dashed var(--line);border-radius:8px;padding:4px 8px;direction:ltr;unicode-bidi:plaintext}
+.src{display:flex;flex-wrap:wrap;gap:6px}
+.src span{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;background:var(--win)}
+.warnc{border:1px solid var(--coral);background:var(--coral2);border-radius:12px;padding:10px 12px}
+.comp{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--win);margin-top:auto}
+.comp .ph{flex:1;color:var(--mute)}
+.globe{border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:var(--win);color:var(--ink);white-space:nowrap}
+.globe.hot{border-color:var(--teal);background:var(--teal2);color:var(--teal);box-shadow:0 0 0 4px var(--teal2)}
+.ex{font-size:12px;color:var(--coral)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.mini{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--soft)}
+.mini h5{margin:0;font-size:12px;color:var(--mute);font-weight:500}
+.toggle{display:flex;gap:8px;align-items:center;font-size:13px}
+.toggle i{width:34px;height:20px;border-radius:99px;background:var(--teal);position:relative;display:inline-block}
+.toggle i::after{content:"";position:absolute;inset-block-start:3px;inset-inline-end:3px;width:14px;height:14px;border-radius:50%;background:#fff}
+.und{border:1px solid var(--gold);background:var(--gold2);border-radius:12px;padding:12px 16px}.und li{margin:4px 0}.lay{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start;margin-top:24px}@media(max-width:900px){.lay{grid-template-columns:minmax(0,1fr)}}.chk{color:var(--teal)}.unsure{color:var(--coral)}
+</style>
+<style>
+.lib{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:12px}
+.lib .col{display:flex;flex-direction:column;gap:6px}
+.libi{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--soft);display:flex;justify-content:space-between;gap:8px}
+.libi.on{border-color:var(--gold);background:var(--gold2)}
+.book{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:8px 2px}
+.cover{width:34px;height:44px;border-radius:4px;background:linear-gradient(160deg,var(--teal),#0b3b3f);color:#fff;font-size:11px;display:grid;place-items:center;font-weight:700}
+.cover.g{background:linear-gradient(160deg,#c99a1d,#6b4d05)}
+.cite{display:inline-flex;gap:4px;align-items:center;border:1px solid var(--teal);background:var(--teal2);color:var(--teal);border-radius:999px;padding:0 8px;font-size:12px;white-space:nowrap;cursor:pointer}
+.sup{font-size:11px;vertical-align:super;color:var(--teal);font-weight:700}
+.pagev{border:1px solid var(--line);border-radius:10px;background:light-dark(#fffdf7,#0f1c1f);padding:14px 16px;font-size:13px;line-height:1.7;position:relative}
+.pagev .pn{position:absolute;inset-block-end:6px;inset-inline-end:10px;font-size:11px;color:var(--mute)}
+mark{background:color-mix(in srgb,#e9b949 45%,transparent);color:inherit;border-radius:3px;padding:0 2px}
+.split{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;align-items:start}
+.perbook{border-inline-start:3px solid var(--teal);padding:4px 10px;display:flex;flex-direction:column;gap:4px}
+.perbook.none{border-color:var(--line);color:var(--mute)}
+.chipbox{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--gold);background:var(--gold2);border-radius:999px;padding:2px 10px;font-size:13px;white-space:nowrap}
+.prog{display:flex;flex-direction:column;gap:6px}
+.comp{flex-wrap:wrap}.comp .ph{flex:1 1 8em}
+@media(max-width:700px){.lib,.split{grid-template-columns:minmax(0,1fr)}}
+</style>
+<style>
+.tl{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:4px 12px;align-items:start}
+.tl .tm{font-variant-numeric:tabular-nums;color:var(--mute);font-size:13px;white-space:nowrap}
+.tl .sp{font-weight:600;color:var(--teal);font-size:13px}
+.ar{direction:rtl;text-align:right;font-family:"IBM Plex Sans Arabic","IBM Plex Sans",sans-serif}
+.play{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--gold);color:var(--ongold);font-size:11px;margin-inline-end:6px}
+.vn{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--soft)}
+.wave{flex:1;height:18px;background:repeating-linear-gradient(90deg,var(--teal) 0 2px,transparent 2px 5px);opacity:.5;border-radius:4px}
+.bubble{border:1px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--win);display:flex;flex-direction:column;gap:4px}
+.bubble .who{font-size:12px;color:var(--mute)}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}.tabs span{border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px}.tabs span.on{background:var(--gold2);border-color:var(--gold)}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center;color:var(--mute)}
+.meter{display:grid;grid-template-columns:9em minmax(0,1fr) 4em;gap:6px 10px;align-items:center;font-size:13px}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <div class="top"><div><h1>Transcriber and WhatsApp chats: pick how it works</h1><p class="lead">Turn voice notes, meetings and calls into text on this laptop (Egyptian Arabic, MSA and English, even mixed), with times, and turn a WhatsApp or Telegram chat with its voice notes into one readable record. The engine parts are built and tested; these are the choices and screens. “Recommended” is my suggestion.</p></div></div>
+  <div class="facts" id="facts"></div>
+  <div id="opts"></div>
+  <p class="sample" id="sample"></p>
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<script>
+{
+const M={jais:"to measure on your PX13 (its authors report the best Arabic scores)",qwen:"10.9 % / 4.6 % · 4.3 % / 2.2 %",whisper:"12.4 % / 4.5 % · 5.0 % / 2.3 %",facts:[["Qwen3-ASR word errors, Egyptian speakers","10.9 %"],["Whisper turbo word errors, Egyptian speakers","12.4 %"],["Chats read exactly right","10,000 of 10,000"],["Voice notes matched by time, right","99.8 %"]],sample:"Measured here on 150 Egyptian-speaker and 150 English clips (Google FLEURS test sets, CC-BY-4.0). These speakers read formal Arabic, so street Egyptian Arabic still needs your own voice-note test (E4). Both models wrote nonsense on one unclear clip; Qwen3-ASR's nonsense was real-looking words, which is why ▶ per line matters. Speed here (4-core server): Qwen3-ASR 4.1 s, Whisper 9.8 s per clip; your PX13 will be measured. The call, chat and names are examples."};
+const side=(on)=>`<div class="sd"><span class="nb">+ New chat</span><small>Chats</small><span class="${on?"":"on"}">Site team voice notes</span><span>Quote Al-Sayer</span><small>Features</small><span>📚 Libraries</span><span class="${on==="tr"?"on":""}">🎙 Transcriber</span><span class="${on==="mod"?"on":""}">Models</span><span>Skills</span><span>Memory</span><span>Settings</span></div>`;
+const win=(body,on,st)=>`<div class="w"><div class="rl"><i style="background:#946b00">S</i><i style="background:#0f766e">☰</i><i style="background:#2563eb">✦</i></div>${side(on)}<div class="mn">${body}</div><div class="st"><span>Engine <b>ready</b></span>${st||"<span>Speech model: Qwen3-ASR</span>"}<span>Everything on this laptop</span></div></div>`;
+const you=t=>`<div class="you">${t}</div>`;
+const mt=(t,s)=>`<p class="mt">${t}</p>${s?`<p class="ms sub">${s}</p>`:""}`;
+const LINES=[["0:00","Hany","يا باشمهندس الونش الـ 100 طن وصل الموقع الساعة 7 الصبح"],["0:06","Hany","الأرض طرية عند الركن الشمالي، محتاجين ألواح خشب تحت الرجول"],["0:13","Ali","تمام، استخدم الألواح 1.2 × 1.2 متر ومتبدأش الرفع غير لما أشوف الصور"],["0:21","Hany","OK, I'll send the photos in 10 minutes"]];
+const tl=(sp,play)=>`<div class="tl">${LINES.map(([t,s,x])=>`<span class="tm">${play?"<span class='play'>▶</span>":""}${t}</span><div>${sp?`<span class="sp">${s}</span> `:""}<span class="${/[a-z]/i.test(x[0])?"":"ar"}" style="display:inline">${x}</span></div>`).join("")}</div>`;
+const file=`<div class="vn"><span class="play">▶</span><span>📎 Site call 07-12.m4a · 0:27</span><span class="wave"></span></div>`;
+
+const E=[[ "Jais-ASR (4-bit)","3.7 GB","Apache-2.0",M.jais],["Qwen3-ASR 1.7B (8-bit)","2.5 GB","Apache-2.0",M.qwen],["Whisper large-v3-turbo","1.6 GB","MIT",M.whisper]];
+const eng=(hi,note)=>win(`${mt("Models · Speech","The model that turns speech into text, on this laptop")}<div class="scroll"><table><thead><tr><th>Model</th><th class="r">Size</th><th>Licence</th><th>Measured here (Egyptian speakers · English)</th><th></th></tr></thead><tbody>${E.map((e,i)=>`<tr style="${i===hi?"background:var(--gold2)":""}"><td><b>${e[0]}</b></td><td class="r num">${e[1]}</td><td>${e[2]}</td><td>${e[3]}</td><td>${i===hi?"<span class='tag t-ok'>In use</span>":"<span class='tag t-av'>Available</span>"}</td></tr>`).join("")}</tbody></table></div>${note}`,"mod","<span>Speech model: "+E[hi][0]+"</span>");
+const E1=()=>eng(0,`<div class="warnc">Jais needs a special version of the engine (a patch from its makers, MIT). The build adds it; its speed and errors are measured on your PX13 first.</div>`);
+const E2=()=>eng(1,`<div class="check">✓ Runs in today's engine, no new parts. Measured here on real recordings.</div>`);
+const E3=()=>eng(2,`<div class="sub">Whisper needs its own small engine (whisper.cpp, MIT) next to ours.</div>`);
+const E4=()=>eng(1,`<div class="ask"><b>Your own test, on your PX13:</b> 30 of your real voice notes (you pick them, they never leave the laptop) go through each model. You correct the text once; the app keeps the model with the fewest mistakes on <b>your</b> Egyptian Arabic, and tells you the numbers.</div><div class="meter"><span>Jais-ASR</span><div class="bar"><i style="width:0%"></i></div><span>to test</span><span>Qwen3-ASR</span><div class="bar"><i style="width:0%"></i></div><span>to test</span><span>Whisper turbo</span><div class="bar"><i style="width:0%"></i></div><span>to test</span></div>`);
+
+const T1=()=>win(`${you("📎 Site call 07-12.m4a<br>اكتبلي المكالمة دي وطلعلي المطلوب")}<div class="ans">${tl(true,false)}<div><b>To do:</b> wooden pads 1.2 × 1.2 m under the outriggers (north corner) · no lifting before Ali sees the photos · Hany sends photos in 10 min.</div><div class="meta">Transcribed on this laptop · 0:27 · Qwen3-ASR · nothing sent</div></div><div class="comp"><span class="ph">Ask anything…</span><span class="btn">Send</span></div>`);
+const T2=()=>win(`${mt("🎙 Transcriber","Recordings and their text · stored only on this laptop")}<div class="row"><span class="btn">● Record</span><span class="btn g">Add files…</span><span class="btn g">A folder…</span></div><div class="drop">Drop audio or video here (voice notes, calls, meetings, lectures)</div><div class="book"><div class="cover">0:27</div><div><div class="name">Site call 07-12</div><div class="sub">Today 07:41 · Egyptian Arabic + English · 2 speakers</div></div><span class="tag t-ok">Done</span></div><div class="book"><div class="cover g">48:10</div><div><div class="name">Weekly meeting</div><div class="sub">Reading… 31 of 48 minutes</div></div><span class="tag t-dl">64 %</span></div>`,"tr");
+const T3=()=>`<div class="two"><div class="mini"><h5>In the chat</h5>${you("📎 Site call 07-12.m4a — اكتبلي المكالمة دي")}<div class="sub">The text comes back in the chat, with the to-do list.</div></div><div class="mini"><h5>🎙 Transcriber screen</h5><div class="row"><span class="btn">● Record</span><span class="btn g">Add files…</span></div><div class="sub">Every recording and its text in one list; long ones keep working while you chat.</div></div></div>`;
+
+const R1=()=>win(`${mt("Site call 07-12","0:27")}${file}<div class="card">${tl(false,false)}</div><div class="row"><span class="btn g">Copy</span></div>`,"tr");
+const R2=()=>win(`${mt("Site call 07-12","0:27 · 2 speakers")}${file}<div class="tabs"><span class="on">Text</span><span>Summary</span><span>To do</span><span>Translate</span></div><div class="card">${tl(true,true)}</div><div class="sub">▶ on a line plays that moment. Tap a name to rename it everywhere (Speaker 1 → Hany).</div>`,"tr");
+const R3=()=>win(`${mt("Site call 07-12","0:27 · 2 speakers")}${file}<div class="tabs"><span class="on">Text</span><span>Summary</span><span>To do</span><span>Translate</span></div><div class="card">${tl(true,true)}</div><div class="row"><span class="btn">Save as Word</span><span class="btn g">PDF</span><span class="btn g">Subtitles (SRT)</span><span class="btn g">Add to a library</span><span class="btn g">Copy</span></div>`,"tr");
+
+const W=[["Hany","10:02","الونش وصل؟"],["Ali","10:03",null,"close","0:09","أيوه وصل، ابدأ فرد الرجول بس بعد ما تحط الألواح"],["Hany","10:20",null,"unsure","0:14","تمام يا باشا، الصور هتوصلك كمان عشر دقايق"],["Ali","10:31",null,"none"]];
+const wrow=w=>w[2]?`<div class="bubble"><span class="who">${w[0]} · ${w[1]}</span><span class="ar">${w[2]}</span></div>`:`<div class="bubble"><span class="who">${w[0]} · ${w[1]} · 🎤 voice note${w[4]?" "+w[4]:""}</span>${w[3]==="none"?`<span class="sub">No file found for this voice note (deleted from the phone?)</span>`:`<span class="ar">${w[5]}</span><span class="row" style="gap:6px"><span class="play">▶</span>${w[3]==="exact"?"<span class='tag t-ok'>Its own file · exact</span>":w[3]==="close"?"<span class='tag t-ok'>Matched by time · 6 s apart</span>":"<span class='tag t-warn'>Not sure · check by playing</span><span class='btn g' style='min-height:30px;padding:2px 10px'>Right</span><span class='btn g' style='min-height:30px;padding:2px 10px'>Wrong</span>"}</span>`}</div>`;
+const W1=()=>win(`${mt("Process a chat","WhatsApp → chat → ⋮ → More → Export chat → Include media")}<div class="drop">Drop “WhatsApp Chat with Site team.zip” here</div><div class="check">✓ 212 messages · 38 voice notes, each with its own file (exact) · 4 people</div>${wrow(W[0])}${wrow([W[1][0],W[1][1],null,"exact",W[1][4],W[1][5]])}<div class="row"><span class="btn">Transcribe 38 voice notes</span></div>`);
+const W2=()=>win(`${mt("Process a chat","Chat text only, voice notes from your phone's Voice Notes folder (synced over Wi-Fi)")}<div class="check">✓ 212 messages read · 38 voice notes: 29 matched by time, 6 not sure, 3 not found</div>${W.map(wrow).join("")}`);
+const W3=()=>win(`${mt("Site team · WhatsApp","Read and transcribed on this laptop")}<div class="tabs"><span class="on">Chat with text</span><span>Summary</span><span>To do</span><span>Decisions</span></div>${wrow(W[0])}${wrow(W[1])}${wrow(W[2])}<div class="sub">Which export? With media: every voice note is exact. Without media: the app matches the Voice Notes folder by time and shows you the ones it isn't sure of.</div>`);
+
+const GROUPS=[
+ {g:"E · Which speech model",d:"All three run on this laptop and are safe for business use. Numbers are word errors / letter errors (lower is better), measured here on real recordings (Google FLEURS test sets).",o:[
+  {c:"E1",t:"Jais-ASR",d:"Made for Arabic and its dialects, the best on the public Arabic leaderboard (made by its authors). Needs a patched engine.",v:E1},
+  {c:"E2",t:"Qwen3-ASR",d:"Runs in today's engine with nothing new. Measured here.",v:E2},
+  {c:"E3",t:"Whisper large-v3-turbo",d:"The well-known one; smallest. Needs its own engine next to ours.",v:E3},
+  {c:"E4",t:"Start with Qwen3-ASR, then your own test",d:"Start with Qwen3-ASR now. When the build has Jais, test all three on 30 of your real voice notes and keep the best for your Egyptian Arabic.",rec:1,v:E4}]},
+ {g:"T · Where you transcribe",d:"",o:[
+  {c:"T1",t:"In the chat",d:"Attach a file and say what you want.",v:T1},
+  {c:"T2",t:"Its own 🎙 Transcriber screen",d:"Record, add files or a folder; long recordings keep going with progress.",v:T2},
+  {c:"T3",t:"Both",d:"Quick ones in the chat; everything also kept in the Transcriber list.",rec:1,v:T3}]},
+ {g:"R · How a transcript looks",d:"Example: a 27-second site call (example text).",o:[
+  {c:"R1",t:"Plain text with times",d:"",v:R1},
+  {c:"R2",t:"Speakers, ▶ per line, Summary / To do / Translate",d:"Speaker names need a small extra model (about 40 MB, asks first; one part is CC-BY-4.0: free for business, its makers are credited in About).",v:R2},
+  {c:"R3",t:"R2 + save as Word, PDF, subtitles or into a library",d:"",rec:1,v:R3}]},
+ {g:"W · WhatsApp and Telegram chats",d:"Telegram exports always include voice notes, so they are always exact.",o:[
+  {c:"W1",t:"Export with media (exact)",d:"Export the chat with “Include media”; every voice note comes with its own file.",v:W1},
+  {c:"W2",t:"Text only + Voice Notes folder",d:"Export the text only; the app finds each voice note in the Voice Notes folder by time and shows the ones it isn't sure of.",v:W2},
+  {c:"W3",t:"Both ways, then one readable record",d:"The app takes either export. Result: the chat with every voice note written under it, plus Summary, To do and Decisions.",rec:1,v:W3}]}];
+
+let ans={};try{ans=JSON.parse(localStorage.getItem("tr_picks")||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem("tr_picks",JSON.stringify(ans))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ORDER="ETRW";
+function pickText(){return Object.keys(ans).filter(k=>ans[k]&&(ans[k].on||ans[k].note)).sort((a,b)=>ORDER.indexOf(a[0])-ORDER.indexOf(b[0])||a.localeCompare(b)).map(k=>(ans[k].on?k:k+" (note only)")+(ans[k].note?": "+ans[k].note.trim():"")).join("\n")}
+function bar(){const t=pickText();document.getElementById("picked").textContent=t||"Tick one or more in each group, add a note if you like, then press Copy.";document.getElementById("copy").textContent="Copy my picks"}
+document.getElementById("facts").innerHTML=M.facts.map(([a,b])=>`<div class="fact">${a}<b>${b}</b></div>`).join("");
+document.getElementById("opts").innerHTML=GROUPS.map(g=>`<div class="grp"><h2>${g.g}</h2>${g.d?`<p class="gd">${g.d}</p>`:""}${g.o.map(o=>`<section class="opt"><div class="oh"><label><input type="checkbox" data-c="${o.c}" ${ans[o.c]?.on?"checked":""}><span class="code">${o.c}</span> ${o.t}</label>${o.rec?`<span class="rec">Recommended</span>`:""}</div>${o.d?`<p class="od">${o.d}</p>`:""}${o.v()}<textarea class="note" data-n="${o.c}" placeholder="Note (optional)">${esc(ans[o.c]?.note||"")}</textarea></section>`).join("")}</div>`).join("");
+document.getElementById("sample").textContent=M.sample;
+document.querySelectorAll("[data-c]").forEach(el=>el.addEventListener("change",e=>{const c=e.target.dataset.c;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()}));
+document.querySelectorAll("[data-n]").forEach(el=>el.addEventListener("input",e=>{const c=e.target.dataset.n;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()}));
+document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||"No picks yet";const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{const b=document.getElementById("copy");b.textContent="Copied ✓";setTimeout(bar,1500)},show)}catch(e){show()}});
+bar();
+}
+</script>
+</body>
+</html>

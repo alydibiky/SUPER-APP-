@@ -1,0 +1,1252 @@
+[
+  {
+    "area": "maths",
+    "level": 1,
+    "text": "What is 98 + 90?"
+  },
+  {
+    "area": "maths",
+    "level": 1,
+    "text": "What is 54 + 48?"
+  },
+  {
+    "area": "maths",
+    "level": 1,
+    "text": "What is 80 + 78?"
+  },
+  {
+    "area": "maths",
+    "level": 1,
+    "text": "What is 49 + 98?"
+  },
+  {
+    "area": "maths",
+    "level": 1,
+    "text": "What is 46 + 13?"
+  },
+  {
+    "area": "maths",
+    "level": 1,
+    "text": "What is 35 + 81?"
+  },
+  {
+    "area": "maths",
+    "level": 1,
+    "text": "What is 73 + 28?"
+  },
+  {
+    "area": "maths",
+    "level": 1,
+    "text": "What is 42 + 25?"
+  },
+  {
+    "area": "maths",
+    "level": 1,
+    "text": "What is 10 + 20?"
+  },
+  {
+    "area": "maths",
+    "level": 1,
+    "text": "What is 20 + 68?"
+  },
+  {
+    "area": "maths",
+    "level": 2,
+    "text": "What is 102 × 73?"
+  },
+  {
+    "area": "maths",
+    "level": 2,
+    "text": "What is 273 × 75?"
+  },
+  {
+    "area": "maths",
+    "level": 2,
+    "text": "What is 992 × 79?"
+  },
+  {
+    "area": "maths",
+    "level": 2,
+    "text": "What is 149 × 22?"
+  },
+  {
+    "area": "maths",
+    "level": 2,
+    "text": "What is 133 × 93?"
+  },
+  {
+    "area": "maths",
+    "level": 2,
+    "text": "What is 541 × 81?"
+  },
+  {
+    "area": "maths",
+    "level": 2,
+    "text": "What is 933 × 98?"
+  },
+  {
+    "area": "maths",
+    "level": 2,
+    "text": "What is 292 × 43?"
+  },
+  {
+    "area": "maths",
+    "level": 2,
+    "text": "What is 495 × 92?"
+  },
+  {
+    "area": "maths",
+    "level": 2,
+    "text": "What is 370 × 46?"
+  },
+  {
+    "area": "maths",
+    "level": 3,
+    "text": "What is 45% of 3040?"
+  },
+  {
+    "area": "maths",
+    "level": 3,
+    "text": "What is 10% of 3200?"
+  },
+  {
+    "area": "maths",
+    "level": 3,
+    "text": "What is 70% of 1320?"
+  },
+  {
+    "area": "maths",
+    "level": 3,
+    "text": "What is 10% of 200?"
+  },
+  {
+    "area": "maths",
+    "level": 3,
+    "text": "What is 60% of 720?"
+  },
+  {
+    "area": "maths",
+    "level": 3,
+    "text": "What is 35% of 3280?"
+  },
+  {
+    "area": "maths",
+    "level": 3,
+    "text": "What is 10% of 2800?"
+  },
+  {
+    "area": "maths",
+    "level": 3,
+    "text": "What is 30% of 3200?"
+  },
+  {
+    "area": "maths",
+    "level": 3,
+    "text": "What is 55% of 3280?"
+  },
+  {
+    "area": "maths",
+    "level": 3,
+    "text": "What is 95% of 2040?"
+  },
+  {
+    "area": "maths",
+    "level": 4,
+    "text": "Solve for x: 2x + 41 = 21"
+  },
+  {
+    "area": "maths",
+    "level": 4,
+    "text": "Solve for x: 5x + 19 = 114"
+  },
+  {
+    "area": "maths",
+    "level": 4,
+    "text": "Solve for x: 7x + 9 = -47"
+  },
+  {
+    "area": "maths",
+    "level": 4,
+    "text": "Solve for x: 8x − 29 = 27"
+  },
+  {
+    "area": "maths",
+    "level": 4,
+    "text": "Solve for x: 5x + 6 = 131"
+  },
+  {
+    "area": "maths",
+    "level": 4,
+    "text": "Solve for x: 7x + 40 = 12"
+  },
+  {
+    "area": "maths",
+    "level": 4,
+    "text": "Solve for x: 6x − 41 = 19"
+  },
+  {
+    "area": "maths",
+    "level": 4,
+    "text": "Solve for x: 6x + 8 = -10"
+  },
+  {
+    "area": "maths",
+    "level": 4,
+    "text": "Solve for x: 6x + 44 = 110"
+  },
+  {
+    "area": "maths",
+    "level": 4,
+    "text": "Solve for x: 3x + 8 = 98"
+  },
+  {
+    "area": "maths",
+    "level": 5,
+    "text": "Solve the system: x + y = 7, 6x − y = -56. Give x and y."
+  },
+  {
+    "area": "maths",
+    "level": 5,
+    "text": "Solve the system: x + y = 8, 6x − y = -29. Give x and y."
+  },
+  {
+    "area": "maths",
+    "level": 5,
+    "text": "Solve the system: x + y = 22, 2x − y = 20. Give x and y."
+  },
+  {
+    "area": "maths",
+    "level": 5,
+    "text": "Solve the system: x + y = 10, 2x − y = -19. Give x and y."
+  },
+  {
+    "area": "maths",
+    "level": 5,
+    "text": "Solve the system: x + y = 18, 5x − y = 60. Give x and y."
+  },
+  {
+    "area": "maths",
+    "level": 5,
+    "text": "Solve the system: x + y = 10, 5x − y = 2. Give x and y."
+  },
+  {
+    "area": "maths",
+    "level": 5,
+    "text": "Solve the system: x + y = 12, 3x − y = -4. Give x and y."
+  },
+  {
+    "area": "maths",
+    "level": 5,
+    "text": "Solve the system: x + y = 19, 5x − y = 65. Give x and y."
+  },
+  {
+    "area": "maths",
+    "level": 5,
+    "text": "Solve the system: x + y = 19, 2x − y = 23. Give x and y."
+  },
+  {
+    "area": "maths",
+    "level": 5,
+    "text": "Solve the system: x + y = -4, 3x − y = 12. Give x and y."
+  },
+  {
+    "area": "arabic",
+    "level": 1,
+    "text": "لو عندي 8 ونش، وجبت ٢ كمان، يبقى عندي كام ونش؟"
+  },
+  {
+    "area": "arabic",
+    "level": 1,
+    "text": "لو عندي ٩ ونش، وجبت ٧ كمان، يبقى عندي كام ونش؟"
+  },
+  {
+    "area": "arabic",
+    "level": 1,
+    "text": "لو عندي 6 ونش، وجبت 5 كمان، يبقى عندي كام ونش؟"
+  },
+  {
+    "area": "arabic",
+    "level": 1,
+    "text": "لو عندي ٩ ونش، وجبت ٦ كمان، يبقى عندي كام ونش؟"
+  },
+  {
+    "area": "arabic",
+    "level": 1,
+    "text": "لو عندي 4 ونش، وجبت ٣ كمان، يبقى عندي كام ونش؟"
+  },
+  {
+    "area": "arabic",
+    "level": 1,
+    "text": "لو عندي ٣ ونش، وجبت 3 كمان، يبقى عندي كام ونش؟"
+  },
+  {
+    "area": "arabic",
+    "level": 1,
+    "text": "لو عندي 3 ونش، وجبت ٢ كمان، يبقى عندي كام ونش؟"
+  },
+  {
+    "area": "arabic",
+    "level": 1,
+    "text": "لو عندي ٣ ونش، وجبت 4 كمان، يبقى عندي كام ونش؟"
+  },
+  {
+    "area": "arabic",
+    "level": 1,
+    "text": "لو عندي ٦ ونش، وجبت ٢ كمان، يبقى عندي كام ونش؟"
+  },
+  {
+    "area": "arabic",
+    "level": 1,
+    "text": "لو عندي 4 ونش، وجبت ٤ كمان، يبقى عندي كام ونش؟"
+  },
+  {
+    "area": "arabic",
+    "level": 2,
+    "text": "الونش اليوم بتاعه بـ ٥٢٠٠ جنيه، ٤ أيام يبقوا كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 2,
+    "text": "الونش اليوم بتاعه بـ ٣٢٠٠ جنيه، 7 أيام يبقوا كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 2,
+    "text": "الونش اليوم بتاعه بـ ٣٠٠٠ جنيه، 4 أيام يبقوا كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 2,
+    "text": "الونش اليوم بتاعه بـ 3000 جنيه، 3 أيام يبقوا كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 2,
+    "text": "الونش اليوم بتاعه بـ 5400 جنيه، ٥ أيام يبقوا كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 2,
+    "text": "الونش اليوم بتاعه بـ ٣٦٠٠ جنيه، ٧ أيام يبقوا كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 2,
+    "text": "الونش اليوم بتاعه بـ 5300 جنيه، 4 أيام يبقوا كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 2,
+    "text": "الونش اليوم بتاعه بـ 5400 جنيه، ٣ أيام يبقوا كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 2,
+    "text": "الونش اليوم بتاعه بـ ٥٨٠٠ جنيه، ٣ أيام يبقوا كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 2,
+    "text": "الونش اليوم بتاعه بـ ٣٦٠٠ جنيه، 6 أيام يبقوا كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 3,
+    "text": "فيه خصم 20٪ على 3200 جنيه، السعر بعد الخصم يبقى كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 3,
+    "text": "فيه خصم 15٪ على ٦٠٠٠ جنيه، السعر بعد الخصم يبقى كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 3,
+    "text": "فيه خصم 5٪ على 7200 جنيه، السعر بعد الخصم يبقى كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 3,
+    "text": "فيه خصم ١٥٪ على ٢٣٠٠ جنيه، السعر بعد الخصم يبقى كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 3,
+    "text": "فيه خصم 25٪ على 4300 جنيه، السعر بعد الخصم يبقى كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 3,
+    "text": "فيه خصم ٣٠٪ على 1800 جنيه، السعر بعد الخصم يبقى كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 3,
+    "text": "فيه خصم ٤٠٪ على ٤٣٠٠ جنيه، السعر بعد الخصم يبقى كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 3,
+    "text": "فيه خصم ١٥٪ على ٨٠٠ جنيه، السعر بعد الخصم يبقى كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 3,
+    "text": "فيه خصم ٣٠٪ على 4700 جنيه، السعر بعد الخصم يبقى كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 3,
+    "text": "فيه خصم ٣٠٪ على 7400 جنيه، السعر بعد الخصم يبقى كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 4,
+    "text": "الشغل بدأ يوم 7 وخلص يوم 27 في نفس الشهر، اشتغلنا كام يوم لو بنحسب يوم البداية ويوم النهاية؟"
+  },
+  {
+    "area": "arabic",
+    "level": 4,
+    "text": "الشغل بدأ يوم 11 وخلص يوم ١٦ في نفس الشهر، اشتغلنا كام يوم لو بنحسب يوم البداية ويوم النهاية؟"
+  },
+  {
+    "area": "arabic",
+    "level": 4,
+    "text": "الشغل بدأ يوم ١٣ وخلص يوم ١٧ في نفس الشهر، اشتغلنا كام يوم لو بنحسب يوم البداية ويوم النهاية؟"
+  },
+  {
+    "area": "arabic",
+    "level": 4,
+    "text": "الشغل بدأ يوم 7 وخلص يوم ٢٦ في نفس الشهر، اشتغلنا كام يوم لو بنحسب يوم البداية ويوم النهاية؟"
+  },
+  {
+    "area": "arabic",
+    "level": 4,
+    "text": "الشغل بدأ يوم ٣ وخلص يوم ١٧ في نفس الشهر، اشتغلنا كام يوم لو بنحسب يوم البداية ويوم النهاية؟"
+  },
+  {
+    "area": "arabic",
+    "level": 4,
+    "text": "الشغل بدأ يوم ٢ وخلص يوم 17 في نفس الشهر، اشتغلنا كام يوم لو بنحسب يوم البداية ويوم النهاية؟"
+  },
+  {
+    "area": "arabic",
+    "level": 4,
+    "text": "الشغل بدأ يوم ٩ وخلص يوم 22 في نفس الشهر، اشتغلنا كام يوم لو بنحسب يوم البداية ويوم النهاية؟"
+  },
+  {
+    "area": "arabic",
+    "level": 4,
+    "text": "الشغل بدأ يوم ٧ وخلص يوم ١٦ في نفس الشهر، اشتغلنا كام يوم لو بنحسب يوم البداية ويوم النهاية؟"
+  },
+  {
+    "area": "arabic",
+    "level": 4,
+    "text": "الشغل بدأ يوم ٣ وخلص يوم 26 في نفس الشهر، اشتغلنا كام يوم لو بنحسب يوم البداية ويوم النهاية؟"
+  },
+  {
+    "area": "arabic",
+    "level": 4,
+    "text": "الشغل بدأ يوم 10 وخلص يوم 23 في نفس الشهر، اشتغلنا كام يوم لو بنحسب يوم البداية ويوم النهاية؟"
+  },
+  {
+    "area": "arabic",
+    "level": 5,
+    "text": "عندي ٣ ونش، كل واحد بـ 3500 جنيه في اليوم، اشتغلوا 4 أيام، وعليهم ضريبة ١٤٪. الإجمالي بالضريبة كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 5,
+    "text": "عندي 5 ونش، كل واحد بـ 1400 جنيه في اليوم، اشتغلوا ٤ أيام، وعليهم ضريبة ١٤٪. الإجمالي بالضريبة كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 5,
+    "text": "عندي ٤ ونش، كل واحد بـ 3700 جنيه في اليوم، اشتغلوا ٤ أيام، وعليهم ضريبة ١٤٪. الإجمالي بالضريبة كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 5,
+    "text": "عندي 3 ونش، كل واحد بـ ٣٣٠٠ جنيه في اليوم، اشتغلوا ٦ أيام، وعليهم ضريبة ١٤٪. الإجمالي بالضريبة كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 5,
+    "text": "عندي 2 ونش، كل واحد بـ ٢٥٠٠ جنيه في اليوم، اشتغلوا ٣ أيام، وعليهم ضريبة ١٤٪. الإجمالي بالضريبة كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 5,
+    "text": "عندي 5 ونش، كل واحد بـ 1500 جنيه في اليوم، اشتغلوا 7 أيام، وعليهم ضريبة ١٤٪. الإجمالي بالضريبة كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 5,
+    "text": "عندي 4 ونش، كل واحد بـ ١٨٠٠ جنيه في اليوم، اشتغلوا ٣ أيام، وعليهم ضريبة ١٤٪. الإجمالي بالضريبة كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 5,
+    "text": "عندي 2 ونش، كل واحد بـ ١٠٠٠ جنيه في اليوم، اشتغلوا 4 أيام، وعليهم ضريبة ١٤٪. الإجمالي بالضريبة كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 5,
+    "text": "عندي ٣ ونش، كل واحد بـ 3000 جنيه في اليوم، اشتغلوا ٣ أيام، وعليهم ضريبة ١٤٪. الإجمالي بالضريبة كام؟"
+  },
+  {
+    "area": "arabic",
+    "level": 5,
+    "text": "عندي ٥ ونش، كل واحد بـ ١١٠٠ جنيه في اليوم، اشتغلوا ٢ أيام، وعليهم ضريبة ١٤٪. الإجمالي بالضريبة كام؟"
+  },
+  {
+    "area": "documents",
+    "level": 1,
+    "text": "Read this quote:\nQUOTE Q-1751\nClient: Delta Steel\nDate: 2026-11-09\nItems:\n- QAY 160 crane, 8 days × 850 KWD\n- Transport, 1 × 250 KWD\n\nWho is the client?"
+  },
+  {
+    "area": "documents",
+    "level": 1,
+    "text": "Read this quote:\nQUOTE Q-8613\nClient: Al-Sayer Group\nDate: 2026-11-23\nItems:\n- GMK 5250 crane, 2 days × 500 KWD\n- Transport, 1 × 100 KWD\n\nWho is the client?"
+  },
+  {
+    "area": "documents",
+    "level": 1,
+    "text": "Read this quote:\nQUOTE Q-1600\nClient: Nile Cranes\nDate: 2026-11-01\nItems:\n- AC 500 crane, 12 days × 950 KWD\n- Transport, 1 × 350 KWD\n\nWho is the client?"
+  },
+  {
+    "area": "documents",
+    "level": 1,
+    "text": "Read this quote:\nQUOTE Q-3952\nClient: Kharafi National\nDate: 2026-11-09\nItems:\n- QAY 160 crane, 5 days × 1400 KWD\n- Transport, 1 × 300 KWD\n\nWho is the client?"
+  },
+  {
+    "area": "documents",
+    "level": 1,
+    "text": "Read this quote:\nQUOTE Q-8466\nClient: Kharafi National\nDate: 2026-11-01\nItems:\n- LTM 1100 crane, 12 days × 650 KWD\n- Transport, 1 × 200 KWD\n\nWho is the client?"
+  },
+  {
+    "area": "documents",
+    "level": 1,
+    "text": "Read this quote:\nQUOTE Q-9646\nClient: Al-Sayer Group\nDate: 2026-11-20\nItems:\n- AC 500 crane, 4 days × 1150 KWD\n- Transport, 1 × 350 KWD\n\nWho is the client?"
+  },
+  {
+    "area": "documents",
+    "level": 1,
+    "text": "Read this quote:\nQUOTE Q-3868\nClient: Delta Steel\nDate: 2026-11-25\nItems:\n- QAY 160 crane, 10 days × 1400 KWD\n- Transport, 1 × 350 KWD\n\nWho is the client?"
+  },
+  {
+    "area": "documents",
+    "level": 1,
+    "text": "Read this quote:\nQUOTE Q-4060\nClient: Kharafi National\nDate: 2026-11-19\nItems:\n- AC 500 crane, 10 days × 550 KWD\n- Transport, 1 × 200 KWD\n\nWho is the client?"
+  },
+  {
+    "area": "documents",
+    "level": 1,
+    "text": "Read this quote:\nQUOTE Q-9760\nClient: Nile Cranes\nDate: 2026-11-20\nItems:\n- AC 500 crane, 10 days × 300 KWD\n- Transport, 1 × 300 KWD\n\nWho is the client?"
+  },
+  {
+    "area": "documents",
+    "level": 1,
+    "text": "Read this quote:\nQUOTE Q-3853\nClient: Delta Steel\nDate: 2026-11-04\nItems:\n- AC 500 crane, 10 days × 1150 KWD\n- Transport, 1 × 300 KWD\n\nWho is the client?"
+  },
+  {
+    "area": "documents",
+    "level": 2,
+    "text": "Read this quote:\nQUOTE Q-4150\nClient: Kharafi National\nDate: 2026-11-04\nItems:\n- LTM 1100 crane, 3 days × 800 KWD\n- Transport, 1 × 400 KWD\n\nWhat is the quote number?"
+  },
+  {
+    "area": "documents",
+    "level": 2,
+    "text": "Read this quote:\nQUOTE Q-1554\nClient: Kharafi National\nDate: 2026-11-21\nItems:\n- QAY 160 crane, 8 days × 1150 KWD\n- Transport, 1 × 100 KWD\n\nWhat is the quote number?"
+  },
+  {
+    "area": "documents",
+    "level": 2,
+    "text": "Read this quote:\nQUOTE Q-3335\nClient: Nile Cranes\nDate: 2026-11-02\nItems:\n- LTM 1100 crane, 10 days × 550 KWD\n- Transport, 1 × 450 KWD\n\nWhat is the quote number?"
+  },
+  {
+    "area": "documents",
+    "level": 2,
+    "text": "Read this quote:\nQUOTE Q-4606\nClient: Al-Sayer Group\nDate: 2026-11-27\nItems:\n- LTM 1100 crane, 4 days × 1150 KWD\n- Transport, 1 × 350 KWD\n\nWhat is the quote number?"
+  },
+  {
+    "area": "documents",
+    "level": 2,
+    "text": "Read this quote:\nQUOTE Q-6142\nClient: Delta Steel\nDate: 2026-11-23\nItems:\n- QAY 160 crane, 3 days × 650 KWD\n- Transport, 1 × 350 KWD\n\nWhat is the quote number?"
+  },
+  {
+    "area": "documents",
+    "level": 2,
+    "text": "Read this quote:\nQUOTE Q-4305\nClient: Delta Steel\nDate: 2026-11-25\nItems:\n- AC 500 crane, 12 days × 1100 KWD\n- Transport, 1 × 350 KWD\n\nWhat is the quote number?"
+  },
+  {
+    "area": "documents",
+    "level": 2,
+    "text": "Read this quote:\nQUOTE Q-1721\nClient: Nile Cranes\nDate: 2026-11-16\nItems:\n- GMK 5250 crane, 5 days × 900 KWD\n- Transport, 1 × 450 KWD\n\nWhat is the quote number?"
+  },
+  {
+    "area": "documents",
+    "level": 2,
+    "text": "Read this quote:\nQUOTE Q-2230\nClient: Gulf Lift Co.\nDate: 2026-11-10\nItems:\n- LTM 1100 crane, 7 days × 900 KWD\n- Transport, 1 × 100 KWD\n\nWhat is the quote number?"
+  },
+  {
+    "area": "documents",
+    "level": 2,
+    "text": "Read this quote:\nQUOTE Q-7576\nClient: Al-Sayer Group\nDate: 2026-11-10\nItems:\n- QAY 160 crane, 4 days × 1150 KWD\n- Transport, 1 × 250 KWD\n\nWhat is the quote number?"
+  },
+  {
+    "area": "documents",
+    "level": 2,
+    "text": "Read this quote:\nQUOTE Q-2222\nClient: Al-Sayer Group\nDate: 2026-11-12\nItems:\n- AC 500 crane, 9 days × 1350 KWD\n- Transport, 1 × 350 KWD\n\nWhat is the quote number?"
+  },
+  {
+    "area": "documents",
+    "level": 3,
+    "text": "Read this quote:\nQUOTE Q-9841\nClient: Gulf Lift Co.\nDate: 2026-11-02\nItems:\n- AC 500 crane, 10 days × 300 KWD\n- Transport, 1 × 200 KWD\n\nFor how many days is the crane booked?"
+  },
+  {
+    "area": "documents",
+    "level": 3,
+    "text": "Read this quote:\nQUOTE Q-3557\nClient: Al-Sayer Group\nDate: 2026-11-15\nItems:\n- GMK 5250 crane, 2 days × 500 KWD\n- Transport, 1 × 200 KWD\n\nFor how many days is the crane booked?"
+  },
+  {
+    "area": "documents",
+    "level": 3,
+    "text": "Read this quote:\nQUOTE Q-9862\nClient: Gulf Lift Co.\nDate: 2026-11-16\nItems:\n- LTM 1100 crane, 8 days × 750 KWD\n- Transport, 1 × 200 KWD\n\nFor how many days is the crane booked?"
+  },
+  {
+    "area": "documents",
+    "level": 3,
+    "text": "Read this quote:\nQUOTE Q-2174\nClient: Nile Cranes\nDate: 2026-11-05\nItems:\n- GMK 5250 crane, 4 days × 1200 KWD\n- Transport, 1 × 200 KWD\n\nFor how many days is the crane booked?"
+  },
+  {
+    "area": "documents",
+    "level": 3,
+    "text": "Read this quote:\nQUOTE Q-1112\nClient: Gulf Lift Co.\nDate: 2026-11-02\nItems:\n- LTM 1100 crane, 4 days × 1250 KWD\n- Transport, 1 × 350 KWD\n\nFor how many days is the crane booked?"
+  },
+  {
+    "area": "documents",
+    "level": 3,
+    "text": "Read this quote:\nQUOTE Q-6565\nClient: Delta Steel\nDate: 2026-11-17\nItems:\n- GMK 5250 crane, 10 days × 1200 KWD\n- Transport, 1 × 150 KWD\n\nFor how many days is the crane booked?"
+  },
+  {
+    "area": "documents",
+    "level": 3,
+    "text": "Read this quote:\nQUOTE Q-7216\nClient: Delta Steel\nDate: 2026-11-01\nItems:\n- GMK 5250 crane, 2 days × 950 KWD\n- Transport, 1 × 200 KWD\n\nFor how many days is the crane booked?"
+  },
+  {
+    "area": "documents",
+    "level": 3,
+    "text": "Read this quote:\nQUOTE Q-7165\nClient: Delta Steel\nDate: 2026-11-09\nItems:\n- GMK 5250 crane, 6 days × 1100 KWD\n- Transport, 1 × 350 KWD\n\nFor how many days is the crane booked?"
+  },
+  {
+    "area": "documents",
+    "level": 3,
+    "text": "Read this quote:\nQUOTE Q-4737\nClient: Nile Cranes\nDate: 2026-11-28\nItems:\n- QAY 160 crane, 9 days × 600 KWD\n- Transport, 1 × 450 KWD\n\nFor how many days is the crane booked?"
+  },
+  {
+    "area": "documents",
+    "level": 3,
+    "text": "Read this quote:\nQUOTE Q-6680\nClient: Nile Cranes\nDate: 2026-11-12\nItems:\n- AC 500 crane, 5 days × 600 KWD\n- Transport, 1 × 250 KWD\n\nFor how many days is the crane booked?"
+  },
+  {
+    "area": "documents",
+    "level": 4,
+    "text": "Read this quote:\nQUOTE Q-1661\nClient: Delta Steel\nDate: 2026-11-03\nItems:\n- GMK 5250 crane, 3 days × 850 KWD\n- Transport, 1 × 300 KWD\n\nWhat is the total of all items, in KWD?"
+  },
+  {
+    "area": "documents",
+    "level": 4,
+    "text": "Read this quote:\nQUOTE Q-3629\nClient: Al-Sayer Group\nDate: 2026-11-19\nItems:\n- AC 500 crane, 10 days × 600 KWD\n- Transport, 1 × 350 KWD\n\nWhat is the total of all items, in KWD?"
+  },
+  {
+    "area": "documents",
+    "level": 4,
+    "text": "Read this quote:\nQUOTE Q-3717\nClient: Kharafi National\nDate: 2026-11-06\nItems:\n- GMK 5250 crane, 9 days × 1250 KWD\n- Transport, 1 × 300 KWD\n\nWhat is the total of all items, in KWD?"
+  },
+  {
+    "area": "documents",
+    "level": 4,
+    "text": "Read this quote:\nQUOTE Q-6157\nClient: Gulf Lift Co.\nDate: 2026-11-28\nItems:\n- AC 500 crane, 2 days × 450 KWD\n- Transport, 1 × 400 KWD\n\nWhat is the total of all items, in KWD?"
+  },
+  {
+    "area": "documents",
+    "level": 4,
+    "text": "Read this quote:\nQUOTE Q-6761\nClient: Al-Sayer Group\nDate: 2026-11-18\nItems:\n- QAY 160 crane, 3 days × 800 KWD\n- Transport, 1 × 100 KWD\n\nWhat is the total of all items, in KWD?"
+  },
+  {
+    "area": "documents",
+    "level": 4,
+    "text": "Read this quote:\nQUOTE Q-9699\nClient: Kharafi National\nDate: 2026-11-11\nItems:\n- LTM 1100 crane, 6 days × 750 KWD\n- Transport, 1 × 450 KWD\n\nWhat is the total of all items, in KWD?"
+  },
+  {
+    "area": "documents",
+    "level": 4,
+    "text": "Read this quote:\nQUOTE Q-9676\nClient: Al-Sayer Group\nDate: 2026-11-23\nItems:\n- QAY 160 crane, 4 days × 900 KWD\n- Transport, 1 × 150 KWD\n\nWhat is the total of all items, in KWD?"
+  },
+  {
+    "area": "documents",
+    "level": 4,
+    "text": "Read this quote:\nQUOTE Q-4888\nClient: Delta Steel\nDate: 2026-11-04\nItems:\n- QAY 160 crane, 12 days × 500 KWD\n- Transport, 1 × 350 KWD\n\nWhat is the total of all items, in KWD?"
+  },
+  {
+    "area": "documents",
+    "level": 4,
+    "text": "Read this quote:\nQUOTE Q-7413\nClient: Nile Cranes\nDate: 2026-11-26\nItems:\n- GMK 5250 crane, 8 days × 600 KWD\n- Transport, 1 × 200 KWD\n\nWhat is the total of all items, in KWD?"
+  },
+  {
+    "area": "documents",
+    "level": 4,
+    "text": "Read this quote:\nQUOTE Q-5580\nClient: Nile Cranes\nDate: 2026-11-09\nItems:\n- AC 500 crane, 6 days × 550 KWD\n- Transport, 1 × 450 KWD\n\nWhat is the total of all items, in KWD?"
+  },
+  {
+    "area": "documents",
+    "level": 5,
+    "text": "Read this quote:\nQUOTE Q-8603\nClient: Kharafi National\nDate: 2026-11-02\nItems:\n- QAY 160 crane, 3 days × 400 KWD\n- Transport, 1 × 100 KWD\n\nWhat is the total with 5% VAT added, in KWD?"
+  },
+  {
+    "area": "documents",
+    "level": 5,
+    "text": "Read this quote:\nQUOTE Q-4504\nClient: Nile Cranes\nDate: 2026-11-02\nItems:\n- LTM 1100 crane, 4 days × 500 KWD\n- Transport, 1 × 400 KWD\n\nWhat is the total with 5% VAT added, in KWD?"
+  },
+  {
+    "area": "documents",
+    "level": 5,
+    "text": "Read this quote:\nQUOTE Q-8675\nClient: Kharafi National\nDate: 2026-11-18\nItems:\n- AC 500 crane, 4 days × 1250 KWD\n- Transport, 1 × 350 KWD\n\nWhat is the total with 5% VAT added, in KWD?"
+  },
+  {
+    "area": "documents",
+    "level": 5,
+    "text": "Read this quote:\nQUOTE Q-1482\nClient: Nile Cranes\nDate: 2026-11-05\nItems:\n- LTM 1100 crane, 5 days × 800 KWD\n- Transport, 1 × 200 KWD\n\nWhat is the total with 5% VAT added, in KWD?"
+  },
+  {
+    "area": "documents",
+    "level": 5,
+    "text": "Read this quote:\nQUOTE Q-1495\nClient: Nile Cranes\nDate: 2026-11-03\nItems:\n- GMK 5250 crane, 12 days × 900 KWD\n- Transport, 1 × 400 KWD\n\nWhat is the total with 5% VAT added, in KWD?"
+  },
+  {
+    "area": "documents",
+    "level": 5,
+    "text": "Read this quote:\nQUOTE Q-2151\nClient: Gulf Lift Co.\nDate: 2026-11-16\nItems:\n- QAY 160 crane, 12 days × 800 KWD\n- Transport, 1 × 450 KWD\n\nWhat is the total with 5% VAT added, in KWD?"
+  },
+  {
+    "area": "documents",
+    "level": 5,
+    "text": "Read this quote:\nQUOTE Q-6691\nClient: Kharafi National\nDate: 2026-11-07\nItems:\n- LTM 1100 crane, 5 days × 550 KWD\n- Transport, 1 × 150 KWD\n\nWhat is the total with 5% VAT added, in KWD?"
+  },
+  {
+    "area": "documents",
+    "level": 5,
+    "text": "Read this quote:\nQUOTE Q-5552\nClient: Nile Cranes\nDate: 2026-11-09\nItems:\n- QAY 160 crane, 7 days × 400 KWD\n- Transport, 1 × 250 KWD\n\nWhat is the total with 5% VAT added, in KWD?"
+  },
+  {
+    "area": "documents",
+    "level": 5,
+    "text": "Read this quote:\nQUOTE Q-4361\nClient: Nile Cranes\nDate: 2026-11-18\nItems:\n- AC 500 crane, 9 days × 500 KWD\n- Transport, 1 × 450 KWD\n\nWhat is the total with 5% VAT added, in KWD?"
+  },
+  {
+    "area": "documents",
+    "level": 5,
+    "text": "Read this quote:\nQUOTE Q-1194\nClient: Gulf Lift Co.\nDate: 2026-11-04\nItems:\n- GMK 5250 crane, 6 days × 650 KWD\n- Transport, 1 × 350 KWD\n\nWhat is the total with 5% VAT added, in KWD?"
+  },
+  {
+    "area": "coding",
+    "level": 1,
+    "text": "What does this Python code print?\n```python\nprint(6 + 8 * 5)\n```"
+  },
+  {
+    "area": "coding",
+    "level": 1,
+    "text": "What does this Python code print?\n```python\nprint(7 + 6 * 9)\n```"
+  },
+  {
+    "area": "coding",
+    "level": 1,
+    "text": "What does this Python code print?\n```python\nprint(14 + 5 * 6)\n```"
+  },
+  {
+    "area": "coding",
+    "level": 1,
+    "text": "What does this Python code print?\n```python\nprint(17 + 4 * 6)\n```"
+  },
+  {
+    "area": "coding",
+    "level": 1,
+    "text": "What does this Python code print?\n```python\nprint(19 + 5 * 6)\n```"
+  },
+  {
+    "area": "coding",
+    "level": 1,
+    "text": "What does this Python code print?\n```python\nprint(12 + 7 * 2)\n```"
+  },
+  {
+    "area": "coding",
+    "level": 1,
+    "text": "What does this Python code print?\n```python\nprint(13 + 8 * 5)\n```"
+  },
+  {
+    "area": "coding",
+    "level": 1,
+    "text": "What does this Python code print?\n```python\nprint(13 + 2 * 6)\n```"
+  },
+  {
+    "area": "coding",
+    "level": 1,
+    "text": "What does this Python code print?\n```python\nprint(5 + 6 * 5)\n```"
+  },
+  {
+    "area": "coding",
+    "level": 1,
+    "text": "What does this Python code print?\n```python\nprint(17 + 6 * 7)\n```"
+  },
+  {
+    "area": "coding",
+    "level": 2,
+    "text": "What does this Python code print?\n```python\ns = 0\nfor i in range(1, 21):\n    s += i\nprint(s)\n```"
+  },
+  {
+    "area": "coding",
+    "level": 2,
+    "text": "What does this Python code print?\n```python\ns = 0\nfor i in range(1, 47):\n    s += i\nprint(s)\n```"
+  },
+  {
+    "area": "coding",
+    "level": 2,
+    "text": "What does this Python code print?\n```python\ns = 0\nfor i in range(1, 19):\n    s += i\nprint(s)\n```"
+  },
+  {
+    "area": "coding",
+    "level": 2,
+    "text": "What does this Python code print?\n```python\ns = 0\nfor i in range(1, 33):\n    s += i\nprint(s)\n```"
+  },
+  {
+    "area": "coding",
+    "level": 2,
+    "text": "What does this Python code print?\n```python\ns = 0\nfor i in range(1, 35):\n    s += i\nprint(s)\n```"
+  },
+  {
+    "area": "coding",
+    "level": 2,
+    "text": "What does this Python code print?\n```python\ns = 0\nfor i in range(1, 32):\n    s += i\nprint(s)\n```"
+  },
+  {
+    "area": "coding",
+    "level": 2,
+    "text": "What does this Python code print?\n```python\ns = 0\nfor i in range(1, 42):\n    s += i\nprint(s)\n```"
+  },
+  {
+    "area": "coding",
+    "level": 2,
+    "text": "What does this Python code print?\n```python\ns = 0\nfor i in range(1, 29):\n    s += i\nprint(s)\n```"
+  },
+  {
+    "area": "coding",
+    "level": 2,
+    "text": "What does this Python code print?\n```python\ns = 0\nfor i in range(1, 51):\n    s += i\nprint(s)\n```"
+  },
+  {
+    "area": "coding",
+    "level": 2,
+    "text": "What does this Python code print?\n```python\ns = 0\nfor i in range(1, 29):\n    s += i\nprint(s)\n```"
+  },
+  {
+    "area": "coding",
+    "level": 3,
+    "text": "What does this Python code print?\n```python\nprint(sum(x * x for x in range(40) if x % 3 == 0))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 3,
+    "text": "What does this Python code print?\n```python\nprint(sum(x * x for x in range(24) if x % 2 == 0))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 3,
+    "text": "What does this Python code print?\n```python\nprint(sum(x * x for x in range(34) if x % 5 == 0))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 3,
+    "text": "What does this Python code print?\n```python\nprint(sum(x * x for x in range(38) if x % 5 == 0))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 3,
+    "text": "What does this Python code print?\n```python\nprint(sum(x * x for x in range(19) if x % 3 == 0))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 3,
+    "text": "What does this Python code print?\n```python\nprint(sum(x * x for x in range(13) if x % 5 == 0))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 3,
+    "text": "What does this Python code print?\n```python\nprint(sum(x * x for x in range(22) if x % 4 == 0))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 3,
+    "text": "What does this Python code print?\n```python\nprint(sum(x * x for x in range(36) if x % 4 == 0))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 3,
+    "text": "What does this Python code print?\n```python\nprint(sum(x * x for x in range(17) if x % 4 == 0))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 3,
+    "text": "What does this Python code print?\n```python\nprint(sum(x * x for x in range(36) if x % 2 == 0))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 4,
+    "text": "What does this Python code print?\n```python\ndef f(n):\n    return n if n < 2 else f(n - 1) + f(n - 2)\nprint(f(10))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 4,
+    "text": "What does this Python code print?\n```python\ndef f(n):\n    return n if n < 2 else f(n - 1) + f(n - 2)\nprint(f(21))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 4,
+    "text": "What does this Python code print?\n```python\ndef f(n):\n    return n if n < 2 else f(n - 1) + f(n - 2)\nprint(f(10))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 4,
+    "text": "What does this Python code print?\n```python\ndef f(n):\n    return n if n < 2 else f(n - 1) + f(n - 2)\nprint(f(21))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 4,
+    "text": "What does this Python code print?\n```python\ndef f(n):\n    return n if n < 2 else f(n - 1) + f(n - 2)\nprint(f(10))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 4,
+    "text": "What does this Python code print?\n```python\ndef f(n):\n    return n if n < 2 else f(n - 1) + f(n - 2)\nprint(f(21))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 4,
+    "text": "What does this Python code print?\n```python\ndef f(n):\n    return n if n < 2 else f(n - 1) + f(n - 2)\nprint(f(10))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 4,
+    "text": "What does this Python code print?\n```python\ndef f(n):\n    return n if n < 2 else f(n - 1) + f(n - 2)\nprint(f(16))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 4,
+    "text": "What does this Python code print?\n```python\ndef f(n):\n    return n if n < 2 else f(n - 1) + f(n - 2)\nprint(f(17))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 4,
+    "text": "What does this Python code print?\n```python\ndef f(n):\n    return n if n < 2 else f(n - 1) + f(n - 2)\nprint(f(20))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 5,
+    "text": "What does this Python code print?\n```python\nprint(pow(21, 182, 55))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 5,
+    "text": "What does this Python code print?\n```python\nprint(pow(8, 94, 96))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 5,
+    "text": "What does this Python code print?\n```python\nprint(pow(11, 15, 48))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 5,
+    "text": "What does this Python code print?\n```python\nprint(pow(16, 153, 29))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 5,
+    "text": "What does this Python code print?\n```python\nprint(pow(16, 184, 31))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 5,
+    "text": "What does this Python code print?\n```python\nprint(pow(28, 185, 93))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 5,
+    "text": "What does this Python code print?\n```python\nprint(pow(19, 45, 41))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 5,
+    "text": "What does this Python code print?\n```python\nprint(pow(27, 19, 64))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 5,
+    "text": "What does this Python code print?\n```python\nprint(pow(4, 167, 12))\n```"
+  },
+  {
+    "area": "coding",
+    "level": 5,
+    "text": "What does this Python code print?\n```python\nprint(pow(17, 99, 31))\n```"
+  },
+  {
+    "area": "crane",
+    "level": 1,
+    "text": "A crane lifts a 48 t load with 0.4 t of rigging. What is the total hook load in tonnes?"
+  },
+  {
+    "area": "crane",
+    "level": 1,
+    "text": "A crane lifts a 30 t load with 1.4 t of rigging. What is the total hook load in tonnes?"
+  },
+  {
+    "area": "crane",
+    "level": 1,
+    "text": "A crane lifts a 74 t load with 3.6 t of rigging. What is the total hook load in tonnes?"
+  },
+  {
+    "area": "crane",
+    "level": 1,
+    "text": "A crane lifts a 54 t load with 1.2 t of rigging. What is the total hook load in tonnes?"
+  },
+  {
+    "area": "crane",
+    "level": 1,
+    "text": "A crane lifts a 71 t load with 3.8 t of rigging. What is the total hook load in tonnes?"
+  },
+  {
+    "area": "crane",
+    "level": 1,
+    "text": "A crane lifts a 27 t load with 3.8 t of rigging. What is the total hook load in tonnes?"
+  },
+  {
+    "area": "crane",
+    "level": 1,
+    "text": "A crane lifts a 58 t load with 2.6 t of rigging. What is the total hook load in tonnes?"
+  },
+  {
+    "area": "crane",
+    "level": 1,
+    "text": "A crane lifts a 38 t load with 3.6 t of rigging. What is the total hook load in tonnes?"
+  },
+  {
+    "area": "crane",
+    "level": 1,
+    "text": "A crane lifts a 60 t load with 0.8 t of rigging. What is the total hook load in tonnes?"
+  },
+  {
+    "area": "crane",
+    "level": 1,
+    "text": "A crane lifts a 29 t load with 3.1 t of rigging. What is the total hook load in tonnes?"
+  },
+  {
+    "area": "crane",
+    "level": 2,
+    "text": "The crane's rated capacity at this radius is 250 t. The hook load is 125 t. What is the utilisation in %?"
+  },
+  {
+    "area": "crane",
+    "level": 2,
+    "text": "The crane's rated capacity at this radius is 130 t. The hook load is 123.5 t. What is the utilisation in %?"
+  },
+  {
+    "area": "crane",
+    "level": 2,
+    "text": "The crane's rated capacity at this radius is 20 t. The hook load is 19 t. What is the utilisation in %?"
+  },
+  {
+    "area": "crane",
+    "level": 2,
+    "text": "The crane's rated capacity at this radius is 80 t. The hook load is 64 t. What is the utilisation in %?"
+  },
+  {
+    "area": "crane",
+    "level": 2,
+    "text": "The crane's rated capacity at this radius is 20 t. The hook load is 16 t. What is the utilisation in %?"
+  },
+  {
+    "area": "crane",
+    "level": 2,
+    "text": "The crane's rated capacity at this radius is 280 t. The hook load is 266 t. What is the utilisation in %?"
+  },
+  {
+    "area": "crane",
+    "level": 2,
+    "text": "The crane's rated capacity at this radius is 270 t. The hook load is 216 t. What is the utilisation in %?"
+  },
+  {
+    "area": "crane",
+    "level": 2,
+    "text": "The crane's rated capacity at this radius is 20 t. The hook load is 13 t. What is the utilisation in %?"
+  },
+  {
+    "area": "crane",
+    "level": 2,
+    "text": "The crane's rated capacity at this radius is 40 t. The hook load is 28 t. What is the utilisation in %?"
+  },
+  {
+    "area": "crane",
+    "level": 2,
+    "text": "The crane's rated capacity at this radius is 260 t. The hook load is 247 t. What is the utilisation in %?"
+  },
+  {
+    "area": "crane",
+    "level": 3,
+    "text": "Day rate 550 KWD, 3 days, plus mobilisation 250 KWD. What is the total in KWD?"
+  },
+  {
+    "area": "crane",
+    "level": 3,
+    "text": "Day rate 1150 KWD, 9 days, plus mobilisation 600 KWD. What is the total in KWD?"
+  },
+  {
+    "area": "crane",
+    "level": 3,
+    "text": "Day rate 1450 KWD, 7 days, plus mobilisation 200 KWD. What is the total in KWD?"
+  },
+  {
+    "area": "crane",
+    "level": 3,
+    "text": "Day rate 650 KWD, 15 days, plus mobilisation 100 KWD. What is the total in KWD?"
+  },
+  {
+    "area": "crane",
+    "level": 3,
+    "text": "Day rate 600 KWD, 6 days, plus mobilisation 250 KWD. What is the total in KWD?"
+  },
+  {
+    "area": "crane",
+    "level": 3,
+    "text": "Day rate 1200 KWD, 5 days, plus mobilisation 400 KWD. What is the total in KWD?"
+  },
+  {
+    "area": "crane",
+    "level": 3,
+    "text": "Day rate 400 KWD, 10 days, plus mobilisation 350 KWD. What is the total in KWD?"
+  },
+  {
+    "area": "crane",
+    "level": 3,
+    "text": "Day rate 1200 KWD, 3 days, plus mobilisation 250 KWD. What is the total in KWD?"
+  },
+  {
+    "area": "crane",
+    "level": 3,
+    "text": "Day rate 800 KWD, 15 days, plus mobilisation 600 KWD. What is the total in KWD?"
+  },
+  {
+    "area": "crane",
+    "level": 3,
+    "text": "Day rate 1350 KWD, 5 days, plus mobilisation 400 KWD. What is the total in KWD?"
+  },
+  {
+    "area": "crane",
+    "level": 4,
+    "text": "The load chart gives 21 t at 7 m and 11 t at 11 m. Taking a straight line between them, what is the capacity at 9 m?"
+  },
+  {
+    "area": "crane",
+    "level": 4,
+    "text": "The load chart gives 56 t at 16 m and 44 t at 22 m. Taking a straight line between them, what is the capacity at 19 m?"
+  },
+  {
+    "area": "crane",
+    "level": 4,
+    "text": "The load chart gives 57 t at 13 m and 49 t at 19 m. Taking a straight line between them, what is the capacity at 16 m?"
+  },
+  {
+    "area": "crane",
+    "level": 4,
+    "text": "The load chart gives 25 t at 10 m and 11 t at 12 m. Taking a straight line between them, what is the capacity at 11 m?"
+  },
+  {
+    "area": "crane",
+    "level": 4,
+    "text": "The load chart gives 38 t at 8 m and 30 t at 16 m. Taking a straight line between them, what is the capacity at 12 m?"
+  },
+  {
+    "area": "crane",
+    "level": 4,
+    "text": "The load chart gives 33 t at 9 m and 27 t at 17 m. Taking a straight line between them, what is the capacity at 13 m?"
+  },
+  {
+    "area": "crane",
+    "level": 4,
+    "text": "The load chart gives 12 t at 9 m and 10 t at 17 m. Taking a straight line between them, what is the capacity at 13 m?"
+  },
+  {
+    "area": "crane",
+    "level": 4,
+    "text": "The load chart gives 40 t at 20 m and 30 t at 22 m. Taking a straight line between them, what is the capacity at 21 m?"
+  },
+  {
+    "area": "crane",
+    "level": 4,
+    "text": "The load chart gives 52 t at 9 m and 34 t at 15 m. Taking a straight line between them, what is the capacity at 12 m?"
+  },
+  {
+    "area": "crane",
+    "level": 4,
+    "text": "The load chart gives 53 t at 13 m and 51 t at 15 m. Taking a straight line between them, what is the capacity at 14 m?"
+  },
+  {
+    "area": "crane",
+    "level": 5,
+    "text": "A 2-leg sling lifts 32 t. Each leg makes 30° with the horizontal and all legs share the load equally. What is the tension in each leg, in tonnes?"
+  },
+  {
+    "area": "crane",
+    "level": 5,
+    "text": "A 4-leg sling lifts 58 t. Each leg makes 30° with the horizontal and all legs share the load equally. What is the tension in each leg, in tonnes?"
+  },
+  {
+    "area": "crane",
+    "level": 5,
+    "text": "A 2-leg sling lifts 22 t. Each leg makes 30° with the horizontal and all legs share the load equally. What is the tension in each leg, in tonnes?"
+  },
+  {
+    "area": "crane",
+    "level": 5,
+    "text": "A 2-leg sling lifts 10 t. Each leg makes 30° with the horizontal and all legs share the load equally. What is the tension in each leg, in tonnes?"
+  },
+  {
+    "area": "crane",
+    "level": 5,
+    "text": "A 4-leg sling lifts 22 t. Each leg makes 30° with the horizontal and all legs share the load equally. What is the tension in each leg, in tonnes?"
+  },
+  {
+    "area": "crane",
+    "level": 5,
+    "text": "A 2-leg sling lifts 40 t. Each leg makes 30° with the horizontal and all legs share the load equally. What is the tension in each leg, in tonnes?"
+  },
+  {
+    "area": "crane",
+    "level": 5,
+    "text": "A 4-leg sling lifts 36 t. Each leg makes 30° with the horizontal and all legs share the load equally. What is the tension in each leg, in tonnes?"
+  },
+  {
+    "area": "crane",
+    "level": 5,
+    "text": "A 2-leg sling lifts 12 t. Each leg makes 30° with the horizontal and all legs share the load equally. What is the tension in each leg, in tonnes?"
+  },
+  {
+    "area": "crane",
+    "level": 5,
+    "text": "A 4-leg sling lifts 4 t. Each leg makes 30° with the horizontal and all legs share the load equally. What is the tension in each leg, in tonnes?"
+  },
+  {
+    "area": "crane",
+    "level": 5,
+    "text": "A 4-leg sling lifts 16 t. Each leg makes 30° with the horizontal and all legs share the load equally. What is the tension in each leg, in tonnes?"
+  }
+]

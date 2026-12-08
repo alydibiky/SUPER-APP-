@@ -1,0 +1,67 @@
+[package]
+name = "superapp-desktop"
+version = "0.1.0"
+edition = "2021"
+description = "Super App desktop window: starts the engine quietly and shows its status."
+license = "MIT"
+publish = false
+
+[lib]
+name = "superapp_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+# Exact versions on purpose (CLAUDE.md → Building: lock exact versions).
+[build-dependencies]
+tauri-build = { version = "=2.8.0", features = [] }
+
+[dependencies]
+tauri = { version = "=2.13.0", features = [] }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+superapp-engine = { path = "../../engine" }
+superapp-codebox = { path = "../../codebox" }
+superapp_tools = { path = "../../tools" }
+# T1 tester build (Ali 2026-12-05): check that downloaded screens were signed by our build server.
+# ed25519-dalek BSD-3-Clause, zip MIT (only the deflate reader GitHub's zips use), sha2 MIT OR Apache-2.0. Exact versions.
+ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["fast"] }
+zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+sha2 = "=0.11.3"
+# Local time for the daily 09:15 backup (A-U3): jiff (Unlicense OR MIT), the version the tools crate already uses, with the system time zone.
+jiff = { version = "=1.1.0", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
+# The same HTTP client as the engine's downloader (MIT OR Apache-2.0), exact version.
+ureq = "=3.5.2"
+# Phone link (Ali's U1, U3–U7, OK 2026-12-08): pairing + the encrypted link (iroh inside, see app/phonelink).
+superapp_phonelink = { path = "../../phonelink" }
+# base64 MIT OR Apache-2.0 (already in the build through Tauri): a voice note from the phone arrives as base64 text
+base64 = "=0.22.1"
+# The QR code shown on Settings → Phone link (MIT OR Apache-2.0), drawn as SVG only. Exact version.
+qrcode = { version = "=0.15.0", default-features = false, features = ["std", "svg"] }
+# Already in the app through Tauri; named here for the phone link's waiting and timers.
+tokio = { version = "=1.54.1", features = ["sync", "time"] }
+
+# Official Tauri plugins (Apache-2.0 OR MIT), exact versions: start with Windows, and one copy of the app at a time.
+[target.'cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))'.dependencies]
+tauri-plugin-autostart = "=2.7.0"
+tauri-plugin-single-instance = "=2.5.5"
+# DOC-U5 (Ali's OK U1): the 📎 menu's "Files…" / "A folder…" (Windows' own picker, real paths so originals stay untouched).
+tauri-plugin-dialog = "=2.9.0"
+
+# Windows' own safe store for the tester's GitHub key (Microsoft's bindings, MIT OR Apache-2.0).
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Credentials"] }
+
+[dev-dependencies]
+# tests only: makes WhatsApp-shaped voice notes (same locked version as the engine)
+opus-pure = "=0.2.6"
+
+[features]
+# T1 tester build (Ali 2026-12-05): can load newer signed screens without reinstalling.
+# The normal installer is built without it and never loads screens from outside.
+tester = []
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
