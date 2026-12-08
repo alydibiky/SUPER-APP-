@@ -10,6 +10,7 @@ import { t, type Key, type Lang } from "./i18n";
 import {
   box, highlightRects, lane, makeAnchor, markAt, movePage, newId, parseParts, turnsByPage, pdfCall, pdfOpenMade, pdfPick, restoredParts, sentenceAt, zoomStep,
   type Answer, type FileView, type Hit, type Mark, type Note, type Opened, type Rendered,
+  coverSize, textRect,
 } from "./pdf";
 import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "./engine";
@@ -368,10 +369,9 @@ function Pages({ lang, tab, tool, color, narrow, sign, onPage, onZoom, onFill, o
     if (!typing) return;
     const [x, y] = typing.at;
     if (typing.kind === "cover") {
-      onChange(tab.notes, [...tab.marks, { id: newId("c"), kind: "cover", page: typing.page, color: "#111111", text, size: Math.max(6, Math.min(14, (typing.at[3] - typing.at[1]) * 0.7)), rect: typing.at }]);
+      onChange(tab.notes, [...tab.marks, { id: newId("c"), kind: "cover", page: typing.page, color: "#111111", text, size: coverSize(text, typing.at), rect: typing.at }]);
     } else if (text.trim()) {
-      const size = 11, wd = Math.max(...text.split("\n").map((l) => l.length)) * size * 0.56 + 6;
-      onChange(tab.notes, [...tab.marks, { id: newId("t"), kind: "text", page: typing.page, color: "#111827", text, size, rect: [x, y, x + wd, y + text.split("\n").length * size * 1.35 + 4] }]);
+      onChange(tab.notes, [...tab.marks, { id: newId("t"), kind: "text", page: typing.page, color: "#111827", text, size: 11, rect: textRect(text, x, y) }]);
     }
     setTyping(null);
   }

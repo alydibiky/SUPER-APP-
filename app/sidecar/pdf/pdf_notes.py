@@ -157,22 +157,77 @@ def block_starts(text: str, boxes: list, sizes: list | None = None) -> set:
 
 
 def _char_count(pdf_path: str, pi: int) -> int:
+    return _own_counts(pdf_path, pi)["chars"]
+
+
+def _own_counts(pdf_path: str, pi: int) -> dict:
+    """{"chars": PDFium letters, "objs": top-level drawings} of a page before anything is added to it."""
     import pypdfium2 as pdfium
+    import pypdfium2.raw as pr
     doc = pdfium.PdfDocument(pdf_path)
     try:
-        tp = doc[pi].get_textpage()
-        return tp.count_chars()
+        pg = doc[pi]
+        return {"chars": pg.get_textpage().count_chars(), "objs": pr.FPDFPage_CountObjects(pg.raw)}
     finally:
         doc.close()
 
 
+def _added_letters(tp, objs: int) -> list:
+    """For each PDFium letter of the page: True when it comes from a drawing added after the page's first `objs`
+    top-level drawings (our notes margin and mark layers are always added last, each as its own form). A letter
+    PDFium makes up (a space or line break, no drawing of its own) goes with the letter before it."""
+    import ctypes
+    import pypdfium2.raw as pr
+    page = tp.page.raw
+    ours = set()
+
+    def walk(obj):
+        if pr.FPDFPageObj_GetType(obj) == pr.FPDF_PAGEOBJ_FORM:
+            for j in range(pr.FPDFFormObj_CountObjects(obj)):
+                walk(pr.FPDFFormObj_GetObject(obj, j))
+        else:
+            ours.add(ctypes.cast(obj, ctypes.c_void_p).value)
+    for i in range(objs, pr.FPDFPage_CountObjects(page)):
+        walk(pr.FPDFPage_GetObject(page, i))
+    out, last = [], False
+    for i in range(tp.count_chars()):
+        o = pr.FPDFText_GetTextObject(tp.raw, i)
+        v = ctypes.cast(o, ctypes.c_void_p).value if o else None
+        last = (v in ours) if v else last
+        out.append(last)
+    return out
+
+
+def _own_textpage(page, own: dict | None):
+    """(textpage, letters to leave out) for reading a page's OWN text. In a copy we made (own has "objs"), the drawings
+    we added (notes margin, mark layers: always the last ones) are taken off this loaded page first, in memory only:
+    PDFium then reads exactly the original page, in the original order. Sorting letters by drawing was not enough:
+    with our layers present PDFium handed over a sideways (turned) page's own letters in another order."""
+    if own and "objs" in own:
+        import pypdfium2.raw as pr
+        k = int(own["objs"])
+        for i in reversed(range(k, pr.FPDFPage_CountObjects(page.raw))):
+            o = pr.FPDFPage_GetObject(page.raw, i)
+            if pr.FPDFPage_RemoveObject(page.raw, o):
+                pr.FPDFPageObj_Destroy(o)
+        return page.get_textpage(), None
+    tp = page.get_textpage()
+    return tp, (_skip(tp, own) if own else None)
+
+
 def _skip(tp, own: dict, margin: bool = False) -> set:
-    """PDFium places the shared reader leaves out of a page of a saved copy. The page's own drawing comes first and the
-    notes strip (a separate PDF form) after it, so PDFium hands over the page's own letters first: exactly as many as
-    the original page had (own["chars"], stored when the copy was made). margin=False skips the notes (the page's own
-    text); margin=True skips the page's own letters (only the notes). By place on the page was tried first: PDFium
-    gives some Arabic letters drawn inside a form the place they have in the form, not on the page."""
-    n, k = tp.count_chars(), int(own.get("chars", 0))
+    """PDFium places the shared reader leaves out of a page of a saved copy. margin=False skips what we added (the
+    page's own text); margin=True skips the page's own letters (only the notes).
+    A copy stores own["objs"] (the page's top-level drawings before we added any): each letter is then sorted by the
+    drawing it comes from. PDFium does NOT always hand over the page's own letters first: a typed Arabic mark on a
+    page turned 270° came out in the middle of the page's own text. Older copies only have own["chars"]: the first
+    that many letters are the page's own. By place on the page was tried first: PDFium gives some Arabic letters drawn
+    inside a form the place they have in the form, not on the page."""
+    n = tp.count_chars()
+    if "objs" in own:
+        added = _added_letters(tp, int(own["objs"]))
+        return {i for i in range(n) if added[i] != margin}
+    k = int(own.get("chars", 0))
     return set(range(0, min(k, n))) if margin else set(range(k, n))
 
 
@@ -238,8 +293,8 @@ def _page_layout(pdf_path: str) -> list:
         for pi in range(len(doc)):
             page = doc[pi]
             w, h = page.get_size()
-            tp = page.get_textpage()
-            text, idx = pdf_page_text(tp, _skip(tp, own[pi]) if pi in own else None)
+            tp, skip = _own_textpage(page, own.get(pi))
+            text, idx = pdf_page_text(tp, skip)
             boxes = [tp.get_charbox(k, loose=False) if k >= 0 else None for k in idx]
             sizes = [round(pdfium.raw.FPDFText_GetFontSize(tp.raw, k), 1) if k >= 0 else None for k in idx]
             sents = []
@@ -509,14 +564,14 @@ def _save_version(original: str, src: str, before: str, notes: list, out_dir: st
                 tx = x1
             page.cropbox = page.mediabox
             if pi not in own:  # a copy that already had notes keeps the counts of the true original
-                own[pi] = {"box": [x0, y0, x1, y1], "chars": _char_count(src, pi)}
+                own[pi] = {"box": [x0, y0, x1, y1], **_own_counts(src, pi)}
             _place_strip(writer, page, strip, tx, y0 + (y1 - y0) - float(strip.mediabox.top), f"/SANotes{pi}")
             for c in cards:
                 for r in c["rects"]:
                     l, t, rr, b = r[0] + x0, y1 - r[1], r[2] + x0, y1 - r[3]
                     quad = ArrayObject([FloatObject(v) for v in (l, t, rr, t, l, b, rr, b)])
                     writer.add_annotation(pi, Highlight(rect=(l, b, rr, t), quad_points=quad, highlight_color="f5d76e"))
-        writer.add_metadata({BOXES_KEY: json.dumps({str(k): {"box": [round(v, 3) for v in b["box"]], "chars": b["chars"]} for k, b in sorted(own.items())})})
+        writer.add_metadata({BOXES_KEY: json.dumps({str(k): {**b, "box": [round(v, 3) for v in b["box"]]} for k, b in sorted(own.items())})})
         out = out_name(original, out_dir)
         with open(out, "wb") as f:
             writer.write(f)
@@ -612,14 +667,17 @@ def check_version(src: str, out: str, by_page: dict, pages: list, strips: dict |
             return ["page_count"]
         boxes = _own_boxes(out)
         for pi in range(len(doc)):
-            tp = doc[pi].get_textpage()
             box = boxes.get(pi)
-            t, _ = pdf_page_text(tp, _skip(tp, box) if box else None)
+            otp, oskip = _own_textpage(doc[pi], box)  # its own loaded page: our drawings taken off in memory
+            t, _ = pdf_page_text(otp, oskip)
+            tp = doc[pi].get_textpage()
             ft = _fold(t).replace(" ", "")
             own = _fold(pages[pi]["text"]).replace(" ", "")
             if own != ft:  # the page's own text reads back exactly as before (the margin is read apart)
                 probs.append(f"page_{pi + 1}_text")
-            if by_page.get(pi) and not box:
+            if not by_page.get(pi):  # a page without notes has no margin to read (it crashed on such pages)
+                continue
+            if not box:
                 probs.append(f"page_{pi + 1}_no_box")
                 continue
             if strips and pi in strips:

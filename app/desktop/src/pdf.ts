@@ -84,6 +84,19 @@ export function lane(p: PageLayout, notes: Note[], heights: Record<string, numbe
 }
 
 /** [left, top, right, bottom] from two corners. */
+/** One rule for typed words (screen and saved copy, pdf_app.py's layer uses the same size and box): a letter is at
+ * most 0.6 of the size wide, a line 1.35 of the size high. Lines are never wrapped, on screen or in the copy. */
+const CHAR_W = 0.6;
+const longest = (text: string) => Math.max(1, ...text.split("\n").map((l) => [...l].length));
+/** The box for typed text placed at (x, y): wide and tall enough for every typed line. */
+export function textRect(text: string, x: number, y: number, size = 11): number[] {
+  return [x, y, x + longest(text) * size * CHAR_W + 6, y + text.split("\n").length * size * 1.35 + 4];
+}
+/** Cover (retype printed text): the words fit inside the white box, in height and in width. */
+export function coverSize(text: string, r: number[]): number {
+  return Math.max(4, Math.min(14, (r[3] - r[1]) * 0.7, (r[2] - r[0] - 2) / (longest(text) * CHAR_W)));
+}
+
 export function box(a: number[], b: number[]): number[] {
   return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
 }

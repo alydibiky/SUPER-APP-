@@ -62,8 +62,16 @@ def make_marks(r: random.Random, w: float, h: float, page: int) -> list:
         else:
             m["rect"] = [round(x, 1), round(y, 1), round(x + bw, 1), round(y + bh, 1)]
             if kind in ("text", "cover"):
+                # sized by the screen's own rules (pdf.ts textRect / coverSize): random sizes in a random box made
+                # words the screen can never make (a 14 pt line in a 78 pt box), said openly in HELPER_NOTES
                 m["text"] = r.choice(AR_TEXTS if r.random() < 0.4 else EN_TEXTS)
-                m["size"] = r.choice([9, 11, 14])
+                longest = max(1, *(len(ln) for ln in m["text"].split("\n")))
+                if kind == "text":
+                    m["size"] = 11
+                    m["rect"] = [round(x, 1), round(y, 1), round(x + longest * 11 * 0.6 + 6, 1),
+                                 round(y + len(m["text"].split("\n")) * 11 * 1.35 + 4, 1)]
+                else:
+                    m["size"] = max(4, min(14, bh * 0.7, (bw - 2) / (longest * 0.6)))
             if kind == "stamp":
                 m["text"] = r.choice(["APPROVED", "PAID", "COPY", "معتمد"])
                 m["size"] = 12
@@ -111,7 +119,11 @@ def one_marks(args) -> dict:
     store = os.path.join(d, "store")
     A.run({"op": "keep", "store": store, "sha": sha, "data": {"notes": notes, "marks": marks}})
     before_text = own_text(src)
-    res = {"seed": seed, "turn": turn, "marks": len(marks), "kinds": sorted({m["kind"] for m in marks}), "note": bool(notes)}
+    from collections import Counter
+    import test_pdf_word as TW
+    res = {"seed": seed, "turn": turn, "marks": len(marks), "kinds": sorted({m["kind"] for m in marks}), "note": bool(notes),
+           # a shape = the document's own shape + the turn + how many marks of each kind on which pages + a note or not
+           "shape": [TW.make_doc(seed)["shape"], turn, sorted(Counter((m["page"], m["kind"]) for m in marks).items()), bool(notes)]}
     rep = A.run({"op": "save", "path": src, "store": store, "out_dir": os.path.join(d, "out"), "browser": BROWSER})
     if not rep.get("ok"):
         return {**res, "ok": False, "why": f"{rep.get('refused')}: {rep.get('detail')}"}
@@ -191,7 +203,7 @@ def run_marks(start: int, n: int, workers: int = 4) -> dict:
     with ProcessPoolExecutor(workers) as ex:
         results = list(ex.map(one_marks, [(d, s) for s in range(start, start + n)]))
     ok = sum(r["ok"] for r in results)
-    shapes = len({(r["turn"], tuple(r["kinds"]), r["note"]) for r in results})
+    shapes = len({json.dumps(r["shape"], sort_keys=True, default=str) for r in results})
     return {"cases": n, "pass": ok, "pass_rate": round(100 * ok / max(n, 1), 2), "shapes": round(100 * shapes / max(n, 1), 1),
             "marks": sum(r["marks"] for r in results), "turned": sum(r["turn"] != 0 for r in results),
             "with_note": sum(r["note"] for r in results), "dir": d, "fails": [r for r in results if not r["ok"]][:8]}
@@ -205,6 +217,25 @@ class TestMarks(unittest.TestCase):
         m = A.clean_mark({"kind": "text", "page": 0, "rect": [0, 0, 9, 9], "text": "<script>x</script>", "color": "red;x"})
         self.assertEqual(m["color"], "#1d4ed8")  # only #rgb / #rrggbb colours
         self.assertIn("&lt;script&gt;", A.layer_html(100, 100, [m]))  # text is never markup
+
+    def test_layer_keeps_the_order_marks_were_made(self):
+        # a highlight made AFTER a cover shows on top of it, like on the screen (all pen lines used to go under all boxes)
+        hl = {"kind": "highlight", "color": "#e9b949", "rects": [[1, 1, 9, 9]], "page": 0}
+        cv = {"kind": "cover", "color": "#111111", "rect": [0, 0, 20, 20], "text": "x", "size": 9, "page": 0}
+        html = A.layer_html(100, 100, [cv, hl])
+        self.assertLess(html.index('class="tx"'), html.index("<rect"))
+        html = A.layer_html(100, 100, [hl, cv])
+        self.assertLess(html.index("<rect"), html.index('class="tx"'))
+        self.assertIn("white-space:pre;", html)  # typed lines never wrap (the saved box grew taller than on screen)
+
+    def test_hanging_final_letter_stays_in_its_word(self):
+        # the boxes PDFium gave "موافق — علي" in a notes margin: the final ي hangs below the line and was cut off
+        from library import split_lines
+        raw = "علي"
+        piece = [(0, 167.4, 544.5, 171.5, 548.5), (1, 164.7, 544.5, 167.6, 550.9), (2, 159.4, 540.8, 165.0, 546.3)]
+        self.assertEqual(len(split_lines(piece, raw)), 1)
+        two = piece + [(0, 167.4, 524.5, 171.5, 528.5)]  # a letter one line lower is still cut off
+        self.assertEqual(len(split_lines(two, raw + "ع")), 2)
 
     def test_layer_turns(self):
         # the page as seen → the page's own frame: 90° puts the seen top-left at the page's bottom-left
