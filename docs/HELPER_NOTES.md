@@ -28,7 +28,7 @@ Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSO
 - **Numbers:**
   | Test | Cases | Result |
   |---|---|---|
-  | Notes land where find_anchor on every page puts them (the 8 change kinds of the notes generator inside 5–100-page PDFs, 0–6 more notes) | 10,000 seeds (9,384 cases, 77.1 % shapes; 3,382 opened without reading every page) | **100 %** |
+  | Notes land where find_anchor on every page puts them (the 8 change kinds of the notes generator inside PDFs of 1–104 pages, 0–6 more notes) | 10,000 seeds (9,384 cases, 77.1 % shapes; 3,382 opened without reading every page) | **100 %** |
   | Held-out (seeds 9,100,001+) | 9,366 cases (76.4 % shapes) | **100 %** |
   | Real printed PDFs: pages read at open and later = read all at once; notes in the same place (20 % with a changed page, so every page is read) | 604 files, 2,152 pages (4 big + 400 marks copies with turned pages/notes + 200 tables) | **604/604** |
   | Sizes and turns without loading each page = loading each page | 14,929 pages, 10,509 files + odd turns (−90, 450, 45, 89…) | **all equal** |
