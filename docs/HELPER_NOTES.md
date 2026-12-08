@@ -2,6 +2,31 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## Task 7 — Options page: "Connect phone" (FULL_PLAN §10, Phase 3)
+- **Status:** ✅ published, waiting for Ali's picks. **Page: https://claude.ai/artifact/CAJjm464nhLacfHovRJpUc**
+  (file `mockups/phone_options.html`, branch `helper/phone-options` from `ccr-5c785bb2-q58uk9` 2092000).
+- **Groups (20 options, each with the PX13 window + the Honor phone, a checkbox and a note box):**
+  - **P · Pairing:** P1 QR · P2 6-digit code (SPAKE2) · P3 phone asks, laptop allows (4 emojis) ·
+    **P4 QR, or the code if the camera can't (Recommended)** · P5 QR + Allow on the laptop.
+  - **A · Away from home:** A1 Wi-Fi only · A2 built-in iroh tunnel · A3 Tailscale-style (Tailscale app / Headscale) ·
+    **A4 Wi-Fi at home, iroh away, automatic (Recommended)** · A5 iroh with Tailscale as fallback.
+  - **F · What the phone does first:** F1 chat · F2 voice notes → Transcriber · F3 site photos · F4 files ·
+    **F5 chat + voice notes first, photos + files next (Recommended)**.
+  - **Q · Offline queue:** Q1 none · Q2 queue, send by itself · Q3 queue with an order ·
+    **Q4 queue + status + "done" notification (Recommended)** · Q5 queue + a small model on the phone.
+- Sticky "Copy my picks" bar (select-the-text fallback), picks and theme in localStorage (try/catch), English only,
+  Auto / Light / Dark buttons. Checked in Chromium at 1280 and 390, light and dark: no sideways scroll, no script
+  errors, ticks and notes come back after reload.
+- **Example numbers (added by code on the page):** 3 voice notes 1:12 + 0:48 + 2:05 = 4:05; 6 photos
+  2.3 + 2.6 + 2.4 + 2.2 + 2.5 + 2.4 = 14.4 MB. The QR is a picture pattern only.
+- **Licences (checked 2026-12-08 on crates.io / the repos' LICENSE):** iroh 1.6.0 + iroh-relay 1.6.0, snow 0.10.3,
+  spake2 0.5.0-pre.0, mdns-sd 0.22.1, qrcode 0.15.0, tauri-plugin-barcode-scanner 3.0.0-alpha.3,
+  tauri-plugin-notification 2.8.1: MIT or Apache-2.0; rusqlite 0.43.0 MIT; Tailscale client and Headscale: BSD-3.
+  Said openly: the Tailscale *service* is a company's server (account needed); A1, A2, A4 need no account, and an iroh
+  relay only passes encrypted bytes. spake2's newest release is a pre-release (0.5.0-pre.0); the last stable is
+  0.4.0, to pin at build time.
+- **For MOCKUPS.md:** "Connect phone options — https://claude.ai/artifact/CAJjm464nhLacfHovRJpUc — waiting for picks".
+
 ## Task 5 — Speaker pack: licences confirmed + About credits
 - **Status:** ✅ checked on the model pages 2026-12-08. Branch `helper/speaker-licences` (from `ccr-5c785bb2-q58uk9`
   2092000). File changed: `app/engine/catalog/speakers.json` only (new fields `licence_check` {checked, shown, links},
