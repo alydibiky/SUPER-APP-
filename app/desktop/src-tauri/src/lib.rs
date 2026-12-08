@@ -1498,7 +1498,7 @@ pub fn run() {
             pdf_app::pdf_pick,
             pdf_app::pdf_call,
             pdf_app::pdf_open_made,
-            pdf_app::pdf_to_chat,
+            pdf_app::pdf_to_chat, pdf_app::pdf_notes_to_library,
             transcriber_app::transcriber_list,
             transcriber_app::transcriber_get,
             transcriber_app::transcriber_pick,

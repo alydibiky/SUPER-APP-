@@ -44,7 +44,8 @@ fn speech_model_list_is_pinned_and_apart() {
     assert_eq!(m.total_bytes(), 2_165_035_232 + 355_709_376);
     assert_eq!(m.licence, "Apache-2.0");
     assert!(m.files.iter().all(|f| f.sha256.len() == 64 && m.url(f).contains(&m.commit)));
-    assert_eq!(m.engine, vec![("ctx-size".to_string(), "4096".to_string())]);
+    // cache-ram 0: no old prompts kept (each recording is new audio); stops the engine growing past memory
+    assert_eq!(m.engine, vec![("cache-ram".to_string(), "0".to_string()), ("ctx-size".to_string(), "4096".to_string())]);
     assert!(!parse(TEAM_P).unwrap().iter().any(|t| t.id == m.id));
     // not installed → no engine section (a missing model would show as broken)
     let dir = std::env::temp_dir().join(format!("sa-speech-{}", std::process::id()));

@@ -237,6 +237,25 @@ class TestMarks(unittest.TestCase):
         two = piece + [(0, 167.4, 524.5, 171.5, 528.5)]  # a letter one line lower is still cut off
         self.assertEqual(len(split_lines(two, raw + "ع")), 2)
 
+    def test_notes_out_for_a_library(self):
+        """Save → "Also add my notes to a library…": the kept notes of THIS file, in page order, empty cards left out."""
+        with tempfile.TemporaryDirectory() as d:
+            pdf = os.path.join(d, "Operating manual.pdf")
+            with open(pdf, "wb") as f:
+                f.write(b"%PDF-1.4 stand-in bytes")
+            store = os.path.join(d, "store")
+            anchor = lambda page, start, quote: {"page": page, "start": start, "end": start + len(quote), "quote": quote}
+            N.save_notes(store, N.sha_file(pdf), {"notes": [
+                {"id": "b", "text": "plan 14 t", "anchor": anchor(186, 40, "Max 18.6 t at 12 m.")},
+                {"id": "a", "text": "check pads", "anchor": anchor(3, 0, "Soft ground: pads.")},
+                {"id": "c", "text": "  ", "anchor": anchor(5, 0, "x")}], "marks": []})
+            N.save_notes(store, "f" * 64, {"notes": [{"id": "z", "text": "another PDF", "anchor": anchor(0, 0, "y")}]})
+            r = A.run({"op": "notes_out", "path": pdf, "store": store})
+            self.assertEqual(r["name"], "Operating manual")
+            self.assertEqual(r["source"], N.sha_file(pdf))
+            self.assertEqual(r["notes"], [{"page": 4, "sentence": "Soft ground: pads.", "text": "check pads"},
+                                          {"page": 187, "sentence": "Max 18.6 t at 12 m.", "text": "plan 14 t"}])
+
     def test_layer_turns(self):
         # the page as seen → the page's own frame: 90° puts the seen top-left at the page's bottom-left
         html = A.layer_html(842, 595, [], 90)

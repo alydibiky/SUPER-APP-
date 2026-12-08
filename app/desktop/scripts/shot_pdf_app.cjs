@@ -1,6 +1,7 @@
 // 📄 PDF screen (Ali's picks R5 W5 N5 E4 C3 C4, combined page OK'd 2026-12-07): Edge-like tabs and toolbar in Edge's
 // order, the manual opened again with its 3 notes beside their sentences and the highlight restored, a note added by
-// tapping a sentence, a highlight, Erase, the permit's boxes filled, Search, Organise, Convert scores, Save → a new copy.
+// tapping a sentence, a highlight, Erase, the permit's boxes filled, Search, Organise, Convert scores, Save → a new copy,
+// then "Also add my notes to a library…" (asked first; Task 11).
 // Preview stand-ins only. English, light + dark, 1280 + 390.
 // Usage: npm run dev (port 1420), then NODE_PATH=$(npm root -g) node scripts/shot_pdf_app.cjs
 const { chromium } = require("playwright");
@@ -36,6 +37,9 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   const seen = names.map((n) => order.findIndex((o) => n.startsWith(o))).filter((i) => i >= 0);
   if (JSON.stringify(seen) !== JSON.stringify(order.map((_, i) => i))) fail(`${tag}: toolbar order: ${names.join(" | ")}`);
   await page.locator(".pdfpage img").first().waitFor();
+  // Task 12: the manual opened like a large PDF (page 2 not read yet); its sentences come in while reading
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-testid="pdf-page"]')].every((e) => e.getAttribute("data-read") === "1"), null, { timeout: 5000 })
+    .catch(() => fail(`${tag}: a page's sentences were never read`));
   const notes = page.getByTestId("pdf-note");
   if ((await notes.count()) !== 3) fail(`${tag}: ${await notes.count()} notes`);
   if (width === 1280) {
@@ -89,6 +93,26 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   await page.keyboard.press("Control+s");
   const done = clean(await page.getByTestId("pdf-done").innerText());
   if (!done.includes("Saved as a new copy: Documents\\Super App\\PDF\\Operating manual (edited).pdf. The original is unchanged.")) fail(`${tag}: save: ${done}`);
+
+  // Task 11 (S4/U8): Save → "Also add my notes to a library…", asked first, nothing added before "Add to library"
+  await page.getByTestId("pdf-lib-offer").click();
+  const ask = page.getByTestId("pdf-lib-ask");
+  await ask.waitFor();
+  const askText = clean(await ask.innerText());
+  if (!askText.includes("4 notes from “Operating manual.pdf” go into the library, each with its sentence and page")) fail(`${tag}: library ask: ${askText}`);
+  const libs = await page.getByTestId("pdf-lib-pick").locator("option").allInnerTexts();
+  if (libs.join("|") !== "History|Fiqh|Crane manuals|Architecture|Design") fail(`${tag}: libraries: ${libs.join("|")}`);
+  await ask.getByRole("button", { name: "Not now" }).click();
+  if (await ask.count()) fail(`${tag}: "Not now" left the question open`);
+  if (!clean(await page.getByTestId("pdf-done").innerText()).includes("Saved as a new copy")) fail(`${tag}: "Not now" changed the result line`);
+  await page.getByTestId("pdf-lib-offer").click();
+  await page.getByTestId("pdf-lib-pick").selectOption({ label: "Crane manuals" });
+  await page.getByTestId("pdf").screenshot({ path: `${out}/pdf_notes_library_${tag}.png` });
+  await page.getByTestId("pdf-lib-add").click();
+  const added = clean(await page.getByTestId("pdf-done").innerText());
+  if (!added.includes("Added 4 notes to 📚 Crane manuals as “Operating manual (my notes)”. Ask the chat and it cites them by page.")) fail(`${tag}: library added: ${added}`);
+  if (await page.getByTestId("pdf-lib-ask").count()) fail(`${tag}: library question still open`);
+  await sideways(page, tag);
 
   // S2: the permit's boxes
   await page.getByTestId("pdf-open-tab").click();

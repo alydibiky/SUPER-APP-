@@ -2,6 +2,157 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## Task 12 — Large PDFs open fast (measured first; no result changed)
+- **Status:** ✅ built and tested in this container 2026-12-08 (not yet on the PX13). Branch `helper/pdf-fast-open`,
+  made from `helper/pdf-notes-library` (Task 11) because it changes the same files; said openly.
+- **Before → after** (Chrome-printed PDFs, 14 paragraphs a page, Arabic + English; this cloud box's CPU, not the PX13):
+  | Pages | Open before | Open after | Answer to the screen before → after |
+  |---|---|---|---|
+  | 50 | 2.35 s | **0.28 s** | 0.76 MB → 0.06 MB |
+  | 200 | 9.06 s | **0.20 s** | 3.04 MB → 0.07 MB |
+  | 400 | 18.28 s | **0.25 s** | 6.08 MB → 0.08 MB |
+  | 800 | 36.85 s | **0.41 s** | 12.2 MB → 0.09 MB |
+  As the app really calls it (a new helper process): 800 pages **38.5 s → 0.59 s**. The rest of the pages are read
+  while Ali reads: 40 pages ≈ 1.9 s a step, all 800 within about 40 s, the pages around the one on screen first.
+- **What changed and why it gives the same results:**
+  1. Opening reads the sentences of the first 4 pages and of every page that has a note (`page_layout(path, want)`);
+     each page is read on its own, so a page read later is exactly the page read at once (checked below).
+  2. A note is placed at once only when its page is unchanged and its sentence is in its place (find_anchor's own
+     first test, `_same_place`); any other note makes the app read every page and run find_anchor as before.
+  3. Page sizes and turns come from PDFium without loading each page (2.7 s of the 3.4 s left at 800 pages), and the
+     file's index is read once by pypdf instead of three times (`pdf_notes.reader`). A turn that isn't a multiple of
+     90 counts as 0, as PDFium does; encrypted or odd files load each page as before.
+  4. The screen (`PdfScreen.tsx`): pages near the screen first, then the rest 40 at a time (`layoutToRead`,
+     `mergeLayout` in `pdf.ts`); a note, highlight or Read aloud on a page not read yet reads that page first.
+     New op `layout_pages` (≤ 200 page numbers, checked in Rust and Python).
+- **Numbers:**
+  | Test | Cases | Result |
+  |---|---|---|
+  | Notes land where find_anchor on every page puts them (the 8 change kinds of the notes generator inside PDFs of 1–104 pages, 0–6 more notes) | 10,000 seeds (9,384 cases, 77.1 % shapes; 3,382 opened without reading every page) | **100 %** |
+  | Held-out (seeds 9,100,001+) | 9,366 cases (76.4 % shapes) | **100 %** |
+  | Real printed PDFs: pages read at open and later = read all at once; notes in the same place (20 % with a changed page, so every page is read) | 604 files, 2,152 pages (4 big + 400 marks copies with turned pages/notes + 200 tables) | **604/604** |
+  | Sizes and turns without loading each page = loading each page | 14,929 pages, 10,509 files + odd turns (−90, 450, 45, 89…) | **all equal** |
+  | vitest generator `layoutToRead`/`mergeLayout` (near pages first, nothing twice, every page read in ≤ len/40 + 2 steps) | 10,000 + held-out 2,500 | **pass**; whole vitest 316: **315 passed, 1 skipped** |
+  | pytest PDF (incl. a 2,500 sample) | — | **19 passed** |
+  | `cargo test pdf_app` (incl. `layout_pages` checks) | 6 | **6/6** |
+  | Screen (light/dark × 1280/390): the manual opens like a large PDF (page 2 not read) and every page gets read | 4 runs | **all pass** |
+- **Said openly:** (a) the first notes run had 34.1 % different shapes because the filler page counts came from short
+  fixed lists; the generator now draws them from ranges (77.1 %, every case still passes). (b) The vitest generator
+  timed out once at 30 s while the Python runs used the CPU (no wrong answer); its checks are now gathered and asserted
+  once per case, with a 180 s limit. (c) The disk filled up during the runs: I deleted my own old generated test
+  folders and two Rust build caches (rebuildable), nothing of Ali's.
+- **Still open:** Search still reads every page when Ali searches (it is a separate step, not part of opening;
+  ~45 ms a page here). Not measured on the PX13.
+- **Shared files:** none outside the PDF files (`pdf_app.py`, `pdf_notes.py`, `pdf_app.rs`, `pdf.ts`, `PdfScreen.tsx`,
+  tests, the shot script). New: `app/sidecar/pdf/test_pdf_open.py`.
+
+### Lesson (for LESSONS.md): Open the book at the page you need, read the rest while the reader reads
+1. **Analogy:** a waiter doesn't cook the whole menu before seating you; he brings the bread at once and cooks the
+   rest while you read the menu. **Real:** opening a PDF used to read every page's sentences first (800 pages: 37 s).
+   Now it reads the first pages and the pages with Ali's notes (0.4 s), and the screen asks for the rest in steps.
+2. **Key code** (`pdf_app.py`, `op_open`, shortened):
+   ```python
+   want = set(range(min(n, FIRST_PAGES)))           # the pages on screen first
+   for x in kept_notes:
+       want.add(x["anchor"]["page"])                 # and every page that has a note
+   pages = N.page_layout(path, want)                 # the others are None, read later
+   notes, pages = place_notes(kept_notes, pages,     # a note whose sentence moved:
+                              lambda: N.page_layout(path))  # read every page, exactly as before
+   ```
+3. **Safety:** results can't change: each page is read the same way whenever it is read, a moved note still searches
+   every page, and 20,000 generated cases + 604 real files compare old and new. A page number from the screen is
+   checked (≤ 200 numbers, whole numbers) in Rust and again in Python. Nothing leaves the laptop.
+4. **How it looks:** nothing new to see; the screen opens at once (`docs/img/pdf_reader_*.png` as before).
+5. **Practice task:** in `pdf_app.py` change `FIRST_PAGES` to 1 and run `python3 -I test_pdf_open.py notes 1 300`.
+   Do the notes still land in the same place? Why?
+6. **Terms:** lazy loading / تحميل عند الحاجة · background / في الخلفية · cache / نسخة محفوظة مؤقتاً ·
+   equivalence test / اختبار إن القديم والجديد بيدّوا نفس النتيجة
+
+## Task 11 — PDF notes → a library (combined page S4 / U8: "Notes also to 📚 'Crane manuals' library")
+- **Status:** ✅ built and tested in this container 2026-12-08 (not yet on the PX13). Branch `helper/pdf-notes-library`,
+  made from `helper/pdf-app` 8a05dab (= the latest `ccr-5c785bb2-q58uk9` 8fb7d5f + my 4 PDF fix commits you haven't
+  merged yet): said openly, so this task doesn't clash with those fixes in the same files.
+- **What Ali gets:** after Save (Ctrl + S), when the PDF has written notes, the result line shows **"Also add my notes
+  to a library…"**. Tapping it **asks first** ("Add my notes to a library? 4 notes from “Operating manual.pdf” go into
+  the library, each with its sentence and page, so the chat can find and cite them. Adding again replaces this PDF's
+  notes there. Nothing leaves this laptop.", a Library list, **Add to library** / **Not now**). Nothing is written
+  before "Add to library". Then: "Added 4 notes to 📚 Crane manuals as “Operating manual (my notes)”. Ask the chat
+  and it cites them by page." No library yet → "make one in 📚 Libraries first".
+- **How it is built:**
+  - `library.py` new op `add_notes`: one **notes book** per PDF ("<name> (my notes)", kind `notes`, keyed by the PDF's
+    SHA-256 so adding again **replaces** it, all or nothing). Each note is its own passage `“<sentence>” — my note:
+    <words>` on a page whose label is the **PDF's page number**, so the chat's search finds the note itself and cites
+    `[Operating manual (my notes), p. 187]`; the citation check and "open the page" (text view, note marked) work as
+    for any book. A notes book never shows "file changed" and is never counted "gone" by a watched folder.
+  - `pdf_app.py` new op `notes_out`: the kept notes of **this file** (by its own SHA-256, never one the screen says),
+    in page order, empty cards left out.
+  - `pdf_app.rs` new command `pdf_notes_to_library(id, lib)`: reads `notes_out`, passes on only page / sentence /
+    words (`library_spec`, ≤ 5,000 notes, SHA checked), calls the chosen library. The screen never sends note text.
+- **Numbers:**
+  | Test | Cases | Result |
+  |---|---|---|
+  | Note → library entry, generator (page, sentence, note text exact; search finds it with the right citation; page opens with it marked; citation check passes; adding again replaces; list/scan) | 10,000 (47,893 notes, 92.2 % different shapes) | **100 %** |
+  | Held-out (seeds 9,000,001+) | 10,000 (48,141 notes, 92.3 % shapes) | **100 %** |
+  | pytest sample (seeds 5,000,011+) + 3 unit tests | 2,500 | **4/4 pass** |
+  | `notes_out` unit test; PDF pytest | — | **16 passed** |
+  | Rust `library_spec` test (only page/sentence/words pass; bad SHA, none, > 5,000, PDF refusal) | — | `cargo test pdf_app` **5/5** |
+  | Screen (light/dark × 1280/390): offer, ask text, library list, Not now changes nothing, Add → result line | 4 runs | **all pass** (`docs/img/pdf_notes_library_*.png`) |
+  | vitest; `tsc` | 314 | **313 passed, 1 skipped**; clean |
+  | Whole `cargo test`; library pytest | — | **236 passed, 0 failed** (10 ignored, as before); **9/9** |
+- **Said openly (checker / generator fixes, no app change):**
+  1. The first 500 cases showed "old notes left" after adding again: my checker looked for passages of the old book
+     **number**, and SQLite gives the new notes book that same free number. Checker now compares the notes book's
+     passages with exactly the new notes.
+  2. "Page opened without the note marked": my test marked the first 200 letters, cutting a word in half; the chat
+     marks whole quoted sentences. Generator now marks whole words.
+  3. The shape share first counted 52.8 %: its key left out the PDF name and page count the generator varies; with
+     them 92.2 %. No case changed.
+- **Different from the combined page (said openly):** the page drew the choices as Save options; built as a question
+  right after Save, because Task 11 says to ask first each time. "Notes also to 📁 Notes › Cranes" is not built (there
+  is no Notes folder yet). In the chat the citation reads `[Operating manual (my notes), p. 187]` (the chat's own chip),
+  not a special "🗒 your note" chip; opening it shows the note's text with the words marked, not the PDF page picture.
+- **Shared files changed — please review:** `app/sidecar/library/library.py` (+ `add_notes` op, `op_list` file_ok
+  for notes, `op_scan` skips notes books), `app/desktop/src-tauri/src/lib.rs` (+1 handler name
+  `pdf_app::pdf_notes_to_library`), `app/desktop/src/i18n.ts` (+15 `EN` lines `pdf.lib.*`, `pdf.err.no_notes`,
+  `no_library`, `library_full`; English only). New: `app/sidecar/library/test_notes_library.py`.
+
+### Lesson (for LESSONS.md): Notes that the chat can cite like a book page
+1. **Analogy:** you write in the margin of a manual, then photocopy those margin notes, each with the line it sits
+   next to and the page number, and file the copies in the right binder on the shelf. Anyone looking in that binder
+   finds "p. 187: max 18.6 t… — my note: plan 14 t". **Real:** each note becomes a small passage in a library, on a
+   "page" labelled with the PDF's page, so the chat's search finds it and cites `[Operating manual (my notes), p. 187]`.
+2. **Key code** (`library.py`, `op_add_notes`, shortened):
+   ```python
+   fp = f"notes:{source}"                          # one notes book per PDF (its SHA-256)
+   with db:                                        # all or nothing
+       if old: delete old book and its search words  # adding again replaces, never doubles
+       title = unique_title(db, notes_title(name))  # "Operating manual (my notes)"
+       for i, page in enumerate(sorted(pages), 1):
+           insert page (label = str(page))          # the PDF's own page number = what is cited
+           for ptxt in pages[page]:                 # one passage per note: “sentence” — my note: words
+               insert passage + its search words
+   ```
+3. **Safety:** it writes into Ali's library, so the app **asks first** every time; "Not now" changes nothing. The
+   screen sends only a short file id and the library's id; Rust and Python read the notes from the store by the file's
+   own fingerprint. Only page, sentence and words reach the library (no paths). All or nothing: a failure leaves the
+   old notes as they were. Nothing leaves the laptop.
+4. **How it looks:** `docs/img/pdf_notes_library_light_1280.png`, `pdf_notes_library_dark_390.png`.
+5. **Practice task:** in `test_notes_library.py`, run `python3 -I test_notes_library.py run 1 200`. Then change
+   `NOTE_SAYS` in `library.py` to `" — note: "` and run again: which checks fail, and why is that good?
+6. **Terms:** library / مكتبة · passage / فقرة · citation / الإشارة للمصدر · all or nothing (transaction) /
+   يا كله يا بلاش · fingerprint (SHA-256) / بصمة الملف · ask first / استأذن الأول
+
+## Task 10 — PDF: the ⏳ re-runs finished (numbers in the PDF entry below)
+- **Status:** ✅ done 2026-12-08. Branch `helper/pdf-app`, merged with the latest `ccr-5c785bb2-q58uk9` (8fb7d5f; your
+  `tag_made`, preview date and "Typed" changes kept; one screenshot clash → yours taken, then all re-made).
+- **📣 Not yet merged on your side:** 4 commits after f4d6b36 (456286a, bbecc59: real fixes found by the marks run, in
+  `pdf_app.py`, `pdf_notes.py`, `library.py` `split_lines`, `pdf.ts`/`PdfScreen.tsx` sizing; each with a regression test).
+- **Numbers (details and fixes said openly in the PDF entry):** marks 92.75 % → **100 %** (10,000) and **100 %** on a
+  fresh held-out 2,500; PDF → Word **40/40** + fresh held-out **80/80**; tables **100 %** on 10,000 + fresh held-out
+  10,000; library tests **9/9**; weight ~180 KB source, ≈ 6 s per Word file with its LibreOffice check (this box).
+- **After the merge:** `tsc` clean; vitest **313 passed, 1 skipped**; PDF pytest **15 passed**; `cargo test pdf_app`
+  **4/4**; screen checks light/dark × 1280/390 **all pass**.
+
 ## PDF app — steps 2 and 3 of 3: PDF → Word / Excel, and the PDF screen (Ali's R5 W5 N5 E4 C3 C4)
 - **Status:** ✅ built and tested in this container (2026-12-08). Not yet run on the PX13 (Windows + Edge's engine):
   see "Still open".
@@ -54,9 +205,12 @@ Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSO
   1. `app/sidecar/library/library.py` (`pdf_page_text`, the one PDF reader): ligature order by storage direction;
      word breaks at a real gap after a joining letter, after ة, and between a digit and an Arabic letter; a piece of a
      line handed over late joins up to 2 lines back; a stored space with only one neighbour counts only when that
-     neighbour is next to the gap ("عارضة" was read "عار ضة"). Library tests: ⏳ re-run follows.
+     neighbour is next to the gap ("عارضة" was read "عار ضة"). Last change (this push): `split_lines` cuts a line only when the letter heights no longer overlap, so a
+     final ي hanging below the line stays in its word. Library tests after it: **9/9**.
   2. `app/sidecar/pdf/pdf_notes.py`: turned pages are read and saved upright (`_upright`, its own-area boxes turned
-     too), so notes and marks work on them. Notes tests: ⏳ re-run follows.
+     too), so notes and marks work on them. Saved copies now also store how many page objects
+     were the PDF's own (`objs`), and the own text is read with our drawings taken off in memory (`_own_textpage`), so
+     the reading order of a turned page can't be changed by our own marks. Notes + app unit tests: **12/12**.
   3. `app/desktop/src-tauri/src/lib.rs`: **6 lines**: `pub mod pdf_app;`, one setup call `pdf_app::manage(...)`, and
      4 command names in `generate_handler!` (`pdf_pick`, `pdf_call`, `pdf_open_made`, `pdf_to_chat`). Task 8 allowed
      "one shared line"; a command can't be registered from outside that list, so it is the smallest I could make it.
@@ -79,7 +233,9 @@ Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSO
     LibreOffice"). Without it, Word still converts; only the check is skipped and the screen says so.
   - The test generator builds PDFs by **printing HTML with Chrome**, not reportlab (no new library; Chrome prints Arabic
     shaping and right-to-left like the PDFs Ali gets). 10,000 cases + held-out + a 2,500 pytest sample, as asked.
-  - Weight and speed: ⏳ measured with the Word re-run (follows); no new library (python-docx MIT, openpyxl MIT, pypdfium2 Apache-2.0/BSD-3, pypdf BSD-3 were already in the app).
+  - Weight and speed: the new PDF code is ~180 KB of source; speed in this container: 80 Word files in 120 s with 4
+    at once ≈ **6 s per file** including the LibreOffice page check (PX13 not measured yet); 10,000 table cases in
+    ~295 s. No new library (python-docx MIT, openpyxl MIT, pypdfium2 Apache-2.0/BSD-3, pypdf BSD-3 were already in the app).
 - **Numbers:**
   | Test | Cases | Result |
   |---|---|---|
@@ -89,13 +245,27 @@ Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSO
   | Tables, 3rd held-out after those (4,000,001+) | 10,000 (94.1 % shapes) | **100 %** |
   | PDF → Word, own check / independent check (before the last reader fix) | 40 / 40 | **40/40**, **40/40** |
   | PDF → Word, held-out (before the last reader fix) | 80 | **78/80** (both: the checker, see below) |
-  | PDF → Word again after the reader fix | — | ⏳ re-run follows |
+  | PDF → Word again after the reader fix: 40 / fresh held-out (seeds 8,000,001+) | 40 / 80 | **40/40**, **80/80** (independent check). The app's own page check passed 78/80: on 2 pages it asked for one more fix round than needed (stricter, never looser), so those pages came out in the safer layout |
+  | Tables again after the reader fix: same 10,000 / fresh held-out (8,000,001+) | 10,000 / 10,000 (94.5 % / 94.0 % shapes) | **100 %**, **100 %** |
   | Screen helpers (anchors = Python's, lane, erase, organise) | 16 tests: 3 × 10,000 generated + held-out seeds 5,000,001 / 5,000,003 (2 × 2,500) | **all pass** |
   | Whole vitest suite after the merge | 311 | **310 passed, 1 skipped** (as before) |
   | Screen in the browser (light/dark × 1280/390) | 4 runs, ~25 checks each | **all pass** |
-  | Saved copy with marks: generator / held-out | 10,000 (seeds 1+) / 2,500 (seeds 5,000,001+) | ⏳ running, numbers follow in the next push |
+  | Saved copy with marks, 1st run: generator / held-out | 10,000 (seeds 1+) / 2,500 (5,000,001+) | 92.75 % / 91.84 % → bugs fixed (below) |
+  | 2nd run after the fixes, fresh held-out 6,000,001+ | 10,000 / 2,500 | 99.92 % / 99.92 % → the last 10 fixed |
+  | 3rd run, fresh held-out 7,000,001+ | 10,000 (37,222 marks, 5,925 turned pages, 2,668 with notes; 99.9 % shapes) / 2,500 (100 % shapes) | **100 %** / **100 %** |
+  | Whole vitest suite at the end | 314 | **313 passed, 1 skipped**; `tsc` clean; screen checks (light/dark × 1280/390) all pass |
   | Rust `pdf_app` unit tests + whole `cargo test` | 4 | **4/4**; whole `cargo test` after the merge: **234 passed, 0 failed** (10 ignored, as before) |
 - **Said openly:**
+  - Marks bugs found by the generator and fixed in the app (each with a regression test): a page with no notes made
+    the check crash; a hanging final ي was split off its word; our layer's letters were read mixed into the page's own
+    text; typed text wrapped differently in the saved copy than on screen (now `white-space:pre`, one sizing rule
+    `textRect`/`coverSize` in `pdf.ts`); marks were drawn in a different order than made.
+  - Generator fixes (said openly): it made typed text and cover boxes in sizes the screen never makes; it now sizes
+    them with the screen's own rule. The "different shapes" number first counted only the page layout (9.3 %); it now
+    counts the real shape of each case (layout, turn, which marks on which page, note) = 99.9 %.
+  - Checker fixes (said openly): a mark hidden under a later white cover was counted as "not drawn"; it is now only
+    checked when ≥ 50 % of it is still visible. Turned pages with sideways text: the checker can't build lines from
+    sideways letters, so it compares in PDFium's order there.
   - Checker fix (marks): the picture check cropped every page to its own-area box; on pages whose own box is the
     whole page it cut wrongly. It now crops only when the own box differs from the page. Said here because it is a
     change to the checker, not to the app.

@@ -96,9 +96,14 @@
   .pdfstatus { display: none; }
 }
 @media print {
-  .pdftabs, .pdfbar, .pdfdone, .pdfrestored, .pdfside, .pdfstatus, .pdfpno, .pdflane, .pdfunder, .rail, .side, .status { display: none !important; }
+  .pdftabs, .pdfbar, .pdfdone, .pdflib, .pdfrestored, .pdfside, .pdfstatus, .pdfpno, .pdflane, .pdfunder, .rail, .side, .status { display: none !important; }
   .pdfview { overflow: visible; background: #fff; padding: 0; }
   .pdfpage { box-shadow: none; }
 }
 /* U7: the ink a Handwritten note was read from, shown on tap */
 .pdfnote .inkpic { display: block; max-width: 100%; margin-top: 6px; border-radius: 6px; border: 1px solid var(--line, #d9d4c7); background: #fff; }
+/* Save → "Also add my notes to a library…" (asked first) */
+.pdflib { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px; font-size: 13px; border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--acc) 8%, transparent); }
+.pdflib p { margin: 0; max-width: 72ch; }
+.pdflib .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.pdflib select { margin-inline-start: 6px; min-block-size: 32px; }
