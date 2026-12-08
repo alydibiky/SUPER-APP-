@@ -18,7 +18,8 @@ Keep each entry short. A new session should know where to start within one minut
 ### 2026-12-08 (27) — Tabs built (TR-U5, TR-U10); helper merged (Ali asleep: "do things that don't need me, check the other AI")
 - **Done:** tabs engine `src-tauri/src/tabs.rs` (+ `chat::ask_long`, commands `transcriber_tab`, `chatx_tab`; cached per text hash) and the screen: `TabsView.tsx`, `tabsText.ts`, EN strings `tab.*`, styles `.trtabs/.trpoints`. Recording: Text | Summary | To do | Translate (▶ on each time plays that line). Chat: Chat with text | Summary | To do | Decisions. Lesson 73e. Screenshots `docs/img/transcriber_{tabs,translate,decisions}_*`.
 - **Tests:** Rust tabs 10,000 (7,292 bad planted → 3,970 fixed, 2,974 marked ⚠) + held-out 2,500; screen `tests/tabsText.test.ts` 10,000 + held-out seed 8675309; vitest 294 pass; shot checks pass.
-- **Not done:** the To do tab inside a chat's Word/PDF (recordings already include it); "not sure" thresholds (calibration waits on Ali's OK to the helper); U1 own 30-voice-note test; PX13 runs.
+- **Done later:** a chat's Word/PDF now ends with its To do and Decisions, only if they were written from the same text (a stale one is left out; tested inside the 10,000-case record run). Repo-public check: no keys or tokens in any commit (only a "PRIVATE KEY" check message in `screens_bundle.cjs`). The Transcriber's lines card is now one shared piece (no copy).
+- **Not done:** "not sure" thresholds (calibration waits on Ali's OK to the helper); U1 own 30-voice-note test; PX13 runs.
 - **Waiting on Ali:** Qwen4 PX13 measure; PDF combined page OK + U6/U7; OK to the helper for calibration; OCR combined page OK.
 - **Next step:** fetch `helper/*` branches, merge finished work, add tasks to `docs/HELPER_TASKS.md` if it nears the end; then the next PLAN item that needs no Ali.
 - **Lesson:** Lesson 73e — Summary, To do, Translate and Decisions tabs.

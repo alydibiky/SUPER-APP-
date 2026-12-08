@@ -383,9 +383,19 @@ pub fn file_spec(e: &Export, items: &BTreeMap<String, Item>, kind: &str) -> Valu
     table.extend(rs.iter().map(|r| json!([r.time, r.who, r.text])));
     let c = e.counts();
     let v = e.view();
-    json!({ "type": kind, "name": safe_file_name(&e.name), "title": e.name, "rtl": ar, "blocks": [
-        { "h1": e.name },
-        { "p": format!("{} messages · {} people · {} to {} · {} voice notes ({} with no file) · made on this laptop", v.messages, v.people, when(&v.first), when(&v.last), e.voices.len(), c.none) },
-        { "table": { "rows": table, "header": true } },
-    ]})
+    let mut blocks = vec![
+        json!({ "h1": e.name }),
+        json!({ "p": format!("{} messages · {} people · {} to {} · {} voice notes ({} with no file) · made on this laptop", v.messages, v.people, when(&v.first), when(&v.last), e.voices.len(), c.none) }),
+        json!({ "table": { "rows": table, "header": true } }),
+    ];
+    // To do and Decisions, once asked, and only if they were written from this same text (a stale one is left out)
+    let hash = crate::tabs::source_hash(&tab_source(e, items));
+    for (kind_, head) in [("todo", "To do"), ("decisions", "Decisions")] {
+        let Some(t) = e.tabs.get(kind_).filter(|t| t.source_hash == hash) else { continue };
+        let pts: Vec<&str> = t.text.lines().map(|l| l.trim().trim_start_matches("- ").trim()).filter(|l| !l.is_empty() && *l != "none").collect();
+        if pts.is_empty() { continue; }
+        blocks.push(json!({ "h2": head }));
+        blocks.push(json!({ "bullets": pts }));
+    }
+    json!({ "type": kind, "name": safe_file_name(&e.name), "title": e.name, "rtl": ar, "blocks": blocks })
 }

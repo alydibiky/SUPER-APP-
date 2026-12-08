@@ -203,6 +203,21 @@ fn record_10000() {
         assert_eq!(c.exact + c.close + c.unsure + c.none, voices.len());
         assert_eq!(c.wrong, voices.iter().filter(|v| v.check == "wrong").count());
         assert_eq!(e.to_send().len(), voices.iter().filter(|v| v.path.is_some() && v.how != "none" && v.check != "wrong" && v.item.is_empty()).count());
+        // Word/PDF: To do / Decisions go in only when written from this same text
+        let src = chat_exports::tab_source(&e, &items);
+        let fresh = r.chance(50);
+        let mut e2 = e.clone();
+        e2.tabs.insert("todo".into(), superapp_desktop_lib::tabs::Tab { text: "- call the crane owner [2026-12-07 10:03]\n- none".into(), unchecked: 0, source_hash: if fresh { superapp_desktop_lib::tabs::source_hash(&src) } else { "old".into() } });
+        let spec = chat_exports::file_spec(&e2, &items, "docx");
+        let blocks = spec["blocks"].as_array().unwrap();
+        assert_eq!(blocks[2]["table"]["rows"].as_array().unwrap().len(), msgs.len() + 1, "case {case}: one row per message");
+        if fresh && !src.is_empty() {
+            assert_eq!(blocks.len(), 5, "case {case}");
+            assert_eq!(blocks[3]["h2"], "To do");
+            assert_eq!(blocks[4]["bullets"], json!(["call the crane owner [2026-12-07 10:03]"]));
+        } else if !fresh {
+            assert_eq!(blocks.len(), 3, "case {case}: a stale To do must be left out");
+        }
         // the saved text has one line start per message
         let txt = chat_exports::text(&e, &items);
         assert_eq!(txt.lines().filter(|l| l.starts_with("[2026-")).count(), msgs.len());
