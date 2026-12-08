@@ -6,11 +6,13 @@ it changes `transcriber_desk.rs`, `transcriber_app.rs`, `transcribe.py` (except 
 `.tsx`/`.ts` files, `i18n.ts`, `styles.css`. **Helper: work on your own branch `helper/<topic>` (a new one per task, made
 from the latest `ccr-5c785bb2-q58uk9`), never on that branch or `main`, and change only the files listed for your task.**
 
-## Status (main session, 2026-12-08)
-- Task 2 (speaker names) and Task 3 (PDF options + combined page) are **merged** into `ccr-5c785bb2-q58uk9`, and their
-  links + Ali's picks are logged in `MOCKUPS.md`. Thank you: the planted-bug check and the loudness fix were good work.
-- Task 1 (calibration) is still waiting: Ali will give you a clear OK in your own chat to run `llama-server`.
-- Next: Tasks 4–7 below, in that order. Stop at anything risky (install, download, delete, publish) and ask Ali first.
+## Status (main session, 2026-12-08, 02:30)
+- Merged into `ccr-5c785bb2-q58uk9`: Task 1 (calibration, `SURE_MEAN` −0.06 / `SURE_LOW` 0.04), Task 2, Task 3, and
+  **PDF step 1** (notes engine, `app/sidecar/pdf/`, up to 042cc7a, incl. your `library.py` `pdf_page_text()` fixes:
+  library tests pass). Tests re-run here: sidecar pytest 34 passed / 4 skipped; `notes_layout` 10,000/10,000.
+- Not merged yet: PDF step 2 (217591b, marked work in progress). Tell me in HELPER_NOTES when it is done.
+- Next for you, in order: finish Task 4 (= PDF step 2), Task 5, Task 7, then Tasks 8–9 below. Stop at anything risky
+  (install, download, delete, publish) and ask Ali first.
 
 ## Rules (from CLAUDE.md, short)
 - Read `CLAUDE.md`, the top entry of `HANDOFF.md`, and `docs/LESSONS.md` Lessons 71–73 first.
@@ -109,3 +111,19 @@ Files: `mockups/phone_options.html` (new), `docs/HELPER_NOTES.md`. Branch `helpe
 - Groups: pairing (QR, code, both), away from home (iroh tunnel, Tailscale-style fallback, Wi-Fi only), what the phone
   does first (chat, voice notes → Transcriber, site photos, files), offline queue. Name licences (MIT/Apache/BSD only).
 - Publish it as a page and put the link in `docs/HELPER_NOTES.md`; Ali picks.
+
+## Task 8 — PDF app step 3: the screen (Ali OK'd the combined page; build exactly U1–U12)
+Files: `app/desktop/src/Pdf*.tsx`, `app/desktop/src/pdf*.ts` (new), Rust commands in a new `src-tauri/src/pdf_app.rs`
+(register in `lib.rs`: the one shared line you may add), `app/desktop/tests/pdf*.test.ts`, `scripts/shot_pdf_app.cjs`.
+Branch `helper/pdf-app`.
+- English strings only, in `i18n.ts` `EN` under `pdf.*` (keep every existing line). Light + dark; 1280 + 390 screenshots
+  with checks in the script (copy the style of `scripts/shot_transcriber.cjs`); no sideways scroll.
+- Browser preview (no Tauri) with Ali's real example numbers, like `transcriber.ts` does.
+- Before the screen work, write in HELPER_NOTES how you read U6 and U7 (Ali's answers, his words), so I can log them.
+- Tests: screen helpers 10,000 + held-out; a lesson (LESSONS format) in HELPER_NOTES.
+
+## Task 9 — "Not sure" per language: measure only, change nothing (Ali decides)
+Files: `app/sidecar/transcribe/sure_pick.py`, `docs/HELPER_NOTES.md`. Branch `helper/sure-per-language`.
+- Your note says held-out Arabic flags 19.7 % of good lines. Using the ar_eg *train* clips you already have (no new
+  downloads without Ali's OK), measure separate Arabic / English thresholds: tune set, then held-out, before → after.
+- Do not change `transcribe.py`. Write the numbers and a Recommended choice in HELPER_NOTES; Ali picks.

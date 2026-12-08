@@ -3796,3 +3796,48 @@ The checking itself is in Rust (`src-tauri/src/tabs.rs`: `check_list`, `check_tr
 | regular expression (regex) | نمط بحث في النص |
 
 **Numbers.** Rust engine (stand-in AI with real faults): 10,000 cases — 7,292 bad answers planted, 3,970 fixed when told, 2,974 marked ⚠, 0 shown as checked when wrong, 385 shapes; held-out seed 8675309: 2,500 pass. Screen: 10,000 HARD cases + held-out seed 8675309 pass; 2,500 on every run. Screenshot checks pass (light/dark, 1280/390).
+
+
+## Lesson 74 — PDF notes that stay beside their sentence (written by the helper AI, merged 2026-12-08) (ملاحظات PDF جنب جملتها)
+
+From `docs/HELPER_NOTES.md` (PDF app step 1). Code: `app/sidecar/pdf/pdf_notes.py`, `notes_layout.js`.
+
+1. **Analogy:** a sticky note on a book page falls off if you only remember "page 12, 3 cm from the top". Remember
+   the *sentence* and its neighbours instead ("after 'wear a helmet', before 'check the slings'"), and you can put the
+   note back even in a new printing of the book where everything moved. **Real:** each note stores its sentence, 32
+   letters before and after, and a fingerprint of the page. To find it again the code scores every candidate sentence:
+   how alike the words are + how alike the neighbours are.
+2. **Key code** (`pdf_notes.py`, `find_anchor`, shortened):
+   ```python
+   for p in range(len(pages)):                       # look on every page
+       ft, where = _folded_map(pages[p]["text"])     # text folded: أ=ا, ة=ه, spaces, Eastern digits
+       for m in re.finditer(re.escape(q), ft):       # the sentence word for word
+           a, b = where[m.start()], where[m.end() - 1] + 1
+           score = 2.5 + ctx(text, a, b) + home      # 2.5 = exact words; ctx 0–2 = same neighbours
+           ...                                       # home = +0.25 on the note's own page
+       for s in pages[p]["sentences"]:               # or a sentence ≥ 85 % alike (a word changed)
+           r = difflib.SequenceMatcher(None, _fold(s["text"]), q).ratio()
+           if r >= 0.85: score = 2 * r + ctx(...) + home
+   best = max(candidates)                            # ties → nearest page, then nearest place
+   ```
+   `ctx` squares each likeness, so a chance 40 % likeness counts 0.16 and real neighbours count 1.
+3. **Safety:** the original PDF is never written to (SHA-256 checked before and after). The new copy is read back:
+   same number of pages, each page's text exactly as before, every note drawn (picture check); if anything fails the
+   copy is deleted and the app says why. The notes file is written to a temp file and swapped in, with the last good
+   copy kept, so a crash never leaves broken notes. The notes file name is checked to be a 64-letter fingerprint, so a
+   bad name can't write outside the notes folder.
+4. **How it looks:** the page keeps its exact look; a pale strip is added beside it (left for Arabic pages) with each
+   note at its sentence's height and the sentence highlighted in yellow. Picture of the combined page:
+   https://claude.ai/artifact/AZxpWw5QRsf1itdYRCofXj (step 3).
+   ```
+   ┌──────────── page (unchanged) ───────────┐┌── margin 220 pt ──┐
+   │ Stop lifting when the wind is above …   ││                   │
+   │ ███Is the permit No. 857 still valid?███ ││ ▌Ask Hany for the │
+   │ Max. load at full extension is 1.3 t.   ││ ▌rigging plan     │
+   └─────────────────────────────────────────┘└───────────────────┘
+   ```
+5. **Practice task:** in `test_pdf_notes.py`, add a ninth kind of change to `make_anchor_case`: "two sentences swap
+   places". What should `find_anchor` answer? Run `python3 test_pdf_notes.py anchors 1 2000` and see if it agrees.
+6. **Terms:** anchor / مرساة (علامة بتربط الملاحظة بجملتها) · fingerprint, SHA-256 / بصمة الملف · fuzzy match / مطابقة
+   تقريبية · margin / هامش · reading order / ترتيب القراءة · right-to-left (RTL) / من اليمين للشمال · form XObject /
+   رسمة جوه الـPDF لوحدها · atomic write / حفظ مرة واحدة من غير نص نص · held-out test / اختبار على حالات جديدة متشافتش قبل كده.
