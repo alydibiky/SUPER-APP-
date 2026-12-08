@@ -326,8 +326,9 @@ def layer_html(w: float, h: float, marks: list, turn: int = 0) -> str:
     a turned page's layer is printed in the page's own (unturned) frame, the marks turned inside it by CSS. (Turning
     the layer with the stamp's /Matrix instead lost the pictures and the stamps on pages turned 90° in PDFium.)"""
     from pdf_html import _font_css
-    svg, divs = [], []
+    divs = []  # every mark in the order it was made (like the screen): a later cover hides what is under it, no more
     for m in marks:
+        svg = []
         c = m["color"]
         if m["kind"] == "highlight":
             for r in m["rects"]:
@@ -351,6 +352,8 @@ def layer_html(w: float, h: float, marks: list, turn: int = 0) -> str:
             else:
                 bg = "background:#fff;" if m["kind"] == "cover" else ""
                 divs.append(f'<div class="tx" dir="auto" style="{box};{bg}color:{c};font-size:{m["size"]}pt">{H.escape(m["text"])}</div>')
+        if svg:
+            divs.append(f'<svg width="{w}pt" height="{h}pt" viewBox="0 0 {w} {h}">' + "".join(svg) + "</svg>")
     turn %= 360
     pw, ph = (h, w) if turn in (90, 270) else (w, h)  # the page's own size
     rot = {0: "none", 90: f"translate(0,{ph}pt) rotate(-90deg)", 180: f"translate({pw}pt,{ph}pt) rotate(180deg)",
@@ -365,7 +368,7 @@ def layer_html(w: float, h: float, marks: list, turn: int = 0) -> str:
             "white-space:pre;overflow:visible;unicode-bidi:plaintext}.st{position:absolute;display:flex;align-items:center;"
             "justify-content:center;border:2px solid;border-radius:6px;font-family:Plex,PlexArabic,sans-serif;font-weight:600;"
             "transform:rotate(-6deg)}</style></head><body>"
-            f'<div id="c"><div id="v"><svg width="{w}pt" height="{h}pt" viewBox="0 0 {w} {h}">' + "".join(svg) + "</svg>" + "".join(divs)
+            f'<div id="c"><div id="v">' + "".join(divs)
             + "</div></div></body></html>")
 
 
@@ -433,7 +436,7 @@ def _pictures(path: str, pi: int, scale: float, annots: bool, crop: tuple | None
 
 def check_marks(before: str, after: str, by_page: dict, scale: float = 1.0, crops: dict | None = None) -> list:
     """Outside the marks, each marked page looks as before; inside every mark, something was drawn."""
-    from PIL import ImageChops, ImageFilter
+    from PIL import Image, ImageChops, ImageFilter
     problems = []
     for pi, ms in by_page.items():
         crop = (crops or {}).get(pi)
@@ -447,12 +450,24 @@ def check_marks(before: str, after: str, by_page: dict, scale: float = 1.0, crop
         diff = raw.point(lambda v: 255 if v > 40 else 0)       # outside the marks: a real change
         faint = raw.point(lambda v: 255 if v > 10 else 0)      # inside a mark: even a light highlight counts
         mask = diff.copy()
-        for m in ms:
+        for j, m in enumerate(ms):
             l, t, r, bb = _bounds(m)
             pad = 6
             mask.paste(0, (int(l * scale) - pad, int(t * scale) - pad, int(r * scale) + pad, int(bb * scale) + pad))
-            inside = faint.crop((max(0, int(l * scale) - 2), max(0, int(t * scale) - 2), int(r * scale) + 2, int(bb * scale) + 2))
-            if inside.getbbox() is None and m["kind"] != "cover":
+            if m["kind"] == "cover":
+                continue
+            # a later white cover box may hide this mark (Ali covered it): it only has to show where nothing hides it
+            box = (max(0, int(l * scale) - 2), max(0, int(t * scale) - 2), int(r * scale) + 2, int(bb * scale) + 2)
+            seen = faint.crop(box)
+            open_ = Image.new("L", seen.size, 255)
+            for later in ms[j + 1:]:
+                if later["kind"] == "cover":
+                    cl, ct, cr, cb = later["rect"]
+                    open_.paste(0, (int(cl * scale) - box[0], int(ct * scale) - box[1], int(cr * scale) - box[0], int(cb * scale) - box[1]))
+            area = sum(1 for v in open_.getdata() if v)
+            if area < 0.5 * seen.size[0] * seen.size[1]:
+                continue  # half of it or more lies under a later cover: what shows can be blank (a line's empty edge)
+            if ImageChops.multiply(seen, open_).getbbox() is None:
                 problems.append(f"page {pi + 1}: a {m['kind']} was not drawn")
         if mask.getbbox() is not None:
             n = sum(1 for v in mask.getdata() if v)

@@ -218,6 +218,25 @@ class TestMarks(unittest.TestCase):
         self.assertEqual(m["color"], "#1d4ed8")  # only #rgb / #rrggbb colours
         self.assertIn("&lt;script&gt;", A.layer_html(100, 100, [m]))  # text is never markup
 
+    def test_layer_keeps_the_order_marks_were_made(self):
+        # a highlight made AFTER a cover shows on top of it, like on the screen (all pen lines used to go under all boxes)
+        hl = {"kind": "highlight", "color": "#e9b949", "rects": [[1, 1, 9, 9]], "page": 0}
+        cv = {"kind": "cover", "color": "#111111", "rect": [0, 0, 20, 20], "text": "x", "size": 9, "page": 0}
+        html = A.layer_html(100, 100, [cv, hl])
+        self.assertLess(html.index('class="tx"'), html.index("<rect"))
+        html = A.layer_html(100, 100, [hl, cv])
+        self.assertLess(html.index("<rect"), html.index('class="tx"'))
+        self.assertIn("white-space:pre;", html)  # typed lines never wrap (the saved box grew taller than on screen)
+
+    def test_hanging_final_letter_stays_in_its_word(self):
+        # the boxes PDFium gave "موافق — علي" in a notes margin: the final ي hangs below the line and was cut off
+        from library import split_lines
+        raw = "علي"
+        piece = [(0, 167.4, 544.5, 171.5, 548.5), (1, 164.7, 544.5, 167.6, 550.9), (2, 159.4, 540.8, 165.0, 546.3)]
+        self.assertEqual(len(split_lines(piece, raw)), 1)
+        two = piece + [(0, 167.4, 524.5, 171.5, 528.5)]  # a letter one line lower is still cut off
+        self.assertEqual(len(split_lines(two, raw + "ع")), 2)
+
     def test_layer_turns(self):
         # the page as seen → the page's own frame: 90° puts the seen top-left at the page's bottom-left
         html = A.layer_html(842, 595, [], 90)

@@ -198,6 +198,23 @@ def _added_letters(tp, objs: int) -> list:
     return out
 
 
+def _own_textpage(page, own: dict | None):
+    """(textpage, letters to leave out) for reading a page's OWN text. In a copy we made (own has "objs"), the drawings
+    we added (notes margin, mark layers: always the last ones) are taken off this loaded page first, in memory only:
+    PDFium then reads exactly the original page, in the original order. Sorting letters by drawing was not enough:
+    with our layers present PDFium handed over a sideways (turned) page's own letters in another order."""
+    if own and "objs" in own:
+        import pypdfium2.raw as pr
+        k = int(own["objs"])
+        for i in reversed(range(k, pr.FPDFPage_CountObjects(page.raw))):
+            o = pr.FPDFPage_GetObject(page.raw, i)
+            if pr.FPDFPage_RemoveObject(page.raw, o):
+                pr.FPDFPageObj_Destroy(o)
+        return page.get_textpage(), None
+    tp = page.get_textpage()
+    return tp, (_skip(tp, own) if own else None)
+
+
 def _skip(tp, own: dict, margin: bool = False) -> set:
     """PDFium places the shared reader leaves out of a page of a saved copy. margin=False skips what we added (the
     page's own text); margin=True skips the page's own letters (only the notes).
@@ -276,8 +293,8 @@ def _page_layout(pdf_path: str) -> list:
         for pi in range(len(doc)):
             page = doc[pi]
             w, h = page.get_size()
-            tp = page.get_textpage()
-            text, idx = pdf_page_text(tp, _skip(tp, own[pi]) if pi in own else None)
+            tp, skip = _own_textpage(page, own.get(pi))
+            text, idx = pdf_page_text(tp, skip)
             boxes = [tp.get_charbox(k, loose=False) if k >= 0 else None for k in idx]
             sizes = [round(pdfium.raw.FPDFText_GetFontSize(tp.raw, k), 1) if k >= 0 else None for k in idx]
             sents = []
@@ -650,9 +667,10 @@ def check_version(src: str, out: str, by_page: dict, pages: list, strips: dict |
             return ["page_count"]
         boxes = _own_boxes(out)
         for pi in range(len(doc)):
-            tp = doc[pi].get_textpage()
             box = boxes.get(pi)
-            t, _ = pdf_page_text(tp, _skip(tp, box) if box else None)
+            otp, oskip = _own_textpage(doc[pi], box)  # its own loaded page: our drawings taken off in memory
+            t, _ = pdf_page_text(otp, oskip)
+            tp = doc[pi].get_textpage()
             ft = _fold(t).replace(" ", "")
             own = _fold(pages[pi]["text"]).replace(" ", "")
             if own != ft:  # the page's own text reads back exactly as before (the margin is read apart)
