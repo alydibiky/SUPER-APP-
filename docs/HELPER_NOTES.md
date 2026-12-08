@@ -2,6 +2,31 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## Task 20 — CRM options page (`helper/crm-options`, 2026-12-08)
+
+**Status:** built and checked; **not published** (the main session publishes). File: `mockups/crm_options.html` (English only, light + dark, desktop 1280 + phone 390).
+
+**Options (each with checkbox + note box; sticky "Copy my picks" bar with select-text fallback; picks in localStorage inside try/catch):**
+- **CR1** Board by stage (Enquiry → Quoted → Booked → On site → Invoiced → Paid).
+- **CR2** Customer list + one customer page (jobs, quotes, money owed, notes).
+- **CR3** Bookings calendar (which crane is with which customer, which days).
+- **CR4 — Recommended:** "Today" first: who to call today, cranes moving in the next 4 days, money owed; the board and list are one tap away.
+- **CR5** Customer cards (big cards, best on the phone).
+
+**Sample (marked "sample", same world as the fleet + quote pages, today Tue 8 Dec 2026):** 15 customers K01–K15, 25 jobs J-101…J-136. Stages: enquiry 5, quoted 5, booked 4, on site 5, invoiced 3, paid 3 (= 25). 12 people to call today; money owed 1,606,260 EGP.
+
+**✓ checks on the page (code, not the model): 7/7 green.** Stage counts add up to 25; owed = the sum of invoiced-unpaid jobs; the call list matches the rules; cranes on site = the fleet page's working cranes (C01, C02, C07, C05, C09, C06, C11); **no crane double-booked**; every job points to a real customer; the moving-soon list = bookings starting/ending today…+4 days.
+- Mutation test: booking C05 twice (J-119/J-123 with J-124) → the checker shows "✗ double-booked: C05 J-119/J-124, C05 J-123/J-124". It catches it.
+- Playwright: 0 errors, no overflow, 0 clipped, in light/dark × 1280/390.
+
+**Bugs found and fixed openly (in the page, not by loosening a check):**
+- The checker compared the on-site crane list in a different order from the fleet list → a false ✗. Made it compare as sets (order doesn't matter).
+- "Cranes moving soon" showed only one crane: the filter missed cranes *coming back* within 4 days. Now it is today…+4 days for both start and end, sorted by date (C11 back 11 Dec, C01 back 12 Dec, C08 goes 12 Dec).
+
+**Ideas from GitHub (licence-safe):** Krayin CRM (MIT, ~24k★): pipeline board + lead page; trycompai/crm (MIT): the "today" list idea. **Not used (AGPL/GPL):** Frappe CRM, SuiteCRM, EspoCRM, IDURAR.
+
+**For the main session:** publish the page, add the link to MOCKUPS.md, and wait for Ali's picks before building anything.
+
 ## Task 14 — Options page: "Not sure" marks (A / B / W, + E = W + B) — Ali decides
 - **Status:** ✅ page made + W measured 2026-12-08, in this cloud box (not the PX13). On the session branch
   `ccr-f1e0b890-sxka2i` (Ali asked for Tasks 13–15 there), not `helper/notsure-options`; said openly.
