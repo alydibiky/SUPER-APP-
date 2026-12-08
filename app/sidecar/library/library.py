@@ -252,6 +252,32 @@ def _page_letters(tp, n: int) -> list:
     return out
 
 
+_NO_JOIN_NEXT = set("اأإآٱدذرزژوؤةءى") | {"\ufefb", "\ufef5", "\ufef7", "\ufef9"}  # ى: some fonts end it
+
+
+def _joins_next(ch: str) -> bool:
+    """An Arabic letter that joins the letter after it in the same word (ب ف م …), so it never has a gap after it."""
+    return len(ch) == 1 and ("\u0626" <= ch <= "\u064a" or "\u066e" <= ch <= "\u06d3") and ch not in _NO_JOIN_NEXT \
+        and ch != "\u0640"
+
+
+def _printed_size(tp, k: int) -> float:
+    """A letter's size as printed: its font size times the scale it is drawn with (0 if PDFium can't say)."""
+    try:
+        import ctypes
+        import math
+        import pypdfium2.raw as pr
+        fs = pr.FPDFText_GetFontSize(tp.raw, k)
+        m = pr.FS_MATRIX()
+        if pr.FPDFText_GetMatrix(tp.raw, k, ctypes.byref(m)):
+            sc = math.sqrt(abs(m.a * m.d - m.b * m.c))
+            if 0.05 < sc < 20:
+                return fs * sc
+        return fs
+    except Exception:
+        return 0.0
+
+
 def _rtl_word(w: list, raw) -> list:
     """An Arabic 'word' as drawn (left to right) in reading order. Usually just backwards, but a number or English
     letters drawn touching it (17.3متر, no space in the PDF) still read left to right: only the Arabic part is turned.
@@ -273,7 +299,28 @@ def _rtl_word(w: list, raw) -> list:
             runs.append([k, [c]])
     out = []
     for k, cs in runs[::-1]:
-        out += cs if k else cs[::-1]
+        if k:
+            out += cs
+            continue
+        # turn the Arabic part around, but letters drawn as ONE shape (a ligature: لإ, لا, both with the same box)
+        # keep their order (it was reversed to "إل": "الإجمالي" read as "اإلجمالي")
+        groups = []
+        for c in cs:
+            if groups and len(c) > 3 and len(groups[-1][-1]) > 3 and c[1] is not None and groups[-1][-1][1] is not None \
+                    and abs(c[1] - groups[-1][-1][1]) < 0.01 and abs(c[3] - groups[-1][-1][3]) < 0.01:
+                groups[-1].append(c)
+            else:
+                groups.append([c])
+        # inside a ligature the letters are stored against the word's own storage order: Chrome stores words left to
+        # right but a ligature's letters in reading order; LibreOffice stores words in reading order but a ligature's
+        # letters left to right ("متر" came out "مرت"). So: word stored backwards (indices fall as x grows) -> turn it.
+        steps = [b[0][0] - a[-1][0] for a, b in zip(groups, groups[1:])]
+        backwards = sum(d < 0 for d in steps) > sum(d > 0 for d in steps)
+        for g in groups[::-1]:
+            g = sorted(g, key=lambda x: x[0], reverse=backwards and len(g) > 1)
+            if len(g) == 2 and {raw[x[0]] for x in g} & {"ل"} and {raw[x[0]] for x in g} & set("اأإآ"):
+                g.sort(key=lambda x: raw[x[0]] != "ل")  # لا / لأ / لإ / لآ: the ل is always first (fonts store it either way)
+            out += g
     return out
 
 
@@ -325,16 +372,25 @@ def pdf_page_text(tp, skip=None) -> tuple:
     for pc in pieces:
         placed = [c for c in pc if c[1] is not None and not raw[c[0]].isspace() and not unicodedata.combining(raw[c[0]])]
         band = (min(c[2] for c in placed), max(c[4] for c in placed)) if placed else None
-        if lines and band and lines[-1][1]:
-            lb, lt = lines[-1][1]
-            # the same line: their heights overlap by half, or this piece's middle is inside the line (a lone letter
-            # with a mark can get a tiny box)
-            if (min(lt, band[1]) - max(lb, band[0]) >= 0.5 * min(lt - lb, band[1] - band[0])
-                    or lb <= (band[0] + band[1]) / 2 <= lt):
-                lines[-1][0].extend(pc)
-                lines[-1][1] = (min(lb, band[0]), max(lt, band[1]))
+        joined = False
+        for back in (1, 2, 3):
+            if not (band and len(lines) >= back and lines[-back][1]):
                 continue
-        lines.append([list(pc), band])
+            lb, lt = lines[-back][1]
+            over = min(lt, band[1]) - max(lb, band[0])
+            mid_in = lb <= (band[0] + band[1]) / 2 <= lt
+            # the same line: their heights overlap by half, or this piece's middle is inside the line (a lone letter
+            # with a mark can get a tiny box). Up to 2 lines BACK only when they clearly share the line: a browser's
+            # page 2 handed over a table's header in pieces mixed with the next row ("الأ" + "يام" came out in two
+            # lines); never further back, so a second column's line at the same height is not pulled in
+            if (back == 1 and (over >= 0.5 * min(lt - lb, band[1] - band[0]) or mid_in)) \
+                    or (back > 1 and over >= 0.7 * min(lt - lb, band[1] - band[0]) and mid_in):
+                lines[-back][0].extend(pc)
+                lines[-back][1] = (min(lb, band[0]), max(lt, band[1]))
+                joined = True
+                break
+        if not joined:
+            lines.append([list(pc), band])
     lines = column_order(lines, raw)
     out_t, out_i = [], []
     for li, (pc, band) in enumerate(lines):
@@ -345,6 +401,11 @@ def pdf_page_text(tp, skip=None) -> tuple:
             continue
         hs = sorted(c[4] - c[2] for c in pc if c[1] is not None and c[3] > c[1] and not raw[c[0]].isspace())
         height = hs[len(hs) // 2] if hs else band[1] - band[0]  # a letter's height (a joined line can be taller)
+        # PDFium's "loose" boxes are tight for some Arabic fonts (ي 5 pt high in 12 pt text): then every natural gap
+        # after ا looked like a word gap ("الإجما لي"). The font size the letters are printed at is the floor.
+        fs = sorted(_printed_size(tp, c[0]) for c in pc if c[1] is not None and not raw[c[0]].isspace())
+        if fs:
+            height = max(height, 0.9 * fs[len(fs) // 2])
         # letters with a width are placed by where they sit; a mark (tashkeel) or a letter with no width goes
         # with the letter drawn nearest to it (PDFium can share one letter-and-mark space between them)
         bases = [c for c in pc if c[1] is not None and c[3] - c[1] > 0.01 and not raw[c[0]].isspace()
@@ -368,13 +429,74 @@ def pdf_page_text(tp, skip=None) -> tuple:
         # starts at a clear gap (over 30 % of the line's height), or at a smaller gap where the PDF put a space
         # (a gap after ا د ر و inside a word has no space)
         ink = sorted((c[1], c[3]) for c in pc if c[1] is not None and c[3] - c[1] > 0.01 and not raw[c[0]].isspace())
-        gaps_x = [c[1] for c in pc if c[1] is not None and raw[c[0]] == " "]  # where the PDF put its spaces
+        # where the PDF put its spaces, with the middles of the letters stored just before and after each one
+        mids = {c[0]: (c[1] + c[3]) / 2 for c in pc if c[1] is not None and c[3] > c[1] and not raw[c[0]].isspace()}
+        gaps_x = [(c[1], mids.get(c[0] - 1), mids.get(c[0] + 1)) for c in pc if c[1] is not None and raw[c[0]] == " "]
+
+        # the gaps between the line's ink, exactly as the spans below are built, and for each PDF space the widest of
+        # them between the space's two neighbours: that is the gap the space stands for, wherever the PDF drew it (a
+        # browser drew the space in "ونش 100 طن" at the far edge of طن, so 100 and طن were joined)
+        raw_gaps, reach = [], None
+        for l, r in ink:
+            if reach is not None and l > reach:
+                raw_gaps.append((reach, l))
+            reach = r if reach is None else max(reach, r)
+        forced = set()
+        for _x, a, b in gaps_x:
+            if a is None or b is None:
+                continue
+            # only a real gap (over 12 % of the line's height): a browser also writes a space where it cut one word
+            # into two drawing runs ("الأيام" at its لأ), and the small natural gap after ا is never a word break
+            inside = [g for g in raw_gaps if min(a, b) <= g[0] and g[1] <= max(a, b) and g[1] - g[0] > 0.12 * height]
+            if inside:
+                forced.add(max(inside, key=lambda g: g[1] - g[0]))
+        def _digit(k):
+            return 0 <= k < len(raw) and raw[k] is not None and raw[k].isdigit()
+        edge_r = {round(c[3], 3): raw[c[0]] for c in pc if c[1] is not None and not raw[c[0]].isspace()}
+        edge_l = {round(c[1], 3): raw[c[0]] for c in pc if c[1] is not None and not raw[c[0]].isspace()}
+        punct = [(c[3], c[1]) for c in pc if c[1] is not None and raw[c[0]] in ".,;:!?،؛؟"
+                 and not (_digit(c[0] - 1) and _digit(c[0] + 1))]  # never inside a number (1,200 / 9.8)
 
         def word_gap(lft: float, rgt: float) -> bool:
             if rgt - lft > 0.3 * height:
                 return True  # a clear gap is always between two words
+            if (lft, rgt) in forced:
+                return True
             near = 0.25 * height  # the PDF puts a space at the edge of the next letter, not always inside the gap
-            return rgt - lft > 0.03 * height and any(lft - near <= x <= rgt + near for x in gaps_x)
+            if rgt - lft <= 0.03 * height:
+                return False
+            if rgt - lft > 0.12 * height and any(abs(r - lft) < 0.01 or abs(l - rgt) < 0.01 for r, l in punct):
+                return True  # a gap next to a comma or full stop with no space stored ("Contracting,site")
+            a_, b_ = edge_r.get(round(lft, 3), ""), edge_l.get(round(rgt, 3), "")
+            if rgt - lft > 0.12 * height and _joins_next(b_):
+                # Arabic reads right to left: the letter on the gap's RIGHT comes first. If it is one that joins the
+                # letter after it (ف م ب …, not ا د ر و), inside a word there would be no gap at all: so a gap there is
+                # between two words, stored space or not ("مشرف رفع" read as "مشرفرفع" on a browser's page 2)
+                return True
+            if rgt - lft > 0.12 * height and b_ == "ة":
+                return True  # ة only ever ends a word ("عارضة رفع" read as "عارضةرفع")
+            if rgt - lft > 0.12 * height and ((a_.isdigit() and _arabic_letter(b_)) or (b_.isdigit() and _arabic_letter(a_))):
+                return True  # a number and an Arabic word with a real gap between them ("100طن")
+            if rgt - lft > 0.12 * height and a_.isascii() and a_.isprintable() and b_.isascii() and b_.isprintable():
+                return True  # two English letters / signs with a real gap and no space stored ("Nightshift", "Mob/demob")
+            for x, a, b in gaps_x:
+                if not lft - near <= x <= rgt + near:
+                    continue
+                # the space's own neighbours must sit on the two sides of this gap. A browser's PDF can put the space
+                # before an Arabic word at the small natural gap INSIDE it (after ا, which never joins the next
+                # letter), and "لازم" was read as "لا زم".
+                if a is None and b is None:
+                    return True
+                if a is None or b is None:
+                    # a space with one neighbour (the end of a stored piece): it only counts when that neighbour is
+                    # next to this gap. A browser left one after a far piece, and "عارضة" was read as "عار ضة".
+                    v = a if b is None else b
+                    if min(abs(v - lft), abs(v - rgt)) < 3 * height:
+                        return True
+                    continue
+                if min(a, b) <= lft + 0.01 and max(a, b) >= rgt - 0.01:
+                    return True
+            return False
 
         spans = []
         for l, r in ink:

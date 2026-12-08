@@ -21,6 +21,7 @@ pub mod file_tool;
 pub mod attach;
 pub mod office;
 pub mod own_tool;
+pub mod pdf_app;
 pub mod library_desk;
 pub mod library_meaning;
 pub mod transcriber_app;
@@ -1333,6 +1334,7 @@ pub fn run() {
                 models_dir.clone(),
                 Arc::new(superapp_engine::download::Web::default()),
             )));
+            pdf_app::manage(app, exe_dir.clone(), data.as_deref(), &docs_dir);
             // TR: the Transcriber: recordings in the app's data, saved files in Documents/Super App/Transcripts
             if let Some(script) = transcriber_desk::find_script(exe_dir.clone()) {
                 app.manage(Arc::new(transcriber_desk::TranscriberDesk::new(
@@ -1460,6 +1462,10 @@ pub fn run() {
             meaning_view,
             meaning_download,
             meaning_download_pause,
+            pdf_app::pdf_pick,
+            pdf_app::pdf_call,
+            pdf_app::pdf_open_made,
+            pdf_app::pdf_to_chat,
             transcriber_app::transcriber_list,
             transcriber_app::transcriber_get,
             transcriber_app::transcriber_pick,
