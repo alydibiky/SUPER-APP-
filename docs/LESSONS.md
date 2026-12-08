@@ -4084,3 +4084,71 @@ The seal stops a stranger in the middle from trying millions of keys until the e
    Do the notes still land in the same place? Why?
 6. **Terms:** lazy loading / تحميل عند الحاجة · background / في الخلفية · cache / نسخة محفوظة مؤقتاً ·
    equivalence test / اختبار إن القديم والجديد بيدّوا نفس النتيجة
+
+## Lesson 81 — One chat on the laptop and the phone, like Claude (محادثة واحدة على اللابتوب والموبايل)
+
+**1. What we built and why.** Imagine one notebook on the office table, and two people writing in it: you at the
+laptop and you on the phone. Two rules stop any page from being lost: **before you write, read the newest page**
+(someone may have written since you last looked), and **only one pen writes at a time**.
+The app now does exactly that. Your chats are saved on the laptop, one file each. The phone's questions are
+answered **on the laptop** by a second chat desk (مكتب الشات), made from the same recipe (وصفة) as the window's, so it
+uses the same chats, memory (الذاكرة), libraries (المكتبات) and settings. Start a chat on one, continue it on the other.
+When the phone adds a turn, the laptop's chat list and the open chat update by themselves.
+
+**2. The key code** (`app/desktop/src-tauri/src/chat.rs`):
+```rust
+pub fn keep(&self, turn: SavedTurn) {
+    static SAVE: Mutex<()> = Mutex::new(());       // one pen: one save at a time in the whole app
+    let _one = SAVE.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(store) = &self.store else { return };
+    let mut cur = self.current.lock().unwrap();
+    if let Some(c) = cur.as_mut() {
+        if let Ok(d) = store.load(&c.id) {           // read the newest page first
+            if d.turns.len() > c.turns.len() { c.turns = d.turns; }   // the other side wrote: keep it
+        }
+    }
+    // … then this turn goes after them and the file is saved
+}
+```
+- `static SAVE` — a lock (قفل) shared by every desk: the phone's desk and the window's desk never write at once.
+- `store.load(...)` — reads the file again, so turns written by the other side are not lost.
+- Before each answer, `refresh()` also re-reads the chat, so the model sees **every** turn, from both sides.
+- The memory file got the same lock (`memory_store.rs` `write_lock()`): two facts saved at the same moment are both kept.
+
+**3. Safety.**
+- *Lost turns:* without the "read first" rule, the laptop would save its old copy over the phone's turn. The
+  generator checks this on 10,000 random back-and-forths.
+- *Answered twice:* a phone with a bad signal may send the same question again. Every question has an id;
+  the laptop keeps the ids it answered (`phone/asked.json`, kept across restarts) and sends back the kept answer
+  instead of running the model again.
+- *Privacy:* only phones you allowed (Lesson 78) can ask; everything stays on your laptop and phone.
+- *A test that caught a real bug:* with the lock switched off for a moment, the memory test lost facts 3 runs out
+  of 3. With it on: 600 of 600 kept.
+
+**4. How it looks.**
+```
+ Phone ──"and in Cairo?" (id q7)──▶ Laptop: phone desk ─┐
+                                                        ├─ same chats folder · same memory · same libraries
+ Laptop window ◀──"chats_changed"── (list + open chat) ─┘
+ Same id q7 again (lost signal) ──▶ kept answer, the model is not run twice
+```
+The phone's screens are built next (Ali's U5, U6, U7); a screenshot comes with them.
+
+**5. Practice.** In `tests/shared_chat.rs`, find `laptop_and_phone_back_and_forth`. Change `r.u(5)` to `r.u(3)` so
+resends (`'R'`) never happen, run `PC_N=2000 cargo test --test shared_chat back_and_forth -- --nocapture`, and
+compare the number of shapes with the normal run. Why does it go down?
+
+**6. New terms.**
+| English | Egyptian Arabic |
+|---|---|
+| lock (one writer at a time) | قفل (واحد بس يكتب في نفس الوقت) |
+| refresh (read the newest copy) | تحديث (اقرا آخر نسخة) |
+| race (two writers at once) | سباق (اتنين بيكتبوا في نفس اللحظة) |
+| idempotent id (never twice) | رقم الطلب (عشان ما يتعملش مرتين) |
+| recipe / builder | وصفة (بتعمل نفس الحاجة كل مرة) |
+| event | إشارة/حدث |
+
+**Honest numbers.** Two desks on one chat: 10,000 runs 0 wrong (seed 77) + held-out 10,000 0 wrong (seed 9191),
+~70 % different shapes. Laptop + phone requests: 10,000 runs 0 wrong (seed 5) + held-out 0 wrong (seed 31337),
+60 % shapes. Two generator mistakes were fixed openly (not the app): the generator's laptop never opened a chat
+the phone had started (in real use, Ali taps it first).

@@ -212,6 +212,22 @@ export async function onChat(cb: (e: ChatEvent) => void): Promise<() => void> {
   return () => { previewListeners = previewListeners.filter((x) => x !== cb); };
 }
 
+/** One chat on the laptop and the phone (Ali, 2026-12-08): the phone added a turn to chat `id`. */
+export async function onChatsChanged(cb: (id: string) => void): Promise<() => void> {
+  if (inTauri()) return listen<{ id: string }>("chats_changed", (e) => cb(e.payload.id));
+  previewChanged.push(cb);
+  return () => { previewChanged = previewChanged.filter((x) => x !== cb); };
+}
+let previewChanged: ((id: string) => void)[] = [];
+/** Preview and tests: the phone adds a turn to a chat. */
+export function previewPhoneTurn(id: string, user: string, answer: string) {
+  const c = previewChats.find((x) => x.id === id);
+  if (!c) return;
+  c.turns.push({ user, answer } as SavedTurn);
+  c.updated_ms = Date.now();
+  previewChanged.forEach((f) => f(id));
+}
+
 /** Today's date on this laptop's clock, in its own time zone: "2026-12-04". */
 export function today(d = new Date()): string {
   const p = (n: number) => String(n).padStart(2, "0");

@@ -63,6 +63,11 @@ pub enum Added { New(u64), Already(u64) }
 
 pub struct MemoryStore { path: PathBuf }
 
+/// One change at a time across the whole app: the laptop's chat and the phone's chat share this file, and each change
+/// reads, changes and saves it; two at once would lose one of them.
+static WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+fn write_lock() -> std::sync::MutexGuard<'static, ()> { WRITE.lock().unwrap_or_else(|e| e.into_inner()) }
+
 /// Luhn check for card numbers (13–19 digits, spaces/dashes allowed).
 fn card_like(text: &str) -> bool {
     let t: String = text.chars().map(|c| match c { '\u{0660}'..='\u{0669}' => char::from_u32('0' as u32 + (c as u32 - 0x0660)).unwrap(), c => c }).collect();
@@ -154,6 +159,7 @@ impl MemoryStore {
     }
 
     pub fn add(&self, group: &str, text: &str, source: &str, now_ms: u64) -> Result<Added, MemError> {
+        let _one = write_lock();
         let t = Self::checked(group, text)?;
         let mut m = self.load()?;
         if let Some(f) = m.facts.iter().find(|f| same(&f.text, &t)) { return Ok(Added::Already(f.id)); }
@@ -166,6 +172,7 @@ impl MemoryStore {
     }
 
     pub fn edit(&self, id: u64, group: &str, text: &str, now_ms: u64) -> Result<(), MemError> {
+        let _one = write_lock();
         let t = Self::checked(group, text)?;
         let mut m = self.load()?;
         if m.facts.iter().any(|f| f.id != id && same(&f.text, &t)) { return Err(MemError::Same); }
@@ -178,6 +185,7 @@ impl MemoryStore {
 
     /// Delete = move to trash (Undo with `restore`).
     pub fn delete(&self, ids: &[u64]) -> Result<usize, MemError> {
+        let _one = write_lock();
         let mut m = self.load()?;
         let (gone, keep): (Vec<Fact>, Vec<Fact>) = m.facts.into_iter().partition(|f| ids.contains(&f.id));
         if gone.is_empty() { return Err(MemError::NotFound); }
@@ -189,6 +197,7 @@ impl MemoryStore {
     }
 
     pub fn restore(&self, id: u64) -> Result<(), MemError> {
+        let _one = write_lock();
         let mut m = self.load()?;
         let p = m.trash.iter().position(|f| f.id == id).ok_or(MemError::NotFound)?;
         let f = m.trash.remove(p);
@@ -199,6 +208,7 @@ impl MemoryStore {
 
     /// Empty the trash for good (the screen asks first). Returns how many were removed.
     pub fn empty_trash(&self) -> Result<usize, MemError> {
+        let _one = write_lock();
         let mut m = self.load()?;
         let n = m.trash.len();
         m.trash.clear();

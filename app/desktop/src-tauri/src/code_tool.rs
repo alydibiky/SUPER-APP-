@@ -21,6 +21,7 @@ use superapp_engine::stream::ToolCall;
 
 pub const MAX_TRIES: usize = 3;
 
+#[derive(Clone)]
 pub struct CodeTool {
     pub cb: CodeBox,
     /// Documents/Super App/Code results: where allowed files are saved.

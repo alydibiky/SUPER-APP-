@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { datesUseEgypt, HIJRI_QUERY, type DateCard } from "./chat";
 import { alsoMoves, dateBig, dateCopy, dateSub, differsLine, fixError, holFoot, holidayLines, hijriText, kindTag, sitesLine, whyLaptop, workingMinus, workingRange } from "./dateText";
-import { clearChat, currentChat, onChat, openChat, sendChat, stopChat, type Depth, type MoneyAsk, type MoneyCard, type MoneyFix, type SendOpts, type Source, type WebChoice } from "./chat";
+import { clearChat, currentChat, onChat, onChatsChanged, openChat, sendChat, stopChat, type Depth, type MoneyAsk, type MoneyCard, type MoneyFix, type SendOpts, type Source, type WebChoice } from "./chat";
 import { saveMadeSkill } from "./skills";
 import { codeAnswer, fileOpen, looksAnswer, mathsRun, memoryUndo, setPreviewCardEdit, type CodeAsk, type FileDetail, type LooksAsk, type MathsDetail, type MathsReq, type ToolNote, type UsingChip } from "./chat";
 import { assistantAnswer, chooseAssistant, deleteAssistant, editCard, listAssistants, THEME_COLORS, THEMES, type Assistant } from "./assistants";
@@ -873,6 +873,12 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
       setTurns((ts) => (ts.length ? [...ts.slice(0, -1), apply(ts[ts.length - 1], e)] : ts));
       if (e.kind === "done") { currentChat().then((id) => onSavedRef.current?.(id)).catch(() => {}); attachRecent().then(setRecent).catch(() => {}); }
     }).then((f) => { if (alive) off = f; else f(); });
+    // the phone continued the chat on screen: its turns show here too (not while this side is answering)
+    let offP: (() => void) | undefined;
+    onChatsChanged((id) => {
+      if (workingRef.current) return;
+      currentChat().then((cur) => { if (cur === id) return openChat(id).then((c) => setTurns(c.turns.map(fromSaved))); }).catch(() => {});
+    }).then((f) => { if (alive) offP = f; else f(); });
     let offA: (() => void) | undefined;
     let offD: (() => void) | undefined;
     attachPending().then(setChips).catch(() => {});
@@ -881,7 +887,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
     attachRecent().then(setRecent).catch(() => {});
     onAttach((o) => { gotAttach(o); setOver(false); }).then((f) => { if (alive) offA = f; else f(); });
     onDragOver(setOver).then((f) => { if (alive) offD = f; else f(); });
-    return () => { alive = false; off?.(); offA?.(); offD?.(); };
+    return () => { alive = false; off?.(); offP?.(); offA?.(); offD?.(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -889,6 +895,8 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
 
   const last = turns[turns.length - 1];
   const working = busy(last);
+  const workingRef = useRef(working);
+  workingRef.current = working;
   useEffect(() => { onWorking?.(working); }, [working, onWorking]);
 
   // Open a saved chat: its turns come back exactly as they were.

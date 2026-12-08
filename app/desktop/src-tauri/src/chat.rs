@@ -1309,14 +1309,56 @@ impl ChatDesk {
         Ok(())
     }
 
+    /// Where this desk saves its chats (the phone lists and opens the same ones).
+    pub fn store(&self) -> Option<&ChatStore> {
+        self.store.as_ref()
+    }
+
     pub fn current_id(&self) -> Option<String> {
         self.current.lock().unwrap().as_ref().map(|c| c.id.clone())
     }
 
-    /// Keep a finished turn in the open chat and save it at once.
-    fn keep(&self, turn: SavedTurn) {
+    /// Like Claude, the laptop and the phone share their chats (Ali, 2026-12-08): a chat can be continued on
+    /// either. Before a turn, the open chat is read again from its file when the other side added turns since,
+    /// so the model sees the whole conversation. True when it changed.
+    pub fn refresh(&self) -> bool {
+        let Some(store) = &self.store else { return false };
+        let said = self.history.lock().unwrap().len();
+        let disk = {
+            let cur = self.current.lock().unwrap();
+            let Some(c) = cur.as_ref() else { return false };
+            match store.load(&c.id) {
+                // the file has turns this side has not got, or that its model has not seen yet (a turn of the
+                // other side merged in by keep)
+                Ok(d) if d.turns.len() > c.turns.len() || d.updated_ms > c.updated_ms || said < 2 * d.turns.len() => d,
+                _ => return false,
+            }
+        };
+        let mut h = self.history.lock().unwrap();
+        h.clear();
+        for t in &disk.turns {
+            h.push(Msg { role: "user".into(), content: t.user.clone() });
+            h.push(Msg { role: "assistant".into(), content: t.answer.clone() });
+        }
+        drop(h);
+        let mut cur = self.current.lock().unwrap();
+        // keep a newer title or project from this side; the turns come from the file
+        if let Some(c) = cur.as_mut() { c.turns = disk.turns; c.updated_ms = c.updated_ms.max(disk.updated_ms); }
+        true
+    }
+
+    /// Keep a finished turn in the open chat and save it at once. If the other side (laptop or phone) added turns
+    /// to this chat meanwhile, they are kept: this turn goes after them. One save at a time in the whole app.
+    pub fn keep(&self, turn: SavedTurn) {
+        static SAVE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _one = SAVE.lock().unwrap_or_else(|e| e.into_inner());
         let Some(store) = &self.store else { return };
         let mut cur = self.current.lock().unwrap();
+        if let Some(c) = cur.as_mut() {
+            if let Ok(d) = store.load(&c.id) {
+                if d.turns.len() > c.turns.len() { c.turns = d.turns; }
+            }
+        }
         let now = now_ms();
         let chat = cur.get_or_insert_with(|| SavedChat {
             id: store.new_id(),
@@ -1412,6 +1454,8 @@ impl ChatDesk {
                 detail: String::new(),
             });
         }
+        // the chat may have been continued on the other device: the model sees every turn
+        self.refresh();
         let mut saved = SavedTurn {
             user: text.to_string(),
             files: std::mem::take(&mut *self.turn_files.lock().unwrap()),

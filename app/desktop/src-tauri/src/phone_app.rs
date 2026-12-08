@@ -30,11 +30,114 @@ pub struct PhoneDesk {
     /// set while the link starts, and the last start error (shown in one line)
     starting: Mutex<bool>,
     error: Mutex<Option<String>>,
+    app: Option<tauri::AppHandle>,
 }
 
 struct AppHost {
     dir: PathBuf,
     asking: Arc<Mutex<Option<Asking>>>,
+    /// the app (None in tests): the phone's questions are answered by its chat desk
+    app: Option<tauri::AppHandle>,
+}
+
+/// How one question is answered: the real app runs the model; tests give a stand-in.
+pub type Answer<'a> = &'a dyn Fn(&crate::chat::ChatDesk, &str, &mut dyn FnMut(crate::chat::ChatEvent));
+
+/// One chat on the laptop and the phone, like Claude (Ali, 2026-12-08). The phone's questions are answered on
+/// the laptop by a chat desk of their own, made from the same recipe as the window's: the same saved chats,
+/// memory, libraries and settings. A chat started on one side is continued on the other.
+/// Requests (JSON, "t"):
+/// - `chats`: the chat list, newest first;
+/// - `chat` {id}: one saved chat with its turns;
+/// - `ask` {id, chat?, text, today?, clock?}: a question, continuing `chat` (or a new chat). Every step of the
+///   answer goes back as {"ev": …}; the last part is {"done": true, "chat": id, "answer": …}. The same `id` sent
+///   again (the phone lost the line) is never answered twice: the kept result goes back.
+pub struct PhoneChat {
+    recipe: Arc<dyn Fn() -> crate::chat::ChatDesk + Send + Sync>,
+    /// one phone question at a time
+    one: Mutex<()>,
+    seen: Mutex<superapp_phonelink::queue::Seen>,
+    /// where the taken ids are kept, so a restart never answers one twice (None in tests)
+    seen_file: Option<PathBuf>,
+}
+
+impl PhoneChat {
+    pub fn new(recipe: Arc<dyn Fn() -> crate::chat::ChatDesk + Send + Sync>, seen_file: Option<PathBuf>) -> Self {
+        let seen = seen_file.as_ref().and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
+        PhoneChat { recipe, one: Mutex::new(()), seen: Mutex::new(seen), seen_file }
+    }
+
+    fn keep_seen(&self, seen: &superapp_phonelink::queue::Seen) {
+        if let (Some(f), Ok(t)) = (&self.seen_file, serde_json::to_string(seen)) { let _ = write_atomic(f, t.as_bytes()); }
+    }
+
+    /// Answer one request. Returns the chat a question changed (the laptop's screen is told).
+    pub fn request(&self, body: &serde_json::Value, answer: Answer, out: &mut dyn FnMut(serde_json::Value)) -> Option<String> {
+        use serde_json::json;
+        let s = |k: &str| body.get(k).and_then(|v| v.as_str()).map(str::to_string);
+        match s("t").as_deref() {
+            Some("chats") => {
+                let desk = (self.recipe)();
+                out(json!({ "chats": desk.store().map(|st| st.list()).unwrap_or_default() }));
+                None
+            }
+            Some("chat") => {
+                let desk = (self.recipe)();
+                match (s("id"), desk.store()) {
+                    (Some(id), Some(st)) => match st.load(&id) {
+                        Ok(c) => out(json!({ "chat": c })),
+                        Err(_) => out(json!({ "error": "not_found" })),
+                    },
+                    _ => out(json!({ "error": "not_found" })),
+                }
+                None
+            }
+            Some("ask") => {
+                let (Some(qid), Some(text)) = (s("id"), s("text")) else { out(json!({ "error": "bad" })); return None };
+                {
+                    let mut seen = self.seen.lock().unwrap();
+                    if !seen.take(&qid) {
+                        match seen.result(&qid).and_then(|r| serde_json::from_str::<serde_json::Value>(r).ok()) {
+                            Some(r) => out(r),
+                            None => out(json!({ "error": "working" })),
+                        }
+                        return None;
+                    }
+                }
+                let _one = self.one.lock().unwrap_or_else(|e| e.into_inner());
+                let desk = (self.recipe)();
+                if let Some(c) = s("chat") {
+                    if desk.open(&c).is_err() {
+                        self.seen.lock().unwrap().ids.retain(|(x, _)| x != &qid);
+                        out(json!({ "error": "not_found" }));
+                        return None;
+                    }
+                }
+                desk.set_today(s("today"));
+                desk.set_clock(s("clock"));
+                let mut done = false;
+                answer(&desk, &text, &mut |e| {
+                    done |= matches!(e, crate::chat::ChatEvent::Done { .. });
+                    out(json!({ "ev": e }));
+                });
+                let chat = desk.current_id();
+                let kept = chat.as_ref().and_then(|c| desk.store()?.load(c).ok()).and_then(|c| c.turns.last().cloned());
+                if !done || chat.is_none() {
+                    // not answered (the engine was busy or not ready): the same id may be asked again
+                    self.seen.lock().unwrap().ids.retain(|(x, _)| x != &qid);
+                    return None;
+                }
+                let r = json!({ "done": true, "chat": chat, "answer": kept.map(|t| t.answer).unwrap_or_default() });
+                let mut seen = self.seen.lock().unwrap();
+                seen.finish(&qid, &r.to_string());
+                self.keep_seen(&seen);
+                drop(seen);
+                out(r);
+                chat
+            }
+            _ => { out(json!({ "error": "not_yet" })); None }
+        }
+    }
 }
 
 pub fn now_ms() -> u64 {
@@ -52,10 +155,25 @@ impl Host for AppHost {
         let _ = write_atomic(&self.dir.join("devices.json"), devices.to_json().as_bytes());
     }
     fn handle(&self, _phone_id: &str, body: serde_json::Value, parts: mpsc::UnboundedSender<serde_json::Value>) {
-        // First version of the requests; chat, voice notes and the saved copies come with the phone app (U5–U7).
-        match body.get("t").and_then(|t| t.as_str()) {
-            Some("ping") => { let _ = parts.send(serde_json::json!({ "pong": laptop_name() })); }
-            _ => { let _ = parts.send(serde_json::json!({ "error": "not_yet" })); }
+        if body.get("t").and_then(|t| t.as_str()) == Some("ping") {
+            let _ = parts.send(serde_json::json!({ "pong": laptop_name() }));
+            return;
+        }
+        let Some(app) = &self.app else { let _ = parts.send(serde_json::json!({ "error": "not_yet" })); return };
+        let Some(phone) = app.try_state::<PhoneChat>() else { let _ = parts.send(serde_json::json!({ "error": "not_yet" })); return };
+        let answer = |desk: &crate::chat::ChatDesk, text: &str, emit: &mut dyn FnMut(crate::chat::ChatEvent)| {
+            // the strength test has the engine: say so, like the window does
+            if app.try_state::<crate::StrengthDesk>().is_some_and(|s| s.store.progress.lock().unwrap().is_some()) {
+                return emit(crate::chat::ChatEvent::Error { code: "busy_test".into(), detail: String::new() });
+            }
+            let (host, models) = (app.state::<crate::EngineHost>(), app.state::<crate::ModelsDesk>());
+            desk.send_with(&host, &models, text, false, None, None, emit);
+        };
+        let changed = phone.request(&body, &answer, &mut |v| { let _ = parts.send(v); });
+        if let Some(id) = changed {
+            // the laptop's screen shows the phone's turn too (its chat list, and the chat if it is open)
+            use tauri::Emitter;
+            let _ = app.emit("chats_changed", serde_json::json!({ "id": id, "from": "phone" }));
         }
     }
     fn now_ms(&self) -> u64 { now_ms() }
@@ -111,6 +229,7 @@ impl PhoneDesk {
             asking: Arc::new(Mutex::new(None)),
             starting: Mutex::new(false),
             error: Mutex::new(None),
+            app: None,
         }
     }
     fn on_file(&self) -> PathBuf { self.dir.join("on.txt") }
@@ -133,7 +252,7 @@ impl PhoneDesk {
         *self.starting.lock().unwrap() = true;
         let r = async {
             let ep = link::laptop_endpoint(self.key()?).await?;
-            let host = Arc::new(AppHost { dir: self.dir.clone(), asking: self.asking.clone() });
+            let host = Arc::new(AppHost { dir: self.dir.clone(), asking: self.asking.clone(), app: self.app.clone() });
             Ok::<Laptop, String>(Laptop::start(ep, self.state.clone(), host))
         }.await;
         *self.starting.lock().unwrap() = false;
@@ -188,7 +307,9 @@ pub fn qr_svg(text: &str) -> String {
 
 pub fn manage(app: &tauri::App, data: Option<&std::path::Path>) {
     let dir = data.map(|d| d.join("phone")).unwrap_or_else(|| PathBuf::from("phone"));
-    let desk = Arc::new(PhoneDesk::new(dir));
+    let mut d = PhoneDesk::new(dir);
+    d.app = Some(app.handle().clone());
+    let desk = Arc::new(d);
     if desk.wants_on() {
         let d = desk.clone();
         tauri::async_runtime::spawn(async move { let _ = d.start().await; });
@@ -272,7 +393,7 @@ mod tests {
         let d = PhoneDesk::new(dir.clone());
         assert!(!d.wants_on());
         write_atomic(&d.on_file(), b"on").unwrap();
-        let host = AppHost { dir: dir.clone(), asking: Arc::new(Mutex::new(None)) };
+        let host = AppHost { dir: dir.clone(), asking: Arc::new(Mutex::new(None)), app: None };
         let mut devs = Devices::default();
         devs.allow(&[3; 32], "Ali's Honor", 5).unwrap();
         host.save_devices(&devs);
@@ -287,7 +408,7 @@ mod tests {
 
     #[test]
     fn a_newer_phone_refuses_the_older_question() {
-        let host = AppHost { dir: std::env::temp_dir(), asking: Arc::new(Mutex::new(None)) };
+        let host = AppHost { dir: std::env::temp_dir(), asking: Arc::new(Mutex::new(None)), app: None };
         let (t1, mut r1) = oneshot::channel();
         host.ask_allow("first", "aa", [0, 1, 2, 3], t1);
         let (t2, _r2) = oneshot::channel();

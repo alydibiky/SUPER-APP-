@@ -46,3 +46,23 @@ describe("phone link preview", () => {
     expect(whenText(new Date(2025, 0, 2, 9, 5).getTime(), now)).toBe("2 Jan 2025, 09:05");
   });
 });
+
+// One chat on the laptop and the phone (Ali, 2026-12-08): a turn the phone adds shows on the laptop.
+import { listChats, onChatsChanged, openChat, previewPhoneTurn, sendChat } from "../src/chat";
+describe("one chat on both", () => {
+  it("the phone continues a laptop chat: the laptop is told, and the chat holds both turns in order", async () => {
+    vi.useRealTimers();
+    await sendChat("كام الساعة دلوقتي؟");
+    const [row] = await listChats("");
+    const told: string[] = [];
+    const off = await onChatsChanged((id) => told.push(id));
+    previewPhoneTurn(row.id, "and in Cairo?", "Same time: Egypt is one zone.");
+    expect(told).toEqual([row.id]);
+    const c = await openChat(row.id);
+    expect(c.turns.map((t) => t.user)).toEqual(["كام الساعة دلوقتي؟", "and in Cairo?"]);
+    expect((await listChats(""))[0].turns).toBe(2);
+    off();
+    previewPhoneTurn(row.id, "x", "y");
+    expect(told.length).toBe(1);
+  });
+});

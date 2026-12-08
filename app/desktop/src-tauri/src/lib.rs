@@ -1192,11 +1192,6 @@ pub fn run() {
             let cache = data
                 .as_ref()
                 .map(|d| Arc::new(superapp_engine::webcache::Cache::open(d.join("web_saved"))));
-            let web = web_turn::WebDesk {
-                settings: web_turn::SettingsStore::open(web_file),
-                cache,
-                ..Default::default()
-            };
             // Settings → Dates (calendar, Egypt fixes, Hijri line) sit in the app's folder on this laptop too.
             let dates_file = data
                 .as_ref()
@@ -1247,30 +1242,37 @@ pub fn run() {
                 });
                 app.manage(desk);
             }
-            app.manage(
-                chat::ChatDesk::with_store(chats::ChatStore::new(chats_dir))
-                    .with_activity(activity_store::ActivityStore::new(activity_dir))
-                    .with_web(web)
-                    .with_dates(date_turn::DateStore::open(dates_file))
-                    .with_skills(skills_store::SkillStore::new(skills_dir))
-                    // L-U5: Ali's corrections, on this laptop only (and in the backups)
-                    .with_corrections(corrections_store::CorrectionStore::new(corrections_file))
-                    // LIB: Ali's libraries: their files in the app's data, the watched folders in Documents/Super App/Libraries
-                    .with_library_opt(library_desk::find_script(exe_dir.clone()).map(|script| std::sync::Arc::new(library_desk::LibraryDesk::new(
+            // One chat on the laptop and the phone, like Claude (Ali, 2026-12-08): the chat desk is made from this
+            // recipe twice, for the window and for the phone; both use the same chats, memory, libraries and settings.
+            let library: Option<Arc<library_desk::LibraryDesk>> = library_desk::find_script(exe_dir.clone()).map(|script| std::sync::Arc::new(library_desk::LibraryDesk::new(
                         code_tool::python(),
                         script,
                         data.as_ref().map(|d| d.join("libraries")).unwrap_or_else(|| std::path::PathBuf::from("libraries")),
                         docs_dir.join("Libraries"),
-                    ))))
+                    )));
+            let recipe: Arc<dyn Fn() -> chat::ChatDesk + Send + Sync> = {
+                let (chats_dir, activity_dir, web_file, cache, dates_file, skills_dir) = (chats_dir, activity_dir.clone(), web_file, cache, dates_file, skills_dir.clone());
+                let (corrections_file, memory_file, code, exe_dir, data, docs_dir) = (corrections_file, memory_file, code, exe_dir.clone(), data.clone(), docs_dir.clone());
+                Arc::new(move || {
+                    
+                chat::ChatDesk::with_store(chats::ChatStore::new(chats_dir.clone()))
+                    .with_activity(activity_store::ActivityStore::new(activity_dir.clone()))
+                    .with_web(web_turn::WebDesk { settings: web_turn::SettingsStore::open(web_file.clone()), cache: cache.clone(), ..Default::default() })
+                    .with_dates(date_turn::DateStore::open(dates_file.clone()))
+                    .with_skills(skills_store::SkillStore::new(skills_dir.clone()))
+                    // L-U5: Ali's corrections, on this laptop only (and in the backups)
+                    .with_corrections(corrections_store::CorrectionStore::new(corrections_file.clone()))
+                    // LIB: Ali's libraries: their files in the app's data, the watched folders in Documents/Super App/Libraries
+                    .with_library_opt(library.clone())
                     .with_tools(tool_box::ToolBox {
                         // X-AI: the maths helper next to the app (or the source folder while developing)
                         maths: tool_box::MathsHelper::find(std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf()))),
                         // M-AI: what the AI remembers, on this laptop only
-                        memory: Some(memory_store::MemoryStore::new(memory_file)),
-                        code,
+                        memory: Some(memory_store::MemoryStore::new(memory_file.clone())),
+                        code: code.clone(),
                         // F-AI: files are built next to the app's data, saved in Documents/Super App
                         files: file_tool::find_maker(exe_dir.clone()).map(|maker| {
-                            let docs = app.path().document_dir().map(|d| d.join("Super App")).unwrap_or_else(|_| std::path::PathBuf::from("Super App"));
+                            let docs = docs_dir.clone();
                             file_tool::FileTool {
                                 python: code_tool::python(),
                                 maker,
@@ -1300,8 +1302,11 @@ pub fn run() {
                         // DS2: Ali's assistants and brand kit, in the app's data
                         assistants: data.as_ref().map(|d| assistants_store::AssistantStore::new(d.join("assistants"), d.join("brand"))),
                         assistant_edit: Default::default(),
-                    }),
-            );
+                    })
+                })
+            };
+            app.manage(recipe());
+            app.manage(phone_app::PhoneChat::new(recipe.clone(), data.as_ref().map(|d| d.join("phone").join("asked.json"))));
             // LIB-U9: watched folders, looked at every minute while the app runs (only libraries Ali switched on):
             // new books are added by themselves; books taken out are only reported (the screen asks Ali first)
             {

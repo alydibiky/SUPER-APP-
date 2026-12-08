@@ -21,7 +21,7 @@ import { laterAdd, laterReady, onTranscriber, startWindowReader, trList } from "
 import { AssistantsScreen } from "./AssistantsScreen";
 import { OrganizerScreen, ProjectScreen } from "./OrganizerScreen";
 import { Palette } from "./Palette";
-import { listChats } from "./chat";
+import { listChats, onChatsChanged } from "./chat";
 import { understand } from "./orders";
 import { addEntry, realDeps, run, type Go } from "./organizer";
 import { localDigits, plural, t, times, type Key, type Lang } from "./i18n";
@@ -107,6 +107,13 @@ export function App() {
   }, []);
   // 🎙 m4a/mp3/video recordings are opened by the window's own reader, whichever screen is showing
   useEffect(() => { startWindowReader(); }, []);
+  // the phone added a turn: the chat list shows it (newest first)
+  useEffect(() => {
+    let off: (() => void) | undefined;
+    let alive = true;
+    onChatsChanged(() => setChatTick((n) => n + 1)).then((f) => { if (alive) off = f; else f(); });
+    return () => { alive = false; off?.(); };
+  }, []);
   // Saved chats: the side list asks the chat screen to open one or start fresh; the screen says when it saved.
   const [chatOpen, setChatOpen] = useState<{ id: string; n: number } | null>(null);
   const [chatFresh, setChatFresh] = useState(0);
