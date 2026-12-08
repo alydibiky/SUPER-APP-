@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connect phone: combined</title>
+<meta name="claude:search" content="Combined mock-up of connecting a phone to a desktop app, built from the chosen options: pairing by QR or code with an Allow on the laptop, one-button setup, Wi-Fi at home and a tunnel away, chat and voice notes first, a saved copy of chats and libraries that works with no connection, and a queue with done notices. Each screen has What I understood lines with a checkbox and note, and a copy button.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* VOICE a product mock-up page in the app's agreed look (same as pdf_options.html)
+   IDEA the phone link on Ali's real setup: Honor phone at a crane site, ASUS PX13 at home
+   COLOUR N5: white glass + gold by day, Nile teal-black by night, coral for "needs you"
+   LAYOUT one column of options, each = header + desktop + phone + note; sticky picks bar */
+
+/* VOICE work: a product mock-up page in the app's own agreed look (same as transcriber_options.html)
+   IDEA the PDF app on Ali's real papers: a crane rental quote, a KOC lifting permit, a 412-page operating manual
+   PICTURE each option = the app window + the phone, showing the real page being read, written on, saved, converted
+   COLOUR N5: white glass + gold buttons by day, Nile teal-black by night, coral for "needs you"
+   TYPE IBM Plex Sans + IBM Plex Sans Arabic
+   LAYOUT one column of options, each = header + desktop + phone + note; sticky picks bar at the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.12));--blue:light-dark(#2563eb,#7aa7ff);--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--paper:light-dark(#fffdf8,#f4f1ea);--pink:#e11d48;--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:130px}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:26px;margin:48px 0 4px;line-height:1.2}
+.gd{color:var(--mute);margin:0;max-width:80ch}
+.lead{max-width:72ch;color:var(--mute);margin:0}
+button{font:inherit;cursor:pointer}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.fact b{display:block;font-size:20px}
+.opt{margin-top:30px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:8px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:21px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold)}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 8px;max-width:80ch}
+.lic{font-size:13px;color:var(--teal);margin:0 0 12px}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.oh input:focus-visible,#copy:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* desktop + phone side by side */
+.dv{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:16px;align-items:start}
+.cap{font-size:12px;color:var(--mute);margin:0 0 4px}
+/* the app window */
+.w{display:grid;grid-template-columns:56px 180px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{grid-row:1/3;background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff}
+.sd{background:var(--side);color:#dcecea;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.sd .nb{background:#e9b949;color:#1a1406;border-radius:9px;text-align:center;padding:7px;font-weight:600}
+.sd small{color:#8fb3b0;margin-top:8px;font-size:12px}
+.sd span{padding:6px 8px;border-radius:7px}
+.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:14px;display:flex;flex-direction:column;gap:12px;min-height:400px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}
+.st b{color:var(--teal)}
+/* the phone */
+.ph{border:8px solid #0b1a1e;border-radius:30px;background:var(--glow);overflow:hidden;font-size:12px;box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.ph .pt{display:flex;justify-content:space-between;padding:6px 14px 2px;font-size:11px;color:var(--mute)}
+.ph .pb{background:var(--win);margin:4px;border-radius:18px;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:380px}
+.ph .pg{font-size:9px;padding:10px}
+.ph .tb span{padding:3px 7px;font-size:11px}
+.ph .card{overflow-x:auto}.ph .xl{font-size:9px}.ph .xl td,.ph .xl th{padding:2px 3px}.ph .pg{padding-bottom:18px}
+/* shared pieces */
+.tb{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tb span{border:1px solid var(--line);border-radius:8px;padding:4px 9px;background:var(--win);white-space:nowrap}
+.tb span.on{background:var(--gold2);border-color:var(--gold);font-weight:600}
+.btn{border:0;border-radius:9px;padding:7px 13px;min-height:34px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap;display:inline-flex;align-items:center}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.sub{color:var(--mute);font-size:13px}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;white-space:nowrap}
+.t-ok{background:var(--teal2);color:var(--teal)}.t-warn{background:var(--coral2);color:var(--coral)}.t-dl{background:var(--gold2);color:var(--gold)}
+.check{font-size:13px;padding:8px 10px;border-radius:9px;background:var(--teal2);color:var(--teal)}
+.warnc{border:1px solid var(--coral);background:var(--coral2);border-radius:12px;padding:8px 12px;font-size:13px}
+.card{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:10px}
+.split{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;align-items:start}
+.split3{display:grid;grid-template-columns:70px minmax(0,1fr);gap:10px;align-items:start}
+.thumbs{display:flex;flex-direction:column;gap:6px}
+.thumbs i{display:block;height:80px;border-radius:4px;background:var(--paper);border:1px solid var(--line);font-style:normal;font-size:10px;color:#6b7c7e;padding:4px}
+.thumbs i.on{outline:2px solid var(--gold)}
+.grid6{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:10px}
+.grid6 i{height:118px;border-radius:5px;background:var(--paper);border:1px solid var(--line);font-style:normal;font-size:10px;color:#4b5a5c;padding:6px;position:relative}
+.grid6 i b{position:absolute;inset-block-end:4px;inset-inline-start:6px;font-weight:500}
+.grid6 i.mv{outline:2px dashed var(--gold);transform:rotate(-3deg)}
+.grid6 i.x{opacity:.35}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#copy{min-height:44px}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:24px;max-width:90ch}
+@media(max-width:1000px){.dv{grid-template-columns:minmax(0,1fr)}.ph{max-width:290px}}
+@media(max-width:860px){.w{grid-template-columns:48px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(max-width:600px){.split,.cmp,.split3{grid-template-columns:minmax(0,1fr)}.split3 .thumbs{display:none}.mn{padding:10px}.hide-s{display:none}}
+
+/* phone link pieces */
+.qr{width:132px;height:132px;border-radius:10px;background:#fff;padding:8px;display:grid;grid-template-columns:repeat(13,1fr);gap:1px;flex:none}
+.qr i{background:#0b1a1e;border-radius:1px}.qr i.o{background:transparent}
+.code6{font:600 26px/1 "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.18em;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:inline-block}
+.dev{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--soft)}
+.dev .ic{font-size:20px}
+.path{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px}
+.path b{border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:var(--win);font-weight:500}
+.path .ar2{color:var(--mute)}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tile{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--soft);display:flex;flex-direction:column;gap:2px}
+.tile b{font-size:14px}.tile.big{grid-column:1/3;background:var(--gold2);border-color:var(--gold)}
+.tile.dim{opacity:.45}
+.q{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 8px;align-items:center;font-size:12px;border-bottom:1px solid var(--line);padding:5px 0}
+.msg{border-radius:12px;padding:6px 10px;max-width:92%}
+.msg.me{align-self:flex-end;background:var(--gold2);border:1px solid color-mix(in srgb,var(--gold) 35%,transparent)}
+.msg.ai{background:var(--soft);border:1px solid var(--line)}
+.ask{display:flex;flex-direction:column;gap:8px}
+.cam{height:84px;border-radius:10px;background:linear-gradient(135deg,#6b7c5a,#c8b27a 60%,#87a1b5);display:grid;place-items:end start;color:#fff;font-size:11px;padding:6px}
+.cite{display:inline-flex;gap:4px;border:1px solid var(--teal);background:var(--teal2);color:var(--teal);border-radius:999px;padding:0 8px;font-size:12px;white-space:nowrap}
+.themes{display:flex;gap:6px;margin-top:14px}.themes button{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:4px 12px;min-height:34px}
+.themes button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:var(--gold)}
+
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <h1>Connect phone: your picks combined</h1>
+  <p class="lead">Built from your picks: <b>P4</b> + the Allow on the laptop (also when the phone joins on Wi-Fi), <b>A4</b> with a one-button setup, <b>F5</b> with your library and old chats on the phone even with no connection, and <b>Q4</b>. Tick each “What I understood” line that is right, write a note where it is not, then tick OK and press Copy.</p>
+  <div class="themes" role="group" aria-label="Theme"><button data-th="auto">Auto</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div>
+  <div class="facts" id="facts"></div>
+  <div id="opts"></div>
+  <p class="sample" id="sample"></p>
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<script>
+{
+/* ---- Ali's real setup and example numbers (sums are made by code below) ---- */
+const LAP="ASUS PX13", PHONE="Honor phone", SITE="Ahmadi GC-15";
+const VN=[["Voice note · GC-15 ground check",72],["Voice note · Al-Sayer call back",48],["Voice note · rigging plan",125]];
+const PH=[2.3,2.6,2.4,2.2,2.5,2.4]; // site photos, MB each
+const mmss=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+const VNT=VN.reduce((s,v)=>s+v[1],0);          // 72 + 48 + 125 = 245 s = 4:05
+const PHT=Math.round(PH.reduce((a,b)=>a+b,0)*10)/10; // 14.4 MB
+/* a fixed-looking QR (pattern only, not a real code) */
+const QRP="1111111011111100000101000110111010110101101110101001011011101011101010000010100101111111010101011111110000000110000000101101110110100101011001001110010111010111111011101001010011001101101100100111000000101101011111110010010010000010111000101110101101010110111010010010010111010110010101100000101101011011111111010101101";
+const qr=()=>`<div class="qr" aria-label="QR code (example)">${[...QRP.slice(0,169)].map(b=>`<i class="${b==="1"?"":"o"}"></i>`).join("")}</div>`;
+
+/* ---- frames ---- */
+const side=()=>`<div class="sd"><span class="nb">+ New chat</span><small>Chats</small><span>Quote Al-Sayer</span><small>Features</small><span>📚 Libraries</span><span>🎙 Transcriber</span><span>📄 PDF</span><span class="on">📱 Connect phone</span><span>Settings</span></div>`;
+const win=(body,st)=>`<div><p class="cap">Desktop · ${LAP}</p><div class="w"><div class="rl"><i style="background:#946b00">S</i><i style="background:#0f766e">☰</i><i style="background:#2563eb">✦</i></div>${side()}<div class="mn">${body}</div><div class="st"><span>Engine <b>ready</b></span>${st||""}<span>Encrypted end to end</span></div></div></div>`;
+const phone=body=>`<div><p class="cap">Phone · ${PHONE}</p><div class="ph"><div class="pt"><span>9:41</span><span>Super App</span></div><div class="pb">${body}</div></div></div>`;
+const both=(d,p,st)=>`<div class="dv">${win(d,st)}${phone(p)}</div>`;
+const head=(t,s)=>`<div><b style="font-size:17px">${t}</b>${s?`<div class="sub">${s}</div>`:""}</div>`;
+const devs=(extra="")=>`<div class="dev"><span class="ic">📱</span><div><b>${PHONE}</b><div class="sub">Paired 08-12-2026 · last seen now</div></div><button class="btn g">Remove</button></div>${extra}`;
+const conn=(how,tag="t-ok")=>`<span class="tag ${tag}">${how}</span>`;
+
+/* ---- P · pairing ---- */
+const P1=()=>both(`${head("Connect phone","Open the Super App on your phone and scan")}<div class="row" style="align-items:flex-start">${qr()}<div class="sub" style="max-width:26em">The code changes every 60 s and works once. Scanning it gives the phone a key only this laptop knows.<br><br>Paired devices</div></div>${devs()}`,
+ `<b>Connect to your laptop</b><div class="cam" style="height:150px">Point at the QR code on ${LAP}</div><span class="sub">Scanning… keep the phone steady</span>`);
+const P2=()=>both(`${head("Connect phone","Type this code on your phone")}<div class="code6">482 913</div><div class="sub">Works once, for 5 minutes. A wrong code 3 times stops it.</div>${devs()}`,
+ `<b>Connect to your laptop</b><div class="sub">Type the code shown on ${LAP}</div><div class="code6" style="font-size:20px">482 9▏</div><button class="btn">Connect</button>`);
+const P3=()=>both(`${head("Connect phone","Waiting for your phone…")}<div class="warnc"><b>${PHONE} wants to connect</b><div class="sub">Same Wi-Fi · asked 09:41 · check the 4 emojis match your phone: 🐪 ⚓ 🌙 🔧</div><div class="row" style="margin-top:6px"><button class="btn">Allow</button><button class="btn g">Refuse</button></div></div>${devs()}`,
+ `<b>Laptops on this Wi-Fi</b><div class="dev"><span class="ic">💻</span><div><b>${LAP}</b><div class="sub">Super App</div></div><span class="tag t-dl">asking…</span></div><div class="sub">Accept on the laptop. Check: 🐪 ⚓ 🌙 🔧</div>`);
+const P4=()=>both(`${head("Connect phone","Scan with the phone, or type the code")}<div class="row" style="align-items:flex-start">${qr()}<div><div class="sub">No camera? Type</div><div class="code6">482 913</div><div class="sub">Both work once and change every 60 s.</div></div></div>${devs()}`,
+ `<b>Connect to your laptop</b><div class="cam">Scan the QR on ${LAP}</div><button class="btn g">Type the code instead</button><span class="sub">After pairing: Settings › This laptop › Remove</span>`);
+const P5=()=>both(`${head("Connect phone","Scan, then confirm on the laptop")}<div class="row" style="align-items:flex-start">${qr()}<div class="warnc" style="max-width:22em"><b>${PHONE} scanned the code</b><div class="sub">Allow it to use this laptop's models and files?</div><div class="row" style="margin-top:6px"><button class="btn">Allow</button><button class="btn g">Refuse</button></div></div></div>${devs()}`,
+ `<b>Almost done</b><div class="check">✓ Code scanned</div><div class="sub">Press Allow on ${LAP} to finish.</div>`);
+
+/* ---- A · away from home ---- */
+const route=(steps)=>`<div class="path">${steps.map((s,i)=>(i?`<span class="ar2">→</span>`:"")+`<b>${s}</b>`).join("")}</div>`;
+const A1=()=>both(`${head("Phone link","Only on the same Wi-Fi (home or office)")}${route(["📱 Honor","🏠 Wi-Fi","💻 PX13"])}<div class="sub">At a site the phone says the laptop can't be reached; nothing goes over the internet.</div>${devs()}`,
+ `<div class="warnc"><b>Laptop not reachable</b><div class="sub">You are not on the home Wi-Fi. It will connect when you are back.</div></div>`);
+const A2=()=>both(`${head("Phone link","Built-in tunnel (iroh): works anywhere, no setup")}${route(["📱 Honor at "+SITE,"4G","direct, or via relay (sees only locked bytes)","💻 PX13 at home"])}<div class="card sub">The phone dials the laptop by its key. Most times they connect directly; if a network blocks that, a relay passes the encrypted bytes on. Relay: iroh's public ones, or our own later.</div>${devs()}`,
+ `<div class="row" style="justify-content:space-between"><b>Super App</b>${conn("🌍 Connected · direct")}</div><div class="sub">${SITE} · 4G · 120 ms</div>`, `<span>Tunnel <b>direct</b></span>`);
+const A3=()=>both(`${head("Phone link","Tailscale-style: a private network for your devices")}${route(["📱 Honor","Tailscale app","💻 PX13"])}<div class="warnc sub">Needs the Tailscale app on both and a Tailscale account (their server keeps the list of your devices; the data itself is encrypted). Or Headscale on a server you run.</div>${devs()}`,
+ `<div class="row" style="justify-content:space-between"><b>Super App</b>${conn("🔒 via Tailscale")}</div><div class="sub">Open the Tailscale app first if it says “not reachable”.</div>`);
+const A4=()=>both(`${head("Phone link","Wi-Fi when home, built-in tunnel when away")}${route(["📱 Honor","🏠 same Wi-Fi? direct","else 🌍 iroh tunnel","💻 PX13"])}<div class="card sub">Picks by itself: at home it never leaves your Wi-Fi; at ${SITE} it uses the tunnel. The status bar always says which.</div>${devs()}`,
+ `<div class="row" style="justify-content:space-between"><b>Super App</b>${conn("🌍 Away · tunnel")}</div><div class="sub">${SITE} · 4G · laptop at home</div><div class="sub">At home it shows 🏠 Wi-Fi instead.</div>`, `<span>Phone <b>away · tunnel</b></span>`);
+const A5=()=>both(`${head("Phone link","iroh first, Tailscale if iroh can't connect")}${route(["📱 Honor","🌍 iroh","fails? → 🔒 Tailscale","💻 PX13"])}<div class="sub">For very locked-down networks. Needs Tailscale installed for the fallback only.</div>${devs()}`,
+ `<div class="row" style="justify-content:space-between"><b>Super App</b>${conn("🔒 Fallback · Tailscale","t-warn")}</div><div class="sub">iroh blocked on this network</div>`);
+
+/* ---- F · what the phone does first ---- */
+const tiles=(on)=>`<div class="tiles">${[["c","💬 Chat","Your laptop's models"],["v","🎙 Voice note","→ Transcriber"],["p","📷 Site photo","→ library or PDF"],["f","📁 Files","Send / get"]].map(([k,t,s])=>`<div class="tile ${on.includes(k)?(on[0]===k?"big":""):"dim"}"><b>${t}</b><span class="sub">${s}</span></div>`).join("")}</div>`;
+const F1=()=>both(`${head("Chat · from Honor phone","Answers come from the laptop's models")}<div class="ask"><div class="msg me">What can the 100 t lift at 12 m, 36.4 m boom?</div><div class="msg ai">18.6 t (counterweight 21 t, outriggers out). <span class="cite">📖 manual p. 187</span></div></div>`,
+ `${tiles("c")}<div class="msg me">Load at 12 m, 36.4 m boom?</div><div class="msg ai">18.6 t <span class="cite">p. 187</span></div>`);
+const F2=()=>both(`${head("Transcriber","New from phone: 1 voice note")}<div class="q"><span>🎙</span><span>${VN[0][0]} · ${mmss(VN[0][1])}</span><span class="tag t-dl">writing…</span></div><div class="sub">Speakers named, Arabic + English, saved in Transcripts.</div>`,
+ `${tiles("v")}<button class="btn" style="justify-content:center">● Hold to record</button><span class="sub">Or share a WhatsApp voice note to Super App</span>`);
+const F3=()=>both(`${head("Site photos","6 from Honor phone · "+SITE)}<div class="grid6" style="grid-template-columns:repeat(6,minmax(0,1fr))">${PH.map((m,i)=>`<div class="cam" style="height:60px">${i+1}</div>`).join("")}</div><div class="row"><button class="btn">Make one PDF</button><button class="btn g">Add to library “Sites”</button></div>`,
+ `${tiles("p")}<div class="cam">GC-15 · outrigger pad</div><span class="sub">Sent with place + time</span>`);
+const F4=()=>both(`${head("Files from phone","")}<div class="q"><span>📄</span><span>KOC permit.pdf · 1.1 MB</span><span class="tag t-ok">received</span></div><div class="q"><span>📄</span><span>Q-2026-114.pdf → phone</span><span class="tag t-ok">sent</span></div>`,
+ `${tiles("f")}<div class="sub">Share any file to Super App, or pick from the laptop's Documents › Super App</div>`);
+const F5=()=>both(`${head("Phone home screen","Chat and voice notes first; photos and files next")}<div class="sub">Phase 3a ships Chat + Voice note (they reuse the chat and Transcriber that already exist). Photos and Files follow in 3b.</div>${tiles("cv")}`,
+ `<div class="tiles"><div class="tile big"><b>💬 Ask your laptop</b><span class="sub">Type or talk</span></div><div class="tile big"><b>🎙 Voice note</b><span class="sub">→ Transcriber</span></div><div class="tile dim"><b>📷 Photos</b><span class="sub">soon</span></div><div class="tile dim"><b>📁 Files</b><span class="sub">soon</span></div></div>`);
+
+/* ---- Q · offline queue ---- */
+const qlist=(st)=>VN.map(v=>`<div class="q"><span>🎙</span><span>${v[0]} · ${mmss(v[1])}</span><span class="tag ${st[0]}">${st[1]}</span></div>`).join("")+`<div class="q"><span>📷</span><span>${PH.length} site photos · ${PHT} MB</span><span class="tag ${st[0]}">${st[1]}</span></div>`;
+const Q1=()=>both(`${head("Phone link","No queue")}<div class="sub">When the laptop can't be reached the phone says so; nothing is kept for later.</div>`,
+ `<div class="warnc"><b>Laptop not reachable</b><div class="sub">Try again when connected.</div></div><button class="btn g">Try again</button>`);
+const Q2=()=>both(`${head("Arrived from the phone","Sent while away, delivered when connected 17:20")}${qlist(["t-ok","received"])}`,
+ `<b>Waiting to send (no signal)</b>${qlist(["t-dl","waiting"])}<div class="sub">${VN.length} voice notes · ${mmss(VNT)} in all · ${PH.length} photos · ${PHT} MB. Sends by itself.</div>`);
+const Q3=()=>both(`${head("Arrived from the phone","Voice notes first, photos after")}${qlist(["t-ok","received"])}<div class="sub">Order: questions → voice notes → photos → files. Wi-Fi only for photos over 10 MB, if you like.</div>`,
+ `<b>Waiting to send</b><div class="q"><span>💬</span><span>“Load at 12 m?”</span><span class="tag t-dl">1st</span></div>${qlist(["t-dl","waiting"])}<div class="sub">Big photos wait for Wi-Fi</div>`);
+const Q4=()=>both(`${head("Arrived from the phone","Delivered 17:20 · answers sent back to the phone")}<div class="q"><span>💬</span><span>“Load at 12 m?” · 18.6 t, manual p. 187</span><span class="tag t-ok">done</span></div>${qlist(["t-ok","done"])}<div class="check">✓ ${VN.length} transcripts and 1 answer sent back</div>`,
+ `<b>Waiting to send · ${VN.length+2} items</b><div class="q"><span>💬</span><span>“Load at 12 m?”</span><span class="tag t-dl">waiting</span></div>${qlist(["t-dl","waiting"])}<div class="card sub">🔔 When it's done: “3 voice notes written · 1 answer ready”. Each item: waiting → sent → done.</div>`);
+const Q5=()=>both(`${head("Arrived from the phone","")}${qlist(["t-ok","done"])}`,
+ `<b>No signal · answered on the phone</b><div class="msg me">Load at 12 m?</div><div class="msg ai">Small model on the phone: “about 18 t” · <span class="tag t-warn">check on laptop</span></div>${qlist(["t-dl","waiting"])}<div class="sub">Needs a 1–2 GB model on the phone.</div>`);
+
+/* ---- combined screens ---- */
+const CH=[["Chats",42,3.1],["Library · Crane manuals (6 books)",6,84.2],["Library · Permits (12 files)",12,9.6]];
+const CHT=Math.round(CH.reduce((a,c)=>a+c[2],0)*10)/10; // 3.1 + 84.2 + 9.6 = 96.9 MB
+const S1=()=>both(`${head("Connect phone","Scan with the phone, or type the code")}<div class="row" style="align-items:flex-start">${qr()}<div><div class="sub">No camera? Type</div><div class="code6">482 913</div><div class="sub">Works once, changes every 60 s.</div></div></div><div class="warnc" style="max-width:30em"><b>${PHONE} wants to connect</b><div class="sub">It scanned the code · check the 4 emojis match your phone: 🐪 ⚓ 🌙 🔧</div><div class="row" style="margin-top:6px"><button class="btn">Allow</button><button class="btn g">Refuse</button></div></div>${devs()}`,
+ `<b>Connect to your laptop</b><div class="cam" style="height:120px">Point at the QR code on ${LAP}</div><button class="btn g">Type the code instead</button><div class="sub">Then press Allow on the laptop. Check: 🐪 ⚓ 🌙 🔧</div>`);
+const S2=()=>both(`${head("Connect phone","A phone on your Wi-Fi asks to connect")}<div class="warnc" style="max-width:30em"><b>${PHONE} wants to connect</b><div class="sub">Found this laptop on the same Wi-Fi · 09:41 · check 🐪 ⚓ 🌙 🔧</div><div class="row" style="margin-top:6px"><button class="btn">Allow</button><button class="btn g">Refuse</button></div></div><div class="sub">Nothing connects until you press Allow. A phone you allowed once is remembered; Remove forgets it.</div>${devs()}`,
+ `<b>Laptops on this Wi-Fi</b><div class="dev"><span class="ic">💻</span><div><b>${LAP}</b><div class="sub">Super App</div></div><span class="tag t-dl">asking…</span></div><div class="sub">Press Allow on the laptop. Check: 🐪 ⚓ 🌙 🔧</div>`);
+const S3=()=>both(`${head("Settings · Phone link","")}<div class="card"><b>Phone link is off</b><div class="sub">One button. The app does the rest: the tunnel for when you're away, the Windows network question (answered inside the app, step by step), the QR code.</div><div class="row" style="margin-top:8px"><button class="btn">Turn on phone link</button></div></div><div class="check">✓ Ready · Wi-Fi at home, tunnel away · nothing for you to set up</div>`,
+ `<b>Super App</b><div class="card sub">Not connected to a laptop yet.</div><button class="btn">Connect to my laptop</button><div class="sub">One button: then scan or type the code.</div>`);
+const S4=()=>both(`${head("Phone link","Wi-Fi when home, built-in tunnel when away")}${route(["📱 Honor","🏠 same Wi-Fi? direct","else 🌍 iroh tunnel","💻 PX13"])}<div class="card sub">Picks by itself. The status bar always says which.</div>${devs()}`,
+ `<div class="row"><span class="tag t-ok">Connected · tunnel</span></div><div class="sub">At ${SITE} · ${LAP} at home</div>`, `<span>Phone: <b>tunnel</b></span>`);
+const S5=()=>both(`${head("Settings · Phone link","Kept on the phone for use with no connection")}${CH.map(c=>`<div class="q"><span>☑</span><span>${c[0]}</span><span class="tag t-ok">${c[2]} MB</span></div>`).join("")}<div class="sub">On the phone: ${CHT} MB · updated every time they connect · you choose which libraries.</div>`,
+ `<div class="warnc"><b>Laptop not reachable</b><div class="sub">You can still read your saved chats and libraries (updated 17:20).</div></div><div class="q"><span>💬</span><span>Quote Al-Sayer</span><span class="tag t-ok">saved</span></div><div class="q"><span>📚</span><span>Crane manuals · search the saved copy</span><span class="tag t-ok">saved</span></div><div class="sub">New questions wait in the queue (below).</div>`);
+const S6=()=>both(`${head("Phone home screen","Chat and voice notes first; photos and files next")}<div class="sub">Phase 3a: Chat + Voice note + your saved Chats and Libraries. Photos and Files follow in 3b.</div>${tiles("cv")}`,
+ `<b>Super App</b><div class="q"><span>💬</span><span>Chat</span><span></span></div><div class="q"><span>🎙</span><span>Voice note</span><span></span></div><div class="q"><span>📚</span><span>Libraries</span><span></span></div><div class="q"><span>🕘</span><span>Old chats</span><span></span></div><div class="sub">Photos and Files: next.</div>`);
+const S7=Q4;
+const GROUPS=[
+ {g:"1 · Pairing: QR or code, then Allow on the laptop",d:"P4 + your “extra allow”.",o:[
+  {c:"U1",t:"The laptop shows a QR code and a 6-digit code. The phone scans it, or you type the code. Then the laptop still asks “Allow?” with 4 emojis to compare, and nothing connects until you press Allow.",v:S1}]},
+ {g:"2 · Joining on Wi-Fi",d:"Your note: “also the wifi connecting and I allow”.",o:[
+  {c:"U2",t:"On the same Wi-Fi the phone can also find the laptop by itself (no QR); the laptop asks “Allow?” the same way. Is that what you meant?",v:S2}]},
+ {g:"3 · One-button setup",d:"Your note on A4: “just a push of a button in the app”.",o:[
+  {c:"U3",t:"Settings → Phone link → one button “Turn on phone link”. The app sets up the tunnel and guides any Windows network question inside the app. On the phone: one button “Connect to my laptop”.",v:S3}]},
+ {g:"4 · Home and away",d:"A4.",o:[
+  {c:"U4",t:"At home it stays on your Wi-Fi; away it uses the built-in tunnel by itself. The status bar on both shows which. No account, nothing to install.",v:S4}]},
+ {g:"5 · No connection: your things are still there",d:"Your notes on A4 and F5.",o:[
+  {c:"U5",t:`The phone keeps a copy of your chats and the libraries you choose (example: ${CH.map(c=>c[2]).join(" + ")} = ${CHT} MB). With no internet, or the laptop off, the app still opens and you can read old chats and search the saved libraries. Answering a NEW question needs the laptop's models, so it waits in the queue.`,v:S5}]},
+ {g:"6 · What the phone does first",d:"F5.",o:[
+  {c:"U6",t:"First version: Chat, Voice notes, and your saved Chats and Libraries. Photos and Files come next.",v:S6}]},
+ {g:"7 · Queue with status and a “done” notice",d:"Q4.",o:[
+  {c:"U7",t:`With no signal, questions, voice notes and photos wait on the phone (example: ${VN.length} voice notes ${mmss(VNT)} + ${PH.length} photos ${PHT} MB). Each shows waiting → sent → done, and the phone tells you when transcripts and answers are back.`,v:S7}]},
+ {g:"OK",d:"Tick when every line above is right (or after your notes are in). Then I build exactly this.",o:[
+  {c:"OK",t:"OK, build this",v:()=>""}]}];
+
+const M={facts:[["Saved on the phone (example)",CHT+" MB"],["Waiting to send (example)",mmss(VNT)+" + "+PHT+" MB"],["Laptop","stays home, plugged in"],["Not used","GPL / AGPL parts"]],
+ sample:`Names and numbers are examples in the shape of your work: saved copy ${CH.map(c=>c[2]).join(" + ")} = ${CHT} MB; ${VN.length} voice notes ${VN.map(v=>mmss(v[1])).join(" + ")} = ${mmss(VNT)}; photos ${PH.join(" + ")} = ${PHT} MB (added by code on this page). The QR picture is a pattern only. Parts: iroh, mdns-sd, snow, spake2, qrcode, barcode-scanner, notification plugins: MIT or Apache-2.0; SQLite on the phone: public domain. No company account.`};
+
+let ans={};try{ans=JSON.parse(localStorage.getItem("phone_combined_picks")||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem("phone_combined_picks",JSON.stringify(ans))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ORDER="UO";
+function pickText(){return Object.keys(ans).filter(k=>ans[k]&&(ans[k].on||ans[k].note)).sort((a,b)=>ORDER.indexOf(a[0])-ORDER.indexOf(b[0])||a.localeCompare(b)).map(k=>(ans[k].on?k:k+" (note only)")+(ans[k].note?": "+ans[k].note.trim():"")).join("\n")}
+function bar(){const t=pickText();document.getElementById("picked").textContent=t||"Tick each line that is right, add a note where it isn't, then press Copy.";document.getElementById("copy").textContent="Copy my picks"}
+document.getElementById("facts").innerHTML=M.facts.map(([a,b])=>`<div class="fact">${a}<b>${b}</b></div>`).join("");
+document.getElementById("opts").innerHTML=GROUPS.map(g=>`<div class="grp"><h2>${g.g}</h2>${g.d?`<p class="gd">${g.d}</p>`:""}${g.o.map(o=>`<section class="opt"><div class="oh"><label><input type="checkbox" data-c="${o.c}" ${ans[o.c]?.on?"checked":""}><span class="code">${o.c}</span> ${o.t}</label></div>${o.d?`<p class="od">${o.d}</p>`:""}${o.lic?`<p class="lic">Licence-safe parts: ${o.lic}</p>`:""}${o.v()}<textarea class="note" data-n="${o.c}" placeholder="Note (optional)" aria-label="Note for ${o.c}">${esc(ans[o.c]?.note||"")}</textarea></section>`).join("")}</div>`).join("");
+document.getElementById("sample").textContent=M.sample;
+document.querySelectorAll("[data-c]").forEach(el=>el.addEventListener("change",e=>{const c=e.target.dataset.c;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()}));
+document.querySelectorAll("[data-n]").forEach(el=>el.addEventListener("input",e=>{const c=e.target.dataset.n;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()}));
+document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||"No picks yet";const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{const b=document.getElementById("copy");b.textContent="Copied ✓";setTimeout(bar,1500)},show)}catch(e){show()}});
+/* light / dark */
+let th="auto";try{th=localStorage.getItem("phone_theme")||"auto"}catch(e){}
+const setTh=v=>{th=v;if(v==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.dataset.theme=v;document.querySelectorAll("[data-th]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.th===v)));try{localStorage.setItem("phone_theme",v)}catch(e){}};
+document.querySelectorAll("[data-th]").forEach(b=>b.addEventListener("click",()=>setTh(b.dataset.th)));setTh(th);
+bar();
+}
+</script>
+</body>
+</html>
