@@ -69,7 +69,19 @@ pub struct PhoneChat {
     extras: Option<Arc<dyn PhoneExtras>>,
     /// where the phone's voice notes are kept (the Transcriber only reads them)
     inbox: Option<PathBuf>,
+    /// the libraries Ali chose to keep on the phone (Settings → Phone link, U5): phone/offline.json
+    keep_file: Option<PathBuf>,
 }
+
+/// Settings → Phone link → "Kept on the phone" (U5): the chats, and each library with its tick and size.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct KeepView { pub chats: usize, pub chats_mb: f64, pub libs: Vec<KeepLib>, pub total_mb: f64 }
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct KeepLib { pub name: String, pub on: bool, pub books: usize, pub mb: Option<f64>, pub failed: bool }
+
+/// Settings → Phone link → "Arrived from the phone" (U7): the voice notes the phone sent, newest first.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Arrived { pub id: String, pub name: String, pub state: String, pub added_ms: u64, pub seconds: f64 }
 
 /// What the phone link uses from the rest of the app besides chats. The app gives the real Transcriber and
 /// libraries (`AppExtras`); tests give their own.
@@ -77,6 +89,8 @@ pub trait PhoneExtras: Send + Sync {
     /// a voice note file → the Transcriber's queue (from "phone"); its id
     fn add_voice(&self, path: &std::path::Path) -> Result<String, String>;
     fn voice(&self, id: &str) -> Option<crate::transcriber_desk::Item>;
+    /// every recording in the Transcriber (the phone's are picked out by `from`)
+    fn voices(&self) -> Vec<crate::transcriber_desk::Item>;
     fn library_names(&self) -> Vec<String>;
     /// one library's passages with their words; None = no library by that name
     fn library(&self, name: &str) -> Option<Result<Vec<superapp_phonelink::offline::Passage>, String>>;
@@ -107,6 +121,7 @@ impl PhoneExtras for AppExtras {
         crate::transcriber_app::add_paths(&self.app, &[path.to_path_buf()], "phone").into_iter().next().map(|v| v.id).ok_or_else(|| "not_added".into())
     }
     fn voice(&self, id: &str) -> Option<crate::transcriber_desk::Item> { crate::transcriber_app::desk(&self.app).ok()?.get(id) }
+    fn voices(&self) -> Vec<crate::transcriber_desk::Item> { crate::transcriber_app::desk(&self.app).map(|d| d.items()).unwrap_or_default() }
     fn library_names(&self) -> Vec<String> {
         crate::lib_desk_of(&self.app).map(|d| d.list().into_iter().map(|l| l.name).collect()).unwrap_or_default()
     }
@@ -126,14 +141,82 @@ pub fn offline_passages(d: &crate::library_desk::LibraryDesk, name: &str) -> Opt
 impl PhoneChat {
     pub fn new(recipe: Arc<dyn Fn() -> crate::chat::ChatDesk + Send + Sync>, seen_file: Option<PathBuf>) -> Self {
         let seen = seen_file.as_ref().and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-        PhoneChat { recipe, one: Mutex::new(()), seen: Mutex::new(seen), seen_file, extras: None, inbox: None }
+        PhoneChat { recipe, one: Mutex::new(()), seen: Mutex::new(seen), seen_file, extras: None, inbox: None, keep_file: None }
     }
 
     /// The Transcriber and libraries, and the folder the phone's voice notes are written to.
     pub fn with_extras(mut self, extras: Arc<dyn PhoneExtras>, inbox: PathBuf) -> Self {
+        self.keep_file = inbox.parent().map(|p| p.join("offline.json"));
         self.extras = Some(extras);
         self.inbox = Some(inbox);
         self
+    }
+
+    /// The libraries Ali chose to keep on the phone (only ones that still exist).
+    pub fn kept(&self) -> Vec<String> {
+        let names = self.extras.as_ref().map(|x| x.library_names()).unwrap_or_default();
+        let chosen: Vec<String> = self.keep_file.as_ref().and_then(|f| std::fs::read(f).ok())
+            .and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        names.into_iter().filter(|n| chosen.contains(n)).collect()
+    }
+
+    /// Ali ticks or unticks a library (names that don't exist are left out).
+    pub fn set_kept(&self, chosen: &[String]) -> Result<KeepView, String> {
+        let names = self.extras.as_ref().map(|x| x.library_names()).unwrap_or_default();
+        let keep: Vec<&String> = names.iter().filter(|n| chosen.contains(n)).collect();
+        let f = self.keep_file.as_ref().ok_or("not_yet")?;
+        if let Some(d) = f.parent() { std::fs::create_dir_all(d).map_err(|e| e.to_string())?; }
+        write_atomic(f, serde_json::to_string(&keep).map_err(|e| e.to_string())?.as_bytes()).map_err(|e| e.to_string())?;
+        Ok(self.keep_view())
+    }
+
+    fn saved_chats(&self) -> Vec<superapp_phonelink::offline::SavedChat> {
+        use superapp_phonelink::offline::{SavedChat, Turn};
+        let desk = (self.recipe)();
+        let mut chats = vec![];
+        if let Some(st) = desk.store() {
+            for row in st.list() {
+                let Ok(c) = st.load(&row.id) else { continue };
+                let turns = c.turns.iter().flat_map(|t| [Turn { who: "user".into(), text: t.user.clone() }, Turn { who: "app".into(), text: t.answer.clone() }]).collect();
+                chats.push(SavedChat { id: c.id, title: c.title, updated_ms: c.updated_ms, turns });
+            }
+        }
+        chats
+    }
+
+    /// What the phone keeps, with sizes worked out from the real copy (the same bytes `sync` sends).
+    pub fn keep_view(&self) -> KeepView {
+        use superapp_phonelink::offline::{size_mb, Saved, SavedLib};
+        let chats = self.saved_chats();
+        let chats_mb = size_mb(&Saved { chats: chats.clone(), ..Default::default() });
+        let kept = self.kept();
+        let mut total = chats_mb;
+        let libs = self.extras.as_ref().map(|x| x.library_names()).unwrap_or_default().into_iter().map(|name| {
+            let on = kept.contains(&name);
+            let got = if on { self.extras.as_ref().and_then(|x| x.library(&name)) } else { None };
+            let (books, mb, failed) = match got {
+                Some(Ok(passages)) => {
+                    let mut b: Vec<&String> = passages.iter().map(|p| &p.book).collect();
+                    b.sort(); b.dedup();
+                    let mb = size_mb(&Saved { libs: vec![SavedLib { name: name.clone(), passages: passages.clone() }], ..Default::default() });
+                    (b.len(), Some(mb), false)
+                }
+                Some(Err(_)) => (0, None, true),
+                None => (0, None, false),
+            };
+            total += mb.unwrap_or(0.0);
+            KeepLib { name, on, books, mb, failed }
+        }).collect();
+        KeepView { chats: chats.len(), chats_mb, libs, total_mb: (total * 10.0).round() / 10.0 }
+    }
+
+    /// The voice notes the phone sent, newest first (at most `max`).
+    pub fn arrived(&self, max: usize) -> Vec<Arrived> {
+        let mut v: Vec<Arrived> = self.extras.as_ref().map(|x| x.voices()).unwrap_or_default().into_iter().filter(|it| it.from == "phone")
+            .map(|it| Arrived { id: it.id, name: it.name, state: it.state, added_ms: it.added_ms, seconds: it.seconds }).collect();
+        v.sort_by(|a, b| b.added_ms.cmp(&a.added_ms).then(b.id.cmp(&a.id)));
+        v.truncate(max);
+        v
     }
 
     /// Take an id once (false: it was taken before; its kept answer, or "working", has been sent).
@@ -208,18 +291,14 @@ impl PhoneChat {
 
     fn sync(&self, body: &serde_json::Value, out: &mut dyn FnMut(serde_json::Value)) {
         use serde_json::json;
-        use superapp_phonelink::offline::{SavedChat, SavedLib, Saved, Turn};
-        let desk = (self.recipe)();
-        let mut chats = vec![];
-        if let Some(st) = desk.store() {
-            for row in st.list() {
-                let Ok(c) = st.load(&row.id) else { continue };
-                let turns = c.turns.iter().flat_map(|t| [Turn { who: "user".into(), text: t.user.clone() }, Turn { who: "app".into(), text: t.answer.clone() }]).collect();
-                chats.push(SavedChat { id: c.id, title: c.title, updated_ms: c.updated_ms, turns });
-            }
-        }
+        use superapp_phonelink::offline::{SavedLib, Saved};
+        let chats = self.saved_chats();
         let names = self.extras.as_ref().map(|x| x.library_names()).unwrap_or_default();
-        let want: Vec<String> = body.get("libs").and_then(|v| v.as_array()).into_iter().flatten().filter_map(|v| v.as_str().map(str::to_string)).collect();
+        // the phone may name libraries; otherwise the ones Ali ticked in Settings → Phone link (U5)
+        let want: Vec<String> = match body.get("libs").and_then(|v| v.as_array()) {
+            Some(a) => a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect(),
+            None => self.kept(),
+        };
         let (mut libs, mut missing, mut failed) = (vec![], vec![], vec![]);
         for n in want.iter().fold(Vec::<&String>::new(), |mut a, n| { if !a.contains(&n) { a.push(n) } a }) {
             match self.extras.as_ref().and_then(|x| x.library(n)) {
@@ -544,6 +623,26 @@ pub async fn phone_remove(app: tauri::AppHandle, id: String) -> Result<PhoneView
         write_atomic(&d.dir.join("devices.json"), devs.to_json().as_bytes()).map_err(|e| e.to_string())?;
     }
     Ok(d.view().await)
+}
+
+fn phone_chat(app: &tauri::AppHandle) -> Result<&PhoneChat, String> { app.try_state::<PhoneChat>().map(|s| s.inner()).ok_or_else(|| "not_yet".into()) }
+
+/// U5: what the phone keeps (sizes from the real copy; the library helper runs, so off the window's thread).
+#[tauri::command]
+pub async fn phone_keep_view(app: tauri::AppHandle) -> Result<KeepView, String> {
+    tauri::async_runtime::spawn_blocking(move || Ok(phone_chat(&app)?.keep_view())).await.map_err(|e| e.to_string())?
+}
+
+/// U5: Ali ticks the libraries to keep on the phone.
+#[tauri::command]
+pub async fn phone_keep_set(app: tauri::AppHandle, libs: Vec<String>) -> Result<KeepView, String> {
+    tauri::async_runtime::spawn_blocking(move || phone_chat(&app)?.set_kept(&libs)).await.map_err(|e| e.to_string())?
+}
+
+/// U7: the voice notes that came from the phone, newest first.
+#[tauri::command]
+pub async fn phone_arrived(app: tauri::AppHandle) -> Result<Vec<Arrived>, String> {
+    tauri::async_runtime::spawn_blocking(move || Ok(phone_chat(&app)?.arrived(10))).await.map_err(|e| e.to_string())?
 }
 
 #[cfg(test)]

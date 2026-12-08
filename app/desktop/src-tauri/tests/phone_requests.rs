@@ -38,6 +38,7 @@ impl PhoneExtras for Extras {
         self.tr.add(&[path.to_path_buf()], "phone", 1_700_000_000_000).pop().map(|it| it.id).ok_or_else(|| "not_added".into())
     }
     fn voice(&self, id: &str) -> Option<Item> { self.tr.get(id) }
+    fn voices(&self) -> Vec<Item> { self.tr.items() }
     fn library_names(&self) -> Vec<String> { self.libs.iter().map(|(n, _)| n.clone()).collect() }
     fn library(&self, name: &str) -> Option<Result<Vec<Passage>, String>> { self.libs.iter().find(|(n, _)| n == name).map(|(_, r)| r.clone()) }
 }
@@ -131,9 +132,25 @@ fn examples() {
     // the phone searches its copy with no laptop
     let saved: superapp_phonelink::offline::Saved = serde_json::from_value(s["saved"].clone()).unwrap();
     assert_eq!(superapp_phonelink::offline::search(&saved, "winch brakes", None, 3)[0].text, "Check the winch brake before every lift.");
-    // nothing asked: chats only, but the library names are offered
+    // nothing asked and nothing ticked: chats only, but the library names are offered
     let s0 = req(&p, json!({ "t": "sync" }));
     assert_eq!((s0["saved"]["libs"].as_array().unwrap().len(), s0["libraries"].as_array().unwrap().len()), (0, 2));
+    // U5: Ali ticks "Crane manuals" (and a name that is gone) in Settings → the phone's sync brings it by itself
+    let k = p.set_kept(&["Crane manuals".to_string(), "Gone".to_string()]).unwrap();
+    assert_eq!(p.kept(), vec!["Crane manuals".to_string()]);
+    assert_eq!((k.chats, k.libs.len(), k.libs[0].on, k.libs[0].books, k.libs[1].on), (1, 2, true, 1, false));
+    let sz = superapp_phonelink::offline::size_mb(&superapp_phonelink::offline::Saved { libs: vec![superapp_phonelink::offline::SavedLib {
+        name: "Crane manuals".into(), passages: ex.libs[0].1.clone().unwrap() }], ..Default::default() });
+    assert_eq!(k.libs[0].mb, Some(sz));
+    assert!((k.total_mb - ((k.chats_mb + sz) * 10.0).round() / 10.0).abs() < 1e-9, "the sizes add up: {k:?}");
+    let s1 = req(&p, json!({ "t": "sync" }));
+    assert_eq!(s1["saved"]["libs"][0]["name"], "Crane manuals");
+    // a broken library shows as failed, not as 0 MB
+    assert!(p.set_kept(&["Broken".to_string()]).unwrap().libs[1].failed);
+    // U7: the voice notes from the phone, newest first; the laptop's own recordings are not in the list
+    let arrived = p.arrived(10);
+    assert_eq!(arrived.len(), 3);
+    assert!(arrived.iter().all(|a| a.id != own.id));
     // no Transcriber / libraries (an old setup): says not yet, never crashes
     let bare = PhoneChat::new(Arc::new(|| ChatDesk::default()), None);
     assert_eq!(req(&bare, json!({ "t": "voice", "id": "z", "name": "a.opus", "data": b64(b"x") }))["error"], "not_yet");

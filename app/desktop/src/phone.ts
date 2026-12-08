@@ -101,3 +101,48 @@ export function whenText(ms: number, now = Date.now()): string {
   const day = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(d.getFullYear() !== n.getFullYear() ? { year: "numeric" } : {}) });
   return `${day}, ${time}`;
 }
+
+// ---------- U5 kept on the phone, U7 arrived from the phone ----------
+
+export interface KeepLib { name: string; on: boolean; books: number; mb: number | null; failed: boolean }
+export interface KeepView { chats: number; chats_mb: number; libs: KeepLib[]; total_mb: number }
+export interface Arrived { id: string; name: string; state: string; added_ms: number; seconds: number }
+
+// the combined page's example: chats 3.1 MB + Crane manuals 84.2 MB + Permits 9.6 MB = 96.9 MB
+const PREVIEW_LIBS: KeepLib[] = [
+  { name: "Crane manuals", on: true, books: 6, mb: 84.2, failed: false },
+  { name: "Permits", on: true, books: 12, mb: 9.6, failed: false },
+  { name: "Study", on: false, books: 0, mb: null, failed: false },
+];
+let prevKeep: KeepView = keepTotals({ chats: 42, chats_mb: 3.1, libs: PREVIEW_LIBS, total_mb: 0 });
+
+/** The total is the chats plus the ticked libraries, worked out (never typed). */
+export function keepTotals(v: KeepView): KeepView {
+  const sum = v.chats_mb + v.libs.filter((l) => l.on).reduce((s, l) => s + (l.mb ?? 0), 0);
+  return { ...v, total_mb: Math.round(sum * 10) / 10 };
+}
+
+export async function phoneKeepView(): Promise<KeepView> {
+  if (inTauri()) return invoke<KeepView>("phone_keep_view");
+  return prevKeep;
+}
+
+export async function phoneKeepSet(libs: string[]): Promise<KeepView> {
+  if (inTauri()) return invoke<KeepView>("phone_keep_set", { libs });
+  const sizes: Record<string, [number, number]> = { "Crane manuals": [6, 84.2], Permits: [12, 9.6], Study: [3, 21.5] };
+  prevKeep = keepTotals({ ...prevKeep, libs: prevKeep.libs.map((l) => {
+    const on = libs.includes(l.name);
+    return { ...l, on, books: on ? sizes[l.name][0] : 0, mb: on ? sizes[l.name][1] : null };
+  }) });
+  return prevKeep;
+}
+
+export async function phoneArrived(): Promise<Arrived[]> {
+  if (inTauri()) return invoke<Arrived[]>("phone_arrived");
+  const t0 = Date.UTC(2026, 11, 8, 15, 20);
+  return [
+    { id: "t3", name: "Voice note · rigging plan", state: "reading", added_ms: t0 - 60_000, seconds: 125 },
+    { id: "t2", name: "Voice note · Al-Sayer call back", state: "done", added_ms: t0 - 120_000, seconds: 48 },
+    { id: "t1", name: "Voice note · GC-15 ground check", state: "done", added_ms: t0 - 180_000, seconds: 72 },
+  ];
+}

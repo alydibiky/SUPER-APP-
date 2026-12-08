@@ -4295,3 +4295,49 @@ the phone had started (in real use, Ali taps it first).
 6. **Terms:** token / قطعة من الكلمة (الموديل بيكتب بيها) · probability / احتمال (الموديل متأكد قد إيه) ·
    whitespace / المسافات (أي علامة بتفصل بين كلمتين) · index / رقم الكلمة في السطر · shared component / جزء مشترك
    (نفس الكود في كل الشاشات) · held-out set / حالات جديدة ماشفناهاش وإحنا بنظبط
+
+
+## Lesson 86 — A waiting list that never loses or repeats a question (قائمة انتظار مابتضيعش ولا بتكرر سؤال)
+
+1. **Analogy:** a site clerk with a notebook. When the office phone line is down, he writes every request in the
+   book ("waiting"). When the line is back, he calls them in, oldest first, ticks "sent", and when the office
+   answers he ticks "done". He never writes the same request twice, and a request the office already answered is
+   never sent again. **Real:** the phone keeps a queue (قائمة انتظار). Each item has an id and a state:
+   waiting → sent → done, or failed (then "Try again" puts it back to waiting). The laptop keeps a list of ids it
+   has already handled (`queue::Seen`), so a voice note sent twice after a bad connection is written **once**.
+   The phone also keeps a saved copy of your chats and the libraries you tick ("Kept on the phone", Settings →
+   Phone), so you can read and search them with no connection.
+2. **Key code** (`app/desktop/src/phoneMode.ts`):
+   ```ts
+   export function step(q: Queue, ev: QEvent): Queue {
+     if (ev.e === "add") {
+       if (q.items.some((i) => i.id === ev.item.id)) return q;            // added twice → kept once
+       return { ...q, items: [...q.items, { ...ev.item, state: "waiting" }] };
+     }
+     const it = q.items.find((x) => x.id === ev.id);
+     if (!it) return q;                                                   // unknown id: change nothing
+     if (ev.e === "delivered" && it.state === "waiting") /* → sent */;
+     if (ev.e === "done" && (it.state === "waiting" || it.state === "sent")) /* → done, once */;
+     if (ev.e === "retry" && it.state === "failed") /* → waiting again */;
+     // any other event (e.g. "delivered" after "done") is ignored: states never go backwards
+   }
+   ```
+3. **Safety:** nothing is lost (the list is saved in the phone's storage, wrapped in try/catch), nothing is done
+   twice (ids, on both sides), and states never go backwards (a test throws 10,000 random event orders at it).
+   Voice file names from the phone are cleaned on the laptop (no folders, no "..", sound types only, Windows
+   device names like `CON` get a `_`), so a phone can't write outside `data/phone/voice`. The saved copy on the
+   phone holds only the libraries you ticked, and its size is shown before you tick (e.g. 96.9 MB). Privacy: it
+   all goes laptop ↔ phone over the paired, encrypted link; nothing goes to the internet.
+4. **How it looks:** `docs/img/phoneapp_queue_done_light_390.png`, `phoneapp_libs_offline_dark_390.png`,
+   `phone_keep_light_1280.png`:
+   ```
+   [No connection]  Laptop not reachable — you can still read saved chats and libraries (updated 17:20)
+   🔔 3 voice notes written · 1 answer ready   OK
+   💬 "Load at 12 m?"                       done
+   🎙 Voice note · GC-15 ground check · 1:12  done
+   ```
+5. **Practice task:** in `phoneMode.ts` delete the line `if (q.items.some(...)) return q;` and run
+   `npx vitest run tests/phoneMode.test.ts`. Read which test fails ("added twice"), then put it back.
+6. **Terms:** queue / قائمة انتظار · id / رقم مميز لكل حاجة · state / الحالة (مستني، اتبعت، خلص) ·
+   offline / من غير نت · sync / مزامنة (نخلّي النسختين زي بعض) · idempotent / تتعمل مرة واحدة حتى لو اتبعتت مرتين ·
+   signing key / مفتاح توقيع (بيثبت إن النسخة جاية مننا)

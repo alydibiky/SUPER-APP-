@@ -699,3 +699,25 @@ span.wd { cursor: default; }
 .phone .phone-ask { display: flex; flex-direction: column; gap: 6px; margin-block: 8px; max-inline-size: 34em; }
 .phone .phone-emojis { font-size: 2rem; display: flex; gap: 14px; }
 .phone details summary { cursor: pointer; }
+
+/* The phone app's first screens (U5–U7, Ali's OK 2026-12-08): PhoneApp.tsx, index.html?phone */
+.pm { max-inline-size: 480px; margin-inline: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-block-size: 100vh; }
+.pm-top { display: flex; justify-content: space-between; align-items: center; font-size: 18px; }
+.pm-example { margin: 0; }
+.pm-banner { display: flex; flex-direction: column; gap: 4px; }
+.pm-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pm-tiles > p, .pm-tiles > .pm-qline { grid-column: 1 / -1; }
+.pm-tile { min-block-size: 84px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); font-size: 16px; font-weight: 600; display: grid; place-items: center; }
+.pm-tile:focus-visible, .pm-row:focus-visible, .pm-qline:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.pm-qline { text-align: start; cursor: pointer; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+.pm-pane { display: flex; flex-direction: column; gap: 8px; }
+.pm-pane input { min-block-size: 44px; border-radius: 10px; border: 1px solid var(--line); padding: 8px 12px; background: var(--card); color: inherit; font: inherit; }
+.pm-row { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); text-align: start; min-block-size: 44px; font: inherit; color: inherit; }
+.pm-msg { padding: 8px 12px; border-radius: 12px; max-inline-size: 88%; line-height: 1.6; }
+.pm-msg.me { align-self: flex-end; background: var(--acc2); }
+.pm-msg.ai { align-self: flex-start; background: var(--card); border: 1px solid var(--line); }
+.pm-hit { gap: 2px; }
+.pm-bell { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* Settings → Phone link: kept on the phone, arrived from the phone */
+.phone-keep label { display: flex; gap: 8px; align-items: center; min-block-size: 36px; }
+.phone-keep input { inline-size: 18px; block-size: 18px; accent-color: var(--acc); }

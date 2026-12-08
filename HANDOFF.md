@@ -15,6 +15,19 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-08 (35) — Phone link voice/sync + phone screens U5–U7; signing key; shortcut K1+Q1 combined; merge to main
+- **Done:**
+  - Phone link (Rust `phone_app.rs`): requests `voice` (sound file in base64, safe file name, written once per id via `queue::Seen`, saved in `data/phone/voice`), `result` (the transcript back), `sync` (saved chats + the ticked libraries' passages, `library.py op_offline`). Settings → Phone: "Kept on the phone" (tick libraries, sizes add up: 3.1 + 84.2 + 9.6 = 96.9 MB) and "Arrived from the phone" (done / failed / waiting / being written). Commands `phone_keep_view`, `phone_keep_set`, `phone_arrived`.
+  - Phone screens (`src/PhoneApp.tsx`, logic in `src/phoneMode.ts`), opened with `?phone` (`&net=off`, `&screen=queue`): home tiles, ask, saved chats, library search offline (U5), waiting list waiting → sent → done with the 🔔 told once (U6/U7). Example data until the phone shell exists.
+  - Signing key: new Ed25519 pair; public half in `app/desktop/src-tauri/tester_public_key.txt` (test checks it's valid and a signed bundle verifies). Private half given to Ali as a file to save as GitHub secret `SCREENS_SIGNING_KEY` (never committed).
+  - Shortcut: options page (K/Q) → Ali picked **K1 + Q1** → combined page with What I understood S1–S9: https://claude.ai/artifact/SW3ZxUHVfzFBn5iL2ctcvy (`mockups/shortcut_combined.html`).
+  - Bug found and fixed: the example link in phone mode stopped after React's development re-start (timers cleared but ids kept as "on the way") → the cleanup now forgets both. Test-rule correction stated openly: the phoneMode generator called sent → failed "backwards"; failure is a real side branch, so the rule was wrong, not the code.
+- **Tests:** vitest 40 files 342 passed / 1 skipped (phoneMode: 10,000 + held-out seed 55501 pass, 2 broken versions caught); tsc clean; desktop `cargo test` 263 passed / 0 failed (phone_requests generator + real library); pytest transcribe 17 passed / 1 skipped, library see commit; `scripts/shot_phone_screens.cjs` all checks pass (390 light/dark + Settings 1280/390).
+- **Not done / blocked:** the real phone shell/APK (needs the PX13 + Android build); the phone screens use example data until then. PX13 real-speed checks still open.
+- **Waiting on Ali:** (1) OK (or notes) on the shortcut combined page S1–S9; (2) save the private key file as GitHub secret `SCREENS_SIGNING_KEY`, then delete the file; (3) "OK build" for the Windows installer with packed Python.
+- **Next step:** if Ali OKs S1–S9, build the system-wide shortcut (Tauri global-shortcut plugin, pinned version, MIT/Apache) + the ask box window + Settings → Shortcuts; tests for "keys taken".
+- **Lesson:** Lesson 86 — A waiting list that never loses or repeats a question.
+
 ### 2026-12-08 (34) — "Not sure" marks N-E built (Ali's OK U1–U8)
 - **Done:** doubted words (chance < 42 %) are coral + underlined, and pressing one plays its line. A thin coral edge with no fill marks lines the line rule doubts; Arabic has its own rule (−0.07 / 0.04). The whole-line fill and the "not sure" tag are gone, and the key above the text explains both marks. The list says "N to check". Word/PDF/SRT stay plain. Files:
   - helper: `app/sidecar/transcribe/transcribe.py` (`doubted_words`, `is_sure` per language, `doubt` in pieces);
