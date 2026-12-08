@@ -14,6 +14,7 @@ import { StrengthScreen } from "./StrengthScreen";
 import { ActivityScreen } from "./ActivityScreen";
 import { LibrariesScreen } from "./LibrariesScreen";
 import { OcrBar } from "./OcrParts";
+import { PhoneBar } from "./PhoneSection";
 import { onChat } from "./chat";
 import { TranscriberScreen } from "./TranscriberScreen";
 import { PdfScreen } from "./PdfScreen";
@@ -362,6 +363,7 @@ export function App() {
         <span>{plural(lang, "models", status?.models.length ?? 0)}</span>
         <span data-testid="status-mode">{manual ? t(lang, "mdl.manualStatus", { model: manual }) : t(lang, "mdl.auto")}</span>
         <OcrBar lang={lang} />
+        <PhoneBar lang={lang} />
         {status?.preview && <span className="tag">{t(lang, "ui.demo")}</span>}
         <span className="grow" />
         <span>{n(0)}.{n(1)}.{n(0)}</span>

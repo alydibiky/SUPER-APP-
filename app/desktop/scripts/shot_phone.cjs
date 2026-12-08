@@ -52,6 +52,23 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   await wide("end");
   await page.close();
 }
+// U4: the status bar says "Phone: tunnel" / "Phone: Wi-Fi" while the phone was heard from lately; nothing before
+for (const scheme of ["light", "dark"]) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2, colorScheme: scheme });
+  page.on("pageerror", (e) => fail("page error: " + e.message));
+  await page.addInitScript(() => { try { localStorage.setItem("sa_lang", "en"); localStorage.setItem("sa_wizard_done", "1"); } catch {} });
+  await page.goto(base);
+  await page.getByTestId("status-bar").waitFor();
+  if (await page.getByTestId("phone-bar").count()) fail(`${scheme}: phone shown with no phone`);
+  for (const way of ["tunnel", "wifi"]) {
+    await page.goto(base + "?phoneway=" + way);
+    await page.getByTestId("phone-bar").waitFor();
+    const txt = await page.getByTestId("phone-bar").innerText();
+    if (!txt.includes(way === "wifi" ? "Phone: Wi-Fi" : "Phone: tunnel")) fail(`${scheme}: bar says ${txt}`);
+    await page.getByTestId("status-bar").screenshot({ path: `${out}/phone_bar_${way}_${scheme}.png` });
+  }
+  await page.close();
+}
 await browser.close();
 console.log(problems ? `${problems} problem(s)` : "phone link screens: all checks pass");
 process.exit(problems ? 1 : 0);

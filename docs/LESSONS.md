@@ -4427,7 +4427,225 @@ the phone had started (in real use, Ali taps it first).
    اللغة في الجهاز · regression test / اختبار بيمنع الغلطة ترجع
 
 
-## Lesson 89 — Whose code is inside the app, and is it safe to sell? (كود مين جوّه البرنامج، وينفع نبيعه؟)
+## Lesson 89 — (archived, replaced by N-E, Lesson 85) Marking the doubtful word inside a "not sure" line (الكلمة المشكوك فيها)
+
+> Archived 2026-12-08: Ali's later OK was N-E (Lesson 85). The code is in `archive/notsure-aw/`.
+
+**1. What we built and why.** Think of a teacher marking an exam. A red line in the margin says "something here
+is wrong"; a circle around one word says **where**. The coral line (A) was the red margin. Now the app also
+circles the 1 or 2 words the speech model (موديل الكلام) was least sure of (W), so you press ▶ and listen for that
+word only. The model gives every piece of a word a chance (احتمال); a word's chance is its weakest piece; the two
+lowest words under 75 % get the mark. Plain lines get nothing. Saved Word/PDF/SRT files don't change.
+
+**2. The key code** (`app/sidecar/transcribe/transcribe.py`):
+```python
+def word_scores(toks):
+    for tok, lp in toks[k + 1:]:                    # only the words after <asr_text>
+        if tok in END_TOKENS: continue              # "end of answer" is not a word
+        if not out or tok.startswith((" ", "Ġ")):   # a space starts a new word
+            out.append([tok.replace("Ġ", " ").strip(), lp])
+        else:                                       # no space: same word, keep its weakest piece
+            out[-1][0] += tok; out[-1][1] = min(out[-1][1], lp)
+
+def doubt_words(text, scored):
+    if not scored or len(scored) != len(text.split()):
+        return []                                   # words don't line up: no mark beats a wrong mark
+    low = sorted(range(len(scored)), key=lambda i: scored[i][1])[:DOUBT_MAX]   # the 2 lowest
+    return sorted(i for i in low if scored[i][1] < DOUBT_CUT)                 # … under 75 %
+```
+Rust (`transcriber_desk.rs` `lines_from`) keeps the marks only for coral lines, at most 2, never past the last
+word. The screen (`transcriber.ts` `lineParts`) cuts the line into words and wraps the marked ones in `<mark>`.
+
+**3. Safety.**
+- *A mark on the wrong word* would send you to the wrong place. If the model's words and the text don't line up
+  one-to-one, nothing is marked. On 428 real clips they lined up 171/171.
+- *Old saved recordings* have no marks and open exactly as before (`doubt` is left out when empty).
+- *Your text is never changed.* The 10,000-case screen test joins the pieces back and checks they equal the line.
+- *Measured before building (NS-U6).* Picked on 300 clips, checked once on 428 never-seen clips: in 90.2 % of the
+  wrong coral lines, a mark is on the real mistake.
+
+**4. How it looks.**
+
+![word mark, light](img/transcriber_doubt_light_1280.png)
+![word mark, dark, phone width](img/transcriber_doubt_dark_390.png)
+
+**5. Practice.** In `transcribe.py`, change `DOUBT_MAX = 2` to `1`, then run `python3 -I test_doubt.py 1 2000`
+from `app/sidecar/transcribe`. It fails. Look at `expect()` in `test_doubt.py`: it writes Ali's pick (2 words,
+75 %) by hand instead of reading `T.DOUBT_MAX`. Why is that safer? Put it back to 2.
+
+**6. New terms.**
+
+| English | Egyptian Arabic |
+|---|---|
+| token (piece of a word) | توكن (حتة من الكلمة) |
+| log-probability (the model's chance, as a log) | لوغاريتم الاحتمال (فرصة الموديل إنه صح) |
+| word mark | علامة على الكلمة |
+| line up / alignment | ترتيب الكلمات قصاد بعض |
+| held-out set | مجموعة اختبار ما شافهاش قبل كده |
+
+## Lesson 90 — The phone app: a notebook that keeps working with no signal (تطبيق الموبايل اللي بيشتغل من غير شبكة)
+
+**1. What we built and why.** Think of a site engineer with a notebook and a messenger. He writes his questions
+and voice notes in the notebook even with no signal; when the messenger reaches the office, he hands over the
+pages **in order**, and the office stamps each page so it is never answered twice. The office sends back answers,
+and a copy of the files he asked to keep, so he can read them on site. The phone app works the same: the phone
+keeps everything in its own folder (مجلد التطبيق), a waiting list (قائمة الانتظار) sends when there is a line, and the
+laptop's models answer in the **same chat** as the laptop's window.
+
+**2. The key code** (`app/phonelink/src/phone_side.rs`, `pump`, shortened):
+```rust
+if due_sync {                                         // every minute: the laptop's chats + library list
+    if let Ok(r) = send(json!({ "t": "sync" })).await { line = Line::Connected; core.lock().unwrap().on_sync(r, now); }
+}
+loop {
+    let next = core.lock().unwrap().next_send(now);   // oldest waiting item whose wait is over
+    let Some((id, body)) = next else { break };
+    let r = send(body).await;                         // through the encrypted link (or a test's pretend laptop)
+    let failed = r.is_err();
+    core.lock().unwrap().on_reply(&id, r, now);       // done → answer kept; failed → wait 5 s, 10 s … 5 min
+    if failed { break; }                              // no line: the rest waits for the next round
+}
+```
+- The lock (`core.lock()`) is taken and let go on the same line, never held while waiting for the network.
+- Every item has its own id; the laptop keeps the ids it did (Lesson 81), so a lost reply never means twice.
+
+**3. Safety.**
+- *Lost or doubled work:* 10,000 random days (no signal, replies lost after the laptop did the work, a busy laptop,
+  the phone restarted) + 10,000 never-seen days: every question answered exactly once, in the right chat, every
+  voice note written once. With the laptop's "never twice" switched off for a moment, 105 of 300 days failed:
+  the test really catches it.
+- *Damaged files:* a broken saved file is put aside (`.bad`), never deleted, and the rest still opens.
+- *Privacy:* everything stays on the phone and the laptop; the link is encrypted, and only a phone you allowed
+  (QR + Allow + 4 emojis) is answered. The phone's key is made on the phone and never leaves it.
+- *Two builders, one app (2026-12-08):* two sessions built phone parts at the same time. We kept ONE of each:
+  the laptop's way of answering (`voice` → `result`, `sync` with libraries by name), the phone's core above, and
+  one phone screen (`MobileApp.tsx`, now with the other design's home tiles and waiting list). The extra copies
+  are in `archive/phone-dup-main/` and `archive/phone-ui-example/`. A contract test
+  (`tests/phone_requests.rs` `the_phone_app_and_the_laptop_agree`) runs the phone's core against the real laptop
+  code, so if one side changes its words, a test fails before Ali sees it.
+- *A real bug the test found in the test itself:* taking the same lock three times in one line froze it (0 % CPU).
+  Lesson: look at CPU before waiting longer.
+
+**4. How it looks.**
+
+![phone home](img/mobile_home_light_390.png)
+![phone chats](img/mobile_chat_light_390.png)
+![phone voice notes, dark](img/mobile_voice_dark_390.png)
+
+**5. Practice.** In `tests/phone_side.rs`, change `0 | 1 => Net::Down` to `0..=5 => Net::Down` (no signal much
+more often). Run `PS_N=500 cargo test --release --test phone_side phone_days -- --nocapture`. Does it still pass?
+Why? (Hint: look at the 60 rounds "then a good line for a while".)
+
+**6. New terms.**
+
+| English | Egyptian Arabic |
+|---|---|
+| offline copy | نسخة محفوظة على الموبايل |
+| waiting list / queue | قائمة الانتظار |
+| round (one try to send everything) | لفّة إرسال |
+| deadlock (waiting for yourself) | قفل مستني نفسه |
+| app data folder | مجلد بيانات التطبيق |
+| contract test (both sides agree) | اختبار اتفاق الطرفين |
+
+## Lesson 91 — Scanning the laptop's QR with the phone camera (مسح كود QR بكاميرا الموبايل)
+
+**1. What we built and why.** Like a hotel key card: the first time, the front desk (the laptop) prints a card
+(the QR) and you hold it to the door (the phone camera); after that, a short PIN (the 6-digit code) is enough.
+The phone's connect screen now has one gold button, **Scan the laptop's QR code**, that opens the camera; what
+it reads goes to the same pairing code as before (Lesson 80), and the laptop still asks Ali to press **Allow**
+and compare the 4 emojis. If something goes wrong, the screen says why in plain words.
+
+**2. The key code** (`app/desktop/src/mobile.ts`):
+```ts
+export async function mScan(): Promise<string> {
+  if (!inTauri()) return "SUPERAPP1-" + "ab".repeat(32) + "-" + "cd".repeat(32); // preview: a sample QR
+  try {
+    const p = await invoke<{ camera: string }>("plugin:barcode-scanner|request_permissions");
+    if (p?.camera !== "granted") return "camera";          // no camera permission → its own message
+    const r = await invoke<{ content: string }>("plugin:barcode-scanner|scan", { windowed: false, formats: ["QR_CODE"] });
+    return r?.content ?? "";                               // "" = Ali pressed back
+  } catch { return ""; }
+}
+```
+- The camera part is Tauri's own plugin (`tauri-plugin-barcode-scanner` 2.5.3, Apache-2.0 OR MIT), added only for
+  phone builds, so the laptop app does not grow.
+- `pairWhyKey` turns every failure into one of four lines that exist (a test checks each one).
+
+**3. Safety.** The camera is used only after Ali presses the button, and the phone asks his permission first.
+Nothing from the picture is kept: only the text of the code is read. A scanned code alone connects nothing: the
+laptop must still show the code, and Ali must press Allow and see the same 4 emojis on both screens.
+
+**4. How it looks.**
+
+![phone connect screen](img/mobile_connect_light_390.png)
+![phone connect screen, dark](img/mobile_connect_dark_390.png)
+
+**5. Practice.** In the browser, open the app with `?phone&line=unpaired`. Type `123456` and press Connect: which
+message shows, and why? Then press the scan button (in the preview it uses a sample QR): what changes?
+
+**6. New terms.**
+
+| English | Egyptian Arabic |
+|---|---|
+| camera permission | إذن الكاميرا |
+| scan | مسح / سكان |
+| plugin (an add-on part) | إضافة |
+| first time only | أول مرة بس |
+
+## Lesson 92 — "Wi-Fi at home, tunnel away": how the app knows which way it went (الواي فاي في البيت والنفق برّه)
+
+**1. What we built and why.** Think of a parcel: when you hand it to your neighbour yourself, it went *straight*;
+when it goes through the post office, it went *through a middleman*. The phone link works the same: at home the
+phone talks **straight** to the laptop over the Wi-Fi; away, the packets go through a relay (a sealed tunnel).
+Now both screens say which: the phone shows "Connected · Wi-Fi · PX13" or "Connected · tunnel · PX13", and the
+laptop's status bar shows "📱 Phone: Wi-Fi" or "📱 Phone: tunnel" while the phone was heard from in the last
+2.5 minutes.
+
+**2. The key code** (`app/phonelink/src/link.rs`, `way_of`):
+```rust
+pub fn way_of(paths: impl IntoIterator<Item = iroh::TransportAddr>) -> &'static str {
+    let home = |ip: IpAddr| match ip {
+        IpAddr::V4(a) => a.is_private() || a.is_link_local() || a.is_loopback(),   // 10.x, 192.168.x, 169.254.x …
+        IpAddr::V6(a) => match a.to_ipv4_mapped() {                               // an IPv4 address dressed as IPv6
+            Some(m) => m.is_private() || m.is_link_local() || m.is_loopback(),
+            None => a.is_unique_local() || a.is_unicast_link_local() || a.is_loopback(),
+        },
+    };
+    let any_home = paths.into_iter().any(|p| matches!(p, TransportAddr::Ip(sa) if home(sa.ip())));
+    if any_home { "wifi" } else { "tunnel" }                                     // relay, or straight over the internet
+}
+```
+- It looks at the connection's open paths **after** the answer, because the straight path often opens a moment
+  after the first packets (which go through the relay).
+
+**3. Safety and a real bug found.** The label is information only: it never changes who may connect. While
+building it we found a real bug: the phone runs a round every 5 s but checks in with the laptop only every
+minute, and a round that sent nothing said "no line", so the phone would have shown "No line" most of the time
+while connected. Fixed in the one shared place (`pump` now says `Quiet` when it sent nothing, and the screen keeps
+what it showed); the 10,000-day test now checks that every round that sent nothing says `Quiet`.
+Tests: `way_of` 10,000 random path sets + held-out 10,000, 0 wrong (the right answer is worked out from the
+address ranges written by hand); with one range removed on purpose, 505 cases failed, so the test bites. The real
+link test checks "wifi" on both ends. Laptop status bar: 10,000 + held-out 10,000 device lists, 0 wrong.
+
+**4. How it looks.**
+
+![laptop status bar, tunnel](img/phone_bar_tunnel_light.png)
+![laptop status bar, Wi-Fi, dark](img/phone_bar_wifi_dark.png)
+
+**5. Practice.** Is `192.168.1.20` "wifi" or "tunnel"? And `172.32.0.1`? Check your answer in `tests/way_of.rs`
+(look for "just outside 172.16/12").
+
+**6. New terms.**
+
+| English | Egyptian Arabic |
+|---|---|
+| direct path | طريق مباشر |
+| relay (middleman server) | سيرفر وسيط |
+| private address (home network) | عنوان داخلي (شبكة البيت) |
+| status bar | شريط الحالة |
+
+
+## Lesson 93 — Whose code is inside the app, and is it safe to sell? (كود مين جوّه البرنامج، وينفع نبيعه؟)
 
 1. **Analogy:** a builder uses bricks from many factories. Each brick carries a stamp: "free, just keep my name on
    it" (MIT), "free, keep my name and my notice" (Apache), or "free only if your whole building is free too"

@@ -700,7 +700,38 @@ span.wd { cursor: default; }
 .phone .phone-emojis { font-size: 2rem; display: flex; gap: 14px; }
 .phone details summary { cursor: pointer; }
 
-/* The phone app's first screens (U5–U7, Ali's OK 2026-12-08): PhoneApp.tsx, index.html?phone */
+/* Phone app (Ali's U5–U7): one column at phone width, the same colours as the laptop, light and dark */
+.mobile { display: flex; flex-direction: column; min-height: 100vh; max-width: 520px; margin: 0 auto; gap: 8px; padding: 10px 12px 0; }
+.mtop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mobile .tag { font-size: 12px; border-radius: 99px; padding: 2px 9px; background: var(--soft, rgba(127,127,127,.12)); white-space: nowrap; }
+.mobile .tag.mok { background: color-mix(in srgb, var(--okg) 16%, transparent); color: var(--okg); }
+.mobile .tag.mno { background: color-mix(in srgb, var(--amb) 14%, transparent); color: var(--amb); }
+.mobile .tag.mwait { background: color-mix(in srgb, var(--acc) 14%, transparent); color: var(--acc); }
+.msub { color: var(--mute); font-size: 13px; }
+.mtell { padding: 10px 12px; }
+.mwarn { border-color: color-mix(in srgb, var(--amb) 45%, transparent); padding: 10px 12px; }
+.mbody { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.mlist { display: flex; flex-direction: column; gap: 4px; }
+.mrow { display: flex; align-items: center; gap: 10px; padding: 11px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); text-align: start; color: inherit; font: inherit; min-height: 44px; }
+.mturns { display: flex; flex-direction: column; gap: 6px; }
+.mbub { max-width: 86%; padding: 8px 12px; border-radius: 14px; line-height: 1.55; display: flex; flex-direction: column; gap: 4px; }
+.mbub.me { align-self: flex-end; background: color-mix(in srgb, var(--acc) 14%, transparent); }
+.mbub.ai { align-self: flex-start; background: var(--card); border: 1px solid var(--line); }
+.mask { margin-top: auto; display: flex; gap: 8px; align-items: flex-end; position: sticky; bottom: 58px; background: var(--mainbg); backdrop-filter: var(--blur); padding: 6px 0; }
+.minput { font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: inherit; min-height: 44px; resize: none; }
+.mback { align-self: flex-start; background: none; border: 0; color: var(--acc); font: inherit; padding: 4px 0; }
+.mpick { display: inline-flex; align-items: center; padding: 7px 14px; border-radius: 9px; border: 1px solid var(--line); cursor: pointer; }
+.mrec { filter: saturate(1.4); }
+.mvoice { padding: 10px 12px; }
+.mline { padding: 2px 0 2px 8px; border-inline-start: 2px solid transparent; line-height: 1.6; }
+.mline.edge { border-inline-start-color: var(--amb); }
+.mtiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mtile { min-height: 84px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; font-size: 16px; font-weight: 600; }
+.mtile:focus-visible, .mrow:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.mnav { position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px 0 10px; background: var(--mainbg); backdrop-filter: var(--blur); border-top: 1px solid var(--line); }
+.mnav button { background: none; border: 0; color: var(--mute); font: inherit; padding: 8px 4px; border-radius: 10px; min-height: 44px; }
+.mnav button.on { color: var(--ink, inherit); background: color-mix(in srgb, var(--acc) 12%, transparent); font-weight: 600; }
+/* (archived phone screens PhoneApp.tsx, archive/phone-ui-example/: their .pm-* styles kept for one release) */
 .pm { max-inline-size: 480px; margin-inline: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; min-block-size: 100vh; }
 .pm-top { display: flex; justify-content: space-between; align-items: center; font-size: 18px; }
 .pm-example { margin: 0; }

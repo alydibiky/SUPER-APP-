@@ -98,7 +98,9 @@ fn phone_for(sub: &std::path::Path, seen: Option<std::path::PathBuf>) -> PhoneCh
     PhoneChat::new(Arc::new(move || ChatDesk::with_store(ChatStore::new(d.clone()))), seen)
 }
 
-fn ask(p: &PhoneChat, a: &dyn Fn(&ChatDesk, &str, &mut dyn FnMut(ChatEvent)), qid: &str, chat: Option<&str>, text: &str) -> Vec<serde_json::Value> {
+type Ans<'a> = &'a dyn Fn(&ChatDesk, &str, &mut dyn FnMut(ChatEvent));
+
+fn ask(p: &PhoneChat, a: Ans, qid: &str, chat: Option<&str>, text: &str) -> Vec<serde_json::Value> {
     let mut out = vec![];
     let mut body = serde_json::json!({ "t": "ask", "id": qid, "text": text });
     if let Some(c) = chat { body["chat"] = c.into(); }
@@ -236,3 +238,6 @@ fn laptop_and_phone_back_and_forth() {
     let _ = std::fs::remove_dir_all(&d);
     assert_eq!(fails, 0);
 }
+
+// The offline copy and voice notes are tested in tests/phone_requests.rs (one version kept, 2026-12-08;
+// the main session's earlier version is in archive/phone-dup-main/).

@@ -6,17 +6,17 @@ import "@fontsource/ibm-plex-sans-arabic/400.css";
 import "@fontsource/ibm-plex-sans-arabic/600.css";
 import "./styles.css";
 import { App } from "./App";
-import { PhoneApp } from "./PhoneApp";
+import { MobileApp } from "./MobileApp";
 import { AskBox } from "./AskBox";
 import { isAskWindow } from "./shortcut";
 
-// ?phone: the phone app's screens (U5–U7); the phone shell will open the app this way
-const phone = new URLSearchParams(location.search).has("phone");
-// the small ask box (Ctrl+Alt+Space, Ali's K1 + Q1): its own window
+// The phone build (`--mode phone`) and the ?phone preview show the phone app (U5–U7); the small ask box
+// (Ctrl+Alt+Space, Ali's K1 + Q1) is its own window; everything else is the laptop app.
+const phone = import.meta.env.MODE === "phone" || new URLSearchParams(location.search).has("phone");
 const ask = isAskWindow();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    {ask ? <AskBox /> : phone ? <PhoneApp /> : <App />}
+    {ask ? <AskBox /> : phone ? <MobileApp /> : <App />}
   </StrictMode>,
 );

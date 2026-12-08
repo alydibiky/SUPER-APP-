@@ -479,6 +479,36 @@ class LibraryTests(unittest.TestCase):
         finally:
             shutil.rmtree(d, ignore_errors=True)
 
+    def test_export_for_the_phone(self):
+        """The phone's offline copy: every passage once, in order, in pieces, with the library's own words."""
+        d = tempfile.mkdtemp(prefix="lib_")
+        try:
+            lib = os.path.join(d, "lib")
+            for name, body in (("a.txt", "winch brake check. " * 900), ("b.txt", "الونش فرامل الرافعة. " * 700)):
+                open(os.path.join(d, name), "w", encoding="utf-8").write(body)
+                L.run({"op": "add", "files": [os.path.join(d, name)]}, lib)
+            db = sqlite3.connect(os.path.join(lib, L.DB_NAME))
+            want = [r[0] for r in db.execute("SELECT id FROM passages ORDER BY id")]
+            db.close()
+            got, after, pieces = [], 0, 0
+            while True:
+                r = L.run({"op": "export", "after": after, "limit": 7}, lib)
+                got += r["passages"]
+                pieces += 1
+                self.assertEqual(r["total"], len(want))
+                if r["next"] is None:
+                    break
+                after = r["next"]
+            self.assertEqual([p["id"] for p in got], want)
+            self.assertGreater(pieces, 1)
+            for p in got:
+                self.assertEqual(p["words"], L.words(p["text"]))
+                self.assertTrue(p["book"] and p["page"])
+            self.assertEqual(len({p["book"] for p in got}), 2)
+            self.assertEqual(L.run({"op": "export", "after": want[-1]}, lib)["passages"], [])
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
     def test_offline_copy_for_the_phone(self):
         # Ali's F5 / U5: every passage, with the page as the book shows it and the index's own words
         d = tempfile.mkdtemp(prefix="lib_")

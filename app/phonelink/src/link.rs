@@ -97,9 +97,13 @@ impl<H: Host> ProtocolHandler for Handler<H> {
         loop {
             let Ok((mut send, mut recv)) = conn.accept_bi().await else { break };
             let me = self.clone();
+            let c = conn.clone();
             tokio::spawn(async move {
                 let _ = me.one(peer, &mut send, &mut recv).await;
                 let _ = send.finish();
+                // U4: after answering, the way it came (a straight path may only open after the first packets)
+                let way = way_of(c.paths().iter().map(|p| p.remote_addr().clone()));
+                me.state.devices.lock().unwrap().set_way(&peer, way);
             });
         }
         Ok(())
@@ -273,6 +277,12 @@ impl Phone {
 
     /// One request; every part the laptop sends, in order. Err("not_paired") when the laptop does not know us.
     pub async fn request(&self, laptop: EndpointAddr, body: Value) -> Result<Vec<Value>, String> {
+        self.request_on(laptop, body).await.map(|(out, _)| out)
+    }
+
+    /// The same, and which way it went (U4): "wifi" = straight to the laptop on the home network,
+    /// "tunnel" = away from home (through the relay, or straight over the internet).
+    pub async fn request_on(&self, laptop: EndpointAddr, body: Value) -> Result<(Vec<Value>, &'static str), String> {
         let conn = self.ep.connect(laptop, ALPN).await.map_err(|e| e.to_string())?;
         let (mut s, mut r) = conn.open_bi().await.map_err(|e| e.to_string())?;
         write_msg(&mut s, &Msg::Req { body }).await?;
@@ -286,7 +296,22 @@ impl Phone {
                 m => return Err(format!("unexpected {m:?}")),
             }
         }
+        let way = way_of(conn.paths().iter().map(|p| p.remote_addr().clone()));
         conn.close(0u32.into(), b"done");
-        Ok(out)
+        Ok((out, way))
     }
+}
+
+/// Which way a connection goes, from its open paths: "wifi" when one goes straight to an address on the home
+/// network (private, link-local or this machine), otherwise "tunnel".
+pub fn way_of(paths: impl IntoIterator<Item = iroh::TransportAddr>) -> &'static str {
+    let home = |ip: std::net::IpAddr| match ip {
+        std::net::IpAddr::V4(a) => a.is_private() || a.is_link_local() || a.is_loopback(),
+        std::net::IpAddr::V6(a) => match a.to_ipv4_mapped() {
+            Some(m) => m.is_private() || m.is_link_local() || m.is_loopback(),
+            None => a.is_unique_local() || a.is_unicast_link_local() || a.is_loopback(),
+        },
+    };
+    let any_home = paths.into_iter().any(|p| matches!(p, iroh::TransportAddr::Ip(sa) if home(sa.ip())));
+    if any_home { "wifi" } else { "tunnel" }
 }
