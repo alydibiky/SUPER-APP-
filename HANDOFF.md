@@ -15,6 +15,19 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-08 (37) — Windows: Arabic through the Python pipes fixed (all helpers); build re-run
+- **Done:** Windows run 48160129825 got past the engine tests, then failed at "Put Python and the helpers inside the app". The maths tests' "✓" could not be printed in cp1252. Looking closer, this was a **real app bug**: on Windows every Python helper read and wrote its pipe as cp1252. The library, Transcriber, PDF, files and speaker helpers all print Arabic (`ensure_ascii=False`), so on Windows they crashed or garbled any Arabic answer. Setting PYTHONIOENCODING didn't help, because `-I` ignores it.
+  - Fixed in one place: `code_tool::py_cmd` (`-X utf8 -I`), used by all 10 starts: chat_exports, file_tool, lib.rs PDF count, library_desk, own_tool, pdf_app, speaker_pack ×2, tool_box, transcriber_desk.
+  - The code box (`codebox/src/windows.rs`, `linux.rs`) gets `-X utf8` too.
+  - `maths/test_solver.py` writes its own report as UTF-8 (the build console is cp1252). This is a test-output change, stated openly; the solver is unchanged.
+- **Tests:**
+  - New `tests/python_utf8.rs`. With a Windows-like Latin-1 setting (made with `localedef`), Arabic and ✓ come back exactly; the old way fails. Every helper must start through `py_cmd` (source check). A broken `py_cmd` makes both tests fail.
+  - Maths tests under Latin-1: old file 7 errors (the same 7 as Windows), now OK.
+  - Desktop `cargo test` 271 passed / 0 failed; codebox 9 passed; clippy 7 → 7.
+- **Not done / blocked:** later Windows steps (app host tests, installer) have not run since early December. They may show more Windows-only problems.
+- **Next step:** read the new run. If red, read the log first, fix the cause in the shared place, and add the test.
+- **Lesson:** Lesson 88 — Arabic through a pipe on Windows.
+
 ### 2026-12-08 (36) — Shortcut K1 + Q1 built (Ali ticked S1–S9); a chat-id clash fixed; Windows build test fixed
 - **Done:**
   - Ctrl+Alt+Space from any program opens a small ask box (own window, 600 × 440, always on top). Enter asks, and the answer appears in the box: the same `send_with`, models and checks as the app. Esc, the keys again, or a click outside hides it. "Open in the app" opens its chat in the main window. The box has its own chat desk, so the main window's open chat is untouched; each opening starts a new saved chat. Files:

@@ -280,9 +280,9 @@ impl LibraryDesk {
     }
 
     fn cmd(&self, l: &Library) -> Command {
-        let mut c = Command::new(&self.python);
-        // -I: Python ignores the user's own folders and settings (nothing planted there can load)
-        c.arg("-I").arg(&self.script).arg(self.dir(l));
+        let mut c = crate::code_tool::py_cmd(&self.python);
+        // py_cmd: UTF-8 pipes, and Python ignores the user's own folders and settings (nothing planted there can load)
+        c.arg(&self.script).arg(self.dir(l));
         c
     }
 

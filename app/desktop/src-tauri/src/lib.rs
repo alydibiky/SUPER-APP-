@@ -1352,8 +1352,8 @@ pub fn run() {
             if let Some(script) = file_tool::find_maker(exe_dir.clone()).map(|m| m.with_file_name("own_files.py")).filter(|p| p.is_file()) {
                 let python = code_tool::python();
                 attach.counter = Some(Box::new(move |pdfs: &[String]| {
-                    let mut cmd = std::process::Command::new(&python);
-                    cmd.arg("-I").arg(&script).arg(std::env::temp_dir());
+                    let mut cmd = code_tool::py_cmd(&python);
+                    cmd.arg(&script).arg(std::env::temp_dir());
                     let r = file_tool::run_json(cmd, &serde_json::json!({ "op": "count", "files": pdfs }).to_string(), std::time::Duration::from_secs(60)).unwrap_or_default();
                     r["files"].as_array().into_iter().flatten().map(|f| f["pages"].as_u64().unwrap_or(0) as u32).collect()
                 }));

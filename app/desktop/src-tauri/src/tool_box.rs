@@ -20,7 +20,7 @@ pub const FORGET_MAX: usize = 50;
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
-use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::process::{Child, ChildStdin, ChildStdout, Stdio};
 use std::sync::Mutex;
 use std::time::Duration;
 use superapp_engine::agent::{ToolOut, ToolSpec};
@@ -56,8 +56,8 @@ impl MathsHelper {
         let mut g = self.proc.lock().unwrap();
         if g.is_none() {
             // -I: Python ignores the user's own folders and settings (nothing planted there can load)
-            let mut c = Command::new(&self.python)
-                .arg("-I").arg(&self.script)
+            let mut c = crate::code_tool::py_cmd(&self.python)
+                .arg(&self.script)
                 .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
                 .spawn().map_err(|e| format!("start: {e}"))?;
             let (i, o) = (c.stdin.take().ok_or("no stdin")?, c.stdout.take().ok_or("no stdout")?);
