@@ -4390,3 +4390,38 @@ the phone had started (in real use, Ali taps it first).
 6. **Terms:** global shortcut / اختصار شغّال في أي برنامج · register / نحجز المفاتيح من ويندوز · tray icon / أيقونة جنب
    الساعة · focus / الشباك اللي إنت شغّال فيه دلوقتي · id collision / اسمين زي بعض لحاجتين مختلفتين · atomic counter /
    عدّاد مشترك مابيتلخبطش لو اتنين عدّوا في نفس اللحظة
+
+
+## Lesson 88 — Arabic through a pipe on Windows (العربي في "الماسورة" على ويندوز)
+
+1. **Analogy:** two people pass notes through a window. One writes in Arabic letters; the other reads with an
+   English-only alphabet card and either stops ("I can't read this") or copies nonsense. Both need the same card:
+   UTF-8. **Real:** the app talks to its Python helpers (library, Transcriber, PDF, files, maths, the code box) through
+   a pipe (ماسورة: the helper's input and output). On Linux pipes are UTF-8; on Windows Python uses the old cp1252
+   card, so any Arabic answer crashed ("charmap can't encode") or came back garbled. Our tests run on Linux, so only
+   the Windows build saw it. The app had also asked for UTF-8 with a setting (PYTHONIOENCODING), but `-I` (the
+   safety switch that ignores the user's own Python folders) also ignores such settings. Now every helper starts
+   through **one** function, `code_tool::py_cmd`, which passes `-X utf8`, a switch `-I` doesn't ignore.
+2. **Key code** (`app/desktop/src-tauri/src/code_tool.rs`):
+   ```rust
+   pub fn py_cmd(python: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
+       let mut c = std::process::Command::new(python);
+       c.args(["-X", "utf8", "-I"]);   // UTF-8 pipes, and nothing planted in the user's folders can load
+       c
+   }
+   // every helper: let mut cmd = crate::code_tool::py_cmd(&self.python); cmd.arg(&self.script);
+   ```
+3. **Safety:** `-I` is kept, so nothing changes in what Python may load. A test (`tests/python_utf8.rs`) makes a
+   Windows-like Latin-1 setting on Linux and shows Arabic and ✓ come back exactly with `py_cmd`, and fail the old
+   way. A second test reads the app's code and fails if any helper is started without `py_cmd`, so the old way can't
+   come back. Nothing about Ali's data changes; it only stops answers from being lost on Windows.
+4. **How it looks:**
+   ```
+   before (Windows):  app ──"الحمولة…"──► helper ──✗ UnicodeEncodeError (cp1252)
+   after:             app ──"الحمولة…"──► helper (-X utf8) ──"الإجمالي 14 طن … ✓"──► app
+   ```
+5. **Practice task:** in `code_tool.rs` remove `"-X", "utf8",` and run `cargo test --test python_utf8`. Read the two
+   failures, then put it back.
+6. **Terms:** pipe / ماسورة (الطريق اللي البرنامجين بيكلّموا بعض منه) · encoding / ترميز (كارت الحروف) ·
+   UTF-8 / الترميز اللي بيكتب كل اللغات · cp1252 / ترميز ويندوز القديم (إنجليزي وأوروبي بس) · locale / إعدادات
+   اللغة في الجهاز · regression test / اختبار بيمنع الغلطة ترجع

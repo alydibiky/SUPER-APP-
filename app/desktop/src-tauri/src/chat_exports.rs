@@ -15,7 +15,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -218,8 +217,8 @@ impl ExportDesk {
     }
 
     fn ask(&self, path: &Path, out: &Path, voice_dir: Option<&Path>) -> Result<Value, String> {
-        let mut cmd = Command::new(&self.python);
-        cmd.arg("-I").arg(&self.script);
+        let mut cmd = crate::code_tool::py_cmd(&self.python);
+        cmd.arg(&self.script);
         let spec = json!({ "op": "open", "path": path, "out": out, "voice_dir": voice_dir });
         let r = crate::file_tool::run_json(cmd, &spec.to_string(), WAIT)?;
         if let Some(e) = r.get("error").and_then(|e| e.as_str()) { return Err(e.to_string()); }

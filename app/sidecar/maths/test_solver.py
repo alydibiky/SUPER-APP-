@@ -16,6 +16,13 @@ import random
 import re
 import sys
 import unittest
+
+# The Windows build runs these tests in a console that writes cp1252, so printing "✓" (or an Arabic case) stopped
+# the run there (run 48160129825). The test's own report is written as UTF-8; the solver is unchanged (the app
+# starts it with py_cmd's -X utf8, checked in app/desktop/src-tauri/tests/python_utf8.rs).
+for _s in (sys.stdout, sys.stderr):
+    if hasattr(_s, "reconfigure"):
+        _s.reconfigure(encoding="utf-8", errors="backslashreplace")
 from fractions import Fraction
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

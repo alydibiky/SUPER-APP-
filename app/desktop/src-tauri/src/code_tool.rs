@@ -125,6 +125,17 @@ pub fn python() -> PathBuf {
     python_for(std::env::var_os("SUPERAPP_PYTHON"), exe_dir.as_deref())
 }
 
+/// The one way the app starts a Python helper (library, Transcriber, PDF, files, maths…).
+/// `-X utf8`: the helpers send Arabic back through a pipe, and on Windows Python would otherwise read and write
+/// pipes as cp1252 ("charmap can't encode"), so every Arabic answer failed or came back garbled. Found by the
+/// Windows build (run 48160129825). `-I`: Python ignores the user's own folders and settings (nothing planted there
+/// can load); it also ignores PYTHON* settings, which is why the UTF-8 switch is an argument, not a setting.
+pub fn py_cmd(python: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
+    let mut c = std::process::Command::new(python);
+    c.args(["-X", "utf8", "-I"]);
+    c
+}
+
 /// runner.py next to the app (or in the source folder while developing).
 pub fn find_runner(exe_dir: Option<PathBuf>) -> Option<PathBuf> {
     [
