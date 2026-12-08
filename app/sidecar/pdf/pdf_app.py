@@ -362,7 +362,7 @@ def layer_html(w: float, h: float, marks: list, turn: int = 0) -> str:
             f"#c{{position:absolute;left:0;top:0;width:{pw}pt;height:{ph}pt;overflow:hidden;contain:paint}}"
             f"#v{{position:absolute;left:0;top:0;width:{w}pt;height:{h}pt;transform-origin:0 0;transform:{rot}}}"
             "svg{position:absolute;left:0;top:0}.tx{position:absolute;font-family:Plex,PlexArabic,sans-serif;line-height:1.25;"
-            "white-space:pre-wrap;overflow:visible;unicode-bidi:plaintext}.st{position:absolute;display:flex;align-items:center;"
+            "white-space:pre;overflow:visible;unicode-bidi:plaintext}.st{position:absolute;display:flex;align-items:center;"
             "justify-content:center;border:2px solid;border-radius:6px;font-family:Plex,PlexArabic,sans-serif;font-weight:600;"
             "transform:rotate(-6deg)}</style></head><body>"
             f'<div id="c"><div id="v"><svg width="{w}pt" height="{h}pt" viewBox="0 0 {w} {h}">' + "".join(svg) + "</svg>" + "".join(divs)
@@ -406,8 +406,8 @@ def put_layers(src: str, out: str, marks: list, browser: str, box_of: dict | Non
             if pi not in own:  # readers of the copy (notes, search) keep reading only the page's own letters
                 if upright is None:  # they read every page upright: PDFium's count is taken the same way
                     upright = N._upright(src, work)
-                own[pi] = {"box": [x0, y0, x1, y1], "chars": N._char_count(upright, pi)}
-        writer.add_metadata({N.BOXES_KEY: json.dumps({str(k): {"box": [round(v, 3) for v in b_["box"]], "chars": b_["chars"]}
+                own[pi] = {"box": [x0, y0, x1, y1], **N._own_counts(upright, pi)}
+        writer.add_metadata({N.BOXES_KEY: json.dumps({str(k): {**b_, "box": [round(v, 3) for v in b_["box"]]}
                                                       for k, b_ in sorted(own.items())})})
         with open(out, "wb") as f:
             writer.write(f)

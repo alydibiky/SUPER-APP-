@@ -192,7 +192,9 @@ def _arabic_letter(c: str) -> bool:
 def split_lines(piece: list, raw: str) -> list:
     """PDFium can hand over two lines as ONE piece, with no line break between them (seen with small Arabic text).
     Cut the piece where its letters jump to another line: a letter whose middle is more than ~0.6 of a letter's
-    height above or below the letter before it. Marks, spaces and letters with no place stay where they are."""
+    height above or below the letter before it AND the two letters' heights hardly overlap (under a fifth of the
+    smaller one). A letter that hangs below the line (a final ي ر و ن ق) jumps as far but still overlaps its neighbour:
+    "علي" was cut into "عل" + "ي". Two lines' letters never overlap. Marks, spaces and letters with no place stay put."""
     hs = sorted(c[4] - c[2] for c in piece if c[1] is not None and c[4] > c[2] and not raw[c[0]].isspace())
     if not hs:
         return [piece]
@@ -202,10 +204,12 @@ def split_lines(piece: list, raw: str) -> list:
         base = c[1] is not None and c[3] - c[1] > 0.01 and not raw[c[0]].isspace() and not unicodedata.combining(raw[c[0]])
         if base:
             mid = (c[2] + c[4]) / 2
-            if last is not None and abs(mid - last) > jump and cur:
-                out.append(cur)
-                cur = []
-            last = mid
+            if last is not None and abs(mid - (last[2] + last[4]) / 2) > jump and cur:
+                over = min(c[4], last[4]) - max(c[2], last[2])
+                if over < 0.2 * min(c[4] - c[2], last[4] - last[2]):
+                    out.append(cur)
+                    cur = []
+            last = c
         cur.append(c)
     if cur:
         out.append(cur)

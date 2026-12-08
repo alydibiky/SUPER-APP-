@@ -1,7 +1,7 @@
 // 📄 PDF screen helpers: anchors the same as Python's, zoom steps, where a tap lands, the notes lane, Erase, Organise.
 import { describe, expect, it } from "vitest";
 import {
-  box, highlightRects, lane, makeAnchor, markAt, movePage, parseParts, restoredParts, sentenceAt, turnsByPage, zoomStep, ZOOMS,
+  box, coverSize, highlightRects, lane, makeAnchor, markAt, movePage, parseParts, restoredParts, sentenceAt, textRect, turnsByPage, zoomStep, ZOOMS,
   type Mark, type Note, type PageLayout,
 } from "../src/pdf";
 
@@ -111,6 +111,29 @@ describe("marks", () => {
   it("says what came back when the PDF opened again", () => {
     expect(restoredParts([note("a", 0, 1)], ms)).toEqual([["notes", 1], ["highlights", 1], ["drawings", 1], ["texts", 1], ["covers", 1]]);
     expect(restoredParts([], [])).toEqual([]);
+  });
+});
+
+describe("typed words fit their box (screen = saved copy)", () => {
+  it("a typed box is wide and tall enough for every line, Arabic counted by letters", () => {
+    expect(textRect("OK — Ali", 10, 20)).toEqual([10, 20, 10 + 8 * 11 * 0.6 + 6, 20 + 11 * 1.35 + 4]);
+    const r = textRect("سطر أول\nRate 950 KWD × 6 days", 0, 0);
+    expect(r[3]).toBeCloseTo(2 * 11 * 1.35 + 4);
+    expect(r[2]).toBeCloseTo(21 * 11 * 0.6 + 6);
+  });
+  it.each([[11, 10_000], [6_000_011, 2_500]])("cover words fit the white box in width and height (seed %i, %i boxes)", (seed, count) => {
+    const r = rng(seed);
+    const words = ["الأرض طرية عند الركن الشمالي", "Use 1.2 m pads", "Rate 950 KWD × 6 days", "OK", "موافق — علي"];
+    for (let k = 0; k < count; k++) {
+      const w = 20 + r() * 300, h = 6 + r() * 60, text = words[Math.floor(r() * words.length)];
+      const size = coverSize(text, [0, 0, w, h]);
+      expect(size).toBeLessThanOrEqual(14);
+      expect(size).toBeGreaterThanOrEqual(4);
+      if (size > 4) {
+        expect(size).toBeLessThanOrEqual(h * 0.7 + 1e-9);
+        expect([...text].length * size * 0.6).toBeLessThanOrEqual(w - 2 + 1e-9);
+      }
+    }
   });
 });
 
