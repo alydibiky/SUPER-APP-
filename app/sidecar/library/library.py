@@ -485,7 +485,16 @@ def pdf_page_text(tp, skip=None) -> tuple:
                 # the space's own neighbours must sit on the two sides of this gap. A browser's PDF can put the space
                 # before an Arabic word at the small natural gap INSIDE it (after ا, which never joins the next
                 # letter), and "لازم" was read as "لا زم".
-                if a is None or b is None or (min(a, b) <= lft + 0.01 and max(a, b) >= rgt - 0.01):
+                if a is None and b is None:
+                    return True
+                if a is None or b is None:
+                    # a space with one neighbour (the end of a stored piece): it only counts when that neighbour is
+                    # next to this gap. A browser left one after a far piece, and "عارضة" was read as "عار ضة".
+                    v = a if b is None else b
+                    if min(abs(v - lft), abs(v - rgt)) < 3 * height:
+                        return True
+                    continue
+                if min(a, b) <= lft + 0.01 and max(a, b) >= rgt - 0.01:
                     return True
             return False
 

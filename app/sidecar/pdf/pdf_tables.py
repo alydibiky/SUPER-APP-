@@ -93,7 +93,20 @@ def _table_ok(grid: list) -> bool:
 def _parts(pg: dict) -> list:
     """A page's runs of lines with 2+ cells, cut into tables: [{"lines": [...], "start", "end"}] (start / end: the
     run is the first / last text on the page, so it may go on from the page before / to the next page)."""
-    lines = pg["lines"]
+    lines = []
+    for L in pg["lines"]:  # two pieces on the same baseline are one line (a browser cut a header at "الأ|يام")
+        if lines and abs(L["base"] - lines[-1]["base"]) < 0.2 * L["size"] and len(L["segs"]) and len(lines[-1]["segs"]):
+            segs = []
+            for sg in sorted(lines[-1]["segs"] + L["segs"], key=lambda s: s["x0"]):
+                if segs and sg["x0"] - segs[-1]["x1"] < 0.15 * L["size"]:  # touching: one word cut in two
+                    a_, rtl = segs[-1], sg.get("rtl") or segs[-1].get("rtl")
+                    segs[-1] = {**a_, "text": sg["text"] + a_["text"] if rtl else a_["text"] + sg["text"],
+                                "x1": max(a_["x1"], sg["x1"])}
+                else:
+                    segs.append(sg)
+            lines[-1] = {**lines[-1], "segs": segs}
+        else:
+            lines.append(L)
     groups, cur = [], []
     for L in lines:
         if len(L["segs"]) < 2:
@@ -121,7 +134,11 @@ def _parts(pg: dict) -> list:
         cols = _columns([L["segs"] for L in g])
         if cols and not _lined_up([L["segs"] for L in g], cols):
             cols = None
-        if cut is not None and len(g) >= 2 and (not cols or not _table_ok(_grid([L["segs"] for L in g], cols))):
+        texts = [[x["text"] for x in L["segs"]] for L in g]
+        same_rows = cols and g[0] is lines[0] and len(g) >= 2 and all(r == texts[0] for r in texts)
+        # rows that are all the same at the TOP of a page may be the end of a table from the page before ("مشرف رفع 1"
+        # twice): kept whole here; alone they are still no table (find_tables checks again after joining)
+        if cut is not None and len(g) >= 2 and not same_rows and (not cols or not _table_ok(_grid([L["segs"] for L in g], cols))):
             todo += [g[cut + 1:], g[:cut + 1]]  # not clean as one: try it as two at its widest gap
             continue
         if cols:

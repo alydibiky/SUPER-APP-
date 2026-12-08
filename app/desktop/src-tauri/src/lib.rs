@@ -923,6 +923,16 @@ impl AttachOut {
     }
 }
 
+/// PDF ✦ Ask: the PDF open on the PDF screen goes to the chat's given files (like 📎); the type box shows it at once.
+#[tauri::command]
+fn pdf_to_chat(app: tauri::AppHandle, id: String) -> Result<(), String> {
+    let p = app.try_state::<pdf_app::PdfDesk>().ok_or("no_helper")?.path_of(&id).ok_or("unknown")?;
+    let desk = app.state::<attach::AttachDesk>();
+    let (added, skipped) = desk.add(&[p]);
+    let _ = app.emit("attach", AttachOut { added, skipped, pending: desk.pending() }.clean());
+    Ok(())
+}
+
 /// U1: 📎 → Files… (any type, several) or A folder… — Windows' own picker, opened from Rust.
 #[tauri::command]
 async fn attach_pick(app: tauri::AppHandle, folder: bool) -> Result<serde_json::Value, String> {
@@ -1449,6 +1459,7 @@ pub fn run() {
             pdf_app::pdf_pick,
             pdf_app::pdf_call,
             pdf_app::pdf_open_made,
+            pdf_to_chat,
             transcriber_app::transcriber_list,
             transcriber_app::transcriber_get,
             transcriber_app::transcriber_pick,
