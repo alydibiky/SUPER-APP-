@@ -13,3 +13,4 @@ __pycache__/
 app/desktop/src-tauri/python/
 app/desktop/src-tauri/sidecar/
 third_party/python-cache/
+.wheels/
