@@ -381,6 +381,7 @@ def put_layers(src: str, out: str, marks: list, browser: str, box_of: dict | Non
     writer = PdfWriter(clone_from=reader)
     own = dict(N._own_boxes(src))
     work = tempfile.mkdtemp(prefix="pdfmarks_")
+    upright = None
     try:
         for pi, ms in sorted(by_page.items()):
             if not 0 <= pi < len(writer.pages):
@@ -403,7 +404,9 @@ def put_layers(src: str, out: str, marks: list, browser: str, box_of: dict | Non
             # annotation layer was placed wrongly by PDFium (and so by Edge) on pages turned 90°
             N._place_strip(writer, page, lay, x0, y0 + Hh - float(lay.mediabox.top), f"{LAYER}{pi}")
             if pi not in own:  # readers of the copy (notes, search) keep reading only the page's own letters
-                own[pi] = {"box": [x0, y0, x1, y1], "chars": N._char_count(src, pi)}
+                if upright is None:  # they read every page upright: PDFium's count is taken the same way
+                    upright = N._upright(src, work)
+                own[pi] = {"box": [x0, y0, x1, y1], "chars": N._char_count(upright, pi)}
         writer.add_metadata({N.BOXES_KEY: json.dumps({str(k): {"box": [round(v, 3) for v in b_["box"]], "chars": b_["chars"]}
                                                       for k, b_ in sorted(own.items())})})
         with open(out, "wb") as f:
@@ -522,6 +525,7 @@ def op_save(spec: dict) -> dict:
 # ---------------------------------------------------------------- Organise tools (always a new file)
 def _new(src: str, out_dir: str, tag: str) -> str:
     import own_files
+    os.makedirs(out_dir, exist_ok=True)  # Documents\Super App\PDF may not exist yet (the first file made)
     return own_files.out_path(out_dir, src, tag, "pdf")
 
 

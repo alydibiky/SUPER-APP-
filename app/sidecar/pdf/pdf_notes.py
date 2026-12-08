@@ -195,10 +195,22 @@ def _upright(pdf_path: str, work: str) -> str:
     r = PdfReader(pdf_path)
     if r.is_encrypted or all(pg.rotation % 360 == 0 for pg in r.pages):
         return pdf_path
+    from pypdf import Transformation
     w = PdfWriter(clone_from=r)
-    for pg in w.pages:
+    own = _own_boxes(pdf_path)
+    for pi, pg in enumerate(w.pages):
         if pg.rotation % 360:
+            if pi in own:  # the page's own area turns with it (else the marks on a turned copy read as page text)
+                mb = pg.mediabox  # the same turn pypdf gives the drawing in transfer_rotation_to_content
+                t = Transformation().translate(-float(mb.left + mb.width / 2), -float(mb.bottom + mb.height / 2)).rotate(-pg.rotation)
+                c1, c2 = t.apply_on(mb.lower_left), t.apply_on(mb.upper_right)
+                t = t.translate(-min(c1[0], c2[0]), -min(c1[1], c2[1]))
+                x0, y0, x1, y1 = own[pi]["box"]
+                (a0, b0), (a1, b1) = t.apply_on((x0, y0)), t.apply_on((x1, y1))
+                own[pi] = {**own[pi], "box": [min(a0, a1), min(b0, b1), max(a0, a1), max(b0, b1)]}
             pg.transfer_rotation_to_content()
+    if own:
+        w.add_metadata({BOXES_KEY: json.dumps({str(k): v for k, v in sorted(own.items())})})
     out = os.path.join(work, "upright.pdf")
     with open(out, "wb") as f:
         w.write(f)

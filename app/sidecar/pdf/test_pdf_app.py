@@ -155,7 +155,10 @@ def picture_check(src: str, out: str, marks: list, spots: dict | None = None) ->
             a = ds[pi].render(scale=1).to_pil().convert("L")
             po = do[pi]
             b = po.render(scale=1).to_pil().convert("L")
-            if pi in own:  # the page's own area inside a widened page
+            mb = po.get_mediabox()
+            if pi in own and [round(v, 1) for v in own[pi]["box"]] != [round(v, 1) for v in mb]:
+                # the page's own area inside a page widened for notes (such pages are saved upright). Checker fix:
+                # a turned page with only marks keeps its own size; cropping it by its unturned box was wrong
                 x0, y0, x1, y1 = own[pi]["box"]
                 left = po.get_mediabox()[0]
                 top = po.get_mediabox()[3]
