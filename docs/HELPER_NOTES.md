@@ -2,6 +2,17 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## Task 10 — PDF: the ⏳ re-runs finished (numbers in the PDF entry below)
+- **Status:** ✅ done 2026-12-08. Branch `helper/pdf-app`, merged with the latest `ccr-5c785bb2-q58uk9` (8fb7d5f; your
+  `tag_made`, preview date and "Typed" changes kept; one screenshot clash → yours taken, then all re-made).
+- **📣 Not yet merged on your side:** 4 commits after f4d6b36 (456286a, bbecc59: real fixes found by the marks run, in
+  `pdf_app.py`, `pdf_notes.py`, `library.py` `split_lines`, `pdf.ts`/`PdfScreen.tsx` sizing; each with a regression test).
+- **Numbers (details and fixes said openly in the PDF entry):** marks 92.75 % → **100 %** (10,000) and **100 %** on a
+  fresh held-out 2,500; PDF → Word **40/40** + fresh held-out **80/80**; tables **100 %** on 10,000 + fresh held-out
+  10,000; library tests **9/9**; weight ~180 KB source, ≈ 6 s per Word file with its LibreOffice check (this box).
+- **After the merge:** `tsc` clean; vitest **313 passed, 1 skipped**; PDF pytest **15 passed**; `cargo test pdf_app`
+  **4/4**; screen checks light/dark × 1280/390 **all pass**.
+
 ## PDF app — steps 2 and 3 of 3: PDF → Word / Excel, and the PDF screen (Ali's R5 W5 N5 E4 C3 C4)
 - **Status:** ✅ built and tested in this container (2026-12-08). Not yet run on the PX13 (Windows + Edge's engine):
   see "Still open".
