@@ -2,6 +2,85 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## Task 14 — Options page: "Not sure" marks (A / B / W, + E = W + B) — Ali decides
+- **Status:** ✅ page made + W measured 2026-12-08, in this cloud box (not the PX13). On the session branch
+  `ccr-f1e0b890-sxka2i` (Ali asked for Tasks 13–15 there), not `helper/notsure-options`; said openly.
+  **Not published** (the main session publishes it in Ali's account).
+- **Page:** `mockups/notsure_options.html` — one group "N · How not sure is shown", 4 options (N-A, N-B, N-W, N-E),
+  each the **same** Transcriber screen (Hany's Egyptian Arabic voice note about a crane lift at Ahmadi, 8 lines:
+  12.5 + 0.9 + 0.6 = 14 t, 14 / 17.5 = 80 %, sums made by code on the page), desktop + phone, light + dark,
+  checkbox + note per option, sticky "Copy my picks" bar (select-text fallback), picks in localStorage (try/catch),
+  measured numbers above each mock-up. **Recommended: N-E.** Checked with Playwright at 1280 and 390, light and dark:
+  4 options, no sideways scroll, no script errors, ticking + a note fill the bar ("N-W: test note").
+- **Files added besides the page (said openly):** `app/sidecar/transcribe/sure_words.py` (measure only, like
+  `sure_pick.py`) + `test_sure_words.py`. `transcribe.py` not changed.
+- **How W was measured:** the saved runs of earlier tasks were not in the repo, so new runs were made with every token's
+  score kept (`app/engine/tests/speech_memory_run.py`, the same engine and router as Task 15): Arabic FLEURS ar_eg
+  **dev 295** + English en_us test i<150 = **tune** (picks the word cut-off); Arabic **test 300** (Task 15's "after"
+  run, seed 7) + English i≥150 = **held-out** (checked once). 0 errors. A word = its tokens; its score = its least
+  sure token; coloured when the chance < cut-off. A coloured word is "really wrong" when the alignment with the correct
+  text (asr_eval `clean`, the same as every WER) says it was changed or added. Picked on tune by the same rule as
+  Tasks 1/9 (most wrong lines marked, ≤ 10 % good lines marked): **chance < 0.42**.
+  `python3 -I sure_words.py --tune ar_dev.jsonl en_tune.jsonl --held ar_test.jsonl en_held.jsonl`
+- **Results, held-out Arabic (300 clips: 19 wrong lines = WER ≥ 30 %, 138 good = WER ≤ 5 %):**
+  | Option | Good lines with a mark | Wrong lines with a mark | Good English lines with a mark |
+  |---|---|---|---|
+  | A · one rule (today) | 20/138 = **14.5 %** (≈ 1 in 7) | 19/19 = **100 %** | 3/99 = 3.0 % |
+  | B · Arabic its own (−0.07 / 0.04) | 7/138 = **5.1 %** | 18/19 = 94.7 % | 3.0 % |
+  | W · words < 0.42 | 9/138 = 6.5 % | 15/19 = 78.9 % | 0/99 = 0 % |
+  | **E · W + thin edge from B — Recommended** | 12/138 = 8.7 % | 18/19 = **94.7 %** | 3.0 % |
+  W's words: 75 of 5,422 words coloured (1.4 %); **61/75 = 81 % really wrong**; but only 61/434 = 14 % of the wrong
+  words get coloured (the model is often confidently wrong). Every good line W marks has exactly **one** coloured word.
+  E's 12 good-line marks: 5 a single word, 3 a thin edge only, 4 both. The one wrong line B misses (WER 39 %) has no
+  coloured word either, so E misses it too. Mid lines (5–30 % WER, 143): A marks 78, B 61, W 39.
+- **Honest limits:** only 19 wrong Arabic lines → the "wrong lines" column is rough (±10 points). Task 9 measured B
+  on other clips at 8.1 % / 84.6 %; this run gives 5.1 % / 94.7 %. English has 1 wrong line in 300, so its column
+  only shows false alarms. **Words have no times:** Qwen3-ASR gives a time per line, so pressing a coloured word
+  can only replay its line (the page says so).
+- **Why E is recommended:** Ali's complaint is coral on good Arabic lines. E cuts it from 1 in 7 lines (full coral
+  fill) to 1 in 11, and most of those are one small coloured word instead of a whole line, while marking as many
+  wrong lines as B (18/19) and pointing at the word in 15 of them. If Ali wants the fewest marks: B. If he wants
+  nothing missed: A.
+- **If Ali picks E (for the main session):** `transcribe.py` keeps per-token scores per line (they are already read
+  in `ask_chat`), adds `words: [{text, sure}]` with the 0.42 cut-off and B's Arabic line rule; the screen draws
+  `.wd` words + a thin `border-inline-start` edge (no fill). Tests: `test_sure_words.py` style.
+- **Tests:** `test_sure_words.py`: 10,000 generated transcripts with known changes (seed 14) **0 wrong**, held-out
+  2,500 (seed 1414) **0 wrong**, 64 shapes (Arabic + English, Eastern digits, tashkeel, punctuation-only tokens,
+  added / missing / changed words) + one token-to-word case. **Bug found by it and fixed before use:** on a tie
+  the first alignment walk marked a right word wrong ("a b" heard as "b X"): **541 of 10,000** cases wrong with the
+  old walk; now it prefers same word → added → missing → changed. `pytest app/sidecar/transcribe`: 14 passed, 1 skipped.
+
+### Lesson (for LESSONS.md): Point at the word, not the whole line
+1. **Analogy:** a teacher who circles one wrong word helps more than one who paints the whole sentence red, but a
+   teacher who circles words still misses some mistakes, so she also puts a small tick in the margin when the
+   whole sentence feels off. **Real:** the speech model scores every piece of every word. Instead of colouring a
+   whole line when its average is low (A/B), we colour only the words it doubted (W), and keep a thin edge from
+   the line rule (E) for wrong lines with no doubted word.
+2. **Key code** (`app/sidecar/transcribe/sure_words.py`, shortened):
+   ```python
+   for tok, lp in toks[k + 1:]:                 # the tokens after <asr_text> (the words, not "language Arabic")
+       if tok in END: continue                  # the end-of-answer token is not a word
+       if not out or tok.startswith((" ", "Ġ")):
+           out.append([tok, lp])                # a space starts a new word
+       else:
+           out[-1][0] += tok                    # the rest of the same word
+           out[-1][1] = min(out[-1][1], lp)     # a word is as unsure as its least sure piece
+   coloured = [w for w in words if w[1] < math.log(0.42)]   # under a 42 % chance → coral
+   ```
+3. **Safety:** colour never changes or hides a word; a missed mark only means one fewer hint, so we measured how
+   often that happens (14 % of wrong words get coloured) instead of promising more. All runs were on 127.0.0.1;
+   nothing was sent anywhere.
+4. **How it looks:** `mockups/notsure_options.html` (N-E):
+   ```
+   ▶ 0:26  Hany  على نص قطر 18 متر الجدول بيقول [17] طن …     ← thin coral edge + the doubted word
+   ▶ 0:34  Hany  هنفرد الرجول كلها [والبلاطات] تحت كل رجل
+   ```
+5. **Practice task:** run `sure_words.py` with the held-out files and read the "W at other chances" lines. At which
+   chance does W start marking good lines? Why is nothing coloured below 20 %? (Hint: the model always picks its
+   most likely piece.)
+6. **Terms:** word-level confidence / ثقة الموديل في كل كلمة · alignment / مطابقة الكلمات بالترتيب ·
+   false alarm / إنذار كدّاب · token / قطعة من الكلمة · held-out set / عينة مخبّية للاختبار
+
 ## Task 15 — Speech engine memory through the app's router (`cache-ram 0`)
 - **Status:** ✅ measured 2026-12-08 in this cloud box (4 CPUs, CPU only, not the PX13). On the session branch
   `ccr-f1e0b890-sxka2i` (Ali asked for Tasks 13–15 there), not `helper/speech-memory`; said openly.
