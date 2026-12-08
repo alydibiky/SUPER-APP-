@@ -670,3 +670,4 @@ button.mini { padding: 3px 10px; font-size: .85em; min-height: 0; }
 .trpoints li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; line-height: 1.6; }
 .trpoints li.warn-pt { border-inline-start: 3px solid var(--amb); padding-inline-start: 6px; background: color-mix(in srgb, var(--amb) 8%, transparent); border-radius: 6px; }
 .trpoints [lang="ar"] { font-family: "IBM Plex Sans Arabic", "IBM Plex Sans", sans-serif; }
+.trpoints .orig { flex-basis: 100%; }

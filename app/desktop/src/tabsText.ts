@@ -7,8 +7,19 @@ import { inTauri } from "./engine";
 export type TabKind = "summary" | "todo" | "decisions" | "translate";
 export interface Tab { text: string; unchecked: number; source_hash: string }
 
-/** One shown point: its words, the times it cites, and whether code could not confirm it. */
-export interface Point { words: string; times: string[]; warn: boolean }
+/** Why code could not confirm a point (Rust tabs::mark): its time, a number, or a translated line. */
+export type Why = "" | "time" | "number" | "untranslated" | "numbers";
+/** One shown point: its words, the times it cites, whether code could not confirm it, why, and (a translated line
+ *  whose numbers differ) the original's words. */
+export interface Point { words: string; times: string[]; warn: boolean; why: Why; original: string }
+
+function whyOf(flag: string): Why {
+  if (!flag) return "";
+  if (flag.startsWith("number not in")) return "number";
+  if (flag.startsWith("numbers differ")) return "numbers";
+  if (flag.startsWith("not translated")) return "untranslated";
+  return "time";
+}
 
 /** Same rule as Rust tabs::cited: [0:13], [1:02:05] or a chat's [2026-12-07 10:02]. */
 export function cites(s: string): string[] {
@@ -20,10 +31,14 @@ export function cites(s: string): string[] {
 /** A tab's text → points (a list) or lines (a translation). The ⚠ mark and the times come out of the words. */
 export function points(text: string): Point[] {
   return (text ?? "").split("\n").map((l) => l.trim()).filter((l) => l && l !== "- none").map((l) => {
-    const warn = l.includes("⚠");
-    const times = cites(l);
-    const words = l.replace(/^- /, "").replace(/\s*⚠.*$/, "").replace(/\s*\[[0-9: -]+\]/g, "").trim();
-    return { words, times, warn };
+    const k = l.indexOf("⚠");
+    const warn = k >= 0;
+    const flag = warn ? l.slice(k + 1).trim() : "";
+    const why = whyOf(flag);
+    const original = why === "numbers" ? flag.replace(/^numbers differ from the original:\s*/, "") : "";
+    const times = cites(warn ? l.slice(0, k) : l);
+    const words = (warn ? l.slice(0, k) : l).replace(/^- /, "").replace(/\s*\[[0-9: -]+\]/g, "").trim();
+    return { words, times, warn, why, original };
   });
 }
 
@@ -62,7 +77,7 @@ export async function chatxTab(id: string, kind: TabKind, again = false): Promis
 // ---------- preview (browser only): Ali's examples; every [time] is a real line of the example ----------
 const PREVIEW_REC: Partial<Record<TabKind, string>> = {
   summary: "- الونش الـ 100 طن وصل الموقع الساعة 7 الصبح [0:00]\n- الأرض طرية عند الركن الشمالي ومحتاجين ألواح خشب تحت الرجول [0:06]\n- المهندس طلب ألواح 1.2 × 1.2 متر ومفيش رفع قبل ما يشوف الصور [0:13]\n- هاني هيبعت الصور خلال 10 دقايق [0:21]",
-  todo: "- حط ألواح خشب 1.2 × 1.2 متر تحت الرجول — Hany [0:13]\n- ابعت صور الأرض قبل الرفع — Hany [0:21]",
+  todo: "- حط ألواح خشب 1.2 × 1.2 متر تحت الرجول — Hany [0:13]\n- ابعت صور الأرض قبل الرفع — Hany [0:21]\n- جهز الونش الـ 220 طن — Hany [0:00] ⚠ number not in that line",
   translate: "[0:00] Hany: Engineer, the 100 t crane reached the site at 7 in the morning\n[0:06] Hany: The ground is soft at the north corner; we need wooden pads under the outriggers\n[0:13] Speaker 2: OK, use the 1.2 × 1.2 m pads and don't start lifting until I see the photos\n[0:21] Hany: OK, I'll send the photos in 10 minutes",
 };
 const PREVIEW_CHAT: Partial<Record<TabKind, string>> = {

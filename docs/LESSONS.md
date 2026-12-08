@@ -3720,7 +3720,7 @@ let vt = voice_text(v, items.get(&v.item));
    ```
 3. **Safety:** the recording never leaves the laptop; the pack downloads only after Ali says yes and every file is
    checked by size + SHA-256 before use. Broken times never crash: that line just gets no name. A wrong name is a
-   *label*, never a change to the text; Ali can rename speakers. Licences: MIT + Apache-2.0 + CC-BY-4.0 (credit in About).
+   *label*, never a change to the text; Ali can rename speakers. Licences: MIT + Apache-2.0 + Apache-2.0 (credit in About). (Corrected 2026-12-08: the voice fingerprint model was first written down as CC-BY-4.0; its model page says Apache-2.0.)
 4. **How it looks:** `Speaker 1  0:00  يا باشمهندس الونش الـ 100 طن وصل…` / `Speaker 2  0:13  تمام، استخدم الألواح…`
    (see R2 on `mockups/transcriber_options.html`).
 5. **Practice task for Ali:** two turns: Hany 0–5 s, Ali 5–9 s. Which name does a line from 4 s to 8 s get, and why?
@@ -3841,3 +3841,67 @@ From `docs/HELPER_NOTES.md` (PDF app step 1). Code: `app/sidecar/pdf/pdf_notes.p
 6. **Terms:** anchor / مرساة (علامة بتربط الملاحظة بجملتها) · fingerprint, SHA-256 / بصمة الملف · fuzzy match / مطابقة
    تقريبية · margin / هامش · reading order / ترتيب القراءة · right-to-left (RTL) / من اليمين للشمال · form XObject /
    رسمة جوه الـPDF لوحدها · atomic write / حفظ مرة واحدة من غير نص نص · held-out test / اختبار على حالات جديدة متشافتش قبل كده.
+
+### Lesson 73f — Code checks the numbers in a tab too (الكود بيراجع الأرقام كمان)
+
+**1. What and why.** The clerk from Lesson 73e checked only that "0:13" is a real moment. But a summary that says "the **220** t crane" while the line at 0:13 says "**100** طن" has a real time and a wrong number, and numbers are exactly what Ali acts on (tonnes, pounds, sizes, hours). Rule AI1: money and measurements are checked by code. So now every number in a point must appear in the line(s) it cites, and a translated line must keep every number its original wrote with digits.
+**2. Key code** (`src-tauri/src/tabs.rs`):
+```rust
+pub fn why(point: &str, src: &[Src]) -> Option<&'static str> {
+    let c = cited(point);                                   // the [times] the point names
+    if c.is_empty() || c.iter().any(|t| !src.iter().any(|s| s.at == *t)) { return Some("time"); }
+    // every number in the point must be in those lines (digits, Arabic digits ٣٤, or words like عشر / ten)
+    (!numbers_not_in(point, &cited_lines(&c, src)).is_empty()).then_some("number")
+}
+```
+`numbers()` reads "6,820" as 6820, "1.2" as 1.2, "٣٤" as 34 and "7:00" as 7; the cited [time] itself is not counted as a number.
+**3. Safety.** A wrong number goes back to the AI once ("the number 220 is not in the line it cites"); if it is still wrong, the point stays, marked "⚠ a number not in that line". A translated line with a changed number is kept, marked, with the original's words under it. Honest limit: a number the original wrote only as a word ("عشر دقايق") may become "10" but is not required, because Egyptian words like مية (water / 100), تمن (price / 8), نص (text / half) can't be trusted as numbers. A sum the AI works out itself ("1,500 + 500 = 2,000 pounds") is flagged too, since the line doesn't say 2,000.
+**4. How it looks.** `docs/img/transcriber_todo_flag_{light,dark}_{1280,390}.png`: the third To do point is coral with "a number not in that line".
+**5. Practice task.** What does `tabs::numbers("KWD 6,820 at 7:30")` give? (Answer: 6820, 7, 30.) Then: why is `[0:13]` in a point not counted as the number 13?
+**6. Terms.** number check / مراجعة الأرقام · digit / رقم · Arabic-Indic digits ٠١٢ / الأرقام الهندية · thousands separator / فاصل الآلاف · false alarm / إنذار كاذب.
+**Numbers.** Stand-in AI, now with a "wrong number" fault: 10,000 cases (7,728 bad planted → 4,294 fixed when told, 3,112 marked, 0 shown as checked, 436 shapes) + held-out seed 8675309 2,500 (258 shapes). Screen: 10,000 + held-out pass. Two old examples changed openly (one translation dropped "100 t" and "1.2 × 1.2 m"; one expectation counted a number word as required).
+
+
+## Lesson 75 — The 📄 PDF screen: one screen, many tools, and the screen never touches a file (written by the helper AI, merged 2026-12-08) (شاشة الـPDF: شاشة واحدة وأدوات كتير، والشاشة عمرها ما تلمس ملف)
+
+From `docs/HELPER_NOTES.md` (PDF app steps 2 and 3). Code: `app/desktop/src/PdfScreen.tsx`, `src-tauri/src/pdf_app.rs`, `app/sidecar/pdf/`.
+
+1. **Analogy:** a bank teller window. You (the screen) never walk into the vault; you hand a slip "account 7, take
+   out 100" and the teller (Rust) checks the slip, fetches from the right drawer and hands back the result. You can't
+   write "the vault next door" on the slip: the teller only reads the boxes the slip has.
+   **Real:** the PDF screen only knows short ids ("f1"); Rust keeps the real paths and allows each op only its own
+   few settings; Python does the work and checks it.
+2. **Key code** (`pdf_app.rs`, `build_spec`, shortened):
+   ```rust
+   let allowed = OPS.iter().find(|(o, _)| *o == op).map(|(_, a)| *a).ok_or("op")?; // unknown op → refused
+   for k in allowed {                                    // only this op's own settings pass
+       if let Some(v) = a.get(*k) { s.insert((*k).to_string(), v.clone()); }
+   }
+   if let Some(v) = s.get("sha") { if !sha_ok(v) { return Err("sha".into()); } } // 64 hex letters, no "../"
+   s.insert("path".into(), p(&files[0]));                 // the real path: from Rust's own list, never the screen
+   s.insert("out_dir".into(), p(&desk.out_dir));          // Documents\Super App\PDF, set by Rust only
+   ```
+3. **Safety:** a screen bug or a strange PDF can't make the app write outside Documents\Super App\PDF or read a file
+   Ali didn't pick; Save never overwrites (a free name each time) and the original's fingerprint is checked; a new
+   file that fails its picture check is deleted. Signatures stay on this laptop. Nothing is sent anywhere.
+4. **How it looks:** `docs/img/pdf_reader_light_1280.png` (notes beside their sentences),
+   `pdf_fill_dark_1280.png` (the permit), `pdf_organise_light_390.png` (phone), `pdf_convert_light_1280.png`.
+5. **Practice task:** in `pdf_app.rs`, add `"numbers"` the setting `"start"` (the first page number). Run
+   `cargo test pdf_app` — which test shows the setting now passes, and which would fail if you forgot it in `OPS`?
+6. **Terms:** whitelist / قايمة المسموح بيه بس · id / رقم تعريف قصير · sandbox / مكان معزول · layer / طبقة فوق الصفحة ·
+   fingerprint (SHA-256) / بصمة الملف · fit width / على قد عرض الشاشة · held-out / حالات جديدة محدش شافها.
+
+*Main session addition (2026-12-08):* a made file now gets an id only if its **real** place (after `..` and links are resolved) is inside Documents\Super App\PDF; before, `PDF\..\other.pdf` would have passed the name check. Test: `ids_stay_the_same_and_only_made_files_get_one`.
+
+**Measured on a real model (2026-12-08, added to Lesson 73f).** `tests/tabs.rs` → `tabs_real_model` sends realistic site talk (Egyptian Arabic, English, both; recordings and chats) to a running engine exactly as the app does. The model here is a small stand-in (Qwen3-4B-Instruct Q4_K_M, Apache-2.0, 4 CPU threads in the cloud box): the PX13's own models are too big for this box, so these are not PX13 numbers. Run it on the PX13 with `TAB_PORT=<engine port> TAB_MODEL=<model> cargo test --test tabs tabs_real_model -- --nocapture`.
+
+| Step (same 12 cases, seed 31, unless said) | To do right in the end | Points left ⚠ (all tabs) | Tabs in the text's language |
+|---|---|---|---|
+| Times only checked (before today) | 100 % shown as right, but 8 points had a wrong number or line | 0 (8 wrong ones hidden) | 69 % |
+| + numbers checked | 67 % | 8 of 210 (all 8 real mistakes, checked by hand: 0 false alarms) | 69 % |
+| + "it is said at [time]" in the fix message | 92 % | 2 of 211 | — |
+| + language check | 92 % | 2 of 205 | 79 % |
+| Held-out seed 77 (found: short chat times) | 92 % | 10 of 223 | 86 % |
+| **New seed 2027, after writing short chat times out** | **100 %** | **0 of 175** | **93 %** (To do 83 %) |
+
+The fix round only works if the message says exactly what is wrong **and where the right answer is**: "the number 10 is not in the line it cites; it is said at [0:45]" took To do from 67 % to 92 %. Still open: a small model sometimes writes an Arabic chat's To do in English even when told; the PX13's bigger models are to be measured the same way.

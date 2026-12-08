@@ -15,6 +15,16 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-08 (28) — Tabs check numbers + language (measured on a real model); helper merged: PDF screen, licences, phone options (Ali: "U continue")
+- **Done:** `tabs.rs`: every number in a point must be in the line it cites (digits, Arabic digits, words like عشر/ten), a translated line keeps its original's numbers; the fix message says where the number really is; a list in the wrong language is asked once more; a short chat time "[09:33]" is written out when one line has it; a second answer is kept only if not worse. Screen shows why (`a number not in that line`, `numbers differ from the original` + the original). Lesson 73f. Real-model test `tabs_real_model` (env TAB_PORT/TAB_MODEL/TAB_REAL_N, TAB_SRC=1 prints the cases).
+- **Measured (small stand-in model, not the PX13):** fresh seed 2027: 27 tabs, all right in the end, 0 of 175 points ⚠, 93 % in the text's language. Before today, 8 wrong numbers/lines in 12 cases were shown as checked.
+- **Helper merged:** Task 4 + 8 PDF app steps 2–3 (📄 PDF screen, Word/Excel; Lesson 75), Task 5 licences (CAM++ is Apache-2.0, not CC-BY-4.0: speaker card, preview, test changed), Task 7 phone options page (MOCKUPS). My changes to its work: made files checked by real path (`..`), preview date 10-12 → 07-12-2026 and "Handwritten" → "Typed" (handwriting → text isn't built).
+- **Tests:** Rust 235 passed / 0 failed; vitest 310 passed / 1 skipped; sidecar pytest 38 passed / 7 skipped; tabs 10,000 (519 shapes) + held-out 2,500; tabsText 10,000 + held-out; PDF + transcriber shot checks pass.
+- **Not done:** the helper's ⏳ re-runs (Task 10); notes → library (Task 11); large PDFs (Task 12); Task 9 (per-language "not sure") running; no About screen yet (credits wait in `speakers.json`).
+- **Waiting on Ali:** phone options picks (https://claude.ai/artifact/CAJjm464nhLacfHovRJpUc); handwriting → typed text in the PDF app (needs a model = his decision); Qwen4 + tabs measured on the PX13; OCR combined page OK.
+- **Next step:** fetch `helper/*`, merge Task 9/10 when done; then the next item that needs no Ali.
+- **Lesson:** Lesson 73f (numbers), Lesson 75 (PDF screen, helper).
+
 ### 2026-12-08 (27) — Tabs built (TR-U5, TR-U10); helper merged (Ali asleep: "do things that don't need me, check the other AI")
 - **Done:** tabs engine `src-tauri/src/tabs.rs` (+ `chat::ask_long`, commands `transcriber_tab`, `chatx_tab`; cached per text hash) and the screen: `TabsView.tsx`, `tabsText.ts`, EN strings `tab.*`, styles `.trtabs/.trpoints`. Recording: Text | Summary | To do | Translate (▶ on each time plays that line). Chat: Chat with text | Summary | To do | Decisions. Lesson 73e. Screenshots `docs/img/transcriber_{tabs,translate,decisions}_*`.
 - **Tests:** Rust tabs 10,000 (7,292 bad planted → 3,970 fixed, 2,974 marked ⚠) + held-out 2,500; screen `tests/tabsText.test.ts` 10,000 + held-out seed 8675309; vitest 294 pass; shot checks pass.

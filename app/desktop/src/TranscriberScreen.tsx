@@ -211,7 +211,7 @@ export function TranscriberScreen({ lang, open }: { lang: Lang; open?: { id: str
           <b>{t(lang, "spk.ask")}</b>
           <table className="spktable small">
             <thead><tr><th>{t(lang, "spk.part")}</th><th className="r">{t(lang, "spk.size")}</th><th>{t(lang, "spk.licence")}</th></tr></thead>
-            <tbody>{pack.parts.map((p) => <tr key={p.what}><td>{p.what}</td><td className="r num">{mb(p.size)}</td><td>{p.licence === "CC-BY-4.0" ? t(lang, "spk.cc") : p.licence}</td></tr>)}</tbody>
+            <tbody>{pack.parts.map((p) => <tr key={p.what}><td>{p.what}</td><td className="r num">{mb(p.size)}</td><td>{p.licence}</td></tr>)}</tbody>
           </table>
           <div className="mute small">{t(lang, "spk.sub", { mb: mb(pack.total) })}</div>
           {pack.state === "downloading" || pack.state === "installing" ? (<>

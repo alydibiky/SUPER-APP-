@@ -159,6 +159,64 @@ Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSO
 6. **Terms:** whitelist / قايمة المسموح بيه بس · id / رقم تعريف قصير · sandbox / مكان معزول · layer / طبقة فوق الصفحة ·
    fingerprint (SHA-256) / بصمة الملف · fit width / على قد عرض الشاشة · held-out / حالات جديدة محدش شافها.
 
+## Task 7 — Options page: "Connect phone" (FULL_PLAN §10, Phase 3)
+- **Status:** ✅ published, waiting for Ali's picks. **Page: https://claude.ai/artifact/CAJjm464nhLacfHovRJpUc**
+  (file `mockups/phone_options.html`, branch `helper/phone-options` from `ccr-5c785bb2-q58uk9` 2092000).
+- **Groups (20 options, each with the PX13 window + the Honor phone, a checkbox and a note box):**
+  - **P · Pairing:** P1 QR · P2 6-digit code (SPAKE2) · P3 phone asks, laptop allows (4 emojis) ·
+    **P4 QR, or the code if the camera can't (Recommended)** · P5 QR + Allow on the laptop.
+  - **A · Away from home:** A1 Wi-Fi only · A2 built-in iroh tunnel · A3 Tailscale-style (Tailscale app / Headscale) ·
+    **A4 Wi-Fi at home, iroh away, automatic (Recommended)** · A5 iroh with Tailscale as fallback.
+  - **F · What the phone does first:** F1 chat · F2 voice notes → Transcriber · F3 site photos · F4 files ·
+    **F5 chat + voice notes first, photos + files next (Recommended)**.
+  - **Q · Offline queue:** Q1 none · Q2 queue, send by itself · Q3 queue with an order ·
+    **Q4 queue + status + "done" notification (Recommended)** · Q5 queue + a small model on the phone.
+- Sticky "Copy my picks" bar (select-the-text fallback), picks and theme in localStorage (try/catch), English only,
+  Auto / Light / Dark buttons. Checked in Chromium at 1280 and 390, light and dark: no sideways scroll, no script
+  errors, ticks and notes come back after reload.
+- **Example numbers (added by code on the page):** 3 voice notes 1:12 + 0:48 + 2:05 = 4:05; 6 photos
+  2.3 + 2.6 + 2.4 + 2.2 + 2.5 + 2.4 = 14.4 MB. The QR is a picture pattern only.
+- **Licences (checked 2026-12-08 on crates.io / the repos' LICENSE):** iroh 1.6.0 + iroh-relay 1.6.0, snow 0.10.3,
+  spake2 0.5.0-pre.0, mdns-sd 0.22.1, qrcode 0.15.0, tauri-plugin-barcode-scanner 3.0.0-alpha.3,
+  tauri-plugin-notification 2.8.1: MIT or Apache-2.0; rusqlite 0.43.0 MIT; Tailscale client and Headscale: BSD-3.
+  Said openly: the Tailscale *service* is a company's server (account needed); A1, A2, A4 need no account, and an iroh
+  relay only passes encrypted bytes. spake2's newest release is a pre-release (0.5.0-pre.0); the last stable is
+  0.4.0, to pin at build time.
+- **For MOCKUPS.md:** "Connect phone options — https://claude.ai/artifact/CAJjm464nhLacfHovRJpUc — waiting for picks".
+
+## Task 5 — Speaker pack: licences confirmed + About credits
+- **Status:** ✅ checked on the model pages 2026-12-08. Branch `helper/speaker-licences` (from `ccr-5c785bb2-q58uk9`
+  2092000). File changed: `app/engine/catalog/speakers.json` only (new fields `licence_check` {checked, shown, links},
+  `credit`; the CAM++ `licence` value).
+- **⚠ Said loudly: CAM++ zh+en is NOT CC-BY-4.0. Its page says "Apache License 2.0".** That still allows business
+  use (no change of model needed), but it means:
+  1. `app/desktop/src-tauri/tests/speaker_pack.rs:63` expects `["Apache-2.0", "MIT", "CC-BY-4.0"]` and will now fail.
+     It is the main session's file (not on Task 5's list), so I did not touch it: please change it to
+     `["Apache-2.0", "MIT", "Apache-2.0"]`.
+  2. Apache-2.0 asks that its text goes with the model. The converted copy we download
+     (`csukuangfj/speaker-embedding-models`) has **no LICENSE file**, so the About → Open-source licences screen should
+     show the Apache-2.0 text for CAM++ (the same 11,357-byte text as 3D-Speaker's LICENSE, sha256
+     `c71d239d…0ab4`, link below). I did not add a download for it: `speaker_pack.rs` only fetches the `files` lists,
+     and the app already ships the Apache-2.0 text for sherpa-onnx.
+- **Exactly as shown (checked 2026-12-08):**
+  | Part | Page | Shown there |
+  |---|---|---|
+  | Segmentation (the file we download) | https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/blob/9403a6902bb58e3d5ae8c7e77c3422de279db2e0/LICENSE | "MIT License — Copyright (c) 2022 CNRS" |
+  | Segmentation (original) | https://huggingface.co/pyannote/segmentation-3.0 (commit e66f3d3b) | card `license: mit`; LICENSE "MIT License — Copyright (c) 2023 CNRS" ("this model uses MIT license and will always remain open-source") |
+  | CAM++ zh+en advanced (chosen) | https://modelscope.cn/models/iic/speech_campplus_sv_zh_en_16k-common_advanced (master 6d377c98, tag v1.0.0 8f015938) | card `license: Apache License 2.0`; API `"License":"Apache License 2.0"` |
+  | CAM++ en VoxCeleb (the alternative I measured) | https://modelscope.cn/models/iic/speech_campplus_sv_en_voxceleb_16k | API `"License":"Apache License 2.0"` |
+  | 3D-Speaker code (makers of CAM++) | https://github.com/modelscope/3D-Speaker/blob/065629c313eaf1a01c65c640c46d77e61e9607b4/LICENSE | Apache License, Version 2.0 |
+- **About → Open-source licences: the credit text (also in `speakers.json` → `credit`):**
+  - *pyannote segmentation 3.0* — Alexis Plaquet, Hervé Bredin (CNRS, pyannote.audio). MIT License, © 2022–2023 CNRS.
+    ONNX conversion: k2-fsa/sherpa-onnx (Apache-2.0). https://huggingface.co/pyannote/segmentation-3.0
+  - *CAM++ speaker verification (zh + en, 16 kHz, advanced)* — Hui Wang, Siqi Zheng, Yafeng Chen, Luyao Cheng,
+    Qian Chen (3D-Speaker, Alibaba DAMO Academy). Apache License 2.0. Paper: arXiv:2303.00332.
+    https://modelscope.cn/models/iic/speech_campplus_sv_zh_en_16k-common_advanced · ONNX conversion: k2-fsa/sherpa-onnx
+    (Apache-2.0).
+  - *sherpa-onnx 2.0.3* — k2-fsa (Next-gen Kaldi). Apache License 2.0. https://github.com/k2-fsa/sherpa-onnx
+- **Nothing downloaded** for this check (page text and API answers only); sizes and checksums unchanged
+  (total 53,966,322 bytes).
+
 ## PDF app — step 1 of 3: the notes engine (Ali's R5 + N5 + C3, OK'd combined page)
 - **Status:** ✅ built and tested (2026-12-08). Steps 2 (PDF → Word/Excel, layout first) and 3 (the screen) are next.
 - **Branch:** `helper/pdf-app` (from `helper/pdf-options`).

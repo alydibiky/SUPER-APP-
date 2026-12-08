@@ -29,7 +29,7 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   await page.getByTestId("pdf-open").click();
   await page.getByTestId("pdf-restored").waitFor();
   const restored = clean(await page.getByTestId("pdf-restored").innerText());
-  if (!restored.includes("restored 3 notes, 1 highlight from 10-12-2026")) fail(`${tag}: restored: ${restored}`);
+  if (!restored.includes("restored 3 notes, 1 highlight from 07-12-2026")) fail(`${tag}: restored: ${restored}`);
   // Edge's order (by each button's name: a narrower window shows some as icons only, their names on hover)
   const names = await page.getByTestId("pdf-bar").locator("button").evaluateAll((bs) => bs.map((b) => b.getAttribute("title") || b.getAttribute("aria-label") || ""));
   const order = ["Contents", "Search", "Zoom out", "Zoom in", "Rotate", "Page view", "Highlight", "Draw", "Erase", "Add text", "Fill", "Sign", "Note", "Ask the chat", "Organise", "Convert", "Ctrl + S", "More"];

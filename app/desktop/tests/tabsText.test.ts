@@ -11,9 +11,13 @@ function rng(seed: number) { let s = seed >>> 0; return () => ((s = (s * 1664525
 
 describe("examples (Ali's mock-up)", () => {
   it("points", () => {
-    expect(points("- ألواح خشب تحت الرجول — Hany [0:13]")).toEqual([{ words: "ألواح خشب تحت الرجول — Hany", times: ["0:13"], warn: false }]);
-    expect(points("- x [0:05] ⚠ time not found in the text")).toEqual([{ words: "x", times: ["0:05"], warn: true }]);
-    expect(points("[0:00] Hany: the crane arrived")).toEqual([{ words: "Hany: the crane arrived", times: ["0:00"], warn: false }]);
+    expect(points("- ألواح خشب تحت الرجول — Hany [0:13]")).toEqual([{ words: "ألواح خشب تحت الرجول — Hany", times: ["0:13"], warn: false, why: "", original: "" }]);
+    expect(points("- x [0:05] ⚠ time not found in the text")).toEqual([{ words: "x", times: ["0:05"], warn: true, why: "time", original: "" }]);
+    expect(points("[0:00] Hany: the crane arrived")).toEqual([{ words: "Hany: the crane arrived", times: ["0:00"], warn: false, why: "", original: "" }]);
+    expect(points("- الونش الـ 220 طن [0:00] ⚠ number not in that line")[0]).toMatchObject({ words: "الونش الـ 220 طن", why: "number" });
+    expect(points("[0:21] Hany: in 15 minutes ⚠ numbers differ from the original: هبعت الصور خلال عشر دقايق [0:21]")[0])
+      .toEqual({ words: "Hany: in 15 minutes", times: ["0:21"], warn: true, why: "numbers", original: "هبعت الصور خلال عشر دقايق [0:21]" });
+    expect(points("[0:13] Speaker 2: تمام ⚠ not translated")[0].why).toBe("untranslated");
     expect(points("- none")).toEqual([]);
     expect(points("")).toEqual([]);
     expect(cites("- a [2026-12-07 10:02] [note]")).toEqual(["2026-12-07 10:02"]);
@@ -45,7 +49,7 @@ describe(`generator: ${N} HARD cases, seed ${SEED}`, () => {
     const shapes = new Set<string>();
     for (let c = 0; c < N; c++) {
       const n = 1 + Math.floor(r() * 8);
-      const want: { words: string; times: string[]; warn: boolean }[] = [];
+      const want: { words: string; times: string[]; warn: boolean; why: string; original: string }[] = [];
       const lines: string[] = [];
       for (let i = 0; i < n; i++) {
         const words = Array.from({ length: 1 + Math.floor(r() * 6) }, () => pick(W)).join(" ").trim();
@@ -55,11 +59,12 @@ describe(`generator: ${N} HARD cases, seed ${SEED}`, () => {
         const warn = r() < 0.25;
         const shape = pick(["list", "translate", "spaced"]);
         let l = shape === "translate" && times.length === 1 ? `[${times[0]}] ${words}` : `- ${words}${times.map((t) => ` [${t}]`).join("")}`;
-        if (warn) l += pick([" ⚠ time not found in the text", " ⚠ not translated"]);
+        const flag = warn ? pick([["time not found in the text", "time"], ["not translated", "untranslated"], ["number not in that line", "number"], ["numbers differ from the original: " + pick(W) + " ٣٤ [0:13]", "numbers"]]) : ["", ""];
+        if (warn) l += " ⚠ " + flag[0];
         if (shape === "spaced") l = "   " + l + "  ";
         lines.push(l);
         if (r() < 0.1) lines.push(pick(["", "   ", "- none"]));
-        want.push({ words, times, warn });
+        want.push({ words, times, warn, why: flag[1], original: flag[1] === "numbers" ? flag[0].replace("numbers differ from the original: ", "") : "" });
         shapes.add(`${shape}|${nt}|${warn}|${chat}`);
       }
       const got = points(lines.join(pick(["\n", "\r\n"]).replace("\r\n", "\n")));

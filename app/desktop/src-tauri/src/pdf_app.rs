@@ -124,7 +124,10 @@ impl PdfDesk {
     pub fn tag_made(&self, v: &mut Value) {
         match v {
             Value::Object(m) => {
-                let made = m.get("path").and_then(Value::as_str).map(PathBuf::from).filter(|p| p.starts_with(&self.out_dir) && p.is_file());
+                // the real place (".." and links resolved) must be inside Documents/Super App/PDF
+                let root = std::fs::canonicalize(&self.out_dir).ok();
+                let made = m.get("path").and_then(Value::as_str).and_then(|p| std::fs::canonicalize(p).ok())
+                    .filter(|p| root.as_ref().is_some_and(|r| p.starts_with(r)) && p.is_file());
                 if let Some(p) = made { m.insert("id".into(), json!(self.register(&p))); }
                 for (_, x) in m.iter_mut() { self.tag_made(x); }
             }
@@ -226,11 +229,12 @@ mod tests {
         let k = PdfDesk::new("python3".into(), "s".into(), dir.join("n"), out.clone(), None, None);
         let a = k.register(&dir.join("outside.pdf"));
         assert_eq!(k.register(&dir.join("outside.pdf")), a);
-        let mut r = json!({"path": out.join("x (edited).pdf"), "made": [{"path": dir.join("outside.pdf")}, {"path": out.join("gone.pdf")}]});
+        let mut r = json!({"path": out.join("x (edited).pdf"), "made": [{"path": dir.join("outside.pdf")}, {"path": out.join("gone.pdf")}, {"path": out.join("..").join("outside.pdf")}]});
         k.tag_made(&mut r);
         assert!(r["id"].is_string());
         assert!(r["made"][0].get("id").is_none(), "a file outside Documents/Super App/PDF is not offered");
         assert!(r["made"][1].get("id").is_none());
+        assert!(r["made"][2].get("id").is_none(), "PDF/../outside.pdf is outside too");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

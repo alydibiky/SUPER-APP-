@@ -245,7 +245,7 @@ function seed(): void {
   kept.m = {
     notes: [at(2, "n1", "At GC-15 we lift 14 t at 12 m: 75 % of the 18.6 t allowed.", "Typed · 07-12-2026"),
       at(3, "n2", "الأرض طرية عند الركن الشمالي، ألواح 1.2 متر", "Typed · 07-12-2026"),
-      at(4, "n3", "Check the wind on site before the 7 am lift", "Handwritten · 07-12-2026")],
+      at(4, "n3", "Check the wind on site before the 7 am lift", "Typed · 07-12-2026")],
     marks: [{ id: "h1", kind: "highlight", page: 0, color: "#facc15", rects: L.sentences[2].rects.map((r) => [...r]) }],
   };
 }
@@ -259,7 +259,7 @@ function preview(op: string, ids: string[], args: Record<string, unknown>): Answ
     case "open": {
       const k = kept[key] ?? { notes: [], marks: [] };
       return { ok: true, sha: key.repeat(64), name: d.name, pages: d.pages.map((p) => ({ w: p.w, h: p.h, turn: 0 })), toc: key === "m" ? [{ title: "7.3 Load chart, main boom", page: 0, level: 0 }, { title: "7.4 Outriggers", page: 1, level: 0 }] : [],
-        fields: d.fields, layout: layoutOf(d), notes: k.notes, marks: k.marks, saved: key === "m" ? "2026-12-10T08:12:00" : "" };
+        fields: d.fields, layout: layoutOf(d), notes: k.notes, marks: k.marks, saved: key === "m" ? "2026-12-07T18:12:00" : "" };
     }
     case "render": { const s = Number(args.scale ?? 1.5); const p = d.pages[Number(args.page ?? 0)]; return { ok: true, img: svgPage(d, Number(args.page ?? 0), s), px: [p.w * s, p.h * s], scale: s }; }
     case "thumbs": return { ok: true, thumbs: d.pages.map((_, i) => svgPage(d, i, 0.2)), pages: d.pages.length };
