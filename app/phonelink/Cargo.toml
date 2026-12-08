@@ -17,6 +17,8 @@ sha2 = "=0.11.3"
 getrandom = "=0.3.4"
 # Compares secrets in constant time (BSD-3-Clause).
 subtle = "=2.6.1"
+# NFKC for the saved-library search, the same as library.py (MIT OR Apache-2.0, tables Unicode-3.0). Exact version.
+unicode-normalization = "=0.1.26"
 # The encrypted link (MIT OR Apache-2.0): dials a device by its public key; direct on the same Wi-Fi,
 # through a relay when away (A4). Exact version.
 iroh = "=1.6.0"
