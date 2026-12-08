@@ -5,6 +5,7 @@ import type { EngineStatus } from "./engine";
 import { gb, percent } from "./format";
 import { t, type Lang } from "./i18n";
 import { getView, loadModel, pauseDownload, pickModel, startDownload, unloadModel, type Item, type Job, type View } from "./models";
+import { OldCopiesLine } from "./OldCopiesLine";
 import { JOB_ORDER, askLine, clock, itemRole, licenceLine, logLine, nowLine, pct, planLine, stateChip, suggestion } from "./modelsText";
 
 const COLORS: Record<string, string> = { brain: "#c99a1d", search: "#14837b", rerank: "#0f5e63", jais: "#e0604f", gemma: "#2563eb", coder: "#8b5cf6" };
@@ -116,6 +117,8 @@ export function ModelsScreen({ lang, status, onManual }: { lang: Lang; status: E
           </section>
         );
       })}
+
+      <OldCopiesLine lang={lang} names={Object.fromEntries(items.map((x) => [x.id, x.name]))} />
 
       <section className="card">
         <h3>{t(lang, "mdl.log")}</h3>

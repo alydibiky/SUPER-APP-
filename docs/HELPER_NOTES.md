@@ -2,6 +2,92 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## Licences screen (A1 + A3) and older-copies line (F1) — ✅ built (Ali OK U1–U9 + OK, 2026-12-08)
+- **Status:** ✅ built on `ccr-f1e0b890-sxka2i`, except **U5 (phone)**: see "Not done". Written here because
+  Ali asked this session not to edit HANDOFF / MOCKUPS / LESSONS; the main session copies these in.
+- **Pages:** options https://claude.ai/artifact/Tr3reGLRxC9Hsggar9DN2q (Ali: A1, A3, F1); combined
+  https://claude.ai/artifact/Fo5jaSuiUCNfdbyd5xwXWH (`mockups/licences_space_combined.html`; Ali ticked
+  U1–U9 + OK). **For MOCKUPS.md:** both rows, picks "A1 + A3 + F1", then "OK U1–U9 → built 2026-12-08".
+- **Built:**
+  - U1–U4: Settings → About (version + "Open-source licences (444)") → `LicencesView.tsx`. Groups AI engine 1 ·
+    Screens 6 · Python helpers 15 · App (Rust) 422, folded until pressed. The search opens only groups with a
+    match ("1 of 422"), highlights the word and ignores CAPITALS, extra spaces and invisible marks. A part shows its full
+    licence texts. The list is read from `public/licences.json` inside the app (no internet). Logic in `licences.ts`.
+  - U6–U9: `OldCopiesLine.tsx` on the Models screen: "Older copies kept aside: 66.4 GB (1 model) · Free this
+    space…". It asks first, then "Move to Recycle Bin". If Windows refuses (too big for the bin), nothing is deleted,
+    a second coral card offers "Keep it" (the main button) or "Delete 66.4 GB for good". There is no line when nothing is kept.
+  - Rust `src-tauri/src/old_copies.rs` (`OldCopies`, commands `old_copies_view`, `old_copies_free`). Only a folder
+    directly inside `old_models` (no `..`, no slashes, no links) can be touched, so the model in use never is.
+    "For good" works only for a folder Windows refused in this run. The bin is the `trash` crate **=5.4.0 (MIT)**:
+    its Windows call uses "no UI + allow undo + warn before destroying", so a too-big item is skipped and reported,
+    never destroyed silently.
+- **Changed from the combined page (said openly):** the page's "Windows keeps at most 47.6 GB" sample number is
+  not shown. Reading the bin's real limit needs the volume's registry key; instead the app **tries** the bin and
+  shows the second ask when Windows says no. Same safety, no guessed number.
+- **Found and fixed on the way:** typenum's `LICENSE` file is only "MIT OR Apache-2.0" (17 letters), and the
+  screen would have shown that as a licence text. `scripts/licences.py` `only_names` now drops such files when the part
+  has real texts. New rule in the test: every part has a text ≥ 300 letters, and every text is ≥ 100.
+  List regenerated: **444 parts** (rust 422 with `trash`), 318 texts, 0 not safe.
+- **Tests:**
+  - `tests/licences.test.ts` runs on the real list: 2,500 searches, 0 wrong, 83 % shapes. At 10,000: seed 4343
+    0 wrong / 73 %; held-out seed 777001 0 wrong / 72 %. It has its own independent answer, not taken from
+    `licences.ts`.
+    - Mutations caught: no invisible-mark cleaning → 898 wrong; "any word" instead of "every word" → 1,406 wrong.
+    - The first version checked with the same function it tested, so the "any word" break was caught only by an
+      example. Fixed, stated openly.
+    - Shapes were 51 % at 10k, so the generator was widened (up to 3 words, word position); the bar was not lowered.
+  - `tests/old_copies.rs` has examples and a link test. Generator: 2,500 cases 0 wrong (90 % shapes); 10,000 seed
+    5150 0 wrong (79 %); held-out 919191 0 wrong (80 %).
+    - Each case has random folders (Arabic, spaces, `-k` names, sub-folders, stray files), a random bin room, a late
+      error, and evil names (`..`, `../models/brain`, `/etc`, `C:\Windows`…). It checks sizes add up, and that the
+      model in use and Ali's files are untouched.
+    - Mutation "for good without a refusal" → 917 wrong.
+    - A second mutation (dropping the name check) was **not run**: the permission check stopped it, rightly,
+      because with the guard removed an evil name like `/etc` could reach a real folder.
+  - `scripts/shot_licences.cjs`: all pass (light/dark × 1280/390): groups, search, part text, line → ask →
+    moved, too big → Keep it. Images `docs/img/about_*`, `licences_*`, `oldcopy_*`.
+  - Totals: vitest 42 files 355 passed / 1 skipped; desktop `cargo test` 278 passed / 0 failed; clippy 7 → 6.
+- **Windows build (run 48173160537):** engine and most app tests passed on Windows for the first time. It stopped at
+  `code_chat` ("refused:nobox": the locked code box didn't start on the Windows runner). The reason wasn't in
+  the log, so `tests/code_chat.rs` got `the_box_starts_here`, which prints Windows' own error. The next run shows why.
+- **Not done:** U5 (phone). The phone app has no Settings screen yet (tabs: home, chats, voice, libraries), and the
+  phone screens belong to the main session. `LicencesView` works at 390 px, so adding it is one entry in
+  `MobileApp.tsx` once a phone Settings/About place exists.
+- **PX13 check:** a real 66.4 GB folder into the Recycle Bin (fits or refused) on Ali's drive.
+
+### Lesson (for LESSONS.md): Throw away safely — the Recycle Bin first, and only the folder you mean
+1. **Analogy:** clearing a storeroom. You only touch the boxes on the "old" shelf, never the shop. Everything goes
+   to the skip outside first, where you can still pull it back. If the skip is too small, you don't burn the box
+   quietly: you come back and ask "it doesn't fit; throw it away for good?". **Real:** older model copies sit in
+   `old_models`. The app frees one only when Ali asks. It tries the Recycle Bin first, and only if Windows refuses
+   does a second question offer "Delete for good".
+2. **Key code** (`app/desktop/src-tauri/src/old_copies.rs`):
+   ```rust
+   let p = inside(&self.old, name)?;          // one plain folder name inside old_models, not a link: nothing else
+   if for_good {
+       if !refused.contains(name) { return Err("first move it to the Recycle Bin".into()); }
+       std::fs::remove_dir_all(&p)?;          // only after Windows said no to the bin, and Ali said yes again
+   }
+   let r = self.bin.recycle(&p);              // Windows' own Recycle Bin (trash crate, MIT)
+   if gone(&p) { return Ok(Freed::Recycled { bytes }) }      // he can get it back
+   refused.insert(name.to_string());          // still there: Windows refused
+   Ok(Freed::TooBig { bytes, why })           // the screen asks the second question
+   ```
+3. **Safety:** data is the risk. Three guards: (1) only a folder **directly inside** `old_models`, so the model
+   in use and Ali's files can't be reached, whatever name is sent; (2) the Recycle Bin first; (3) "for good" only
+   after Windows refused that same folder. The generator tries 10,000 random cases with evil names and checks
+   every byte outside `old_models` stays.
+4. **How it looks:** `docs/img/oldcopy_ask_light_1280.png`, `oldcopy_toobig_light_390.png`,
+   `licences_search_dark_1280.png`.
+   ```
+   📦 66.4 GB kept aside ─► "Move to Recycle Bin?" ─► Recycle Bin ✓ (restore later)
+                                                └─► too big ─► "Keep it" (main) / "Delete for good"
+   ```
+5. **Practice task:** in `tests/old_copies.rs`, add a case where the folder name is `brain-1796644800/../..` and
+   check `free` refuses it. Run `cargo test --test old_copies`.
+6. **Terms:** Recycle Bin / سلة المحذوفات · delete for good / مسح نهائي · path / مسار الملف · guard / حارس (شرط
+   بيمنع الغلط) · open-source licence / رخصة الكود المفتوح · search highlight / تلوين الكلمة اللي بتدوّر عليها
+
 ## Task 14 — Options page: "Not sure" marks (A / B / W, + E = W + B) — Ali decides
 - **Status:** ✅ page made + W measured 2026-12-08, in this cloud box (not the PX13). On the session branch
   `ccr-f1e0b890-sxka2i` (Ali asked for Tasks 13–15 there), not `helper/notsure-options`; said openly.

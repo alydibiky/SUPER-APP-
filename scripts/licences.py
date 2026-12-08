@@ -99,6 +99,13 @@ def safe(expr):
 TEXT_NAME = re.compile(r"^(LICEN[CS]E|COPYING|NOTICE|COPYRIGHT|UNLICENSE)([-._].*)?$", re.I)
 
 
+def only_names(text):
+    """A "licence file" that only names licences ("MIT OR Apache-2.0", typenum's LICENSE): not a text to show.
+    Found by the screen's test (2026-12-08): it showed a 17-letter "licence text"."""
+    t = text.strip()
+    return len(t) < 100 and bool(t) and all(w in ("OR", "AND", "WITH", "(", ")") or w.rstrip("+") in SAFE or re.fullmatch(r"[A-Z][A-Za-z0-9]*([.\-][A-Za-z0-9.\-]*)+\+?", w) for w in _tokens(t))
+
+
 def texts_in(folder):
     """The licence files a package ships (LICENSE, LICENSE-MIT, COPYING, NOTICE…), top level only."""
     out = []
@@ -244,6 +251,7 @@ def build():
     # the same licence text is stored once (most crates share the MIT and Apache texts)
     store, out = {}, []
     for p in parts:
+        p["texts"] = [(n, t) for n, t in p["texts"] if not only_names(t)]
         if not p["texts"]:
             # no licence file in the package: the standard text of each licence it names
             p["standard"] = True
