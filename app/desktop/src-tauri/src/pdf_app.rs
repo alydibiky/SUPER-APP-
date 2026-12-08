@@ -43,6 +43,7 @@ pub const OPS: &[(&str, &[&str])] = &[
     ("to_excel", &[]),
     ("merge", &[]),
     ("images", &[]),
+    ("notes_out", &[]),
 ];
 
 /// Ops that take several files (by id) instead of one.
@@ -181,12 +182,50 @@ pub async fn pdf_open_made(app: tauri::AppHandle, id: String, folder: bool) -> R
     }).await.map_err(|e| e.to_string())?
 }
 
+/// What goes to the library for "Also add my notes to a library…": only the op, the PDF's name, its SHA-256 and each
+/// note's page, sentence and words (the library refuses anything else); at most 5,000 notes.
+pub fn library_spec(out: &Value) -> Result<Value, String> {
+    if out.get("ok") == Some(&json!(false)) { return Err(out["refused"].as_str().unwrap_or("failed").to_string()); }
+    let source = out.get("source").filter(|v| sha_ok(v)).ok_or("source")?;
+    let notes = out.get("notes").and_then(Value::as_array).ok_or("notes")?;
+    if notes.is_empty() { return Err("no_notes".into()); }
+    if notes.len() > 5000 { return Err("notes".into()); }
+    let keep: Vec<Value> = notes.iter().map(|n| json!({ "page": n.get("page"), "sentence": n.get("sentence"), "text": n.get("text") })).collect();
+    Ok(json!({ "op": "add_notes", "name": out.get("name").and_then(Value::as_str).unwrap_or("PDF"), "source": source, "notes": keep }))
+}
+
+/// Save → "Also add my notes to a library…" (asked first on the screen): the open PDF's kept notes go into library
+/// `lib`, each with its sentence and page, so the chat can cite them. Adding again replaces that PDF's notes there.
+#[tauri::command]
+pub async fn pdf_notes_to_library(app: tauri::AppHandle, id: String, lib: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let out = desk(&app)?.call("notes_out", &[id], &json!({}))?;
+        let libs = app.state::<crate::chat::ChatDesk>().library.clone().ok_or("no_helper")?;
+        let l = libs.get(&lib).ok_or("no_library")?;
+        libs.call(&l, &library_spec(&out)?)
+    }).await.map_err(|e| e.to_string())?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn d() -> PdfDesk {
         PdfDesk::new("python3".into(), "pdf_app.py".into(), "/data/pdf_notes".into(), "/docs/Super App/PDF".into(), None, None)
+    }
+
+    #[test]
+    fn notes_to_library_pass_only_what_the_library_needs() {
+        let sha = "a".repeat(64);
+        let out = json!({ "name": "Operating manual", "source": sha, "notes": [{ "page": 187, "sentence": "Max load 18.6 t.", "text": "plan 14 t", "path": "C:/x" }] });
+        let s = library_spec(&out).unwrap();
+        assert_eq!(s["op"], "add_notes");
+        assert_eq!(s["notes"][0], json!({ "page": 187, "sentence": "Max load 18.6 t.", "text": "plan 14 t" })); // no other field
+        assert_eq!(library_spec(&json!({ "source": "../x", "notes": [] })), Err("source".into()));
+        assert_eq!(library_spec(&json!({ "source": sha, "notes": [] })), Err("no_notes".into()));
+        assert_eq!(library_spec(&json!({ "ok": false, "refused": "not_found" })), Err("not_found".into()));
+        let many: Vec<Value> = (0..5001).map(|_| json!({ "page": 1, "sentence": "", "text": "x" })).collect();
+        assert_eq!(library_spec(&json!({ "source": "a".repeat(64), "notes": many })), Err("notes".into()));
     }
 
     #[test]

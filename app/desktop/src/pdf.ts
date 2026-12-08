@@ -181,6 +181,13 @@ export async function pdfCall<T = Answer>(op: string, ids: string[], args: Recor
   return preview(op, ids, args) as T;
 }
 
+export interface NotesAdded { book: number; title: string; notes: number; pages: number; replaced: boolean }
+/** Save → "Also add my notes to a library…" (asked first): the open PDF's kept notes go into library `lib`. */
+export async function pdfNotesToLibrary(id: string, lib: string, preview_notes = 0, name = ""): Promise<NotesAdded> {
+  if (inTauri()) return invoke<NotesAdded>("pdf_notes_to_library", { id, lib });
+  return { book: 99, title: `${name.replace(/\.pdf$/i, "")} (my notes)`, notes: preview_notes, pages: 1, replaced: false };
+}
+
 export async function pdfOpenMade(id: string, folder: boolean): Promise<void> {
   if (inTauri()) return invoke("pdf_open_made", { id, folder });
 }

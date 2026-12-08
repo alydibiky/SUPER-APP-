@@ -741,6 +741,67 @@ def op_add(db, files: list, titles: dict) -> dict:
     return {"added": added, "already": same, "refused": refused}
 
 
+# ---------- Ali's PDF notes in a library (helper Task 11; the OK'd PDF page, S4/U8) ----------
+# Each note goes in with its sentence and the PDF page it is on, so the chat finds it and cites it like a book page:
+# "[Operating manual (my notes), p. 187]". One notes book per PDF (by the PDF's SHA-256): adding again replaces it.
+
+NOTES_KIND = "notes"
+MAX_NOTES = 5000
+NOTE_SAYS = " — my note: "
+
+
+def notes_title(name: str) -> str:
+    t = clean(name).replace("[", "(").replace("]", ")")[:180] or "PDF"  # [ ] would break a citation
+    return f"{t} (my notes)"
+
+
+def note_passage(sentence: str, text: str) -> str:
+    """What the library keeps (and the chat reads) for one note: its sentence in quotes, then Ali's words."""
+    return f"“{clean(sentence)[:600]}”{NOTE_SAYS}{clean(text)[:4000]}"
+
+
+def op_add_notes(db, name: str, source: str, notes) -> dict:
+    if not (isinstance(source, str) and re.fullmatch(r"[0-9a-f]{64}", source)):
+        raise Refused("bad_request", "source")
+    if not isinstance(notes, list) or len(notes) > MAX_NOTES:
+        raise Refused("bad_request", "notes")
+    pages: dict = {}
+    for n in notes:
+        if not isinstance(n, dict):
+            raise Refused("bad_request", "note")
+        try:
+            page = int(n.get("page"))
+        except (TypeError, ValueError):
+            raise Refused("bad_request", "page")
+        if not 1 <= page <= MAX_PAGES or not isinstance(n.get("sentence", ""), str) or not isinstance(n.get("text"), str):
+            raise Refused("bad_request", "note")
+        if clean(n["text"]):  # an empty note card adds nothing
+            pages.setdefault(page, []).append(note_passage(n.get("sentence", ""), n["text"]))
+    if not pages:
+        raise Refused("no_notes")
+    fp = f"{NOTES_KIND}:{source}"
+    old = db.execute("SELECT id FROM books WHERE sha256=?", (fp,)).fetchone()
+    with db:  # all or nothing: the old notes of this PDF go only if the new ones go in
+        if old:
+            ids = [r[0] for r in db.execute("SELECT id FROM passages WHERE book=?", (old[0],))]
+            db.executemany("DELETE FROM passage_words WHERE rowid=?", [(i,) for i in ids])
+            db.execute("DELETE FROM books WHERE id=?", (old[0],))
+        elif db.execute("SELECT COUNT(*) FROM books").fetchone()[0] >= MAX_BOOKS:
+            raise Refused("library_full", str(MAX_BOOKS))
+        title = unique_title(db, notes_title(name))
+        cur = db.execute("INSERT INTO books(title, path, sha256, kind, pages, empty_pages, added) "
+                         "VALUES (?,?,?,?,?,0,datetime('now'))", (title, "", fp, NOTES_KIND, len(pages)))
+        bid = cur.lastrowid
+        for i, page in enumerate(sorted(pages), start=1):
+            db.execute("INSERT INTO pages(book, page, label, text) VALUES (?,?,?,?)",
+                       (bid, i, str(page), "\n".join(pages[page])))  # label = the PDF's page: what is cited
+            for ptxt in pages[page]:  # one passage per note: a search finds the note itself
+                pc = db.execute("INSERT INTO passages(book, page, text) VALUES (?,?,?)", (bid, i, ptxt))
+                db.execute("INSERT INTO passage_words(rowid, words) VALUES (?,?)", (pc.lastrowid, " ".join(words(ptxt))))
+    return {"book": bid, "title": title, "notes": sum(len(v) for v in pages.values()), "pages": len(pages),
+            "replaced": bool(old)}
+
+
 # ---------- reading scanned pages (OCR, Lesson 70) ----------
 # A scanned page is a picture: its text is read with RapidOCR (Apache-2.0) and PaddleOCR's Arabic PP-OCRv5 model
 # (Apache-2.0; it reads English too), from the OCR pack Ali downloads after he says yes. Nothing is sent away.
@@ -867,7 +928,7 @@ def op_remove(db, book: int) -> dict:
 
 def op_list(db) -> dict:
     books = [{"book": r[0], "title": r[1], "kind": r[2], "pages": r[3], "empty_pages": r[4], "added": r[5],
-              "file_ok": os.path.isfile(r[6]) and sha(r[6]) == r[7]}
+              "file_ok": r[2] == NOTES_KIND or (os.path.isfile(r[6]) and sha(r[6]) == r[7])}  # notes live in the library
              for r in db.execute("SELECT id, title, kind, pages, empty_pages, added, path, sha256 FROM books ORDER BY title")]
     return {"books": books}
 
@@ -1310,7 +1371,7 @@ def op_scan(db, folder: str) -> dict:
     folder = os.path.abspath(folder)
     if not os.path.isdir(folder):
         return {"new": [], "gone": [], "folder": False}
-    known = {r[0]: r[1] for r in db.execute("SELECT path, sha256 FROM books")}
+    known = {r[0]: r[1] for r in db.execute("SELECT path, sha256 FROM books WHERE kind != ?", (NOTES_KIND,))}
     have = set(known.values())
     new, seen = [], 0
     for root, dirs, files in os.walk(folder, followlinks=False):
@@ -1329,7 +1390,7 @@ def op_scan(db, folder: str) -> dict:
                     new.append(p)
             except OSError:
                 continue
-    gone = [{"book": r[0], "title": r[1]} for r in db.execute("SELECT id, title, path FROM books ORDER BY title")
+    gone = [{"book": r[0], "title": r[1]} for r in db.execute("SELECT id, title, path FROM books WHERE kind != ? ORDER BY title", (NOTES_KIND,))
             if os.path.abspath(r[2]).startswith(folder + os.sep) and not os.path.exists(r[2])]
     return {"new": new, "gone": gone, "folder": True}
 
@@ -1343,6 +1404,8 @@ def run(spec: dict, lib_dir: str) -> dict:
             if not isinstance(files, list) or not all(isinstance(f, str) for f in files):
                 raise Refused("bad_request", "files")
             return op_add(db, files, spec.get("titles") or {})
+        if op == "add_notes":
+            return op_add_notes(db, str(spec.get("name", ""))[:300], spec.get("source"), spec.get("notes"))
         if op == "remove":
             return op_remove(db, int(spec.get("book", -1)))
         if op == "list":

@@ -8,13 +8,17 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import "./pdf.css";
 import { t, type Key, type Lang } from "./i18n";
 import {
-  box, highlightRects, lane, makeAnchor, markAt, movePage, newId, parseParts, turnsByPage, pdfCall, pdfOpenMade, pdfPick, restoredParts, sentenceAt, zoomStep,
+  box, highlightRects, lane, makeAnchor, markAt, movePage, newId, parseParts, turnsByPage, pdfCall, pdfNotesToLibrary, pdfOpenMade, pdfPick, restoredParts, sentenceAt, zoomStep,
   type Answer, type FileView, type Hit, type Mark, type Note, type Opened, type Rendered,
   coverSize, textRect,
 } from "./pdf";
 import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "./engine";
 import { PdfOfficeOffer } from "./PdfOffice";
+import { libraryList, type LibView } from "./library";
+
+/** Notes with words in them (an empty card adds nothing to a library). */
+const written = (notes: Note[]) => notes.filter((n) => n.text.trim()).length;
 
 type Tool = "" | "highlight" | "draw" | "erase" | "text" | "cover" | "sign" | "stamp" | "note";
 type Panel = "" | "contents" | "search" | "sign" | "organise" | "convert";
@@ -24,7 +28,7 @@ interface Tab {
   /** fit the page to the view's width once it is shown (a phone opens pages like Edge: the whole width) */
   fit: boolean;
 }
-interface Done { text: string; id?: string; bad?: boolean }
+interface Done { text: string; id?: string; bad?: boolean; notes?: boolean }
 
 const COLORS: Record<string, string[]> = { highlight: ["#facc15", "#4ade80", "#f472b6", "#60a5fa"], draw: ["#1d4ed8", "#111827", "#dc2626", "#15803d"] };
 const PT = 4 / 3; // Edge's 100 %: one point is 4/3 of a screen pixel
@@ -38,6 +42,7 @@ export function PdfScreen({ lang, onAsk }: { lang: Lang; onAsk?: () => void }) {
   const [panel, setPanel] = useState<Panel>("");
   const [color, setColor] = useState<Record<string, string>>({ highlight: COLORS.highlight[0], draw: COLORS.draw[0] });
   const [done, setDone] = useState<Done | null>(null);
+  const [libAsk, setLibAsk] = useState<{ libs: LibView[]; pick: string } | null>(null);
   const [busy, setBusy] = useState("");
   const [page, setPage] = useState(0);
   const [hits, setHits] = useState<Record<string, Hit[]>>({});
@@ -88,7 +93,24 @@ export function PdfScreen({ lang, onAsk }: { lang: Lang; onAsk?: () => void }) {
     setBusy("save");
     const r = await pdfCall<Answer>("save", [tab.file.id], Object.keys(fills).length ? { fills } : {}).catch((e): Answer => ({ ok: false, refused: String(e) }));
     setBusy("");
-    setDone(r.ok ? { text: tr("pdf.saved", { name: String(r.name ?? baseName(String(r.path))) }), id: r.id as string } : { text: errText(r), bad: true });
+    setDone(r.ok ? { text: tr("pdf.saved", { name: String(r.name ?? baseName(String(r.path))) }), id: r.id as string, notes: written(tab.notes) > 0 } : { text: errText(r), bad: true });
+  }
+  // Save → "Also add my notes to a library…": asked first (it writes into Ali's library), then added
+  async function offerLibrary() {
+    const libs = await libraryList().catch(() => [] as LibView[]);
+    setLibAsk({ libs, pick: libs[0]?.id ?? "" });
+  }
+  async function addToLibrary() {
+    if (!tab || !libAsk?.pick || busy) return;
+    const lib = libAsk.libs.find((l) => l.id === libAsk.pick)!;
+    setBusy("library");
+    try {
+      const r = await pdfNotesToLibrary(tab.file.id, lib.id, written(tab.notes), tab.file.name);
+      setDone({ text: tr(r.replaced ? "pdf.lib.replaced" : "pdf.lib.added", { n: r.notes, lib: lib.name, title: r.title }) });
+      setLibAsk(null);
+    } catch (e) {
+      setDone({ text: errText({ ok: false, refused: String(e) }), bad: true });
+    } finally { setBusy(""); }
   }
   const errText = (r: Answer) => {
     const k = `pdf.err.${r.refused}`;
@@ -192,7 +214,23 @@ export function PdfScreen({ lang, onAsk }: { lang: Lang; onAsk?: () => void }) {
         <div className={"pdfdone" + (done.bad ? " bad" : "")} role="status" data-testid="pdf-done">
           <span>{done.bad ? "⚠ " : "✓ "}{done.text}</span>
           {done.id && <><button className="link" onClick={() => pdfOpenMade(done.id!, false)}>{tr("pdf.open_file")}</button><button className="link" onClick={() => pdfOpenMade(done.id!, true)}>{tr("pdf.show_folder")}</button></>}
+          {done.notes && !libAsk && <button className="link" onClick={offerLibrary} data-testid="pdf-lib-offer">{tr("pdf.lib.offer")}</button>}
           <button className="link" onClick={() => setDone(null)} aria-label={tr("pdf.dismiss")}>✕</button>
+        </div>
+      )}
+      {libAsk && tab && (
+        <div className="pdflib" role="dialog" aria-labelledby="pdflib-t" data-testid="pdf-lib-ask">
+          <b id="pdflib-t">📚 {tr("pdf.lib.title")}</b>
+          {libAsk.libs.length ? <>
+            <p>{tr(written(tab.notes) === 1 ? "pdf.lib.line.one" : "pdf.lib.line", { n: written(tab.notes), name: tab.file.name })}</p>
+            <label>{tr("pdf.lib.which")} <select value={libAsk.pick} onChange={(e) => setLibAsk({ ...libAsk, pick: e.target.value })} data-testid="pdf-lib-pick">
+              {libAsk.libs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            </select></label>
+            <div className="row">
+              <button className="gold mini" disabled={!!busy} onClick={addToLibrary} data-testid="pdf-lib-add">{busy === "library" ? tr("pdf.lib.adding") : tr("pdf.lib.add")}</button>
+              <button className="link" onClick={() => setLibAsk(null)}>{tr("pdf.lib.not_now")}</button>
+            </div>
+          </> : <div className="row"><p>{tr("pdf.lib.none")}</p><button className="link" onClick={() => setLibAsk(null)}>{tr("pdf.dismiss")}</button></div>}
         </div>
       )}
       {tab?.restored && (

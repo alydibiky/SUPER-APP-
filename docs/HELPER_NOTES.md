@@ -2,6 +2,79 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## Task 11 — PDF notes → a library (combined page S4 / U8: "Notes also to 📚 'Crane manuals' library")
+- **Status:** ✅ built and tested in this container 2026-12-08 (not yet on the PX13). Branch `helper/pdf-notes-library`,
+  made from `helper/pdf-app` 8a05dab (= the latest `ccr-5c785bb2-q58uk9` 8fb7d5f + my 4 PDF fix commits you haven't
+  merged yet): said openly, so this task doesn't clash with those fixes in the same files.
+- **What Ali gets:** after Save (Ctrl + S), when the PDF has written notes, the result line shows **"Also add my notes
+  to a library…"**. Tapping it **asks first** ("Add my notes to a library? 4 notes from “Operating manual.pdf” go into
+  the library, each with its sentence and page, so the chat can find and cite them. Adding again replaces this PDF's
+  notes there. Nothing leaves this laptop.", a Library list, **Add to library** / **Not now**). Nothing is written
+  before "Add to library". Then: "Added 4 notes to 📚 Crane manuals as “Operating manual (my notes)”. Ask the chat
+  and it cites them by page." No library yet → "make one in 📚 Libraries first".
+- **How it is built:**
+  - `library.py` new op `add_notes`: one **notes book** per PDF ("<name> (my notes)", kind `notes`, keyed by the PDF's
+    SHA-256 so adding again **replaces** it, all or nothing). Each note is its own passage `“<sentence>” — my note:
+    <words>` on a page whose label is the **PDF's page number**, so the chat's search finds the note itself and cites
+    `[Operating manual (my notes), p. 187]`; the citation check and "open the page" (text view, note marked) work as
+    for any book. A notes book never shows "file changed" and is never counted "gone" by a watched folder.
+  - `pdf_app.py` new op `notes_out`: the kept notes of **this file** (by its own SHA-256, never one the screen says),
+    in page order, empty cards left out.
+  - `pdf_app.rs` new command `pdf_notes_to_library(id, lib)`: reads `notes_out`, passes on only page / sentence /
+    words (`library_spec`, ≤ 5,000 notes, SHA checked), calls the chosen library. The screen never sends note text.
+- **Numbers:**
+  | Test | Cases | Result |
+  |---|---|---|
+  | Note → library entry, generator (page, sentence, note text exact; search finds it with the right citation; page opens with it marked; citation check passes; adding again replaces; list/scan) | 10,000 (47,893 notes, 92.2 % different shapes) | **100 %** |
+  | Held-out (seeds 9,000,001+) | 10,000 (48,141 notes, 92.3 % shapes) | **100 %** |
+  | pytest sample (seeds 5,000,011+) + 3 unit tests | 2,500 | **4/4 pass** |
+  | `notes_out` unit test; PDF pytest | — | **16 passed** |
+  | Rust `library_spec` test (only page/sentence/words pass; bad SHA, none, > 5,000, PDF refusal) | — | `cargo test pdf_app` **5/5** |
+  | Screen (light/dark × 1280/390): offer, ask text, library list, Not now changes nothing, Add → result line | 4 runs | **all pass** (`docs/img/pdf_notes_library_*.png`) |
+  | vitest; `tsc` | 314 | **313 passed, 1 skipped**; clean |
+- **Said openly (checker / generator fixes, no app change):**
+  1. The first 500 cases showed "old notes left" after adding again: my checker looked for passages of the old book
+     **number**, and SQLite gives the new notes book that same free number. Checker now compares the notes book's
+     passages with exactly the new notes.
+  2. "Page opened without the note marked": my test marked the first 200 letters, cutting a word in half; the chat
+     marks whole quoted sentences. Generator now marks whole words.
+  3. The shape share first counted 52.8 %: its key left out the PDF name and page count the generator varies; with
+     them 92.2 %. No case changed.
+- **Different from the combined page (said openly):** the page drew the choices as Save options; built as a question
+  right after Save, because Task 11 says to ask first each time. "Notes also to 📁 Notes › Cranes" is not built (there
+  is no Notes folder yet). In the chat the citation reads `[Operating manual (my notes), p. 187]` (the chat's own chip),
+  not a special "🗒 your note" chip; opening it shows the note's text with the words marked, not the PDF page picture.
+- **Shared files changed — please review:** `app/sidecar/library/library.py` (+ `add_notes` op, `op_list` file_ok
+  for notes, `op_scan` skips notes books), `app/desktop/src-tauri/src/lib.rs` (+1 handler name
+  `pdf_app::pdf_notes_to_library`), `app/desktop/src/i18n.ts` (+15 `EN` lines `pdf.lib.*`, `pdf.err.no_notes`,
+  `no_library`, `library_full`; English only). New: `app/sidecar/library/test_notes_library.py`.
+
+### Lesson (for LESSONS.md): Notes that the chat can cite like a book page
+1. **Analogy:** you write in the margin of a manual, then photocopy those margin notes, each with the line it sits
+   next to and the page number, and file the copies in the right binder on the shelf. Anyone looking in that binder
+   finds "p. 187: max 18.6 t… — my note: plan 14 t". **Real:** each note becomes a small passage in a library, on a
+   "page" labelled with the PDF's page, so the chat's search finds it and cites `[Operating manual (my notes), p. 187]`.
+2. **Key code** (`library.py`, `op_add_notes`, shortened):
+   ```python
+   fp = f"notes:{source}"                          # one notes book per PDF (its SHA-256)
+   with db:                                        # all or nothing
+       if old: delete old book and its search words  # adding again replaces, never doubles
+       title = unique_title(db, notes_title(name))  # "Operating manual (my notes)"
+       for i, page in enumerate(sorted(pages), 1):
+           insert page (label = str(page))          # the PDF's own page number = what is cited
+           for ptxt in pages[page]:                 # one passage per note: “sentence” — my note: words
+               insert passage + its search words
+   ```
+3. **Safety:** it writes into Ali's library, so the app **asks first** every time; "Not now" changes nothing. The
+   screen sends only a short file id and the library's id; Rust and Python read the notes from the store by the file's
+   own fingerprint. Only page, sentence and words reach the library (no paths). All or nothing: a failure leaves the
+   old notes as they were. Nothing leaves the laptop.
+4. **How it looks:** `docs/img/pdf_notes_library_light_1280.png`, `pdf_notes_library_dark_390.png`.
+5. **Practice task:** in `test_notes_library.py`, run `python3 -I test_notes_library.py run 1 200`. Then change
+   `NOTE_SAYS` in `library.py` to `" — note: "` and run again: which checks fail, and why is that good?
+6. **Terms:** library / مكتبة · passage / فقرة · citation / الإشارة للمصدر · all or nothing (transaction) /
+   يا كله يا بلاش · fingerprint (SHA-256) / بصمة الملف · ask first / استأذن الأول
+
 ## Task 10 — PDF: the ⏳ re-runs finished (numbers in the PDF entry below)
 - **Status:** ✅ done 2026-12-08. Branch `helper/pdf-app`, merged with the latest `ccr-5c785bb2-q58uk9` (8fb7d5f; your
   `tag_made`, preview date and "Typed" changes kept; one screenshot clash → yours taken, then all re-made).

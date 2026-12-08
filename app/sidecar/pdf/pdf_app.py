@@ -711,10 +711,23 @@ def _move_free(made: str, free: str) -> str:
     return free
 
 
+def op_notes_out(spec: dict) -> dict:
+    """Ali's kept notes of this PDF (found by its own SHA-256, not one the screen says), each with its sentence and
+    page (1 = the first), for "Also add my notes to a library…". Empty cards are left out."""
+    path = spec["path"]
+    fp = N.sha_file(path)
+    kept = [n for n in (clean_note(x) for x in N.load_notes(spec["store"], fp).get("notes", [])) if n]
+    kept.sort(key=lambda n: (n["anchor"]["page"], n["anchor"]["start"]))
+    notes = [{"page": n["anchor"]["page"] + 1, "sentence": n["anchor"]["quote"], "text": n["text"]}
+             for n in kept if n["text"].strip()]
+    return {"name": os.path.splitext(os.path.basename(path))[0], "source": fp, "notes": notes}
+
+
 OPS = {"open": op_open, "info": op_info, "render": op_render, "thumbs": op_thumbs, "search": op_search,
        "layout": lambda s: {"pages": N.page_layout(s["path"])}, "load": op_load, "keep": op_keep, "save": op_save,
        "compress": op_compress, "images": op_images, "numbers": op_numbers, "password": op_password,
-       "merge": op_files, "split": op_files, "pages": op_files, "to_word": op_to_word, "to_excel": op_to_excel}
+       "merge": op_files, "split": op_files, "pages": op_files, "to_word": op_to_word, "to_excel": op_to_excel,
+       "notes_out": op_notes_out}
 
 
 def run(spec: dict) -> dict:
