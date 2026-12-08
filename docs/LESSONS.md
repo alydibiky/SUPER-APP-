@@ -4425,3 +4425,43 @@ the phone had started (in real use, Ali taps it first).
 6. **Terms:** pipe / ماسورة (الطريق اللي البرنامجين بيكلّموا بعض منه) · encoding / ترميز (كارت الحروف) ·
    UTF-8 / الترميز اللي بيكتب كل اللغات · cp1252 / ترميز ويندوز القديم (إنجليزي وأوروبي بس) · locale / إعدادات
    اللغة في الجهاز · regression test / اختبار بيمنع الغلطة ترجع
+
+
+## Lesson 89 — Whose code is inside the app, and is it safe to sell? (كود مين جوّه البرنامج، وينفع نبيعه؟)
+
+1. **Analogy:** a builder uses bricks from many factories. Each brick carries a stamp: "free, just keep my name on
+   it" (MIT), "free, keep my name and my notice" (Apache), or "free only if your whole building is free too"
+   (GPL). Before selling the building, someone walks through it, reads every stamp, and pins a list in the lobby.
+   **Real:** the Windows app is made of 443 open-source parts: 421 Rust crates, 15 Python parts, 6 screen
+   packages and the llama.cpp engine. `scripts/licences.py` finds every part the installer really ships, reads
+   each part's own licence file (Python wheels are downloaded by their pinned address and their fingerprint
+   (SHA-256) is checked first), and writes `app/desktop/public/licences.json`. That file feeds the "Open-source
+   licences" screen. Today: 443 parts, 0 not safe.
+2. **Key code** (`scripts/licences.py`, the safety rule):
+   ```python
+   # "MIT OR Apache-2.0": one safe choice is enough        → safe
+   # "Apache-2.0 AND BSD-3-Clause": every part must be safe → safe
+   # "GPL-2.0 WITH Classpath-exception": GPL decides        → NOT safe
+   # "MIT/Apache-2.0" (old spelling) means OR; unknown words → NOT safe
+   def safe(expr): ...                 # a small reader of these sentences (SPDX expressions)
+   def problems(doc):                  # every part that is not safe, or ships no licence text
+       ...
+   # python3 scripts/licences.py --check   → fails if the list is out of date or anything is not safe
+   ```
+3. **Safety:** money and law. One GPL part could force the whole app to be given away, so the check fails on
+   GPL, AGPL, SSPL, "non-commercial" (CC-BY-NC) and BUSL, and on any word it doesn't know (unknown = not
+   safe, never guessed). Downloads are checked by fingerprint, so a changed file can't sneak in. Wheels are kept
+   in `.wheels/` (not in git). Tests (`scripts/test_licences.py`): hand-picked examples, 2,500 random licence
+   sentences (0 wrong, 76 % different shapes; 10,000 with a new seed: 0 wrong), and a check that the saved list
+   matches the app. Breaking the AND rule or the WITH rule makes the tests fail.
+4. **How it looks:** the screen is not built yet. Ali picks where it goes (A1–A4) on
+   https://claude.ai/artifact/Tr3reGLRxC9Hsggar9DN2q.
+   ```
+   Cargo.lock + npm + python lock + llama.cpp ──► licences.py ──► licences.json (443 parts, 318 texts) ──► screen
+                                                        └── --check: any GPL / unknown? ──► build stops
+   ```
+5. **Practice task:** run `python3 -c "import sys; sys.path.insert(0,'scripts'); import licences as l;
+   print(l.safe('MIT OR GPL-3.0'), l.safe('MIT AND GPL-3.0'))"`. Guess the two answers first.
+6. **Terms:** licence / رخصة (شروط استخدام الكود) · open source / كود مفتوح · permissive / رخصة سمحة (خد واستخدم
+   واذكر اسمي) · copyleft / رخصة "لازم تفتح كودك إنت كمان" · SPDX / طريقة موحّدة لكتابة اسم الرخصة · checksum
+   (SHA-256) / بصمة الملف · dependency / مكتبة البرنامج معتمد عليها
