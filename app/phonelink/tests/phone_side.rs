@@ -189,7 +189,15 @@ fn one(seed: u64, shapes: &mut std::collections::HashSet<String>) -> Result<(), 
                 let before = { let c = core.lock().unwrap(); (c.mine.clone(), c.queue.clone(), c.saved.clone()) };
                 core = Mutex::new(PhoneCore::open(&dir));
                 let after = { let c = core.lock().unwrap(); (c.mine.clone(), c.queue.clone(), c.saved.clone()) };
-                if before != after { return Err("lost something over a restart".into()); }
+                if before != after {
+                    // say exactly what differs, so a rare failure can be read from its message
+                    let j = |v: &dyn erased::Ser| v.json();
+                    let parts = [("mine", j(&before.0), j(&after.0)), ("queue", j(&before.1), j(&after.1)), ("saved", j(&before.2), j(&after.2))];
+                    let (part, b, a) = parts.iter().find(|(_, b, a)| b != a).cloned().unwrap_or(("?", String::new(), String::new()));
+                    let k = b.chars().zip(a.chars()).take_while(|(x, y)| x == y).count();
+                    let near = |t: &str| t.chars().skip(k.saturating_sub(80)).take(200).collect::<String>();
+                    return Err(format!("lost something over a restart: {part}: before …{}… after …{}…", near(&b), near(&a)));
+                }
             }
             6 => {
                 // a batch of site photos (S5); some can be made smaller (D5), some are big
@@ -306,6 +314,11 @@ fn one(seed: u64, shapes: &mut std::collections::HashSet<String>) -> Result<(), 
     Ok(())
 }
 
+mod erased {
+    pub trait Ser { fn json(&self) -> String; }
+    impl<T: serde::Serialize> Ser for T { fn json(&self) -> String { serde_json::to_string(self).unwrap_or_default() } }
+}
+
 fn run(from: u64, n: u64) -> (u64, Vec<(u64, String)>, f64) {
     let mut shapes = std::collections::HashSet::new();
     let mut bad = vec![];
@@ -405,5 +418,25 @@ fn photo_and_file_rules() {
     assert_eq!(c.wifi_waiting(), 1);
     c.send_all_now(11);
     assert_eq!(c.next_send(11).map(|x| x.0), Some(f.clone()));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Found by the 40,000-day hunt (4 days failed): when the line came back, a file kept for Wi-Fi was made ready in
+/// memory only; after the app restarted it waited out its old retry time again. Now "line back" is saved at once.
+#[test]
+fn line_back_is_saved_for_what_waits_for_wifi() {
+    let dir = std::env::temp_dir().join(format!("ps_lineback_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut c = PhoneCore::open(&dir);
+    c.set_way("tunnel");
+    let big = vec![7u8; (superapp_phonelink::phone_side::WIFI_OVER + 1) as usize];
+    let id = c.add_file("Load chart 100t.pdf", &big, 1_000).unwrap();
+    c.queue.failed(&id, 2_000); // the line dropped: try again later
+    let later = c.queue.items.iter().find(|i| i.id == id).unwrap().next_ms;
+    assert!(later > 3_000);
+    c.online(3_000);
+    drop(c);
+    let c = PhoneCore::open(&dir);
+    assert_eq!(c.queue.items.iter().find(|i| i.id == id).unwrap().next_ms, 3_000, "the restart keeps 'may go now'");
     let _ = std::fs::remove_dir_all(&dir);
 }

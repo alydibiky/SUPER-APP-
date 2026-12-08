@@ -70,8 +70,11 @@ impl Queue {
         }
     }
     /// The line is back: everything waiting may be tried at once.
-    pub fn online(&mut self, now: u64) {
-        for i in self.items.iter_mut().filter(|i| i.state == State::Waiting) { i.next_ms = i.next_ms.min(now); }
+    /// The line is back: everything waiting may go now. True when anything changed (the caller saves it).
+    pub fn online(&mut self, now: u64) -> bool {
+        let mut changed = false;
+        for i in self.items.iter_mut().filter(|i| i.state == State::Waiting && i.next_ms > now) { i.next_ms = now; changed = true; }
+        changed
     }
     /// "3 voice notes written · 1 answer ready" for the items done and not yet told; marks them told.
     pub fn tell(&mut self) -> Option<String> {

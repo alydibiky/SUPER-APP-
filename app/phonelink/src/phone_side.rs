@@ -342,6 +342,10 @@ impl PhoneCore {
     }
 
     /// D5: "Send all now on 4G".
+    /// The line is back: what waits may go now, and that is saved at once (a file kept for Wi-Fi stays waiting, so
+    /// no reply would save it; without this a restart brought back its old retry time).
+    pub fn online(&mut self, now: u64) { if self.queue.online(now) { self.keep(); } }
+
     pub fn send_all_now(&mut self, now: u64) {
         self.mine.all_now = true;
         self.queue.online(now);
@@ -656,7 +660,7 @@ where
         if let Ok(r) = send(body).await { line = Line::Connected; core.lock().unwrap().on_sync(r, now); }
     }
     // a line again: everything waiting may go now
-    if line == Line::Connected { core.lock().unwrap().queue.online(now); }
+    if line == Line::Connected { core.lock().unwrap().online(now); }
     let mut sent = 0;
     loop {
         let next = core.lock().unwrap().next_send(now);

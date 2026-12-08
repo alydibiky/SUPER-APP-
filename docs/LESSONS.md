@@ -4683,6 +4683,8 @@ if complete && (b.note.is_empty()                            // first time: do t
 - **Size:** at most 22 MB per file, and 60 photos per batch (one report). Bigger is refused before it is read.
 - **Nothing is sent twice:** the same request again (a lost reply) gets the same answer back.
 
+**A bug that showed only 4 times in 40,000 test days:** when the line came back, the phone made every waiting item "ready now" in memory, and saved it only when the item was sent. A big file waiting for Wi-Fi isn't sent, so a restart brought back its old retry time. The fix is one line in the shared place: save whenever "line back" changes something. Lesson: a rare failure is still a real bug. Make its message say exactly what differs, then run enough cases to catch it again.
+
 ### 4. How it looks
 `docs/img/mobile_photos_light_390.png` (site name + 4 choices), `mobile_home_dark_390.png` (waiting list, "Send all now on 4G (22.8 MB)"), `mobile_files_dark_390.png`, `mobile_backs_light_390.png` (files that came with the answer), and the laptop's `phone_arrived_light_1280.png` / `phone_arrived_dark_390.png`.
 ```
