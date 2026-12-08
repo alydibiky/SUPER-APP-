@@ -1,0 +1,11 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "resources": {
+      "engine/": "engine/",
+      "engine-cpu/": "engine-cpu/",
+      "python/": "python/",
+      "sidecar/": "sidecar/"
+    }
+  }
+}

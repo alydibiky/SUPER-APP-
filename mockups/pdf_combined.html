@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF app: your picks together</title>
+<meta name="claude:search" content="Combined mock-up of a desktop PDF app built from chosen options: an Edge-style PDF reader with tabs, writing, typing, filling and signing on pages, notes placed beside their sentence in a widened margin, notes restored neatly when the file is opened again, a page grid with tools, and PDF to Word and Excel conversion that keeps the layout. A What I understood checklist sits next to it with a copy button.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: the combined page for Ali’s PDF picks (R5 W5 N5 E4 C3 C4), same look as pdf_options.html
+   IDEA one PDF window that behaves like Edge’s reader, with Ali’s extras (notes beside the sentence, neat on reopen)
+   PICTURE six screens of the same window + phone, each next to its “What I understood” lines
+   COLOUR N5: white glass + gold buttons by day, Nile teal-black by night, coral for "needs you"
+   TYPE IBM Plex Sans + IBM Plex Sans Arabic
+   LAYOUT each step: mock-ups left, understood lines with tick + note right; OK at the end; sticky picks bar */
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.12));--blue:light-dark(#2563eb,#7aa7ff);--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--paper:light-dark(#fffdf8,#f4f1ea);--pink:#e11d48;--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:130px}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:26px;margin:48px 0 4px;line-height:1.2}
+.gd{color:var(--mute);margin:0;max-width:80ch}
+.lead{max-width:72ch;color:var(--mute);margin:0}
+button{font:inherit;cursor:pointer}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.fact b{display:block;font-size:20px}
+.opt{margin-top:30px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:8px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:21px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold)}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 8px;max-width:80ch}
+.lic{font-size:13px;color:var(--teal);margin:0 0 12px}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.oh input:focus-visible,#copy:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* desktop + phone side by side */
+.dv{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:16px;align-items:start}
+.cap{font-size:12px;color:var(--mute);margin:0 0 4px}
+/* the app window */
+.w{display:grid;grid-template-columns:56px 180px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{grid-row:1/3;background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff}
+.sd{background:var(--side);color:#dcecea;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.sd .nb{background:#e9b949;color:#1a1406;border-radius:9px;text-align:center;padding:7px;font-weight:600}
+.sd small{color:#8fb3b0;margin-top:8px;font-size:12px}
+.sd span{padding:6px 8px;border-radius:7px}
+.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:14px;display:flex;flex-direction:column;gap:12px;min-height:400px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}
+.st b{color:var(--teal)}
+/* the phone */
+.ph{border:8px solid #0b1a1e;border-radius:30px;background:var(--glow);overflow:hidden;font-size:12px;box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.ph .pt{display:flex;justify-content:space-between;padding:6px 14px 2px;font-size:11px;color:var(--mute)}
+.ph .pb{background:var(--win);margin:4px;border-radius:18px;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:380px}
+.ph .pg{font-size:9px;padding:10px}
+.ph .tb span{padding:3px 7px;font-size:11px}
+.ph .card{overflow-x:auto}.ph .xl{font-size:9px}.ph .xl td,.ph .xl th{padding:2px 3px}.ph .pg{padding-bottom:18px}
+/* shared pieces */
+.tb{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tb span{border:1px solid var(--line);border-radius:8px;padding:4px 9px;background:var(--win);white-space:nowrap}
+.tb span.on{background:var(--gold2);border-color:var(--gold);font-weight:600}
+.btn{border:0;border-radius:9px;padding:7px 13px;min-height:34px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap;display:inline-flex;align-items:center}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.sub{color:var(--mute);font-size:13px}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;white-space:nowrap}
+.t-ok{background:var(--teal2);color:var(--teal)}.t-warn{background:var(--coral2);color:var(--coral)}.t-dl{background:var(--gold2);color:var(--gold)}
+.check{font-size:13px;padding:8px 10px;border-radius:9px;background:var(--teal2);color:var(--teal)}
+.warnc{border:1px solid var(--coral);background:var(--coral2);border-radius:12px;padding:8px 12px;font-size:13px}
+.card{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:10px}
+.split{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;align-items:start}
+.split3{display:grid;grid-template-columns:70px minmax(0,1fr);gap:10px;align-items:start}
+.thumbs{display:flex;flex-direction:column;gap:6px}
+.thumbs i{display:block;height:80px;border-radius:4px;background:var(--paper);border:1px solid var(--line);font-style:normal;font-size:10px;color:#6b7c7e;padding:4px}
+.thumbs i.on{outline:2px solid var(--gold)}
+.grid6{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:10px}
+.grid6 i{height:118px;border-radius:5px;background:var(--paper);border:1px solid var(--line);font-style:normal;font-size:10px;color:#4b5a5c;padding:6px;position:relative}
+.grid6 i b{position:absolute;inset-block-end:4px;inset-inline-start:6px;font-weight:500}
+.grid6 i.mv{outline:2px dashed var(--gold);transform:rotate(-3deg)}
+.grid6 i.x{opacity:.35}
+/* the PDF page */
+.pg{background:var(--paper);color:#1d2a2c;border-radius:6px;border:1px solid rgba(0,0,0,.1);box-shadow:0 4px 14px rgba(0,0,0,.12);padding:16px 18px;font-size:12px;line-height:1.5;position:relative}
+.pg h4{margin:0 0 2px;font-size:14px}
+.pg .pn{position:absolute;inset-block-end:5px;inset-inline-end:10px;font-size:10px;color:#7a8789}
+.pg table{width:100%;border-collapse:collapse;margin-top:8px}
+.pg th,.pg td{border-bottom:1px solid #d7dcdc;padding:3px 4px;text-align:start}
+.pg td.r,.pg th.r{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pg tr.tot td{font-weight:700;border-top:2px solid #1d2a2c}
+.fld{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:4px 8px;margin-top:6px}
+.fld span:nth-child(odd){color:#5c6b6d}
+.box{border-bottom:1px solid #9aa5a6;min-height:16px}
+.box.fill{color:#1d4ed8;font-family:"Segoe Print","Comic Sans MS",cursive}
+.box.typed{color:#0f766e;font-weight:600}
+.box.sel{background:rgba(233,185,73,.25);outline:1px solid #c99a1d}
+.ink{color:#1d4ed8;font-family:"Segoe Print","Comic Sans MS",cursive}
+.hl{background:rgba(233,185,73,.55)}
+.circ{border:2px solid var(--pink);border-radius:50%;padding:0 4px}
+.sticky{position:absolute;background:#fde68a;color:#3b2f05;border-radius:4px;padding:4px 7px;font-size:11px;box-shadow:0 3px 8px rgba(0,0,0,.2);max-width:12em}
+.pin{position:absolute;width:20px;height:20px;border-radius:50%;background:#e9b949;color:#1a1406;font-size:11px;display:grid;place-items:center;font-weight:700}
+.sig{font-family:"Segoe Script","Brush Script MT",cursive;font-size:18px;color:#1d4ed8}
+.stamp{display:inline-block;border:2px solid #b91c1c;color:#b91c1c;border-radius:6px;padding:0 6px;font-size:10px;font-weight:700;transform:rotate(-6deg)}
+.ask{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--soft)}
+.you{align-self:flex-end;background:var(--gold2);border:1px solid color-mix(in srgb,var(--gold) 35%,transparent);border-radius:12px;padding:6px 10px;max-width:90%}
+.cite{display:inline-flex;gap:4px;border:1px solid var(--teal);background:var(--teal2);color:var(--teal);border-radius:999px;padding:0 8px;font-size:12px;white-space:nowrap}
+.ar{direction:rtl;text-align:right;font-family:"IBM Plex Sans Arabic","IBM Plex Sans",sans-serif}
+.nt{border-inline-start:3px solid var(--gold);padding:4px 8px;background:var(--soft);border-radius:6px;display:flex;flex-direction:column;gap:2px}
+.tool{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--soft);display:flex;flex-direction:column;gap:4px}
+.tool b{font-size:15px}
+.dests{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.dest{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--soft)}
+.dest.on{border-color:var(--gold);background:var(--gold2)}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.meter{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.5em;gap:6px 10px;align-items:center;font-size:13px}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}.bar>i{display:block;height:100%;background:var(--gold)}
+.xl{font-variant-numeric:tabular-nums;width:100%;border-collapse:collapse;font-size:12px}
+.xl td,.xl th{border:1px solid var(--line);padding:3px 6px}.xl th{background:var(--soft);font-weight:500;color:var(--mute)}.xl td.r{text-align:end}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#copy{min-height:44px}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:24px;max-width:90ch}
+@media(max-width:1000px){.dv{grid-template-columns:minmax(0,1fr)}.ph{max-width:290px}}
+@media(max-width:860px){.w{grid-template-columns:48px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(max-width:600px){.split,.cmp,.split3{grid-template-columns:minmax(0,1fr)}.split3 .thumbs{display:none}.mn{padding:10px}.hide-s{display:none}}
+</style>
+<style>
+h3{font-size:22px;margin:0 0 6px;line-height:1.2}
+.lay{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:22px;align-items:start;margin-top:40px}
+.und{border:1px solid var(--gold);background:var(--gold2);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.und h4{margin:0;font-size:15px}
+.ul{display:flex;flex-direction:column;gap:4px}
+.ul label{display:flex;gap:10px;align-items:flex-start;cursor:pointer;font-size:15px}
+.ul input[type=checkbox]{width:20px;height:20px;margin-top:2px;flex:none;accent-color:#c99a1d}
+.ul .note{min-height:44px;margin-top:2px;font-size:14px}
+.ask2{font-size:13px;color:var(--coral)}
+.okbox{border:2px solid var(--gold);border-radius:14px;padding:16px;background:var(--win);margin-top:40px;display:flex;flex-direction:column;gap:8px}
+.okbox label{display:flex;gap:10px;align-items:center;font-size:20px;font-weight:600;cursor:pointer}
+.okbox input{width:24px;height:24px;accent-color:#c99a1d}
+/* Edge-like reader chrome */
+.etabs{display:flex;gap:2px;align-items:flex-end;overflow-x:auto;margin:-14px -14px 0;padding:8px 10px 0;background:light-dark(#dfe9e6,#0b1b1f)}
+.etabs span{flex:none;padding:6px 12px;border-radius:8px 8px 0 0;font-size:12px;white-space:nowrap;color:var(--mute)}
+.etabs span.on{background:var(--win);color:var(--ink);font-weight:600}
+.etb{display:flex;flex-wrap:wrap;gap:2px;align-items:center;border-bottom:1px solid var(--line);margin:0 -14px;padding:4px 10px;background:var(--win)}
+.etb span{padding:4px 8px;border-radius:6px;font-size:12px;white-space:nowrap}
+.etb span.on{background:var(--gold2);outline:1px solid var(--gold);font-weight:600}
+.etb i{width:1px;height:18px;background:var(--line);margin:0 4px}
+.canvas{background:light-dark(#e4e8e8,#1d2628);margin:0 -14px -14px;padding:16px;display:flex;justify-content:center;min-height:330px}
+.canvas>*{width:min(100%,520px)}
+.canvas.wide>*{width:100%}
+.zoom{font-size:11px;color:var(--mute);text-align:center;margin-top:6px}
+/* notes beside their sentence */
+.lane{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,15em);gap:0 0;background:var(--paper);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.12);color:#1d2a2c;font-size:12px;line-height:1.55;overflow:hidden}
+.lane.plain{grid-template-columns:minmax(0,1fr)}.lane.plain .m{display:none}
+.lane .t{padding:4px 14px 4px 18px}
+.lane .t:first-child{padding-top:14px}
+.lane .m{background:light-dark(#f3efe4,#e9e4d6);border-inline-start:1px dashed #c9bf9f;padding:4px 10px;position:relative}
+.lane h4{margin:0;font-size:14px}
+.ncard{background:#fff;border:1px solid #e2d6ab;border-inline-start:3px solid #c99a1d;border-radius:6px;padding:4px 8px;font-size:11.5px;color:#2b2a22;position:relative}
+.ncard::before{content:"";position:absolute;inset-inline-start:-14px;top:12px;width:11px;border-top:1px dashed #c99a1d}
+.ncard small{display:block;color:#7a6f4f;font-size:10px}
+.ncard.hand small::after{content:" · ✎ tap to see my handwriting"}
+.sent{background:rgba(233,185,73,.42);border-radius:2px}
+.lane .ar{font-size:12px}
+.banner{border:1px solid var(--teal);background:var(--teal2);color:var(--teal);border-radius:10px;padding:8px 12px;font-size:13px}
+.saveas{display:grid;gap:6px;font-size:13px}
+.saveas span{border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:var(--soft)}
+.saveas span.on{border-color:var(--gold);background:var(--gold2);font-weight:600}
+.lm{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.2em;gap:6px 10px;align-items:center;font-size:13px}
+.lm b{text-align:end;font-variant-numeric:tabular-nums}
+.ovl{position:relative}
+.ovl .grid{position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0 23px,rgba(15,118,110,.18) 23px 24px),repeating-linear-gradient(90deg,transparent 0 23px,rgba(15,118,110,.18) 23px 24px);border-radius:6px;pointer-events:none}
+.lay .dv{grid-template-columns:minmax(0,1fr)}.lay .ph{max-width:300px}
+.lay .w{grid-template-columns:56px minmax(0,1fr)}.lay .sd{display:none}.lay .st{grid-column:2/3}
+.ph .lane,.lane.narrow{grid-template-columns:minmax(0,1fr)}.ph .lane .m,.lane.narrow .m{border-inline-start:0;padding:0 10px 6px}.ph .lane .m:empty{display:none}.ph .ncard::before{display:none}
+@media(max-width:1000px){.lay{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.lane{grid-template-columns:minmax(0,1fr)}.lane .m{border-inline-start:0;border-top:1px dashed #c9bf9f;padding:6px 10px}.ncard::before{display:none}.lm{grid-template-columns:minmax(0,1fr) 4em}.lm .bar{display:none}}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <h1>PDF app: your picks together</h1>
+  <p class="lead">You picked <b>R5</b> (all-in-one reader), <b>W5</b> (one toolbar), <b>N5</b> (notes panel, you choose where to save), <b>E4</b> (pages + tools), <b>C3</b> (PDF → Word with a page-by-page check) and <b>C4</b> (tables → Excel), with your notes. Below is how they work together, one step at a time. Tick each line I understood right, write a note where I got it wrong, then tick <b>OK</b> at the end. I build only after your OK.</p>
+  <div class="facts" id="facts"></div>
+  <div id="steps"></div>
+  <div class="okbox"><label><input type="checkbox" data-c="OK"> OK: build exactly this</label><div class="sub">Or write what to change:</div><textarea class="note" data-n="OK" placeholder="What to change (optional)" aria-label="Note for OK"></textarea></div>
+  <p class="sample" id="sample"></p>
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<script>
+{
+const Q=[["100 t mobile crane, with fuel","6 days",950],["Operator + rigger","6 days",120],["Mobilisation + demobilisation","1 trip",400]];
+const qty=s=>parseInt(s,10);
+const QT=Q.reduce((s,r)=>s+qty(r[1])*r[2],0);
+const fmt=n=>n.toLocaleString("en-US");
+const quote=(small,extra="")=>`<div class="pg"><h4>Crane Rental Quotation Q-2026-114</h4><div style="color:#5c6b6d">To: Al-Sayer Group · Site: Ahmadi GC-15 · 07-12-2026</div><table><thead><tr><th>Item</th><th class="${small?"hide-s":""}">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>${Q.map(r=>`<tr><td>${r[0]}</td><td class="${small?"hide-s":""}">${r[1]}</td><td class="r">${r[2]}</td><td class="r">${fmt(qty(r[1])*r[2])}</td></tr>`).join("")}<tr class="tot"><td colspan="${small?2:3}">Total</td><td class="r">${fmt(QT)} KWD</td></tr></tbody></table>${extra}<span class="pn">p. 1 / 2</span></div>`;
+const filled={no:"LP-55871",loc:"Ahmadi GC-15",eq:"100 t mobile crane",valid:"09-12-2026 06:00–18:00"};
+const permit=(f,extra="")=>`<div class="pg"><h4>KOC Work Permit: Lifting operation</h4><div style="color:#5c6b6d">Permit-to-work · Section B: Contractor</div><div class="fld"><span>Permit no.</span><span class="box typed">${f.no}</span><span>Location</span><span class="box typed">${f.loc}</span><span>Equipment</span><span class="box typed sel">${f.eq}</span><span>Valid</span><span class="box typed">${f.valid}</span><span>Contractor sign</span><span class="box"><span class="sig">Ali</span></span></div>${extra}<span class="pn">p. 1 / 1</span></div>`;
+
+const side=`<div class="sd"><span class="nb">+ New chat</span><small>Chats</small><span>Quote Al-Sayer</span><small>Features</small><span>📚 Libraries</span><span>🎙 Transcriber</span><span class="on">📄 PDF</span><span>Models</span><span>Settings</span></div>`;
+const win=(body,st)=>`<div><p class="cap">Desktop</p><div class="w"><div class="rl"><i style="background:#946b00">S</i><i style="background:#0f766e">☰</i><i style="background:#2563eb">✦</i></div>${side}<div class="mn">${body}</div><div class="st"><span>Engine <b>ready</b></span>${st||""}<span>Everything on this laptop</span></div></div></div>`;
+const phone=body=>`<div><p class="cap">Phone</p><div class="ph"><div class="pt"><span>9:41</span><span>Super App</span></div><div class="pb">${body}</div></div></div>`;
+const both=(d,p,st)=>`<div class="dv">${win(d,st)}${phone(p)}</div>`;
+const TABS=["Q-2026-114.pdf","KOC permit.pdf","Operating manual.pdf"];
+const tabs=on=>`<div class="etabs">${TABS.map(t=>`<span class="${t===on?"on":""}">📄 ${t} ✕</span>`).join("")}<span>+</span></div>`;
+const TB=[["☰ Contents","🔍 Search"],["− 100 % +","⟲ Rotate","▭ Page view"],["🔊 Read aloud"],["▍ Highlight ▾","✎ Draw ▾","⌫ Erase","T Add text"],["☐ Fill","✍ Sign","🗒 Note"],["✦ Ask","⊞ Organise","⇄ Convert"],["💾 Save","⋯"]];
+const etb=on=>`<div class="etb">${TB.map(g=>g.map(t=>`<span class="${t===on?"on":""}">${t}</span>`).join("")).join("<i></i>")}</div>`;
+const ptb=on=>`<div class="tb">${["☰","✎","T","✍","🗒","⋯"].map(t=>`<span class="${t===on?"on":""}">${t}</span>`).join("")}</div>`;
+
+/* the manual page, each sentence with (maybe) its note beside it */
+const ROWS=[
+ ["h","7.3 Load chart, main boom",""],
+ ["Before every lift, check the counterweight shown on the display matches the chart in use.",""],
+ ["With 21 t counterweight and outriggers fully out, the crane lifts <span class='sent'>18.6 t at 12 m radius with the 36.4 m boom</span>.","n1"],
+ ["Never set up on soft ground without load-spreading pads under every outrigger float.","n2"],
+ ["Wind above 9.8 m/s (35 km/h): stop lifting and lower the load.","n3"],
+ ["Values include the hook block (450 kg); subtract slings and shackles from the table value.",""]];
+const NOTES={
+ n1:["Typed · 07-12-2026","At GC-15 we lift 14 t at 12 m: 75 % of the 18.6 t allowed."],
+ n2:["Typed · 07-12-2026",`<span class="ar">الأرض طرية عند الركن الشمالي، ألواح 1.2 متر</span>`],
+ n3:["Handwritten · 07-12-2026","Check the wind on site before the 7 am lift"]};
+const lane=(neat)=>`<div class="lane">${ROWS.map(([t,n])=>t==="h"?`<div class="t"><h4>${n}</h4><span style="color:#5c6b6d;font-size:11px">100 t mobile crane · operating manual · p. 187 / 412</span></div><div class="m"></div>`:`<div class="t">${t}</div><div class="m">${n?`<div class="ncard ${n==="n3"&&neat?"hand":""}"><small>${NOTES[n][0]}</small>${n==="n3"&&!neat?`<span class="ink" style="font-size:13px">${NOTES[n][1]}</span>`:NOTES[n][1]}</div>`:""}</div>`).join("")}</div>`;
+
+const S1=()=>both(`${tabs("Operating manual.pdf")}${etb("")}<div class="canvas"><div>${lane(true).replace('class="lane"','class="lane plain"')}<div class="zoom">Page 187 of 412 · scroll for more · Ctrl + F search · Ctrl + S save · Ctrl + P print</div></div></div>`,`${ptb("")}<div class="pg" style="font-size:10px"><h4>7.3 Load chart, main boom</h4>With 21 t counterweight and outriggers fully out, the crane lifts 18.6 t at 12 m…<span class="pn">187 / 412</span></div><div class="sub">Tabs become a list · ⋯ holds Read aloud, Rotate, Organise, Convert</div>`,"<span>3 PDFs open</span>");
+const S2=()=>both(`${tabs("KOC permit.pdf")}${etb("☐ Fill")}<div class="canvas">${permit(filled,`<div style="margin-top:6px"><span class="stamp">COMPANY STAMP</span> <span class="ink">rigger: Hany ✓</span></div>`)}</div>`,`${ptb("✍")}${permit(filled)}<div class="row"><span class="btn">Next box</span><span class="btn g">Place signature</span></div>`);
+const S3=()=>both(`${tabs("Operating manual.pdf")}${etb("🗒 Note")}<div class="canvas wide"><div>${lane(false)}<div class="zoom">The page moved left and its margin grew so no note covers the text · each note sits beside its sentence</div></div></div>`,`${ptb("🗒")}${lane(false)}<div class="sub">On the phone each note sits right under its sentence</div>`);
+const S4=()=>both(`${tabs("Operating manual.pdf")}<div class="banner">Opened again 10-12-2026 · restored: 3 notes, 1 highlight, signature on KOC permit · everything where you left it</div><div class="canvas wide"><div>${lane(true)}</div></div><div class="two" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px"><div class="saveas"><b>💾 Save (Ctrl + S)</b><span class="on">This file in the app: new version “Operating manual (notes).pdf”, original kept</span><span>Notes also to 📁 Notes › Cranes › 100 t</span><span>Notes also to 📚 “Crane manuals” library</span></div><div class="ask"><div class="you">What load did we plan at GC-15?</div><div>14 t at 12 m, 75 % of the 18.6 t allowed. <span class="cite">🗒 your note · p. 187</span></div></div></div>`,`<div class="banner">Restored: 3 notes</div>${lane(true)}`);
+const PG=[["Quote p.1",""],["Quote p.2",""],["Terms","mv"],["Permit",""],["Blank","x"],["Load chart",""]];
+const grid=n=>`<div class="grid6">${PG.slice(0,n).map(([t,c],i)=>`<i class="${c}">${t}<b>${i+1}${c==="x"?" · delete?":""}</b></i>`).join("")}</div>`;
+const S5=()=>both(`${tabs("Q-2026-114.pdf")}${etb("⊞ Organise")}<div class="tb"><span class="on">Pages</span><span>Merge</span><span>Split</span><span>Compress</span><span>Pictures → PDF</span><span>Page numbers</span><span>Password</span></div>${grid(6)}<div class="row"><span class="btn">Save as new file</span><span class="btn g">Undo</span><span class="sub">The original stays as it was</span></div>`,`<div class="tb"><span class="on">Pages</span><span>Tools</span></div>${grid(4)}`);
+const LM=[["Page size + margins",100],["Fonts + sizes + bold",100],["Columns + table widths",99.4],["Same words on each line",100],["Page breaks",100],["Logo + stamp position",98.9]];
+const word=quote().replace("p. 1 / 2","Word · p. 1 / 2"); // the same layout as the PDF: that is the point (U10)
+const xl=`<table class="xl"><thead><tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr></thead><tbody>${Q.map((r,i)=>`<tr><th>${i+2}</th><td>${r[0]}</td><td class="r">${qty(r[1])}</td><td class="r">${r[2]}</td><td class="r">=B${i+2}*C${i+2}</td></tr>`).join("")}<tr><th>5</th><td><b>Total</b></td><td></td><td></td><td class="r"><b>=SUM(D2:D4)</b></td></tr></tbody></table>`;
+const S6=()=>both(`${tabs("Q-2026-114.pdf")}${etb("⇄ Convert")}<div class="tb"><span class="on">Word</span><span>Excel (tables)</span></div><div class="cmp"><div class="ovl">${quote()}<span class="grid"></span></div><div class="ovl">${word}<span class="grid"></span></div></div><div class="card"><b>Layout check, page 1 (example)</b><div class="lm" style="margin-top:6px">${LM.map(([t,v])=>`<span>${t}</span><div class="bar"><i style="width:${v}%"></i></div><b>${v} %</b>`).join("")}</div></div><div class="warnc"><b>Fixed before you see it:</b> page 1 logo was 2 mm lower in Word → moved back; “4OO” (letter O) read as 400 → fixed. Numbers re-added by code: 5,700 + 720 + 400 = 6,820 ✓. Page 2: same ✓</div><div class="card">${xl}<div class="check" style="margin-top:6px">✓ Excel formulas give 6,820, the same as the PDF</div></div>`,`${word}<div class="lm"><span>Layout match</span><b>99.7 %</b></div><div class="check">✓ Same layout · 6,820 ✓</div><span class="btn">Save as Word</span>`);
+
+const STEPS=[
+ {h:"1 · Reading, like Microsoft Edge",v:S1,u:[
+  ["U1","The reader looks and works like Edge’s PDF reader: tabs on top, then one toolbar in Edge’s order: Contents, Search, zoom, Rotate, Page view, Read aloud, Highlight, Draw, Erase, Add text."],
+  ["U2","Edge’s keys work the same: Ctrl + F search, Ctrl + S save, Ctrl + P print, Ctrl + scroll to zoom."],
+  ["U3","Our extras sit in the same bar: Fill, Sign, Note, then ✦ Ask, Organise, Convert. (We copy how Edge works, not its logos or icons.)"]]},
+ {h:"2 · Write, type, fill and sign everything",v:S2,u:[
+  ["U4","One toolbar for everything on the page: type text, fill the form’s boxes, pen and highlighter, shapes, signature and company stamp, and change printed text."]]},
+ {h:"3 · Notes beside their sentence, with space",v:S3,u:[
+  ["U5","A note is joined to its exact sentence (not just the page). It sits in the margin at the same height, with a thin line to the highlighted sentence."],
+  ["U6","“Given space”: the page moves over and the margin grows, so notes never cover the text. Long notes push the next note down. On the phone each note sits under its sentence."]],ask:"Is this what you meant by “next to its sentence and given space”?"},
+ {h:"4 · Open it next time: everything neat, and saving",v:S4,u:[
+  ["U7","Next time you open the PDF, every note, highlight, drawing and signature comes back in the same place, written neatly: typed notes in tidy boxes, and handwriting also shown as neat typed text (your own handwriting is kept; tap to see it)."],
+  ["U8","Save (Ctrl + S) never overwrites the original: it saves a new version inside the app, and you can also send the notes to a Notes folder or a library, where the AI finds and cites them."]],ask:"Is “written neatly” the handwriting turned into typed text, as shown?"},
+ {h:"5 · Pages and tools",v:S5,u:[
+  ["U9","Organise shows a page grid (drag, rotate, delete, insert) with Merge, Split, Compress, Pictures → PDF, Page numbers and Password beside it. Always saved as a new file."]]},
+ {h:"6 · PDF → Word (layout first) and tables → Excel",v:S6,u:[
+  ["U10","Most important: the Word file looks the same as the PDF: same page size and margins, fonts and sizes, bold, columns and table widths, the same words on each line, the same page breaks, logos and stamps in the same place."],
+  ["U11","Each page is checked as a picture against the PDF page and gets a layout score; the app fixes differences itself and lists any page it couldn’t make the same, before you see the file. Money is re-added by code."],
+  ["U12","Tables can also go to Excel with real formulas, checked against the PDF’s totals."]]}];
+
+const M={facts:[["Your picks","R5 · W5 · N5 · E4 · C3 · C4"],["Quote total, re-added by code",fmt(QT)+" KWD"],["Original PDF","never overwritten"],["Runs","on this laptop, offline"]],
+ sample:"The quote, permit, names, load chart and layout scores are examples in the shape of your papers, not real figures; the quote adds up (5,700 + 720 + 400 = 6,820 KWD), and 14 t is 75 % of 18.6 t. Licence-safe parts: pdf.js (Apache-2.0) shows pages; PDFium via pypdfium2 (Apache-2.0 / BSD-3) reads text positions and makes page pictures for the layout check; pdf-lib (MIT) writes text, ink, forms, signatures and page changes; Docling (MIT) + python-docx (MIT) make Word; openpyxl (MIT) makes Excel. “Like Edge” means the same layout and keys, built by us; no Microsoft code, logos or icons."};
+
+let ans={};try{ans=JSON.parse(localStorage.getItem("pdfc_picks")||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem("pdfc_picks",JSON.stringify(ans))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num=k=>k==="OK"?999:parseInt(k.slice(1),10);
+function pickText(){return Object.keys(ans).filter(k=>ans[k]&&(ans[k].on||ans[k].note)).sort((a,b)=>num(a)-num(b)).map(k=>(ans[k].on?k+" ✓":k+" (note only)")+(ans[k].note?": "+ans[k].note.trim():"")).join("\n")}
+function bar(){const t=pickText();document.getElementById("picked").textContent=t||"Tick each line I understood right, add a note where I'm wrong, tick OK, then press Copy.";document.getElementById("copy").textContent="Copy my picks"}
+document.getElementById("facts").innerHTML=M.facts.map(([a,b])=>`<div class="fact">${a}<b>${b}</b></div>`).join("");
+document.getElementById("steps").innerHTML=STEPS.map(s=>`<section class="lay"><div><h3>${s.h}</h3>${s.v()}</div><div class="und"><h4>What I understood</h4>${s.u.map(([c,t])=>`<div class="ul"><label><input type="checkbox" data-c="${c}" ${ans[c]?.on?"checked":""}><span><span class="code">${c}</span> ${t}</span></label><textarea class="note" data-n="${c}" placeholder="Note (optional)" aria-label="Note for ${c}">${esc(ans[c]?.note||"")}</textarea></div>`).join("")}${s.ask?`<div class="ask2">Question for you: ${s.ask}</div>`:""}</div></section>`).join("");
+document.getElementById("sample").textContent=M.sample;
+const ok=document.querySelector('[data-c="OK"]');if(ok)ok.checked=!!ans.OK?.on;const okn=document.querySelector('[data-n="OK"]');if(okn)okn.value=ans.OK?.note||"";
+document.querySelectorAll("[data-c]").forEach(el=>el.addEventListener("change",e=>{const c=e.target.dataset.c;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()}));
+document.querySelectorAll("[data-n]").forEach(el=>el.addEventListener("input",e=>{const c=e.target.dataset.n;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()}));
+document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||"No picks yet";const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{const b=document.getElementById("copy");b.textContent="Copied ✓";setTimeout(bar,1500)},show)}catch(e){show()}});
+bar();
+}
+</script>
+</body>
+</html>

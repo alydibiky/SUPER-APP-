@@ -1,0 +1,104 @@
+{
+  "note": "The speaker pack for the Transcriber's speaker names (TR-U6, Ali's OK), downloaded only after Ali says yes. Read from the Hugging Face and PyPI APIs on 2026-12-07 (no download yet): pinned commit or release, exact sizes and SHA-256. Used by app/sidecar/transcribe/speakers.py diarize(): the two model files are saved as segmentation.onnx and embedding.onnx in <app data>/models/speakers/. Measured 2026-12-08 with test_speakers.py real (sherpa-onnx 2.0.3, CPU, no numpy) on 100 FLEURS mixes + 100 held-out: speaker count right 98 % / 98 %, transcript lines named right 98.4 % / 97.7 %, diarization error 11.7 % / 12.7 % (0.25 s collar), 0 % people mixed up on seed 11. Licences confirmed on the model pages 2026-12-08 (segmentation MIT, CAM++ Apache-2.0, not CC-BY-4.0). Idea and model conversion: k2-fsa/sherpa-onnx (Apache-2.0).",
+  "models": [
+    {
+      "id": "speakers",
+      "name": "Speaker names (pyannote segmentation 3.0 + 3D-Speaker CAM++)",
+      "jobs": [],
+      "pinned": false,
+      "parts": [
+        {
+          "what": "Finds where a voice starts and stops",
+          "repo": "csukuangfj/sherpa-onnx-pyannote-segmentation-3-0",
+          "commit": "9403a6902bb58e3d5ae8c7e77c3422de279db2e0",
+          "licence": "MIT",
+          "licence_note": [
+            "Free, also for business use. (c) 2022 CNRS (pyannote).",
+            "مجاني، وكمان للشغل التجاري."
+          ],
+          "files": [
+            {
+              "path": "model.onnx",
+              "save_as": "segmentation.onnx",
+              "size": 5992913,
+              "sha256": "220ad67ca923bef2fa91f2390c786097bf305bceb5e261d4af67b38e938e1079"
+            },
+            {
+              "path": "LICENSE",
+              "save_as": "LICENSE-segmentation",
+              "size": 1061,
+              "sha256": "14d7016ad68e7394d6e6b78d96cc2ae431c905287b89674cfdf021e79e62b8ba"
+            }
+          ],
+          "licence_check": {
+            "checked": "2026-12-08",
+            "shown": "MIT License — Copyright (c) 2022 CNRS (LICENSE in the pinned repo); the original model page pyannote/segmentation-3.0 shows license: mit, LICENSE \"MIT License — Copyright (c) 2023 CNRS\" (commit e66f3d3b9eb0873085418a7b813d3b369bf160bb)",
+            "links": [
+              "https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/blob/9403a6902bb58e3d5ae8c7e77c3422de279db2e0/LICENSE",
+              "https://huggingface.co/pyannote/segmentation-3.0"
+            ]
+          },
+          "credit": "pyannote segmentation 3.0 — Alexis Plaquet, Hervé Bredin (CNRS, pyannote.audio). MIT License, © 2022–2023 CNRS. ONNX conversion: k2-fsa/sherpa-onnx (Apache-2.0). https://huggingface.co/pyannote/segmentation-3.0"
+        },
+        {
+          "what": "Voice fingerprint: tells voices apart",
+          "repo": "csukuangfj/speaker-embedding-models",
+          "commit": "7829dca2f727a909e19d85983779c16db91a8f98",
+          "licence": "Apache-2.0",
+          "licence_note": [
+            "Free, also for business use; its makers (3D-Speaker, Alibaba DAMO Academy) are credited in About and the Apache-2.0 text is kept.",
+            "مجاني، وكمان للشغل التجاري؛ اسم صناعه ونص الرخصة موجودين في About."
+          ],
+          "licence_check": {
+            "checked": "2026-12-08",
+            "shown": "license: Apache License 2.0 (model card and ModelScope API field License), master 6d377c98274c7d76fba299541fda623f837731ea, tag v1.0.0 8f015938038d619e4e94227f320c6c78e5321315",
+            "links": [
+              "https://modelscope.cn/models/iic/speech_campplus_sv_zh_en_16k-common_advanced",
+              "https://github.com/modelscope/3D-Speaker/blob/065629c313eaf1a01c65c640c46d77e61e9607b4/LICENSE"
+            ],
+            "was": "CC-BY-4.0 (from docs/HELPER_TASKS.md); the model page says Apache-2.0. Both allow business use. Apache-2.0 asks that its text goes with the model: the converted copy (csukuangfj/speaker-embedding-models) has no LICENSE file, so the About screen should show the Apache-2.0 text (11,357 bytes, sha256 c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4, the same text as https://github.com/modelscope/3D-Speaker/blob/065629c313eaf1a01c65c640c46d77e61e9607b4/LICENSE)."
+          },
+          "files": [
+            {
+              "path": "3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx",
+              "save_as": "embedding.onnx",
+              "size": 28281165,
+              "sha256": "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b"
+            }
+          ],
+          "alternative": {
+            "path": "3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx",
+            "size": 29596979,
+            "sha256": "98daf9bcf1c8abf3db374fec4c27a5eda7c58705bb3f180d057b085a72a88bb5",
+            "why": "Measured the same on realistic mixes (count right 98 %, lines 98.4 %), a little worse on the untouched FLEURS mixes (87 % vs 90 %) and 1.3 MB bigger.",
+            "licence": "Apache-2.0 (iic/speech_campplus_sv_en_voxceleb_16k, ModelScope, checked 2026-12-08)"
+          },
+          "credit": "CAM++ speaker verification (zh + en, 16 kHz, advanced) — Hui Wang, Siqi Zheng, Yafeng Chen, Luyao Cheng, Qian Chen (3D-Speaker, Alibaba DAMO Academy). Apache License 2.0. Paper: arXiv:2303.00332. https://modelscope.cn/models/iic/speech_campplus_sv_zh_en_16k-common_advanced · ONNX conversion: k2-fsa/sherpa-onnx (Apache-2.0)."
+        }
+      ],
+      "python": {
+        "for": "Python 3.13 inside the app (app/sidecar/python-windows.lock.json)",
+        "licence": "Apache-2.0",
+        "wheels": [
+          {
+            "name": "sherpa-onnx",
+            "version": "2.0.3",
+            "file": "sherpa_onnx-2.0.3-cp313-cp313-win_amd64.whl",
+            "size": 2474590,
+            "sha256": "472329ad2f8ca5e2d0e517cba279d61c86c23729060920abe6a5816fb6e50fab",
+            "url": "https://files.pythonhosted.org/packages/d0/fd/7d0cc54be0e809019745739cef60e1967c3b9db78ee44f31bbdd3c018ae2/sherpa_onnx-2.0.3-cp313-cp313-win_amd64.whl"
+          },
+          {
+            "name": "sherpa-onnx-core",
+            "version": "2.0.3",
+            "file": "sherpa_onnx_core-2.0.3-py3-none-win_amd64.whl",
+            "size": 17216593,
+            "sha256": "798ba3803b6461bac9eca5a7f3927f04e7a54173155e3f0479e6abd89bb4bc59",
+            "url": "https://files.pythonhosted.org/packages/86/60/267823e104a5856b38601784ae6ca388cd00f219b49c8e78de380ceb63b0/sherpa_onnx_core-2.0.3-py3-none-win_amd64.whl"
+          }
+        ]
+      },
+      "total_size": 53966322
+    }
+  ]
+}

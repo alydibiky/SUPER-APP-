@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Models screen automatic</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a product mock-up page in the app's own agreed look
+   IDEA the Super App window itself (N5), the Models screen in automatic mode: the app decides, the screen explains
+   PICTURE each option is a full app window: rail, sidebar, Models screen with Ali's real models and memory
+   COLOUR N5: white glass + gold buttons by day, Nile teal-black by night, coral for "needs you"
+   TYPE IBM Plex Sans + IBM Plex Sans Arabic
+   LAYOUT window left, "What I understood" list right (stacks below 900px); sticky picks bar at the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.12));--blue:light-dark(#2563eb,#7aa7ff);--violet:light-dark(#7c3aed,#a78bfa);--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:120px}
+[dir=rtl] body,[dir=rtl] .w{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",system-ui,sans-serif}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+.lead{max-width:70ch;color:var(--mute);margin:0}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+.lang{display:flex;gap:6px}
+button{font:inherit;cursor:pointer}
+.lang button,.chip{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px}
+.lang button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:transparent}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.fact b{display:block;font-size:20px;white-space:nowrap}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:12px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:22px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold)}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 12px;max-width:80ch}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.lang button:focus-visible,.oh input:focus-visible,.w button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* the app window */
+.w{display:grid;grid-template-columns:56px 190px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{grid-row:1/3;background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff}
+.sd{background:var(--side);color:#dcecea;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.sd .nb{background:#e9b949;color:#1a1406;border-radius:9px;text-align:center;padding:7px;font-weight:600}
+.sd small{color:#8fb3b0;margin-top:8px;font-size:12px}
+.sd span{padding:6px 8px;border-radius:7px}
+.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:18px;display:flex;flex-direction:column;gap:14px;min-height:430px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}
+.st b{color:var(--teal)}
+.mt{font-size:22px;font-weight:600;margin:0;line-height:1.2}
+.ms{color:var(--mute);margin:-8px 0 0}
+.card{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.grow{flex:1 1 12em}
+.name{font-weight:600}
+.sub{color:var(--mute);font-size:13px}
+.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;white-space:nowrap}
+.t-ok{background:var(--teal2);color:var(--teal)}.t-dl{background:var(--gold2);color:var(--gold)}.t-av{background:var(--soft);color:var(--mute);border:1px solid var(--line)}.t-warn{background:var(--coral2);color:var(--coral)}
+.btn{border:0;border-radius:9px;padding:8px 14px;min-height:38px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--gold)}
+.mem{display:flex;height:46px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--soft)}
+.mem>i{display:flex;align-items:center;padding:0 8px;font-style:normal;font-size:12px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden}
+.ghost{background:repeating-linear-gradient(135deg,var(--gold2) 0 8px,transparent 8px 16px)!important;color:var(--gold)!important;border-inline-start:2px dashed var(--gold)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-inline-end:6px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.seat{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--soft);display:flex;flex-direction:column;gap:6px}
+.seat .tag{align-self:flex-start}
+.seat h4{margin:0;font-size:13px;color:var(--mute);font-weight:500}
+.check{font-size:13px;padding:8px 10px;border-radius:9px;background:var(--teal2);color:var(--teal)}
+.check.bad{background:var(--coral2);color:var(--coral)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12px;color:var(--mute);font-weight:500}
+td.r,th.r{text-align:end}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.step{border-radius:10px;padding:8px 10px;border:1px solid var(--line);font-size:13px}
+.step.done{background:var(--teal2);color:var(--teal)}.step.now{background:var(--gold2);border-color:var(--gold);font-weight:600}
+.ask{border:1px solid var(--gold);background:var(--gold2);border-radius:12px;padding:12px}
+.scroll{overflow-x:auto}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:14px}
+@media(max-width:860px){.w{grid-template-columns:48px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(max-width:600px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.mn{padding:12px}.hide-s{display:none}table{font-size:13px}}
+.two{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:20px;margin-top:24px;align-items:start}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.u{border:1px solid var(--line);background:var(--win);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.u label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+.u input[type=checkbox]{width:20px;height:20px;margin-top:3px;accent-color:#c99a1d;flex:none}
+.u .note{min-height:40px;margin-top:6px;font-size:14px}
+.now{border:1px solid var(--teal);background:var(--teal2);border-radius:12px;padding:12px}
+.now b{font-size:17px}
+.toggle{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:4px 12px 4px 4px;background:var(--soft);font-weight:600}
+.toggle i{width:38px;height:22px;border-radius:99px;background:var(--gold);position:relative}
+.toggle i::after{content:"";position:absolute;top:3px;inset-inline-end:3px;width:16px;height:16px;border-radius:50%;background:#fff}
+.log{font-size:13px;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px}
+.log span:nth-child(odd){color:var(--mute);font-variant-numeric:tabular-nums}
+details{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+summary{cursor:pointer;font-weight:600}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <div class="top">
+    <div><h1 id="h1"></h1><p class="lead" id="lead"></p></div>
+    <div class="lang" role="group" aria-label="Language"><button id="en" aria-pressed="true">English</button><button id="ar" aria-pressed="false">عربي</button></div>
+  </div>
+  <div class="two"><div id="win"></div><div><h2 id="uh" style="margin:0 0 10px;font-size:22px"></h2><div id="us"></div></div></div>
+  <p class="sample" id="sample"></p>
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy"></button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<script>
+{
+let L="en";try{L=localStorage.getItem("models_lang")||"en"}catch(e){}
+const x=(en,ar)=>L==="ar"?ar:en;
+const n=v=>L==="ar"?Number(v).toLocaleString("ar-EG"):String(v);
+const gb=v=>n(Number.isInteger(v)?v:v.toFixed(1))+x(" GB"," جيجا");
+const TOTAL=96;
+// Ali's real Team P models (docs/MODELS.md); sizes from Hugging Face.
+const M=[
+ {id:"brain",name:"Qwen3.8-Flash-Next",gb:67.3,c:"#c99a1d",job:["Brain: thinks, plans, sees photos","العقل: بيفكر ويخطط ويشوف الصور"],st:"mem"},
+ {id:"emb",name:"Qwen3-Embedding-4B + Reranker-0.6B",gb:5.5,c:"#14837b",job:["Search in your books and files","البحث في كتبك وملفاتك"],st:"mem"},
+ {id:"jais",name:"Jais-3-MoVA-36B-A4B",gb:22.4,c:"#e0604f",job:["Egyptian Arabic","العربي المصري"],st:"dl",done:9.0},
+ {id:"gemma",name:"Gemma 4 31B",gb:18.3,c:"#2563eb",job:["Photos + a second opinion","الصور + رأي تاني"],st:"disk"},
+ {id:"coder",name:"Qwen3.8-27B",gb:22.0,c:"#8b5cf6",job:["Coding","البرمجة"],st:"none"}];
+const inMem=Math.round(M.filter(m=>m.st==="mem").reduce((a,m)=>a+m.gb*10,0))/10; // 72.8
+const J=M[2],pct=Math.round(J.done/J.gb*100),secs=Math.round((J.gb-J.done)*1000/48),eta=`${n(Math.floor(secs/60))} ${x("min","دقيقة")} ${n(secs%60)} ${x("s","ثانية")}`;
+const C=M[4];
+const chip=m=>({mem:`<span class="tag t-ok">${x("In memory, ready","في الذاكرة، جاهز")}</span>`,dl:`<span class="tag t-dl">${x("Downloading","بيتحمّل")} ${n(pct)}% · ${eta} ${x("left","فاضل")}</span>`,disk:`<span class="tag t-av">${x("On the laptop, loads by itself when needed","على اللابتوب، بيشتغل لوحده وقت الحاجة")}</span>`,none:`<span class="tag t-warn">${x("Not downloaded yet","لسه ما اتحمّلش")}</span>`})[m.st];
+const U=[["U1","The app picks the right model for every task by itself. You never have to choose, but you can: \"Use a model yourself\" picks one for this chat, and Automatic brings it back.","التطبيق بيختار الموديل الصح لكل مهمة لوحده. مش لازم تختار، بس تقدر: \"اختار موديل بنفسك\" بيثبّت موديل للمحادثة دي، وتلقائي بيرجّعه."],
+ ["U2","It loads and unloads models by itself when memory is needed. Code checks every time that they fit in your 96 GB.","بيشغّل ويوقّف الموديلات لوحده لما الذاكرة تحتاج. والكود بيتأكد كل مرة إنهم داخلين في الـ٩٦ جيجا."],
+ ["U3","This screen is mainly to look at: what is working now and what comes next, in plain words.","الشاشة دي أساساً للمتابعة: إيه اللي شغّال دلوقتي وإيه اللي جاي، بكلام بسيط."],
+ ["U4","Downloads always ask you first (size + licence), continue if the internet drops, and are checked (SHA-256) before use.","التحميل دايماً بيستأذنك الأول (الحجم + الرخصة)، وبيكمّل لو النت قطع، وبيتأكد من الملف (SHA-256) قبل ما يستعمله."],
+ ["U5","Manual controls (load, unload, other sizes) exist, but are hidden under \"Advanced\". You don't need them.","التحكم اليدوي (تشغيل، إيقاف، أحجام تانية) موجود، بس مستخبي تحت \"متقدم\". مش محتاجه."],
+ ["U6","Every choice the app makes is written in \"What happened\", with the reason.","كل قرار التطبيق بياخده مكتوب في \"اللي حصل\"، ومعاه السبب."],
+ ["OK","OK: build exactly this.","تمام: ابني ده بالظبط."]];
+let ans={};try{ans=JSON.parse(localStorage.getItem("models_auto2")||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem("models_auto2",JSON.stringify(ans))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function pickText(){const p=U.filter(u=>ans[u[0]]?.on||ans[u[0]]?.note).map(u=>u[0]+(ans[u[0]].on?" ✓":"")+(ans[u[0]].note?` (${ans[u[0]].note.trim()})`:""));return p.length?x("Models screen (automatic): ","شاشة الموديلات (تلقائي): ")+p.join("; "):""}
+function bar(){document.getElementById("picked").textContent=pickText()||x("Tick what is right, write a note on what is wrong, then press Copy.","علّم على الصح، واكتب ملاحظة على الغلط، وبعدين دوس نسخ.");document.getElementById("copy").textContent=x("Copy my picks","انسخ اختياراتي")}
+function win(){
+ const memBar=`<div class="mem" role="img" aria-label="${x("Memory","الذاكرة")}">${M.filter(m=>m.st==="mem").map(m=>`<i style="width:${m.gb/TOTAL*100}%;background:${m.c}">${m.gb>10?x("Brain","العقل")+" · "+gb(m.gb):""}</i>`).join("")}<i class="ghost" style="width:${J.gb/TOTAL*100}%">${x("Arabic ↓","عربي ↓")}</i></div>`;
+ const body=`<div class="row"><h3 class="mt grow">${x("Models","الموديلات")}</h3><span class="toggle"><i></i>${x("Automatic","تلقائي")}</span></div>
+ <div class="card row"><label for="pickm" class="grow"><span class="name">${x("Use a model yourself","اختار موديل بنفسك")}</span><div class="sub">${x("Your pick stays for this chat. Pick Automatic to go back.","اختيارك بيفضل للمحادثة دي. اختار تلقائي عشان ترجع.")}</div></label><select id="pickm" class="chip" style="min-height:40px">${[[x("Automatic (recommended)","تلقائي (المقترح)")],...M.map(m=>[x(m.job[0],m.job[1])])].map(([t])=>`<option>${t}</option>`).join("")}</select></div>
+ <p class="ms">${x(`The app chooses and switches models for you. ${gb(inMem)} of ${gb(TOTAL)} in use.`,`التطبيق بيختار ويبدّل الموديلات بدالك. ${gb(inMem)} مستخدمة من ${gb(TOTAL)}.`)}</p>
+ ${memBar}
+ <div class="now"><b>${x("Right now: the Brain is answering you.","دلوقتي: العقل هو اللي بيرد عليك.")}</b><div class="sub">${x(`Next: when you write in Egyptian Arabic, the app uses Jais. It fits (${n(inMem)} + ${n(J.gb)} = ${gb(Math.round((inMem+J.gb)*10)/10)} of ${gb(TOTAL)}).`,`الجاي: لما تكتب بالمصري، التطبيق هيستعمل Jais. وداخل في الذاكرة (${n(inMem)} + ${n(J.gb)} = ${gb(Math.round((inMem+J.gb)*10)/10)} من ${gb(TOTAL)}).`)}</div></div>
+ <div class="sub">${x("Your team","فريقك")}</div>
+ ${M.map(m=>`<div class="card row"><div class="grow"><div class="name">${x(m.job[0],m.job[1])}</div><div class="sub">${m.name} · <span class="num">${gb(m.gb)}</span></div></div>${chip(m)}</div>`).join("")}
+ <div class="ask"><div class="name">${x(`For coding, the app needs ${C.name} (${gb(C.gb)}). Download it?`,`للبرمجة، التطبيق محتاج ${C.name} (${gb(C.gb)}). أحمّله؟`)}</div><div class="sub">${x("Licence Apache-2.0 · free · checked after download","رخصة Apache-2.0 · مجاني · بيتأكد منه بعد التحميل")}</div><div class="row" style="margin-top:8px"><button class="btn">${x("Download","تحميل")}</button><button class="btn g">${x("Not now","مش دلوقتي")}</button></div></div>
+ <div><div class="sub" style="margin-bottom:4px">${x("What the app decided","اللي التطبيق قرّره")}</div><div class="log"><span>22:10</span><span>${x("Loaded the Brain for your question.","شغّل العقل عشان سؤالك.")}</span><span>22:11</span><span>${x("Loaded Search: you asked about a file.","شغّل البحث: سألت عن ملف.")}</span><span>22:12</span><span>${x("Unloaded Photos to make room (18.3 GB freed).","وقّف الصور عشان يفضّي مكان (فضّى ١٨٫٣ جيجا).")}</span></div></div>
+ <details><summary>${x("Advanced (manual load, unload, other sizes)","متقدم (تشغيل وإيقاف يدوي، أحجام تانية)")}</summary><div class="sub" style="margin-top:6px">${x("Hidden by default. Only if you ever want to control it yourself.","مستخبي من الأول. بس لو حبيت تتحكم بنفسك في يوم.")}</div></details>`;
+ return `<div class="w" dir="${L==="ar"?"rtl":"ltr"}"><div class="rl"><i style="background:#c99a1d">S</i><i style="background:#14837b">A</i><i style="background:#d4a23a">At</i><i style="background:#3b82f6">S</i><i style="background:#e0604f">L</i><i style="background:#8b5cf6">AI</i></div><div class="sd"><div class="nb">+ ${x("New session","جلسة جديدة")}</div><small>${x("Features","المزايا")}</small><span>${x("Engine","المحرك")}</span><span class="on">${x("Models","الموديلات")}</span><span>${x("What happened","اللي حصل")}</span></div><div class="mn">${body}</div><div class="st"><span><b>●</b> ${x("Engine ready","المحرك جاهز")}</span><span>${gb(inMem)} ${x("of","من")} ${gb(TOTAL)}</span><span>${x("Automatic","تلقائي")}</span></div></div>`}
+function draw(){
+ document.documentElement.lang=L;document.documentElement.dir=L==="ar"?"rtl":"ltr";
+ document.getElementById("en").setAttribute("aria-pressed",L==="en");document.getElementById("ar").setAttribute("aria-pressed",L==="ar");
+ document.getElementById("h1").textContent=x("Models screen: the app decides","شاشة الموديلات: التطبيق بيقرّر");
+ document.getElementById("lead").textContent=x("You asked for something easy, where the app picks the best model for each task and loads it by itself. This is that screen. Check the list on the side: tick what is right, write a note on anything wrong, and tick OK.","طلبت حاجة سهلة، التطبيق فيها بيختار أحسن موديل لكل مهمة ويشغّله لوحده. دي الشاشة دي. راجع القايمة اللي على الجنب: علّم على الصح، واكتب ملاحظة على أي غلط، وعلّم على تمام.");
+ document.getElementById("win").innerHTML=win();
+ document.getElementById("uh").textContent=x("What I understood","اللي فهمته");
+ document.getElementById("us").innerHTML=U.map(u=>`<div class="u"><label><input type="checkbox" id="pick-${u[0]}" data-c="${u[0]}" ${ans[u[0]]?.on?"checked":""}><span><b class="code">${u[0]}</b> ${x(u[1],u[2])}</span></label><textarea class="note" id="note-${u[0]}" data-c="${u[0]}" placeholder="${x("Note (optional)","ملاحظة (اختياري)")}">${esc(ans[u[0]]?.note||"")}</textarea></div>`).join("");
+ document.getElementById("sample").textContent=x("Model names and sizes are real (Hugging Face). Times in the log and the 48 MB/s download speed are examples.","أسماء الموديلات وأحجامها حقيقية (Hugging Face). الأوقات في السجل وسرعة التحميل ٤٨ ميجا/ث أمثلة.");
+ bar()}
+const us=document.getElementById("us");
+us.addEventListener("change",e=>{const c=e.target.dataset.c;if(!c||e.target.type!=="checkbox")return;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()});
+us.addEventListener("input",e=>{const c=e.target.dataset.c;if(!c||e.target.tagName!=="TEXTAREA")return;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()});
+document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||x("No picks yet","لسه مفيش اختيارات");const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{document.getElementById("copy").textContent=x("Copied ✓","اتنسخ ✓");setTimeout(bar,1500)},show)}catch(e){show()}});
+const setL=l=>{L=l;try{localStorage.setItem("models_lang",l)}catch(e){}draw()};
+document.getElementById("en").addEventListener("click",()=>setL("en"));
+document.getElementById("ar").addEventListener("click",()=>setL("ar"));
+draw();
+}
+</script>
+</body>
+</html>

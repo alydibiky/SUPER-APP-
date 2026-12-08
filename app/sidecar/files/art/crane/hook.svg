@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 220" fill="none" stroke="#000" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+<!-- Super App's own drawing (made for the app): a hook block -->
+<path d="M46 4v40M74 4v40" stroke-width="4"/>
+<rect x="26" y="44" width="68" height="70" rx="10" fill="#000" fill-opacity=".2"/>
+<circle cx="60" cy="72" r="14"/>
+<path d="M60 114v22"/>
+<path d="M60 136c0 0 30 6 30 36a30 30 0 1 1-60 0v-6l14 8"/>
+</svg>

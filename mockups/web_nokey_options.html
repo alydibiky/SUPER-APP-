@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Web search without a key: 4 ways</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a product mock-up page in the app's own agreed look
+   IDEA the Super App chat (N5 "Nile · your mix"), five ways it could handle a question that needs the internet
+   PICTURE each option is the app window: rail, chat list, the chat answering one real question
+   COLOUR N5: white glass + gold buttons by day, Nile teal-black by night, coral for "needs you"
+   TYPE IBM Plex Sans + IBM Plex Sans Arabic
+   LAYOUT one column of options, each = header + window + note; sticky picks bar at the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.12));--blue:light-dark(#2563eb,#7aa7ff);--violet:light-dark(#7c3aed,#a78bfa);--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:120px}
+[dir=rtl] body,[dir=rtl] .w{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",system-ui,sans-serif}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+.lead{max-width:70ch;color:var(--mute);margin:0}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+.lang{display:flex;gap:6px}
+button{font:inherit;cursor:pointer}
+.lang button,.chip{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px}
+.lang button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:transparent}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.fact b{display:block;font-size:20px;white-space:nowrap}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:12px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:22px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold)}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 12px;max-width:80ch}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.lang button:focus-visible,.oh input:focus-visible,.w button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* the app window */
+.w{display:grid;grid-template-columns:56px 190px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{grid-row:1/3;background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff}
+.sd{background:var(--side);color:#dcecea;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.sd .nb{background:#e9b949;color:#1a1406;border-radius:9px;text-align:center;padding:7px;font-weight:600}
+.sd small{color:#8fb3b0;margin-top:8px;font-size:12px}
+.sd span{padding:6px 8px;border-radius:7px}
+.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:18px;display:flex;flex-direction:column;gap:14px;min-height:430px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}
+.st b{color:var(--teal)}
+.mt{font-size:22px;font-weight:600;margin:0;line-height:1.2}
+.ms{color:var(--mute);margin:-8px 0 0}
+.card{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.grow{flex:1 1 12em}
+.name{font-weight:600}
+.sub{color:var(--mute);font-size:13px}
+.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;white-space:nowrap}
+.t-ok{background:var(--teal2);color:var(--teal)}.t-dl{background:var(--gold2);color:var(--gold)}.t-av{background:var(--soft);color:var(--mute);border:1px solid var(--line)}.t-warn{background:var(--coral2);color:var(--coral)}
+.btn{border:0;border-radius:9px;padding:8px 14px;min-height:38px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--gold)}
+.mem{display:flex;height:46px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--soft)}
+.mem>i{display:flex;align-items:center;padding:0 8px;font-style:normal;font-size:12px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden}
+.ghost{background:repeating-linear-gradient(135deg,var(--gold2) 0 8px,transparent 8px 16px)!important;color:var(--gold)!important;border-inline-start:2px dashed var(--gold)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-inline-end:6px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.seat{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--soft);display:flex;flex-direction:column;gap:6px}
+.seat .tag{align-self:flex-start}
+.seat h4{margin:0;font-size:13px;color:var(--mute);font-weight:500}
+.check{font-size:13px;padding:8px 10px;border-radius:9px;background:var(--teal2);color:var(--teal)}
+.check.bad{background:var(--coral2);color:var(--coral)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12px;color:var(--mute);font-weight:500}
+td.r,th.r{text-align:end}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.step{border-radius:10px;padding:8px 10px;border:1px solid var(--line);font-size:13px}
+.step.done{background:var(--teal2);color:var(--teal)}.step.now{background:var(--gold2);border-color:var(--gold);font-weight:600}
+.ask{border:1px solid var(--gold);background:var(--gold2);border-radius:12px;padding:12px}
+.scroll{overflow-x:auto}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:14px}
+@media(max-width:860px){.w{grid-template-columns:48px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(max-width:600px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.mn{padding:12px}.hide-s{display:none}table{font-size:13px}}
+.you{align-self:flex-end;background:var(--gold2);border:1px solid color-mix(in srgb,var(--gold) 35%,transparent);border-radius:14px;padding:8px 14px;max-width:80%}
+.ans{display:flex;flex-direction:column;gap:8px}
+.meta{font-size:12px;color:var(--mute)}
+.web{border:1px solid var(--teal);background:var(--teal2);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.web b{color:var(--teal)}
+.sent{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:var(--win);border:1px dashed var(--line);border-radius:8px;padding:4px 8px;direction:ltr;unicode-bidi:plaintext}
+.src{display:flex;flex-wrap:wrap;gap:6px}
+.src span{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;background:var(--win)}
+.warnc{border:1px solid var(--coral);background:var(--coral2);border-radius:12px;padding:10px 12px}
+.comp{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--win);margin-top:auto}
+.comp .ph{flex:1;color:var(--mute)}
+.globe{border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:var(--win);color:var(--ink);white-space:nowrap}
+.globe.hot{border-color:var(--teal);background:var(--teal2);color:var(--teal);box-shadow:0 0 0 4px var(--teal2)}
+.ex{font-size:12px;color:var(--coral)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.mini{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--soft)}
+.mini h5{margin:0;font-size:12px;color:var(--mute);font-weight:500}
+.toggle{display:flex;gap:8px;align-items:center;font-size:13px}
+.toggle i{width:34px;height:20px;border-radius:99px;background:var(--teal);position:relative;display:inline-block}
+.toggle i::after{content:"";position:absolute;inset-block-start:3px;inset-inline-end:3px;width:14px;height:14px;border-radius:50%;background:#fff}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <div class="top">
+    <div>
+      <h1 id="h1"></h1>
+      <p class="lead" id="lead"></p>
+    </div>
+    <div class="lang" role="group" aria-label="Language">
+      <button id="en" aria-pressed="true">English</button>
+      <button id="ar" aria-pressed="false">عربي</button>
+    </div>
+  </div>
+  <div class="facts" id="facts"></div>
+  <div id="opts"></div>
+  <p class="sample" id="sample"></p>
+</div></div>
+<div class="pickbar">
+  <div class="txt" id="picked"></div>
+  <button class="btn" id="copy"></button>
+  <textarea id="fallback" readonly aria-label="Picks"></textarea>
+</div>
+<script>
+{
+let L="en";try{L=localStorage.getItem("nokey_lang")||"en"}catch(e){}
+const x=(e,a)=>L==="ar"?a:e;
+const AR="٠١٢٣٤٥٦٧٨٩";const n=v=>L==="ar"?String(v).replace(/[0-9]/g,d=>AR[d]).replace(/(?<=[٠-٩])\.(?=[٠-٩])/g,"٫"):String(v);
+const Q="سعر الدولار النهارده كام في البنك الأهلي؟";
+const SENT="سعر الدولار البنك الأهلي اليوم";
+const RES=(src)=>`<div>${x("Buying 0.00 EGP · Selling 0.00 EGP (the real numbers appear here)","شراء ٠٫٠٠ جنيه · بيع ٠٫٠٠ جنيه (الأرقام الحقيقية بتظهر هنا)")} <span class="sub">[${n(1)}]</span></div><div class="src">${src.map(s=>`<span>${s} · ${x("opened","اتفتح")} ${n("10:42")}</span>`).join("")}</div>`;
+const meta=s=>`<div class="meta">${s}</div>`;
+const frame=(body,q)=>`<div class="w"><div class="rl"><i style="background:#946b00">S</i><i style="background:#0f766e">☰</i><i style="background:#2563eb">✦</i></div><div class="sd"><span class="nb">${x("+ New chat","+ شات جديد")}</span><small>${x("Recent","الأخيرة")}</small><span class="on">${x("Dollar rate today","سعر الدولار النهارده")}</span><span>${x("Explain hydraulic cylinders","اشرحلي السلندرات الهيدروليك")}</span></div><div class="mn"><p class="mt">${x("Chat","الشات")}</p><div class="you" dir="rtl">${q||Q}</div><div class="ans">${body}</div><div class="comp"><span class="ph">${x("Write anything…","اكتب أي حاجة…")}</span><span class="btn">${x("Send","ابعت")}</span></div></div><div class="st"><span><b>●</b> ${x("Engine ready","المحرك جاهز")}</span><span>${x("Internet: connected","الإنترنت: متصل")}</span><span>${x("Search: no key, no account","البحث: من غير مفتاح ولا حساب")}</span></div></div>`;
+const FACTS=(rows)=>`<div class="card" style="margin-top:10px"><table><tbody>${rows.map(([k,v])=>`<tr><th style="width:30%">${k}</th><td>${v}</td></tr>`).join("")}</tbody></table></div>`;
+const SEARCHING=(how)=>`<div class="web"><b>🌐 ${x("Searching the web…","بيدوّر على النت…")}</b><div class="row"><span class="sent">${SENT}</span><span class="sub">${how}</span><span class="btn g">${x("Stop","وقّف")}</span></div></div>`;
+const PANEL=`<div class="card" style="background:var(--win)"><div class="row"><b>🔎 ${x("Search results (inside the app)","نتايج البحث (جوّه التطبيق)")}</b><span class="sub grow">duckduckgo.com</span><span class="btn g">✕</span></div><div class="sent" style="margin:8px 0">${SENT}</div>${[["nbe.com.eg",x("Exchange rates – National Bank of Egypt","أسعار العملات – البنك الأهلي المصري")],["cbe.org.eg",x("Exchange rates – Central Bank of Egypt","أسعار الصرف – البنك المركزي المصري")],["banquemisr.com",x("Currency rates – Banque Misr","أسعار العملات – بنك مصر")]].map(([h,t])=>`<div style="padding:6px 0;border-bottom:1px solid var(--line)"><div class="name">${t}</div><div class="sub">${h}</div></div>`).join("")}<div class="row" style="margin-top:10px"><span class="btn">${x("Use these results","استخدم النتايج دي")}</span><span class="sub">${x("The app reads the top 3 pages and answers with sources.","التطبيق بيقرا أول ٣ صفحات ويرد بالمصادر.")}</span></div></div>`;
+const O=[
+ {c:"K1",t:["Hidden search window inside the app","شباك بحث مخفي جوّه التطبيق"],
+  d:["The app opens a normal search page (DuckDuckGo) in a small hidden window inside the app, the same way you would type it in a browser, reads the results, then opens the top 3 pages. No key, no account, free, fast (about 2–5 s). Honest risk: search sites don't like automatic use. Some guides say DuckDuckGo's terms forbid it, and DuckDuckGo blocks repeated automatic requests. One search at a time at a person's pace makes that rare. If it is blocked, the app tells you and falls back to K2.","التطبيق بيفتح صفحة بحث عادية (DuckDuckGo) في شباك صغير مخفي جوّه التطبيق، زي ما انت بتكتبها في المتصفح بالظبط، ويقرا النتايج، وبعدين يفتح أول ٣ صفحات. من غير مفتاح ولا حساب، ومجاني، وسريع (حوالي ٢–٥ ثواني). المخاطرة بصراحة: مواقع البحث مش بتحب الاستخدام الأوتوماتيك. فيه أدلة بتقول إن شروط DuckDuckGo بتمنعه، وDuckDuckGo بيوقف الطلبات الأوتوماتيك المتكررة. بحث واحد في المرة وبسرعة بني آدم بيخلّي ده نادر. ولو اتوقف، التطبيق يقولك ويروح لـ K2."],
+  r:()=>frame(SEARCHING(x("hidden window · DuckDuckGo","شباك مخفي · DuckDuckGo"))+RES(["nbe.com.eg","cbe.org.eg"])+meta(x("Web search (DuckDuckGo, no key) · pages read: 2","بحث على النت (DuckDuckGo، من غير مفتاح) · صفحات اتقرت: ٢")))+FACTS([[x("Who sees the words","مين يشوف الكلمات"),x("DuckDuckGo and the 3 sites opened (like any browser)","DuckDuckGo و٣ مواقع اتفتحت (زي أي متصفح)")],[x("Cost","التكلفة"),x("Free","مجاني")],[x("Speed","السرعة"),x("about 2–5 s","حوالي ٢–٥ ثواني")],[x("Risk","المخاطرة"),x("may be blocked or break when the site changes; then K2","ممكن يتوقف أو يبوظ لو الموقع اتغيّر؛ ساعتها K2")]])},
+ {c:"K2",t:["Visible search inside the app: you see the results and tap \"Use these\"","بحث ظاهر جوّه التطبيق: تشوف النتايج وتدوس \"استخدم دي\""],
+  d:["A panel inside the app shows the search results page. You look, then tap \"Use these results\", and the app reads the top pages and answers with sources. You are the one searching, like a normal browser, so it is clearly allowed and never blocked as a robot. One tap slower.","لوحة جوّه التطبيق بتعرض صفحة نتايج البحث. تبص، وبعدين تدوس \"استخدم النتايج دي\"، والتطبيق يقرا أول الصفحات ويرد بالمصادر. انت اللي بتدوّر، زي المتصفح العادي، فمسموح أكيد ومش هيتوقف كأنه روبوت. أبطأ بدوسة واحدة."],
+  r:()=>frame(PANEL)+FACTS([[x("Who sees the words","مين يشوف الكلمات"),x("the search site and the pages opened","موقع البحث والصفحات اللي اتفتحت")],[x("Cost","التكلفة"),x("Free","مجاني")],[x("Speed","السرعة"),x("your tap + about 2 s","دوستك + حوالي ٢ ثانية")],[x("Risk","المخاطرة"),x("almost none","تقريبًا مفيش")]])},
+ {c:"K3",t:["Known sources only, no search site","مصادر معروفة بس، من غير موقع بحث"],
+  d:["For things you ask often, the app goes straight to the right place: exchange rates from the Central Bank and National Bank pages, weather from Open-Meteo (free, no key, for personal use), facts from Wikipedia. Very accurate and fast. But it can't answer anything else (news, \"latest\", prices of things).","للحاجات اللي بتسأل عنها كتير، التطبيق بيروح على المكان الصح على طول: أسعار العملات من صفحات البنك المركزي والبنك الأهلي، والجو من Open-Meteo (مجاني، من غير مفتاح، للاستخدام الشخصي)، والمعلومات من ويكيبيديا. دقيق جدًا وسريع. بس مايقدرش يرد على أي حاجة تانية (أخبار، \"الأحدث\"، أسعار الحاجات)."],
+  r:()=>frame(`<div class="web"><b>🏦 ${x("Rates from the banks' own pages","الأسعار من صفحات البنوك نفسها")}</b><div class="sub">${x("No search site: the app knows where rates live.","من غير موقع بحث: التطبيق عارف الأسعار فين.")}</div></div>`+RES(["cbe.org.eg","nbe.com.eg"])+meta(x("Known source (Central Bank) · no search","مصدر معروف (البنك المركزي) · من غير بحث")))+FACTS([[x("Who sees the words","مين يشوف الكلمات"),x("nobody: no search words are sent, only the bank page is opened","محدش: مفيش كلمات بحث بتتبعت، صفحة البنك بس اللي بتتفتح")],[x("Cost","التكلفة"),x("Free","مجاني")],[x("Speed","السرعة"),x("about 1–2 s","حوالي ١–٢ ثانية")],[x("Covers","بيغطي"),x("rates, weather, encyclopedia facts only","العملات، والجو، ومعلومات الموسوعة بس")]])},
+ {c:"K4",rec:true,t:["All three together: known sources first, then the hidden window, then the visible one","التلاتة مع بعض: المصادر المعروفة الأول، وبعدين الشباك المخفي، وبعدين الظاهر"],
+  d:["Rates and weather go to K3 (exact, nothing searched). Everything else goes to K1 (fast, automatic). If K1 is blocked or finds nothing, the card offers K2 so you are never stuck. Your switch \"Search the web by myself\", the private-things check and the sources all stay as you approved them. Brave's code is kept in the archive, not deleted.","العملات والجو بيروحوا لـ K3 (مظبوط، من غير بحث). أي حاجة تانية بتروح لـ K1 (سريع، أوتوماتيك). ولو K1 اتوقف أو مالقاش حاجة، الكارت بيعرض K2 عشان عمرك ما تتزنق. زرار \"دوّر على النت لوحدك\"، وفحص الحاجات الخاصة، والمصادر، كلهم زي ما وافقت عليهم. كود Brave بيتحفظ في الأرشيف، مش بيتمسح."],
+  r:()=>frame(SEARCHING(x("hidden window · DuckDuckGo","شباك مخفي · DuckDuckGo"))+`<div class="warnc"><b>⚠ ${x("The search site stopped the automatic search.","موقع البحث وقّف البحث الأوتوماتيك.")}</b><div class="row" style="margin-top:6px"><span class="btn">${x("Show the results here","اعرض النتايج هنا")}</span><span class="btn g">${x("Answer without internet","رد من غير إنترنت")}</span></div></div>`,x("Latest Liebherr LTM 1100 load chart","أحدث جدول أحمال ليبهير LTM 1100"))+FACTS([[x("Rates, weather","العملات، الجو"),x("K3: exact, from the source","K3: مظبوط، من المصدر")],[x("Everything else","أي حاجة تانية"),x("K1, automatic, 2–5 s","K1، أوتوماتيك، ٢–٥ ثواني")],[x("If blocked","لو اتوقف"),x("K2: you see the results and tap","K2: تشوف النتايج وتدوس")],[x("Cost","التكلفة"),x("Free, no key, no account","مجاني، من غير مفتاح ولا حساب")]])}
+];
+let ans={};try{ans=JSON.parse(localStorage.getItem("nokey_picks")||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem("nokey_picks",JSON.stringify(ans))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function pickText(){const p=O.filter(o=>ans[o.c]?.on).map(o=>o.c+(ans[o.c].note?` (${ans[o.c].note.trim()})`:""));return p.length?x("Search without a key picks: ","اختياراتي للبحث من غير مفتاح: ")+p.join("; "):""}
+function bar(){const t=pickText();document.getElementById("picked").textContent=t||x("Tick one or more options (you can combine them), add a note, then press Copy.","علّم على اختيار أو أكتر (ممكن تجمع)، اكتب ملاحظة، وبعدين دوس نسخ.");document.getElementById("copy").textContent=x("Copy my picks","انسخ اختياراتي")}
+function draw(){
+ document.documentElement.lang=L;document.documentElement.dir=L==="ar"?"rtl":"ltr";
+ document.getElementById("en").setAttribute("aria-pressed",L==="en");document.getElementById("ar").setAttribute("aria-pressed",L==="ar");
+ document.getElementById("h1").textContent=x("Web search without Brave and without a key: 4 ways","البحث على النت من غير Brave ومن غير مفتاح: ٤ طرق");
+ document.getElementById("lead").textContent=x("You said: no Brave, because it needs a key. These 4 ways need no key, no account and no payment. Everything you approved stays the same: Off at the start, ask first, private things always ask, sources with times, \"may be old\" when offline. Only the part that does the searching changes. Tick what you like (you can combine), write a note, and press Copy my picks.","قلت: مش عايز Brave عشان محتاج مفتاح. الـ ٤ طرق دول من غير مفتاح ولا حساب ولا دفع. كل اللي وافقت عليه زي ما هو: مقفول في الأول، يسأل الأول، الحاجات الخاصة دايمًا بتسأل، المصادر بالوقت، و\"ممكن تكون قديمة\" من غير نت. الجزء اللي بيدوّر بس هو اللي بيتغيّر. علّم على اللي يعجبك (ممكن تجمع)، اكتب ملاحظة، ودوس انسخ اختياراتي.");
+ document.getElementById("facts").innerHTML=[[x("All 4","الأربعة"),x("no key, no account, no payment","من غير مفتاح ولا حساب ولا دفع")],[x("Always","دايمًا"),x("private parts taken out; your chats and files never sent","الحاجات الخاصة بتتشال؛ الشات والملفات عمرهم ما يتبعتوا")],[x("Not offered","مش معروض"),x("SearXNG (AGPL licence: our rules forbid it; also a separate program)","SearXNG (رخصة AGPL: قواعدنا بتمنعها؛ وكمان برنامج منفصل)")],[x("Not offered","مش معروض"),x("Mojeek (needs a key and a card), Marginalia (small index, weak in Arabic)","Mojeek (محتاج مفتاح وكارت)، Marginalia (فهرس صغير، ضعيف في العربي)")]].map(([a,b])=>`<div class="fact"><b>${a}</b>${b}</div>`).join("");
+ document.getElementById("opts").innerHTML=O.map(o=>`<section class="opt" aria-labelledby="l-${o.c}"><div class="oh"><label id="l-${o.c}"><input type="checkbox" id="pick-${o.c}" data-c="${o.c}" ${ans[o.c]?.on?"checked":""}><span class="code">${o.c}</span> ${x(o.t[0],o.t[1])}</label>${o.rec?`<span class="rec">${x("Recommended","المقترح")}</span>`:""}</div><p class="od">${x(o.d[0],o.d[1])}</p>${o.r()}<textarea class="note" id="note-${o.c}" data-c="${o.c}" placeholder="${x("Your note on "+o.c,"ملاحظتك على "+o.c)}">${esc(ans[o.c]?.note||"")}</textarea></section>`).join("");
+ document.getElementById("sample").textContent=x("Checked 4 Dec 2026: DuckDuckGo's terms require following its acceptable-use policy; scraping guides say it forbids scraping and that it blocks repeated automatic requests (not confirmed in the terms text itself). Open-Meteo: free API, no key, non-commercial use only, under 10,000 calls a day. SearXNG: AGPL-3.0. Mojeek: key + bank card. Rates in the pictures are placeholders.","اتأكدت ٤ ديسمبر ٢٠٢٦: شروط DuckDuckGo بتطلب الالتزام بسياسة الاستخدام؛ أدلة السكرابينج بتقول إنه بيمنع السكرابينج وبيوقف الطلبات الأوتوماتيك المتكررة (مش متأكد منها في نص الشروط نفسه). Open-Meteo: مجاني، من غير مفتاح، للاستخدام غير التجاري بس، أقل من ١٠٬٠٠٠ طلب في اليوم. SearXNG: رخصة AGPL-3.0. Mojeek: مفتاح + كارت بنك. الأسعار في الصور مجرد مكان فاضي.");
+ bar()}
+document.getElementById("opts").addEventListener("change",e=>{const c=e.target.dataset.c;if(!c||e.target.type!=="checkbox")return;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()});
+document.getElementById("opts").addEventListener("input",e=>{const c=e.target.dataset.c;if(!c||e.target.tagName!=="TEXTAREA")return;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()});
+document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||x("No picks yet","لسه مفيش اختيارات");const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{const b=document.getElementById("copy");b.textContent=x("Copied ✓","اتنسخ ✓");setTimeout(bar,1500)},show)}catch(e){show()}});
+const setL=l=>{L=l;try{localStorage.setItem("nokey_lang",l)}catch(e){}draw()};
+document.getElementById("en").addEventListener("click",()=>setL("en"));
+document.getElementById("ar").addEventListener("click",()=>setL("ar"));
+draw();
+}
+</script>
+</body>
+</html>

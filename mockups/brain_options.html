@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A stronger big brain: options</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE plain, honest, numbers that add up
+   IDEA no stronger model fits the laptop; the same Qwen, less squeezed, is stronger
+   PICTURE each option = the wizard's "Your AI models" screen + the GPU memory bar it gives
+   COLOUR N5: white glass + gold by day, Nile teal-black by night, coral for "doesn't fit at once"
+   TYPE IBM Plex Sans
+   LAYOUT research facts, then one column of options, sticky picks bar */
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.12));--violet:light-dark(#7c3aed,#a78bfa);--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip;padding-bottom:130px}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,42px);line-height:1.08;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:22px;margin:34px 0 10px}
+.lead{max-width:72ch;color:var(--mute);margin:0}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+button{font:inherit;cursor:pointer}
+.theme{display:flex;gap:6px}
+.theme button{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px}
+.theme button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:transparent}
+table.t{width:100%;border-collapse:collapse;background:var(--win);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:15px}
+.t th,.t td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
+.t th{background:var(--soft);font-weight:600}
+.t .n{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+.t tr.us td{background:var(--gold2)}
+.scroll{overflow-x:auto}
+.say{background:var(--win);border:1px solid var(--line);border-inline-start:4px solid var(--gold);border-radius:12px;padding:12px 16px;margin-top:14px}
+.opt{margin-top:38px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:8px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:22px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold)}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 12px;max-width:80ch}
+.pair{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px}
+@media (max-width:760px){.pair{grid-template-columns:1fr}}
+.note{display:block;width:100%;margin-top:10px;min-height:60px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.oh input:focus-visible,.theme button:focus-visible,.pickbar button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* the wizard screen */
+.wiz{background:var(--glow);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.1)}
+.wc{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:10px;font-size:14px}
+.dots{display:flex;gap:12px;font-size:12px;color:var(--mute)}
+.dots i{font-style:normal;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid var(--line);margin-inline-end:4px}
+.dots .on{color:var(--ink);font-weight:600}.dots .on i{background:var(--gold);color:var(--ongold);border-color:var(--gold)}
+.wc h4{margin:0;font-size:19px}
+.m{border:1px solid var(--line);background:var(--soft);border-radius:10px;padding:8px 10px}
+.m .row{display:flex;gap:6px;flex-wrap:wrap;align-items:baseline}.m .row .g{flex:1}
+.sub{color:var(--mute);font-size:12.5px}
+.btn{display:inline-block;background:var(--gold);color:var(--ongold);border-radius:9px;padding:6px 12px;font-weight:600;font-size:13px}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:400}
+.nav{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+/* GPU memory bar */
+.mem{background:var(--win);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px;font-size:14px}
+.mem h4{margin:0;font-size:16px}
+.gbar{position:relative;height:30px;border-radius:8px;background:var(--soft);border:1px solid var(--line);display:flex;overflow:hidden}
+.gbar span{display:grid;place-items:center;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden}
+.gbar .b{background:light-dark(#d9b45a,#8a6a1c);color:light-dark(#1a1406,#fff4d6)}
+.gbar .j{background:light-dark(#7fc9c2,#1e6f6a);color:light-dark(#08302c,#e6fffb)}
+.gbar .over{background:repeating-linear-gradient(45deg,var(--coral2),var(--coral2) 6px,transparent 6px,transparent 12px);color:var(--coral)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--mute)}
+.ok{color:var(--teal);font-weight:600}.lo{color:var(--coral);font-weight:600}
+.score{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;font-size:13px}
+.score i{display:block;height:10px;border-radius:5px;background:var(--gold)}
+.score .full i{background:var(--violet)}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:var(--win);border-top:1px solid var(--line);backdrop-filter:blur(14px);padding:10px max(4vw,16px);display:flex;gap:12px;align-items:center;flex-wrap:wrap;z-index:9}
+.pickbar .txt{flex:1 1 20em;font-size:14px;white-space:pre-wrap}
+.pickbar button{background:var(--gold);color:var(--ongold);border:0;border-radius:10px;padding:10px 18px;font-weight:600;min-height:44px}
+#fallback{display:none;width:100%;min-height:70px;font:13px monospace;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+#fallback.show{display:block}
+.src{font-size:13px;color:var(--mute)}.src a{color:var(--teal)}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+<div class="top">
+<div>
+<h1>A stronger big brain for the PX13</h1>
+<p class="lead">You asked: find a stronger model that fits your laptop. I checked every open model released up to today (6 Dec 2026) on the same independent test. Short answer: <b>no other model that fits is stronger than the Qwen we use</b>. But we use its most squeezed copy. A less squeezed copy of the <b>same</b> Qwen is clearly stronger, and still fits.</p>
+</div>
+<div class="theme" role="group" aria-label="Light or dark"><button data-t="light">Light</button><button data-t="dark">Dark</button><button data-t="" aria-pressed="true">System</button></div>
+</div>
+
+<h2>1. Every model that could fit, on the same test</h2>
+<p class="od">Artificial Analysis Intelligence Index v5.0.2 (an independent lab; higher is better; read 6 Dec 2026). "Fits" = can run on 128 GB with Windows.</p>
+<div class="scroll"><table class="t">
+<tr><th>Model</th><th class="n">Score</th><th>Fits the PX13?</th><th>Licence</th></tr>
+<tr class="us"><td><b>Qwen3.8-Flash-Next</b> (what we use)</td><td class="n"><b>28</b></td><td>Yes</td><td>Qwen Community (fine for your own use)</td></tr>
+<tr><td>Tencent Hy4 Flash (new, Nov 2026)</td><td class="n">24</td><td>Only squeezed to 2-bit (95 GB)</td><td>Tencent Hy licence</td></tr>
+<tr><td>Ling-3.2-air (new, Nov 2026)</td><td class="n">23</td><td>Yes</td><td>MIT</td></tr>
+<tr><td>gpt-oss-120b</td><td class="n">4</td><td>Yes</td><td>Apache-2.0</td></tr>
+<tr><td>Step 3.7 Flash</td><td class="n">not scored on v5</td><td>Only at 3-bit (76 GB)</td><td>Apache-2.0</td></tr>
+<tr><td>Kimi K3.1 Pro · DeepSeek V4.1 Flash · Amazon Ergo</td><td class="n">47 · — · 38</td><td><b>No</b>: 550 GB to 2.8 TB</td><td>—</td></tr>
+<tr><td><i>For comparison: Claude Opus 5.5 · Claude Fable 5.2</i></td><td class="n"><i>59 · 65</i></td><td>Cloud only</td><td>—</td></tr>
+</table></div>
+<div class="say"><b>What this means:</b> the Qwen stays the big brain. What we <i>can</i> change is <b>how much it is squeezed</b> (quantization / ضغط الموديل). Less squeezing = closer to the real model = stronger, but bigger. None of the options below closes the gap to Claude (28 vs 59); the "Ask Claude" button stays for the hardest questions.</div>
+
+<h2>2. The same Qwen, less squeezed (test scores from its model page)</h2>
+<p class="od">Average of three hard tests: competition maths (AIME25), science questions (GPQA-Diamond) and coding (LiveCodeBench v6). Out of 100. Numbers from the makers of these copies (ISTA-DASLab), not re-checked by us yet.</p>
+<div class="scroll"><table class="t">
+<tr><th>Copy</th><th class="n">Download</th><th class="n">On the GPU</th><th class="n">Maths</th><th class="n">Science</th><th class="n">Coding</th><th class="n">Average</th></tr>
+<tr class="us"><td>2-bit Q2_0 (now)</td><td class="n">62.7 GB</td><td class="n">35.9 GB</td><td class="n">96.7</td><td class="n">89.4</td><td class="n">81.1</td><td class="n"><b>89.1</b></td></tr>
+<tr><td>3-bit IQ3_XXS</td><td class="n">71.4 GB</td><td class="n">44.6 GB</td><td class="n">100</td><td class="n">91.4</td><td class="n">86.3</td><td class="n"><b>92.6</b></td></tr>
+<tr><td>3.5-bit IQ3_S</td><td class="n">78.7 GB</td><td class="n">51.9 GB</td><td class="n">100</td><td class="n">92.9</td><td class="n">86.9</td><td class="n"><b>93.3</b></td></tr>
+<tr><td><i>Full model, not squeezed (354 GB, can't fit)</i></td><td class="n">—</td><td class="n">—</td><td class="n">100</td><td class="n">91.9</td><td class="n">87.4</td><td class="n"><i>93.1</i></td></tr>
+</table></div>
+<p class="src">"On the GPU" = the model's main part + its eyes (vision file). Its second part, a 28.8 GB lookup table, can stay in normal memory, so it doesn't need GPU memory. GB here = 1024 MB, like the app. Sources: <a href="https://artificialanalysis.ai/leaderboards/models">Artificial Analysis leaderboard</a>, <a href="https://artificialanalysis.ai/models/qwen3-8-flash-next">Qwen3.8-Flash-Next page</a>, <a href="https://artificialanalysis.ai/models/tencent-hy4-flash">Hy4 Flash page</a>, <a href="https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF">ISTA-DASLab model page</a>, <a href="https://huggingface.co/Serveurperso/Hy4-flash-GGUF">Hy4 Flash sizes</a>, <a href="https://huggingface.co/stepfun-ai/Step-3.7-Flash-GGUF">Step 3.7 Flash sizes</a>.</p>
+
+<h2>3. Pick one (tick it, add a note if you want)</h2>
+<div id="opts"></div>
+</div></div>
+
+<div class="pickbar"><div class="txt" id="picked"></div><button id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Your picks"></textarea></div>
+
+<script>
+{
+const J={name:"Jais-3",role:"Arabic, fast",dl:20.8,gpu:20.8};
+const OPTS=[
+ {code:"B1",title:"Keep the 2-bit copy (now)",copy:"2-bit Q2_0",dl:62.7,gpu:35.9,score:89.1,
+  desc:"What the app has today. Both models fit on the GPU together, so Arabic and big-brain questions never wait for a switch. The weakest of the three.",
+  fit:"Both fit together at 64 GB",both:true,set:64,
+  plus:"Fastest (2-bit is the quickest copy on the makers' test)",minus:"About 4 points below the full model"},
+ {code:"B2",title:"3-bit copy (IQ3_XXS)",copy:"3-bit IQ3_XXS",dl:71.4,gpu:44.6,score:92.6,
+  desc:"Close to the full model (92.6 of 93.1). Together with Jais it needs 65.4 GB, just over 64, so the app switches between them: an Arabic question after a big-brain one waits for the switch (about 10 s, to be measured).",
+  fit:"Doesn't fit together at 64 GB: the app switches",both:false,set:64,
+  plus:"+3.5 points; 8.7 GB more to download (about 6 min)",minus:"Waits for a switch between Arabic and big-brain questions; likely a bit slower per word"},
+ {code:"B3",title:"3.5-bit copy (IQ3_S)",copy:"3.5-bit IQ3_S",dl:78.7,gpu:51.9,score:93.3,rec:true,
+  desc:"As strong as the full, unsqueezed model on these tests (93.3 vs 93.1). Your GPU setting stays at 64 GB (the safe setting). Jais and the big brain take turns: the app switches when the question changes language (about 10 s, to be measured).",
+  fit:"Doesn't fit together at 64 GB: the app switches",both:false,set:64,
+  plus:"The strongest copy: +4.2 points; 16.0 GB more to download (about 11 min)",minus:"Waits for a switch between Arabic and big-brain questions; likely a bit slower per word"},
+ {code:"B4",title:"3.5-bit copy + GPU memory 96 GB",copy:"3.5-bit IQ3_S",dl:78.7,gpu:51.9,score:93.3,
+  desc:"Same strong copy, and you set GPU memory to 96 GB in MyASUS (the wizard guides you), so both models stay ready together: no switching. Risk: a known Windows bug stopped big loads near 64 GB on some laptops; the app tests it first and falls back to B3 by itself if it fails.",
+  fit:"Both fit together at 96 GB",both:true,set:96,
+  plus:"Strongest and no switching",minus:"Windows keeps only 32 GB for itself and your other programs; may hit the Windows bug (then it works like B3)"},
+];
+const n1=x=>x.toFixed(1);
+const wizard=o=>{
+ const tot=+(o.dl+J.dl).toFixed(1);
+ const min=Math.round(tot*1073741824/25e6/60);
+ return `<div class="wiz"><div class="wc">
+ <div class="dots"><span><i>1</i></span><span><i>2</i></span><span class="on"><i>3</i>Your AI models</span></div>
+ <h4>Your AI models</h4><div class="sub">Nothing downloads until you press Download.</div>
+ <div class="m"><div class="row"><b>Jais-3</b><span class="sub">(Arabic, fast)</span><span class="g"></span><b>${n1(J.dl)} GB</b></div><div class="sub">Jais-3-MoVA-36B-A4B Q4_K_M · Licence Apache-2.0 · Free, also for business use.</div></div>
+ <div class="m"><div class="row"><b>Qwen3.8</b><span class="sub">(Big brain, also sees photos)</span><span class="g"></span><b>${n1(o.dl)} GB</b></div><div class="sub">Qwen3.8-Flash-Next ${o.copy} + vision · Licence Qwen Community 1.0 · Free for your own use.</div></div>
+ <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><span class="sub">Downloads resume if the internet drops · each file is checked</span><span style="flex:1"></span><b>Total ${n1(tot)} GB</b></div>
+ <div class="sub" style="color:var(--ink)">Jais-3 first (20.8 GB), so you can chat in about 15 min on a 200 Mbit/s line; the big brain keeps downloading in the background. (All of it: about ${min} min.)</div>
+ <div class="nav"><span class="btn g">Back</span><span><span class="btn g">Download</span> <span class="btn">Start chatting</span></span></div>
+ </div></div>`;
+};
+const mem=o=>{
+ const both=+(o.gpu+J.gpu).toFixed(1), cap=o.set;
+ const pct=x=>(x/cap*100).toFixed(2)+"%";
+ const over=both>cap;
+ const free=+(cap-both).toFixed(1);
+ const bar=over
+  ? `<span class="b" style="width:${pct(o.gpu)}">Big brain ${n1(o.gpu)}</span><span class="over" style="width:${pct(cap-o.gpu)}">Jais waits</span>`
+  : `<span class="b" style="width:${pct(o.gpu)}">Big brain ${n1(o.gpu)}</span><span class="j" style="width:${pct(J.gpu)}">Jais ${n1(J.gpu)}</span>`;
+ const sc=(label,v,cls="")=>`<span class="${cls}">${label}</span><span class="${cls}"><i style="width:${(v/100*100).toFixed(1)}%"></i></span><b>${n1(v)}</b>`;
+ return `<div class="mem"><h4>GPU memory (setting: ${cap} GB)</h4>
+ <div class="gbar" role="img" aria-label="GPU memory">${bar}</div>
+ <div class="legend"><span>Big brain ${n1(o.gpu)} GB + Jais ${n1(J.gpu)} GB = <b>${n1(both)} GB</b></span>${over?`<span class="lo">${n1(both)} &gt; ${cap}: they take turns</span>`:`<span class="ok">fits, ${n1(free)} GB left for the conversation</span>`}</div>
+ <div class="legend"><span>Lookup table 28.8 GB in normal memory · Windows keeps ${128-cap} GB</span></div>
+ <h4>Test average (out of 100)</h4>
+ <div class="score">${sc("This copy",o.score)}<span class="full">Full model</span><span class="full"><i style="width:93.1%"></i></span><b>93.1</b></div>
+ <div class="legend"><span class="ok">+ ${o.plus}</span></div><div class="legend"><span class="lo">− ${o.minus}</span></div>
+ </div>`;
+};
+let ans={};try{ans=JSON.parse(localStorage.getItem("brain_picks")||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem("brain_picks",JSON.stringify(ans))}catch(e){}};
+document.getElementById("opts").innerHTML=OPTS.map(o=>`<section class="opt" aria-labelledby="h-${o.code}">
+ <div class="oh"><label id="h-${o.code}"><input type="checkbox" data-c="${o.code}"><span class="code">${o.code}</span> ${o.title}</label>${o.rec?'<span class="rec">Recommended</span>':""}<span class="sub">${o.fit}</span></div>
+ <p class="od">${o.desc}</p>
+ <div class="pair">${wizard(o)}${mem(o)}</div>
+ <textarea class="note" data-n="${o.code}" placeholder="Your note for ${o.code} (optional)"></textarea></section>`).join("");
+const pickText=()=>OPTS.filter(o=>ans[o.code]?.on).map(o=>`${o.code}${ans[o.code].note?` — ${ans[o.code].note.trim()}`:""}`).join("\n");
+const bar=()=>{const t=pickText();document.getElementById("picked").textContent=t?`Your picks:\n${t}`:"Tick the option you want (or several to combine), add a note, then press Copy my picks and paste it in the chat.";};
+document.querySelectorAll("[data-c]").forEach(b=>{const c=b.dataset.c;b.checked=!!ans[c]?.on;b.onchange=()=>{ans[c]={...(ans[c]||{}),on:b.checked};save();bar();};});
+document.querySelectorAll("[data-n]").forEach(t=>{const c=t.dataset.n;t.value=ans[c]?.note||"";t.oninput=()=>{ans[c]={...(ans[c]||{}),note:t.value};save();bar();};});
+document.getElementById("copy").onclick=async()=>{const t=pickText()||"(nothing ticked)";const fb=document.getElementById("fallback");try{await navigator.clipboard.writeText(t);document.getElementById("copy").textContent="Copied ✓";setTimeout(()=>document.getElementById("copy").textContent="Copy my picks",1500);}catch(e){fb.value=t;fb.classList.add("show");fb.focus();fb.select();}};
+document.querySelectorAll(".theme button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".theme button").forEach(x=>x.setAttribute("aria-pressed",x===b));if(b.dataset.t)document.documentElement.dataset.theme=b.dataset.t;else delete document.documentElement.dataset.theme;});
+bar();
+}
+</script>
+</body>
+</html>

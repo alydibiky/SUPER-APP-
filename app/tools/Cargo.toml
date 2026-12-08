@@ -1,0 +1,23 @@
+[package]
+name = "superapp_tools"
+version = "0.1.0"
+edition = "2021"
+license = "UNLICENSED"
+publish = false
+
+[dependencies]
+# Exact, unit-aware calculator (MIT, no dependencies of its own). Pinned exactly; see docs/TOOLS.md.
+fend-core = "=1.5.9"
+# Big whole numbers for our own rounding of exact fractions (MIT OR Apache-2.0).
+num-bigint = "=0.5.1"
+# Calendar dates (Unlicense OR MIT), used for date maths; see docs/TOOLS.md.
+jiff = { version = "=1.1.0", default-features = false, features = ["std"] }
+# Reading Excel / LibreOffice files (MIT); see docs/TOOLS.md.
+calamine = "=0.39.0"
+# Hijri calendars: Umm al-Qura (Saudi table) and the tabular civil calendar (Unicode-3.0, permissive, from the
+# Unicode ICU4X project); see docs/TOOLS.md.
+icu_calendar = "=2.4.0"
+
+[dev-dependencies]
+# Tests only: writes real .xlsx files with known contents, to check the reader (MIT OR Apache-2.0).
+rust_xlsxwriter = "=0.105.0"

@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arabic in PDF: P1 + P2 combined</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a product mock-up page in the app's own agreed look
+   IDEA code runner, maths solver, files, memory, skills: 4 looks each, exact parts by code
+   PICTURE each option is the app window answering one real question, numbers from the real engine
+   COLOUR N5: white glass + gold buttons by day, Nile teal-black by night, coral for "needs you"
+   TYPE IBM Plex Sans + IBM Plex Sans Arabic
+   LAYOUT one column of options, each = header + window + note; sticky picks bar at the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.12));--blue:light-dark(#2563eb,#7aa7ff);--violet:light-dark(#7c3aed,#a78bfa);--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:120px}
+[dir=rtl] body,[dir=rtl] .w{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",system-ui,sans-serif}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+.lead{max-width:70ch;color:var(--mute);margin:0}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+.lang{display:flex;gap:6px}
+button{font:inherit;cursor:pointer}
+.lang button,.chip{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px}
+.lang button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:transparent}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.fact b{display:block;font-size:20px;white-space:nowrap}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:12px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:22px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold)}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 12px;max-width:80ch}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.lang button:focus-visible,.oh input:focus-visible,.w button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* the app window */
+.w{display:grid;grid-template-columns:56px 190px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{grid-row:1/3;background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff}
+.sd{background:var(--side);color:#dcecea;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.sd .nb{background:#e9b949;color:#1a1406;border-radius:9px;text-align:center;padding:7px;font-weight:600}
+.sd small{color:#8fb3b0;margin-top:8px;font-size:12px}
+.sd span{padding:6px 8px;border-radius:7px}
+.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:18px;display:flex;flex-direction:column;gap:14px;min-height:430px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}
+.st b{color:var(--teal)}
+.mt{font-size:22px;font-weight:600;margin:0;line-height:1.2}
+.ms{color:var(--mute);margin:-8px 0 0}
+.card{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.grow{flex:1 1 12em}
+.name{font-weight:600}
+.sub{color:var(--mute);font-size:13px}
+.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;white-space:nowrap}
+.t-ok{background:var(--teal2);color:var(--teal)}.t-dl{background:var(--gold2);color:var(--gold)}.t-av{background:var(--soft);color:var(--mute);border:1px solid var(--line)}.t-warn{background:var(--coral2);color:var(--coral)}
+.btn{border:0;border-radius:9px;padding:8px 14px;min-height:38px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--gold)}
+.mem{display:flex;height:46px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--soft)}
+.mem>i{display:flex;align-items:center;padding:0 8px;font-style:normal;font-size:12px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden}
+.ghost{background:repeating-linear-gradient(135deg,var(--gold2) 0 8px,transparent 8px 16px)!important;color:var(--gold)!important;border-inline-start:2px dashed var(--gold)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-inline-end:6px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.seat{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--soft);display:flex;flex-direction:column;gap:6px}
+.seat .tag{align-self:flex-start}
+.seat h4{margin:0;font-size:13px;color:var(--mute);font-weight:500}
+.check{font-size:13px;padding:8px 10px;border-radius:9px;background:var(--teal2);color:var(--teal)}
+.check.bad{background:var(--coral2);color:var(--coral)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12px;color:var(--mute);font-weight:500}
+td.r,th.r{text-align:end}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.step{border-radius:10px;padding:8px 10px;border:1px solid var(--line);font-size:13px}
+.step.done{background:var(--teal2);color:var(--teal)}.step.now{background:var(--gold2);border-color:var(--gold);font-weight:600}
+.ask{border:1px solid var(--gold);background:var(--gold2);border-radius:12px;padding:12px}
+.scroll{overflow-x:auto}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:14px}
+@media(max-width:860px){.w{grid-template-columns:48px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(max-width:600px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.mn{padding:12px}.hide-s{display:none}table{font-size:13px}}
+.you{align-self:flex-end;background:var(--gold2);border:1px solid color-mix(in srgb,var(--gold) 35%,transparent);border-radius:14px;padding:8px 14px;max-width:80%}
+.ans{display:flex;flex-direction:column;gap:8px}
+.meta{font-size:12px;color:var(--mute)}
+.web{border:1px solid var(--teal);background:var(--teal2);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.web b{color:var(--teal)}
+.sent{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:var(--win);border:1px dashed var(--line);border-radius:8px;padding:4px 8px;direction:ltr;unicode-bidi:plaintext}
+.src{display:flex;flex-wrap:wrap;gap:6px}
+.src span{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;background:var(--win)}
+.warnc{border:1px solid var(--coral);background:var(--coral2);border-radius:12px;padding:10px 12px}
+.comp{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--win);margin-top:auto}
+.comp .ph{flex:1;color:var(--mute)}
+.globe{border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:var(--win);color:var(--ink);white-space:nowrap}
+.globe.hot{border-color:var(--teal);background:var(--teal2);color:var(--teal);box-shadow:0 0 0 4px var(--teal2)}
+.ex{font-size:12px;color:var(--coral)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.mini{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--soft)}
+.mini h5{margin:0;font-size:12px;color:var(--mute);font-weight:500}
+.toggle{display:flex;gap:8px;align-items:center;font-size:13px}
+.toggle i{width:34px;height:20px;border-radius:99px;background:var(--teal);position:relative;display:inline-block}
+.toggle i::after{content:"";position:absolute;inset-block-start:3px;inset-inline-end:3px;width:14px;height:14px;border-radius:50%;background:#fff}
+.und{border:1px solid var(--gold);background:var(--gold2);border-radius:12px;padding:12px 16px}.und li{margin:4px 0}.lay{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start;margin-top:24px}@media(max-width:900px){.lay{grid-template-columns:minmax(0,1fr)}}.chk{color:var(--teal)}.unsure{color:var(--coral)}
+</style>
+<style>
+.grp{margin-top:56px;padding-top:18px;border-top:2px solid var(--line)}
+.grp h2{font-size:clamp(24px,3vw,32px);margin:0 0 6px}
+.grp .gd{color:var(--mute);max-width:80ch;margin:0}
+.codebox{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:light-dark(#0f2226,#03090b);color:#d7ece8;border-radius:10px;padding:10px 12px;direction:ltr;text-align:left;white-space:pre;overflow-x:auto}
+.eq{font-family:"Cambria Math","STIX Two Math",Georgia,serif;font-size:20px;direction:ltr;unicode-bidi:isolate}
+.file{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--win)}
+.file .ic{width:44px;height:54px;border-radius:6px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:12px;flex:none}
+.pg{border:1px solid var(--line);background:#fff;color:#111;border-radius:6px;padding:14px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.pg h6{margin:0 0 6px;font-size:14px}
+.memrow{display:flex;gap:10px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--line)}
+.memrow .grow{flex:1}
+.lnk{color:var(--teal);text-decoration:underline;cursor:pointer;white-space:nowrap}
+.field{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--win)}
+.cols2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}@media(max-width:700px){.cols2{grid-template-columns:minmax(0,1fr)}}
+.chip2{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--teal);background:var(--teal2);color:var(--teal);border-radius:999px;padding:3px 10px;font-size:12px}
+</style>
+<style>
+.tl{display:flex;flex-direction:column}
+.tl .ev{display:grid;grid-template-columns:52px 26px minmax(0,1fr) auto;gap:8px;align-items:start;padding:8px 2px;border-bottom:1px solid var(--line)}
+.tl .ev:last-child{border-bottom:0}
+.tl time{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+.day{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);margin:10px 0 2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;background:var(--win)}
+.chips span.on{background:var(--gold);color:var(--ongold);border-color:transparent}
+.wiz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:900px){.wiz{grid-template-columns:minmax(0,1fr)}}
+.ws{border:1px solid var(--line);border-radius:12px;background:var(--win);padding:12px;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.ws h4{margin:0;font-size:15px}
+.dots{display:flex;gap:5px}.dots i{width:22px;height:5px;border-radius:9px;background:var(--line)}.dots i.on{background:var(--gold)}
+.prompt{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;white-space:pre-wrap;background:var(--win);border:1px dashed var(--line);border-radius:10px;padding:10px 12px;direction:ltr;text-align:left}
+.prompt mark{background:var(--gold2);color:inherit;border-radius:4px;padding:0 3px}
+.pct{font-variant-numeric:tabular-nums;font-weight:600}
+td.lo{color:var(--coral)}td.hi{color:var(--teal)}
+.hb{display:flex;align-items:center;gap:8px;font-size:13px}.hb .bar{flex:1}.hb .bar i.lo{background:var(--coral)}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <div class="top">
+    <div><h1 id="h1"></h1><p class="lead" id="lead"></p></div>
+  </div>
+  <div class="facts" id="facts"></div>
+  <div id="opts"></div>
+  <p class="sample" id="sample"></p>
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<style>
+.flow{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}@media(max-width:700px){.flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.flow div{border:1px solid var(--line);border-radius:10px;padding:8px;font-size:12.5px;background:var(--soft)}.flow b{display:block;color:var(--gold)}
+.thumbs{display:flex;gap:8px;align-items:flex-end}.thumbs img{width:86px;border:1px solid var(--line);border-radius:4px;background:#fff}
+.pdfpic{display:block;width:100%;max-width:420px;border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.1);background:#fff}
+.fix{border:1px solid var(--coral);background:var(--coral2);border-radius:12px;padding:12px 16px;margin-top:20px;max-width:90ch}
+.lay2{display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
+.radio{display:flex;flex-direction:column;gap:6px;font-size:13px}.radio span::before{content:"○ ";color:var(--mute)}.radio span.on::before{content:"● ";color:var(--gold)}
+</style>
+<script>
+{
+const side=()=>`<div class="sd"><span class="nb">+ New chat</span><small>Chats</small><span class="on">Quote Al-Sayer</span><span>Fleet costs</span><small>Features</small><span>Models</span><span>Skills</span><span>Memory</span><span>What happened</span><span>Settings</span></div>`;
+const win=(body)=>`<div class="w"><div class="rl"><i style="background:#946b00">S</i><i style="background:#0f766e">☰</i><i style="background:#2563eb">✦</i></div>${side()}<div class="mn">${body}</div><div class="st"><span>Engine <b>ready</b></span><span>Models ready</span><span>Everything on this laptop</span></div></div>`;
+const you=t=>`<div class="you" dir="auto">${t}</div>`;
+const sub=t=>`<div class="sub">${t}</div>`;
+const Q=you("اعمل عرض سعر PDF لمجموعة الساير: LTM 1100 خمس أيام بـ 1,200 دينار في اليوم + نقل 350");
+const card=(how)=>`<div class="file"><div class="ic" style="background:#b42318">PDF</div><div class="grow"><div class="name">Quote Al-Sayer.pdf</div>${sub("1 page · Arabic, right to left · "+how)}</div><span class="lnk">Open</span><span class="lnk">Folder</span></div>`;
+const chk=`<div class="check">✓ Checked by code: 6,000.000 + 350.000 = 6,350.000 KWD (matches the total) · 1,200 × 5 days = 6,000.000 · Arabic letters joined</div>`;
+const P1=()=>win(`${Q}<div class="ans">${card("made with the app's browser engine (P1)")}${chk}<img class="pdfpic" src="p1_pdf.png" alt="The real PDF made the P1 way: Arabic quote for Al-Sayer Group, total 6,350.000 KWD"></div>`);
+const P2=()=>`<div class="lay2"><div><h3 style="margin:0 0 8px">P2a · small backup <span class="rec">Recommended</span></h3>${win(`${Q}<div class="ans">${card("made with the backup PDF maker (P2a)")}<div class="warnc">The browser engine couldn't print this time, so the backup maker made it. It looks the same on paper. Copying Arabic text <i>out of</i> this PDF may come out in a jumbled order.</div>${chk}</div>`)}</div>
+<div><h3 style="margin:0 0 8px">P2b · WeasyPrint backup</h3>${win(`${Q}<div class="ask"><b>The backup PDF maker isn't on this laptop yet.</b>${sub("WeasyPrint (BSD-3 licence) · about 100 MB with its parts (exact size measured on the PX13) · download resumes · files checked")}<div class="row" style="margin-top:8px"><span class="btn">Download</span><span class="btn g">Not now</span></div></div>`)}</div></div>`;
+const SET=()=>win(`<p class="mt">Settings · Files</p><div class="card"><div class="name">PDF maker</div><div class="radio" style="margin-top:6px"><span class="on">Automatic: the browser engine, and the backup maker if it fails (recommended)</span><span>Only the browser engine (P1)</span><span>Only the backup maker (P2)</span></div>${sub("Pick “Only …” to compare the two yourself on the same quote.")}</div>`);
+const LIKE=()=>`<div class="flow"><div><b>1 · You ask</b>“Make the Al-Sayer quote as a PDF”</div><div><b>2 · AI writes + designs</b>content, tables, headings, your company look</div><div><b>3 · Code builds</b>the PDF / Word / Excel / PowerPoint file</div><div><b>4 · Pages → pictures</b>every page drawn as an image</div><div><b>5 · Checks</b>code: numbers, totals, Arabic joined, nothing cut off · AI: looks at the pictures</div><div><b>6 · You see it</b>with page pictures; fixed first if anything was wrong (up to 3 tries)</div></div>`+win(`${Q}<div class="ans"><div class="file"><div class="thumbs"><img src="p1_pdf.png" alt="Page 1"></div><div class="grow"><div class="name">Quote Al-Sayer.pdf</div>${sub("1 page · Arabic, right to left")}<div class="check" style="margin-top:6px">✓ Page looked at: nothing cut off or overlapping · ✓ 6,000.000 + 350.000 = 6,350.000 KWD · ✓ Arabic joined</div><div class="sub" style="margin-top:4px">✎ Fixed before showing you: the table was too wide on try 1 (example)</div></div><span class="lnk">Open</span><span class="lnk">Folder</span></div><div class="row"><span class="lnk">Edit this file</span><span class="lnk">Correct this</span></div></div>`)+`<div class="card" style="margin-top:12px"><div class="name">Your own files, like Claude</div>${sub("Drop a PDF or Word file: “add VAT to this quote”, “fill this form”, “merge these 3 PDFs”, “take page 2 out”. The app makes a new copy; your original is never changed.")}</div>`;
+const G=[
+ {g:"Like Claude: how every document is made",d:"This is how Claude makes documents (its own document skills, Apache-2.0 licence, so the approach can be reused with credit). The app already does steps 1–3; steps 4–5 and your own files are new.",v:LIKE,u:[
+  ["DOC-U1","The AI writes and designs every document (content, headings, tables, your company look) like Claude; code builds the file. Same for PDF, Word, Excel and PowerPoint."],
+  ["DOC-U2","After building, every page is turned into a picture and checked before you see it: code checks numbers, totals, Arabic letters joined, nothing cut off or overlapping, no empty pages. The AI also looks at the pictures when the loaded model can see images (to be tested on the PX13). Problems go back to the AI to fix, up to 3 tries."],
+  ["DOC-U3","The file card shows small pictures of the pages, plus what was checked and anything fixed."],
+  ["DOC-U4","Word and PowerPoint pages need a drawing engine to become pictures. Claude uses LibreOffice (MPL-2.0 licence, OK to ship unchanged; about 350 MB, size to be measured). The app asks before downloading it. Without it, Word/PowerPoint are checked by code only."],
+  ["DOC-U5","Your own files, like Claude: give the app a PDF or Word file and ask it to change, fill, merge or split it. It always makes a new copy; your original is never changed."]]},
+ {g:"P1 · the main way: the app's own browser engine prints the PDF",d:"This picture is a real PDF made this way here, from your Al-Sayer example, not a drawing.",v:P1,u:[
+  ["PDF-U1","Every PDF (Arabic or English) is made by the app's own browser engine (on Windows 11 it's WebView2, already part of Windows), with the app's IBM Plex fonts. Nothing to download."],
+  ["PDF-U2","Code checks every PDF after it is made: it reads the text back; every number and the total must match, and the Arabic letters must be joined. If something is wrong, the AI fixes it before you see the file."]]},
+ {g:"P2 · the backup maker: which one did you mean?",d:"My last message described P2 wrongly as WeasyPrint. On the earlier page P2 was the small one (P2a). Both can be the backup; tick the one you want.",v:P2,u:[
+  ["PDF-U3","If the browser engine can't print, the app uses the backup maker by itself and says so on the file card."],
+  ["P2a","Backup = P2a: arabic-reshaper (MIT, under 1 MB) + the IBM Plex Sans Arabic font (OFL, already in the app). Comes with the app; no download. Weak point: copying Arabic text out of the PDF can come out jumbled."],
+  ["P2b","Backup = P2b: WeasyPrint (BSD-3), about 100 MB with its parts. Joins Arabic properly and copies correctly. The app asks before downloading it (size + licence). Not yet tried on Windows; first test on the PX13."]]},
+ {g:"Settings: choose or compare",d:"So you can try both yourself.",v:SET,u:[
+  ["PDF-U4","Settings › Files › PDF maker: Automatic (P1, then the backup) · Only P1 · Only the backup."]]}
+];
+let ans={};try{ans=JSON.parse(localStorage.getItem("pdfc_picks")||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem("pdfc_picks",JSON.stringify(ans))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ORDER=G.flatMap(g=>g.u.map(u=>u[0])).concat(["OK"]);
+function pickText(){return Object.keys(ans).filter(k=>ans[k]&&(ans[k].on||ans[k].note)).sort((a,b)=>ORDER.indexOf(a)-ORDER.indexOf(b)).map(k=>(ans[k].on?k:k+" (note only)")+(ans[k].note?": "+ans[k].note.trim():"")).join("\n")}
+function bar(){const t=pickText();document.getElementById("picked").textContent=t||"Tick each line that is right, write a note where it isn't, pick P2a or P2b, then tick OK and press Copy.";document.getElementById("copy").textContent="Copy my picks"}
+const line=([c,t])=>`<li><label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" data-c="${c}" ${ans[c]?.on?"checked":""} style="flex:none;width:20px;height:20px;margin-top:3px;accent-color:#c99a1d"><span><span class="code">${c}</span> ${t}</span></label><textarea class="note" data-n="${c}" placeholder="Note (optional)" style="min-height:40px">${esc(ans[c]?.note||"")}</textarea></li>`;
+document.getElementById("h1").textContent="Documents like Claude + Arabic PDF (P1 + P2)";
+document.getElementById("lead").textContent="You asked for documents made like Claude, with P1 and P2 for Arabic PDFs. First how every document is made, then P1 (main) and P2 (backup). Tick each line that is right, write a note where it isn't, choose which P2, then tick OK. I build exactly this.";
+document.getElementById("facts").innerHTML=[["Your picks","Like Claude · P1 + P2"],["Main way","P1 · no download"],["Backup","P2a or P2b?"],["Language","English first"]].map(([a,b])=>`<div class="fact">${a}<b>${b}</b></div>`).join("")+`<div class="fix" style="grid-column:1/-1"><b>A correction from me:</b> in my last message I said P2 was WeasyPrint (about 100 MB). On the earlier page, P2 was a small library (arabic-reshaper) plus a font. I'm sorry for the mix-up. Both are shown below as P2a and P2b; tick the one you meant.</div>`;
+document.getElementById("opts").innerHTML=G.map(g=>`<div class="grp"><h2>${g.g}</h2><p class="gd">${g.d}</p><div class="lay"><div>${g.v()}</div><div class="und"><b>What I understood</b><ul style="list-style:none;padding:0;margin:8px 0 0;display:flex;flex-direction:column;gap:10px">${g.u.map(line).join("")}</ul></div></div></div>`).join("")+`<div class="grp"><h2>OK</h2><ul style="list-style:none;padding:0;margin:0">${line(["OK","Build exactly this (the lines I ticked, with my notes)."])}</ul></div>`;
+document.getElementById("sample").textContent="Numbers are from your Al-Sayer example: LTM 1100 at 1,200 KWD × 5 days = 6,000.000, transport 350.000, total 6,350.000 KWD. The P1 picture is a real PDF. WeasyPrint's 100 MB is an estimate until measured on the PX13.";
+document.querySelectorAll("[data-c]").forEach(el=>el.addEventListener("change",e=>{const c=e.target.dataset.c;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()}));
+document.querySelectorAll("[data-n]").forEach(el=>el.addEventListener("input",e=>{const c=e.target.dataset.n;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()}));
+document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||"No picks yet";const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{const b=document.getElementById("copy");b.textContent="Copied ✓";setTimeout(bar,1500)},show)}catch(e){show()}});
+bar();
+}
+</script>
+</body>
+</html>

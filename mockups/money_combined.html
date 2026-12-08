@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Money from today's web rate: what I understood</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a product mock-up page in the app's own agreed look
+   IDEA six ideas taken from other search apps (Perplexica/Vane, Open WebUI, ddgs, Gemini Deep Research, Msty), each shown in the Super App chat
+   PICTURE each option is the app window: rail, chat list, the chat answering one real question
+   COLOUR N5: white glass + gold buttons by day, Nile teal-black by night, coral for "needs you"
+   TYPE IBM Plex Sans + IBM Plex Sans Arabic
+   LAYOUT one column of options, each = header + window + note; sticky picks bar at the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.12));--blue:light-dark(#2563eb,#7aa7ff);--violet:light-dark(#7c3aed,#a78bfa);--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:120px}
+[dir=rtl] body,[dir=rtl] .w{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",system-ui,sans-serif}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+.lead{max-width:70ch;color:var(--mute);margin:0}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+.lang{display:flex;gap:6px}
+button{font:inherit;cursor:pointer}
+.lang button,.chip{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px}
+.lang button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:transparent}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.fact b{display:block;font-size:20px;white-space:nowrap}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:12px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:22px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold)}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 12px;max-width:80ch}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.lang button:focus-visible,.oh input:focus-visible,.w button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* the app window */
+.w{display:grid;grid-template-columns:56px 190px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{grid-row:1/3;background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff}
+.sd{background:var(--side);color:#dcecea;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.sd .nb{background:#e9b949;color:#1a1406;border-radius:9px;text-align:center;padding:7px;font-weight:600}
+.sd small{color:#8fb3b0;margin-top:8px;font-size:12px}
+.sd span{padding:6px 8px;border-radius:7px}
+.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:18px;display:flex;flex-direction:column;gap:14px;min-height:430px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}
+.st b{color:var(--teal)}
+.mt{font-size:22px;font-weight:600;margin:0;line-height:1.2}
+.ms{color:var(--mute);margin:-8px 0 0}
+.card{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.grow{flex:1 1 12em}
+.name{font-weight:600}
+.sub{color:var(--mute);font-size:13px}
+.num{white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;white-space:nowrap}
+.t-ok{background:var(--teal2);color:var(--teal)}.t-dl{background:var(--gold2);color:var(--gold)}.t-av{background:var(--soft);color:var(--mute);border:1px solid var(--line)}.t-warn{background:var(--coral2);color:var(--coral)}
+.btn{border:0;border-radius:9px;padding:8px 14px;min-height:38px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--gold)}
+.mem{display:flex;height:46px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--soft)}
+.mem>i{display:flex;align-items:center;padding:0 8px;font-style:normal;font-size:12px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden}
+.ghost{background:repeating-linear-gradient(135deg,var(--gold2) 0 8px,transparent 8px 16px)!important;color:var(--gold)!important;border-inline-start:2px dashed var(--gold)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--c);margin-inline-end:6px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.seat{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--soft);display:flex;flex-direction:column;gap:6px}
+.seat .tag{align-self:flex-start}
+.seat h4{margin:0;font-size:13px;color:var(--mute);font-weight:500}
+.check{font-size:13px;padding:8px 10px;border-radius:9px;background:var(--teal2);color:var(--teal)}
+.check.bad{background:var(--coral2);color:var(--coral)}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12px;color:var(--mute);font-weight:500}
+td.r,th.r{text-align:end}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.step{border-radius:10px;padding:8px 10px;border:1px solid var(--line);font-size:13px}
+.step.done{background:var(--teal2);color:var(--teal)}.step.now{background:var(--gold2);border-color:var(--gold);font-weight:600}
+.ask{border:1px solid var(--gold);background:var(--gold2);border-radius:12px;padding:12px}
+.scroll{overflow-x:auto}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:14px}
+@media(max-width:860px){.w{grid-template-columns:48px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(max-width:600px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.mn{padding:12px}.hide-s{display:none}table{font-size:13px}}
+.you{align-self:flex-end;background:var(--gold2);border:1px solid color-mix(in srgb,var(--gold) 35%,transparent);border-radius:14px;padding:8px 14px;max-width:80%}
+.ans{display:flex;flex-direction:column;gap:8px}
+.meta{font-size:12px;color:var(--mute)}
+.web{border:1px solid var(--teal);background:var(--teal2);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.web b{color:var(--teal)}
+.sent{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:var(--win);border:1px dashed var(--line);border-radius:8px;padding:4px 8px;direction:ltr;unicode-bidi:plaintext}
+.src{display:flex;flex-wrap:wrap;gap:6px}
+.src span{font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;background:var(--win)}
+.warnc{border:1px solid var(--coral);background:var(--coral2);border-radius:12px;padding:10px 12px}
+.comp{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--win);margin-top:auto}
+.comp .ph{flex:1;color:var(--mute)}
+.globe{border:1px solid var(--line);border-radius:9px;padding:6px 10px;background:var(--win);color:var(--ink);white-space:nowrap}
+.globe.hot{border-color:var(--teal);background:var(--teal2);color:var(--teal);box-shadow:0 0 0 4px var(--teal2)}
+.ex{font-size:12px;color:var(--coral)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.mini{border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;background:var(--soft)}
+.mini h5{margin:0;font-size:12px;color:var(--mute);font-weight:500}
+.toggle{display:flex;gap:8px;align-items:center;font-size:13px}
+.toggle i{width:34px;height:20px;border-radius:99px;background:var(--teal);position:relative;display:inline-block}
+.toggle i::after{content:"";position:absolute;inset-block-start:3px;inset-inline-end:3px;width:14px;height:14px;border-radius:50%;background:#fff}
+.und{border:1px solid var(--gold);background:var(--gold2);border-radius:12px;padding:12px 16px}.und li{margin:4px 0}.lay{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;align-items:start;margin-top:24px}@media(max-width:900px){.lay{grid-template-columns:minmax(0,1fr)}}.chk{color:var(--teal)}.unsure{color:var(--coral)}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <div class="top">
+    <div><h1 id="h1"></h1><p class="lead" id="lead"></p></div>
+    <div class="lang" role="group" aria-label="Language"><button id="en" aria-pressed="true">English</button><button id="ar" aria-pressed="false">عربي</button></div>
+  </div>
+  <div class="facts" id="facts"></div>
+  <div id="opts"></div>
+  <p class="sample" id="sample"></p>
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy"></button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<script>
+{
+let L="en";try{L=localStorage.getItem("mon2_lang")||"en"}catch(e){}
+const x=(e,a)=>L==="ar"?a:e;
+const AR="٠١٢٣٤٥٦٧٨٩";const n=v=>L==="ar"?String(v).replace(/[0-9]/g,d=>AR[d]):String(v);
+const N=s=>s.split(/(⁨[^⁩]*⁩)/).map(p=>p.startsWith("⁨")?p:p.replace(/\d+/g,n)).join("");
+const iso=s=>"⁨"+s+"⁩";
+const win=(body)=>`<div class="w"><div class="rl"><i style="background:#946b00">S</i><i style="background:#0f766e">☰</i><i style="background:#2563eb">✦</i></div><div class="sd"><span class="nb">${x("+ New chat","+ شات جديد")}</span><small>${x("Chats","الشاتات")}</small><span class="on">${x("Crane spare parts","قطع غيار الونش")}</span><span>${x("Kuwait job","شغلانة الكويت")}</span></div><div class="mn">${body}</div><div class="st"><span><b>●</b> ${x("Engine ready","المحرك جاهز")}</span><span>🌐 ${x("Internet: asks first","النت: بيسأل الأول")}</span></div></div>`;
+const you=t=>`<div class="you">${N(t)}</div>`;
+const und=t=>`<div class="sub">💡 ${x("Understood:","فهمت:")} ${t}</div>`;
+const srcs=list=>`<div class="src">${list.map(s=>`<span>${s}</span>`).join("")}</div>`;
+// V1: the answer in the chat, rate from the web, maths by code
+const V1=()=>win(`${you(x("How much is 5,000 euro in Egyptian pounds today?","٥٬٠٠٠ يورو بكام جنيه النهارده؟"))}
+<div class="ans">${und(x("5,000 EUR → EGP at today's rate (read by the AI model)","٥٬٠٠٠ يورو ← جنيه بسعر النهارده (الموديل هو اللي فهم)"))}
+<div class="sub">🌐 ${x("Searched:","دوّرت على:")} <span class="sent">euro to egyptian pound today</span> · ${N(x("3 sites read","٣ مواقع اتقرت"))}</div>
+<div class="card"><div style="font-size:22px;font-weight:600" class="num">${x("5,000 EUR = 265,500.00 EGP","٥٬٠٠٠ يورو = ٢٦٥٬٥٠٠٫٠٠ جنيه")}</div>
+<div class="sub">${x("Rate today: 1 EUR = 53.10 EGP [1][2]","سعر النهارده: ١ يورو = ٥٣٫١٠ جنيه [١][٢]")} <span class="chk">✓✓ ${x("two sites","موقعين")}</span> · ${x("09:40","٠٩:٤٠")}</div>
+<div class="sub">🧮 ${x("Computed by code: 5,000 × 53.10 = 265,500.00","محسوب بالكود: ٥٬٠٠٠ × ٥٣٫١٠ = ٢٦٥٬٥٠٠٫٠٠")}</div>
+<div class="sub">🏦 ${x("At the bank [3]: buy 53.00 / sell 53.20 → 265,000.00 to 266,000.00 EGP","في البنك [٣]: شراء ٥٣٫٠٠ / بيع ٥٣٫٢٠ ← من ٢٦٥٬٠٠٠٫٠٠ لـ ٢٦٦٬٠٠٠٫٠٠ جنيه")}</div></div>
+${srcs([`[${n(1)}] ${iso("cbe.org.eg")} · ${x("official","رسمي")} · ${x("today","النهارده")}`,`[${n(2)}] ${iso("open.er-api.com")} · ${x("rates service","خدمة أسعار")} · ${x("today","النهارده")}`,`[${n(3)}] ${iso("nbe.com.eg")} · ${x("bank","بنك")} · ${x("today","النهارده")}`])}
+<div class="meta">${x("Rate from the web · maths by code · Arabic answer by the model","السعر من النت · الحساب بالكود · الرد بالموديل")}</div></div>`);
+// V2: through another currency, only when no site gives the direct rate
+const V2=()=>win(`${you(x("100 euro in Saudi riyal?","١٠٠ يورو بكام ريال سعودي؟"))}
+<div class="ans">${und(x("100 EUR → SAR","١٠٠ يورو ← ريال"))}
+<div class="card"><div style="font-size:22px;font-weight:600" class="num">${x("100 EUR = 410.36 SAR","١٠٠ يورو = ٤١٠٫٣٦ ريال")}</div>
+<div class="sub">${x("No site gave EUR → SAR directly, so through EGP, step by step:","مفيش موقع ادّى يورو ← ريال على طول، فعن طريق الجنيه، خطوة خطوة:")}</div>
+<div class="sub">1. ${x("1 EUR = 53.10 EGP [1][2] ✓✓ · today 09:40","١ يورو = ٥٣٫١٠ جنيه [١][٢] ✓✓ · النهارده ٠٩:٤٠").replace(/^/,"")}</div>
+<div class="sub">2. ${x("1 SAR = 12.94 EGP [4] ✓ · today 09:41","١ ريال = ١٢٫٩٤ جنيه [٤] ✓ · النهارده ٠٩:٤١")}</div>
+<div class="sub">3. ${x("100 × 53.10 = 5,310.00 EGP","١٠٠ × ٥٣٫١٠ = ٥٬٣١٠٫٠٠ جنيه")}</div>
+<div class="sub">4. ${x("5,310.00 ÷ 12.94 = 410.36 SAR (computed by code)","٥٬٣١٠٫٠٠ ÷ ١٢٫٩٤ = ٤١٠٫٣٦ ريال (محسوب بالكود)")}</div></div>
+<div class="meta">${x("If a site gives EUR → SAR directly, that rate is used and shown instead.","لو موقع ادّى يورو ← ريال على طول، السعر ده هو اللي بيتستخدم ويظهر.")}</div></div>`);
+// V3: the AI model understands like Claude / ChatGPT; says what it read; asks only when it can't tell
+const V3=()=>`<div class="two">
+<div class="mini"><h5>${x("It reads the context","بيفهم من الكلام")}</h5>${you(x("The spare part is 1.500 euro, how much in pounds?","قطعة الغيار بـ 1.500 يورو، يعني كام جنيه؟"))}
+<div class="card"><div class="sub">💡 ${x("I read “1.500” as 1,500 euro (European way of writing; a part price).","قريت «1.500» على إنها ١٬٥٠٠ يورو (طريقة الكتابة الأوروبية؛ سعر قطعة).")} <u>${x("Change","غيّر")}</u></div>
+<div style="font-size:18px;font-weight:600" class="num">${x("1,500 EUR = 79,650.00 EGP","١٬٥٠٠ يورو = ٧٩٬٦٥٠٫٠٠ جنيه")}</div><div class="sub">${x("1,500 × 53.10 [1][2]","١٬٥٠٠ × ٥٣٫١٠ [١][٢]")}</div></div></div>
+<div class="mini"><h5>${x("It remembers the chat","فاكر الشات")}</h5>${you(x("And 200 dinar?","وكمان ٢٠٠ دينار؟"))}
+<div class="card"><div class="sub">💡 ${x("Kuwaiti dinar: you talked about the Kuwait job earlier.","دينار كويتي: انت كنت بتتكلم عن شغلانة الكويت.")} <u>${x("Change","غيّر")}</u></div>
+<div style="font-size:18px;font-weight:600" class="num">${x("200 KWD = 31,640.00 EGP","٢٠٠ دينار كويتي = ٣١٬٦٤٠٫٠٠ جنيه")}</div><div class="sub">${x("200 × 158.20 [5][6] ✓✓","٢٠٠ × ١٥٨٫٢٠ [٥][٦] ✓✓")}</div></div></div>
+<div class="mini"><h5>${x("Asks only when even the model can't tell","بيسأل بس لما الموديل نفسه مش عارف")}</h5>${you(x("1.500 dinar","1.500 دينار"))}
+<div class="ask"><b>${x("Which dinar, and is it 1.5 or 1,500?","أنهي دينار، وهي ١٫٥ ولا ١٬٥٠٠؟")}</b><div class="row" style="margin-top:8px"><span class="btn g">${x("1,500 Kuwaiti","١٬٥٠٠ كويتي")}</span><span class="btn g">${x("1,500 Jordanian","١٬٥٠٠ أردني")}</span><span class="btn g">${x("Other…","غير كده…")}</span></div></div></div>
+</div>
+<div class="check" style="margin-top:10px">🛡 ${x("Code checks the model: the amount it read must really be in your words (1.500 → 1,500 ✓). If not, it asks instead of answering.","الكود بيراجع الموديل: الرقم اللي قراه لازم يكون فعلًا في كلامك (1.500 ← ١٬٥٠٠ ✓). لو لأ، بيسأل بدل ما يجاوب.")}</div>`;
+// V4: no internet
+const V4=()=>win(`${you(x("5,000 euro in pounds?","٥٬٠٠٠ يورو بكام جنيه؟"))}
+<div class="ans"><div class="warnc">⚠ ${x("No internet now. Using the rate saved on this laptop 2 days ago: 1 EUR = 52.95 EGP. It may be old.","مفيش نت دلوقتي. باستخدم السعر المتسيّف على اللابتوب من يومين: ١ يورو = ٥٢٫٩٥ جنيه. ممكن يكون قديم.")}</div>
+<div class="card"><div style="font-size:22px;font-weight:600" class="num">${x("5,000 EUR ≈ 264,750.00 EGP","٥٬٠٠٠ يورو ≈ ٢٦٤٬٧٥٠٫٠٠ جنيه")}</div><div class="sub">${x("5,000 × 52.95 · saved 3 Dec 2026 · cbe.org.eg","٥٬٠٠٠ × ٥٢٫٩٥ · متسيّف ٣ ديسمبر ٢٠٢٦ · ")+(L==="ar"?iso("cbe.org.eg"):"")} <span class="tag t-warn">${x("may be old","ممكن يكون قديم")}</span></div></div>
+<div class="row"><span class="btn g">↻ ${x("Try the internet again","جرّب النت تاني")}</span><span class="sub">${x("Never saved before → it says it can't get the rate. It never makes one up.","لو عمره ما اتسيّف ← بيقول إنه مش قادر يجيب السعر. عمره ما يألّف سعر.")}</span></div></div>`);
+const OPTS=()=>[
+ {c:"U1",t:x("The answer in the chat (M2)","الرد في الشات (M2)"),d:x("Big result, then the rate with its sources [n] and time, how it was computed, and the bank's buy/sell when it differs.","النتيجة كبيرة، وبعدين السعر بمصادره [n] ووقته، اتحسب إزاي، وسعر البنك شراء/بيع لما يفرق."),v:V1},
+ {c:"U2",t:x("The rate comes from a web search (your note on M2)","السعر من البحث على النت (ملاحظتك على M2)"),d:x("No rate list to fill in. Each time, the app searches today's rate, prefers official and bank sites, and wants two sites (✓✓). It follows your Internet setting (asks first when it's Off). A rate search never holds anything private.","مفيش قايمة أسعار تملاها. كل مرة التطبيق بيدوّر على سعر النهارده، بيفضّل المواقع الرسمية والبنوك، وعايز موقعين (✓✓). بيمشي على إعداد النت بتاعك (بيسأل الأول لو مقفول). البحث عن سعر عمره ما بيبقى فيه حاجة خاصة."),v:()=>""},
+ {c:"U3",t:x("Only the multiplication stays with code (my advice)","الضرب بس يفضل بالكود (نصيحتي)"),d:x("The AI model reads your question, the web gives the rate, and code does the × and ÷ exactly. Why: even big models sometimes slip on long numbers (265,500 vs 265,050), and your own rule says money maths is done by code. If you want the model to do the maths too, say so in the note.","الموديل بيفهم سؤالك، النت بيدّي السعر، والكود بيعمل الضرب والقسمة بالظبط. ليه: حتى الموديلات الكبيرة ساعات بتغلط في الأرقام الطويلة (٢٦٥٬٥٠٠ ولا ٢٦٥٬٠٥٠)، وقاعدتك نفسها بتقول حساب الفلوس بالكود. لو عايز الموديل يحسب كمان، قول في الملاحظة."),rec:1,v:()=>""},
+ {c:"U4",t:x("Through another currency, step by step (M5)","عن طريق عملة تانية، خطوة خطوة (M5)"),d:x("Only when no site gives the direct rate: through EGP, then USD, with every step and every rate's source and time.","بس لما مفيش موقع يدّي السعر على طول: عن طريق الجنيه، وبعدين الدولار، بكل خطوة ومصدر ووقت كل سعر."),v:V2},
+ {c:"U5",t:x("The AI model understands, like Claude or ChatGPT (your note on M6)","الموديل هو اللي بيفهم، زي Claude أو ChatGPT (ملاحظتك على M6)"),d:x("It reads “1.500”, “دينار”, “بكام” from the context and the chat so far, says in one line what it understood (with “Change”), and asks only when it really can't tell. Its pass rate on 10,000 phrasings is measured and shown to you before it's switched on.","بيفهم «1.500» و«دينار» و«بكام» من الكلام والشات اللي فات، بيقول في سطر واحد فهم إيه (ومعاه «غيّر»)، وبيسأل بس لما فعلًا ميقدرش يعرف. نسبة نجاحه على ١٠٬٠٠٠ صيغة بتتقاس وتتعرض عليك قبل ما يشتغل."),v:V3},
+ {c:"U6",t:x("No internet","مفيش نت"),d:x("It uses the last rate saved on the laptop, with its date and “may be old”, or says it can't. Never a made-up rate.","بيستخدم آخر سعر متسيّف على اللابتوب، بتاريخه و«ممكن يكون قديم»، أو بيقول إنه مش قادر. عمره ما يألّف سعر."),v:V4},
+ {c:"U7",t:x("Not built: M1 (my rates list), M3 (type the rate), M4 (button for the web rate)","مش هيتعمل: M1 (قايمة أسعاري)، M3 (اكتب السعر)، M4 (زرار سعر النت)"),d:x("You didn't pick them; U2 covers M4's job without a button. The tested money engine stays: it now gets its rates from the web search instead of a list.","انت ما اخترتهمش؛ U2 بيعمل شغل M4 من غير زرار. محرك الفلوس المتجرّب بيفضل: بقى ياخد أسعاره من البحث على النت بدل القايمة."),v:()=>""},
+ {c:"OK",t:x("OK — build exactly this","تمام — اعمل ده بالظبط"),d:x("Tick when everything above is right. Write in a note box what to change.","علّم لما كل اللي فوق يبقى صح. اكتب في خانة الملاحظة اللي عايز تغيّره."),v:()=>""}
+];
+let ans={};try{ans=JSON.parse(localStorage.getItem("mon2_picks")||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem("mon2_picks",JSON.stringify(ans))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function pickText(){return Object.keys(ans).filter(k=>ans[k]&&(ans[k].on||ans[k].note)).sort().map(k=>(ans[k].on?k:k+" "+x("(note only)","(ملاحظة بس)"))+(ans[k].note?": "+ans[k].note.trim():"")).join("\n")}
+function bar(){const t=pickText();document.getElementById("picked").textContent=t||x("Tick each one that is right, add a note if you like, then press Copy.","علّم كل واحدة صح، واكتب ملاحظة لو حابب، وبعدين دوس نسخ.");document.getElementById("copy").textContent=x("Copy my picks","انسخ اختياراتي")}
+function draw(){
+ document.documentElement.lang=L;document.documentElement.dir=L==="ar"?"rtl":"ltr";
+ document.getElementById("en").setAttribute("aria-pressed",L==="en");document.getElementById("ar").setAttribute("aria-pressed",L==="ar");
+ document.getElementById("h1").textContent=x("Money: your picks M2 (web rate), M5, M6 (AI understands)","الفلوس: اختياراتك M2 (سعر النت)، M5، M6 (الموديل بيفهم)");
+ document.getElementById("lead").textContent=x("What I understood, U1–U7. Tick each one that is right, then tick OK.","اللي فهمته، U1–U7. علّم كل واحدة صح، وبعدين علّم تمام.");
+ document.getElementById("facts").innerHTML=[[x("Understands the question","بيفهم السؤال"),x("the AI model","الموديل")],[x("Today's rate","سعر النهارده"),x("web search, 2 sites","بحث النت، موقعين")],[x("× and ÷","الضرب والقسمة"),x("code, exact","الكود، بالظبط")],[x("Money engine tested","محرك الفلوس متجرّب"),x("30,000 cases · 100 %","٣٠٬٠٠٠ حالة · ١٠٠٪")]].map(([a,b])=>`<div class="fact">${a}<b>${b}</b></div>`).join("");
+ document.getElementById("opts").innerHTML=OPTS().map(o=>`<section class="opt"><div class="oh"><label><input type="checkbox" data-c="${o.c}" ${ans[o.c]?.on?"checked":""}><span class="code">${o.c}</span> ${o.t}</label>${o.rec?`<span class="rec">${x("Recommended","مُستحسن")}</span>`:""}</div><p class="od">${o.d}</p>${o.v()}<textarea class="note" data-n="${o.c}" placeholder="${x("Note (optional)","ملاحظة (اختياري)")}">${esc(ans[o.c]?.note||"")}</textarea></section>`).join("");
+ document.getElementById("sample").textContent=x("Rates, sites and times in the pictures are examples, not real rates.","الأسعار والمواقع والأوقات في الصور أمثلة، مش أسعار حقيقية.");
+ document.querySelectorAll("[data-c]").forEach(el=>el.addEventListener("change",e=>{const c=e.target.dataset.c;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()}));
+ document.querySelectorAll("[data-n]").forEach(el=>el.addEventListener("input",e=>{const c=e.target.dataset.n;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()}));
+ bar()}
+document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||x("No picks yet","لسه مفيش اختيارات");const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{const b=document.getElementById("copy");b.textContent=x("Copied ✓","اتنسخ ✓");setTimeout(bar,1500)},show)}catch(e){show()}});
+const setL=l=>{L=l;try{localStorage.setItem("mon2_lang",l)}catch(e){}draw()};
+document.getElementById("en").addEventListener("click",()=>setL("en"));
+document.getElementById("ar").addEventListener("click",()=>setL("ar"));
+draw();
+}
+</script>
+</body>
+</html>

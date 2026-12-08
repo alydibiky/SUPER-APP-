@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF app: options</title>
+<meta name="claude:search" content="Options page for the PDF part of a desktop app: how to read a PDF, write and type on its pages, save notes, organise pages and convert a PDF to Word. Each option is a mock-up of the app window and the phone, with a checkbox and a note box, and a bar at the bottom copies the picks. Examples are a crane rental quote, a work permit form and an operating manual.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE work: a product mock-up page in the app's own agreed look (same as transcriber_options.html)
+   IDEA the PDF app on Ali's real papers: a crane rental quote, a KOC lifting permit, a 412-page operating manual
+   PICTURE each option = the app window + the phone, showing the real page being read, written on, saved, converted
+   COLOUR N5: white glass + gold buttons by day, Nile teal-black by night, coral for "needs you"
+   TYPE IBM Plex Sans + IBM Plex Sans Arabic
+   LAYOUT one column of options, each = header + desktop + phone + note; sticky picks bar at the bottom */
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.12));--blue:light-dark(#2563eb,#7aa7ff);--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--paper:light-dark(#fffdf8,#f4f1ea);--pink:#e11d48;--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:130px}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:26px;margin:48px 0 4px;line-height:1.2}
+.gd{color:var(--mute);margin:0;max-width:80ch}
+.lead{max-width:72ch;color:var(--mute);margin:0}
+button{font:inherit;cursor:pointer}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.fact b{display:block;font-size:20px}
+.opt{margin-top:30px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:8px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:21px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold)}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 8px;max-width:80ch}
+.lic{font-size:13px;color:var(--teal);margin:0 0 12px}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.oh input:focus-visible,#copy:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+/* desktop + phone side by side */
+.dv{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:16px;align-items:start}
+.cap{font-size:12px;color:var(--mute);margin:0 0 4px}
+/* the app window */
+.w{display:grid;grid-template-columns:56px 180px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{grid-row:1/3;background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff}
+.sd{background:var(--side);color:#dcecea;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.sd .nb{background:#e9b949;color:#1a1406;border-radius:9px;text-align:center;padding:7px;font-weight:600}
+.sd small{color:#8fb3b0;margin-top:8px;font-size:12px}
+.sd span{padding:6px 8px;border-radius:7px}
+.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:14px;display:flex;flex-direction:column;gap:12px;min-height:400px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}
+.st b{color:var(--teal)}
+/* the phone */
+.ph{border:8px solid #0b1a1e;border-radius:30px;background:var(--glow);overflow:hidden;font-size:12px;box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.ph .pt{display:flex;justify-content:space-between;padding:6px 14px 2px;font-size:11px;color:var(--mute)}
+.ph .pb{background:var(--win);margin:4px;border-radius:18px;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:380px}
+.ph .pg{font-size:9px;padding:10px}
+.ph .tb span{padding:3px 7px;font-size:11px}
+.ph .card{overflow-x:auto}.ph .xl{font-size:9px}.ph .xl td,.ph .xl th{padding:2px 3px}.ph .pg{padding-bottom:18px}
+/* shared pieces */
+.tb{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tb span{border:1px solid var(--line);border-radius:8px;padding:4px 9px;background:var(--win);white-space:nowrap}
+.tb span.on{background:var(--gold2);border-color:var(--gold);font-weight:600}
+.btn{border:0;border-radius:9px;padding:7px 13px;min-height:34px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap;display:inline-flex;align-items:center}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.sub{color:var(--mute);font-size:13px}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;white-space:nowrap}
+.t-ok{background:var(--teal2);color:var(--teal)}.t-warn{background:var(--coral2);color:var(--coral)}.t-dl{background:var(--gold2);color:var(--gold)}
+.check{font-size:13px;padding:8px 10px;border-radius:9px;background:var(--teal2);color:var(--teal)}
+.warnc{border:1px solid var(--coral);background:var(--coral2);border-radius:12px;padding:8px 12px;font-size:13px}
+.card{border:1px solid var(--line);background:var(--soft);border-radius:12px;padding:10px}
+.split{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;align-items:start}
+.split3{display:grid;grid-template-columns:70px minmax(0,1fr);gap:10px;align-items:start}
+.thumbs{display:flex;flex-direction:column;gap:6px}
+.thumbs i{display:block;height:80px;border-radius:4px;background:var(--paper);border:1px solid var(--line);font-style:normal;font-size:10px;color:#6b7c7e;padding:4px}
+.thumbs i.on{outline:2px solid var(--gold)}
+.grid6{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:10px}
+.grid6 i{height:118px;border-radius:5px;background:var(--paper);border:1px solid var(--line);font-style:normal;font-size:10px;color:#4b5a5c;padding:6px;position:relative}
+.grid6 i b{position:absolute;inset-block-end:4px;inset-inline-start:6px;font-weight:500}
+.grid6 i.mv{outline:2px dashed var(--gold);transform:rotate(-3deg)}
+.grid6 i.x{opacity:.35}
+/* the PDF page */
+.pg{background:var(--paper);color:#1d2a2c;border-radius:6px;border:1px solid rgba(0,0,0,.1);box-shadow:0 4px 14px rgba(0,0,0,.12);padding:16px 18px;font-size:12px;line-height:1.5;position:relative}
+.pg h4{margin:0 0 2px;font-size:14px}
+.pg .pn{position:absolute;inset-block-end:5px;inset-inline-end:10px;font-size:10px;color:#7a8789}
+.pg table{width:100%;border-collapse:collapse;margin-top:8px}
+.pg th,.pg td{border-bottom:1px solid #d7dcdc;padding:3px 4px;text-align:start}
+.pg td.r,.pg th.r{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pg tr.tot td{font-weight:700;border-top:2px solid #1d2a2c}
+.fld{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:4px 8px;margin-top:6px}
+.fld span:nth-child(odd){color:#5c6b6d}
+.box{border-bottom:1px solid #9aa5a6;min-height:16px}
+.box.fill{color:#1d4ed8;font-family:"Segoe Print","Comic Sans MS",cursive}
+.box.typed{color:#0f766e;font-weight:600}
+.box.sel{background:rgba(233,185,73,.25);outline:1px solid #c99a1d}
+.ink{color:#1d4ed8;font-family:"Segoe Print","Comic Sans MS",cursive}
+.hl{background:rgba(233,185,73,.55)}
+.circ{border:2px solid var(--pink);border-radius:50%;padding:0 4px}
+.sticky{position:absolute;background:#fde68a;color:#3b2f05;border-radius:4px;padding:4px 7px;font-size:11px;box-shadow:0 3px 8px rgba(0,0,0,.2);max-width:12em}
+.pin{position:absolute;width:20px;height:20px;border-radius:50%;background:#e9b949;color:#1a1406;font-size:11px;display:grid;place-items:center;font-weight:700}
+.sig{font-family:"Segoe Script","Brush Script MT",cursive;font-size:18px;color:#1d4ed8}
+.stamp{display:inline-block;border:2px solid #b91c1c;color:#b91c1c;border-radius:6px;padding:0 6px;font-size:10px;font-weight:700;transform:rotate(-6deg)}
+.ask{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--soft)}
+.you{align-self:flex-end;background:var(--gold2);border:1px solid color-mix(in srgb,var(--gold) 35%,transparent);border-radius:12px;padding:6px 10px;max-width:90%}
+.cite{display:inline-flex;gap:4px;border:1px solid var(--teal);background:var(--teal2);color:var(--teal);border-radius:999px;padding:0 8px;font-size:12px;white-space:nowrap}
+.ar{direction:rtl;text-align:right;font-family:"IBM Plex Sans Arabic","IBM Plex Sans",sans-serif}
+.nt{border-inline-start:3px solid var(--gold);padding:4px 8px;background:var(--soft);border-radius:6px;display:flex;flex-direction:column;gap:2px}
+.tool{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--soft);display:flex;flex-direction:column;gap:4px}
+.tool b{font-size:15px}
+.dests{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.dest{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--soft)}
+.dest.on{border-color:var(--gold);background:var(--gold2)}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.meter{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3.5em;gap:6px 10px;align-items:center;font-size:13px}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden}.bar>i{display:block;height:100%;background:var(--gold)}
+.xl{font-variant-numeric:tabular-nums;width:100%;border-collapse:collapse;font-size:12px}
+.xl td,.xl th{border:1px solid var(--line);padding:3px 6px}.xl th{background:var(--soft);font-weight:500;color:var(--mute)}.xl td.r{text-align:end}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#copy{min-height:44px}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:24px;max-width:90ch}
+@media(max-width:1000px){.dv{grid-template-columns:minmax(0,1fr)}.ph{max-width:290px}}
+@media(max-width:860px){.w{grid-template-columns:48px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(max-width:600px){.split,.cmp,.split3{grid-template-columns:minmax(0,1fr)}.split3 .thumbs{display:none}.mn{padding:10px}.hide-s{display:none}}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <h1>PDF app: pick how it works</h1>
+  <p class="lead">Read, write and type on PDFs, keep notes, organise pages and turn a PDF into Word, all on this laptop. The examples are your own kinds of papers: a crane rental quote, a KOC lifting permit and the 100 t crane's operating manual. Each option shows the desktop window and the phone. “Recommended” is my suggestion; you pick.</p>
+  <div class="facts" id="facts"></div>
+  <div id="opts"></div>
+  <p class="sample" id="sample"></p>
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<script>
+{
+/* ---- the example papers (example numbers; the quote total is checked below by code) ---- */
+const Q=[["100 t mobile crane, with fuel","6 days",950],["Operator + rigger","6 days",120],["Mobilisation + demobilisation","1 trip",400]];
+const qty=s=>parseInt(s,10);
+const QT=Q.reduce((s,r)=>s+qty(r[1])*r[2],0); // 5,700 + 720 + 400 = 6,820
+const kwd=n=>n.toLocaleString("en-US")+" KWD";
+const quote=(extra="",small)=>`<div class="pg"><h4>Crane Rental Quotation Q-2026-114</h4><div style="color:#5c6b6d">To: Al-Sayer Group · Site: Ahmadi GC-15 · 07-12-2026</div><table><thead><tr><th>Item</th><th class="${small?"hide-s":""}">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>${Q.map(r=>`<tr><td>${r[0]}</td><td class="${small?"hide-s":""}">${r[1]}</td><td class="r">${r[2]}</td><td class="r">${(qty(r[1])*r[2]).toLocaleString("en-US")}</td></tr>`).join("")}<tr class="tot"><td colspan="${small?2:3}">Total</td><td class="r">${kwd(QT)}</td></tr></tbody></table>${extra}<span class="pn">p. 1 / 2</span></div>`;
+const permit=(f={},extra="")=>`<div class="pg"><h4>KOC Work Permit: Lifting operation</h4><div style="color:#5c6b6d">Permit-to-work · Section B: Contractor</div><div class="fld"><span>Permit no.</span><span class="box ${f.cls||""}">${f.no||""}</span><span>Location</span><span class="box ${f.cls||""}">${f.loc||""}</span><span>Equipment</span><span class="box ${f.cls||""} ${f.sel?"sel":""}">${f.eq||""}</span><span>Valid</span><span class="box ${f.cls||""}">${f.valid||""}</span><span>Contractor sign</span><span class="box">${f.sig||""}</span></div>${extra}<span class="pn">p. 1 / 1</span></div>`;
+const manual=(extra="",cells={})=>`<div class="pg"><h4>7.3 Load chart, main boom</h4><div style="color:#5c6b6d">100 t mobile crane · operating manual · counterweight 21 t, outriggers fully out</div><table><thead><tr><th>Radius</th><th class="r">Boom 28.8 m</th><th class="r">Boom 36.4 m</th></tr></thead><tbody><tr><td>10 m</td><td class="r">27.5 t</td><td class="r">24.0 t</td></tr><tr><td>12 m</td><td class="r">${cells.a||"22.4 t"}</td><td class="r">${cells.b||"18.6 t"}</td></tr><tr><td>14 m</td><td class="r">18.3 t</td><td class="r">15.8 t</td></tr></tbody></table>${extra}<span class="pn">p. 187 / 412</span></div>`;
+
+/* ---- frames ---- */
+const side=on=>`<div class="sd"><span class="nb">+ New chat</span><small>Chats</small><span>Quote Al-Sayer</span><small>Features</small><span>📚 Libraries</span><span>🎙 Transcriber</span><span class="${on?"on":""}">📄 PDF</span><span>Models</span><span>Settings</span></div>`;
+const win=(body,st)=>`<div><p class="cap">Desktop</p><div class="w"><div class="rl"><i style="background:#946b00">S</i><i style="background:#0f766e">☰</i><i style="background:#2563eb">✦</i></div>${side(1)}<div class="mn">${body}</div><div class="st"><span>Engine <b>ready</b></span>${st||""}<span>Everything on this laptop</span></div></div></div>`;
+const phone=body=>`<div><p class="cap">Phone</p><div class="ph"><div class="pt"><span>9:41</span><span>Super App</span></div><div class="pb">${body}</div></div></div>`;
+const both=(d,p,st)=>`<div class="dv">${win(d,st)}${phone(p)}</div>`;
+const tb=(items,on)=>`<div class="tb">${items.map(t=>`<span class="${t===on?"on":""}">${t}</span>`).join("")}</div>`;
+const head=(t,s)=>`<div class="row" style="justify-content:space-between"><div><b style="font-size:17px">${t}</b>${s?`<div class="sub">${s}</div>`:""}</div></div>`;
+const thumbs=n=>`<div class="thumbs">${["Quote p.1","Quote p.2","Terms"].map((t,i)=>`<i class="${i===n?"on":""}">${t}</i>`).join("")}</div>`;
+const askBox=`<div class="ask"><div class="you">What can it lift at 12 m with the 36.4 m boom?</div><div>18.6 t, with 21 t counterweight and outriggers fully out. <span class="cite">📖 p. 187</span></div><div class="sub">Read on this laptop · the number is copied from the page by code, not guessed</div></div>`;
+const MAN="Operating manual · 412 pages";
+
+/* ---- R · reading ---- */
+const R1=()=>both(`${head("Q-2026-114.pdf","2 pages")}${tb(["◀","1 / 2","▶","100 %","Search"],"")}<div class="split3">${thumbs(0)}${quote()}</div>`,`${tb(["◀","1/2","▶"],"")}${quote("",1)}<div class="sub">Swipe for the next page · pinch to zoom</div>`);
+const R2=()=>both(`${head("Operating manual.pdf",MAN)}${tb(["Contents","Search: load chart","100 %"],"Contents")}<div class="split"><div>${manual()}<div style="height:8px"></div><div class="pg" style="height:60px;opacity:.7"><h4>7.4 Load chart, with jib</h4></div></div><div class="card"><b>Contents</b><div class="sub">6 Setting up · p. 120</div><div class="sub">7 Lifting · p. 171</div><div style="padding-inline-start:10px"><span class="hl">7.3 Load chart, main boom · p. 187</span></div><div class="sub">8 Transport · p. 240</div><div class="sub" style="margin-top:6px">Search “load chart”: 14 hits</div></div></div>`,`${tb(["☰ Contents","🔍"],"")}${manual()}<div class="sub">Scroll through all 412 pages; ☰ jumps to a chapter</div>`);
+const R3=()=>both(`${head("Operating manual.pdf",MAN)}<div class="split">${manual("",{b:`<span class="hl">18.6 t</span>`})}${askBox}</div>`,`${manual("",{b:`<span class="hl">18.6 t</span>`})}<div class="ask"><div class="you">What can it lift at 12 m, 36.4 m boom?</div><div>18.6 t <span class="cite">📖 p. 187</span></div></div>`);
+const R4=()=>both(`${head("Side by side","Quote ↔ permit: does the permit match the quote?")}<div class="cmp">${quote()}${permit({no:"LP-55871",loc:"Ahmadi GC-15",eq:"100 t mobile crane",valid:"09-12-2026 06:00–18:00",cls:"typed"})}</div><div class="check">✓ Same site (Ahmadi GC-15) and same crane in both</div>`,`${tb(["Quote","Permit"],"Permit")}${permit({no:"LP-55871",loc:"Ahmadi GC-15",eq:"100 t mobile crane",valid:"09-12 06:00–18:00",cls:"typed"})}<div class="sub">On the phone the two are tabs</div>`);
+const R5=()=>both(`${tb(["Q-2026-114.pdf ✕","KOC permit.pdf ✕","Operating manual.pdf ✕","+"],"Operating manual.pdf ✕")}${tb(["☰ Contents","🔍 Search","✦ Ask","Side by side"],"✦ Ask")}<div class="split">${manual("",{b:`<span class="hl">18.6 t</span>`})}${askBox}</div>`,`${tb(["☰","🔍","✦ Ask"],"✦ Ask")}${manual("",{b:`<span class="hl">18.6 t</span>`})}<div class="ask"><div>18.6 t <span class="cite">📖 p. 187</span></div></div><div class="sub">Tabs become a list of open files</div>`);
+
+/* ---- W · writing and typing on the page ---- */
+const WT=["T Text","☐ Fill form","✎ Pen","▭ Shapes","✍ Sign"];
+const filled={no:"LP-55871",loc:"Ahmadi GC-15",eq:"100 t mobile crane",valid:"09-12-2026 06:00–18:00"};
+const W1=()=>both(`${head("KOC permit.pdf","Click anywhere and type, Arabic or English")}${tb(["T Text","Size 11","Colour"],"T Text")}${permit({},`<div style="margin-top:8px" class="ink" ><span style="color:#0f766e;font-family:inherit;font-weight:600">Crane checked 07-12, ready</span></div><div class="ar" style="color:#0f766e;font-weight:600;margin-top:2px">الونش جاهز للرفع</div>`)}`,`${tb(["T","Aa"],"T")}${permit({},`<div style="color:#0f766e;font-weight:600;margin-top:6px">Crane checked 07-12, ready</div>`)}`);
+const W2=()=>both(`${head("KOC permit.pdf","5 boxes found on the page · Tab goes to the next")}${tb(["☐ Fill form","Auto-fill from my details"],"☐ Fill form")}${permit({...filled,cls:"typed",sel:1})}<div class="check">✓ Filled from your company details and this quote (site, crane). You check before saving.</div>`,`${permit({...filled,cls:"typed",sel:1})}<div class="row"><span class="btn">Next box</span><span class="btn g">Done</span></div>`);
+const W3=()=>both(`${head("Q-2026-114.pdf","Pen or touch on the PX13 screen")}${tb(["✎ Pen","▍ Highlight","▭ Shapes","⌫ Eraser"],"✎ Pen")}${quote(`<div class="ink" style="margin-top:6px">ask for 5 % off if 8+ days ✓</div>`).replace("950",`<span class="circ">950</span>`).replace("Mobilisation + demobilisation",`<span class="hl">Mobilisation + demobilisation</span>`)}`,`${tb(["✎","▍","▭"],"✎")}${quote(`<div class="ink" style="margin-top:4px">5 % off if 8+ days</div>`,1).replace("950",`<span class="circ">950</span>`)}`);
+const W4=()=>both(`${head("KOC permit.pdf","Your saved signature and company stamp")}${tb(["✍ Signature","🔴 Stamp","📅 Date"],"✍ Signature")}${permit({...filled,cls:"typed",sig:`<span class="sig">Ali</span>`},`<div style="margin-top:6px"><span class="stamp">COMPANY STAMP</span> <span style="color:#5c6b6d">07-12-2026</span></div>`)}<div class="sub">Signature and stamp are kept only on this laptop, and are placed only when you press them.</div>`,`${permit({...filled,cls:"typed",sig:`<span class="sig">Ali</span>`})}<div class="row"><span class="btn">Place signature</span></div>`);
+const W5=()=>both(`${head("KOC permit.pdf","One toolbar for everything you put on a page")}${tb(WT,"☐ Fill form")}${permit({...filled,cls:"typed",sig:`<span class="sig">Ali</span>`},`<div class="ink" style="margin-top:6px">rigger: Hany ✓</div>`)}`,`${tb(["T","☐","✎","✍"],"☐")}${permit({...filled,cls:"typed",sig:`<span class="sig">Ali</span>`})}`);
+
+/* ---- N · notes and where they are saved ---- */
+const N1=()=>both(`${head("Operating manual.pdf","Sticky notes on the page")}<div style="position:relative">${manual()}<span class="sticky" style="inset-block-start:58px;inset-inline-end:14px">Hany: soft ground at GC-15, use 1.2 m pads</span></div>`,`<div style="position:relative">${manual()}<span class="pin" style="inset-block-start:52px;inset-inline-end:10px">1</span></div><div class="sub">Tap ① to read the note</div>`);
+const notes=`<div class="nt"><span class="sub">p. 187 · 12 m row</span><span>At GC-15 we lift 14 t at 12 m: 18.6 t allowed, 75 % used.</span></div><div class="nt"><span class="sub">p. 120 · outriggers</span><span class="ar">الأرض طرية عند الركن الشمالي، ألواح 1.2 متر</span></div>`;
+const N2=()=>both(`${head("Operating manual.pdf","Notes beside the page, each linked to its page")}<div class="split">${manual("",{b:`<span class="hl">18.6 t</span>`})}<div class="card" style="display:flex;flex-direction:column;gap:8px"><b>Notes (2)</b>${notes}<span class="btn g">+ Note on this page</span></div></div>`,`${manual("",{b:`<span class="hl">18.6 t</span>`})}<div class="card" style="display:flex;flex-direction:column;gap:6px"><b>Notes (2)</b>${notes}</div>`);
+const dest=on=>`<div class="dests"><div class="dest ${on==="f"?"on":""}"><b>📁 Notes folder</b><div class="sub">App folder: Notes › Cranes › 100 t</div></div><div class="dest ${on==="l"?"on":""}"><b>📚 Library</b><div class="sub">“Crane manuals”: found by search, cited in answers</div></div><div class="dest ${on==="v"?"on":""}"><b>📄 New PDF version</b><div class="sub">Operating manual (notes).pdf · original kept</div></div></div>`;
+const N3=()=>both(`${head("Save notes","Into an app folder, by PDF and page")}${dest("f")}<div class="card">${notes}</div><div class="row"><span class="btn">Save to folder</span></div>`,`${dest("f")}<span class="btn">Save</span>`);
+const N4=()=>both(`${head("Save notes","Into a library: the AI can find and cite them later")}${dest("l")}<div class="ask"><div class="you">What load did we plan at GC-15?</div><div>14 t at 12 m, 75 % of the 18.6 t allowed. <span class="cite">🗒 your note · p. 187</span></div></div>`,`${dest("l")}<div class="ask"><div>14 t at 12 m <span class="cite">🗒 note p. 187</span></div></div>`);
+const N5=()=>both(`${head("Save notes","You choose where; the original PDF is never changed")}<div class="split">${manual("",{b:`<span class="hl">18.6 t</span>`})}<div class="card" style="display:flex;flex-direction:column;gap:8px"><b>Notes (2)</b>${notes}</div></div>${dest("l")}<div class="check">✓ Saved to “Crane manuals” library · the note opens the manual at p. 187</div>`,`<div class="card" style="display:flex;flex-direction:column;gap:6px">${notes}</div>${dest("l")}`);
+
+/* ---- E · organising pages + tools ---- */
+const PG=[["Quote p.1",""],["Quote p.2",""],["Terms","mv"],["Permit",""],["Blank","x"],["Load chart",""]];
+const grid=(n)=>`<div class="grid6">${PG.slice(0,n).map(([t,c],i)=>`<i class="${c}">${t}<b>${i+1}${c==="x"?" · delete?":""}</b></i>`).join("")}</div>`;
+const TOOLS=[["Merge","Quote + permit + load chart → one PDF for the client"],["Split","Take p. 171–240 (Lifting) out of the manual"],["Compress","Manual 48 MB → about 12 MB for WhatsApp"],["Pictures → PDF","Site photos into one PDF"],["Page numbers","Add “Page 1 of 6”"],["Password","Lock the quote before sending"]];
+const tools=n=>`<div class="grid6" style="grid-template-columns:repeat(auto-fill,minmax(150px,1fr))">${TOOLS.slice(0,n).map(([t,d])=>`<div class="tool"><b>${t}</b><span class="sub">${d}</span></div>`).join("")}</div>`;
+const E1=()=>both(`${head("Organise pages","Drag to reorder · rotate · delete · insert from another PDF")}${tb(["↻ Rotate","🗑 Delete","+ Insert","Undo"],"")}${grid(6)}<div class="sub">Saved as a new file; the original stays as it was.</div>`,`${grid(4)}<div class="sub">Hold a page to move it</div>`);
+const E2=()=>both(`${head("PDF tools","Like iLovePDF, but offline: nothing is uploaded")}${tools(6)}`,`${tools(4)}`);
+const E3=()=>both(`${head("Q-2026-114.pdf","Change printed text: the rate 950 → 900")}${quote().replace("950",`<span class="box sel" style="display:inline">900</span>`)}<div class="warnc">A PDF has no “text to edit”, only letters placed on the page. The app covers the old number and writes the new one in a matching font. Totals are not recalculated by the PDF: the app re-adds the rows and warns you (here: 5,400 + 720 + 400 = 6,520, but the page still says 6,820).</div>`,`${quote("",1).replace("950",`<span class="box sel" style="display:inline">900</span>`)}<div class="warnc">Total on the page no longer adds up</div>`);
+const E4=()=>both(`${head("Organise","Pages and tools in one screen")}${tb(["Pages","Merge","Split","Compress","More ▾"],"Pages")}${grid(6)}<div class="row"><span class="btn">Save as new file</span><span class="btn g">Undo</span></div>`,`${tb(["Pages","Tools"],"Pages")}${grid(4)}`);
+
+/* ---- C · converting, smart PDF → Word ---- */
+const word=(bad)=>`<div class="pg" style="font-family:Calibri,Carlito,sans-serif"><h4>Crane Rental Quotation Q-2026-114</h4><table><tbody>${Q.map((r,i)=>`<tr><td>${r[0]}</td><td class="r">${bad&&i===2?`<span style="color:#b91c1c">4OO</span>`:r[2]}</td><td class="r">${(qty(r[1])*r[2]).toLocaleString("en-US")}</td></tr>`).join("")}<tr class="tot"><td colspan="2">Total</td><td class="r">${kwd(QT)}</td></tr></tbody></table><span class="pn">Word</span></div>`;
+const C1=()=>both(`${head("PDF → Word","One converter")}<div class="cmp">${quote()}${word()}</div><div class="row"><span class="btn">Save as Word</span></div>`,`${word()}<span class="btn">Save as Word</span>`,"<span>Converter: Docling</span>");
+const C2=()=>both(`${head("PDF → Word","Two readers, the better one per page is kept")}<div class="meter"><span>Docling</span><div class="bar"><i style="width:92%"></i></div><span>p. 1 ✓</span><span>PDFium reader</span><div class="bar"><i style="width:84%"></i></div><span>p. 2 ✓</span></div><div class="cmp">${quote()}${word()}</div><div class="sub">Code scores each page: same words, same numbers, tables kept.</div>`,`<div class="meter" style="grid-template-columns:6em minmax(0,1fr)"><span>Docling</span><div class="bar"><i style="width:92%"></i></div><span>PDFium</span><div class="bar"><i style="width:84%"></i></div></div>${word()}`);
+const C3=()=>both(`${head("PDF → Word","Two readers + a page-by-page check")}<div class="cmp">${quote()}${word(1)}</div><div class="warnc"><b>Check page 1:</b> the Word file read “4OO” (letter O) where the PDF says 400. Fixed to 400 ✓. Numbers re-added by code: 5,700 + 720 + 400 = 6,820 ✓</div><div class="row"><span class="tag t-ok">p. 2 ✓ same</span><span class="btn">Save as Word</span></div>`,`${word()}<div class="warnc">p. 1: “4OO” → 400 fixed ✓</div><span class="btn">Save as Word</span>`);
+const xl=`<table class="xl"><thead><tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th></tr></thead><tbody>${Q.map((r,i)=>`<tr><th>${i+2}</th><td>${r[0]}</td><td class="r">${qty(r[1])}</td><td class="r">${r[2]}</td><td class="r">=B${i+2}*C${i+2}</td></tr>`).join("")}<tr><th>5</th><td><b>Total</b></td><td></td><td></td><td class="r"><b>=SUM(D2:D4)</b></td></tr></tbody></table>`;
+const C4=()=>both(`${head("PDF → Excel","Tables become a sheet with working formulas")}<div class="cmp">${quote()}<div class="card">${xl}<div class="check" style="margin-top:8px">✓ Formulas give 6,820, same as the PDF</div></div></div>`,`<div class="card">${xl}</div><div class="check">✓ 6,820 = PDF</div>`);
+
+const GROUPS=[
+ {g:"R · Reading a PDF",d:"How a PDF opens: the 2-page quote and the 412-page manual.",o:[
+  {c:"R1",t:"Page by page with thumbnails",d:"One page at a time, small pictures of the pages on the side.",lic:"Shows pages with pdf.js (Apache-2.0).",v:R1},
+  {c:"R2",t:"Scroll + contents + search",d:"Scroll through the whole PDF; the contents list jumps to a chapter. Good for long manuals.",lic:"pdf.js (Apache-2.0) for pages, contents and search.",v:R2},
+  {c:"R3",t:"Reader + ✦ Ask panel",d:"Ask about this PDF beside the page; the answer gives the page it came from and marks it.",lic:"pdf.js (Apache-2.0); page text and marks from PDFium via pypdfium2 (Apache-2.0 / BSD-3), already used by Libraries.",v:R3},
+  {c:"R4",t:"Two PDFs side by side",d:"Compare the quote and the permit; the app checks the site and crane match.",lic:"pdf.js (Apache-2.0).",v:R4},
+  {c:"R5",t:"All in one: tabs, scroll, contents, Ask",d:"Several PDFs open as tabs; Ask and Side by side when you need them.",lic:"pdf.js (Apache-2.0) + pypdfium2 (Apache-2.0 / BSD-3).",rec:1,v:R5}]},
+ {g:"W · Writing and typing on the page",d:"The KOC permit and the quote.",o:[
+  {c:"W1",t:"Type text anywhere",d:"Click on the page and type, Arabic or English.",lic:"Written into the PDF with pdf-lib (MIT); Arabic letters shaped before writing.",v:W1},
+  {c:"W2",t:"Fill the form's boxes",d:"The app finds the boxes (real form fields, or drawn lines on a scanned form) and fills them from your details and the quote.",lic:"Form fields: pdf-lib (MIT). Boxes on scanned forms: found from the page picture (PDFium, BSD-3).",v:W2},
+  {c:"W3",t:"Pen, highlighter and shapes",d:"Write with the pen or your finger on the PX13 screen.",lic:"Ink saved as PDF drawings with pdf-lib (MIT).",v:W3},
+  {c:"W4",t:"Signature and company stamp",d:"Your saved signature and stamp, placed only when you press them.",lic:"pdf-lib (MIT).",v:W4},
+  {c:"W5",t:"One toolbar with all four",d:"Text, form, pen, shapes and signature in one bar.",lic:"pdf-lib (MIT) + pdf.js (Apache-2.0).",rec:1,v:W5}]},
+ {g:"N · Notes and where they are saved",d:"Notes on the operating manual. In every option the original PDF is never overwritten.",o:[
+  {c:"N1",t:"Sticky notes on the page",d:"A yellow note on the spot; on the phone a numbered pin.",lic:"Saved as standard PDF notes (pdf-lib, MIT), so other readers see them too.",v:N1},
+  {c:"N2",t:"Notes panel beside the page",d:"Each note is linked to its page; tap it to jump there.",lic:"Notes kept by the app, linked to file + page.",v:N2},
+  {c:"N3",t:"Save into an app folder",d:"Notes › Cranes › 100 t, inside the app.",lic:"Plain files in the app's folder.",v:N3},
+  {c:"N4",t:"Save into a library",d:"The AI can find your notes later and cite them like a page.",lic:"Uses the existing 📚 Libraries engine.",v:N4},
+  {c:"N5",t:"Notes panel + you pick folder, library or new PDF",d:"Write beside the page; at Save choose where. The note always opens the PDF at its page.",lic:"App notes + Libraries; “new PDF version” via pdf-lib (MIT).",rec:1,v:N5}]},
+ {g:"E · Organising pages and PDF tools",d:"Every change is saved as a new file; the original stays.",o:[
+  {c:"E1",t:"Page grid",d:"Drag pages to reorder, rotate, delete, insert from another PDF.",lic:"pdf-lib (MIT).",v:E1},
+  {c:"E2",t:"Tools board (offline iLovePDF)",d:"Merge, split, compress, pictures → PDF, page numbers, password.",lic:"pdf-lib (MIT); compress re-saves pictures with PDFium (BSD-3) + Pillow (MIT-CMU); password with pypdf (BSD-3).",v:E2},
+  {c:"E3",t:"Change printed text",d:"Fix a number in a finished PDF. The app re-adds the totals and warns when they stop matching.",lic:"pdf-lib (MIT); totals checked by code.",v:E3},
+  {c:"E4",t:"Page grid + tools in one screen",d:"Pages first; Merge, Split, Compress next to them.",lic:"pdf-lib (MIT) + PDFium (BSD-3).",rec:1,v:E4}]},
+ {g:"C · Converting: smart PDF → Word",d:"The quote turned into Word. The original PDF is never changed.",o:[
+  {c:"C1",t:"One converter",d:"Fast and simple; you check the result yourself.",lic:"Docling (MIT); Word written with python-docx (MIT).",v:C1},
+  {c:"C2",t:"Two readers, best page kept",d:"Docling and our own PDFium reader both read each page; code keeps the better one.",lic:"Docling (MIT) + pypdfium2 (Apache-2.0 / BSD-3) + python-docx (MIT).",v:C2},
+  {c:"C3",t:"C2 + page-by-page check and auto-fix",d:"A vision model compares each Word page with the PDF page, fixes misreads, and lists the pages to check. Numbers are re-added by code.",lic:"C2 + a local vision model; money totals checked by code.",rec:1,v:C3},
+  {c:"C4",t:"Tables → Excel",d:"Quote tables become a sheet with real formulas.",lic:"Docling tables (MIT) → openpyxl (MIT).",v:C4}]}];
+
+const M={facts:[["Quote total, re-added by code",kwd(QT)],["Original PDF","never overwritten"],["Libraries used","pdf.js · PDFium · pdf-lib"],["Not used","MuPDF / PyMuPDF (AGPL)"]],
+ sample:"The quote, permit number, names and load-chart values are examples in the shape of your papers, not real figures; the quote's amounts add up (5,700 + 720 + 400 = 6,820 KWD). Licences: pdf.js Apache-2.0, PDFium BSD-3 (pypdfium2 Apache-2.0 / BSD-3), pdf-lib MIT, Docling MIT, python-docx MIT, openpyxl MIT, pypdf BSD-3. Said openly: the plan (FULL_PLAN §9.2) lists pdf2docx and LibreOffice as converters, but pdf2docx is built on PyMuPDF (AGPL) and LibreOffice is MPL-2.0, which the house rule does not allow, so neither is in these options."};
+
+let ans={};try{ans=JSON.parse(localStorage.getItem("pdf_picks")||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem("pdf_picks",JSON.stringify(ans))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ORDER="RWNEC";
+function pickText(){return Object.keys(ans).filter(k=>ans[k]&&(ans[k].on||ans[k].note)).sort((a,b)=>ORDER.indexOf(a[0])-ORDER.indexOf(b[0])||a.localeCompare(b)).map(k=>(ans[k].on?k:k+" (note only)")+(ans[k].note?": "+ans[k].note.trim():"")).join("\n")}
+function bar(){const t=pickText();document.getElementById("picked").textContent=t||"Tick one or more in each group, add a note if you like, then press Copy.";document.getElementById("copy").textContent="Copy my picks"}
+document.getElementById("facts").innerHTML=M.facts.map(([a,b])=>`<div class="fact">${a}<b>${b}</b></div>`).join("");
+document.getElementById("opts").innerHTML=GROUPS.map(g=>`<div class="grp"><h2>${g.g}</h2>${g.d?`<p class="gd">${g.d}</p>`:""}${g.o.map(o=>`<section class="opt"><div class="oh"><label><input type="checkbox" data-c="${o.c}" ${ans[o.c]?.on?"checked":""}><span class="code">${o.c}</span> ${o.t}</label>${o.rec?`<span class="rec">Recommended</span>`:""}</div>${o.d?`<p class="od">${o.d}</p>`:""}<p class="lic">Licence-safe parts: ${o.lic}</p>${o.v()}<textarea class="note" data-n="${o.c}" placeholder="Note (optional)" aria-label="Note for ${o.c}">${esc(ans[o.c]?.note||"")}</textarea></section>`).join("")}</div>`).join("");
+document.getElementById("sample").textContent=M.sample;
+document.querySelectorAll("[data-c]").forEach(el=>el.addEventListener("change",e=>{const c=e.target.dataset.c;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()}));
+document.querySelectorAll("[data-n]").forEach(el=>el.addEventListener("input",e=>{const c=e.target.dataset.n;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()}));
+document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||"No picks yet";const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{const b=document.getElementById("copy");b.textContent="Copied ✓";setTimeout(bar,1500)},show)}catch(e){show()}});
+bar();
+}
+</script>
+</body>
+</html>

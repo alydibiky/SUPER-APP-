@@ -4,3 +4,12 @@
 node_modules/
 target/
 models/
+
+# Python caches
+__pycache__/
+*.pyc
+
+# Made by scripts/pack_python_windows.py for the Windows installer (never committed)
+app/desktop/src-tauri/python/
+app/desktop/src-tauri/sidecar/
+third_party/python-cache/
