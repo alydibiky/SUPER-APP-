@@ -2,6 +2,81 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## Task 15 — Speech engine memory through the app's router (`cache-ram 0`)
+- **Status:** ✅ measured 2026-12-08 in this cloud box (4 CPUs, CPU only, not the PX13). On the session branch
+  `ccr-f1e0b890-sxka2i` (Ali asked for Tasks 13–15 there), not `helper/speech-memory`; said openly.
+  Files: `app/engine/tests/speech_memory.rs` (new test), `app/engine/tests/speech_memory_run.py` (the run + compare
+  script), this file. No app code changed.
+- **It reaches the engine ✅:** the preset written by the real `superapp_engine::speech::router_preset()` (test
+  `write_real_speech_preset`) holds `cache-ram = 0`; the router started with the app's exact arguments
+  (`--models-dir … --models-max 0 --no-models-autoload --models-preset …`, as `host.rs`) and `POST /models/load`
+  (as `router.rs`) starts the speech engine as
+  `llama-server … --alias speech --ctx-size 4096 --cache-ram 0 --model …/speech/Qwen3-ASR-1.7B-Q8_0.gguf --mmproj …`
+  (read from the engine process's own command line).
+- **New test:** `speech_preset_holds_cache_ram_0` (exactly one `cache-ram = 0` and `ctx-size = 4096` inside
+  `[speech]`, the two files by full path, values safe for llama.cpp's preset reader, and the Team P sections never
+  carry a `[speech]`). Checked that it **fails** with `cache-ram` taken out of `speech.json` and passes with it back.
+  `cargo test --test speech_memory`: 2 passed.
+- **300 FLEURS ar_eg test clips through the router** (seed 7, the same clips as Task 1), llama.cpp b12966 built from
+  source (commit `9a811bab…`), model files checked against `speech.json`'s SHA-256. Engine memory (RSS of the engine
+  process the router started), MB:
+  | clips | 0 | 25 | 50 | 75 | 100 | 125 | 150 | 175 | 200 | 225 | 250 | 275 | 300 |
+  |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+  | before (no key) | 4560 | 5284 | 5785 | 6316 | 6856 | 7363 | 7876 | 8453 | 8977 | 9463 | 10028 | 10575 | 11122 |
+  | **after (`cache-ram 0`)** | 4560 | 4802 | 4824 | 4819 | 4828 | 4835 | 4823 | 4822 | 4825 | 4818 | 4824 | 4820 | 4825 |
+  Peak (VmHWM, router + engine): **11,183 MB → 4,906 MB**. Before it was still climbing (~22 MB per clip).
+- **Transcripts:** **275/300 the same, 25 differ** — so the earlier note in Task 9 ("transcripts are the
+  same either way") was **not exactly right**; said openly. Why: re-running 60 clips with each setting on a fresh
+  engine gives **60/60 identical** both times, so each setting repeats exactly; the 25 differences come from the
+  cache itself (a new recording re-uses saved pieces of earlier prompts, which shifts the numbers a tiny bit; the
+  first 19 clips, before anything was saved, match). Accuracy is the same: WER **9.31 % → 9.37 %** (17 clips scored
+  differently: 9 better, 8 worse). A plus for `cache-ram 0`: the same recording now always gives the same text,
+  whatever was transcribed before it.
+- **Speed:** 4.35 → 4.23 s per clip (no slower; this box, CPU only). Errors: 0 in both runs.
+- **For the main session:** keep `cache-ram 0`. On the PX13 the engine would otherwise grow by about 22 MB per
+  clip (here 4.6 → 11.1 GB in 300 clips, still climbing; llama-server's default allows up to 8 GB of saved prompts).
+  `speech.json`'s note says "same transcripts" — better "same accuracy; with 0 the same recording always gives the
+  same text" (your file, not changed by me).
+- **Whole engine suite:** `cargo test --no-fail-fast` in `app/engine`: **192 passed, 0 failed** (190 + my 2).
+- **📣 Found while testing (not mine, not changed):** the first full run failed once in `download_sample_2500_every_run`
+  (its seeds change with the clock). Found the window (956) and the seed: **9392332** — `kind 4 expect_ok false: got
+  Err(Network("could not connect"))`. That case's fake server lies about the size **and** fails to connect up to 29 %
+  of the time; all 8 tries failed before the lie was seen, so the downloader honestly gave up with "could not
+  connect". The download code is right; the generator only accepts "size mismatch" for kind 4. Suggest: accept
+  `Network` for kinds 4/5 when `p_open_fail > 0` (as kind 0–3 already do), and add seed 9392332 as a fixed case.
+  Passed 3/3 when re-run alone (other windows).
+- **Re-run it:** `SPEECH_MODELS_DIR=<models> SPEECH_PRESET_OUT=after.ini cargo test --test speech_memory`, then
+  `python3 -I tests/speech_memory_run.py <llama-server> <models> after.ini <fleurs>/ar_eg/test.tsv <fleurs>/ar_eg/test
+  300 7 after.jsonl mem_after.jsonl` (and the same with the `cache-ram` line removed from a copy of the preset), then
+  `python3 -I tests/speech_memory_run.py compare before.jsonl after.jsonl mem_before.jsonl mem_after.jsonl`.
+
+### Lesson (for LESSONS.md): A cache that never helps only eats memory
+1. **Analogy:** a secretary photocopies every letter "in case we need it again". For contracts that come back,
+   that saves time. For voice notes, every one is new: the copies are never used, and the cupboard fills until
+   there is no room to work. **Real:** llama-server keeps old prompts in memory (`cache-ram`, default up to 8 GB) to
+   skip re-reading a prompt that starts the same. A recording's sound is always new, so nothing is re-used; the
+   engine only grows. `cache-ram 0` turns the copying off.
+2. **Key code** (`app/engine/tests/speech_memory.rs`, shortened):
+   ```rust
+   fake_installed(&dir);                                        // the model's files at their exact sizes
+   let ini = superapp_engine::speech::router_preset(&dir);      // what host.rs writes for the engine
+   let s = section(&ini, "speech");                             // only the [speech] part
+   let get = |k: &str| s.iter().filter(|(a, _)| a == k).map(|(_, v)| v.as_str()).collect::<Vec<_>>();
+   assert_eq!(get("cache-ram"), vec!["0"]);                     // exactly one line, and it is 0
+   assert_eq!(get("ctx-size"), vec!["4096"]);
+   ```
+3. **Safety:** memory: with the key the speech engine can't grow until Windows starts swapping or the engine is
+   killed in the middle of Ali's recording. Privacy: everything ran on 127.0.0.1; no recording left the machine.
+4. **How it looks:**
+   ```
+   engine memory (GB)   before ▁▂▃▄▅▅▆▇█  4.6 → 11.1 over 300 clips
+                        after  ▁▁▁▁▁▁▁▁▁  4.6 → 4.8 and stays
+   ```
+5. **Practice task:** open `app/engine/catalog/speech.json`, remove `"cache-ram": "0"`, and run
+   `cargo test --test speech_memory`. Read the message; then put the line back.
+6. **Terms:** cache / ذاكرة مؤقتة (نسخ محفوظة للاستخدام تاني) · RSS / الذاكرة اللي البرنامج ماسكها فعلاً ·
+   preset / ملف الإعدادات الجاهزة · router / الموزّع (اللي بيشغّل الموديل المطلوب) · memory leak-like growth / ذاكرة بتكبر من غير فايدة
+
 ## Task 13 — Phone app build probe (Android): 2 of 3 proved here, the APK step blocked by this box's network
 - **Status:** ⚠ partly done 2026-12-08, in this cloud box (4 CPUs, not the PX13). Ali asked for Tasks 13–15 on the
   session branch `ccr-f1e0b890-sxka2i` (made from the latest `ccr-7bdf4205-ndo9me`), so this is not on a
