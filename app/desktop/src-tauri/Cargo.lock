@@ -4980,6 +4980,7 @@ dependencies = [
 name = "superapp-desktop"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "ed25519-dalek",
  "jiff 1.1.0",
  "opus-pure",

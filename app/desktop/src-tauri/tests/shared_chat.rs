@@ -288,3 +288,51 @@ fn offline_copy_chats_and_a_library_in_pieces() {
     p.request(&serde_json::json!({ "t": "lib", "id": "nope" }), &a, &mut |v| miss.push(v));
     assert_eq!(miss[0]["error"], "not_found");
 }
+
+/// Voice notes from the phone: kept in the inbox under a safe name, queued in the Transcriber once, even when sent
+/// twice; too big or broken is refused and may be sent again; voice_state tells how far it is.
+#[test]
+fn phone_voice_notes_reach_the_transcriber_once() {
+    use base64::Engine;
+    use superapp_desktop_lib::transcriber_desk::{Line, TranscriberDesk};
+    let sub = dir("voice");
+    let t = TranscriberDesk::new("python3".into(), sub.join("transcribe.py"), sub.join("transcripts"), sub.join("docs").join("Transcripts"));
+    let inbox = sub.join("docs").join("Phone voice notes");
+    let p = phone_for(&sub.join("chats"), None);
+    let b64 = |b: &[u8]| base64::engine::general_purpose::STANDARD.encode(b);
+    let send = |body: serde_json::Value| { let mut o = vec![]; p.voice(&t, &inbox, &body, 1_000, &mut |v| o.push(v)); o.pop().unwrap() };
+    let note = b"OggS fake opus bytes";
+    let r1 = send(serde_json::json!({ "t": "voice", "id": "v1", "name": "../../GC-15 lift.ogg", "data": b64(note) }));
+    assert_eq!(r1["queued"], true, "{r1}");
+    let rec = r1["rec"].as_str().unwrap().to_string();
+    // kept inside the inbox, under the phone's own name made safe
+    let saved: Vec<_> = std::fs::read_dir(&inbox).unwrap().flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect();
+    assert_eq!(saved.len(), 1);
+    assert!(!saved[0].contains('/') && saved[0].ends_with(".ogg"), "{saved:?}");
+    assert_eq!(std::fs::read(inbox.join(&saved[0])).unwrap(), note);
+    // sent again (lost line): the same answer, not a second recording
+    assert_eq!(send(serde_json::json!({ "t": "voice", "id": "v1", "name": "x.ogg", "data": b64(note) })), r1);
+    assert_eq!(t.items().len(), 1);
+    assert_eq!(t.queued(), vec![rec.clone()]);
+    // the same name again → " (2)"
+    let r2 = send(serde_json::json!({ "t": "voice", "id": "v2", "name": "../../GC-15 lift.ogg", "data": b64(b"second") }));
+    assert_eq!(r2["queued"], true);
+    assert_eq!(std::fs::read_dir(&inbox).unwrap().count(), 2);
+    // broken, empty and too big are refused, and the same id can be sent again
+    assert_eq!(send(serde_json::json!({ "t": "voice", "id": "v3", "data": "%%%not base64" }))["error"], "bad");
+    assert_eq!(send(serde_json::json!({ "t": "voice", "id": "v3", "data": "" }))["error"], "empty");
+    let big = vec![0u8; superapp_desktop_lib::phone_app::MAX_VOICE + 1];
+    assert_eq!(send(serde_json::json!({ "t": "voice", "id": "v3", "data": b64(&big) }))["error"], "too_big");
+    assert_eq!(send(serde_json::json!({ "t": "voice", "id": "v3", "name": "ok.m4a", "data": b64(b"fine") }))["queued"], true);
+    // how far it is: waiting, then done with its lines (coral ones included)
+    let s = send(serde_json::json!({ "t": "voice_state", "rec": rec }));
+    assert_eq!(s["state"], "waiting");
+    assert_eq!(s["lines"].as_array().unwrap().len(), 0);
+    let mut it = t.get(&rec).unwrap();
+    it.state = "done".into();
+    it.lines = vec![Line { start: 0.0, end: 3.0, text: "الحمل 48 طن".into(), sure: false, ..Default::default() }];
+    t.save(&it).unwrap();
+    let s = send(serde_json::json!({ "t": "voice_state", "rec": rec }));
+    assert_eq!(s["lines"][0]["sure"], false);
+    assert_eq!(send(serde_json::json!({ "t": "voice_state", "rec": "../x" }))["error"], "not_found");
+}

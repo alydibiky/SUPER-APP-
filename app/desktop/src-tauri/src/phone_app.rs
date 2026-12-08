@@ -55,6 +55,9 @@ pub type Answer<'a> = &'a dyn Fn(&crate::chat::ChatDesk, &str, &mut dyn FnMut(cr
 /// - `ask` {id, chat?, text, today?, clock?}: a question, continuing `chat` (or a new chat). Every step of the
 ///   answer goes back as {"ev": …}; the last part is {"done": true, "chat": id, "answer": …}. The same `id` sent
 ///   again (the phone lost the line) is never answered twice: the kept result goes back.
+/// The biggest voice note the phone may send (the link carries at most 32 MB, base64 makes it a third bigger).
+pub const MAX_VOICE: usize = 22 * 1024 * 1024;
+
 pub struct PhoneChat {
     recipe: Arc<dyn Fn() -> crate::chat::ChatDesk + Send + Sync>,
     /// one phone question at a time
@@ -72,6 +75,58 @@ impl PhoneChat {
 
     fn keep_seen(&self, seen: &superapp_phonelink::queue::Seen) {
         if let (Some(f), Ok(t)) = (&self.seen_file, serde_json::to_string(seen)) { let _ = write_atomic(f, t.as_bytes()); }
+    }
+
+    /// Voice notes from the phone (Ali's U6 / U7): `voice {id, name, data}` keeps the file in
+    /// Documents/Super App/Phone voice notes and puts it in the Transcriber's queue, like a recording added on the
+    /// laptop; the same `id` sent again is never added twice. `voice_state {rec}` tells how far it is, with the
+    /// written lines once done (coral "not sure" lines included).
+    pub fn voice(&self, t: &crate::transcriber_desk::TranscriberDesk, inbox: &std::path::Path, body: &serde_json::Value, now: u64, out: &mut dyn FnMut(serde_json::Value)) -> Option<String> {
+        use base64::Engine;
+        use serde_json::json;
+        let s = |k: &str| body.get(k).and_then(|v| v.as_str()).map(str::to_string);
+        match s("t").as_deref() {
+            Some("voice") => {
+                let (Some(qid), Some(data)) = (s("id"), s("data")) else { out(json!({ "error": "bad" })); return None };
+                {
+                    let mut seen = self.seen.lock().unwrap();
+                    if !seen.take(&qid) {
+                        match seen.result(&qid).and_then(|r| serde_json::from_str::<serde_json::Value>(r).ok()) {
+                            Some(r) => out(r),
+                            None => out(json!({ "error": "working" })),
+                        }
+                        return None;
+                    }
+                }
+                let undo = |me: &Self| me.seen.lock().unwrap().ids.retain(|(x, _)| x != &qid);
+                let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(data.as_bytes()) else { undo(self); out(json!({ "error": "bad" })); return None };
+                if bytes.is_empty() || bytes.len() > MAX_VOICE { undo(self); out(json!({ "error": if bytes.is_empty() { "empty" } else { "too_big" } })); return None; }
+                // the phone's own name, made safe; a name already there gets " (2)", " (3)"…
+                let name = crate::transcriber_desk::safe_file_name(&s("name").unwrap_or_else(|| "Voice note".into()));
+                let (stem, ext) = match name.rsplit_once('.') { Some((a, b)) if !a.is_empty() && b.len() <= 5 => (a.to_string(), format!(".{b}")), _ => (name.clone(), String::new()) };
+                let mut path = inbox.join(&name);
+                let mut k = 2;
+                while path.exists() { path = inbox.join(format!("{stem} ({k}){ext}")); k += 1; }
+                if std::fs::create_dir_all(inbox).is_err() || write_atomic(&path, &bytes).is_err() { undo(self); out(json!({ "error": "not_saved" })); return None; }
+                let Some(it) = t.add(&[path], "phone", now).into_iter().next() else { undo(self); out(json!({ "error": "not_saved" })); return None };
+                let r = json!({ "queued": true, "rec": it.id, "name": it.name });
+                let mut seen = self.seen.lock().unwrap();
+                seen.finish(&qid, &r.to_string());
+                self.keep_seen(&seen);
+                drop(seen);
+                out(r);
+                Some(it.id)
+            }
+            Some("voice_state") => {
+                match s("rec").and_then(|id| t.get(&id)) {
+                    Some(it) => out(json!({ "rec": it.id, "state": it.state, "error": it.error, "seconds": it.seconds, "done_s": it.done_s,
+                        "lines": if it.state == "done" { serde_json::to_value(&it.lines).unwrap_or_default() } else { json!([]) } })),
+                    None => out(json!({ "error": "not_found" })),
+                }
+                None
+            }
+            _ => { out(json!({ "error": "not_yet" })); None }
+        }
     }
 
     /// Answer one request. Returns the chat a question changed (the laptop's screen is told).
@@ -210,6 +265,17 @@ impl Host for AppHost {
             let (host, models) = (app.state::<crate::EngineHost>(), app.state::<crate::ModelsDesk>());
             desk.send_with(&host, &models, text, false, None, None, emit);
         };
+        let kind = body.get("t").and_then(|t| t.as_str()).unwrap_or_default().to_string();
+        if kind == "voice" || kind == "voice_state" {
+            let Some(t) = app.try_state::<Arc<crate::transcriber_desk::TranscriberDesk>>() else { let _ = parts.send(serde_json::json!({ "error": "no_helper" })); return };
+            let inbox = t.docs.parent().map(|d| d.join("Phone voice notes")).unwrap_or_else(|| PathBuf::from("Phone voice notes"));
+            if let Some(id) = phone.voice(&t, &inbox, &body, now_ms(), &mut |v| { let _ = parts.send(v); }) {
+                // the Transcriber screen shows it at once, like a recording added on the laptop
+                use tauri::Emitter;
+                if let Some(it) = t.get(&id) { let _ = app.emit("transcriber", serde_json::json!({ "id": it.id, "view": it.view() })); }
+            }
+            return;
+        }
         let changed = phone.request(&body, &answer, &mut |v| { let _ = parts.send(v); });
         if let Some(id) = changed {
             // the laptop's screen shows the phone's turn too (its chat list, and the chat if it is open)
