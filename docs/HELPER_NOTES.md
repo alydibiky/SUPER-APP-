@@ -2,6 +2,59 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## Task 9 — "Not sure" per language: measured, nothing changed (Ali picks)
+- **Status:** ✅ measured 2026-12-08. `transcribe.py` NOT changed. Branch `helper/sure-per-language`. No new download:
+  600 more Arabic clips from the ar_eg **train** set already on disk (seed 9), same model and server as Task 1.
+- **How:** Arabic now 900 clips (300 test + 600 train; WER 11.40 %, 79 bad, 311 good), English 300 (as Task 1).
+  Each language split in half: **tune** (pick) / **held-out** (only checked after). Same rule as Task 1: catch the
+  most bad lines (WER ≥ 30 %) with ≤ 10 % good lines (WER ≤ 5 %) flagged on tune. `python3 -I sure_pick.py
+  cal_ar_eg.jsonl cal_en_us.jsonl cal9_ar_train.jsonl` prints every row below.
+- **Results on held-out (the honest number):**
+  | Option | Arabic: bad caught | Arabic: good flagged | English: good flagged |
+  |---|---|---|---|
+  | Before Task 1 (−0.35 / 0.12) | 1/39 = 2.6 % | 0 % | 0 % |
+  | A · today, one shared (−0.06 / 0.04) | 36/39 = **92.3 %** | 27/160 = **16.9 %** | 3/98 = 3.1 % |
+  | A2 · one shared, re-picked with the new clips (−0.06 / 0.07) | 36/39 = 92.3 % | 27/160 = 16.9 % | 3/98 = 3.1 % |
+  | **B · Arabic its own (−0.07 / 0.04), English stays (−0.06 / 0.04) — Recommended** | 33/39 = **84.6 %** | 13/160 = **8.1 %** | 3/98 = 3.1 % |
+  | C · both their own (ar −0.07 / 0.04, en −0.08 / 0.06) | 33/39 = 84.6 % | 13/160 = 8.1 % | 2/98 = 2.0 % |
+  (tune: A ar 38/40 caught, 11.3 % flagged; B ar 35/40, 7.3 %.)
+- **What it means for Ali:** with A, about **1 good Arabic line in 6** is coloured "not sure"; with B about **1 in 12**,
+  but 3 more bad lines in 39 slip through uncoloured (still shown, just not marked). A already breaks the 10 % rule on
+  Arabic held-out; B keeps it.
+- **Why B and not C:** English has only **1** bad clip in 300, so its own pick is tuned on one example; the 3.1 % →
+  2.0 % gain is 1 line in 98. Keep English as it is until there are more bad English clips.
+- **If Ali picks B:** in `transcribe.py` the two numbers become a small table by language (ar: −0.07 / 0.04, other:
+  −0.06 / 0.04), plus a test. That is the main session's file; I did not change it.
+- **📣 For the main session (found while measuring, not changed):** the speech server grew to **13.7 GB** and was
+  killed by the memory limit after ~180 clips in a row. Restarted with `-c 4096 -np 1 --cache-ram 0` it stayed at
+  **4.8 GB** for 420 clips. `app/engine/catalog/speech.json` sets `ctx-size 4096` but not `cache-ram` (llama-server's
+  default keeps up to 8 GB of old prompts). Worth adding `cache-ram` (e.g. 0 or 512) for speech on the PX13's
+  memory; measure there first. Transcripts are the same either way (the cache only saves re-reading).
+- **Said openly:** the 600 new clips were run in two parts because of that crash (same seed, the script resumes where
+  it stopped; no clip run twice). Speed here 4.7 s per Arabic clip, CPU in this cloud box, not the PX13.
+
+### Lesson (for LESSONS.md): One ruler for two languages is too strict for one and too loose for the other
+1. **Analogy:** a teacher marks "check this" on any answer written in shaky handwriting. One pupil always writes
+   shakily, even when right, so half his good answers get the mark; the other's never do. Fairer: learn each pupil's
+   normal handwriting first. **Real:** the speech model is naturally less confident in Egyptian Arabic, so a single
+   confidence line marks many correct Arabic lines "not sure". A separate line per language fixes that.
+2. **Key code** (`sure_pick.py`, shortened):
+   ```python
+   half = len(per) // 2 if "train" in path else 150      # first half picks, second half stays hidden
+   sets[lang] = (t + [c for c in per if c["i"] < half],    # tune: used to choose the numbers
+                 h + [c for c in per if c["i"] >= half])   # held-out: only checked afterwards
+   per = {lang: pick(t) for lang, (t, h) in sets.items()}  # one (mean, low) pair per language
+   print(show(f"held-out {lang} ", h, *th[lang]))          # the honest number: the hidden half
+   ```
+3. **Safety:** nothing leaves the laptop (clips and model are local); only measured, the app is unchanged until Ali
+   picks; numbers on the hidden half, never re-picked after seeing it.
+4. **How it looks:** a transcript where fewer correct Arabic lines are coral ("not sure"): today 27 of 160 good lines,
+   with B 13 of 160.
+5. **Practice task:** run `sure_pick.py` with only `cal_en_us.jsonl`. Why does it say almost nothing useful about
+   English? (Hint: count the bad lines.)
+6. **Terms:** threshold / الحد الفاصل · false alarm / إنذار كدّاب · held-out set / عينة مخبّية للاختبار ·
+   calibration / ضبط المقياس · memory limit / سقف الذاكرة
+
 ## PDF app — step 1 of 3: the notes engine (Ali's R5 + N5 + C3, OK'd combined page)
 - **Status:** ✅ built and tested (2026-12-08). Steps 2 (PDF → Word/Excel, layout first) and 3 (the screen) are next.
 - **Branch:** `helper/pdf-app` (from `helper/pdf-options`).
