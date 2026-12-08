@@ -15,6 +15,24 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-08 (34) — "Not sure" marks N-E built (Ali's OK U1–U8)
+- **Done:** doubted words (chance < 42 %) are coral + underlined, and pressing one plays its line. A thin coral edge with no fill marks lines the line rule doubts; Arabic has its own rule (−0.07 / 0.04). The whole-line fill and the "not sure" tag are gone, and the key above the text explains both marks. The list says "N to check". Word/PDF/SRT stay plain. Files:
+  - helper: `app/sidecar/transcribe/transcribe.py` (`doubted_words`, `is_sure` per language, `doubt` in pieces);
+  - Rust: `transcriber_desk.rs` (`Line.doubt`, `to_check`; the chat model is told "(not sure of: words)");
+  - screen: one shared `src/LineText.tsx` used by the Transcriber, `ChatHeard.tsx` and `ChatExportView.tsx` (`splitLine`, `toCheck` in `transcriber.ts`).
+  - Bug found and fixed: Python, Rust and the screen didn't agree on what a space is (Python `split()`/`strip()` also cut \x1c–\x1f; JS `\s` cuts U+FEFF and misses U+0085). Now all three use one written-out list, checked by a test.
+- **Tests:**
+  - `test_doubt.py`: 10,000 HARD transcripts 0 wrong + held-out 10,000 (seed 7000001) 0 wrong, 80 % shapes; 2,500 sample in pytest. Two broken versions (50 % cut-off, an extra word) fail as they should.
+  - Real model, saved tokens: the app's code colours exactly the words `sure_words.py` measured, on 895/895 clips. Held-out Arabic: good lines marked 12/138, wrong 18/19.
+  - Real model, end to end through `transcribe()`: 20 Arabic + 10 English clips; 6 coloured words, all odd or misheard.
+  - Totals: pytest transcribe 17 passed / 1 skipped; vitest 39 files 335 passed / 1 skipped (N-E 10,000 + held-out seed 99887766 pass; the old `\s` version fails); desktop `cargo test` 260 passed / 0 failed (held-out `TR_SEED=424242` passes); clippy: no new warnings (10 before, 10 after).
+  - Screenshots: `scripts/shot_transcriber.cjs` all checks pass, light/dark at 1280/390. New `docs/img/transcriber_marks_*`.
+  - Engine untouched (not re-run).
+- **Not done / blocked:** not measured on the PX13 yet (cloud box only). The phone app doesn't exist yet: it should use `LineText` (U6). The APK from Task 13 still needs the PX13 (`app/mobile-probe/GUIDE.md` step 4).
+- **Waiting on Ali:** nothing for N-E. To check on the PX13: a real voice note in the Transcriber.
+- **Next step (exact):** on the PX13, transcribe 2–3 of Ali's real voice notes and count the coloured words that were really wrong; then continue PLAN.md's first unticked item.
+- **Lesson:** Lesson 85 (mark the doubtful word, and agree on what a "word" is). When two programs share numbers that point into a text, they must split the text the same way: write the rule down once and test that every side uses it.
+
 ### 2026-12-08 (33) — Helper Tasks 13–15 done on `ccr-f1e0b890-sxka2i`; "not sure" N-E picked, combined page out
 - **Done:** Task 13 Android probe (`app/mobile-probe/`, guide `app/mobile-probe/GUIDE.md`): `app/phonelink` cross-compiles for arm64 Android (55 s), the Tauri 2 probe's Rust part builds, release `.so` 9.3 MB stripped (≈ 3.5 MB compressed). Task 15: test `speech_preset_holds_cache_ram_0`; 300 clips through the router: engine 4.6 → 11.1 GB without `cache-ram 0`, flat 4.8 GB with it, same accuracy (WER 9.31 / 9.37 %); `speech.json` note corrected (25/300 texts differ with the cache on). Task 14: options page (https://claude.ai/artifact/PTZ9hdyAL8jjeR7fgTfYRr), word marking measured (`sure_words.py`, 81 % of coloured words really wrong); **Ali picked N-E**; combined page https://claude.ai/artifact/Q1Q9CX8hfocSaCMwRkocp6. Download test generator fixed openly (seed 9392332: a lying server that never connected → honest "could not connect" now accepted for kinds 4/5; fixed-seed test added). Lessons 82–84.
 - **Tests:** engine `cargo test --no-fail-fast` 192 passed / 0 failed (before the download fix; download + catalog re-run after: 6 + 10 passed); pytest transcribe 14 passed / 1 skipped (incl. `test_sure_words.py` 10,000 + 2,500 held-out, 0 wrong).

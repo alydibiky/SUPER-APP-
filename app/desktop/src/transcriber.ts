@@ -7,7 +7,9 @@ import { listen } from "@tauri-apps/api/event";
 import { inTauri } from "./engine";
 import type { Item as ModelItem } from "./models";
 
-export interface Line { start: number; end: number; text: string; sure: boolean; language: string; speaker: string }
+/** sure: false → the line rule doubted it (a thin coral edge). doubt: numbers of the words (split on SPACES) the model
+ *  gave under a 42 % chance → coloured coral (N-E, Ali's OK 2026-12-08). Old recordings have no doubt. */
+export interface Line { start: number; end: number; text: string; sure: boolean; language: string; speaker: string; doubt?: number[] }
 export type TrState = "waiting" | "needs_reader" | "needs_model" | "reading" | "naming" | "done" | "failed";
 export interface ItemView { id: string; name: string; from: string; added_ms: number; state: TrState | string; error: string; seconds: number; done_s: number; cut_short: boolean; lines: number; unsure: number; speakers: number }
 export interface Item { id: string; name: string; source: string; from: string; added_ms: number; state: TrState | string; error: string; seconds: number; done_s: number; cut_short: boolean; lines: Line[]; names: Record<string, string>; tabs: Record<string, string>; model: string; names_error?: string }
@@ -21,6 +23,29 @@ export function clock(s: number): string {
   const h = Math.floor(ms / 3_600_000), m = Math.floor(ms / 60_000) % 60, sec = Math.floor(ms / 1000) % 60;
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}` : `${m}:${String(sec).padStart(2, "0")}`;
 }
+
+/** What counts as a space between words: Unicode's White_Space list, written out the same in the helper
+ *  (transcribe.py SPACES) and in Rust (split_whitespace). JavaScript's own \s would also split on U+FEFF and miss
+ *  U+0085, so a word number could point at the wrong word. */
+const SPACES = "\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000";
+const SPLIT = new RegExp(`([${SPACES}]+)`);
+export type Part = { text: string; doubt: boolean };
+
+/** A line's text in pieces for the screen: words (doubt = coloured coral) and the spaces between them, exactly as
+ *  written: joining the pieces gives the text back, letter for letter (the words are never changed, U1). */
+export function splitLine(text: string, doubt?: number[]): Part[] {
+  const set = new Set(doubt ?? []);
+  const out: Part[] = [];
+  let w = 0;
+  text.split(SPLIT).forEach((bit, i) => {  // the split keeps the spaces: odd places are spaces, even are words
+    if (bit === "") return;  // nothing before the first space / after the last
+    out.push(i % 2 === 1 ? { text: bit, doubt: false } : { text: bit, doubt: set.has(w++) });
+  });
+  return out;
+}
+
+/** A line to check (U5): a thin edge (the line rule) or at least one coloured word. */
+export const toCheck = (l: Line): boolean => !l.sure || (l.doubt?.length ?? 0) > 0;
 
 /** The share written so far, 0…1 (never past 1, never NaN). */
 export function share(done: number, total: number): number {
@@ -222,14 +247,14 @@ export const mb = (b: number) => (b >= 10_000_000 ? `${Math.round(b / 1_000_000)
 
 const view = (p: Item): ItemView => ({
   id: p.id, name: p.name, from: p.from, added_ms: p.added_ms, state: p.state, error: p.error, seconds: p.seconds, done_s: p.done_s,
-  cut_short: p.cut_short, lines: p.lines.length, unsure: p.lines.filter((l) => !l.sure).length,
+  cut_short: p.cut_short, lines: p.lines.length, unsure: p.lines.filter(toCheck).length,
   speakers: new Set(p.lines.map((l) => l.speaker).filter(Boolean)).size,
 });
 
 export const PREVIEW_LINES: Line[] = [
   { start: 0, end: 6.2, text: "يا باشمهندس الونش الـ 100 طن وصل الموقع الساعة 7 الصبح", sure: true, language: "Arabic", speaker: "Speaker 1" },
   { start: 6.2, end: 13.1, text: "الأرض طرية عند الركن الشمالي، محتاجين ألواح خشب تحت الرجول", sure: true, language: "Arabic", speaker: "Speaker 1" },
-  { start: 13.1, end: 21.4, text: "تمام، استخدم الألواح 1.2 × 1.2 متر ومتبدأش الرفع غير لما أشوف الصور", sure: true, language: "Arabic", speaker: "Speaker 2" },
+  { start: 13.1, end: 21.4, text: "تمام، استخدم الألواح 1.2 × 1.2 متر ومتبدأش الرفع غير لما أشوف الصور", sure: true, language: "Arabic", speaker: "Speaker 2", doubt: [7] },
   { start: 21.4, end: 27.0, text: "OK, I'll send the photos in 10 minutes", sure: false, language: "English", speaker: "Speaker 1" },
 ];
 

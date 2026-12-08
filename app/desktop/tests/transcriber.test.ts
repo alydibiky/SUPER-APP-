@@ -2,7 +2,11 @@
 // examples first, then generators: every run 2,500 HARD cases each; TR_N=10000 for the full run, TR_SEED for a
 // held-out set (new seeds). The times must be the same as the Rust side's (subtitles, Word, .txt).
 import { describe, expect, it } from "vitest";
-import { clock, errKey, isArabic, languages, mergeLines, mono, plainText, share, tagOf, wav16, whenText, PREVIEW_LINES, type Line } from "../src/transcriber";
+import { clock, errKey, isArabic, languages, mergeLines, mono, plainText, share, splitLine, tagOf, toCheck, wav16, whenText, PREVIEW_LINES, type Line } from "../src/transcriber";
+import trTs from "../src/transcriber.ts?raw";
+import heardTsx from "../src/ChatHeard.tsx?raw";
+import exportTsx from "../src/ChatExportView.tsx?raw";
+import helperPy from "../../sidecar/transcribe/transcribe.py?raw";
 import { STRINGS } from "../src/i18n";
 import screen from "../src/TranscriberScreen.tsx?raw";
 import deskRs from "../src-tauri/src/transcriber_desk.rs?raw";
@@ -192,5 +196,58 @@ describe("TR-U6 speaker pack on the screen", () => {
     (globalThis as { localStorage?: unknown }).localStorage = { getItem: () => { throw new Error("off"); }, setItem: () => { throw new Error("full"); }, removeItem: () => {} };
     expect(spkNotNow()).toBe(false);
     expect(() => setSpkNotNow()).not.toThrow();
+  });
+});
+
+// N-E (Ali's OK 2026-12-08, U1–U6): coloured words and the thin edge, the same on every screen.
+describe("N-E: words the model doubted", () => {
+  it("Ali's example: one coloured word, the words never changed, 2 lines to check", () => {
+    const l = PREVIEW_LINES[2];
+    const parts = splitLine(l.text, l.doubt);
+    expect(parts.filter((p) => p.doubt).map((p) => p.text)).toEqual(["ومتبدأش"]);
+    expect(parts.map((p) => p.text).join("")).toBe(l.text);
+    expect(PREVIEW_LINES.filter(toCheck).length).toBe(2); // the English line's edge + the coloured word
+    expect(splitLine("a\ufeffb c\x1cd e\u00a0f", [1, 2]).filter((p) => p.doubt).map((p) => p.text)).toEqual(["c\x1cd", "e"]);
+    expect(splitLine("", [0])).toEqual([]);
+    expect(splitLine("old line")).toEqual([{ text: "old", doubt: false }, { text: " ", doubt: false }, { text: "line", doubt: false }]);
+  });
+  it("one list of spaces in the helper, Rust and the screen (a word number means the same word everywhere)", () => {
+    const py = /^SPACES = "(.*)"$/m.exec(helperPy)?.[1];
+    const ts = /const SPACES = "(.*)";/.exec(trTs)?.[1];
+    const norm = (x?: string) => (x ?? "").replace(/\\x0b/g, "\\v").replace(/\\x0c/g, "\\f").replace(/\\x85/g, "\\u0085").replace(/\\xa0/g, "\\u00a0");
+    expect(norm(py)).toBe(norm(ts));
+    expect(norm(ts)).toBe("\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000");
+    expect(deskRs).toContain("split_whitespace()"); // Rust's own list is Unicode's White_Space: the same 25 marks
+  });
+  it("every screen that shows a transcript uses the one shared line (U6); no old \"not sure\" tag (U3)", () => {
+    for (const src of [screen, heardTsx, exportTsx]) {
+      expect(src).toContain("<LineText ");
+      expect(src).not.toContain("tr.notSure");
+      expect(src).not.toContain("trflag-line");
+    }
+    expect(EN["tr.unsureN"]).toBe("{n} to check");
+    expect(EN["tr.notSure"]).toBeUndefined();
+  });
+  it(`${N} HARD lines: exactly the doubted words are coloured, the text is kept letter for letter`, () => {
+    const r = rng(SEED + 9), shapes = new Set<string>();
+    const pick = <T,>(a: T[]) => a[Math.floor(r() * a.length)];
+    const BANK = ["يا", "هاني", "الونش", "١٢٠", "طن", "ومتبدأش", "OK", "photos", "1.2", "×", "،", "😀", "\u200fتمام", "a\ufeffb", "c\x1cd", "x\u200by", "it's"];
+    const SEPS = [" ", " ", "  ", "\n", "\u00a0", "\u0085", "\u3000", "\u2009", "\t", " \n "];
+    for (let k = 0; k < N; k++) {
+      const n = Math.floor(r() * 25);
+      const words = Array.from({ length: n }, () => pick(BANK));
+      const seps = words.map(() => pick(SEPS));
+      const text = words.map((w, i) => (i ? seps[i] : "") + w).join("");
+      const doubt = r() < 0.2 ? undefined : Array.from({ length: Math.floor(r() * 6) }, () => Math.floor(r() * (n + 3)) - (r() < 0.05 ? 1 : 0));
+      const parts = splitLine(text, doubt);
+      expect(parts.map((p) => p.text).join("")).toBe(text);
+      const want = words.filter((_, i) => (doubt ?? []).includes(i));
+      expect(parts.filter((p) => p.doubt).map((p) => p.text)).toEqual(want);
+      expect(parts.filter((p) => !/^[\t\n\v\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]+$/.test(p.text)).length).toBe(n);
+      const line: Line = { start: 0, end: 1, text, sure: r() < 0.8, language: "", speaker: "", doubt };
+      expect(toCheck(line)).toBe(!line.sure || (doubt?.length ?? 0) > 0);
+      shapes.add(`${n}:${want.length}:${doubt === undefined}:${seps.slice(1).map((x) => SEPS.indexOf(x)).sort().join("")}`);
+    }
+    expect(shapes.size / N).toBeGreaterThan(0.6);
   });
 });

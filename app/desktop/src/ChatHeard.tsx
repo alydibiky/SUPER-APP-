@@ -6,7 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Turn } from "./chatText";
 import type { Heard } from "./chat";
 import { t, type Lang } from "./i18n";
-import { clock, isArabic, share, trSound, who } from "./transcriber";
+import { LineText } from "./LineText";
+import { clock, share, trSound, who } from "./transcriber";
 
 const SHOW = 12;
 
@@ -59,8 +60,7 @@ function HeardText({ lang, heard }: { lang: Lang; heard: Heard }) {
           <button type="button" className="trtime" onClick={() => play(i)} aria-label={t(lang, "tr.playLine", { at: clock(l.start) })}>{playing === i ? "■" : "▶"} {clock(l.start)}</button>
           <div className="grow">
             {l.speaker && <span className="trsp nolink">{who(heard.names, l)}</span>}{l.speaker && " "}
-            <span dir={isArabic(l.text) ? "rtl" : "auto"} lang={isArabic(l.text) ? "ar" : undefined}>{l.text}</span>
-            {!l.sure && <span className="trflag small">{t(lang, "tr.notSure")}</span>}
+            <LineText lang={lang} text={l.text} doubt={l.doubt} onPlay={() => { if (playing !== i) play(i); }} />
           </div>
         </div>
       ))}

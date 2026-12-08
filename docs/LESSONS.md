@@ -4252,3 +4252,46 @@ the phone had started (in real use, Ali taps it first).
    `cargo test --test speech_memory`. Read the message; then put the line back.
 6. **Terms:** cache / ذاكرة مؤقتة (نسخ محفوظة للاستخدام تاني) · RSS / الذاكرة اللي البرنامج ماسكها فعلاً ·
    preset / ملف الإعدادات الجاهزة · router / الموزّع (اللي بيشغّل الموديل المطلوب) · memory leak-like growth / ذاكرة بتكبر من غير فايدة
+
+## Lesson 85 — Mark the doubtful word, and agree on what a "word" is (نعلّم الكلمة المشكوك فيها، ونتفق يعني إيه "كلمة")
+*(Built 2026-12-08 from Ali's pick N-E, U1–U8.)*
+
+1. **Analogy:** a site engineer checks a drawing and circles the one number he isn't sure of, instead of shading the
+   whole sheet. But if he tells the draughtsman "the 8th number" and they count differently (one counts "1.2 × 1.2"
+   as one number, the other as three), the wrong number gets fixed. **Real:** the speech model gives a chance for
+   every piece of every word. The helper (`transcribe.py`) lays the pieces over the text letter by letter and lists
+   the words that had a piece under 42 % (`doubt: [7]`). Rust keeps the list, the screen colours those words. All
+   three cut the text into words with **one written-out list of spaces** (Unicode's White_Space): Python's own
+   `split()` also cuts at 4 control marks and JavaScript's `\s` at U+FEFF, so "word 7" could have meant two
+   different words.
+2. **Key code** (`app/desktop/src/transcriber.ts`):
+   ```ts
+   const SPACES = "\t\n\v\f\r \u0085   -     　"; // same list as Python + Rust
+   const SPLIT = new RegExp(`([${SPACES}]+)`);         // the ( ) keeps the spaces in the result
+   export function splitLine(text: string, doubt?: number[]): Part[] {
+     const set = new Set(doubt ?? []);
+     const out: Part[] = [];
+     let w = 0;                                         // word number, counted the same way as the helper
+     text.split(SPLIT).forEach((bit, i) => {
+       if (bit === "") return;
+       out.push(i % 2 === 1 ? { text: bit, doubt: false }          // a space: never coloured
+                            : { text: bit, doubt: set.has(w++) }); // a word: coloured if the model doubted it
+     });
+     return out;                                        // joined back together = the exact text (never changed)
+   }
+   ```
+3. **Safety:** the words are never changed or hidden: a test puts the pieces back together and compares letter for
+   letter. If the model's pieces don't make exactly the text (cut off, changed), nothing is coloured: never guess.
+   A word number past the end of the line is dropped in Python, Rust and the screen. Word, PDF and subtitles stay
+   plain (U7). Privacy: the marks are made on the laptop from the model's own numbers; nothing is sent.
+4. **How it looks:** `docs/img/transcriber_marks_light_1280.png` (and `_dark_`, `_390`):
+   ```
+   ▶ 0:13  Speaker 2  تمام، استخدم الألواح 1.2 × 1.2 متر [ومتبدأش] الرفع ...   ← one coral, underlined word
+  ┃▶ 0:21  Hany       OK, I'll send the photos in 10 minutes                ← thin coral edge, no fill
+   ```
+5. **Practice task:** in `transcriber.ts` change `SPLIT` to `/(\s+)/` and run
+   `npx vitest run tests/transcriber.test.ts`. Read which test fails and why (the hidden U+FEFF / U+0085), then
+   put it back.
+6. **Terms:** token / قطعة من الكلمة (الموديل بيكتب بيها) · probability / احتمال (الموديل متأكد قد إيه) ·
+   whitespace / المسافات (أي علامة بتفصل بين كلمتين) · index / رقم الكلمة في السطر · shared component / جزء مشترك
+   (نفس الكود في كل الشاشات) · held-out set / حالات جديدة ماشفناهاش وإحنا بنظبط

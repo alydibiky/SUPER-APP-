@@ -7,7 +7,7 @@ import { onAttach } from "./attach";
 import { libraryList, type LibView } from "./library";
 import { t, type Lang } from "./i18n";
 import {
-  clock, errKey, isArabic, languages, mergeLines, plainText, share, speechDownload, speechView, startRecording, tagOf, trAddChips, trGet, trList,
+  clock, errKey, languages, mergeLines, plainText, share, speechDownload, speechView, startRecording, tagOf, trAddChips, trGet, trList,
   trPick, trRecord, trRemove, trRename, trRetry, trSave, trSound, trStop, trToLibrary, whenText, who, onTranscriber,
   mb, setSpkNotNow, speakersDownload, speakersPause, speakersView, spkNotNow, trName,
   type Item, type ItemView, type PackView, type Recorder,
@@ -15,6 +15,7 @@ import {
 import type { Item as ModelItem } from "./models";
 import { ChatExportView } from "./ChatExportView";
 import { TabsView } from "./TabsView";
+import { LineText } from "./LineText";
 import { RECORDING_TABS, trTab } from "./tabsText";
 import { chatxList, chatxOpen, cxErr, isChatDrop, type ChatFull, type ExportView } from "./chatExport";
 
@@ -178,8 +179,7 @@ export function TranscriberScreen({ lang, open }: { lang: Lang; open?: { id: str
                       <button type="button" className="trtime" onClick={() => play(i)} aria-label={t(lang, "tr.playLine", { at: clock(l.start) })}>{playing === i ? "■" : "▶"} {clock(l.start)}</button>
                       <div className="grow">
                         {l.speaker && <button type="button" className="trsp" onClick={() => setNaming({ label: l.speaker, name: item.names[l.speaker] ?? "" })} title={t(lang, "tr.renameHint")}>{who(item.names, l)}</button>}{l.speaker && " "}
-                        <span dir={isArabic(l.text) ? "rtl" : "auto"} lang={isArabic(l.text) ? "ar" : undefined}>{l.text}</span>
-                        {!l.sure && <span className="trflag small">{t(lang, "tr.notSure")}</span>}
+                        <LineText lang={lang} text={l.text} doubt={l.doubt} onPlay={() => { if (playing !== i) play(i); }} />
                       </div>
                     </div>
                   ))}
@@ -283,7 +283,7 @@ export function TranscriberScreen({ lang, open }: { lang: Lang; open?: { id: str
             )}
             {v.state === "failed" && <div className="card small warn" data-testid="tr-failed">{t(lang, errKey(item.error))}{item.lines.length > 0 && " " + t(lang, "tr.keptSoFar", { at: clock(item.done_s) })}</div>}
             {item.cut_short && <div className="card small warn" data-testid="tr-cut">{t(lang, "tr.cutShort")}</div>}
-            {v.unsure > 0 && <p className="mute small"><span className="trsure-key" /> {t(lang, "tr.unsureHelp")}</p>}
+            {v.unsure > 0 && <p className="small trkey" data-testid="tr-key"><u className="wdkey">{t(lang, "tr.keyWords")}</u>: {t(lang, "tr.unsureHelp")}</p>}
             {v.state === "done" && item.lines.length > 0 && v.speakers === 0 && pack && (
               pack.state === "installed"
                 ? <button type="button" className="ghost" onClick={() => trName(item.id).then((it) => { setItem(it); refresh(); }).catch((e) => setNote(t(lang, "spk.nameFailed", { why: String(e) })))} data-testid="spk-name">👤 {t(lang, "spk.nameNow")}</button>
