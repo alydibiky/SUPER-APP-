@@ -15,6 +15,32 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-09 (41) — All sessions' work merged into main (Ali: "OK to merge"); duplicate U4 archived; helper Task 32
+- **Done:** three sessions had worked in parallel. Main now holds all of it: `claude/windows-line-endings` (already on
+  main: code box line ends, Connections), `ccr-f1e0b890-sxka2i` (phone app, QR scan, U4 Wi-Fi/tunnel, licences screen)
+  and `ccr-7bdf4205-ndo9me` (phone photos and files PF1–PF9, helper Tasks 24–31). Conflicts: both-added code kept both
+  sides; `offline_search_big.rs` and the quote/connect mock-ups keep main's newer copies; a merge border had cut the
+  end of `the_index_follows_the_libraries` in `phone_side.rs` (put back); lessons renumbered so no number repeats
+  (95 line ends, 96 Connections key).
+  - This session's own code-box fix (undo `\r\n` in Rust on Windows) was **dropped**: main's `runner.py` fix writes
+    `\n` at the source, which is better; both together would be wrong.
+  - This session's U4 (three ways: Wi-Fi / away · direct / away · tunnel) duplicated the phone branch's U4
+    (`link::way_of`, Wi-Fi / tunnel): **archived** in `archive/phone-bar-3ways/` with a README (branch
+    `ccr-ad7ecc60-0hbac6`, commit 9f9320e). The kept one also treats 4G (100.64/10) as away: checked.
+  - `docs/HELPER_TASKS.md`: base branch is `main`, Task 24 marked done, new **Task 32** (find Windows-only failures
+    before the build). No `[skip ci]` in commits: the permission check refuses it, and only `main` starts a build.
+- **Tests on the merged main (this container):** codebox 12 passed / 1 ignored; phonelink 25 / 0 failed / 2 ignored;
+  engine 198 / 0 / 7; desktop `cargo test` 287 / 0 / 10; vitest 43 files 363 passed / 1 skipped; tsc clean; pytest
+  library 24 / 2 skipped, transcribe 17 / 1, pdf 15 / 4, maths 12, files 39; phone shell `cargo check` compiles (needs
+  `npx vite build --mode phone --outDir dist-phone` first). A fresh container needs: bubblewrap, GTK/WebKit dev
+  packages, `npm ci`, `pip install sympy==1.14.0 mpmath==1.3.0`.
+- **Not done / blocked:** the Windows run of this merge (started by the push to main; read it next). Task 16 (Jais-ASR
+  build) still needs Ali's OK. At 390 px the laptop status bar is too crowded (older than today): Ali's choice.
+- **Waiting on Ali:** paste the helper message (Tasks 25–32); which status-bar items a narrow window keeps.
+- **Next step:** read the Windows run. If red, read the log first, fix in the shared place, add the test.
+- **Lesson:** none new (merge only). Note for every session: before building, `git fetch` and check every `ccr-*`
+  branch for the same feature (two U4s were built in one night).
+
 ### 2026-12-09 (40) — Connections: Ali's picks combined and OK'd; rules + Settings screen built; pathlib in the box
 - **Done:**
   - Ali's picks: FL3 note only "I won't do cranes now"; quotes (18), customers (20), dashboard (21) saved for later;
