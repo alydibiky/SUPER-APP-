@@ -381,6 +381,37 @@ class Sample(unittest.TestCase):
         self.assertEqual(C.match_voice([], [{"name": "x", "mtime": "bad"}])["matches"], [])
 
 
+class WindowsNames(unittest.TestCase):
+    """Helper Task 32 — a REAL Windows bug, test written to fail until it is fixed (here too, on purpose).
+    A WhatsApp export can hold a document whose name Windows can't use: "Quote? v2.pdf", "a|b.jpg", 'say "hi".pdf',
+    "report." (Windows drops the dot), "aux.opus" (a reserved device name). `safe_unzip` writes names as they are:
+    on Linux that works, on Windows open() refuses the name, and the WHOLE export fails to open ("Errno 22"), so Ali
+    gets no chat at all. Expected: the export opens, every written name is one Windows can use, and the normal voice
+    note is still there. Fix (main session): clean each part with the same rule the phone uses (phone_side.rs
+    safe_file: drop \\/:*?"<>| and control characters, trim dots/spaces, add "_" to CON/PRN/AUX/NUL/COM1-9/LPT1-9),
+    keep the original name in a map for matching the chat text."""
+
+    RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+
+    def test_windows_unsafe_names_in_an_export(self):
+        import re
+        import tempfile
+        import zipfile
+        with tempfile.TemporaryDirectory() as d:
+            z = os.path.join(d, "WhatsApp Chat with Hany.zip")
+            with zipfile.ZipFile(z, "w") as w:
+                w.writestr("WhatsApp Chat with Hany.txt", "07/12/2026, 09:05 - Hany: Quote? v2.pdf (file attached)\n")
+                for n in ["Quote? v2.pdf", "a|b.jpg", "report.", "aux.opus", 'say "hi".pdf', "PTT-20261207-WA0001.opus"]:
+                    w.writestr(n, b"x")
+            out = os.path.join(d, "out")
+            os.makedirs(out)
+            written = C.safe_unzip(z, out)
+            bad = [n for n in written if re.search(r'[<>:"|?*]', n) or n.endswith((".", " "))
+                   or n.split("/")[-1].split(".")[0].upper() in self.RESERVED]
+            self.assertEqual(bad, [], "names Windows refuses (the whole export would fail to open there)")
+            self.assertIn("PTT-20261207-WA0001.opus", written)
+
+
 if __name__ == "__main__":
     kind, a, n = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
     print(json.dumps({"parse": run_parse, "match": run_match, "open": run_open}[kind](a, n), ensure_ascii=False, default=str))

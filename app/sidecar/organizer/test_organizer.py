@@ -122,7 +122,10 @@ def one(r: random.Random, base: str, i: int, mod=O) -> list[str]:
             f.write(b"older copy")
         existing["PDFs"] = os.listdir(sub)
     if r.random() < 0.1:
-        os.symlink(os.path.join(folder, files[0]) if files else "/nonexistent", os.path.join(folder, "shortcut.pdf"))
+        try:  # Windows: making a link needs admin rights or Developer Mode (WinError 1314); then this part is skipped
+            os.symlink(os.path.join(folder, files[0]) if files else "/nonexistent", os.path.join(folder, "shortcut.pdf"))
+        except OSError:
+            pass
     rule = r.choice([{"by": "type"}, {"by": "date"},
                      {"by": "rules", "rules": [{"name_has": ["quote", "عرض سعر"], "to": "Quotes"},
                                                {"name_has": ["ونش", "AC100", "site"], "to": "Cranes"}], "else": r.choice([None, "Other"])}])
