@@ -268,6 +268,65 @@ def is_sure(r: dict) -> bool:
     return r.get("mean", 0.0) >= mean and r.get("low", 0.0) <= low
 
 
+# JS3 (Ali's OK U1–U7, 2026-12-09): Jais-ASR writes Arabic notes, Qwen3-ASR English ones. Jais starts every text
+# with a dialect tag ("[EG] …", "[msa] …"): it is taken off the text (not speech) and kept as the note's label (U3).
+# spaces and invisible direction marks (U+200E/200F, U+061C, U+2066–2069) around the tag go with it
+_TAG = re.compile(r"^[\s\u200e\u200f\u061c\u2066-\u2069]*\[([A-Za-z][A-Za-z_-]{1,11})\][\s\u200e\u200f\u061c\u2066-\u2069]*")
+DIALECTS = {"eg": "egyptian", "egy": "egyptian", "msa": "formal"}
+
+
+def split_tag(text: str) -> tuple:
+    """("[EG] الونش جاهز") → ("egyptian", "الونش جاهز"); text without a tag → ("", text)."""
+    m = _TAG.match(text or "")
+    if not m or m.group(1) == "IFM-NoTranscript":
+        return "", text
+    tag = m.group(1).lower()
+    return DIALECTS.get(tag, tag), text[m.end():]
+
+
+def untag(r: dict) -> dict:
+    """A Jais answer: the tag off the text, the label kept, the doubted words' numbers moved to match (U3, U5)."""
+    if not isinstance(r, dict):
+        r = {"text": r}
+    dialect, rest = split_tag(r.get("text") or "")
+    if not dialect:
+        return r
+    gone = len(split_words(r["text"])) - len(split_words(rest))
+    return {**r, "text": rest, "dialect": dialect, "doubt": [i - gone for i in r.get("doubt", []) if i >= gone]}
+
+
+def is_arabic(r) -> bool:
+    """U2: what the first seconds say. Qwen3-ASR names the language ("Arabic"); without a name, Arabic letters decide."""
+    lang = (r.get("language", "") if isinstance(r, dict) else "").lower()
+    if lang:
+        return "arab" in lang
+    # words, not letters (a short Arabic word beside a long English one is still half the note); a tie is Arabic (U2)
+    words = split_words(r.get("text", "") if isinstance(r, dict) else str(r))
+    ar = sum(1 for w in words if any("\u0600" <= c <= "\u06ff" for c in w))
+    en = sum(1 for w in words if any(c.isascii() and c.isalpha() for c in w) and not any("\u0600" <= c <= "\u06ff" for c in w))
+    return ar > 0 and ar >= en
+
+
+def two_models(ask_qwen, ask_jais):
+    """U1/U2: one ask() for a whole recording. The first piece is heard by Qwen3-ASR; if it is Arabic (a note mixing
+    Arabic and English counts as Arabic), that piece and every later one are written by Jais-ASR, else by Qwen3-ASR.
+    Each answer says which model wrote it."""
+    chosen = {}
+
+    def ask(wav, language):
+        if "model" not in chosen:
+            first = ask_qwen(wav, language)
+            if not is_arabic(first):
+                chosen["model"] = "qwen"
+                return {**(first if isinstance(first, dict) else {"text": first}), "model": "qwen"}
+            chosen["model"] = "jais"
+        if chosen["model"] == "jais":
+            return {**untag(ask_jais(wav, language)), "model": "jais"}
+        r = ask_qwen(wav, language)
+        return {**(r if isinstance(r, dict) else {"text": r}), "model": "qwen"}
+    return ask
+
+
 def transcribe(data: bytes, ask, language: str = "", on_piece=None) -> dict:
     """ask(wav_bytes, language) → text, or a dict from ask_chat (text + how sure). Returns the pieces with their
     times; on_piece(piece, done_seconds, total_seconds) hears each piece as soon as it is written."""
@@ -285,12 +344,22 @@ def transcribe(data: bytes, ask, language: str = "", on_piece=None) -> dict:
                 p["sure"] = is_sure(r)
                 p["language"] = r.get("language", "")
                 p["doubt"] = [i for i in r.get("doubt", []) if i < len(split_words(text))]
+            for k in ("model", "dialect"):
+                if r.get(k):
+                    p[k] = r[k]
             pieces.append(p)
             if on_piece:
                 on_piece(p, b, total)
         elif on_piece:
             on_piece(None, b, total)
-    return {"seconds": total, "pieces": pieces, "text": "\n".join(p["text"] for p in pieces)}
+    out = {"seconds": total, "pieces": pieces, "text": "\n".join(p["text"] for p in pieces)}
+    models = [p["model"] for p in pieces if p.get("model")]
+    if models:
+        out["model"] = models[0]
+    dialects = [p["dialect"] for p in pieces if p.get("dialect")]
+    if dialects:
+        out["dialect"] = max(set(dialects), key=dialects.count)  # the note's label: its most common dialect
+    return out
 
 
 def stamp(s: float, comma: bool = True) -> str:
@@ -309,6 +378,9 @@ def run(spec: dict) -> dict:
     if spec.get("op") == "transcribe":
         url, model = spec["engine"], spec.get("model", SURE_MODEL)
         ask = (lambda w, lang: ask_chat(url, w, model)) if spec.get("sure", True) else (lambda w, lang: ask_engine(url, w, lang))
+        if spec.get("jais"):  # JS3: Jais-ASR's own engine (the patched one), for Arabic notes
+            jurl = spec["jais"]
+            ask = two_models(ask, lambda w, lang: ask_chat(jurl, w, "jais"))
         say = None
         if spec.get("progress"):
             def say(p, done, total):
