@@ -73,6 +73,8 @@ pub struct SkillCheck {
     pub exists: bool,
     /// The SKILL.md text, for "Show the file".
     pub text: String,
+    /// SK-U1: Claude's stricter reader needs quotes around the name or description; the app adds them when saving.
+    pub claude_fix: bool,
 }
 
 /// A skill read from an upload and checked, not yet saved: the skill, its SKILL.md text and its files.
@@ -203,6 +205,39 @@ pub fn unpack_files(files: Vec<(String, Vec<u8>)>) -> Result<Unpacked, StoreErro
         entries.push((parts, b));
     }
     from_entries(entries)
+}
+
+/// SK-U6 "Drop here": a dropped file (.zip / SKILL.md) or folder, read with the same limits (links skipped).
+pub fn unpack_path(p: &Path) -> Result<Unpacked, StoreError> {
+    let meta = std::fs::symlink_metadata(p).map_err(disk)?;
+    if meta.file_type().is_symlink() { return Err(StoreError::UnsafePath(p.display().to_string())); }
+    if meta.is_file() {
+        if meta.len() > MAX_ZIP as u64 { return Err(StoreError::TooBig); }
+        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        return unpack_upload(name, &std::fs::read(p).map_err(disk)?);
+    }
+    let top = p.file_name().and_then(|n| n.to_str()).unwrap_or("skill").to_string();
+    let mut files: Vec<(String, Vec<u8>)> = vec![];
+    let mut total = 0u64;
+    fn walk(d: &Path, rel: &str, depth: u32, files: &mut Vec<(String, Vec<u8>)>, total: &mut u64) -> Result<(), StoreError> {
+        if depth > 8 { return Err(StoreError::TooManyFiles); }
+        let mut es: Vec<_> = std::fs::read_dir(d).map_err(disk)?.flatten().collect();
+        es.sort_by_key(|e| e.file_name());
+        for e in es {
+            let Ok(ft) = e.file_type() else { continue };
+            if ft.is_symlink() { continue; } // a link could point anywhere: never followed
+            let n = e.file_name().to_string_lossy().into_owned();
+            let r = format!("{rel}/{n}");
+            if ft.is_dir() { walk(&e.path(), &r, depth + 1, files, total)?; continue; }
+            if files.len() >= MAX_FILES { return Err(StoreError::TooManyFiles); }
+            *total += e.metadata().map(|m| m.len()).unwrap_or(0);
+            if *total > MAX_UNPACKED { return Err(StoreError::TooBig); }
+            files.push((r, std::fs::read(e.path()).map_err(disk)?));
+        }
+        Ok(())
+    }
+    walk(p, &top, 0, &mut files, &mut total)?;
+    unpack_files(files)
 }
 
 /// What Ali picked or dropped (a `.zip`, or a SKILL.md / .md text), told apart by its name and first bytes.
@@ -370,8 +405,14 @@ impl SkillStore {
 
     /// Save a new skill from files already checked: (relative path parts, bytes). Written to a temp
     /// folder, then moved into place; `replace` sends the old one to the trash first.
-    fn install(&self, skill: &Skill, files: Vec<(Vec<String>, Vec<u8>)>, replace: bool, source: &str) -> Result<String, StoreError> {
+    fn install(&self, skill: &Skill, mut files: Vec<(Vec<String>, Vec<u8>)>, replace: bool, source: &str) -> Result<String, StoreError> {
         let name = skill.name.clone();
+        // SK-U1: saved so Claude can read it too (quotes only where its YAML reader needs them)
+        for (p, b) in files.iter_mut() {
+            if p.len() == 1 && p[0] == "SKILL.md" {
+                if let Some(fixed) = std::str::from_utf8(b).ok().and_then(skills::claude_safe) { *b = fixed.into_bytes(); }
+            }
+        }
         if BUILT_IN.iter().any(|b| b.0 == name) { return Err(StoreError::BuiltIn(name)); }
         if self.user_dir(&name).is_some() || self.root.join(&name).exists() {
             if !replace { return Err(StoreError::Exists(name)); }
@@ -429,6 +470,7 @@ impl SkillStore {
             md_bytes: u.text.len() as u64, total_bytes: u.files.iter().map(|(_, b)| b.len() as u64).sum(),
             programs: files.iter().filter(|f| skills::is_program(f)).cloned().collect(), files,
             exists: self.row(&u.skill.name).is_some() || self.root.join(&u.skill.name).exists(), text: u.text.clone(),
+            claude_fix: skills::claude_safe(&u.text).is_some(),
         }
     }
 

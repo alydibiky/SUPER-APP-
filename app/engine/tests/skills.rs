@@ -224,3 +224,29 @@ fn picking_measured() {
     assert_eq!(off_sure, 0);
     assert!(pc(sure_right, total) >= 50.0, "the word pick should settle at least half on its own");
 }
+
+#[test]
+fn header_made_safe_for_claude_only_when_needed() {
+    use superapp_engine::skills::claude_safe;
+    // already fine (as Claude writes them): untouched
+    for ok in ["---\nname: a\ndescription: Write a quote in KWD.\n---\nx", "---\nname: a\ndescription: \"Use when: x\"\n---\n", "---\nname: a\ndescription: >\n  Use when: x\n---\n"] {
+        assert_eq!(claude_safe(ok), None, "{ok}");
+    }
+    assert_eq!(claude_safe("---\nname: rfq-reply\ndescription: Answer an RFQ email: pull out the crane, don't guess #1\n---\n1. x\n").unwrap(),
+        "---\nname: rfq-reply\ndescription: 'Answer an RFQ email: pull out the crane, don''t guess #1'\n---\n1. x\n");
+    // CRLF, BOM, Arabic and the body all kept; only the one line changes
+    let t = "\u{feff}---\r\nname: a-b\r\ndescription: - عرض سعر: ونش\r\nlicense: MIT\r\n---\r\nbody: stays\r\n";
+    assert_eq!(claude_safe(t).unwrap(), "\u{feff}---\r\nname: a-b\r\ndescription: '- عرض سعر: ونش'\r\nlicense: MIT\r\n---\r\nbody: stays\r\n");
+    assert_eq!(claude_safe("not a skill"), None);
+    // the generator: every valid file keeps its exact name, description and body after the fix
+    for hard in [false, true] {
+        for s in 1..2_500u64 {
+            let mut r = seed(s);
+            let (text, _) = case(&mut r, hard);
+            if let (Ok(a), Some(f)) = (parse(&text), claude_safe(&text)) {
+                assert_eq!(parse(&f).unwrap(), a, "seed {s}");
+                assert_eq!(claude_safe(&f), None, "seed {s}: fixed once is enough");
+            }
+        }
+    }
+}

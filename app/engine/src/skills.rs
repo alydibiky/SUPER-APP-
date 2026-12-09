@@ -353,3 +353,42 @@ pub fn read_result(name: &str, body: &str, files: &[String], scripts_can_run: bo
     }
     v
 }
+
+// ---------- SK-U1: a header Claude can read ----------
+//
+// Claude reads the header with a strict YAML reader. A plain value with ": " or " #" in it, or one that
+// starts with a YAML sign, is an error there (this app's reader is kinder). So a header the app saves is
+// made safe by putting such a name or description in single quotes; a header that is already fine is
+// never touched (a skill from Claude stays byte for byte).
+
+fn needs_quotes(v: &str) -> bool {
+    v.contains(": ") || v.contains(" #") || v.ends_with(':') || v.contains('\t')
+        || v.starts_with(['-', '?', ':', ',', '[', ']', '{', '}', '#', '&', '*', '!', '|', '>', '%', '@', '`'])
+}
+
+/// The SKILL.md with its name/description quoted where Claude's YAML reader needs it; None = already fine.
+pub fn claude_safe(text: &str) -> Option<String> {
+    parse(text).ok()?;
+    let bom = text.starts_with('\u{feff}');
+    let t = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let mut lines: Vec<String> = t.split('\n').map(str::to_string).collect();
+    let end = lines.iter().skip(1).position(|l| l.trim_end_matches('\r') == "---")? + 1;
+    let mut changed = false;
+    for i in 1..end {
+        let l = lines[i].clone();
+        let cr = if l.ends_with('\r') { "\r" } else { "" };
+        let body = l.trim_end_matches('\r');
+        let Some((k, v)) = body.split_once(':') else { continue };
+        if k != "name" && k != "description" { continue; }
+        let v = v.trim();
+        let next_indented = lines.get(i + 1).is_some_and(|n| n.starts_with([' ', '\t']) && i + 1 < end);
+        if v.is_empty() || v.starts_with(['"', '\'']) || next_indented || !needs_quotes(v) { continue; }
+        lines[i] = format!("{k}: '{}'{cr}", v.replace('\'', "''"));
+        changed = true;
+    }
+    if !changed { return None; }
+    let out = format!("{}{}", if bom { "\u{feff}" } else { "" }, lines.join("\n"));
+    // the same name and description as before, or nothing is changed
+    let (a, b) = (parse(text).ok()?, parse(&out).ok()?);
+    (a == b).then_some(out)
+}

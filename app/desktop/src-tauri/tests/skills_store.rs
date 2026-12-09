@@ -374,3 +374,49 @@ fn used_in_lists_the_questions_that_read_the_skill() {
     assert_eq!(cs.skill_uses("rfq-reply").len(), 1);
     assert!(cs.skill_uses("crane").is_empty(), "exact names only");
 }
+
+#[test]
+fn dropped_file_or_folder_is_read_with_the_same_limits() {
+    use superapp_desktop_lib::skills_store::unpack_path;
+    let d = tmp("drop");
+    let s = SkillStore::new(d.join("skills"));
+    let f = d.join("in/site-photo-report");
+    std::fs::create_dir_all(f.join("refs")).unwrap();
+    std::fs::write(f.join("SKILL.md"), md("site-photo-report", "Turn site photos into a short report.", "x")).unwrap();
+    std::fs::write(f.join("refs/captions.md"), "c").unwrap();
+    let c = s.check(&unpack_path(&f).unwrap());
+    assert_eq!((c.name.as_str(), c.files.clone()), ("site-photo-report", vec!["refs/captions.md".to_string()]));
+    #[cfg(unix)]
+    {
+        std::fs::write(d.join("secret.txt"), "SECRET").unwrap();
+        std::os::unix::fs::symlink(d.join("secret.txt"), f.join("refs/link.md")).unwrap();
+        let c = s.check(&unpack_path(&f).unwrap());
+        assert!(!c.files.iter().any(|x| x.contains("link")), "a link is never followed");
+        std::os::unix::fs::symlink(&f, d.join("in/linked")).unwrap();
+        assert!(matches!(unpack_path(&d.join("in/linked")), Err(StoreError::UnsafePath(_))));
+    }
+    // a single dropped SKILL.md and a dropped zip
+    std::fs::write(d.join("in/SKILL.md"), md("one-file", "One file.", "x")).unwrap();
+    assert_eq!(s.check(&unpack_path(&d.join("in/SKILL.md")).unwrap()).name, "one-file");
+    std::fs::write(d.join("in/z.zip"), zip_of(&[Entry::File("zz/SKILL.md".into(), md("zz", "Zip.", "x").into_bytes())])).unwrap();
+    assert_eq!(s.check(&unpack_path(&d.join("in/z.zip")).unwrap()).name, "zz");
+    // a folder with no SKILL.md, or too many files
+    std::fs::create_dir_all(d.join("in/empty")).unwrap();
+    assert!(matches!(unpack_path(&d.join("in/empty")), Err(StoreError::NoSkillFile)));
+    let many = d.join("in/many");
+    std::fs::create_dir_all(&many).unwrap();
+    for i in 0..=200 { std::fs::write(many.join(format!("{i}.md")), "x").unwrap(); }
+    assert!(matches!(unpack_path(&many), Err(StoreError::TooManyFiles)));
+}
+
+#[test]
+fn saved_header_is_one_claude_can_read() {
+    let d = tmp("claudefix");
+    let s = SkillStore::new(d.join("skills"));
+    let text = "---\nname: rfq-reply\ndescription: Answer an RFQ email: draft the reply for you to check.\n---\n1. x\n";
+    let c = s.check(&superapp_desktop_lib::skills_store::unpack_md(text).unwrap());
+    assert!(c.claude_fix);
+    s.import_made(text, false).unwrap();
+    assert_eq!(s.text("rfq-reply").unwrap(), "---\nname: rfq-reply\ndescription: 'Answer an RFQ email: draft the reply for you to check.'\n---\n1. x\n");
+    assert_eq!(s.row("rfq-reply").unwrap().description, "Answer an RFQ email: draft the reply for you to check.");
+}

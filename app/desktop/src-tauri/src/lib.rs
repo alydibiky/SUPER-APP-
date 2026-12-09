@@ -457,6 +457,28 @@ fn skills_skip_once(chat: tauri::State<'_, chat::ChatDesk>, names: Vec<String>) 
     chat.skip_skills_once(names);
 }
 
+/// SK-U6 "Drop here": whether the Skills screen takes drops now, and the dropped file or folder waiting for Add.
+#[derive(Default)]
+pub struct SkillDrop { on: std::sync::atomic::AtomicBool, path: std::sync::Mutex<Option<std::path::PathBuf>> }
+
+/// The Skills screen opens (true) or closes (false): drops go to it, not to the chat, while it is open.
+#[tauri::command]
+fn skills_drop_here(drop: tauri::State<'_, SkillDrop>, on: bool) {
+    drop.on.store(on, std::sync::atomic::Ordering::SeqCst);
+    if !on { *drop.path.lock().unwrap() = None; }
+}
+
+/// Add the dropped skill after Ali read its check card (read again from disk and checked again).
+#[tauri::command]
+fn skills_import_dropped(chat: tauri::State<'_, chat::ChatDesk>, drop: tauri::State<'_, SkillDrop>, replace: bool) -> Result<String, String> {
+    let p = drop.path.lock().unwrap().clone().ok_or_else(|| "not_found".to_string())?;
+    let u = skills_store::unpack_path(&p).map_err(|e| e.code())?;
+    let source = if p.is_dir() { "folder" } else if p.extension().is_some_and(|x| x.eq_ignore_ascii_case("zip")) { "zip" } else { "file" };
+    let r = skill_store(&chat)?.add(u, replace, source).map_err(|e| e.code());
+    if r.is_ok() { *drop.path.lock().unwrap() = None; }
+    r
+}
+
 /// SK-U5 Export for Claude as a folder: Documents/Super App/Skills/<name>/ (never replacing one).
 #[tauri::command]
 fn skills_export_folder(app: tauri::AppHandle, chat: tauri::State<'_, chat::ChatDesk>, name: String) -> Result<String, String> {
@@ -1180,6 +1202,16 @@ pub fn run() {
             if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = e {
                 let app = w.app_handle().clone();
                 let paths = paths.clone();
+                // SK-U6 "Drop here": while the Skills screen is open, a drop is a skill to check (not a chat file)
+                if app.state::<SkillDrop>().on.load(std::sync::atomic::Ordering::SeqCst) {
+                    tauri::async_runtime::spawn_blocking(move || {
+                        let Some(p) = paths.first().cloned() else { return };
+                        let r = skills_store::unpack_path(&p).map_err(|e| e.code()).and_then(|u| app.state::<chat::ChatDesk>().skills.as_ref().map(|s| s.check(&u)).ok_or_else(|| "disk".to_string()));
+                        *app.state::<SkillDrop>().path.lock().unwrap() = r.is_ok().then_some(p);
+                        let _ = app.emit("skills_drop", match r { Ok(c) => serde_json::json!({ "check": c }), Err(e) => serde_json::json!({ "err": e }) });
+                    });
+                    return;
+                }
                 tauri::async_runtime::spawn_blocking(move || {
                     let (added, skipped) = app.state::<attach::AttachDesk>().add(&paths);
                     let _ = app.emit("attach", AttachOut { added, skipped, pending: app.state::<attach::AttachDesk>().pending() }.clean());
@@ -1430,6 +1462,7 @@ pub fn run() {
                 }));
             }
             app.manage(attach);
+            app.manage(SkillDrop::default());
             // DOC-U4: LibreOffice for Word page pictures, unpacked into <data>/tools only after Ali's OK
             app.manage(office::OfficeDesk::new(
                 data.as_ref().map(|d| d.join("tools")).unwrap_or_else(|| std::env::temp_dir().join("superapp-tools")),
@@ -1676,6 +1709,8 @@ pub fn run() {
             skills_used_in,
             skills_skip_once,
             skills_export_folder,
+            skills_drop_here,
+            skills_import_dropped,
             memory_undo, maths_run, file_open, memory_list, memory_add, memory_edit, memory_delete, memory_restore, memory_empty_trash, corrections_list, correction_add, correction_edit, correction_on, correction_delete, correction_restore, corrections_recheck, strength_view, strength_run, strength_stop, wizard_view, wizard_save, wizard_download, wizard_pause, activity_list, backups_list, backup_now, backup_restore,
             code_answer,
             assistants_list, assistant_add, assistant_update, assistant_set_on, assistant_delete, assistant_restore,
