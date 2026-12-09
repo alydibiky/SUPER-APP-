@@ -265,6 +265,61 @@ The sample is the quote Q-2026-0147 for Delta Steel Co.: total 313,745.10 EGP, d
   - Optional: store words as numbers (u32 ids) to cut memory roughly in half at 50k.
 - **Open:** run the speed test on the real phone once the first APK exists.
 
+## Task 22 — The engine as a quiet Windows service (`helper/engine-service`, 2026-12-08)
+
+**Status:** code + tests done; **nothing run on Ali's PC**, no workflow changes. Files:
+- `app/engine/src/service.rs` (new) and `app/engine/tests/service.rs` (new).
+- Also, as needed and said openly: `pub mod service;` in `app/engine/src/lib.rs`, and a **test-only** dev-dependency `quick-xml = "=0.42.0"` (MIT) in `app/engine/Cargo.toml` + Cargo.lock. It is not in the app; it is used as an independent XML reader for the checks.
+
+**Which way (Microsoft docs, read 2026-12-08):**
+- **Per-user Scheduled Task: chosen.**
+  - Logon trigger for your own user, `LogonType=InteractiveToken`, `RunLevel=LeastPrivilege`.
+  - No admin needed: the RegisterTask docs limit only *boot* triggers to Administrators. "Access is denied" comes from asking for highest rights (`/RL HIGHEST`), which we never do.
+  - It has a restart rule built in: `RestartOnFailure`, Count ≥ 1, Interval 1 min … 31 days.
+  - It runs on battery, `IgnoreNew` blocks a second copy, it is `Hidden`, and it has no time limit (`PT0S`).
+  - Sources: learn.microsoft.com Task Scheduler schema pages (RestartOnFailure, Count, Interval, LogonTrigger), "Logon Trigger Example (XML)", "Security Contexts for Tasks", TaskFolder.RegisterTask, schtasks /create.
+- **Run key (`HKCU\…\CurrentVersion\Run`): fallback only.**
+  - No admin either, but the command line may be **at most 260 characters** ("Run and RunOnce Registry Keys" docs). Long OneDrive or Arabic folders can pass that.
+  - It has no restart rule.
+  - Used only if a company policy refuses the task. If the line doesn't fit, the app says so plainly.
+
+**What the code does (it writes; the app runs, after asking Ali):**
+- `choose(setup, task_allowed)` → Task / RunKey / a plain-words refusal. Refusals: not a full path, a forbidden character, path longer than 259, bad user, control character in an argument, too long for the Run key.
+- `task_xml` builds the exact XML; `task_xml_file` writes it as UTF-16 LE with BOM (the format Task Scheduler exports).
+  - The task name is "Super App Engine", at the library root: no folder is left behind by undo.
+  - Logon delay 15 s; restart 3 times, 1 min apart.
+- `command_line` / `quote_arg` follow Windows' CommandLineToArgvW rules: the program path is always quoted, and backslashes are doubled before a quote.
+- `install` → steps + a **receipt**. It doesn't use `/F`, so an existing task with our name is never overwritten silently. Steps are argument lists for `std::process::Command`, never a shell line.
+- `undo(receipt)` removes exactly what was added: for the task, `/End` then `/Delete`; for the Run key, deletes the one value. A changed receipt file naming another task or Run value (e.g. Defender, OneDrive, HKLM) is refused.
+- Health + restart reuse the existing rules:
+  - Inside the service, `supervisor_config` uses the same settings as today (check every 2 s, 3 misses, `RestartPolicy::default`).
+  - Outside, `Watch` uses the same "3 misses in a row" + `CrashGuard`: restart after 1, 2, 4, 8, 16 s, then **tell Ali**, and stay quiet until "Try again".
+
+**Tests (`cargo test --test service`): 5/5 green.** The generator mixes:
+- users: Arabic, spaces, `&`, `'`, UPN, SID, domains, and bad names;
+- paths: Program Files, AppData\Programs, OneDrive with Arabic company names, UNC, `&`/`'`;
+- HARD bits: RLM/LRM marks, Eastern digits, emoji, double spaces, long paths around 259/260, trailing dot, forbidden characters, relative paths, `/`;
+- arguments: quotes, trailing backslashes, empty, Arabic, control characters.
+
+Each case is checked by **independent** code: quick-xml must parse it, Command/UserId/WorkingDirectory/settings must read back exactly, and the Arguments + Run key line are split back by a separate CommandLineToArgvW copy. The UTF-16 file decodes back to the same XML, install/undo touch only our names, and a refusal must match a separately written rule.
+
+| run | right | shapes |
+|---|---|---|
+| default 2,500 (seed 2212) | 2,500/2,500 | 98.2 % |
+| 10,000 (seed 2212) | 10,000/10,000 | 94.8 % |
+| held-out 10,000 (seed 606060) | 10,000/10,000 | 94.4 % |
+
+- All 8 outcomes are reached (5,377 task · 2,239 Run key · 835 not full · 615 too long · 325 bad user · 324 bad arg · 259 bad char · 26 too long for the Run key).
+- **Mutations:** without `&` escaping, the XML no longer parses (caught); without backslash doubling, 679/2,500 wrong.
+- **Fixed openly (generator, not the check):** the "every outcome reached" assert found the generator never made a bad user name and made too many control-character arguments (612). It now adds bad users (4 %) and control-character arguments (4 %).
+- The whole engine suite is green; clippy is clean for the new files.
+- The Windows-target check of the engine can't run in this container (a dependency's build needs MSVC `lib.exe`). `service.rs` has no Windows-only code, so the Linux build compiles all of it.
+
+**Still open (main session / Ali):**
+1. The app's program needs a `--engine-service` start that runs `Supervisor` with no window (`windows_subsystem = "windows"`).
+2. A Settings switch "Start the engine with Windows" that shows what will be added and asks first; saves the receipt; "Remove" runs `undo`.
+3. A first real test on a Windows CI runner (`schtasks /Create` as a standard user, `/Query`, `/Delete`). Not added here: no workflow changes allowed.
+
 ## Task 14 — Options page: "Not sure" marks (A / B / W, + E = W + B) — Ali decides
 - **Status:** ✅ page made + W measured 2026-12-08, in this cloud box (not the PX13). On the session branch
   `ccr-f1e0b890-sxka2i` (Ali asked for Tasks 13–15 there), not `helper/notsure-options`; said openly.
