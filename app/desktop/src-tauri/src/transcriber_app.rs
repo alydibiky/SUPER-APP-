@@ -11,6 +11,8 @@ use tauri::{Emitter, Manager};
 
 /// The speech model's own small list (never chosen to chat), like the meaning model's.
 pub struct SpeechDesk(pub ModelsDesk);
+/// JS3: Jais-ASR's own small list (Arabic notes; downloaded only after Ali presses Download, U4).
+pub struct JaisDesk(pub ModelsDesk);
 
 pub(crate) fn desk(app: &tauri::AppHandle) -> Result<Arc<TranscriberDesk>, String> {
     app.try_state::<Arc<TranscriberDesk>>().map(|d| d.inner().clone()).ok_or_else(|| "no_helper".to_string())
@@ -30,6 +32,8 @@ pub fn start_worker(app: tauri::AppHandle) {
     std::thread::spawn(move || loop {
         let Ok(d) = desk(&app) else { return };
         let Some(id) = d.next() else {
+            // JS3: nothing to write: Jais's engine (about 8 GB) is stopped after a quiet while
+            if let Some(j) = app.try_state::<Arc<crate::jais_engine::JaisEngine>>() { j.idle(); }
             std::thread::sleep(std::time::Duration::from_millis(400));
             continue;
         };
@@ -80,9 +84,12 @@ fn work(app: &tauri::AppHandle, d: &TranscriberDesk, it: &mut Item) {
     it.done_s = 0.0;
     let _ = d.save(it);
     tell(app, it);
+    // JS3: Arabic notes go to Jais-ASR when it can be used (engine in the app, model downloaded, not "Always use
+    // Qwen3-ASR"); if its engine can't start, Qwen3-ASR writes the note as before (never lost)
+    let jais = app.try_state::<Arc<crate::jais_engine::JaisEngine>>().filter(|j| j.usable()).and_then(|j| j.port().ok());
     let (a, id) = (app.clone(), it.id.clone());
     let mut lines: Vec<transcriber_desk::Line> = vec![];
-    let r = d.write(it, port, &mut |p| {
+    let r = d.write(it, port, jais, &mut |p| {
         let line = transcriber_desk::lines_from(&json!([p["piece"]])).pop();
         if let Some(l) = &line { lines.push(l.clone()); }
         let _ = a.emit("transcriber", json!({ "id": id, "line": line, "done_s": p["done_s"], "total_s": p["total_s"] }));
@@ -364,6 +371,23 @@ pub fn speech_download(app: tauri::AppHandle, m: tauri::State<'_, SpeechDesk>) -
 #[tauri::command]
 pub fn speech_download_pause(m: tauri::State<'_, SpeechDesk>) -> bool {
     m.0.pause_download(superapp_engine::speech::ID)
+}
+
+/// JS3 (U4): Jais-ASR's row (size, licence, free space, download progress), like the speech model's.
+#[tauri::command]
+pub fn jais_model_view(host: tauri::State<'_, EngineHost>, m: tauri::State<'_, JaisDesk>) -> Option<models::ItemOut> {
+    m.0.view(&[], host.budget_mb(), host.reserve_mb).items.into_iter().next()
+}
+
+/// Ali pressed Download (6.7 GB, Apache-2.0, free space shown first). Until it arrives, Qwen3-ASR writes every note.
+#[tauri::command]
+pub fn jais_download(m: tauri::State<'_, JaisDesk>) -> Result<(), String> {
+    m.0.start_download(superapp_engine::speech::JAIS_ID, Arc::new(|_id: &str| {})).map_err(String::from)
+}
+
+#[tauri::command]
+pub fn jais_download_pause(m: tauri::State<'_, JaisDesk>) -> bool {
+    m.0.pause_download(superapp_engine::speech::JAIS_ID)
 }
 
 // ---------- TR-U2/U3: recordings sent in the chat ----------

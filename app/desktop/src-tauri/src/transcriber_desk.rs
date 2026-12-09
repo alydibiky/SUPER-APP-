@@ -81,6 +81,9 @@ pub struct Item {
     pub tabs: std::collections::BTreeMap<String, String>,
     #[serde(default)]
     pub model: String,
+    /// JS3 (U3): the dialect Jais-ASR heard ("egyptian", "formal"); empty for English / Qwen3-ASR notes
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub dialect: String,
     /// the tabs' checks: points not confirmed by code and the source they were written from (TR-U5)
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub tabs_info: BTreeMap<String, crate::tabs::Tab>,
@@ -104,6 +107,9 @@ pub struct ItemView {
     pub lines: usize,
     pub unsure: usize,
     pub speakers: usize,
+    /// JS3 (U3): which model wrote it, and the dialect label
+    pub model: String,
+    pub dialect: String,
 }
 
 impl Item {
@@ -124,6 +130,8 @@ impl Item {
             lines: self.lines.len(),
             unsure: self.lines.iter().filter(|l| l.to_check()).count(),
             speakers: sp.len(),
+            model: self.model.clone(),
+            dialect: self.dialect.clone(),
         }
     }
 }
@@ -322,15 +330,20 @@ impl TranscriberDesk {
     }
 
     /// Step 2: write it. `on_line` hears every progress line from the helper.
-    pub fn write(&self, it: &mut Item, port: u16, on_line: &mut dyn FnMut(&Value)) -> Result<(), String> {
-        let spec = json!({ "op": "transcribe", "path": self.dir(&it.id).join("sound.wav").to_string_lossy(),
+    /// JS3: with `jais` (its engine's port), Arabic notes are written by Jais-ASR (the helper decides from the
+    /// first piece, U2); `it.model` and `it.dialect` then say which model wrote it and the dialect it heard.
+    pub fn write(&self, it: &mut Item, port: u16, jais: Option<u16>, on_line: &mut dyn FnMut(&Value)) -> Result<(), String> {
+        let mut spec = json!({ "op": "transcribe", "path": self.dir(&it.id).join("sound.wav").to_string_lossy(),
             "engine": format!("http://127.0.0.1:{port}"), "model": superapp_engine::speech::ID, "progress": true });
+        if let Some(j) = jais { spec["jais"] = json!(format!("http://127.0.0.1:{j}")); }
         let mut cmd = crate::code_tool::py_cmd(&self.python);
         cmd.arg(&self.script);
         let r = crate::library_desk::run_lines_until(cmd, &spec.to_string(), WAIT, &self.stop, on_line)?;
         if let Some(e) = r.get("error").and_then(|e| e.as_str()) { return Err(e.to_string()); }
         it.lines = lines_from(&r["pieces"]);
         it.done_s = it.seconds;
+        it.model = if r["model"] == "jais" { superapp_engine::speech::jais().name } else { superapp_engine::speech::model().name };
+        it.dialect = r["dialect"].as_str().unwrap_or("").to_string();
         Ok(())
     }
 

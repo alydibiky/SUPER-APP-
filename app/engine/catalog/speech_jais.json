@@ -1,0 +1,16 @@
+{
+  "note": "Jais-ASR for Arabic voice notes (Ali's JS3, OK U1-U7, 2026-12-09); English notes stay with Qwen3-ASR (speech.json). Measured on FLEURS ar_eg test 428 with the same scoring: 7.29 % word errors vs Qwen3-ASR 9.35 % (Task 16, docs/measures/jais_asr_fleurs_ar_eg_test428.jsonl). It runs ONLY in the patched engine (engine-jais/, llama.cpp fork MBZUAI-IFM 35999d10 + llama.cpp-jais-asr.patch, built by the Windows workflow), not in the router: one slot, ctx 4096, cache-ram 0. Files and SHA-256 read from the Hugging Face API on 2026-12-09 and checked against the downloaded files.",
+  "models": [
+    {
+      "id": "speech-jais", "name": "Jais-ASR Q8_0 (Arabic)",
+      "jobs": [], "pinned": false,
+      "engine": {"ctx-size": "4096", "cache-ram": "0"},
+      "repo": "IFM/Jais-ASR-GGUF", "commit": "3e7418cf479a454782a95b03db32c41f3002a0e2",
+      "licence": "Apache-2.0", "licence_note": ["Free, also for business use.", "مجاني، وكمان للشغل التجاري."],
+      "files": [
+        {"path": "Jais-ASR-Q8_0.gguf", "size": 5386367072, "sha256": "bd1bb4e7334dee2d79dd67ae4dff5c118c4229a1064bf840390a03e9567cfd15"},
+        {"path": "mmproj-Jais-ASR-F16.gguf", "size": 1328274272, "sha256": "62d330767473c800443d184b7b1119c5db4353d7f9994973d93aaf3b0e7f6147"}
+      ]
+    }
+  ]
+}

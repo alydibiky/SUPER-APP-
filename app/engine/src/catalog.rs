@@ -13,6 +13,8 @@ pub const TEAM_P: &str = include_str!("../catalog/team_p.json");
 pub const MEANING: &str = include_str!("../catalog/meaning.json");
 /// The Transcriber's speech model (TR-U1), apart from Team P so the chooser never picks it for chat.
 pub const SPEECH: &str = include_str!("../catalog/speech.json");
+/// JS3: Jais-ASR for Arabic notes; it runs in its own patched engine (engine-jais/), never in the router.
+pub const SPEECH_JAIS: &str = include_str!("../catalog/speech_jais.json");
 
 /// Engine settings the app sets itself; a model list may never set them.
 const ENGINE_KEYS_APP_SETS: [&str; 10] = ["model", "m", "mmproj", "host", "port", "alias", "a", "api-key", "load-on-startup", "embeddings"];

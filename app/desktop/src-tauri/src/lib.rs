@@ -27,6 +27,7 @@ pub mod library_desk;
 pub mod library_meaning;
 pub mod transcriber_app;
 pub mod transcriber_desk;
+pub mod jais_engine;
 pub mod chat_exports;
 pub mod speaker_pack;
 pub mod ocr_pack;
@@ -1402,6 +1403,18 @@ pub fn run() {
                 models_dir.clone(),
                 Arc::new(superapp_engine::download::Web::default()),
             )));
+            // JS3: Jais-ASR's own small list (its download asks first, U4) and its engine (started only when needed)
+            app.manage(transcriber_app::JaisDesk(ModelsDesk::new(
+                vec![superapp_engine::speech::jais()],
+                downloads_dir.clone(),
+                models_dir.clone(),
+                Arc::new(superapp_engine::download::Web::default()),
+            )));
+            app.manage(Arc::new(jais_engine::JaisEngine::new(
+                jais_engine::find_exe(exe_dir.as_deref()),
+                Some(models_dir.clone()),
+                data.as_ref().map(|d| d.join("settings").join("speech.json")),
+            )));
             pdf_app::manage(app, exe_dir.clone(), data.as_deref(), &docs_dir);
             // OCR-U4/U5: the scanned-page reader (asked first), in the app's data
             ocr_app::manage(app, data.as_deref());
@@ -1607,6 +1620,11 @@ pub fn run() {
             transcriber_app::transcriber_save,
             transcriber_app::transcriber_to_library,
             transcriber_app::speech_view,
+            transcriber_app::jais_model_view,
+            transcriber_app::jais_download,
+            transcriber_app::jais_download_pause,
+            jais_engine::jais_view,
+            jais_engine::jais_always_qwen,
             transcriber_app::speech_download,
             transcriber_app::speech_download_pause,
             tester_info,

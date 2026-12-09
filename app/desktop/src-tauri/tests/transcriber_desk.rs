@@ -251,7 +251,7 @@ fn real_recording_end_to_end() {
     let mut it = t.add(&[std::path::PathBuf::from(clip)], "screen", 1).remove(0);
     assert!(t.read_sound(&mut it).unwrap());
     let mut heard = 0;
-    t.write(&mut it, port, &mut |p| { if p["piece"].is_object() { heard += 1; } }).unwrap();
+    t.write(&mut it, port, None, &mut |p| { if p["piece"].is_object() { heard += 1; } }).unwrap();
     println!("{} lines, {heard} heard live: {:?}", it.lines.len(), it.lines.iter().map(|l| (&l.text, l.sure)).collect::<Vec<_>>());
     assert!(!it.lines.is_empty() && heard == it.lines.len());
 }
