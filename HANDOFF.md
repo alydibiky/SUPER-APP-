@@ -39,7 +39,10 @@ Keep each entry short. A new session should know where to start within one minut
 - **Later the same day:** Ali picked (see MOCKUPS.md). Combined page published: https://claude.ai/artifact/RpAC85W5vSYR6ZkXnEmhG7
   (`mockups/_phase56_combined.py` → `phase56_combined.html`). X2's note “like my mind app” was read as the mymind app
   (save anything, AI tags, card grid); EX2 asks Ali if he meant X5 instead.
-- **Next step:** read Ali's ticks + OK lines on the combined page → build exactly the parts he OKs (start with X1 Sign
+- **Then:** Ali OK'd all 6 parts with notes (“like Claude”, a daily website agent with logins, the app like Notion) and left
+  OR4 + VI4 unticked. New options page: https://claude.ai/artifact/4iua7YBVZqMXXYQDGfRduK (`mockups/_phase56_likeclaude.py`).
+  Passwords: the action gate refuses them today; WL2 would mean code (not the AI) fills a Windows-encrypted password.
+- **Next step:** read Ali's picks on like_claude_options; meanwhile the OK'd parts can start (X1 Sign documents options page first) → build exactly the parts he OKs (start with X1 Sign
   documents screen if he OKs the order; PC control uses the parked action gate).
 - **Lesson:** Lessons 100–104. Process: `git fetch` before starting *and* before wrapping up (main had moved again).
 
