@@ -23,6 +23,7 @@ env:
   JAIS_PATCH_URL: https://huggingface.co/IFM/Jais-ASR-GGUF/resolve/3e7418cf479a454782a95b03db32c41f3002a0e2/llama.cpp-jais-asr.patch
   JAIS_PATCH_SHA256: E195F6B4B2D3971774C6C5C7C9AB15C28D282864DAC93FC1710FA396077419EC
   VULKAN_VERSION: 1.4.313.2
+  VULKAN_SDK_SHA256: 34A921D951858274CA8E470E9D0A3B7624DB41216B3908CCEA9F73C8A1B7500E
   CARGO_TERM_COLOR: always
 
 jobs:
@@ -127,7 +128,7 @@ jobs:
           Copy-Item third_party/checksums.txt app/desktop/src-tauri/engine-cpu/ -Force
 
       # Jais-ASR's engine (JS3, option A): the patched fork built with Vulkan, once, then kept in GitHub's cache.
-      # New step: not fatal yet (the installer is built either way); engine-jais/ always exists so the bundle works.
+      # Built and checked on Windows in run 48359180803 (version 0.3.0-dev, build 10671, commit 35999d10); now strict.
       - name: Cache the Jais-ASR engine
         id: jaiscache
         uses: actions/cache@v4
@@ -137,11 +138,11 @@ jobs:
 
       - name: Build the Jais-ASR engine (patched llama.cpp fork, Vulkan)
         if: steps.jaiscache.outputs.cache-hit != 'true'
-        continue-on-error: true
         run: |
           $sdk = "$env:RUNNER_TEMP/VulkanSDK.exe"
           Invoke-WebRequest "https://sdk.lunarg.com/sdk/download/$env:VULKAN_VERSION/windows/vulkansdk-windows-X64-$env:VULKAN_VERSION.exe" -OutFile $sdk
-          "Vulkan SDK $env:VULKAN_VERSION SHA256 $((Get-FileHash $sdk -Algorithm SHA256).Hash)"  # lock this after the first run
+          $sdkHash = (Get-FileHash $sdk -Algorithm SHA256).Hash
+          if ($sdkHash -ne $env:VULKAN_SDK_SHA256) { throw "Vulkan SDK checksum mismatch: $sdkHash" }
           & $sdk --accept-licenses --default-answer --confirm-command install | Out-Null
           $env:VULKAN_SDK = "C:/VulkanSDK/$env:VULKAN_VERSION"
           $env:Path = "$env:VULKAN_SDK/Bin;$env:Path"
@@ -169,7 +170,7 @@ jobs:
             Copy-Item third_party/jais-engine/* app/desktop/src-tauri/engine-jais/ -Recurse -Force
             & app/desktop/src-tauri/engine-jais/llama-server.exe --version
           } else {
-            "The Jais-ASR engine was not built in this run; Arabic notes use Qwen3-ASR." | Set-Content app/desktop/src-tauri/engine-jais/NOT_BUILT.txt
+            throw "the Jais-ASR engine is missing (cache empty and the build step did not make it)"
           }
 
       # The shipped (Vulkan) engine, started exactly like the app starts it, with its log printed.
