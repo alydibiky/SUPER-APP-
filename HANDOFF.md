@@ -34,7 +34,12 @@ Keep each entry short. A new session should know where to start within one minut
   cache still stopped with no message. My own run 48364313300 had built a working engine and saved this cache, so the
   copy looks complete (9 files). Now the step prints the files, the Windows exit code (hex) and every part's DLLs
   (dumpbin /dependents) when it fails; still strict.
-- **Next step:** read that output; fix the exact missing piece; then the installer link.
+- **Run 48386438567 (main 5670dbb): GREEN.** Cache hit + the runtime step, and the engine started (`version: 0.3.0-dev
+  (build 10671, commit 35999d10)`). Installer: https://github.com/alydibiky/SUPER-APP-/actions/runs/48386438567/artifacts/16327634387
+  (65 MB, until 2027-03-09). **Said openly:** run 48382194649 had the same cache and runtime and still failed with no
+  message; the cause is not proven (a timing issue with the SDK installer is likely). The step now prints the exit
+  code and every DLL's needs if it ever fails again.
+- **Next step:** JS3 in the app (U1–U6, HANDOFF 50/51b), then U7 on the PX13 with this installer.
 - **Lesson:** Lesson 108 — A narrow window keeps what matters.
 ### 2026-12-09 (51b) — Windows build GREEN with the Jais-ASR engine inside; installer ready
 - **Done:**
