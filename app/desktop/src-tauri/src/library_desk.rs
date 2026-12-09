@@ -145,9 +145,7 @@ pub fn clean_name(name: &str, taken: &[Library], except: Option<&str>) -> Result
     if n.is_empty() { return Err("empty".into()); }
     if n.chars().count() > 60 { return Err("too_long".into()); }
     if n.chars().any(|c| "\\/:*?\"<>|".contains(c) || c.is_control()) { return Err("bad_char".into()); }
-    let up = n.to_uppercase();
-    let base = up.split('.').next().unwrap_or("");
-    if ["CON", "PRN", "AUX", "NUL"].contains(&base) || ((base.starts_with("COM") || base.starts_with("LPT")) && base.len() == 4 && base[3..].chars().all(|c| c.is_ascii_digit())) {
+    if crate::winname::is_device_name(&n) {
         return Err("reserved".into());
     }
     if taken.iter().any(|l| Some(l.id.as_str()) != except && l.name.to_lowercase() == n.to_lowercase()) { return Err("taken".into()); }
