@@ -21,8 +21,48 @@ the coordinator was refused by the permission check, so it's written here.)
 | 28 Calc tools | ✅ done | calc.py + test: 10,000 held-out 0 wrong, shapes 97 %, 5 broken versions caught |
 | 29 Wizard options page | ⏳ waiting | not started yet |
 | 30 Memory probe | ✅ done | memory_probe.rs: 40,000 machines incl. held-out 0 wrong, 45/46 shapes, 3 broken versions caught |
-| 31 Skills options page | ⏳ waiting | not started yet |
+| 31 Skills options page | ✅ done | mockups/skills_options.html: 16 options, 7/7 checks, 0 errors at 1280/390 light+dark (not published) |
 | 32 Windows sweep | ⏳ waiting | not started yet |
+
+## Task 31 — Options page: the "Skills" screen (`helper/tasks-25-32`, 2026-12-09) — ✅ done (not published)
+
+**File:** `mockups/skills_options.html`. It reuses the look, `initPicks`, `optHTML`, `win` and `phone` from
+`connect_options.html`. English only; light + dark; desktop 1280 + phone 390. Each option has a checkbox and a note
+box, and a sticky "Copy my picks" bar has a select-the-text fallback. Picks are kept in localStorage inside try/catch.
+**Not published: the main session publishes.**
+
+Read first: `app/engine/src/skills.rs`. Skills are Claude-format `SKILL.md` files (name + description header). The
+app picks one by itself only when one clearly fits, and never runs a skill's scripts without asking.
+
+Sample skills from Ali's work (the counts are **Example**):
+
+| Skill | Uses |
+|---|---|
+| crane-quotation | 38 |
+| load-chart-check | 27 |
+| rfq-reply | 19 |
+| pdf-fill-forms (has `fill.py` → asks first) | 14 |
+| site-photo-report | 9 |
+| turkish-practice (switched off) | 5 |
+| **Total** | **112** |
+
+| Question | Options | Recommended |
+|---|---|---|
+| SL · the list | SL1 cards · SL2 table · SL3 grouped cards (Work / Papers / Learning) · SL4 most used with bars | **SL3**: find a skill by the kind of job, with its switch right there |
+| SP · one skill's page | SP1 simple · SP2 tabs About / Used in / File · SP3 words beside the file · SP4 use over time | **SP2**: plain words first, the file one press away |
+| SA · Add skill | SA1 file button · SA2 drop · SA3 "Make this a skill" from a chat · SA4 all three in one menu | **SA4**: one place, the same check card every time |
+| SC · chat shows the skill | SC1 chip · SC2 "Using …" then chip · SC3 chip + "Not this skill" · SC4 only in "How this was made" | **SC3**: the app picks by itself, so Ali needs a one-press "no" |
+
+**The page checks itself (7/7 ✓):**
+- every name passes the `skills.rs valid_name` rule, and every description is 1–1,024 characters;
+- the uses add up (38 + 27 + 19 + 14 + 9 + 5 = 112);
+- the quote sum is right: 275,215.00 + VAT 38,530.10 = 313,745.10 EGP (the same quote as the connections page);
+- there is exactly one Recommended per question;
+- every option has a checkbox and a note.
+
+**Playwright (1280 and 390 px, light and dark):**
+- 0 page errors, no sideways scroll, 16 checkboxes and 16 notes;
+- the picks bar shows "SL3: note" and "SC3", and the ticks are kept after a reload.
 
 ## Task 30 — Memory probe, the deciding part (`helper/tasks-25-32`, 2026-12-09) — ✅ done
 
