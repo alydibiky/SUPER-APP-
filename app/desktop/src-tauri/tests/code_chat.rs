@@ -94,7 +94,8 @@ fn fails_fixes_itself_at_most_3_tries() {
     // a fixed second try works and says "try 2"
     let (_, ev, _) = turn(&d, vec![ans("", vec![bad(1)]), ans("", vec![code(json!({"purpose": "p", "code": "print(5)"}))]), ans("5", vec![])], "x", true);
     let n = notes(&ev);
-    assert_eq!((n[1].ok, n[1].code.as_ref().unwrap().tries), (true, 2));
+    // on a failure, say what Python said (a Windows run failed here once with no reason shown, 2026-12-09)
+    assert_eq!((n[1].ok, n[1].code.as_ref().unwrap().tries), (true, 2), "{:#?}", n[1]);
 }
 
 #[test]
@@ -128,7 +129,7 @@ fn saving_asks_and_never_replaces() {
     // without save:true nobody is asked and nothing is kept
     let (_, ev, _) = turn(&d, vec![ans("", vec![code(json!({"purpose": "p", "code": "open('out/x.txt','w').write('1')"}))]), ans("ok", vec![])], "x", true);
     assert!(asks(&ev).is_empty());
-    assert_eq!(notes(&ev)[0].code.as_ref().unwrap().not_saved, vec!["x.txt".to_string()]);
+    assert_eq!(notes(&ev)[0].code.as_ref().unwrap().not_saved, vec!["x.txt".to_string()], "{:#?}", notes(&ev)[0]);
     // the run folders are cleaned
     assert_eq!(std::fs::read_dir(dir.join("runs")).map(|r| r.count()).unwrap_or(0), 0);
 }
