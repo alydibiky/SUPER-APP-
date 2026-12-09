@@ -2,6 +2,19 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## Skills screen progress (`helper/skills-screen`, started 2026-12-09)
+
+Ali's picks SL3 · SP2 · SA4 · SC3 ("exactly like Claude in everything"); building SK-U1…SK-U6.
+
+| Part | Status |
+|---|---|
+| SK-U1 Claude format (parse, zip, export) | already on main; checking + generator HARD mode extended |
+| SK-U2 name + description only, `read_skill` on demand, more than one skill | in progress |
+| SK-U5 grouped cards + skill page (About · Used in · File) | to do |
+| SK-U3 steps folded when done, chip + "Not this skill" | to do |
+| SK-U6 + Add skill menu + check card | to do |
+| SK-U4 programs only in the code box, after Ali allows | to do |
+
 ## Tasks 37–47 (Phases 5 and 6) — done by the main session, 2026-12-09 (branch `ccr-21df769a-tg6aii`)
 
 **Status:** Ali asked the main session to finish these, so the helper should **not** redo them. Engines built and tested;
