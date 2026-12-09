@@ -239,3 +239,25 @@ fn one_line_end_everywhere() {
     assert_eq!(std::fs::read(out.join("w.txt")).unwrap(), b"k\r\n");
     b.clean(&o);
 }
+
+/// Python's own modules that try a refused module and carry on without it still work in the box
+/// (pathlib → shutil → "import _winapi" refused; found 2026-12-09). The refused modules still never load.
+#[test]
+fn everyday_modules_load_but_refused_ones_never_do() {
+    let b = boxed("mods");
+    let code = r#"import pathlib, shutil, glob, tempfile, csv, json, statistics, datetime, decimal, fractions, re
+pathlib.Path('out/a.txt').write_text('1\n2\n')
+print(sorted(p.name for p in pathlib.Path('out').iterdir()))
+for m in ['ctypes', '_ctypes', '_winapi', '_posixsubprocess', 'winreg', 'msvcrt', 'pty', 'ctypes.util']:
+    try:
+        __import__(m)
+        print('LOADED', m)
+    except ImportError as e:
+        print('refused', m, 'locked box' in str(e))
+"#;
+    let o = run(&b, code);
+    assert!(o.ok(), "{o:?}");
+    assert!(!o.stdout.contains("LOADED"), "{}", o.stdout);
+    assert_eq!(o.stdout.matches(" True\n").count(), 8, "{}", o.stdout);
+    assert!(o.stdout.starts_with("['a.txt']\n"), "{}", o.stdout);
+}

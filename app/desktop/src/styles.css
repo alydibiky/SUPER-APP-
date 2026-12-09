@@ -789,3 +789,27 @@ span.wd { cursor: default; }
 .okline { border: 1px solid color-mix(in srgb, var(--run) 50%, transparent); background: color-mix(in srgb, var(--run) 10%, transparent); margin: 0; }
 .ghost.danger { color: var(--coral); border-color: color-mix(in srgb, var(--coral) 55%, transparent); }
 .oldbtns .gold { margin-inline-start: 0; }
+
+/* Settings → Connections (Ali's OK U1–U9): cards (CN1) or a table (CN2); reading only first (CN4) */
+.cn-head { justify-content: space-between; align-items: center; gap: 8px; }
+.cn-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.cn-switch button { border: 0; background: transparent; padding: 5px 14px; min-height: 32px; font-size: 13px; }
+.cn-switch button[aria-pressed="true"] { background: var(--acc); color: var(--onacc); font-weight: 600; }
+.cn-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 10px; }
+.cn-card { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.cn-card p { margin: 0; }
+.cn-top { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center; }
+.cn-name { display: inline-flex; gap: 6px; align-items: center; min-width: 0; }
+.cn-logo { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color: #fff; font-size: 11px; font-weight: 700; flex: none; vertical-align: middle; }
+.cn-pill { border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; font-size: 11.5px; white-space: nowrap; }
+.cn-pill.reading, .cn-pill.sending { border-color: var(--okg); color: var(--okg); }
+.cn-pill.asks { border-color: var(--acc); color: var(--acc); }
+.cn-pill.off { color: var(--mute); }
+.cn-today { color: var(--mute); }
+.cn-note { border-inline-start: 3px solid var(--acc); padding-inline-start: 8px; }
+.cn-priv { border-top: 1px dashed var(--line); padding-top: 4px; }
+.cn-tw { overflow-x: auto; }
+.cn-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.cn-tbl th, .cn-tbl td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: start; white-space: nowrap; }
+.cn-tbl th { color: var(--mute); font-weight: 600; font-size: 12px; }
+@media (max-width: 600px) { .cn-wide { display: none; } .cn-tbl th, .cn-tbl td { white-space: normal; } }

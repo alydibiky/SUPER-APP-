@@ -11,6 +11,7 @@ import { mbText, meaningLine, savedSetLine } from "./chatText";
 import { AddonsSection } from "./OcrParts";
 import { PhoneSection } from "./PhoneSection";
 import { ShortcutSection } from "./ShortcutSection";
+import { ConnectionsSection } from "./ConnectionsSection";
 import { AboutSection, LicencesView } from "./LicencesView";
 import { t, type Lang } from "./i18n";
 
@@ -98,6 +99,7 @@ export function SettingsScreen({ lang, onWizard }: { lang: Lang; onWizard?: () =
         )}
       </section>
       <ShortcutSection lang={lang} />
+      <ConnectionsSection lang={lang} />
       <PhoneSection lang={lang} />
       <AddonsSection lang={lang} />
       <DatesSection lang={lang} />

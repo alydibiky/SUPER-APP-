@@ -4727,3 +4727,45 @@ link test checks "wifi" on both ends. Laptop status bar: 10,000 + held-out 10,00
 6. **Terms:** line ending / نهاية السطر · carriage return ("\r") / رجوع أول السطر · newline ("\n") / سطر جديد ·
    pipe / الماسورة اللي بيعدّي فيها الكلام بين برنامجين · index / فهرس · reference test / اختبار بنقارن فيه بالطريقة
    القديمة المضمونة
+
+## Lesson 95 — A key that opens one door once (مفتاح بيفتح باب واحد مرة واحدة)
+
+1. **Analogy:** you give a driver a signed delivery note for one parcel. He can deliver that parcel once. If anyone
+   changes the address or adds a second parcel, the note no longer matches, and he must come back for a new
+   signature. **Real:** the Connections rules (`src-tauri/src/connections.rs`, Ali's OK U1–U9):
+   - every app starts **reading only**. Sending is its own switch ("Allow sending (always asks)");
+   - the sign-in only asks for sending rights (e.g. `gmail.send`) once sending is allowed;
+   - when Ali presses **Send**, the app keeps a fingerprint (SHA-256) of the exact email: from, to, subject, text,
+     files. The helper may send only if its email has the same fingerprint, and only once.
+   Also fixed today: Python's `pathlib` now works inside the code box. The box refused a Windows-only module
+   (`_winapi`) with a "permission" error; Python's own files expect "module not found" for a missing module and
+   carry on without it. The module still never loads.
+2. **Key code:**
+   ```rust
+   pub fn press_send(&mut self, card: &Card) -> Result<(), &'static str> {
+       if self.may(&card.app, Action::Send) != May::Ask { return Err("sending_off"); }  // switch must be on
+       self.approved = Some(format!("{}:{}", card.app, card.print()));               // fingerprint of what Ali saw
+       Ok(())
+   }
+   pub fn take_approval(&mut self, card: &Card, today: &str) -> Result<(), &'static str> {
+       match self.approved.take() {                                                  // take() = used up once
+           Some(p) if p == format!("{}:{}", card.app, card.print()) => Ok(()),       // the same email: send
+           Some(p) => { self.approved = Some(p); Err("changed_since_ok") }           // changed: press again
+           None => Err("not_pressed"),
+       }
+   }
+   ```
+3. **Safety:** privacy and money. Nothing can leave the PC without Ali's press on that exact email. A changed
+   digit in a total (313,745.10 → 318,745.10), an invisible direction mark, or another attachment all need a new
+   press. Disconnect removes the sign-in key. Tests: 10,000 random days of use compared with a separate model
+   (0 wrong; held-out seed too), and three broken versions were caught (connect gives sending; any email accepted;
+   one press sends twice).
+4. **How it looks:** `docs/img/connections_cards_*.png`, `connections_table_*.png`, `connections_ask_*.png`.
+   ```
+   not connected ──sign-in──► reading only ──"Allow sending"──► sending allowed (always asks)
+                                                     every send: card ──Send──► fingerprint ──► helper sends once
+   ```
+5. **Practice task:** in `tests/connections.rs` `small_rules`, add a line that changes only the email's `from`
+   after pressing Send, and check that `take_approval` says `changed_since_ok`.
+6. **Terms:** permission (scope) / صلاحية · read-only / قراية بس · fingerprint (hash) / بصمة · approval / موافقة ·
+   revoke / إلغاء الصلاحية · credential store / خزنة كلمات السر في ويندوز

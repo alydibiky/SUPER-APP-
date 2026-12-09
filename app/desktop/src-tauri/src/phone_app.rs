@@ -437,7 +437,7 @@ fn laptop_name() -> String {
 }
 
 /// Write to a side file, then rename over the real one: a crash never leaves half a file.
-fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+pub(crate) fn write_atomic(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(d) = path.parent() { std::fs::create_dir_all(d)?; }
     let tmp = path.with_extension("tmp");
     std::fs::write(&tmp, bytes)?;
