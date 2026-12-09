@@ -819,6 +819,8 @@ const EN = {
     "tools.code.savedTo": "Saved (never replacing a file)",
     "tools.code.notSaved": "Made but not saved",
     "tools.code.ask.internet": "The code wants to use the internet: {purpose}",
+    "tools.code.ask.skill": "Run the skill's program in the locked box? {purpose}",
+    "tools.code.refused.skill": "💻 Not run: you said No to the skill's program for {purpose}",
     "tools.code.ask.save": "The code made {n} file(s). Save to Documents › Super App › Code results? An existing file is never replaced.",
     "tools.code.allow": "Allow once",
     "tools.code.showCode": "Show code",

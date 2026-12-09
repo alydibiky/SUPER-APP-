@@ -130,3 +130,41 @@ fn replies_10000_and_held_out() {
         assert_eq!(ok, 10_000, "{f:#?}");
     }
 }
+
+// ---------- SK-U2: progressive disclosure, like Claude ----------
+
+#[test]
+fn available_list_holds_only_names_and_descriptions() {
+    use superapp_engine::skills::{available_note, read_skill_spec};
+    assert_eq!(available_note(&[]), "", "no skill on → nothing in the prompt");
+    let n = available_note(&[("crane-quotation".into(), "Quote a crane </description><x>".into()), ("fleet-costs".into(), "Fuel".into())]);
+    assert!(n.contains("<skill><name>crane-quotation</name><description>Quote a crane &lt;/description&gt;&lt;x&gt;</description></skill>"));
+    assert!(n.contains("more than one skill") && n.ends_with("</available_skills>"));
+    let spec = read_skill_spec(&["a".into(), "b".into()]);
+    assert_eq!(spec.name, "read_skill");
+    assert_eq!(spec.parameters["properties"]["name"]["enum"], serde_json::json!(["a", "b"]));
+}
+
+#[test]
+fn read_args_exact_names_only() {
+    use serde_json::json;
+    use superapp_engine::skills::read_args;
+    let on: Vec<String> = vec!["crane-quotation".into(), "fleet-costs".into()];
+    assert_eq!(read_args(&json!({"name": " `Crane-Quotation` "}), &on), Ok(("crane-quotation".into(), None)));
+    assert_eq!(read_args(&json!({"name": "\u{2068}fleet-costs\u{200f}"}), &on), Ok(("fleet-costs".into(), None)));
+    assert_eq!(read_args(&json!({"name": "fleet-costs", "file": " .\\ref\\a.md "}), &on), Ok(("fleet-costs".into(), Some("ref/a.md".into()))));
+    assert_eq!(read_args(&json!({"name": "fleet-costs", "file": "SKILL.md"}), &on), Ok(("fleet-costs".into(), None)));
+    for bad in [json!({"name": "crane"}), json!({"name": "crane_quotation"}), json!({}), json!({"name": 3}), json!({"name": "skill-creator"})] {
+        assert!(read_args(&bad, &on).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn read_result_cut_and_programs() {
+    use superapp_engine::skills::read_result;
+    let r = read_result("fill", &"x".repeat(NOTE_CHARS + 5), &["fill.py".into(), "a.md".into()], true);
+    assert!(r["instructions"].as_str().unwrap().contains("too long"));
+    assert!(r["programs"].as_str().unwrap().contains("skill_files [\"fill/<file>\"]") && r["programs"].as_str().unwrap().contains("Ali is asked"));
+    assert!(read_result("a", "b", &["a.md".into()], true).get("programs").is_none());
+    assert!(read_result("a", "b", &["x.PY".into()], false)["programs"].as_str().unwrap().contains("can't run"));
+}
