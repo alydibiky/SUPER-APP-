@@ -25,7 +25,8 @@ fn good(v: &serde_json::Value) -> bool { v["n"] == TEXT.chars().count() && v["ba
 
 #[test]
 fn arabic_goes_through_the_pipe_exactly() {
-    let py = if cfg!(windows) { "python" } else { "python3" };
+    let py = superapp_desktop_lib::code_tool::python_for_tests();
+    let py = py.as_os_str();
     let v = run(py_cmd(py), None).expect("helper answered");
     assert!(good(&v), "{v}");
     // a Windows-like setting (Latin-1), made with this machine's own locale tool when it has one

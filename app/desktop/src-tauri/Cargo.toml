@@ -47,6 +47,8 @@ tauri-plugin-single-instance = "=2.5.5"
 tauri-plugin-dialog = "=2.9.0"
 # Ali's K1 + Q1 (2026-12-08): Ctrl+Alt+Space from any program. Official Tauri plugin, MIT OR Apache-2.0.
 tauri-plugin-global-shortcut = "=2.4.1"
+# F1 (Ali's OK U7): an older model copy goes to the Recycle Bin, never deleted silently (MIT).
+trash = "=5.4.0"
 
 # Windows' own safe store for the tester's GitHub key (Microsoft's bindings, MIT OR Apache-2.0).
 [target.'cfg(windows)'.dependencies]

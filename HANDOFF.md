@@ -49,6 +49,18 @@ Keep each entry short. A new session should know where to start within one minut
 - **Next step:** first APK on the PX13 with Ali: pairing by camera, photos from the real camera, share target.
 - **Lesson:** a mutation that "survives" can be a rule that is truly redundant. Check whether anything could ever reach that state before adding a test for it.
 
+### 2026-12-08 (38b) — Open-source licences list built and checked; options page for 2 small screens
+- **Done:** Ali said "do the other tasks" (he will save the signing key later).
+  - `scripts/licences.py` lists every open-source part the Windows app ships: Rust from cargo metadata, npm, Python wheels downloaded by pinned URL with SHA-256 checked, and llama.cpp from `docs/licences_extra.json`. Texts come from each part's own files; standard texts in `docs/licence_texts/` are the fallback.
+  - Output `app/desktop/public/licences.json`: 443 parts (rust 421, python 15, screen 6, engine 1), 318 texts, **0 not safe**. `--check` fails when it is out of date or any licence is unsafe or unknown.
+  - pypdfium2 got its full licence list in `python-windows.lock.json`. `.wheels/` is gitignored.
+  - Options page for 2 screens (A1–A4: where the licences are shown; F1–F4: free the 66.4 GB old model copy): https://claude.ai/artifact/Tr3reGLRxC9Hsggar9DN2q, logged in MOCKUPS.md.
+- **Tests:** `python3 scripts/test_licences.py` passes 4 tests. Generator: 2,500 cases with 0 wrong and 76 % shapes; 10,000 with seed 24680, 0 wrong. Two mutations were caught. Generator fix stated openly: "A/B AND C" without brackets was unrealistic, so the generator now writes brackets.
+- **Windows build:** run 48173160537 (merge 656b957) passed the engine tests this time and was still running at the time of writing.
+- **Not done / blocked:** neither screen is built (needs Ali's picks). The licence check is not yet in the Windows workflow (we don't edit `.github/workflows`).
+- **Waiting on Ali:** picks A? + F? on the options page. The `SCREENS_SIGNING_KEY` secret (later, his choice). PX13 checks.
+- **Next step:** read run 48173160537. If red: log → fix in the shared place → test → merge. If green: give Ali the installer link. Then build Ali's picks.
+- **Lesson:** Lesson 93 — Whose code is inside the app, and is it safe to sell?
 
 ### 2026-12-08 (36) — Merged the other session's work; ONE phone app (no duplicates)
 - **Done:** merged `ccr-f1e0b890-sxka2i` (shortcut K1+Q1 ask box, Python UTF-8 on Windows `py_cmd`, phone `voice`/`result`/`sync`, Settings kept/arrived; Lessons 86–88). Two sessions had built phone parts twice; now ONE of each: laptop protocol = the other session's (`phone_app.rs` + `PhoneExtras`), phone core = `app/phonelink/src/phone_side.rs` (switched to that protocol: `voice` → `{"voice":rec}`, poll with `result`, `sync {libs}` by name), phone screen = `MobileApp.tsx` (+ the other design's 4 home tiles and waiting list, `mobile_queue`). Duplicates archived: `archive/phone-dup-main/`, `archive/phone-ui-example/` (README each). `mmss` fixed (59.6 s showed 0:00) in `phone.ts` with a test. Contract test `tests/phone_requests.rs` `the_phone_app_and_the_laptop_agree`. A merge slip in `test_library.py` (lost `finally:`) fixed. Lesson 90 updated. **QR scan on the phone** (Lesson 91): gold "Scan the laptop's QR code" button, `mScan` → Tauri barcode-scanner 2.5.3 (phone builds only, `capabilities/scan.json`), clear failure lines (`pairWhyKey`), preview `?phone&line=unpaired`; the real camera can only be tried on the phone (first APK). **U4 Wi-Fi vs tunnel** (Lesson 92): `link::way_of` + `Phone::request_on`; phone line "Connected · Wi-Fi / tunnel"; laptop status bar "📱 Phone: Wi-Fi / tunnel" (`PhoneBar`, `phoneBarKey`, device `way`). **Bug fixed:** a 5-s round that sent nothing said "no line" (phone would show No line between the 1-minute syncs) → `Line::Quiet`, checked in the 10,000-day test.
@@ -94,6 +106,7 @@ Keep each entry short. A new session should know where to start within one minut
   - Maths tests under Latin-1: old file 7 errors (the same 7 as Windows), now OK.
   - Desktop `cargo test` 271 passed / 0 failed; codebox 9 passed; clippy 7 → 7.
 - **Not done / blocked:** later Windows steps (app host tests, installer) have not run since early December. They may show more Windows-only problems.
+- **Then (run 48166550899):** the app tests ran on Windows for the first time in weeks. `assistants_chat` failed: tests started Python as "python3", which Windows doesn't have. New `code_tool::python_for_tests()` (SUPERAPP_PYTHON, else the Python packed into src-tauri/python, else the system one) is used by every desktop test (9 files). Desktop `cargo test` 271 passed here. Ali gave "OK build" (the main build packs Python into the installer).
 - **Next step:** read the new run. If red, read the log first, fix the cause in the shared place, and add the test.
 - **Lesson:** Lesson 88 — Arabic through a pipe on Windows.
 

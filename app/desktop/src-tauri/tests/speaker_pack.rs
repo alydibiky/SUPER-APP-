@@ -37,7 +37,7 @@ fn script() -> std::path::PathBuf { std::path::PathBuf::from(env!("CARGO_MANIFES
 fn wheel(d: &std::path::Path, name: &str, extra: &str) -> Vec<u8> {
     let p = d.join(name);
     let py = format!("import zipfile,sys\nwith zipfile.ZipFile(sys.argv[1],'w') as z:\n z.writestr('sherpa_onnx/__init__.py','# stand-in')\n z.writestr({extra:?},'x')\n");
-    assert!(std::process::Command::new("python3").arg("-c").arg(py).arg(&p).status().unwrap().success());
+    assert!(std::process::Command::new(superapp_desktop_lib::code_tool::python_for_tests()).arg("-c").arg(py).arg(&p).status().unwrap().success());
     std::fs::read(p).unwrap()
 }
 
@@ -50,7 +50,7 @@ fn stand_pack(d: &std::path::Path) -> (SpeakerPack, Stand) {
     ];
     let files = blobs.iter().map(|(u, s, b)| PackFile { url: u.clone(), save_as: s.clone(), size: b.len() as u64, sha256: sha(b) }).collect();
     let stand = Stand(blobs.into_iter().map(|(u, _, b)| (u, b)).collect(), Default::default());
-    (SpeakerPack::new(d.join("packs/speakers"), files, vec![], "python3".into(), script()), stand)
+    (SpeakerPack::new(d.join("packs/speakers"), files, vec![], superapp_desktop_lib::code_tool::python_for_tests(), script()), stand)
 }
 
 #[test]
@@ -88,7 +88,7 @@ fn downloads_checks_unpacks_then_marks_installed() {
     assert_eq!(stand.1.load(Ordering::SeqCst), n);
     // a fresh start sees it installed
     let (files, parts) = (p.files.clone(), p.parts.clone());
-    let again = SpeakerPack::new(p.dir.clone(), files, parts, "python3".into(), script());
+    let again = SpeakerPack::new(p.dir.clone(), files, parts, superapp_desktop_lib::code_tool::python_for_tests(), script());
     assert_eq!(again.view().state, "installed");
     // Remove: only the pack's folder
     std::fs::write(d.join("keep.txt"), "Ali's").unwrap();
@@ -136,7 +136,7 @@ fn a_real_recording_gets_its_speakers() {
     #[cfg(unix)]
     std::os::unix::fs::symlink(&site, dir.join("site")).unwrap();
     std::fs::write(dir.join("installed.json"), "{}").unwrap();
-    let p = SpeakerPack::new(dir, files, parts, "python3".into(), script());
+    let p = SpeakerPack::new(dir, files, parts, superapp_desktop_lib::code_tool::python_for_tests(), script());
     assert!(p.installed());
     // the test recording: man, woman, man, woman (each a quarter)
     let secs: f64 = std::env::var("SPK_PARTS").unwrap().split(',').map(|x| x.parse::<f64>().unwrap()).sum();

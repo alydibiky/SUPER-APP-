@@ -22,7 +22,7 @@ fn tmp(name: &str) -> PathBuf {
 
 fn desk(d: &Path) -> Option<Arc<LibraryDesk>> {
     let script = find_script(None)?;
-    let desk = LibraryDesk::new(superapp_desktop_lib::code_tool::python(), script, d.join("data"), d.join("Documents").join("Libraries"));
+    let desk = LibraryDesk::new(superapp_desktop_lib::code_tool::python_for_tests(), script, d.join("data"), d.join("Documents").join("Libraries"));
     // the helper needs Python with its libraries; say so plainly if this machine has none
     let probe = desk.create("probe", 1).ok()?;
     match desk.books(&probe.id) { Ok(_) => {} Err(e) => { println!("SKIPPED libraries: {e}"); return None } }
@@ -371,7 +371,7 @@ fn scanned_pdf(d: &Path, name: &str, pages: &[&str]) -> PathBuf {
     let p = d.join("books").join(name);
     std::fs::create_dir_all(p.parent().unwrap()).unwrap();
     let py = "import sys\nfrom PIL import Image, ImageDraw, ImageFont\nims=[]\nfor t in sys.argv[2:]:\n im=Image.new('RGB',(1240,1754),'white')\n d=ImageDraw.Draw(im)\n try:\n  f=ImageFont.truetype('DejaVuSans.ttf',44)\n except Exception:\n  f=ImageFont.load_default(44)\n d.text((90,200),t,fill='black',font=f)\n ims.append(im)\nims[0].save(sys.argv[1],'PDF',save_all=True,append_images=ims[1:],resolution=150)\n";
-    let ok = std::process::Command::new(superapp_desktop_lib::code_tool::python()).arg("-c").arg(py).arg(&p).args(pages).status().map(|s| s.success()).unwrap_or(false);
+    let ok = std::process::Command::new(superapp_desktop_lib::code_tool::python_for_tests()).arg("-c").arg(py).arg(&p).args(pages).status().map(|s| s.success()).unwrap_or(false);
     assert!(ok, "Pillow made the scan");
     p
 }

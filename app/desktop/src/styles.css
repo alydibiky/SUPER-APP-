@@ -785,3 +785,19 @@ span.wd { cursor: default; }
 .sc-press { border: 2px dashed var(--acc); border-radius: 10px; padding: 10px 12px; outline: none; }
 .sc-press:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
 .sc-err { color: var(--amb); margin: 4px 0 0; }
+
+/* Settings → About → Open-source licences (A1 + A3) and the Models screen's older-copies line (F1) */
+.lic { display: flex; flex-direction: column; gap: 10px; max-inline-size: 900px; }
+.licsearch { border: 1px solid var(--line); border-radius: 9px; padding: 8px 12px; background: var(--card); color: var(--ink); font: inherit; }
+.licgroup { border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden; }
+.lichead { display: flex; justify-content: space-between; align-items: center; gap: 8px; inline-size: 100%; padding: 9px 12px; background: transparent; border: 0; color: inherit; font: inherit; text-align: start; }
+.lichead:disabled { cursor: default; opacity: 1; }
+.licgroup.open > .lichead { background: var(--soft); font-weight: 600; }
+.licrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; inline-size: 100%; padding: 7px 12px 7px 28px; border: 0; border-top: 1px solid var(--line); background: transparent; color: inherit; font: inherit; text-align: start; }
+.licrow:hover { background: var(--soft); }
+.licrow small { overflow-wrap: anywhere; }
+.lictext { white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 ui-monospace, Consolas, monospace; margin: 6px 0 0; max-block-size: 60vh; overflow: auto; }
+.lic mark { background: color-mix(in srgb, var(--acc) 28%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+.okline { border: 1px solid color-mix(in srgb, var(--run) 50%, transparent); background: color-mix(in srgb, var(--run) 10%, transparent); margin: 0; }
+.ghost.danger { color: var(--coral); border-color: color-mix(in srgb, var(--coral) 55%, transparent); }
+.oldbtns .gold { margin-inline-start: 0; }

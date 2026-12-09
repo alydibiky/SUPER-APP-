@@ -47,7 +47,7 @@ fn passage(t: &str) -> Passage { Passage { book: "Rigging".into(), page: "12".in
 
 fn setup(d: &Path) -> (PhoneChat, Arc<Extras>, PathBuf) {
     let chats = d.join("chats");
-    let tr = TranscriberDesk::new("python3".into(), "none.py".into(), d.join("tr"), d.join("docs"));
+    let tr = TranscriberDesk::new(superapp_desktop_lib::code_tool::python_for_tests(), "none.py".into(), d.join("tr"), d.join("docs"));
     let ex = Arc::new(Extras { tr, libs: vec![
         ("Crane manuals".into(), Ok(vec![passage("Check the winch brake before every lift."), passage("الونش 100 طن: افحص الشاكل")])),
         ("Broken".into(), Err("unreadable".into())),
@@ -162,7 +162,7 @@ fn examples() {
 fn sync_with_a_real_library() {
     let d = tmp("reallib");
     let Some(script) = find_script(None) else { println!("SKIPPED: no library helper"); return };
-    let desk = LibraryDesk::new(superapp_desktop_lib::code_tool::python(), script, d.join("data"), d.join("Documents").join("Libraries"));
+    let desk = LibraryDesk::new(superapp_desktop_lib::code_tool::python_for_tests(), script, d.join("data"), d.join("Documents").join("Libraries"));
     let l = desk.create("Crane manuals", 1).unwrap();
     let book = d.join("Rigging notes.txt");
     std::fs::write(&book, "Check the winch brake before every lift. الونش 100 طن: افحص الشاكل قبل الرفع. ".repeat(200)).unwrap();

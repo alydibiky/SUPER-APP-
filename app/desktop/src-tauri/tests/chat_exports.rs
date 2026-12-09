@@ -17,7 +17,7 @@ fn tmp(name: &str) -> std::path::PathBuf {
 
 fn desk(d: &std::path::Path) -> ExportDesk {
     let script = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../sidecar/transcribe/chat_export.py");
-    ExportDesk::new("python3".into(), script, d.join("chat_exports"))
+    ExportDesk::new(superapp_desktop_lib::code_tool::python_for_tests(), script, d.join("chat_exports"))
 }
 
 const CHAT: &str = "07/12/2026, 09:05 - Hany: PTT-20261207-WA0001.opus (file attached)\n\
@@ -91,7 +91,7 @@ fn opens_a_zip_into_the_apps_own_folder_and_says_plainly_what_is_wrong() {
     let py = format!(
         "import zipfile,sys\nwith zipfile.ZipFile(sys.argv[1],'w') as z:\n z.writestr('WhatsApp Chat with Site team.txt', {CHAT:?})\n z.writestr('PTT-20261207-WA0001.opus', b'OggS')\n"
     );
-    assert!(std::process::Command::new("python3").arg("-c").arg(py).arg(&z).status().unwrap().success());
+    assert!(std::process::Command::new(superapp_desktop_lib::code_tool::python_for_tests()).arg("-c").arg(py).arg(&z).status().unwrap().success());
     let x = desk(&d);
     let e = x.open(&z, 2_000).expect("opens");
     assert_eq!(e.name, "Site team");

@@ -13,7 +13,7 @@ use superapp_engine::stream::{Answer, ChatError, Msg, Piece, ToolCall};
 fn tmp(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("sa_code_{name}_{}", std::process::id())); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap(); d }
 fn desk(name: &str) -> (ChatDesk, PathBuf) {
     let d = tmp(name);
-    let cb = CodeBox { python: "python3".into(), runner: superapp_desktop_lib::code_tool::find_runner(None).expect("runner.py"), root: d.join("runs") };
+    let cb = CodeBox { python: superapp_desktop_lib::code_tool::python_for_tests(), runner: superapp_desktop_lib::code_tool::find_runner(None).expect("runner.py"), root: d.join("runs") };
     (ChatDesk::default().with_tools(ToolBox { code: Some(CodeTool { cb, save_dir: d.join("Code results") }), ..Default::default() }), d)
 }
 fn ans(text: &str, calls: Vec<ToolCall>) -> Answer { Answer { text: text.into(), thinking: String::new(), finish: if calls.is_empty() { "stop".into() } else { "tool_calls".into() }, first_ms: Some(1), total_ms: 2, pieces: 1, tool_calls: calls } }
@@ -40,6 +40,16 @@ fn turn(d: &ChatDesk, rounds: Vec<Answer>, text: &str, allow: bool) -> (Answer, 
 }
 fn notes(ev: &[ChatEvent]) -> Vec<ToolNote> { ev.iter().filter_map(|e| match e { ChatEvent::Tool { phase, note } if phase == "done" => Some(note.clone()), _ => None }).collect() }
 fn asks(ev: &[ChatEvent]) -> Vec<String> { ev.iter().filter_map(|e| match e { ChatEvent::CodeAsk { ask } => Some(ask.why.clone()), _ => None }).collect() }
+
+/// The locked box itself, before any chat: if it can't start on this computer, say Windows' (or Linux's) own
+/// reason here, instead of only "refused:nobox" in the chat tests below (found on the Windows build, 2026-12-08).
+#[test]
+fn the_box_starts_here() {
+    let d = tmp("box");
+    let cb = CodeBox { python: superapp_desktop_lib::code_tool::python_for_tests(), runner: superapp_desktop_lib::code_tool::find_runner(None).expect("runner.py"), root: d.join("runs") };
+    let o = cb.run("print(6 * 7)", &[], &superapp_codebox::Limits::default()).unwrap_or_else(|e| panic!("the box did not start (python {}): {e}", cb.python.display()));
+    assert_eq!(o.stdout.trim(), "42", "stderr: {}", o.stderr);
+}
 
 #[test]
 fn runs_and_the_answer_is_checked_against_the_output() {
