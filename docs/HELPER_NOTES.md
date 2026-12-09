@@ -36,8 +36,8 @@ It leans to safety on purpose: "how much storage" or "the price of tomatoes in m
 | 10,000, seed 20261209 | 10,000 | 7,487 | **0** | 5 of 2,513 (0.2 %) | 8,155 (82 %) |
 | held-out, seed 5150036 (first run found **1 miss**, fixed, re-run) | 10,000 | 7,381 | **0** | 7 of 2,619 (0.3 %) | 8,148 (81 %) |
 | fresh held-out, seed 6060036 (after that fix) | 10,000 | 7,364 | **0** | 2 of 2,636 (0.1 %) | 8,165 (82 %) |
-| 50 hand-written (first run) | 50 | 30 | 3 | 1 | — |
-| 50 hand-written (after fixes) | 50 | 30 | **0** | **0** | — |
+| 50 hand-written (first run) | 50 | 32 | 3 | 1 | — |
+| 50 hand-written (after fixes) | 50 | 32 | **0** | **0** | — |
 Unit test: 2,500 generated (0 misses, extras ≤ 5 %, shapes ≥ 60 %) + the 50 hand-written (0 misses, ≤ 2 extras) every run;
 `pytest app/sidecar/support app/attune-test-probe`: 11 passed.
 
@@ -136,6 +136,21 @@ and "Where it differed: Step 5 “check the total says 1,250”: expected 1,250,
 3. USB phone: Developer options → USB debugging on the Honor phone, then "Allow USB debugging" on the phone; `adb devices` shows it.
 4. Arabic typing: `adb input text` can't type Arabic; needs a keyboard helper on the phone (check its licence first; not added).
 5. Attune itself: a debug build of Attune with stable button labels or ids; then Ali writes the first real script.
+
+**Lesson (LESSONS format, for the main session to number):**
+1. *What and why:* like a driving examiner with a checklist ("turn left, stop at the sign, check the mirror"), the probe reads
+   Ali's test in plain words, presses the phone's buttons itself, takes a photo after every step, and writes down where the
+   app did something different. Ali brings that report to Claude instead of describing the bug from memory.
+2. *Key code:* `parse("open Budgets, tap Add, type 250")` → steps; `run(script, AdbDevice(...), out_dir)` → for each step it
+   reads the screen (`uiautomator dump`), finds the button by its words, taps its centre (`input tap x y`), saves `screencap`;
+   `Report.markdown()` → the table + "Where it differed".
+3. *Safety:* it only taps the app under test; it never installs anything by itself (adb is downloaded on Ali's OK, pinned by
+   SHA-256); a step it doesn't understand fails instead of guessing; the repo holds no Attune code or data.
+4. *How it looks:* `app/attune-test-probe/example_report.md` (11 steps, step 5 failed: expected 1,250, the screen said 1,025).
+5. *Practice:* write a 5-line script for the sample app that adds a task and checks it, run the tests, then break the app on
+   purpose (`SampleApp(bug="task_lost")`) and read the report.
+6. *Terms:* driver / السواق (البرنامج اللي بيتحكم في الموبايل), emulator / محاكي, screenshot / صورة الشاشة,
+   test script / سكريبت الاختبار, USB debugging / تصحيح الأخطاء عبر USB.
 
 ### Task 33 — Options page: the Attune link (2026-12-09, branch `helper/tasks-33-36`)
 **Status:** ✅ built and checked; **not published** (the main session publishes). File: `mockups/attune_link_options.html`,
