@@ -18,7 +18,8 @@ describe("the licence list (U2–U4)", () => {
     expect(g.map((x) => x.kind)).toEqual([...KINDS]);
     expect(g.reduce((a, x) => a + x.parts.length, 0)).toBe(doc.parts.length);
     expect(g.map((x) => x.total)).toEqual(KINDS.map((k) => doc.parts.filter((p) => p.kind === k).length));
-    expect(g[0].total).toBe(1);
+    // the AI engine: llama.cpp, plus the patched fork and its patch for Jais-ASR (Ali's JS3 + option A, 2026-12-09)
+    expect(g[0].total).toBe(3);
     expect(doc.parts.every((p) => p.safe)).toBe(true);
     // every part has a real licence text (not only "MIT OR Apache-2.0": found 2026-12-08 in typenum's LICENSE)
     for (const p of doc.parts) {
@@ -31,7 +32,8 @@ describe("the licence list (U2–U4)", () => {
     const names = (q: string) => groups(doc, q).flatMap((g) => g.parts.map((p) => p.name));
     expect(names("shortcut")).toEqual(["tauri-plugin-global-shortcut"]);
     expect(names("  SHORT‏cut  ")).toEqual(["tauri-plugin-global-shortcut"]);
-    expect(names("llama")).toEqual(["llama.cpp"]);
+    expect(names("llama")).toEqual(["llama.cpp", "llama.cpp (MBZUAI-IFM fork, for Jais-ASR)", "llama.cpp-jais-asr.patch (IFM/Jais-ASR-GGUF)"]);
+    expect(names("jais")).toEqual(["llama.cpp (MBZUAI-IFM fork, for Jais-ASR)", "llama.cpp-jais-asr.patch (IFM/Jais-ASR-GGUF)"]);
     expect(names("pdfium AGG")).toEqual(["pypdfium2"]);
     expect(names("no such part")).toEqual([]);
     expect(groups(doc, "sympy").map((g) => g.parts.length)).toEqual([0, 0, 1, 0]);
