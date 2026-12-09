@@ -21,7 +21,11 @@ class Slow(Exception):
     pass
 
 
+RANG = [False]
+
+
 def _alarm(*_):
+    RANG[0] = True  # the solver catches every exception as "failed"; this flag keeps "too slow" honest
     raise Slow()
 
 
@@ -31,11 +35,12 @@ PROBS: list = []  # filled before the pool forks; workers get only the index (ke
 def work(i):
     p = PROBS[i]
     signal.signal(signal.SIGALRM, _alarm)
+    RANG[0] = False
     signal.alarm(solver.TIME_LIMIT)
     t = time.time()
     try:
         r = solver.handle(p["req"])
-        why = grade.grade(p, r)
+        why = "refused:too_slow" if RANG[0] else grade.grade(p, r)
     except Slow:
         r, why = {"ok": False, "refused": "too_slow"}, "refused:too_slow"
     finally:

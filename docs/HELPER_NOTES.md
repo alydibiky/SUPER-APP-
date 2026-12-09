@@ -17,12 +17,75 @@ the coordinator was refused by the permission check, so it's written here.)
 |---|---|---|
 | 25 Picture model | ⏳ working | checking llama.cpp build + Hugging Face access for picture models |
 | 26 Android share | ⏳ working | reading app/mobile/src-tauri and phone_side.rs |
-| 27 Maths strength | ⏳ working | 10k after fixes: 9,953/10,000 (99.53 %); only failure kind: lim (1+a/x)^x at ∞ (solver's own check hangs); held-out + HARD running |
+| 27 Maths strength | ✅ done | solver 99.53 % / held-out 99.42 % / all-HARD 99.35 %; only (1+a/x)^x at ∞ fails (its own check hangs): fix proposed |
 | 28 Calc tools | ✅ done | calc.py + test: 10,000 held-out 0 wrong, shapes 97 %, 5 broken versions caught |
 | 29 Wizard options page | ✅ done | mockups/wizard_options.html: IN×4 + WZ×5, real sizes 114.6 GB, 6/6 checks, 0 errors (not published) |
 | 30 Memory probe | ✅ done | memory_probe.rs: 40,000 machines incl. held-out 0 wrong, 45/46 shapes, 3 broken versions caught |
 | 31 Skills options page | ✅ done | mockups/skills_options.html: 16 options, 7/7 checks, 0 errors at 1280/390 light+dark (not published) |
 | 32 Windows sweep | ⏳ working | adding the Windows target; listing every test file to read |
+
+## Task 27 — Maths strength test (`helper/tasks-25-32`, 2026-12-09) — ✅ done (measure only; `solver.py` unchanged)
+
+**Files** (all in `app/sidecar/maths/strength/`):
+- `gen.py`: the question maker;
+- `grade.py`: the grader;
+- `run.py`: the runner, `python3 -I run.py <seed> <n> [hard_share] [workers]`;
+- `test_strength.py`: the key check, run from `app/sidecar` with
+  `python3 -I -m unittest discover -s maths/strength -p "test_*.py"` (3 tests, 3.9 s).
+
+**The generator:** 10,000 problems, 2,000 per level: 1 easy, 2 school, 3 thanaweya, 4 first-year university,
+5 very hard.
+- **52 kinds:** linear, quadratic (also irrational/complex roots), cubic, quartic, quintic (no exact formula →
+  must say "approximate"), 2×2 / 3×3 systems (with fractions at level 4+), derivatives, n-th derivatives, integrals,
+  definite integrals, limits, det up to 4×4, inverse up to 3×3, evaluate.
+- **Word problems** in English and Egyptian Arabic from Ali's work, sometimes with Eastern digits: crane days + transport,
+  14 % VAT back-calculation, cranes + trailers per day (a system), a yard's width from its area.
+- **Answers built backwards** (roots first, then the equation). Each key is checked by a separate method (mpmath at
+  50 digits, exact fractions), never by SymPy: **2,500 keys checked, 0 wrong**.
+- **HARD dressing** of the request: ², `**`, −, ×, Eastern digits, extra spaces. A test proves the dressing never
+  changes the maths.
+
+**Results** (the solver as it is, 10 s limit per problem like the app):
+
+| Run | Right | L1 | L2 | L3 | L4 | L5 |
+|---|---|---|---|---|---|---|
+| seed 1, 30 % HARD | **9,953 / 10,000 (99.53 %)** | 100 % | 100 % | 100 % | 97.7 % | 100 % |
+| **held-out 9090909**, 30 % HARD | **9,942 / 10,000 (99.42 %)** | 100 % | 100 % | 100 % | 97.1 % | 100 % |
+| seed 31337, 100 % HARD | **9,935 / 10,000 (99.35 %)** | 100 % | 100 % | 100 % | 96.8 % | 100 % |
+
+**The only kind that fails** is `lim (1 + a/x)^x, x → ∞` (answer eᵃ). It fails every time and is stopped by the
+10 s limit ("too_slow"). That is 47 + 58 + 65 cases.
+
+- **The cause** (`solver.py` line 315): SymPy finds the limit in 0.01 s. The solver's own check then puts the exact
+  whole number 10⁸ into the expression, so SymPy tries to compute (1 + 1/10⁸)^(10⁸) as an exact fraction, which never
+  ends.
+- **Proposed fix** (for the main session): put in a decimal number instead,
+  `_num(f, {x: (1 if at == sp.oo else -1) * sp.Float(10**8, 30)})`. Measured: the check takes 0.00 s and gives
+  2.71828181… vs e = 2.71828183… (inside its 1e-5 tolerance).
+- **Add as a test:** `{"op":"limit","expr":"(1 + 1/x)^x","var":"x","at":"oo"}` → `E` in under 10 s.
+
+**Found and fixed in the measuring tools (said openly):**
+- The generator wrote an all-zero polynomial as "-" (2 cases).
+- The runner's 10 s alarm was caught inside the solver and reported as "failed", not "too slow"; the label is now honest.
+
+**Not measured here:** the local AI models reading the word problems into requests. The `text` of every problem is
+kept for that run on the PX13 (PLAN's strength test, "with and without tools").
+`run.py` uses `fork` + `SIGALRM`, so it is a Linux measuring tool; the unit test is portable.
+
+**Lesson — "A test whose answers are built backwards"**
+1. *Analogy:* to test a scale, put a 5 kg weight on it you already know. *Real:* choose the roots, then build the
+   equation, so the right answer is known before the solver sees it.
+2. *Key code:*
+   ```python
+   roots = [Fr(rng.randint(-9, 9)) for _ in range(deg)]       # the answer first
+   coeffs = poly_from_roots(roots)                             # then the question
+   expr = f"{poly_text(coeffs, x)} = 0"
+   # key check (not SymPy): put each root back with mpmath
+   ```
+3. *Safety:* each problem runs with a 10 s limit, so a runaway limit can't freeze the app.
+4. *Looks like:* `level 4: 1953/2000 (97.7%) · lim_e 0/47 · too_slow`.
+5. *Practice:* run `python3 -I run.py 5 200` and find the one failing kind.
+6. *Terms:* held-out set / مجموعة اختبار جديدة · timeout / مهلة · exact fraction / كسر دقيق.
 
 ## Task 29 — Options page: installer + 3-screen first-run wizard (`helper/tasks-25-32`, 2026-12-09) — ✅ done (not published)
 

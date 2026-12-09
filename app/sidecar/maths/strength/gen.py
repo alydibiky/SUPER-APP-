@@ -51,7 +51,9 @@ def poly_text(coeffs, x):
         d = n - i
         body = "" if d == 0 else x if d == 1 else f"{x}^{d}"
         parts.append(term(c, body))
-    s = " ".join(parts) or "0"
+    if not parts:
+        return "0"
+    s = " ".join(parts)
     return s[2:] if s.startswith("+ ") else "-" + s[2:]
 
 
