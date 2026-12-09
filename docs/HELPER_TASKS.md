@@ -6,6 +6,15 @@ Ali has a second AI helping. **Updated 2026-12-08 (evening).** The main session'
 your own branch `helper/<topic>` (a new one per task, made from the latest `ccr-7bdf4205-ndo9me`), never on that
 branch or `main`, and change only the files listed for your task.**
 
+## Status (main session, 2026-12-09)
+- **Merged into `ccr-7bdf4205-ndo9me`:** Tasks 16 (licence part), 17, 18, 19, 20, 21, 22, 23 and your branch
+  `ccr-f1e0b890-sxka2i` (licences screen, old-copies line, code box Windows fix). Thank you. Your "Lesson 93" became
+  **Lesson 94** and your HANDOFF "(38)" became **(38b)**: the main session had already used those numbers.
+- Your 5 options pages (fleet, quotes, customers, dashboard, connections) wait for the main session to publish them in
+  Ali's account; **don't build any of them** until Ali picks.
+- Task 16 measuring is still blocked by the build permission; it stays open.
+- Next for you, in order: **Tasks 24–31** below (Ali, 2026-12-09: "do more tasks for the helper ai").
+
 ## Status (main session, 2026-12-08, night)
 - Merged into `ccr-7bdf4205-ndo9me`: Tasks 13, 14, 15 (from your branch `ccr-f1e0b890-sxka2i`). Thank you. Re-run after
   the merge: engine `download` 10 + `speech_memory` 6 + `catalog` 2 passed; pytest transcribe 14 passed / 1 skipped.
@@ -251,3 +260,63 @@ Which outside apps should the Super App talk to first (Gmail, Google Drive, What
 files on OneDrive…), and how: MCP servers (licence MIT/Apache only, exact versions), what each can read or send,
 and the "ask before send" screen (CLAUDE.md: nothing is sent by itself). 4–6 options of the Connections screen +
 the ask-first card, privacy notes per connection. Same page rules.
+
+## Task 24 — Phone offline search: the word index (build your Task 19 proposal)
+Branch `helper/phone-index`. Files: `app/phonelink/src/offline.rs`, `app/phonelink/tests/` (+ `docs/HELPER_NOTES.md`).
+Your Task 19 found 176 ms per slow query at 50,000 passages on this box (a phone is 2–4× slower). Build the word
+index you proposed: made once when the saved copy is loaded, same results as today (the old `search` stays as the
+reference in the tests). Tests: your 10,000-query generator + held-out seeds give **exactly the same top results**
+as the old way, and the slow-query time before → after at 1,000 / 20,000 / 50,000 (release build), plus memory
+before → after. Goal: under 50 ms at 50,000 here. Don't change anything else in `phonelink`.
+
+## Task 25 — The picture model for "Ask about it" (research + measure; nothing in the app)
+Branch `helper/picture-model`. Files: `docs/HELPER_NOTES.md` (+ scripts under `scripts/picture_model/` if needed).
+The phone's 4th photo choice "Ask about it" needs a model that reads pictures (site photos, crane plates, papers,
+Arabic and English). Find 3–5 candidates that run in llama.cpp (GGUF + mmproj): licence (Apache/MIT only; say
+openly if a licence is custom), download size, memory at Q4/Q8, Arabic text reading. Measure on 30 test pictures you
+make or that are free to use (say the licence of each): right answers per model, seconds per picture on this box.
+Recommend one (marked "Recommended") with exact repo + commit. Nothing downloaded on Ali's devices.
+
+## Task 26 — Phone: Android "Share to Super App" (probe + code, no APK released)
+Branch `helper/android-share`. Files: `app/mobile/src-tauri/` only (+ `docs/HELPER_NOTES.md`).
+Ali wants to share a photo or PDF from WhatsApp / Gallery / Files straight into the app. Find how in Tauri 2 on
+Android (a share-target intent filter in the Android manifest + a small plugin or the existing one), MIT/Apache
+only, exact versions. Write it so a shared file lands in the same waiting list as `mobile_file` / `mobile_photos`
+(call those, don't copy them). Test what can be tested here (file name cleaning, size limits: reuse
+`phone_side.rs` rules); say plainly what can only be tried on the real phone.
+
+## Task 27 — Strength test: maths (Phase 1 item; measure only)
+Branch `helper/maths-strength`. Files: `app/sidecar/maths/strength/` (new) (+ `docs/HELPER_NOTES.md`).
+`app/sidecar/maths/solver.py` already solves with SymPy. Build the maths strength test from PLAN: a generator of
+10,000 problems from easy to very hard (equations, systems, derivatives, integrals, limits, matrices, word problems
+in Egyptian Arabic and English, Eastern digits), each with a checked answer. Report the solver's pass rate per
+level, and which kinds fail. Don't change `solver.py`: list the failures and the proposed fix for the main session.
+
+## Task 28 — Tools: unit converter + date and money maths (Phase 1 item; code + tests)
+Branch `helper/calc-tools`. Files: `app/sidecar/calc/` (new) (+ `docs/HELPER_NOTES.md`).
+Exact helpers the model calls (CLAUDE.md: code checks money, measurements, dates): units Ali uses (t, kg, kN,
+m, ft, bar, psi, kW, hp, L, gal), dates (working days with Egyptian Friday/Saturday weekend and a holiday list you
+cite, "3 weeks from…", age of a crane from its year), money in EGP with exact decimals (no floats), VAT 14 %. Input
+in Arabic or English words and digits. 10,000-case generator + held-out + HARD mode; shapes ≥ 60 %.
+
+## Task 29 — Options page: the installer and the 3-screen first-run wizard (Phase 0; mock-ups only)
+Branch `helper/wizard-options`. Files: `mockups/wizard_options.html` (+ `docs/HELPER_NOTES.md`).
+Same page rules as Task 17. What Ali sees the first time he opens the app on the PX13: hardware check (96 GB, GPU),
+the recommended models with sizes and download time, the phone link, and where his files live. 4–6 options of the
+3 screens; reuse the look of `mockups/models_screen_options.html`. Real PX13 numbers; mark guesses "sample".
+
+## Task 30 — Memory probe: the deciding part (Phase 0 item; code + tests, nothing run on Ali's PC)
+Branch `helper/memory-probe`. Files: `app/engine/src/memory_probe.rs` (new) + its tests (+ `docs/HELPER_NOTES.md`).
+Read `docs/MODELS.md` "Using all 96 GB" and `app/engine/src/probe.rs` / `hardware.rs` first (reuse, don't copy).
+Write the part that tries the ways in order and picks the first that works, from measured results passed in (so
+it is testable here): the exact llama.cpp settings per way, a "fits?" rule for teams A/B/C with a safety margin,
+and a clear line for Ali when none fits. 10,000 generated machines (RAM, GPU share, model sizes) → the pick matches
+a simple reference rule; held-out seeds.
+
+## Task 31 — Options page: the "Skills" screen (Phase 1; mock-ups only)
+Branch `helper/skills-options`. Files: `mockups/skills_options.html` (+ `docs/HELPER_NOTES.md`).
+Same page rules. Read `app/engine/src/skills.rs` first. Skills are Claude-format skill files, picked by the app on
+its own, with an "Add skill" button. 4–6 options: list of skills, one skill's page (what it does, when it was used,
+on/off), "Add skill" from a file, and how the chat shows which skill it used. Use Ali's real work (cranes, quotes,
+PDFs, Turkish practice) as the sample skills.
+
