@@ -15,7 +15,7 @@ import {
 import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "./engine";
 import { PdfOfficeOffer } from "./PdfOffice";
-import { addStroke, dropInk, inkSvg, sentenceNear, waitingInk } from "./ink";
+import { addStroke, dropInk, inkRetryMs, inkSvg, sentenceNear, waitingInk } from "./ink";
 import { libraryList, type LibView } from "./library";
 import { HAND_FONTS, alphaBox, drop, fitIn, inkOnly, inside, isPicture, keep, moveRect, onCorner, readSigns, sizeRect, used, verdict, SIGNS_KEY, type KeptSign, type SignedState } from "./sign";
 
@@ -394,6 +394,10 @@ function Pages({ lang, tab, tool, color, narrow, sign, readPages, onPage, onZoom
   const latest = useRef(tab); latest.current = tab;
   const inkReading = useRef(false);
   const [inkTry, setInkTry] = useState(0);
+  // a reading that did not happen (AI busy, engine starting) is tried again by itself (ink.ts inkRetryMs)
+  const inkFails = useRef(0);
+  const inkAgain = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (inkAgain.current) clearTimeout(inkAgain.current); }, []);
   useEffect(() => {
     if (inkReading.current || drag) return;
     const m = waitingInk(tab.marks, tab.notes)[0];
@@ -401,12 +405,18 @@ function Pages({ lang, tab, tool, color, narrow, sign, readPages, onPage, onZoom
     if (!m || !doc.layout[m.page]) return;
     const wait = setTimeout(async () => {
       inkReading.current = true;
-      let read: Mark["read"] | null = null, text = "";
+      let read: Mark["read"] | null = null, text = "", err = "";
       try { text = await pdfReadInk(await inkPng(m)); read = "note"; }
-      catch (e) { const c = String(e); if (c.includes("not_writing")) read = "not_writing"; else if (c.includes("cant_read")) read = "cant_read"; }
+      catch (e) { err = String(e); if (err.includes("not_writing")) read = "not_writing"; else if (err.includes("cant_read")) read = "cant_read"; }
       inkReading.current = false;
+      if (!read) { // AI busy / engine starting: try again by itself in a moment (and on the next change, as before)
+        const ms = inkRetryMs(err, inkFails.current++);
+        if (ms !== null) { if (inkAgain.current) clearTimeout(inkAgain.current); inkAgain.current = setTimeout(() => setInkTry((n) => n + 1), ms); }
+        return;
+      }
+      inkFails.current = 0;
       const now = latest.current;
-      if (!read || !now.marks.some((x) => x.id === m.id && x.strokes?.length === m.strokes?.length)) { if (read) setInkTry((n) => n + 1); return; } // engine not ready: try again on the next change; strokes added meanwhile: read again
+      if (!now.marks.some((x) => x.id === m.id && x.strokes?.length === m.strokes?.length)) { setInkTry((n) => n + 1); return; } // strokes added meanwhile: read again
       const marks = now.marks.map((x) => (x.id === m.id ? { ...x, read } : x));
       const s = read === "note" ? sentenceNear(doc.layout[m.page] ?? undefined, markBox(m)) : null;
       if (!s) { onChange(now.notes, marks); return; }

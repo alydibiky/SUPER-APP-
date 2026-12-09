@@ -10,6 +10,12 @@ note, saved as a new copy. Checked by code that does not trust the saver's own c
 Each case prints pages with the browser engine (a few seconds), so the counts run are said with the results.
 
   python3 -I test_pdf_app.py marks <start> <n>      → JSON summary
+
+Generator (run_ink_keep, U7 handwriting): random kept work (ink read / tried / not yet, cards linked to their ink, typed
+notes, other marks, odd values a damaged or older file could hold) goes through keep → open's checks; the ink still
+waiting to be read and each card's link must be exactly as before (else a reopen reads the same writing twice).
+
+  python3 -I test_pdf_app.py ink <seed> <n>          → JSON summary (2,500 in the unit tests; 10,000 + held-out seed)
 """
 from __future__ import annotations
 
@@ -209,6 +215,68 @@ def run_marks(start: int, n: int, workers: int = 4) -> dict:
             "with_note": sum(r["note"] for r in results), "dir": d, "fails": [r for r in results if not r["ok"]][:8]}
 
 
+def _waiting(notes: list, marks: list) -> list:
+    """The ink the screen would read (ink.ts waitingInk): ink with strokes, not tried, no card made from it."""
+    linked = {n.get("ink") for n in notes}
+    return [m["id"] for m in marks if m.get("kind") == "ink" and not m.get("read") and m["id"] not in linked and m.get("strokes")]
+
+
+def one_ink_keep(seed: int) -> dict:
+    r = random.Random(seed)
+    marks, notes = [], []
+    anchor = {"page": 0, "start": 0, "end": 4, "quote": "Soft", "page_sha": ""}
+    for k in range(r.randint(0, 9)):
+        kind = r.choice(["ink", "ink", "ink", "highlight", "text"])
+        # the screen's ids are short (newId); a longer one (an older or edited file) is cut to 40 letters on both sides
+        mid = r.choice([f"i{k}", f"mk-{seed}-{k}", "ع" + str(k), f"{k}-" + "x" * r.randint(30, 60)])
+        m = {"id": mid, "kind": kind, "page": r.randint(0, 40), "color": "#1d4ed8"}
+        if kind == "ink":
+            m["strokes"] = [[[r.uniform(0, 595), r.uniform(0, 842)] for _ in range(r.randint(1, 6))] for _ in range(r.randint(0, 4))]
+            m["read"] = r.choice([None, None, "note", "not_writing", "cant_read", "NOTE", "", 3, ["note"], {"a": 1}])
+            if m["read"] is None:
+                del m["read"]
+        elif kind == "highlight":
+            m["rects"] = [[1, 2, 3, 4]]
+            if r.random() < 0.3:
+                m["read"] = "note"  # only ink is ever "read"
+        else:
+            m["rect"], m["text"] = [10, 10, 90, 30], r.choice(["14 t", "الأرض طرية"])
+        marks.append(m)
+        if kind == "ink" and m.get("read") == "note" and r.random() < 0.9:  # its typed card
+            notes.append({"id": f"n{k}", "text": r.choice(["Check pads", "شيك الونش", "14 t at 12 m"]), "label": "Handwritten",
+                          "anchor": anchor, "ink": mid})
+    for k in range(r.randint(0, 3)):  # typed notes, sometimes with a broken link value
+        n = {"id": f"t{k}", "text": "typed", "label": "Note", "anchor": anchor}
+        bad = r.choice([None, None, "", 7, ["i0"], {"x": 1}])
+        if bad is not None:
+            n["ink"] = bad
+        notes.append(n)
+    r.shuffle(marks)
+    kept_notes = [n for n in (A.clean_note(x) for x in notes) if n]
+    kept_marks = [m for m in (A.clean_mark(x) for x in marks) if m]
+    link = lambda x: x["ink"][:40] if isinstance(x.get("ink"), str) and x["ink"] else None
+    want_wait = _waiting([{**n, "ink": link(n)} for n in notes], [
+        {**m, "id": m["id"][:40], "read": m["read"] if m.get("kind") == "ink" and isinstance(m.get("read"), str) and m["read"] in A.INK_READ else None}
+        for m in marks])
+    ok = (_waiting(kept_notes, kept_marks) == want_wait
+          and len(kept_marks) == len(marks) and len(kept_notes) == len(notes)
+          and all(n.get("ink") == link(x) for n, x in zip(kept_notes, notes))
+          and all(m["id"] == x["id"][:40] for m, x in zip(kept_marks, marks)))
+    # a card links to an id the kept ink still has (ids are cut to 40 letters on BOTH sides)
+    ids = {m["id"] for m in kept_marks}
+    ok = ok and all(n["ink"] in ids for n in kept_notes if n.get("ink") and n["id"].startswith("n"))
+    shape = (len(marks), sorted({m["kind"] + ":" + str(m.get("read")) for m in marks}), len(notes),
+             any(len(m["id"]) > 40 for m in marks), len(want_wait))
+    return {"ok": ok, "seed": seed, "shape": json.dumps(shape)}
+
+
+def run_ink_keep(seed: int, n: int) -> dict:
+    res = [one_ink_keep(seed * 100_000 + i) for i in range(n)]
+    ok = sum(x["ok"] for x in res)
+    return {"cases": n, "pass": ok, "shapes": round(100 * len({x["shape"] for x in res}) / max(n, 1), 1),
+            "fails": [x["seed"] for x in res if not x["ok"]][:8]}
+
+
 class TestMarks(unittest.TestCase):
     def test_clean_mark_refuses_bad_input(self):
         self.assertIsNone(A.clean_mark({"kind": "script", "page": 0}))
@@ -256,10 +324,58 @@ class TestMarks(unittest.TestCase):
             self.assertEqual(r["notes"], [{"page": 4, "sentence": "Soft ground: pads.", "text": "check pads"},
                                           {"page": 187, "sentence": "Max 18.6 t at 12 m.", "text": "plan 14 t"}])
 
+    def test_ink_keep_2500(self):
+        g = run_ink_keep(int(os.environ.get("INK_KEEP_SEED", "7")), 2500)
+        self.assertEqual(g["pass"], g["cases"], g["fails"])
+        self.assertGreaterEqual(g["shapes"], 60)
+
     def test_layer_turns(self):
         # the page as seen → the page's own frame: 90° puts the seen top-left at the page's bottom-left
         html = A.layer_html(842, 595, [], 90)
         self.assertIn("translate(0,842pt) rotate(-90deg)", html)
+
+    def test_handwriting_link_survives_close_and_open(self):
+        """U7 bug (2026-12-09): keep → open dropped the card's link to its ink (note "ink") and the ink's "read".
+        On the next open the screen saw unread ink with no card, read it again and added a SECOND card (each open)."""
+        with tempfile.TemporaryDirectory() as d:
+            pdf = os.path.join(d, "Operating manual.pdf")
+            with open(pdf, "wb") as f:
+                f.write(_text_pdf("Check the wind before the lift."))
+            store = os.path.join(d, "store")
+            sha = N.sha_file(pdf)
+            ink = {"id": "i7", "kind": "ink", "page": 0, "color": "#1d4ed8", "width": 1.6, "read": "note",
+                   "strokes": [[[520, 100], [530, 104]], [[540, 101], [552, 99]]]}
+            tried = [{**ink, "id": f"i{k}", "read": k} for k in ("not_writing", "cant_read")]
+            note = {"id": "n1", "text": "Check pads", "label": "Handwritten · 09-12-2026", "ink": "i7",
+                    "anchor": {"page": 0, "start": 0, "end": 31, "quote": "Check the wind before the lift.", "page_sha": ""}}
+            A.run({"op": "keep", "path": pdf, "store": store, "sha": sha, "data": {"notes": [note], "marks": [ink, *tried]}})
+            r = A.run({"op": "open", "path": pdf, "store": store})
+            self.assertEqual([n.get("ink") for n in r["notes"]], ["i7"])
+            self.assertEqual([m.get("read") for m in r["marks"]], ["note", "not_writing", "cant_read"])
+            # only the three known answers, only on ink; a short plain id for the link
+            self.assertNotIn("read", A.clean_mark({**ink, "read": "<b>x</b>"}))
+            self.assertEqual(A.clean_mark({**ink, "read": ["note"]})["strokes"], ink["strokes"])  # odd value: mark kept
+            self.assertNotIn("read", A.clean_mark({"kind": "highlight", "page": 0, "rects": [], "read": "note"}))
+            self.assertNotIn("ink", A.clean_note({**note, "ink": {"x": 1}}))
+            self.assertEqual(A.clean_note({**note, "ink": "i" * 99})["ink"], "i" * 40)
+            self.assertNotIn("ink", A.clean_note({k: v for k, v in note.items() if k != "ink"}))
+
+
+def _text_pdf(line: str) -> bytes:
+    """A one-page PDF with one line of Helvetica text (enough for page_layout to read a sentence)."""
+    body = f"BT /F1 12 Tf 60 760 Td ({line}) Tj ET".encode()
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+            b"<< /Length %d >>\nstream\n" % len(body) + body + b"\nendstream",
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    out, offs = bytearray(b"%PDF-1.4\n"), []
+    for i, o in enumerate(objs, 1):
+        offs.append(len(out))
+        out += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+    x = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1) + b"".join(b"%010d 00000 n \n" % o for o in offs)
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, x)
+    return bytes(out)
 
 
 @unittest.skipUnless(BROWSER, "needs PDF_BROWSER")
@@ -317,5 +433,8 @@ class TestReal(unittest.TestCase):
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "marks":
         print(json.dumps(run_marks(int(sys.argv[2]), int(sys.argv[3])), ensure_ascii=False))
+        sys.exit(0)
+    if len(sys.argv) > 1 and sys.argv[1] == "ink":
+        print(json.dumps(run_ink_keep(int(sys.argv[2]), int(sys.argv[3]))))
         sys.exit(0)
     unittest.main()
