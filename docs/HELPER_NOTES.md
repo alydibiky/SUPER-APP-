@@ -19,10 +19,43 @@ the coordinator was refused by the permission check, so it's written here.)
 | 26 Android share | ⏳ waiting | not started yet |
 | 27 Maths strength | ⏳ working | generator + key check done (2,500 keys right); 10,000 + held-out solver runs going |
 | 28 Calc tools | ✅ done | calc.py + test: 10,000 held-out 0 wrong, shapes 97 %, 5 broken versions caught |
-| 29 Wizard options page | ⏳ working | collecting real PX13 + model sizes from the catalog |
+| 29 Wizard options page | ✅ done | mockups/wizard_options.html: IN×4 + WZ×5, real sizes 114.6 GB, 6/6 checks, 0 errors (not published) |
 | 30 Memory probe | ✅ done | memory_probe.rs: 40,000 machines incl. held-out 0 wrong, 45/46 shapes, 3 broken versions caught |
 | 31 Skills options page | ✅ done | mockups/skills_options.html: 16 options, 7/7 checks, 0 errors at 1280/390 light+dark (not published) |
 | 32 Windows sweep | ⏳ waiting | not started yet |
+
+## Task 29 — Options page: installer + 3-screen first-run wizard (`helper/tasks-25-32`, 2026-12-09) — ✅ done (not published)
+
+**File:** `mockups/wizard_options.html`. Same page rules and look as the Skills page: English only, light + dark,
+1280 + 390, a checkbox and a note box per option, and a "Copy my picks" bar. **Not published.**
+
+**Note for the main session:** Ali already picked W4 on 2026-12-06 (W-U1–W-U5), and it was built (Lesson 58). This page
+keeps W4's rules in every option: the Arabic model first, the guided MyASUS step, and nothing downloads before a tap.
+It adds what Task 29 asks for: the phone link, where the files live, and today's sizes (brain B3 + the Libraries,
+voice-note and scan models). It is a fresh look, not a reversal; show it only if that is useful.
+
+| Question | Options | Recommended |
+|---|---|---|
+| IN · installer | IN1 one click · IN2 classic Next/Next · IN3 one click + "which drive for the models" · IN4 portable | **IN3**: the models (114.6 GB) are the only big choice |
+| WZ · the 3 screens | WZ1 classic · WZ2 one checklist page · WZ3 3 screens with a step bar · WZ4 talk-through chat · WZ5 express | **WZ3**: W4 + "where am I / what is left" |
+
+**Real numbers** (from `app/engine/catalog`, in bytes):
+- The recommended set totals **114,587,797,636 B = 114.6 GB**. The Arabic-first part is 25.1 GB
+  (Jais 22.4 + Qwen3-ASR 2.5 + e5 0.1 + OCR 0.1). Then the brain 84.5 + embedding 4.3 + reranker 0.6.
+- Disk needed with 10 % room = 126.0 GB (the `hardware.rs need_for` rule).
+- PX13: 128 GB memory (needs 96), Radeon 8060S, GPU target 64 GB.
+
+**Sample** (labelled on the page): the GPU memory reading (4 GB), free disk (612 GB), the internet speed (100 Mbit/s),
+drive letters and folders. At 100 Mbit/s: Arabic chat after ≈ 34 min, everything after ≈ 2 h 33 min. The earlier
+"≈ 15 min" (W-U4) holds only at ~200 Mbit/s, so this page shows the computed number.
+
+**Checks:**
+- **Self-checks 6/6 ✓:** the sums, Arabic-first + the rest = total, the download-time formula, disk = models + 10 %,
+  one Recommended per question, and a checkbox + note on every option.
+- **Playwright:** 0 errors, no sideways scroll, 9 checkboxes and 9 notes, and picks are kept after a reload, at 1280
+  and 390, light and dark.
+- **Fixed after looking at the screenshots:** "✓." became "✓"; "0 min" became "< 1 min"; the phone step bar got short
+  labels.
 
 ## Task 31 — Options page: the "Skills" screen (`helper/tasks-25-32`, 2026-12-09) — ✅ done (not published)
 
