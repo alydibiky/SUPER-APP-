@@ -36,7 +36,11 @@ Keep each entry short. A new session should know where to start within one minut
   (the rule format it must produce is in `automation.py`'s docstring).
 - **Waiting on Ali:** picks on the 6 pages; the order of extras (X1–X9); FFmpeg yes/no (V1 needs none); keep, change or
   drop the parked action gate (Lesson 99); "OK merge" to main (then a new Windows run).
-- **Next step:** read Ali's picks → combined pages with "What I understood" → build what he OKs.
+- **Later the same day:** Ali picked (see MOCKUPS.md). Combined page published: https://claude.ai/artifact/RpAC85W5vSYR6ZkXnEmhG7
+  (`mockups/_phase56_combined.py` → `phase56_combined.html`). X2's note “like my mind app” was read as the mymind app
+  (save anything, AI tags, card grid); EX2 asks Ali if he meant X5 instead.
+- **Next step:** read Ali's ticks + OK lines on the combined page → build exactly the parts he OKs (start with X1 Sign
+  documents screen if he OKs the order; PC control uses the parked action gate).
 - **Lesson:** Lessons 100–104. Process: `git fetch` before starting *and* before wrapping up (main had moved again).
 
 ### 2026-12-09 (46) — "Do phase 5 and 6": stopped, because the helper already has them; one safety engine parked
