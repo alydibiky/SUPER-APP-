@@ -15,6 +15,20 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-09 (51) — Windows build GREEN with the Jais-ASR engine inside; installer ready
+- **Done:**
+  - Run https://github.com/alydibiky/SUPER-APP-/actions/runs/48366781510 (main b465aae): every step green, incl.
+    code_chat on Windows.
+  - Installer artifact 16322339640 (SuperApp-Windows-installer, 68.5 MB):
+    https://github.com/alydibiky/SUPER-APP-/actions/runs/48366781510/artifacts/16322339640.
+  - The Jais engine was built in run 48359180803 (0.3.0-dev, build 10671, commit 35999d10, MSVC). Its step is now strict;
+    Vulkan SDK 1.4.313.2 SHA-256 34A921D9…500E is locked; cached for the next runs.
+  - Licences test fixed (3 engine parts; the test held the old list, said openly).
+  - code_tool keeps the box's own error in the note on "refused:nobox".
+- **Next step:** JS3 in the app (U1–U6), then U7 on the PX13 with this installer. Ali can install this build now (Jais is
+  not used by the app yet: the engine is inside, the switch comes next).
+- **Lesson:** none new.
+
 ### 2026-12-09 (52) — Helper branch merged into main (Ali: "Ok merge and build"): Phases 5/6 engines + Sign documents
 - **Done:** `ccr-21df769a-tg6aii` (HANDOFF 48, 49, 51: action gate, automation, organizer, seal, cutting list,
   flashcards, 6 options pages + combined pages, Sign documents screen) merged into main with no conflicts.
