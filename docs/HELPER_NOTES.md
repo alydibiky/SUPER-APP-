@@ -5,10 +5,56 @@ Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSO
 ## Progress — Tasks 33–36 (live)
 Branch `helper/tasks-33-36` (from `main` 74df098). Updated 2026-12-09.
 - Task 33 (Attune link options page): ✅ done. `mockups/attune_link_options.html`, 13 options, 0 page errors at 1280/390 light/dark; not published.
-- Task 34 (Attune auto-tester probe): ⏳ working. Picking the phone driver and writing the script format.
-- Task 35 (Gmail support agent options page): ⏳ waiting. Not started yet.
+- Task 34 (Attune auto-tester probe): ⚠ partly. Runner, script format and report built; 10,000 + held-out 10,000: 0 wrong (85 % shapes). The real emulator/phone run needs the PX13.
+- Task 35 (Gmail support agent options page): ⏳ working. Writing the page (40 emails example).
 - Task 36 ("always goes to Ali" checker): ⏳ waiting. Not started yet.
 - Attune repository: not in this session (only SUPER-APP- is reachable), so nothing here reads or changes Attune.
+
+### Task 34 — Attune auto-tester: probe (2026-12-09, branch `helper/tasks-33-36`)
+**Status:** ⚠ partly. Everything that can be proved without a phone is built and tested; the real run on an emulator or
+Ali's phone needs the PX13 (this cloud machine has no KVM and no Android tools). No Attune code read or changed.
+
+**Files:** `app/attune-test-probe/` — `probe.py` (script reader + runner + report + `AdbDevice`), `sample_app.py` (a tiny
+made-up Budgets + Tasks app that answers in the real `uiautomator dump` XML format, with planted bugs), `test_probe.py`,
+`example_script.txt`, `example_report.md`, `README.md`.
+
+**Driver picked:** Android's own `adb` (AOSP source, Apache-2.0), driven by our own Python (no extra library).
+Pinned download: `platform-tools_r37.0.3-win.zip` (Google's repository list, 2026-12-09), 8,188,601 bytes,
+SHA-256 `89d108360a3bf2924d3bea837239edaccc22fd6ff5befd3787c4348a9fe4f09d`. **Licence flag:** the ready-made zip is under
+Google's *Android SDK licence*, not MIT/Apache, so the app must **download it from Google on Ali's OK** (install = ask first)
+and must not ship it. Looked at and not picked: `adbutils` 2.8.9 (MIT; not needed), Maestro and Appium (Apache-2.0; need Java/Node
+and a lot more on the laptop).
+
+**Script format (plain words):** one step per line, or `,` / `then` / `.` / `،` between steps; numbered or bulleted lines OK.
+`open X` · `tap X` · `type X [in FIELD]` · `go back` · `wait N seconds` · `screenshot` · `check THING says/is/shows VALUE` ·
+`THING should be VALUE` · `check the screen shows TEXT`; Egyptian verbs too (افتح · اضغط / دوس · اكتب · ارجع · اتأكد إن الـ … بيقول).
+Numbers compare as numbers (1,250 = 1250 = ١٬٢٥٠ = 1,250 EGP). A step it doesn't understand is a failed step, never a guess;
+a button it can't find stops the run and the rest is "not run".
+
+**Report:** `report.md` + `report.json` with every step, pass / fail / not run, the screenshot name (`step05_check_the_total…png`),
+and "Where it differed: Step 5 “check the total says 1,250”: expected 1,250, the screen said Total: 1,025 EGP".
+
+**Tests (`python3 app/attune-test-probe/test_probe.py`, 7 tests OK):**
+- generator: random scripts (1–4 flows of budgets/tasks, 5–7 phrasings per step kind, English + Arabic, 8 separators),
+  HARD (extra spaces, capitals, tatweel, emoji, direction marks, Arabic digits, cut-off last line, list marks); 5 app versions
+  (works + 4 planted bugs). It works out every step's pass / fail / not run, the expected and the shown number on its own.
+- **10,000 (seed 20261209): 0 wrong, 8,472 shapes (85 %). Held-out 10,000 (seed 4242034): 0 wrong, 8,512 shapes (85 %).**
+  Unit test keeps 2,500 cases at 0 wrong on every run.
+- broken versions caught (400 cases each): numbers compared as words 93 wrong, Arabic digits not read 104, keeps going after a
+  missing button 53, guesses unclear steps 17.
+- `adb` commands checked with a stand-in (tap, typing with `%s` for spaces and `\&`, back = key 4, `uiautomator dump`); screenshot
+  files written; Arabic typing refused with a plain message (adb can't type Arabic).
+- **Fixed openly:** 2 real probe bugs found by the generator (the Arabic "الـ screen فيها" check was not understood; a missing
+  module name broke the broken-version loader). 1 generator mistake fixed: with the "adds a tenth" bug the true total had 3 decimals
+  but the screen shows 2; the probe read the screen correctly, so the generator now compares with what the screen shows.
+
+**Needs the PX13:**
+1. Download platform-tools r37.0.3 (asks first; check the SHA-256 above).
+2. Emulator speed: Android Studio's emulator needs Windows Hypervisor Platform on and AMD virtualisation (SVM) on in the BIOS;
+   measure "script of 11 steps → report" time there.
+3. USB phone: Developer options → USB debugging on the Honor phone, then "Allow USB debugging" on the phone; `adb devices` shows it.
+4. Arabic typing: `adb input text` can't type Arabic; needs a keyboard helper on the phone (check its licence first; not added).
+5. Attune itself: a debug build of Attune with stable button labels or ids; then Ali writes the first real script.
 
 ### Task 33 — Options page: the Attune link (2026-12-09, branch `helper/tasks-33-36`)
 **Status:** ✅ built and checked; **not published** (the main session publishes). File: `mockups/attune_link_options.html`,

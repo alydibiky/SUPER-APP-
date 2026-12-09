@@ -1,0 +1,11 @@
+open Budgets
+tap Add
+type 250
+tap Save
+check the total says 1,250
+go back
+open Tasks
+tap Add task
+type Buy safety shoes
+tap Save
+check the screen shows Buy safety shoes
