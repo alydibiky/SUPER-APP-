@@ -36,7 +36,7 @@ Keep each entry short. A new session should know where to start within one minut
 - **Tests:**
   - `tests/connections.rs` (separate model):
     - 2,500 by default: 0 wrong;
-    - 10,000 at seed 12345: 0 wrong; held-out seed 777001: see the result below;
+    - 10,000 at seed 12345: 0 wrong; held-out seed 777001 (10,000): 0 wrong;
     - shapes 100 %;
     - 3 broken versions caught.
   - Shape measure fixed openly: the first count (which kinds of steps happened) gave 22 %. It now counts the order of
