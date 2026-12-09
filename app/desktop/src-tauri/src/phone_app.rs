@@ -107,9 +107,7 @@ pub fn voice_name(name: &str) -> Option<String> {
     let stem = p.file_stem()?.to_str()?.trim();
     if stem.is_empty() || !crate::transcriber_desk::SOUND_ENDS.contains(&ext.as_str()) { return None; }
     // Windows keeps some names for devices (CON, NUL, COM1…): such a file can't be written
-    let up = stem.split('.').next().unwrap_or("").to_uppercase();
-    let device = ["CON", "PRN", "AUX", "NUL"].contains(&up.as_str())
-        || ((up.starts_with("COM") || up.starts_with("LPT")) && up.len() == 4 && up.as_bytes()[3].is_ascii_digit());
+    let device = crate::winname::is_device_name(stem);
     Some(if device { format!("_{safe}") } else { safe })
 }
 
