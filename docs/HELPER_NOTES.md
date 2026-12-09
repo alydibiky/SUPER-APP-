@@ -11,11 +11,68 @@ Branch `helper/tasks-25-32` (from main 74df098). Updated after every step.
 | 25 Picture model | ⏳ waiting | not started yet |
 | 26 Android share | ⏳ waiting | not started yet |
 | 27 Maths strength | ⏳ waiting | not started yet |
-| 28 Calc tools | ⏳ working | started: reading the sidecar layout |
+| 28 Calc tools | ✅ done | calc.py + test: 10,000 held-out 0 wrong, shapes 97 %, 5 broken versions caught |
 | 29 Wizard options page | ⏳ waiting | not started yet |
 | 30 Memory probe | ⏳ waiting | not started yet |
 | 31 Skills options page | ⏳ waiting | not started yet |
 | 32 Windows sweep | ⏳ waiting | not started yet |
+
+## Task 28 — Calc tools: units, dates, money (`helper/tasks-25-32`, 2026-12-09) — ✅ done
+
+**Files:** `app/sidecar/calc/calc.py` (the helpers), `app/sidecar/calc/test_calc.py` (generator + unit tests). No new library
+(Python's own `fractions`, `decimal`, `datetime`; holidays = the app's one list).
+
+**What the model can call** (all exact: Fractions for units, Decimal for money; a float passed in is refused):
+- `convert(5, "t", "kg")`; units t, kg, kN, m, ft, bar, psi, kW, hp, L, gal (+ mm, cm, in, kPa, MPa, PS, m3, imp gal).
+  Each unit comes from its legal definition (ft = 0.3048 m, lbf = 4.4482216152605 N, US gal = 3.785411784 L).
+  t ↔ kN uses standard gravity 9.80665 and the answer says so. "hp"/"حصان" = mechanical hp; metric is "PS".
+- `add_working_days`, `working_days_between`, `add_period`, `crane_age`. Weekend Friday + Saturday; holidays from
+  `app/sidecar/automation/egypt_holidays_2026_2032.json`, which is the copy of `app/tools/src/hijri.rs egypt_holidays`
+  kept equal by `app/tools/tests/holidays_for_python.rs` (one shared place). Outside 2026–2032 the answer says
+  only the weekend was used.
+- `vat`, `from_gross`, `money_expr`, `egp`: EGP to the piaster, half-up, VAT 14 %.
+- `ask(text, today)`: one door for Ali's words (English, Egyptian/formal Arabic, mixed; Western/Eastern digits,
+  `٫` `٬`, number words like "twenty-five" / "خمسة وعشرين"). Unknown → `{"kind": "unknown"}`, never a guess.
+
+**Numbers (10,000 generated questions, 8 kinds × 51 phrasings × number/date/money forms):**
+
+| Run | Wrong | Shapes |
+|---|---|---|
+| first run, seed 1, easy | 357 / 3,000 | — |
+| after fixes, seed 1, easy | 0 / 10,000 | 791/792 easy shapes |
+| seed 2, 100 % HARD | 62 → 0 / 10,000 | — |
+| seed 424242, 40 % hard | 4 → 0 / 10,000 | 1,537/1,584 (97 %) |
+| **held-out 8080808** (run once after the fixes), 40 % hard | **0 / 10,000** | 1,538/1,584 (97 %) |
+| **held-out 8080809**, 100 % hard | **0 / 10,000** | — |
+| unit test (`python -I -m unittest discover -s calc`) | 2,500 sample: 0 wrong, shapes ≥ 60 % | 4 tests OK, 2.4 s |
+
+**Broken versions caught** (10,000 cases each): psi rounded to 6,895 Pa → 134 wrong; half-even VAT rounding → 4 wrong
+(+ the hand-checked 0.75 EGP case); Saturday + Sunday weekend → 1,260; start day counted → 333; US gallon = imperial → 90.
+
+**Real bugs the generator found (fixed in calc.py, not in the test):** "kilo newton" was read as "kilo" (kg);
+"100 psi in bar" read "in" as inches; "m3 in L" read "in" as inches because "m3" ends in a digit; "add 14% VAT to"
+(cut off) took the rate 14 as the amount; "working days from 2028-12-08 to" (cut off) was summed as 2028−12−08;
+"خصم 10%" and "أيام العمل" (with ال) were not understood.
+**Generator fixes (said openly):** a number word was glued to a unit ("fiftymetric hp"), and "cut-off text" emptied a
+slot in the middle of a sentence; now the text really ends where the cut is.
+
+**Not done:** the desktop does not call `calc` yet (the main session wires it as a tool); the Windows build runs only
+`maths` tests on the packed Python — add `& $py -I -m unittest discover -s calc -p "test_*.py"` there.
+
+**Lesson (LESSONS format) — "A calculator that never guesses"**
+1. *Analogy:* a shop scale. The seller may chat, but the price comes from the scale. The AI talks; `calc.py` weighs.
+   *Real:* floats can't hold 0.1 exactly, so money is `Decimal` and units are `Fraction` (a/b, exact).
+2. *Key code:*
+   ```python
+   def vat(net, rate=Decimal("0.14")):
+       n = piasters(money(net))          # "12,500" / "١٢٬٥٠٠" -> Decimal, rounded to the piaster
+       v = piasters(n * rate)            # half-up, like an invoice
+       return {"net": n, "vat": v, "gross": n + v}   # gross is a sum, never re-rounded
+   ```
+3. *Safety:* a float is refused (TypeError); an unclear question returns "unknown"; dates outside the holiday list say so.
+4. *Looks like:* `"VAT on 12,500 EGP" → Net 12,500.00 EGP + VAT 14 % 1,750.00 EGP = 14,250.00 EGP`.
+5. *Practice:* ask `calc.ask("50 t to kN", date.today())` and check 50 × 9.80665 = 490.3325 by hand.
+6. *Terms:* exact / دقيق بالظبط · rounding half-up / التقريب لفوق من النص · working day / يوم عمل · unit / وحدة.
 
 ## Tasks 37–47 (Phases 5 and 6) — done by the main session, 2026-12-09 (branch `ccr-21df769a-tg6aii`)
 
