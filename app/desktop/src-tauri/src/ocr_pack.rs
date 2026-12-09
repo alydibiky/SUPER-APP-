@@ -77,12 +77,13 @@ pub fn from_catalog(json: &str) -> Result<(Vec<PackFile>, Vec<Part>), String> {
     Ok((files, parts.into_iter().map(|(_, p)| p).collect()))
 }
 
-/// A relative path with no "..", no drive and no root: it can only land inside the folder it is joined to.
+/// A relative path with no "..", no drive and no root: it can only land inside the folder it is joined to. Every
+/// piece must also be a name Windows can hold (no NUL, no trailing space…), so such a wheel is refused cleanly.
 fn safe_rel(p: &str) -> bool {
     let p = p.replace('\\', "/");
     // every piece a real name: no "", "." or ".." (a zip name "a/." or "a//b" is refused, not guessed at), no drive
     !p.is_empty() && !p.contains(':') && !p.contains('\0')
-        && p.split('/').all(|s| !s.is_empty() && s != "." && s != "..")
+        && p.split('/').all(|s| !s.is_empty() && s != "." && s != ".." && crate::winname::windows_can_hold(s))
         && Path::new(&p).components().all(|c| matches!(c, Component::Normal(_)))
 }
 

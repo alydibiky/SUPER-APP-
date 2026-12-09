@@ -82,14 +82,14 @@ struct State { #[serde(default)] off: Vec<String> }
 
 pub struct SkillStore { root: PathBuf }
 
-/// A path inside a zip, checked: relative, no "..", no drive letters, "/" separated.
+/// A path inside a zip, checked: relative, no "..", no drive letters, "/" separated, every piece a name Windows can hold.
 fn safe_rel(name: &str) -> Option<Vec<String>> {
     let n = name.replace('\\', "/");
     if n.starts_with('/') || n.contains(':') { return None; }
     let mut parts = vec![];
     for c in Path::new(&n).components() {
         match c {
-            Component::Normal(s) => parts.push(s.to_str()?.to_string()),
+            Component::Normal(s) => { let s = s.to_str()?; if !crate::winname::windows_can_hold(s) { return None; } parts.push(s.to_string()) }
             Component::CurDir => {}
             _ => return None,
         }
