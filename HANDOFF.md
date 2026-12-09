@@ -15,7 +15,7 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
-### 2026-12-09 (48) — Option A: the Jais-ASR engine added to the Windows build; this session's work is on main
+### 2026-12-09 (50) — Option A: the Jais-ASR engine added to the Windows build; this session's work is on main
 - **Done:**
   - Ali: "ok merge" + JS3 option **A**. Main is now 8207e0b, checked after the push. An earlier "merged" (24c48fd) had
     not landed because main moved; it is now dropped (the other session's d760259 is the same fix).
