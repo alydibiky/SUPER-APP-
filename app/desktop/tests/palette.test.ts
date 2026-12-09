@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import type { ChatRow } from "../src/chat";
 import { t } from "../src/i18n";
-import { filter, items } from "../src/palette";
+import { filter, items } from "../src/paletteItems";
 
 const CHATS: ChatRow[] = ["Crane 25t load chart", "خطة المذاكرة", "Turkish practice", "تقرير الشركة", "Power Automate flow", "مقارنة الموديلات"]
   .map((title, i) => ({ id: "c" + i, title, updated_ms: 10 - i, turns: 1, project: "" }));

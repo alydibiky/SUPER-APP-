@@ -7,7 +7,7 @@ import { gb } from "./format";
 import { t, type Lang } from "./i18n";
 import { licenceLine, stateChip } from "./modelsText";
 import { inTauri } from "./engine";
-import { previewWizardTick, wizardDownload, wizardPause, wizardSave, wizardView, type WizardView } from "./wizard";
+import { previewWizardTick, wizardDownload, wizardPause, wizardSave, wizardView, type WizardView } from "./wizardData";
 import { canChat, firstLine, guideSteps, modelsButton, roleOf, rowLabel, rowNeed, rowValue, shortName, totalBar, totalLine } from "./wizardText";
 
 export function Wizard({ lang, setLang, start = 0, onClose }: { lang: Lang; setLang: (l: Lang) => void; start?: number; onClose: (chat: boolean) => void }) {

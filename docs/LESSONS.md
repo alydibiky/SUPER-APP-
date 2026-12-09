@@ -3124,7 +3124,7 @@ if (op) {
 *Everyday analogy:* instead of walking through the whole office to find a file, you say its first letters to the clerk and he hands it to you.
 *Real explanation:* Ctrl K on any screen (or a click on "Search everything") opens the command bar from the approved mock-up. It lists every screen, project and saved chat. Typing filters it in any spelling ("mod" → Models, "الم" → Study and Models, "الخ" → "خطة المذاكرة"). Enter opens the chosen one. Words that match nothing, like "open settings" or "move chat … to Study", go to the order reader. Anything else is asked in the Chat. On the Chat page, Ctrl K still jumps to "Search chats", as built in Lesson 20.
 
-**2. The key code** (`app/desktop/src/palette.ts`):
+**2. The key code** (`app/desktop/src/paletteItems.ts` (was `palette.ts`; renamed: Windows saw it as `Palette.tsx`)):
 ```ts
 const forms = (w: string) => (/^ال./.test(w) ? [w, w.slice(2)] : [w]);     // "ال" is optional…
 return all.filter((it) => {
@@ -4898,14 +4898,19 @@ Take 3 photos on the phone (once the APK is on it). Type the site "Test yard" an
 ## Lesson 99 — Two cooks, one key (طباخين ومفتاح واحد)
 
 1. **What we built and why.** Analogy: two cooks share one pantry. One is changing the lock while the other reaches for the sugar, and the door is stuck for a second. Real story: the Windows build ran 9 code-box tests side by side. Each start rewrote the permissions (صلاحيات) of the shared Python folder, which walks every file in it. A start that came at that moment failed with "error 2". Now the folder's permissions are given **once per app run, behind a lock** (قفل), and later starts skip that step. Also: Windows names ignore capital letters, so `PRICE LIST.XLSX` *is* `Price list.xlsx`. The Excel test's rule had assumed Linux, so it was corrected openly.
-2. **Key code** (`app/codebox/src/windows.rs`):
+2. **Key code** (`app/codebox/src/windows.rs`; another session wrote the same fix, a little more complete, and we kept theirs):
    ```rust
-   static DONE: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());   // one list for the whole app
-   let mut done = DONE.lock()...;           // the key: only one start at a time gets past here
-   if done.iter().any(|p| p == python) { return Ok(()); }   // already given this run: skip
-   for d in python_dirs(python)? { grant(&d, sid, READ | EXECUTE, true)?; }
-   done.push(python.to_path_buf());          // remember it
+   static SETUP: Mutex<()> = Mutex::new(());                 // one key for every permission change
+   static GRANTED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new()); // Python folders already given
+   let _one = SETUP.lock()...;               // only one start changes permissions at a time
+   for d in python_dirs(python)? {
+       if !done.contains(&d) { grant(&d, sid, READ | EXECUTE, true)?; done.push(d); } // once per app run
+   }
+   grant(&b.runner, sid, READ, false)?;      // runner.py is shared too: also behind the key
+   grant(dir, sid, ALL, true)?;              // this run's own folder
    ```
+   My first version locked only the Python folder; `runner.py`, shared by every run, was still changed by two
+   starts at once, which is the likely reason two later runs still went wrong at random.
 3. **Safety:** the box gets exactly the same rights as before (read and run Python, nothing more). Only *when* they are given changed. A lock that was dropped by a crash is still usable (`into_inner`), so one failed start never blocks the next.
 4. **How it looks:** nothing on screen. A run that used to fail now and then simply works.
    ```
@@ -4914,6 +4919,7 @@ Take 3 photos on the phone (once the APK is on it). Type the site "Test yard" an
    ```
 5. **Practice task:** run `cargo test --test code_chat eight` and read `eight_boxes_at_once_all_start`. What would happen if the lock were removed?
 6. **Terms:** race condition / سباق توقيت (حاجتين بيحصلوا في نفس اللحظة) · lock (mutex) / قفل · permissions / صلاحيات · case-insensitive / مش فارق معاه كابيتال ولا سمول.
+7. **Same lesson, second time (run 48352972571):** `Wizard.tsx` (the screen) sat next to `wizard.ts` (its data), and `Palette.tsx` next to `palette.ts`. On Windows, `import "./Wizard"` opened `wizard.ts`, so the installer build failed. The data files are now `wizardData.ts` and `paletteItems.ts`, and `scripts/test_file_names.py` fails if two files ever differ only in capital letters again.
 
 ## Lesson 100 — A guard at the door for connected tools (حارس على باب الأدوات المتوصلة)
 

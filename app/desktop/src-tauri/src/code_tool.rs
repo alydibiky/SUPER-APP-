@@ -195,6 +195,9 @@ impl CodeTool {
             Ok(o) => o,
             Err(e) => {
                 let why = match e { superapp_codebox::BoxError::NoLock(_) | superapp_codebox::BoxError::NoPython(_) => "refused:nobox", superapp_codebox::BoxError::Input(_) => "refused:file", _ => "refused:code" };
+                // the reason the box gave (e.g. Windows' own error) is kept in the note, so a failure is explained,
+                // not guessed at (Windows runs 48345588260 and 48359180803 showed "refused:nobox" with an empty note)
+                d.stderr = e.to_string();
                 finish(&mut n, d, why, false, note);
                 return ToolOut::err(&format!("not run: {e}"));
             }

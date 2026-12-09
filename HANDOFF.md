@@ -15,7 +15,7 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
-### 2026-12-09 (50) — Sign documents built (Ali's OK on the combined page: SD1–SD6 + SD-OK)
+### 2026-12-09 (51) — Sign documents built (Ali's OK on the combined page: SD1–SD6 + SD-OK)
 - **Done (branch `ccr-21df769a-tg6aii`, not on main):**
   - `app/sidecar/pdf/signing.py` on the seal engine: records in `<store>/signed/`, this laptop's key, which signed
     document a PDF is (exact file → most page fingerprints in common → same name), "before signing" for the unsigned
@@ -110,6 +110,30 @@ Keep each entry short. A new session should know where to start within one minut
   run of main 8a71106 (HANDOFF 45's next step).
 - **Lesson:** Lesson 100 — A guard at the door for connected tools. Process lesson (again, after 45): **`git fetch` and
   read main's HANDOFF + `docs/HELPER_TASKS.md` before starting anything.**
+### 2026-12-09 (50) — Option A: the Jais-ASR engine added to the Windows build; this session's work is on main
+- **Done:**
+  - Ali: "ok merge" + JS3 option **A**. Main is now 8207e0b, checked after the push. An earlier "merged" (24c48fd) had
+    not landed because main moved; it is now dropped (the other session's d760259 is the same fix).
+  - The other session ("Super App 9-12-2026 Phase 5 and 6") works on main at the same time. It was sent a note
+    about what this session pushed and the workflow change.
+  - `.github/workflows/windows.yml`:
+    - env `JAIS_FORK`/`JAIS_FORK_COMMIT`/`JAIS_PATCH_URL`/`JAIS_PATCH_SHA256`/`VULKAN_VERSION`;
+    - steps "Cache the Jais-ASR engine" (actions/cache, key = fork commit + patch sha + Vulkan version), "Build the
+      Jais-ASR engine" (Vulkan SDK 1.4.313.2 from LunarG, its SHA-256 printed so it can be locked after the first run;
+      fork clone + checkout; patch download + SHA-256 check + apply; cmake Vulkan build of llama-server; LICENSE +
+      SOURCE.txt), and "Put the Jais-ASR engine inside the app" (`engine-jais/`, always created; NOT_BUILT.txt if
+      the build failed);
+    - the build step is `continue-on-error` while new.
+  - `tauri.windows.conf.json`: `engine-jais/` packed. `.gitignore` adds it. `docs/licences_extra.json`: the fork
+    (MIT) and the patch (Apache-2.0); `licences.json` regenerated: 455 parts, 0 not safe; `test_licences.py` OK.
+- **Not done yet (JS3, after the engine builds on Windows):**
+  - the app side: download Jais from Models (asks first, U4); per note, the first seconds → Arabic or English (U2);
+    Arabic → engine-jais with Jais; dialect tag → label (U3); Jais's own "not sure" cut-off on FLEURS dev 295 (U5);
+    "Always use Qwen3-ASR" (U6);
+  - U7 on the PX13.
+- **Next step:** read run 48353798921. If the Jais step built, lock the Vulkan SDK SHA-256 and make the step strict.
+  If not, read its log.
+- **Lesson:** none new yet (it comes with the app side of JS3).
 
 ### 2026-12-09 (47) — JS3 OK'd (U1–U7); U5 check: Jais gives per-word "how sure" scores; one decision needed (second engine)
 - **Done:**
@@ -172,6 +196,8 @@ Keep each entry short. A new session should know where to start within one minut
 - **Windows run 48333476550:** excel_folder passed; `code_chat` failed 2 of 9 at random: the code box didn't start (error 2). The run before passed with the same box code, so it was a race: each start rewrote the shared Python folder's permissions while another start was using it. **Fix in the shared place:** `app/codebox/src/windows.rs` gives them once per app run, behind a lock. New test `eight_boxes_at_once_all_start` (in code_chat.rs, so it runs on Windows, and in the box's own tests). Builds for Windows here; Linux green. Lesson 99.
 - **Windows run 48338911853:** the box now starts every time (`the_box_starts_here` and `eight_boxes_at_once_all_start` passed). Two *later* runs inside `fails_fixes_itself_at_most_3_tries` (try 2 `print(5)` not ok) and `saving_asks_and_never_replaces` (`out/x.txt` not made) went wrong, and the tests didn't show what Python said. **Not fixed yet:** both assertions now print the whole tool note (stderr, exit code). The next Windows run will say why. Not reproducible on Linux (green).
 - **Windows run 48345588260 (main 57542b3):** `code_chat` all passed this time (10/10, incl. the two that failed before): those were random, still unexplained; the tests now print Python's own message if it happens again. New failure further on: `phone_inbox` › `a_real_report` said `report_failed:failed`. Cause: the test started plain `python3` (no `pypdf` on the Windows runner) instead of the app's packed Python. **Test fixed** to use `code_tool::python_for_tests()` (the one shared place). Green on Linux (5/5, real 159,584-byte PDF). On the work branch, **not on main yet**: Ali asked to be asked before each Windows run.
+- **Two sessions fixed the same code-box race.** Entry 45 (branch `claude/windows-line-endings`, 24c48fd) also locks the shared `runner.py` and run-folder grants, mine locked only the Python folder. Main now takes their `windows.rs` **exactly** (so the branches merge cleanly); Lesson 99 shows it. That session also finished Task 16 (Jais 7.29 % vs Qwen 9.35 %, JS3 OK'd); my own Jais run adds train 300 + bad clips + memory. Static sweep of the test files Windows hasn't reached yet (phone_requests … wizard): no python3, no unix-only calls, paths compared after `\\`→`/`: nothing found.
+- **Windows run 48352972571 (main caacb8c): every test passed on Windows** (code_chat, phone_inbox and all the files after it). Only the installer step failed: `Wizard.tsx`/`wizard.ts` and `Palette.tsx`/`palette.ts` differ only in case, so on Windows `./Wizard` opened `wizard.ts` (TS1149). Renamed the data files to `wizardData.ts` / `paletteItems.ts`, imports fixed, `npm run build` OK, vitest 363 passed. New guard `scripts/test_file_names.py` (git ls-files, any two names that differ only in case; caught both pairs before the rename). Lesson 99 point 7.
 - **Not done / blocked:** Task 16 (Jais-ASR
   build) still needs Ali's OK. At 390 px the laptop status bar is too crowded (older than today): Ali's choice.
 - **Waiting on Ali:** paste the helper message (Tasks 25–47; Ali gave Phases 3, 5, 6 to the helper: Tasks 33–47); which status-bar items a narrow window keeps; FFmpeg licence choice (Task 47).

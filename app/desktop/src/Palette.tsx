@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { listChats, type ChatRow } from "./chat";
 import { t, type Lang } from "./i18n";
-import { filter, items } from "./palette";
+import { filter, items } from "./paletteItems";
 import type { Go } from "./organizer";
 
 export function Palette({ lang, onClose, onGo, onText }: {
