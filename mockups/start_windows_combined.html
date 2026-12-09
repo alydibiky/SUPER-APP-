@@ -130,7 +130,9 @@ table.m th{font-weight:600;color:var(--mute);font-size:13px}
 <body>
 <div class="band"><div class="wrap">
 <h1>Start with Windows: your picks combined</h1>
-<p class="lead">You picked <b>SA1</b> (the whole app starts hidden by the clock) and <b>ST1</b> (a switch in Settings that asks first). Below: the screens, <b>What I understood</b> to tick, and RG explained simply with an easier way for Excel.</p>
+<p class="lead">You picked <b>SA1</b> and <b>ST1</b>, then <b>OD1 + OD2</b> for Excel. Version 2: both explained in plain words first, with short lists to tick.</p>
+<div class="plain"><p><b>“Start with Windows” in plain words.</b> Today, when you turn on the laptop the Super App is closed; when you open it, the AI model needs some time (maybe 20–40 seconds) to load before the first answer. With this switch on, when you sign in to the laptop the app opens <b>by itself, hidden</b>: no window, only its small icon by the clock (bottom right). It loads the model quietly, so when you need it, it answers at once. It asks you before adding this, and you can turn it off any time.</p>
+<p dir="rtl" lang="ar">بالمصري: لما تفتح اللابتوب، البرنامج يفتح لوحده في الخلفية ويجهّز الموديل، فلما تحتاجه يرد على طول. بيسألك الأول قبل ما يضيف ده، وتقدر تقفله في أي وقت.</p></div>
 <div class="themes" role="group" aria-label="Theme"><button data-th="auto">Auto</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div>
 <h2>A · Settings → Engine (ST1)</h2>
 <div class="dv" id="A"></div>
@@ -138,7 +140,7 @@ table.m th{font-weight:600;color:var(--mute);font-size:13px}
 <div class="dv" id="B"></div>
 <h2>What I understood</h2>
 <div class="ulist" id="ulist"></div>
-<label class="okrow"><input type="checkbox" data-c="OK"> OK: build exactly this</label>
+<label class="okrow"><input type="checkbox" data-c="OK"> OK: build “Start with Windows” exactly like U1–U6</label>
 <textarea class="note" data-n="OK" placeholder="Anything else? (optional)" aria-label="Note for OK"></textarea>
 <h2>RG in plain words, and an easier way for Excel</h2>
 <div class="plain">
@@ -147,6 +149,9 @@ table.m th{font-weight:600;color:var(--mute);font-size:13px}
 <p><b>When registration is still needed:</b> only for things that live only online: Outlook mail, Gmail, Google Drive, WhatsApp. We do those later, and I will show you then with pictures.</p>
 </div>
 <div id="OD" class="grp"></div>
+<h2>What I understood for Excel (you picked OD1 + OD2)</h2>
+<div class="ulist" id="ulist2"></div>
+<label class="okrow"><input type="checkbox" data-c="OK2"> OK: build Excel like X1–X5</label>
 <p class="sample">Sample: times, folder name and the 3 Excel files are made up. Start time (15 s after sign-in) and 3 retries are the values from Task 22's tested code.</p>
 </div></div>
 <div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
@@ -187,7 +192,14 @@ const OD=[
  ["OD1","Excel: read the OneDrive folder on the laptop",1,"No registration. The app finds your OneDrive folder (or you choose it), reads the Excel files there and can answer from them with the cell it used. Works with no internet. Registration waits until we do Outlook or Gmail.",win(side.replace("Settings","Connections"),od),phone(od)],
  ["OD2","Excel through Microsoft's internet (registration first)",0,"The way RG described: one registration by you, then “Sign in with Microsoft”. Needed only if your Excel files are not synced to this laptop.",win(side.replace("Settings","Connections"),`<div class="ac"><b>Excel and files on OneDrive</b><span class="sx">Needs the one-time Microsoft registration (about 5 minutes, with the guide), then Sign in with Microsoft.</span><div class="btns"><span class="btn">Start the guide</span></div></div>`),phone(`<div class="ac"><b>Excel on OneDrive</b><span class="sx">Registration first</span></div>`)]];
 document.getElementById("OD").innerHTML=OD.map(([c,t,r,d,a,b])=>optHTML(c,t,r,d,a,b)).join("");
-initPicks("start_windows_combined","Tick U1–U6 and OK, pick OD1 or OD2, then press Copy.");
+const X=[
+ ["X1","Now (OD1): the app finds your OneDrive folder on the laptop by itself (or you choose it in Connections → Excel and files on OneDrive → Choose another folder…)."],
+ ["X2","It reads the Excel files in that folder (sheets, cells) when you ask about them, and every answer says which file, sheet and cell it came from, with a way to open it."],
+ ["X3","No registration, no sign-in, no internet: nothing leaves the laptop. Saving a new file there asks first, as always; OneDrive uploads it as it does with any file."],
+ ["X4","Later (OD2): only if some Excel files are not on this laptop, I add “Sign in with Microsoft”, and the one-time registration is done with you step by step then."],
+ ["X5","The Connections card for Excel says “reading the folder” instead of “not connected” once the folder is found."]];
+document.getElementById("ulist2").innerHTML=X.map(([c,t])=>`<div class="u"><input type="checkbox" data-c="${c}" aria-label="${c}"><div style="flex:1"><b class="code">${c}</b> ${t}<textarea class="unote" data-n="${c}" placeholder="Note on ${c} (optional)" aria-label="Note for ${c}"></textarea></div></div>`).join("");
+initPicks("start_windows_combined_v2","Tick U1–U6 and OK, pick OD1 or OD2, then press Copy.");
 }
 </script>
 </body>
