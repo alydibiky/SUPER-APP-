@@ -2,6 +2,12 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## HS2 + HS5 progress (live)
+
+Branch `helper/hs2-hs5` (from `helper/pdf-handwriting` 4cde3df). Ali's picks HS2 + HS5, page lines HS-U1..U6, all OK.
+
+- ⏳ 1. Read the branch (ink.ts, PdfScreen read loop, sidecar `INK_READ`, mock-up HS2/HS5). Plan: one shared state module `app/desktop/src/inkState.ts` decides tag / card / "Turn into text" for every ink; the screen only draws what it says.
+
 ## Progress — PDF handwriting (live)
 
 Branch `helper/pdf-handwriting` (from main 74df098). Updated after every step.
