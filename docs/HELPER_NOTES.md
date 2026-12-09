@@ -2,6 +2,14 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## Progress — PDF handwriting (live)
+
+Branch `helper/pdf-handwriting` (from main 74df098). Updated after every step.
+
+- ✅ 1. Found what exists: handwriting → typed text is already built (Lesson 77): pen strokes join one writing, the Photos model reads it, a "Handwritten" card appears beside the sentence. Tests then: 10,000/10,000 answers cleaned, 10,000/10,000 writings placed.
+- ⏳ 2. Bug: after closing and reopening a PDF, the app forgets which card came from which ink, so it reads the same handwriting again and adds a second card. Fixing it in the one shared place (the sidecar's keep/open check).
+- ⏳ 3. Visible gaps with no pick from Ali yet (what Ali sees when the AI can't read, or the model is off): options page, not published.
+
 ## Tasks 37–47 (Phases 5 and 6) — done by the main session, 2026-12-09 (branch `ccr-21df769a-tg6aii`)
 
 **Status:** Ali asked the main session to finish these, so the helper should **not** redo them. Engines built and tested;
