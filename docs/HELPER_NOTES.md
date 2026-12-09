@@ -20,9 +20,86 @@ the coordinator was refused by the permission check, so it's written here.)
 | 27 Maths strength | ⏳ waiting | not started yet |
 | 28 Calc tools | ✅ done | calc.py + test: 10,000 held-out 0 wrong, shapes 97 %, 5 broken versions caught |
 | 29 Wizard options page | ⏳ waiting | not started yet |
-| 30 Memory probe | ⏳ working | moved to worktree /home/user/h2532; memory_probe.rs written, fixing its unit tests |
+| 30 Memory probe | ✅ done | memory_probe.rs: 40,000 machines incl. held-out 0 wrong, 45/46 shapes, 3 broken versions caught |
 | 31 Skills options page | ⏳ waiting | not started yet |
 | 32 Windows sweep | ⏳ waiting | not started yet |
+
+## Task 30 — Memory probe, the deciding part (`helper/tasks-25-32`, 2026-12-09) — ✅ done
+
+**Files:** `app/engine/src/memory_probe.rs` (+ `pub mod memory_probe;` in `app/engine/src/lib.rs`),
+`app/engine/tests/memory_probe.rs`. It reuses `hardware::Hw` (`Machine::from_hw`), `hardware::GPU_TARGET_GB` and
+`probe::ProbeResult`/`Strategy` (`Measured::from_probe`). Nothing was run on Ali's PC.
+
+**What it decides:**
+- **Inputs:** what the probe measured per way (loaded, stable, tok/s, the driver's single-process cap).
+- **Order:** teams in Ali's order of preference, then ways in the order ROCm whole → Vulkan whole → split
+  (`n-cpu-moe`) → one engine per model. It returns the first (team, way) that both worked and fits.
+- **Output:** the exact llama-server settings per model: `n-gpu-layers 999`, `ctx-size`, `n-cpu-moe N` on the
+  biggest MoE models first, and a process number for "one engine per model".
+- **"Fits?" rule, in whole MiB:**
+  - safety margin = max(2 GiB, 5 % of the team's need);
+  - Windows keeps 16 GiB of normal memory;
+  - a split moves whole expert layers (it rounds up), and moved + margin must fit in the normal memory left.
+- **When nothing fits,** one plain line for Ali:
+  - "pick a smaller team" when the RAM is too small;
+  - otherwise "MyASUS → Memory allocated to GPU → X GB", when another setting would let a team fit with the
+    measured ways (`better_setting`, 64 GB tried first);
+  - otherwise "the app tests again after the next driver update".
+- MODELS.md ways 2 (smaller dedicated) and 5 (Linux) need Ali's hands, so they are only ever advice.
+
+**A finding for Ali and the main session (from the code, real PX13 numbers still needed):**
+- If ROCm does not load and Vulkan's cap is ~60 GB, then **96 GB for the GPU is worse than 64 GB**: 128 − 96 − 16 leaves
+  only 16 GB of normal memory for the split, and no team fits.
+- At 64 GB, Team B (Flash-Next IQ4_XS + search, 96.5 GB) fits as a split: 55.2 GB on the GPU and ~41.3 GB of expert
+  layers in RAM. Team P (with Jais resident) does not.
+- The expert-layer sizes are **estimates** (≈ 90 % of an MoE file), marked in `teams_from_models_md()`. The probe should
+  read the real tensor sizes from the GGUF before this runs on the PX13.
+
+**Numbers:**
+
+| Run | Wrong | Shapes |
+|---|---|---|
+| 10,000 normal (seed 11) | 0 | 22 |
+| 10,000 HARD (seed 12) | 0 | 23 |
+| held-out normal 0xC0FFEE_2026 | 0 | 22 |
+| held-out HARD 0xBEEF_3030 | 0 | 22 |
+| all together | 0 / 40,000 | **45 of 46 (97 %)** |
+| every-run sample (2 × 2,500) | 0 | 40 of 46 |
+
+- **The reference rule** in the test is separate: it adds in u128 and moves layers one at a time.
+- **HARD mode:** teams exactly on the edge (need + margin = room, ±1 MiB); NaN, 0, −1 and ∞ speeds; cap 0; a GPU
+  share ≥ RAM; empty teams; wrong expert numbers.
+- **Broken versions caught** (of 2,500 cases): no safety margin → 110 wrong; Windows' 16 GB forgotten → 90; ways in the
+  wrong order → 136.
+- **Found and fixed:** a catalog with expert layers bigger than the file made the split plan subtract below zero
+  (a panic in a debug build). Now it refuses: "the catalog numbers are wrong".
+- **Said openly:**
+  - My first hand-written test expectations were wrong twice (Team C instead of Team B at 64 GB; ROCm "whole" when the
+    team-first order picks Team P split). The code was right; the tests were corrected.
+  - The first shape count (70) included impossible shapes and was corrected to 46.
+  - A generator bug (room 0 → subtract below zero) was fixed in the generator.
+
+**Not done:** the desktop does not call `decide` yet; the probe that measures the caps on the PX13 is the main
+session's step (Phase 1, on the real laptop).
+
+**Lesson — "Try the ways in order, keep the first that fits"**
+1. *Analogy:* moving furniture into a flat: try the big lift; if it is too small, take the sofa apart (split) and
+   carry the pieces up the stairs; leave a little room so the door still closes (margin).
+2. *Key code:*
+   ```rust
+   for t in teams {                    // strongest team first
+       for w in order {                // ROCm → Vulkan → split → one engine per model
+           if let Some(m) = measured.iter().find(|m| m.way == *w) {   // only ways really measured
+               if let Ok(p) = fits(machine, t, m, rules) { return Decision::Pick(p); }
+           }
+       }
+   }
+   ```
+3. *Safety:* never picks a way that wasn't measured; keeps 16 GB for Windows plus a margin; refuses wrong catalog
+   numbers; the advice to change the GPU setting is a guided step, never automatic.
+4. *Looks like:* "Team B (absolute max): 55.2 GB on the graphics chip and 41.3 GB in normal memory (split…)."
+5. *Practice:* change `MIN_MARGIN_MB` to 0 and run `cargo test --test memory_probe`: see the broken version caught.
+6. *Terms:* safety margin / هامش أمان · cap / سقف · split / تقسيم · expert layer / طبقة خبراء · fallback / بديل.
 
 ## Task 28 — Calc tools: units, dates, money (`helper/tasks-25-32`, 2026-12-09) — ✅ done
 
