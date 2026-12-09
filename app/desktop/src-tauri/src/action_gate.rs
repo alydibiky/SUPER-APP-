@@ -15,10 +15,19 @@
 //! - Words inside SQL strings and comments don't count (`SELECT 'drop' …` is a read).
 //! - Folder checks are by text here (no "..", inside an allowed folder); links are checked again when the step runs.
 //! Every decision goes into the action log (`log`), newest last, at most 500 lines.
+//!
+//! Ali's picks (2026-12-09, `mockups/like_claude_combined.html`):
+//! - **LC4 "OK the plan once", like Claude** (`press_plan`): one OK on a plan covers its ordinary changes (Write and
+//!   Unknown steps, each exactly as planned, each once). Delete, send, deploy, schema, install and settings still ask
+//!   one by one; a step not in the plan asks; payments and passwords are still refused; the stop clears the plan.
+//! - **LC1 + LC9 saved passwords** (`save_password_site`, `fill_saved_password`): the ONE way a password is used.
+//!   Only the app's own code calls `fill_saved_password` (the AI's steps come in as `Step`s, where any password
+//!   is still refused), only on the exact https site Ali saved it for (no look-alikes, no other sub-domain, no
+//!   user@host tricks, no other port), and the password itself never passes through here or through the AI.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// What a step does, strictest last. `Secret` and `Payment` are always refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -77,7 +86,18 @@ pub struct PcRules { pub folders: Vec<String>, pub apps: Vec<String> }
 pub struct LogLine { pub n: u64, pub server: String, pub tool: String, pub verdict: Verdict }
 
 #[derive(Default)]
-pub struct Gate { pub servers: BTreeMap<String, Server>, pub pc: PcRules, stopped: bool, approved: Option<String>, log: Vec<LogLine>, n: u64 }
+pub struct Gate {
+    pub servers: BTreeMap<String, Server>,
+    pub pc: PcRules,
+    stopped: bool,
+    approved: Option<String>,
+    /// fingerprints of the planned ordinary steps Ali OK'd at once (each runs once)
+    plan: Vec<String>,
+    /// sites (https host names) where Ali asked the app to keep a password
+    saved: BTreeSet<String>,
+    log: Vec<LogLine>,
+    n: u64,
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Words. Matched as whole words after splitting names (snake_case, camelCase, kebab-case, dots, spaces).
@@ -89,6 +109,8 @@ const DEPLOY: &[&str] = &["deploy", "redeploy", "release", "promote", "rollback"
 const SCHEMA: &[&str] = &["alter", "migrate", "migration", "migrations", "schema", "ddl"];
 const DELETE: &[&str] = &["delete", "remove", "drop", "truncate", "destroy", "wipe", "purge", "erase", "reset", "overwrite", "kill", "uninstall", "revoke", "trash", "clear", "rm", "del", "rmdir", "rd", "unlink", "shutdown"];
 const PAYMENT: &[&str] = &["pay", "payment", "payments", "checkout", "purchase", "buy", "charge", "refund", "payout", "iban", "دفع", "ادفع", "شراء", "اشتري"];
+/// Installing and changing settings always ask, even inside an OK'd plan (Ali's LC4).
+const INSTALL_SETTINGS: &[&str] = &["install", "installer", "setup", "msiexec", "winget", "choco", "setting", "settings", "registry", "regedit", "config", "configure", "configuration", "preference", "preferences", "policy", "policies", "startup", "services"];
 const SECRET: &[&str] = &["password", "passwords", "passwd", "secret", "secrets", "token", "tokens", "credential", "credentials", "apikey", "privatekey", "otp", "باسورد", "الباسورد", "السر", "المرور"];
 
 /// Invisible marks (direction marks, zero-width, soft hyphen, BOM) are dropped before reading anything.
@@ -232,6 +254,34 @@ fn strings<'a>(v: &'a Value, key: &str, out: &mut Vec<(String, &'a str)>) {
     }
 }
 
+/// The host of an https address, strictly: "https://Tenders.example.gov.eg/login?x" → "tenders.example.gov.eg".
+/// None for anything else: http, user@host, another port than 443, invisible or non-ASCII letters (look-alikes),
+/// backslashes, empty or odd labels.
+pub fn site_host(url: &str) -> Option<String> {
+    let u = url.trim();
+    let rest = u.get(..8).filter(|p| p.eq_ignore_ascii_case("https://")).map(|_| &u[8..])?;
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let auth = &rest[..end];
+    if auth.contains(['@', '\\']) { return None; }
+    let host = match auth.rsplit_once(':') { Some((h, "443")) => h, Some(_) => return None, None => auth };
+    let host = host.strip_suffix('.').unwrap_or(host).to_ascii_lowercase();
+    let labels: Vec<&str> = host.split('.').collect();
+    let ok = labels.len() >= 2 && labels.iter().all(|l| !l.is_empty() && l.len() <= 63 && !l.starts_with('-') && !l.ends_with('-') && l.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'));
+    if ok { Some(host) } else { None }
+}
+
+/// Install / settings words in the tool's name, an app's name, or a PC command.
+fn install_or_settings(step: &Step) -> bool {
+    let mut ws = words(&step.tool);
+    let mut ss = vec![];
+    strings(&step.args, "", &mut ss);
+    for (k, v) in &ss {
+        let kw = words(k);
+        if app_key(k) || (step.server == "pc" && kw.iter().any(|w| w == "command" || w == "cmd" || w == "script")) { ws.extend(words(v)); }
+    }
+    ws.iter().any(|w| INSTALL_SETTINGS.contains(&w.as_str()))
+}
+
 fn live(args: &Value) -> bool {
     let mut ss = vec![];
     strings(args, "", &mut ss);
@@ -246,7 +296,7 @@ impl Gate {
     pub fn set(&mut self, server: &str, mode: Mode, database: bool) { self.servers.insert(server.to_string(), Server { mode, database }); }
 
     /// The emergency stop (FULL_PLAN: an emergency stop key): everything is refused until `resume`.
-    pub fn stop(&mut self) { self.stopped = true; self.approved = None; }
+    pub fn stop(&mut self) { self.stopped = true; self.approved = None; self.plan.clear(); }
     pub fn resume(&mut self) { self.stopped = false; }
     pub fn stopped(&self) -> bool { self.stopped }
 
@@ -315,17 +365,72 @@ impl Gate {
         match self.judge(step) { Verdict::Ask { .. } => { self.approved = Some(step.print()); Ok(()) } Verdict::Allow => Err("no_ask_needed"), Verdict::Refuse { why } => Err(why) }
     }
 
-    /// Just before the step runs: Allow without asking, or the one press for this exact step (used once).
+    /// Whether an OK'd plan may cover this step (LC4): ordinary changes only.
+    pub fn plan_covers(step: &Step) -> bool { matches!(Self::kind(step), Kind::Write | Kind::Unknown) && !install_or_settings(step) }
+
+    /// Ali pressed "Do it" on a plan (LC4). Refused whole if any step in it would be refused. Returns how many steps
+    /// the OK covers, and how many will still ask one by one. A new plan replaces the old one.
+    pub fn press_plan(&mut self, steps: &[Step]) -> Result<(usize, usize), &'static str> {
+        let mut covered = vec![];
+        let mut ask = 0;
+        for s in steps {
+            match self.judge(s) {
+                Verdict::Refuse { why } => return Err(why),
+                Verdict::Allow => {}
+                Verdict::Ask { .. } => if Self::plan_covers(s) { covered.push(s.print()) } else { ask += 1 },
+            }
+        }
+        let n = covered.len();
+        self.plan = covered;
+        Ok((n, ask))
+    }
+
+    /// Just before the step runs: Allow without asking, the one press for this exact step (used once), or a place
+    /// in the OK'd plan (used once).
     pub fn may_run(&mut self, step: &Step) -> Result<(), &'static str> {
         match self.check(step) {
             Verdict::Allow => Ok(()),
             Verdict::Refuse { why } => Err(why),
-            Verdict::Ask { .. } => match self.approved.take() {
-                Some(p) if p == step.print() => Ok(()),
-                Some(_) => Err("changed_since_ok"),
-                None => Err("not_pressed"),
-            },
+            Verdict::Ask { .. } => {
+                let p = step.print();
+                if self.approved.as_deref() == Some(p.as_str()) { self.approved = None; return Ok(()); }
+                if Self::plan_covers(step) {
+                    if let Some(i) = self.plan.iter().position(|x| *x == p) { self.plan.remove(i); return Ok(()); }
+                }
+                match self.approved.take() { Some(_) => Err("changed_since_ok"), None => Err("not_pressed") }
+            }
         }
+    }
+
+    /// Ali said "save my password for this site" (LC1). Only the host is kept here; Windows keeps the password.
+    pub fn save_password_site(&mut self, url: &str) -> Result<String, &'static str> {
+        let h = site_host(url).ok_or("not_a_safe_https_address")?;
+        self.saved.insert(h.clone());
+        Ok(h)
+    }
+    pub fn forget_password_site(&mut self, url_or_host: &str) -> bool {
+        let h = site_host(url_or_host).unwrap_or_else(|| url_or_host.trim().trim_end_matches('.').to_ascii_lowercase());
+        self.saved.remove(&h)
+    }
+    pub fn saved_sites(&self) -> Vec<String> { self.saved.iter().cloned().collect() }
+
+    /// The app's code (never the AI) is about to type the saved password into the page at `page_url` (LC9).
+    /// Ok(host) only if: not stopped, the browser is connected, the page is https on exactly a saved host.
+    pub fn fill_saved_password(&mut self, page_url: &str) -> Result<String, &'static str> {
+        let r = if self.stopped { Err("stopped") }
+            else if self.servers.get("browser").map(|s| s.mode).unwrap_or_default() == Mode::Off { Err("not_connected") }
+            else {
+                match site_host(page_url) {
+                    None => Err("not_a_safe_https_address"),
+                    Some(h) if self.saved.contains(&h) => Ok(h),
+                    Some(_) => Err("no_saved_password_for_this_site"),
+                }
+            };
+        let verdict = match &r { Ok(_) => Verdict::Allow, Err(w) => Verdict::Refuse { why: w } };
+        self.n += 1;
+        self.log.push(LogLine { n: self.n, server: "browser".into(), tool: "fill_saved_password".into(), verdict });
+        if self.log.len() > 500 { self.log.remove(0); }
+        r
     }
 
     pub fn log(&self) -> &[LogLine] { &self.log }

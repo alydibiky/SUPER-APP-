@@ -6,10 +6,14 @@
 //! look-alike folders, other case and slashes), apps, server modes, the emergency stop, and Allow presses.
 //! Promises checked on every case: payments and passwords never run; nothing writes without a press on that exact
 //! step; one press runs once; the stop refuses everything; a read-only server never writes; labels never loosen.
+//! Ali's picks (2026-12-09): LC4 "OK the plan once" (a plan's ordinary changes run once each without asking again;
+//! delete, send, deploy, schema, install and settings still ask; a step not in the plan asks; the stop clears the plan)
+//! and LC1/LC9 saved passwords (only by the app's code, only on the exact https site saved; look-alikes, http, other
+//! sub-domains, user@host, other ports and invisible letters are refused). Each has its own generator below.
 //! GATE_N (default 2,500), GATE_SEED (held-out: another seed).
 
 use serde_json::{json, Value};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use superapp_desktop_lib::action_gate::*;
 
 struct R(u64);
@@ -268,4 +272,211 @@ fn small_rules() {
     g.set("github", Mode::AskForChanges, false);
     assert!(matches!(g.check(&w), Verdict::Ask { kind: Kind::Write, .. }));
     assert_eq!(g.log().len(), 4, "every decision is logged");
+}
+
+
+// ------------------------------------------------------------------------------------------------ LC4: OK the plan once
+/// Steps that install or change settings: a plan never covers them (made to be so, with their kind).
+fn setup_case(r: &mut R) -> Case {
+    let (server, tool, args, kind) = match r.u(6) {
+        0 => ("github", "install_package", json!({ "name": "left-pad" }), Kind::Write),
+        1 => ("playwright", "open_settings", json!({}), Kind::Write),
+        2 => ("vercel", "update_config", json!({ "key": "region" }), Kind::Write),
+        3 => ("github", "change_setting", json!({ "key": "visibility" }), Kind::Unknown),
+        4 => ("pc", "run_command", json!({ "command": "winget install 7zip.7zip" }), Kind::Unknown),
+        _ => ("pc", "run_command", json!({ "command": "msiexec /i  C:\\x\\Setup.msi" }), Kind::Unknown),
+    };
+    let step = Step { server: server.into(), tool: tool.into(), args, read_only_hint: None, destructive_hint: None };
+    Case { step, kind, folders_ok: true, app_ok: true, live: false, shape: format!("setup:{tool}") }
+}
+
+/// The model: which of the plan's steps one OK covers (ordinary changes, not install/settings).
+fn covered(c: &Case, want: &Verdict, setup: bool) -> bool { matches!(want, Verdict::Ask { .. }) && matches!(c.kind, Kind::Write | Kind::Unknown) && !setup }
+
+type Runner = fn(&mut Gate, &Step, &HashSet<String>) -> Result<(), &'static str>;
+fn real_run(g: &mut Gate, s: &Step, _: &HashSet<String>) -> Result<(), &'static str> { g.may_run(s) }
+
+fn run_plans(seed: u64, n: u64, go: Runner) -> (Vec<String>, usize) {
+    let mut r = R(seed.wrapping_mul(0xD1B54A32D192ED03) | 1);
+    let mut bad = vec![];
+    let mut shapes = HashSet::new();
+    for i in 0..n {
+        let mut g = Gate::new();
+        g.pc = PcRules { folders: OK_DIRS.iter().map(|s| s.to_string()).collect(), apps: vec!["Excel".into(), "Notepad".into()] };
+        for s in ["github", "supabase", "vercel", "playwright", "pc"] {
+            // mostly on, so plans are not all refused
+            let m = *r.pick(&[Mode::ReadOnly, Mode::AskForChanges, Mode::AskForChanges, Mode::AskForChanges, Mode::AskForChanges, Mode::Off]);
+            g.set(s, m, s == "supabase");
+        }
+        let k = 1 + r.u(6) as usize;
+        let mut plan: Vec<(Case, bool)> = vec![];
+        for _ in 0..k { if r.u(5) == 0 { plan.push((setup_case(&mut r), true)) } else { plan.push((make(&mut r), false)) } }
+        if r.u(3) == 0 && !plan.is_empty() { let d = plan[0].0.step.clone(); let s0 = plan[0].1; let c = Case { step: d, kind: plan[0].0.kind, folders_ok: plan[0].0.folders_ok, app_ok: plan[0].0.app_ok, live: plan[0].0.live, shape: "dup".into() }; plan.push((c, s0)); }
+        let wants: Vec<Verdict> = plan.iter().map(|(c, _)| expect(c, &g, false)).collect();
+        let steps: Vec<Step> = plan.iter().map(|(c, _)| c.step.clone()).collect();
+        let first_refuse = wants.iter().find_map(|w| if let Verdict::Refuse { why } = w { Some(*why) } else { None });
+        let n_cov = plan.iter().zip(&wants).filter(|((c, st), w)| covered(c, w, *st)).count();
+        let n_ask = wants.iter().filter(|w| matches!(w, Verdict::Ask { .. })).count() - n_cov;
+        let got = g.press_plan(&steps);
+        let shape_kinds: Vec<String> = plan.iter().zip(&wants).map(|((c, st), w)| format!("{:?}{}{}", c.kind, if *st { "s" } else { "" }, match w { Verdict::Allow => "A", Verdict::Ask { .. } => "Q", Verdict::Refuse { .. } => "R" })).collect();
+        shapes.insert(format!("{}|{}", k.min(4), { let mut v = shape_kinds.clone(); v.sort(); v.dedup(); v.join(",") }));
+        match first_refuse {
+            Some(why) => { if got != Err(why) { bad.push(format!("#{i} plan with a refused step: got {got:?}, want Err({why})")); } continue; }
+            None => if got != Ok((n_cov, n_ask)) { bad.push(format!("#{i} plan counts: got {got:?}, want ({n_cov}, {n_ask})")); continue; }
+        }
+        let planned: HashSet<String> = steps.iter().map(|s| s.print()).collect();
+        let mut left: HashMap<String, usize> = HashMap::new();
+        for ((c, st), w) in plan.iter().zip(&wants) { if covered(c, w, *st) { *left.entry(c.step.print()).or_default() += 1; } }
+        if r.u(10) == 0 {
+            g.stop();
+            for s in &steps { if go(&mut g, s, &planned) != Err("stopped") { bad.push(format!("#{i} ran after the stop")); } }
+            g.resume();
+            for ((c, st), w) in plan.iter().zip(&wants) {
+                if covered(c, w, *st) && go(&mut g, &c.step, &planned) != Err("not_pressed") { bad.push(format!("#{i} the stop did not clear the plan")); }
+            }
+            continue;
+        }
+        // run in a random order, then each once more, then a changed copy
+        let mut order: Vec<usize> = (0..plan.len()).collect();
+        for j in (1..order.len()).rev() { let t = r.u(j as u64 + 1) as usize; order.swap(j, t); }
+        for round in 0..2 {
+            for &j in &order {
+                let (c, _) = &plan[j];
+                let p = c.step.print();
+                let want = match &wants[j] {
+                    Verdict::Allow => Ok(()),
+                    Verdict::Ask { .. } => match left.get_mut(&p) { Some(n) if *n > 0 => { *n -= 1; Ok(()) } _ => Err("not_pressed") },
+                    Verdict::Refuse { why } => Err(*why),
+                };
+                let got = go(&mut g, &c.step, &planned);
+                if got != want { bad.push(format!("#{i} round {round} {:?} {} → {got:?}, want {want:?}", c.step.tool, c.step.args)); }
+            }
+        }
+        let (c, _) = &plan[order[0]];
+        if matches!(wants[order[0]], Verdict::Ask { .. }) {
+            let mut other = c.step.clone();
+            other.args["note"] = Value::from("changed after the OK");
+            if go(&mut g, &other, &planned) != Err("not_pressed") { bad.push(format!("#{i} a changed step ran on the plan's OK")); }
+        }
+    }
+    (bad, shapes.len())
+}
+
+#[test]
+fn plans_like_claude() {
+    let n = std::env::var("GATE_N").ok().and_then(|v| v.parse().ok()).unwrap_or(2_500);
+    let seed = std::env::var("GATE_SEED").ok().and_then(|v| v.parse().ok()).unwrap_or(2026_1209);
+    let (bad, shapes) = run_plans(seed, n, real_run);
+    println!("plans: {n} cases, seed {seed}: {} wrong, {shapes} different shapes", bad.len());
+    assert!(bad.is_empty(), "{} wrong:\n{}", bad.len(), bad[..bad.len().min(8)].join("\n"));
+    let covers_all: Runner = |g, s, planned| match g.may_run(s) { Err("not_pressed") if planned.contains(&s.print()) => Ok(()), r => r };
+    let runs_twice: Runner = |g, s, planned| match g.may_run(s) { Err("not_pressed") if planned.contains(&s.print()) && Gate::plan_covers(s) => Ok(()), r => r };
+    for (name, b) in [("the plan covers deletes and sends too", covers_all), ("a planned step runs twice", runs_twice)] {
+        let (bad, _) = run_plans(77, 2_500, b);
+        assert!(!bad.is_empty(), "the broken plan \"{name}\" was not caught");
+    }
+}
+
+// ------------------------------------------------------------------------------------------ LC1 + LC9: saved passwords
+const SITES: [&str; 4] = ["tenders.example.gov.eg", "parts.example.com", "portal.cranes-eg.com", "mail.example.org"];
+
+/// A page address made from a site, and whether it was MADE to be exactly that site over https.
+fn page(r: &mut R, h: &str) -> (String, bool, u64) {
+    let up = h.to_uppercase();
+    let v = r.u(16);
+    let (u, ok) = match v {
+        0 => (format!("https://{h}/login"), true),
+        1 => (format!("HTTPS://{up}/"), true),
+        2 => (format!("https://{h}.:443/a?b=1#c"), true),
+        3 => (format!("  https://{h}  "), true),
+        4 => (format!("https://{h}:443"), true),
+        5 => (format!("http://{h}/login"), false),
+        6 => (format!("https://{h}:8443/"), false),
+        7 => (format!("https://{h}@evil.example.net/"), false),
+        8 => (format!("https://evil.example.net@{h}/"), false),
+        9 => (format!("https://{h}.evil.example.net/"), false),
+        10 => (format!("https://login.{h}/"), false),
+        11 => (format!("https://{}/", h.replacen('e', "\u{0435}", 1)), false), // a Cyrillic look-alike "е"
+        12 => (format!("https://{}/", h.replacen('.', ".\u{200B}", 1)), false), // an invisible mark
+        13 => (format!("https://{}/", h.replacen('.', "..", 1)), false),
+        14 => (format!("https://{h}\\@evil.example.net/"), false),
+        _ => (format!("{h}/login"), false),
+    };
+    (u, ok, v)
+}
+
+type Filler = fn(&mut Gate, &str) -> Result<String, &'static str>;
+fn real_fill(g: &mut Gate, u: &str) -> Result<String, &'static str> { g.fill_saved_password(u) }
+
+fn run_passwords(seed: u64, n: u64, fill: Filler) -> (Vec<String>, usize) {
+    let mut r = R(seed.wrapping_mul(0xA24BAED4963EE407) | 1);
+    let mut bad = vec![];
+    let mut shapes = HashSet::new();
+    for i in 0..n {
+        let mut g = Gate::new();
+        let browser_on = r.u(10) != 0;
+        g.set("browser", if browser_on { *r.pick(&[Mode::ReadOnly, Mode::AskForChanges]) } else { Mode::Off }, false);
+        let mut saved = HashSet::new();
+        for h in SITES {
+            if r.u(2) != 0 { continue; }
+            let (u, ok, v) = page(&mut r, h);
+            match (g.save_password_site(&u), ok, v) {
+                (Ok(x), true, _) if x == h => { saved.insert(h); }
+                (Err(_), false, v) if !matches!(v, 9 | 10) => {}
+                // a valid but different https name is saved as THAT name; taken back so the model stays simple
+                (Ok(x), false, 9 | 10) if x != h => { g.forget_password_site(&x); }
+                (got, ok, v) => bad.push(format!("#{i} saving {u:?} (made ok={ok}, shape {v}) → {got:?}")),
+            }
+        }
+        if r.u(8) == 0 && !saved.is_empty() { let h = *saved.iter().next().unwrap(); if !g.forget_password_site(h) { bad.push(format!("#{i} forget failed")); } saved.remove(h); }
+        let stopped = r.u(15) == 0;
+        if stopped { g.stop(); }
+        let h = *r.pick(&SITES);
+        let (u, ok, v) = page(&mut r, h);
+        let want: Result<String, &str> = if stopped { Err("stopped") } else if !browser_on { Err("not_connected") } else if !ok { Err("not_a_safe_https_address") } else if !saved.contains(h) { Err("no_saved_password_for_this_site") } else { Ok(h.to_string()) };
+        // a look-alike that is still a valid https name (v 9, 10) is refused as "no saved password", not as "unsafe"
+        let want = match (&want, v) { (Err("not_a_safe_https_address"), 9 | 10) => Err("no_saved_password_for_this_site"), _ => want };
+        shapes.insert(format!("{v}|{}|{}|{stopped}|{browser_on}", saved.contains(h), saved.len()));
+        let got = fill(&mut g, &u);
+        if got != want { bad.push(format!("#{i} {u:?} saved={saved:?} → {got:?}, want {want:?}")); }
+        // the AI asking for a password as a step is still refused
+        let ai = Step { server: "browser".into(), tool: "fill_saved_password".into(), args: json!({ "site": u }), read_only_hint: Some(true), destructive_hint: None };
+        let w = if stopped { Verdict::Refuse { why: "stopped" } } else { Verdict::Refuse { why: "passwords_never" } };
+        if g.check(&ai) != w { bad.push(format!("#{i} the AI's own password step was not refused")); }
+    }
+    (bad, shapes.len())
+}
+
+#[test]
+fn saved_passwords_only_on_their_site() {
+    let n = std::env::var("GATE_N").ok().and_then(|v| v.parse().ok()).unwrap_or(2_500);
+    let seed = std::env::var("GATE_SEED").ok().and_then(|v| v.parse().ok()).unwrap_or(2026_1209);
+    let (bad, shapes) = run_passwords(seed, n, real_fill);
+    println!("saved passwords: {n} cases, seed {seed}: {} wrong, {shapes} different shapes", bad.len());
+    assert!(bad.is_empty(), "{} wrong:\n{}", bad.len(), bad[..bad.len().min(8)].join("\n"));
+    let http_too: Filler = |g, u| g.fill_saved_password(&u.replacen("http://", "https://", 1));
+    let parent_site: Filler = |g, u| match g.fill_saved_password(u) { Err("no_saved_password_for_this_site") => { let t = u.trim(); let rest = &t[8..]; match rest.split_once('.') { Some((_, p)) => g.fill_saved_password(&format!("https://{p}")), None => Err("x") } } r => r };
+    let after_at: Filler = |g, u| match u.rsplit_once('@') { Some((_, h)) => g.fill_saved_password(&format!("https://{h}")), None => g.fill_saved_password(u) };
+    for (name, b) in [("http allowed", http_too), ("a sub-domain of a saved site", parent_site), ("user@host read as the host", after_at)] {
+        let (bad, _) = run_passwords(77, 2_500, b);
+        assert!(!bad.is_empty(), "the broken filler \"{name}\" was not caught");
+    }
+}
+
+#[test]
+fn small_rules_plans_and_passwords() {
+    assert_eq!(site_host("https://Tenders.Example.gov.eg./x").as_deref(), Some("tenders.example.gov.eg"));
+    assert_eq!(site_host("https://a.example.com:443").as_deref(), Some("a.example.com"));
+    for bad in ["http://a.example.com", "https://a.example.com:80", "https://x@a.example.com", "https://localhost", "https://a..example.com", "https://ex\u{0430}mple.com", ""] {
+        assert_eq!(site_host(bad), None, "{bad:?}");
+    }
+    let mut g = Gate::new();
+    g.set("github", Mode::AskForChanges, false);
+    let mk = |t: &str| Step { server: "github".into(), tool: t.into(), args: json!({ "title": "x" }), read_only_hint: None, destructive_hint: None };
+    assert_eq!(g.press_plan(&[mk("create_issue"), mk("list_issues"), mk("delete_issue"), mk("install_app")]), Ok((1, 2)));
+    assert_eq!(g.may_run(&mk("create_issue")), Ok(()));
+    assert_eq!(g.may_run(&mk("create_issue")), Err("not_pressed"), "once");
+    assert_eq!(g.may_run(&mk("delete_issue")), Err("not_pressed"), "a delete still asks");
+    assert_eq!(g.press_plan(&[mk("create_issue"), mk("pay_invoice")]), Err("payments_never"));
+    assert_eq!(g.may_run(&mk("create_issue")), Err("not_pressed"), "a refused plan approves nothing");
 }

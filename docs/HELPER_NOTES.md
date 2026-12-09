@@ -22,7 +22,7 @@ changed after signing; it does not prove who signed. Say this on the screen when
 **Licence note (Task 47):** FFmpeg is LGPL, or GPL once x264 is included. Our rules allow only MIT/Apache/BSD inside the
 app. An LGPL-only FFmpeg shipped as a separate, replaceable program is allowed for a paid app if its licence and source
 offer ship with it, but it can't use x264. Recommended V1 needs no FFmpeg: Windows' own Media Foundation (H.264/AAC
-encoders come with Windows) + WebCodecs in the app's web view. **Ali decides.**
+encoders come with Windows) + WebCodecs in the app's web view. **Ali decided VI4-N (2026-12-09): no FFmpeg at all.**
 
 ## Task 23 — Connections options page (`helper/connect-options`, 2026-12-08)
 

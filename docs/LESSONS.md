@@ -5069,3 +5069,35 @@ Take 3 photos on the phone (once the APK is on it). Type the site "Test yard" an
    `dry_run` for January 2027.
 6. **Terms:** trigger / الحدث اللي بيبدأ · condition / شرط · dry run / تجربة على الورق · working day / يوم شغل ·
    undo log / سجل الرجوع
+
+## Lesson 105 — "OK the plan once" and passwords only on their own site (أوكي على الخطة مرة واحدة، والباسورد على موقعه بس)
+
+*Ali's picks LC4 + LC1 + LC9 (2026-12-09), added to the action gate (Lesson 99), which Ali kept (PC5).*
+
+1. **Analogy:** a site manager approves the day's work list once in the morning; the crew doesn't knock on his door for
+   every bolt. But tearing anything down, sending anything out, or touching the money still needs him. And the office
+   key is given to one trusted driver for one building only: not to a building that looks like it, not to the one next
+   door. **Real:** `press_plan(steps)` lets one OK cover a plan's ordinary changes (each exactly as planned, each
+   once). Delete, send, deploy, database shape, install and settings still ask one by one. `fill_saved_password(url)`
+   lets the app's own code (never the AI) type a password Ali asked to save, only on that exact https site.
+2. **Key code:**
+   ```rust
+   pub fn plan_covers(step: &Step) -> bool {
+       matches!(Self::kind(step), Kind::Write | Kind::Unknown) && !install_or_settings(step) // ordinary changes only
+   }
+   if let Some(i) = self.plan.iter().position(|x| *x == p) { self.plan.remove(i); return Ok(()); } // once
+   // site_host: "https://" only; no user@host; port 443 only; ASCII letters only (no look-alike "е")
+   Some(h) if self.saved.contains(&h) => Ok(h),          // exactly the saved site, not "login." + site
+   ```
+3. **Safety:** a plan with one refused step (a payment, a folder outside the list) is refused whole. The stop clears the
+   plan. A step changed after the OK asks again (its fingerprint differs). The AI asking for a password as a step is
+   still refused; the password itself never passes through the gate or the AI (Windows keeps it, encrypted).
+   Tests: 10,000 plans + 10,000 password cases, seeds 20261209 and held-out 4242003: **0 wrong** (≈4,000 and ≈320
+   shapes); 5 broken versions caught (plan covers deletes, a planned step runs twice, http allowed, a sub-domain of a
+   saved site, "user@host" read as the host).
+4. **How it looks:** the combined page https://claude.ai/artifact/MKZjAhwGUGcPGQhJ41meZW (LC1, LC4). Flow:
+   `plan → Do it (1 OK) → ordinary steps run ✓ · delete/send/install → asks · stop → plan gone`.
+5. **Practice task:** in `small_rules_plans_and_passwords`, add `site_host("https://parts.example.com:8443")` and predict
+   the answer before running `cargo test --test action_gate`.
+6. **Terms:** plan / خطة · approve once / موافقة مرة واحدة · look-alike address / عنوان شبه الأصلي (تقليد) ·
+   sub-domain / نطاق فرعي · https / اتصال مشفّر · credential store / خزنة الباسوردات بتاعة ويندوز

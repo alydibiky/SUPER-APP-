@@ -34,8 +34,7 @@ Keep each entry short. A new session should know where to start within one minut
   Rust `cargo test` desktop + tools: **340 passed, 0 failed, 20 ignored**. Linux only; Windows needs a run after merge.
 - **Not done:** screens for any of these (they need Ali's picks). The AI that turns Ali's words into an automation rule
   (the rule format it must produce is in `automation.py`'s docstring).
-- **Waiting on Ali:** picks on the 6 pages; the order of extras (X1–X9); FFmpeg yes/no (V1 needs none); keep, change or
-  drop the parked action gate (Lesson 99); "OK merge" to main (then a new Windows run).
+- **Waiting on Ali:** "OK merge" to main (then a new Windows run). (Picks, extras order, FFmpeg = no, keep the gate: all answered.)
 - **Later the same day:** Ali picked (see MOCKUPS.md). Combined page published: https://claude.ai/artifact/RpAC85W5vSYR6ZkXnEmhG7
   (`mockups/_phase56_combined.py` → `phase56_combined.html`). X2's note “like my mind app” was read as the mymind app
   (save anything, AI tags, card grid); EX2 asks Ali if he meant X5 instead.
@@ -43,7 +42,11 @@ Keep each entry short. A new session should know where to start within one minut
   OR4 + VI4 unticked. New options page: https://claude.ai/artifact/4iua7YBVZqMXXYQDGfRduK (`mockups/_phase56_likeclaude.py`).
   Passwords: the action gate refuses them today; WL2 would mean code (not the AI) fills a Windows-encrypted password.
 - **Then:** Ali picked (MOCKUPS.md); combined page https://claude.ai/artifact/MKZjAhwGUGcPGQhJ41meZW (`mockups/_likeclaude_combined.py`).
-- **Next step:** read Ali's LC ticks + VI4 answer on like_claude_combined; meanwhile the OK'd parts can start (X1 Sign documents options page first) → build exactly the parts he OKs (start with X1 Sign
+- **Then:** Ali OK'd LC1–LC9 and picked **VI4-N (no FFmpeg)**. Built: the gate keeps (PC5) and gains LC4 "OK the plan
+  once" (`press_plan`) and LC9 saved passwords on their own https site only (`save_password_site`,
+  `fill_saved_password`, `site_host`). action_gate 6/6; 10,000 + held-out 4242003: 0 wrong; 5 broken versions caught.
+  Lesson 105.
+- **Old next step (done):** read Ali's LC ticks + VI4 answer on like_claude_combined; meanwhile the OK'd parts can start (X1 Sign documents options page first) → build exactly the parts he OKs (start with X1 Sign
   documents screen if he OKs the order; PC control uses the parked action gate).
 - **Lesson:** Lessons 100–104. Process: `git fetch` before starting *and* before wrapping up (main had moved again).
 
