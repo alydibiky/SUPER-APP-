@@ -15,6 +15,17 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-09 (42) — Start with Windows: Ali said no; Task 22 archived
+- **Done:** Ali (after the plain-words explanation on https://claude.ai/artifact/AuEjsUPNs4gL7sLLRV7Q6J v2): "No, I
+  want it to open when I open it, not when Windows starts." Nothing starts with Windows. Task 22's code moved to
+  `archive/engine-service/` (README says why, and how to bring it back in one prompt); `pub mod service` and the
+  test-only quick-xml removed from `app/engine`. Engine `cargo test --release`: 193 passed / 0 failed (198 − the 5
+  archived service tests).
+- **Waiting on Ali:** OK2 for Excel (X1–X5: read the OneDrive folder on the laptop now, OD1; Microsoft sign-in
+  later only if needed, OD2). Task 16 build permission.
+- **Next step:** read Windows run 48304601498. Build Excel X1–X5 once Ali OKs.
+- **Lesson:** none new (archive only).
+
 ### 2026-12-09 (41) — Merged to main (Ali's OK); options page for engine start + Microsoft guide; Task 16 refused again
 - **Done:**
   - Ali: "ok merge" → main fast-forwarded to 210d3b9. Windows run https://github.com/alydibiky/SUPER-APP-/actions/runs/48304601498

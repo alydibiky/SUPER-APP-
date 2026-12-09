@@ -22,10 +22,6 @@ opus-pure = "=0.2.6"
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_SystemInformation", "Win32_System_Registry"] }
 
-# Tests only (not in the app): an independent XML reader to check the service's task XML. MIT, exact version.
-[dev-dependencies]
-quick-xml = "=0.42.0"
-
 [[bin]]
 name = "fake_llama"
 path = "src/bin/fake_llama.rs"
