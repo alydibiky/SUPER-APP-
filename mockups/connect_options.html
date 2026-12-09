@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connections to other apps: options</title>
+<meta name="claude:search" content="Options page with mock-ups for connecting the Super App to Gmail, Google Drive, Outlook, Excel on OneDrive and WhatsApp Business via MIT MCP servers; ask-before-send card; privacy per connection; desktop and phone; copy bar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+
+
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.13));--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:130px}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:26px;margin:48px 0 4px;line-height:1.2}
+.gd,.lead{color:var(--mute);margin:0;max-width:80ch}
+button{font:inherit;cursor:pointer}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.fact b{display:block;font-size:20px}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:8px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:21px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold);white-space:nowrap;flex:none}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 8px;max-width:80ch}
+.nums{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.num{border:1px solid var(--line);background:var(--win);border-radius:10px;padding:6px 10px;font-size:13px}
+.num b{font-size:16px;margin-inline-end:4px}
+.num.good b{color:var(--teal)}.num.bad b{color:var(--coral)}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.oh input:focus-visible,#copy:focus-visible,.themes button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.dv{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.cap{font-size:12px;color:var(--mute);margin:0 0 4px}
+/* the app window */
+.w{display:grid;grid-template-columns:56px 170px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{grid-row:1/3;background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff}
+.sd{background:var(--side);color:#dcecea;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.sd .nb{background:#e9b949;color:#1a1406;border-radius:9px;text-align:center;padding:7px;font-weight:600}
+.sd small{color:#8fb3b0;margin-top:8px;font-size:12px}
+.sd span{padding:6px 8px;border-radius:7px}
+.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:14px;display:flex;flex-direction:column;gap:10px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}
+.st b{color:var(--teal)}
+/* the phone */
+.ph{border:8px solid #0b1a1e;border-radius:30px;background:var(--glow);overflow:hidden;font-size:12px;box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.ph .pt{display:flex;justify-content:space-between;padding:6px 14px 2px;font-size:11px;color:var(--mute)}
+.ph .pb{background:var(--win);margin:4px;border-radius:18px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{border:0;border-radius:9px;padding:6px 12px;min-height:32px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap;display:inline-flex;align-items:center}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#copy{min-height:44px}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:24px;max-width:90ch}
+.themes{display:flex;gap:6px;margin-top:14px}.themes button{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:4px 12px;min-height:34px}
+.themes button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:var(--gold)}
+table.m{border-collapse:collapse;font-size:14px;margin-top:16px;background:var(--win);border-radius:12px;overflow:hidden;width:100%;max-width:900px}
+table.m th,table.m td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:start}
+table.m th{font-weight:600;color:var(--mute);font-size:13px}
+.tw{overflow-x:auto}
+@media(max-width:1000px){.dv{grid-template-columns:minmax(0,1fr)}.ph{max-width:330px}}
+@media(max-width:860px){.w{grid-template-columns:48px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(max-width:600px){.mn{padding:10px}.ln{grid-template-columns:minmax(0,1fr);gap:0}}
+
+
+
+.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.ac{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:9px;font-size:12.5px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.ac h5{margin:0;font-size:13.5px;display:flex;align-items:center;gap:6px;justify-content:space-between}
+.lg{display:inline-flex;width:22px;height:22px;border-radius:6px;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700;flex:none}
+.pill{display:inline-block;border-radius:999px;padding:0 8px;font-size:11px;border:1px solid var(--line);white-space:nowrap}
+.pill.on{border-color:var(--teal);color:var(--teal)}.pill.ask{border-color:var(--gold);color:var(--gold)}.pill.off{color:var(--mute)}
+.r{display:flex;gap:6px;align-items:baseline}.r>b{min-width:44px;font-size:11.5px;color:var(--mute);font-weight:600}
+.priv{font-size:11.5px;color:var(--mute);border-top:1px dashed var(--line);padding-top:4px}
+.askc{border:2px solid var(--gold);border-radius:14px;background:var(--win);padding:12px;display:flex;flex-direction:column;gap:7px;font-size:13px;max-width:520px}
+.askc h4{margin:0;font-size:15px}
+.mail{background:var(--soft);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:3px;font-size:12.5px}
+.mail .k{color:var(--mute);display:inline-block;min-width:58px}
+.att{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:12px;background:var(--win);width:fit-content}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl th,.tbl td{padding:6px 7px;border-bottom:1px solid var(--line);text-align:start;white-space:nowrap}
+.tbl th{color:var(--mute);font-weight:600;font-size:11.5px}
+.tw2{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--win)}
+.tl{display:flex;flex-direction:column;gap:5px;font-size:12.5px}
+.tl div{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:4px 0}
+.chat{display:flex;flex-direction:column;gap:8px;font-size:13px}
+.me{align-self:flex-end;background:var(--gold2);border-radius:12px 12px 2px 12px;padding:7px 10px;max-width:80%}
+.bot{background:var(--soft);border-radius:12px 12px 12px 2px;padding:7px 10px;max-width:90%}
+.sx{font-size:11px;color:var(--mute)}
+.chk{font-size:13px;margin-top:8px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win)}
+.chk.ok{border-color:var(--teal)}.chk.bad{border-color:var(--coral);color:var(--coral)}
+.grp{display:flex;flex-direction:column;gap:8px}
+
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+
+<h1>Connections to other apps: options</h1>
+<p class="lead">Letting the Super App read your mail and files in <b>Gmail, Google Drive, Outlook, Excel on OneDrive and WhatsApp Business</b>, and send only when you press Send. Three questions on one page: <b>which apps first</b> (AP), <b>how the Connections screen looks</b> (CN), and <b>the “ask before send” card</b> (AF). Sample: the quote Q-2026-0147 for Delta Steel Co. from the quotes page (not real). Tick what you like, add notes, then Copy my picks.</p>
+<div class="themes" role="group" aria-label="Theme"><button data-th="auto">Auto</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div>
+<div class="facts" id="facts"></div>
+<div id="checks"></div>
+<h2>AP · Which apps first (tick the ones you use)</h2>
+<p class="gd">Each one is connected through a small open-source helper (an “MCP server”, a plug that gives the AI tools for one app). Only MIT or Apache helpers, exact versions, a copy kept. What each may <b>read</b> and <b>send</b> is listed; sending always shows the AF card first. Suggested order: your files first (AP1), then the mail you really use (AP2 or AP3).</p>
+<div id="AP" class="grp"></div>
+<h2>CN · How the Connections screen looks</h2>
+<div id="CN" class="grp"></div>
+<h2>AF · The “ask before send” card (every send, every time)</h2>
+<p class="gd">Nothing leaves your PC by itself (your rule). When the AI wants to send anything, this card shows exactly what will go, to whom, from which account. Only your press sends it.</p>
+<div id="AF" class="grp"></div>
+<h2>Privacy, for every connection</h2>
+<div class="tw2" id="privacy"></div>
+<p class="sample" id="sample"></p>
+<p class="sample" id="ideas"></p>
+
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<script>
+{
+
+function initPicks(KEY,hint){
+ let ans={};try{ans=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ans))}catch(e){}};
+ const ORDER=[...document.querySelectorAll("[data-c]")].map(e=>e.dataset.c);
+ document.querySelectorAll("[data-c]").forEach(el=>{el.checked=!!ans[el.dataset.c]?.on;el.addEventListener("change",e=>{const c=e.target.dataset.c;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()})});
+ document.querySelectorAll("[data-n]").forEach(el=>{el.value=ans[el.dataset.n]?.note||"";el.addEventListener("input",e=>{const c=e.target.dataset.n;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()})});
+ const pickText=()=>ORDER.filter(k=>ans[k]&&(ans[k].on||ans[k].note)).map(k=>(ans[k].on?k:k+" (note only)")+(ans[k].note?": "+ans[k].note.trim():"")).join("\n");
+ function bar(){const t=pickText();document.getElementById("picked").textContent=t||hint;document.getElementById("copy").textContent="Copy my picks"}
+ document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||"No picks yet";const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{document.getElementById("copy").textContent="Copied ✓";setTimeout(bar,1500)},show)}catch(e){show()}});
+ let th="auto";try{th=localStorage.getItem(KEY+"_theme")||"auto"}catch(e){}
+ const setTh=v=>{if(v==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.dataset.theme=v;document.querySelectorAll("[data-th]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.th===v)));try{localStorage.setItem(KEY+"_theme",v)}catch(e){}};
+ document.querySelectorAll("[data-th]").forEach(b=>b.addEventListener("click",()=>setTh(b.dataset.th)));setTh(th);bar();
+}
+const optHTML=(c,title,rec,desc,desk,ph,nums="")=>`<div class="opt"><div class="oh"><label><input type="checkbox" data-c="${c}"> <span class="code">${c}</span> ${title}</label>${rec?'<span class="rec">Recommended</span>':""}</div><p class="od">${desc}</p>${nums}<div class="dv"><div><p class="cap">Desktop</p>${desk}</div><div><p class="cap">Phone (390 px)</p>${ph}</div></div><textarea class="note" data-n="${c}" placeholder="Note on ${c} (optional)" aria-label="Note for ${c}"></textarea></div>`;
+const win=(side,main,status="Engine <b>ready</b>")=>`<div class="w"><div class="rl"><i style="background:#946b00">S</i></div><div class="sd"><span class="nb">+ New session</span>${side}</div><div class="mn">${main}</div><div class="st"><span>${status}</span></div></div>`;
+const phone=(inner)=>`<div class="ph"><div class="pt"><span>09:10</span><span>Super App</span></div><div class="pb">${inner}</div></div>`;
+
+
+// apps: code, name, letter, colour, helper, licence, version, language, reads, sends, sign-in permissions, privacy, note
+const A=[
+ ["AP1","Excel and files on OneDrive","X","#0f7b3e","ms-365-mcp-server (Softeria)","MIT","0.202.0","Node",["Excel workbooks (sheets, cells)","files and folders in OneDrive"],["save a new file you approved (e.g. the quote PDF)"],"Files.Read · Files.ReadWrite only when you allow saving","Files stay on Microsoft's servers and your PC. The AI runs on your PC, so the file text goes nowhere else.","Your price lists and crane papers are probably already in Excel: the AI can answer from them and say which cell."],
+ ["AP2","Gmail","G","#c5221f","workspace-mcp (google_workspace_mcp)","MIT","2.10.0","Python",["emails and attachments (search, read)","labels"],["a reply or a new email, only after the AF card","a draft in Gmail (nothing sent)"],"gmail.readonly · gmail.send (send only when you allow sending)","Email text is read into the app on your PC; the AI on your PC reads it. Nothing is copied to any other server.","Good if your customers write to a Gmail address."],
+ ["AP3","Outlook mail","O","#0a64c2","ms-365-mcp-server (Softeria)","MIT","0.202.0","Node",["emails and attachments in Outlook / Microsoft 365","calendar (meetings, site visits)"],["a reply or a new email, only after the AF card"],"Mail.Read · Mail.Send (only when you allow sending) · Calendars.Read","Same as Gmail: read on your PC by the AI on your PC.","Good if the company mail is Outlook / Microsoft 365."],
+ ["AP4","Google Drive","D","#1a73e8","workspace-mcp (google_workspace_mcp)","MIT","2.10.0","Python",["Docs, Sheets and PDFs in Drive (search, read)"],["upload a file you approved (only files the app made)"],"drive.readonly · drive.file (only files the app created)","Read on your PC. The app can never change or delete your other Drive files.","Good if papers and contracts are kept in Drive."],
+ ["AP5","WhatsApp Business","W","#128c4a","Meta's official WhatsApp Cloud API, a small connector of our own","MIT (ours)","—","Rust",["nothing for now (reading needs a public web address, which a PC at home doesn't have)"],["a message or the quote PDF to a customer, only after the AF card","approved message templates (Meta's rule)"],"a WhatsApp Business account + a verified number (from Meta)","Messages go through Meta, as with the WhatsApp app. Your personal WhatsApp is never touched.","The ready-made WhatsApp helpers are one-person projects; we would write a small one ourselves (idea from whatsapp-business-mcp-server 1.1.0, MIT). Your WhatsApp voice notes already work today by sharing the file to the app."]
+].map(r=>({c:r[0],n:r[1],l:r[2],col:r[3],h:r[4],lic:r[5],v:r[6],lang:r[7],reads:r[8],sends:r[9],scopes:r[10],priv:r[11],why:r[12]}));
+const SAFE=["MIT","Apache-2.0","BSD-2-Clause","BSD-3-Clause","MIT (ours)"];
+const logo=a=>`<span class="lg" style="background:${a.col}">${a.l}</span>`;
+// sample state: AP1 + AP2 connected (read only), AP3/AP4/AP5 not connected
+const ST={AP1:"read",AP2:"read",AP3:"off",AP4:"off",AP5:"off"};
+const stPill=s=>s==="read"?'<span class="pill on">reading</span>':s==="send"?'<span class="pill on">reading</span> <span class="pill ask">sends after asking</span>':'<span class="pill off">not connected</span>';
+const card=(a,full=true,state=ST[a.c])=>`<div class="ac"><h5><span style="display:flex;gap:6px;align-items:center">${logo(a)}${a.n}</span>${stPill(state)}</h5><div class="r"><b>Reads</b><span>${a.reads.join("; ")}</span></div><div class="r"><b>Sends</b><span>${a.sends.join("; ")} <span class="pill ask">asks first</span></span></div>${full?`<div class="priv">🔒 ${a.priv}</div><div class="sx">${a.h} · ${a.lic}${a.v!=="—"?" · v"+a.v:""}</div>`:""}<div class="btns"><span class="btn${state==="off"?"":" g"}">${state==="off"?"Connect":"Disconnect"}</span></div></div>`;
+document.getElementById("AP").innerHTML=A.map(a=>optHTML(a.c,a.n,0,a.why,card(a,true,"off"),card(a,false,"off"))).join("");
+// the quote from the quotes page (Task 18)
+const Q={no:"Q-2026-0147",cu:"Delta Steel Co.",to:"Eng. Samir",mail:"samir@deltasteel.example",sub:28970000,disc:1448500,vat:3853010,total:31374510,dep:9412353}; // piasters
+const pz=p=>(p/100).toLocaleString("en",{minimumFractionDigits:2});
+const askCard=(short=false)=>`<div class="askc"><h4>Send this email?</h4>${short?`<span>To <b>${Q.to}</b> (${Q.cu}) from <b>you@gmail.com</b>: quote ${Q.no}, total <b>${pz(Q.total)} EGP</b>, 1 PDF.</span><span class="sx">▸ Show the whole email</span>`:`<div class="mail"><span><span class="k">From</span>you@gmail.com (Gmail)</span><span><span class="k">To</span>${Q.to} &lt;${Q.mail}&gt;</span><span><span class="k">Subject</span>Quote ${Q.no}: Terex AC 100, 17–22 Dec</span><span style="margin-top:4px">Dear ${Q.to},<br>Please find our quote ${Q.no} attached. Total ${pz(Q.total)} EGP including VAT; a 30 % deposit of ${pz(Q.dep)} EGP confirms the booking.<br>Best regards</span><span class="att">📎 ${Q.no}.pdf · 1 page</span></div><span class="sx">✓ total and deposit checked against the quote by code · the AI wrote the text; you can edit it</span>`}<div class="btns"><span class="btn">Send</span><span class="btn g">Edit</span><span class="btn g">Don't send</span></div></div>`;
+const side=`<span>Today</span><span>Customers</span><span>Quotes</span><span class="on">Connections</span><span>Settings</span>`;
+const CN=[
+ ["CN1","App cards",0,"One card per app: what it reads, what it can send (always asking first), privacy line, Connect/Disconnect. Simple and clear.",
+  win(side,`<div class="apps">${A.map(a=>card(a,true)).join("")}</div>`),phone(`<div class="apps">${A.slice(0,3).map(a=>card(a,false)).join("")}</div>`)],
+ ["CN2","Permission table",0,"One row per app, one column per right (read, make drafts, send, save files). Every “send” cell says “asks every time” and can't be set to send by itself. Precise; looks technical.",
+  win(side,`<div class="tw2"><table class="tbl"><thead><tr><th>App</th><th>Read</th><th>Drafts</th><th>Send</th><th>Save files</th></tr></thead><tbody>${A.map(a=>{const on=ST[a.c]!=="off";return`<tr><td>${logo(a)} ${a.n}</td><td>${on?"✓ on":"—"}</td><td>${a.c==="AP2"?(on?"off":"—"):"—"}</td><td>${on?'<span class="pill off">off</span>':"—"} <span class="sx">asks every time</span></td><td>${["AP1","AP4"].includes(a.c)?(on?"off":"—"):"—"}</td></tr>`}).join("")}</tbody></table></div>`),
+  phone(`<div class="tw2"><table class="tbl"><thead><tr><th>App</th><th>Read</th><th>Send</th></tr></thead><tbody>${A.map(a=>`<tr><td>${logo(a)}</td><td>${ST[a.c]!=="off"?"✓":"—"}</td><td>—</td></tr>`).join("")}</tbody></table></div>`)],
+ ["CN3","Connect when it's needed (from the chat)",0,"No set-up screen first. When you ask for something that needs an app, the chat offers to connect it, with only the right that task needs. The list in Settings shows what is connected.",
+  win(side,`<div class="chat"><div class="me">Send the Delta Steel quote to Eng. Samir</div><div class="bot">That needs your email. <b>Connect Gmail to send?</b> (It can send only after you check the email.)<div class="btns"><span class="btn">Connect Gmail</span><span class="btn g">Use Outlook</span><span class="btn g">Not now</span></div></div></div>`),
+  phone(`<div class="chat"><div class="me">Send the quote to Samir</div><div class="bot">Connect Gmail to send?<div class="btns"><span class="btn">Connect</span><span class="btn g">Not now</span></div></div></div>`)],
+ ["CN4","Read first, sending later",1,"Every app starts <b>read-only</b>. Sending is a second, separate step per app (“Allow sending, always asks”), so nothing can go out until you choose it, and even then each send shows the AF card. Under each app: what it read today and what it sent. Safest, and it matches “nothing is sent by itself”.",
+  win(side,`<div class="apps">${A.slice(0,2).map(a=>card(a,true)).join("")}<div class="ac"><h5>Step 2 for Gmail</h5><span>Sending is <b>off</b>. Turn it on only when you need it; every email still shows the card first.</span><div class="btns"><span class="btn">Allow sending (always asks)</span></div><div class="tl"><div><span>Today: read 14 emails, 2 attachments</span><span class="sx">08:55</span></div><div><span>Sent: nothing</span><span class="sx">—</span></div></div></div></div><p class="sx">+ 3 more apps, not connected (Outlook, Drive, WhatsApp Business)</p>`),
+  phone(`${card(A[1],false)}<div class="ac"><b>Sending: off</b><span class="btn">Allow sending (always asks)</span></div>`)],
+ ["CN5","Activity first",0,"The screen leads with a list of everything read and sent, newest first, per app, with “Disconnect” next to each app. Best for checking; less inviting to set up.",
+  win(side,`<div class="tl">${[["08:55","Gmail","read 14 emails, 2 attachments"],["08:54","Excel on OneDrive","read Price list 2026.xlsx (sheet Cranes)"],["Yesterday 17:20","Gmail","you sent: Quote Q-2026-0146 to Nile Cement Works (you pressed Send)"],["Yesterday 09:02","Excel on OneDrive","read Crane papers.xlsx"]].map(r=>`<div><span><b>${r[1]}</b> · ${r[2]}</span><span class="sx">${r[0]}</span></div>`).join("")}</div>`),
+  phone(`<div class="tl"><div><span><b>Gmail</b> · read 14 emails</span><span class="sx">08:55</span></div><div><span><b>Excel</b> · read Price list 2026.xlsx</span><span class="sx">08:54</span></div></div>`)]];
+document.getElementById("CN").innerHTML=CN.map(([c,t,rec,d,desk,ph])=>optHTML(c,t,rec,d,desk,ph)).join("");
+const AF=[
+ ["AF1","Full email shown",1,"The whole email, the attachment, the account it goes from, and Send / Edit / Don't send. You see exactly what goes.",askCard(),phone(askCard())],
+ ["AF2","Short line, open for the full email",0,"One line with who, what and the total; the full email opens with one press. Faster; easier to miss a mistake.",askCard(true),phone(askCard(true))]];
+document.getElementById("AF").innerHTML=AF.map(([c,t,rec,d,desk,ph])=>optHTML(c,t,rec,d,desk,ph)).join("");
+document.getElementById("privacy").innerHTML=`<table class="tbl"><thead><tr><th>App</th><th>Helper · licence · version</th><th>Sign-in permissions asked</th><th>Where your data goes</th><th>Disconnect</th></tr></thead><tbody>${A.map(a=>`<tr><td>${logo(a)} ${a.n}</td><td>${a.h} · ${a.lic}${a.v!=="—"?" · "+a.v:""} (${a.lang})</td><td style="white-space:normal;min-width:220px">${a.scopes}</td><td style="white-space:normal;min-width:260px">${a.priv} The sign-in key is kept in Windows' locked store (Credential Manager), never in a file.</td><td>removes the key here and at ${a.c==="AP5"?"Meta":a.lang==="Python"?"Google":"Microsoft"}</td></tr>`).join("")}</tbody></table>`;
+// checks
+const sendBtns=[...document.querySelectorAll(".btn")].filter(b=>b.textContent.trim()==="Send");
+const checks=[
+ [A.every(a=>SAFE.includes(a.lic)),`all ${A.length} helpers are MIT/Apache/BSD (${[...new Set(A.map(a=>a.lic))].join(", ")})`],
+ [A.filter(a=>a.v!=="—").every(a=>/^\d+\.\d+\.\d+$/.test(a.v)),"every outside helper has an exact version"],
+ [A.every(a=>a.reads.length&&a.sends.length&&a.priv&&a.scopes),"every app lists what it reads, what it sends, its permissions and its privacy note"],
+ [sendBtns.length>0&&sendBtns.every(b=>b.closest(".askc")),`every “Send” button on the page (${sendBtns.length}) is inside an ask-before-send card`],
+ [Q.sub-Q.disc+Q.vat===Q.total&&Q.total===31374510&&Math.round(Q.total*0.3)===Q.dep,`the card's total ${pz(Q.total)} = ${pz(Q.sub)} − ${pz(Q.disc)} + VAT ${pz(Q.vat)}, deposit 30 % = ${pz(Q.dep)} (same as the quotes page)`]];
+document.getElementById("checks").innerHTML=checks.map(([ok,t])=>`<div class="chk ${ok?"ok":"bad"}">${ok?"✓":"✗"} ${t}</div>`).join("");
+document.getElementById("facts").innerHTML=[["Apps",`${A.length} options`],["Helpers",`${new Set(A.map(a=>a.h)).size} (all MIT)`],["Sends by itself","never"]].map(([a,b])=>`<div class="fact">${a}<b style="font-size:15px">${b}</b></div>`).join("");
+document.getElementById("sample").textContent="Sample: the quote, customer and email address are made up (deltasteel.example is not a real address). Reading counts (14 emails, 2 attachments) are sample numbers. Versions checked on npm and PyPI on 8 Dec 2026.";
+document.getElementById("ideas").textContent="Helpers checked (licence from the package registry): workspace-mcp 2.10.0 (taylorwilsdon/google_workspace_mcp, MIT, Python): Gmail, Drive, Calendar, Docs, Sheets. ms-365-mcp-server 0.202.0 (Softeria, MIT, Node): Outlook, OneDrive, Excel, Calendar. Not picked: @modelcontextprotocol/server-gdrive (archived), Gmail-autoauth (ISC, last update Aug 2025), WhatsApp helpers on npm (one-person projects, e.g. whatsapp-business-mcp-server 1.1.0 MIT, used only as an idea), and anything for personal WhatsApp (against WhatsApp's rules). Open point: the Microsoft helper needs Node.js (~30 MB) shipped with the app, or the same few calls written in Rust/Python; to decide when we build.";
+initPicks("connect_picks","Tick the apps (AP), one screen (CN) and one card (AF), add notes, then press Copy.");
+
+}
+</script>
+</body>
+</html>

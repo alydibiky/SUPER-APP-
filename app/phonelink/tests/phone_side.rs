@@ -243,3 +243,23 @@ fn small_rules() {
     assert_eq!(c.mine.asks.len(), 1, "the other files still open");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The phone keeps one word index (Task 19); it must never answer from libraries that changed (2026-12-09).
+#[test]
+fn the_index_follows_the_libraries() {
+    use superapp_phonelink::offline::words;
+    let dir = std::env::temp_dir().join(format!("sa_phone_index_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut c = PhoneCore::open(&dir);
+    let lib = |name: &str, text: &str| json!({"name": name, "passages": [{"book": "Manual", "page": "7", "text": text, "words": words(text)}]});
+    let sync = |libs: Vec<Value>, names: Vec<&str>| vec![json!({"saved": {"updated_ms": 0, "chats": [], "libs": libs}, "libraries": names})];
+    assert!(c.on_sync(sync(vec![lib("A", "outrigger pressure 210 bar")], vec!["A"]), 1));
+    assert_eq!(c.search("outrigger", None).len(), 1);
+    // a new copy of A with other words: the old words are gone, the new ones are found
+    assert!(c.on_sync(sync(vec![lib("A", "boom angle 65 degrees")], vec!["A"]), 2));
+    assert!(c.search("outrigger", None).is_empty(), "answered from the old index");
+    assert_eq!(c.search("boom angle", None)[0].page, "7");
+    c.drop_lib("A");
+    assert!(c.search("boom", None).is_empty(), "a removed library is still searched");
+    let _ = std::fs::remove_dir_all(&dir);
+}

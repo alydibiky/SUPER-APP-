@@ -231,7 +231,8 @@ fn remove_dir(d: &Path) -> std::io::Result<()> {
 }
 
 /// Reads a pipe to the end, keeping at most `cap` bytes (the rest is read and dropped, so the
-/// program never blocks on a full pipe). Returns (text, was cut).
+/// program never blocks on a full pipe). Returns (text, was cut). Line ends come back as "\n" on
+/// every computer (Windows writes "\r\n"), so the AI, the checks and the tests see the same text.
 pub(crate) fn read_capped(mut r: impl std::io::Read, cap: usize) -> (String, bool) {
     let mut kept = Vec::new();
     let mut buf = [0u8; 8192];
@@ -242,5 +243,8 @@ pub(crate) fn read_capped(mut r: impl std::io::Read, cap: usize) -> (String, boo
         if n > room { cut = true; }
         kept.extend_from_slice(&buf[..n.min(room)]);
     }
-    (String::from_utf8_lossy(&kept).into_owned(), cut)
+    (one_line_end(&String::from_utf8_lossy(&kept)), cut)
 }
+
+/// "\r\n" (Windows) → "\n". A lone "\r" (a progress line that rewrites itself) is kept.
+pub fn one_line_end(s: &str) -> String { s.replace("\r\n", "\n") }

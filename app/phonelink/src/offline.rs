@@ -125,34 +125,64 @@ pub fn words(s: &str) -> Vec<String> {
     out
 }
 
+/// The word index (Task 19): word → the passages that hold it, built once when the saved copy is loaded, so a
+/// search reads only the lists of the words asked instead of every word of every passage (50,000 passages:
+/// 176 ms → about 1 ms per search, measured in tests/offline_search_big.rs). Each passage is listed once per word.
+#[derive(Clone, Debug, Default)]
+pub struct Index { post: std::collections::HashMap<String, Vec<(u32, u32)>> }
+
+impl Index {
+    pub fn new(saved: &Saved) -> Self {
+        let mut post: std::collections::HashMap<String, Vec<(u32, u32)>> = Default::default();
+        for (li, l) in saved.libs.iter().enumerate() {
+            for (pi, p) in l.passages.iter().enumerate() {
+                for w in &p.words {
+                    let v = post.entry(w.clone()).or_default();
+                    if v.last() != Some(&(li as u32, pi as u32)) { v.push((li as u32, pi as u32)); }
+                }
+            }
+        }
+        Self { post }
+    }
+}
+
 /// Search the saved libraries (all, or one by name), weighing words the way the laptop's library does
 /// (library.py `op_search`): a word counts log(passages / passages that have it), so a word the library never holds
 /// ("where", "صفحة") counts for nothing and a rare one counts most. A passage's score is the share of the question's
 /// weight it holds (shown as a percentage); best first, then the order of the books. At most `max` hits.
-pub fn search(saved: &Saved, question: &str, lib: Option<&str>, max: usize) -> Vec<Hit> {
+/// `index` must be `Index::new(saved)` of this same copy (build it again whenever the copy changes).
+pub fn search_in(saved: &Saved, index: &Index, question: &str, lib: Option<&str>, max: usize) -> Vec<Hit> {
     let mut q = words(question);
     q.sort(); q.dedup();
-    let libs: Vec<&SavedLib> = saved.libs.iter().filter(|l| lib.is_none_or(|n| n == l.name)).collect();
-    let total: usize = libs.iter().map(|l| l.passages.len()).sum();
+    let chosen: Vec<bool> = saved.libs.iter().map(|l| lib.is_none_or(|n| n == l.name)).collect();
+    let total: usize = saved.libs.iter().zip(&chosen).filter(|(_, c)| **c).map(|(l, _)| l.passages.len()).sum();
     if q.is_empty() || total == 0 { return vec![]; }
-    let weight: Vec<f64> = q.iter().map(|w| {
-        let have = libs.iter().flat_map(|l| &l.passages).filter(|p| p.words.iter().any(|x| x == w)).count();
-        if have == 0 { 0.0 } else { ((total as f64 + 1.0) / (have as f64 + 0.5)).ln() }
-    }).collect();
+    let empty = vec![];
+    let lists: Vec<Vec<(u32, u32)>> = q.iter().map(|w| index.post.get(w).unwrap_or(&empty).iter().copied().filter(|(li, _)| chosen[*li as usize]).collect()).collect();
+    let weight: Vec<f64> = lists.iter().map(|v| if v.is_empty() { 0.0 } else { ((total as f64 + 1.0) / (v.len() as f64 + 0.5)).ln() }).collect();
     let full: f64 = weight.iter().sum();
     if full <= 0.0 { return vec![]; }
-    let mut hits = vec![];
-    for l in &libs {
-        for p in &l.passages {
-            let got: f64 = q.iter().zip(&weight).filter(|(w, _)| p.words.iter().any(|x| x == *w)).map(|(_, v)| v).sum();
-            if got > 0.0 {
-                hits.push(Hit { lib: l.name.clone(), book: p.book.clone(), page: p.page.clone(), text: p.text.clone(), score: (got / full * 100.0).round() as usize });
-            }
-        }
+    // add each word's weight in the question's order, exactly as the full scan did, so the sums are the same.
+    // One slot per passage (all libraries in order), so the slots are already in library-then-page order.
+    let start: Vec<usize> = saved.libs.iter().scan(0, |n, l| { let s = *n; *n += l.passages.len(); Some(s) }).collect();
+    let mut got = vec![0.0f64; saved.libs.iter().map(|l| l.passages.len()).sum()];
+    for (v, wt) in lists.iter().zip(&weight) {
+        for (li, pi) in v { got[start[*li as usize] + *pi as usize] += wt; }
     }
-    hits.sort_by(|a, b| b.score.cmp(&a.score));
-    hits.truncate(max);
-    hits
+    let mut best: Vec<(usize, usize)> = got.iter().enumerate().filter(|(_, g)| **g > 0.0).map(|(k, g)| (k, (g / full * 100.0).round() as usize)).collect();
+    // stable: equal scores keep the book order. Only the kept ones get their text copied.
+    best.sort_by_key(|x| std::cmp::Reverse(x.1));
+    best.truncate(max);
+    best.into_iter().map(|(k, score)| {
+        let li = start.partition_point(|s| *s <= k) - 1;
+        let (l, p) = (&saved.libs[li], &saved.libs[li].passages[k - start[li]]);
+        Hit { lib: l.name.clone(), book: p.book.clone(), page: p.page.clone(), text: p.text.clone(), score }
+    }).collect()
+}
+
+/// One search with no index kept (builds it for this one question). For many searches keep an `Index`.
+pub fn search(saved: &Saved, question: &str, lib: Option<&str>, max: usize) -> Vec<Hit> {
+    search_in(saved, &Index::new(saved), question, lib, max)
 }
 
 /// Megabytes the copy takes on the phone (the settings line: "On the phone: 96.9 MB").

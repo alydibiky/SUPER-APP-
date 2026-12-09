@@ -81,6 +81,9 @@ pub struct PhoneCore {
     pub saved: Saved,
     pub queue: Queue,
     pub mine: Mine,
+    /// The word index of `saved.libs` (Task 19), built at the first search and dropped whenever the libraries
+    /// change (`on_sync`, `drop_lib`). Change `saved.libs` only through those two.
+    index: std::sync::Mutex<Option<offline::Index>>,
 }
 
 /// What one round learned about the line (U4). `Quiet`: nothing needed sending this round, so nothing was
@@ -124,6 +127,7 @@ impl PhoneCore {
             saved: read_or_default(&dir.join("saved.json")),
             queue: read_or_default(&dir.join("queue.json")),
             mine: read_or_default(&dir.join("mine.json")),
+            index: Default::default(),
         }
     }
 
@@ -294,6 +298,7 @@ impl PhoneCore {
             if let Some(k) = self.mine.keep.iter_mut().find(|k| k.name == l.name) { k.total = l.passages.len() as u64; k.next = None; }
             self.saved.libs.push(l);
         }
+        *self.index.get_mut().unwrap_or_else(|e| e.into_inner()) = None;
         self.mine.libs_there = p["libraries"].as_array().into_iter().flatten().filter_map(|n| n.as_str()).map(|n| (n.to_string(), n.to_string())).collect();
         self.mine.last_sync_ms = now;
         self.keep();
@@ -314,6 +319,7 @@ impl PhoneCore {
 
     pub fn drop_lib(&mut self, id: &str) {
         self.saved.libs.retain(|l| l.name != id);
+        *self.index.get_mut().unwrap_or_else(|e| e.into_inner()) = None;
         self.mine.keep.retain(|k| k.id != id);
         self.mine.chose = true;
         self.keep();
@@ -338,7 +344,10 @@ impl PhoneCore {
         out
     }
 
-    pub fn search(&self, q: &str, lib: Option<&str>) -> Vec<Hit> { offline::search(&self.saved, q, lib, 20) }
+    pub fn search(&self, q: &str, lib: Option<&str>) -> Vec<Hit> {
+        let mut idx = self.index.lock().unwrap_or_else(|e| e.into_inner());
+        offline::search_in(&self.saved, idx.get_or_insert_with(|| offline::Index::new(&self.saved)), q, lib, 20)
+    }
 
     /// "Waiting to send · 3" and "2 voice notes written · 1 answer ready" (U7).
     pub fn waiting(&self) -> usize { self.queue.open() }

@@ -7,6 +7,7 @@
 //! - `http`: a tiny HTTP client for 127.0.0.1.
 //! - `router`: loads and unloads models through llama-server's router mode, following `memory`'s plan.
 //! - `supervisor`: starts the server, watches it, restarts it, and records what happened.
+//! - `service`: the engine as a quiet Windows background task (per-user Scheduled Task): the exact XML, start and undo steps.
 //! - `status`: turns what happened into the one line the app shows ("Engine ready").
 //!
 //! Ideas from llama-swap (MIT, LRU unloading with TTL) and Jan's tauri-plugin-llamacpp (Apache-2.0, process lifecycle).
@@ -32,6 +33,7 @@ pub mod memory;
 pub mod probe;
 pub mod rng;
 pub mod router;
+pub mod service;
 pub mod skills;
 pub mod speech;
 pub mod status;

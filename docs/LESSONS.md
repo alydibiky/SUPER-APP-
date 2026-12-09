@@ -4683,3 +4683,47 @@ link test checks "wifi" on both ends. Laptop status bar: 10,000 + held-out 10,00
 6. **Terms:** licence / رخصة (شروط استخدام الكود) · open source / كود مفتوح · permissive / رخصة سمحة (خد واستخدم
    واذكر اسمي) · copyleft / رخصة "لازم تفتح كودك إنت كمان" · SPDX / طريقة موحّدة لكتابة اسم الرخصة · checksum
    (SHA-256) / بصمة الملف · dependency / مكتبة البرنامج معتمد عليها
+
+## Lesson 94 — Two ways to end a line, and a phone index (طريقتين لآخر السطر، وفهرس للموبايل)
+
+1. **Analogy:** two typists. One presses Enter and the paper moves up a line ("\n"). The other also pushes the
+   carriage back to the left first ("\r\n"), like an old typewriter. Same words on the page, but a strict checker
+   comparing letter by letter says the pages differ.
+   **Real:** Python on Windows writes "\r\n" at the end of every printed line and every text file; on Linux it
+   writes "\n". The code box ran the AI's code fine on Windows, but its output came back as "1176.67\r\n", so 5
+   Windows tests failed (run 48187221462). Fixed in the one shared place, the box itself:
+   - `runner.py` (inside the box) sets print and text files to "\n" on every computer. A file that asks for its own
+     ending (`newline=`) keeps it;
+   - `read_capped` (Rust, where the box output is read) turns any "\r\n" left into "\n", as a second net.
+   **Second part, the phone index:** like the index at the back of a book. Before, a search on the phone read every
+   word of every saved page for each word asked: slow with 50,000 pages. Now the phone builds the index once
+   (word → the pages that have it) and a search just looks up the words.
+2. **Key code:**
+   ```python
+   for _s in (sys.stdout, sys.stderr):
+       _s.reconfigure(newline="\n")        # print: "\n" on Windows too
+   def _open_one_end(file, mode="r", ..., newline=None, ...):
+       if newline is None and "b" not in mode and any(c in mode for c in "wax"):
+           newline = "\n"                  # text files written by the AI's code: "\n"
+       return _open(file, mode, ..., newline, ...)   # newline= given by the code → kept
+   builtins.open = io.open = _open_one_end
+   ```
+   ```rust
+   pub fn one_line_end(s: &str) -> String { s.replace("\r\n", "\n") }  // a lone "\r" (progress line) is kept
+   ```
+3. **Safety:** nothing about the box's walls changed: it still can't reach the internet, other programs or Ali's
+   files. Saved files are now the same bytes on Windows and Linux, so the checks (money, totals) see the same text
+   everywhere. The phone index gives exactly the same results as before: the test runs the old full search next to
+   it on thousands of questions and they must match (a broken index was tried on purpose and caught).
+4. **How it looks:**
+   ```
+   AI's code ──print──► runner.py ("\n") ──pipe──► read_capped ("\r\n"→"\n") ──► chat + checks
+   phone: saved pages ──once──► index {word → pages}   question ──► look up 3 words ──► top 10 (0.6 ms)
+   ```
+   Numbers (this cloud box, not the phone): slowest 5 % of searches at 50,000 pages 176 ms → 0.6 ms; memory
+   111.8 → 145.9 MB (the index costs 34 MB at 50,000 pages).
+5. **Practice task:** in Python, run `open("a.txt","w").write("x\n")` then `print(open("a.txt","rb").read())`.
+   On Linux you see `b'x\n'`. What would Windows show without our fix?
+6. **Terms:** line ending / نهاية السطر · carriage return ("\r") / رجوع أول السطر · newline ("\n") / سطر جديد ·
+   pipe / الماسورة اللي بيعدّي فيها الكلام بين برنامجين · index / فهرس · reference test / اختبار بنقارن فيه بالطريقة
+   القديمة المضمونة
