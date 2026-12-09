@@ -35,7 +35,7 @@ Keep each entry short. A new session should know where to start within one minut
   - **Task 22 code brought onto main:** `app/engine/src/service.rs` + `tests/service.rs` (5/5 pass), `quick-xml =0.42.0`
     for tests only. Licence check still passes (444 parts, 0 not safe).
 - **Tests:** codebox 11 passed / 1 ignored (bwrap had to be installed in this new container); phonelink all pass;
-  engine service 5/5; desktop: see the result line added below.
+  engine 198 passed / 0 failed (incl. service 5/5); desktop `cargo test` 277 passed / 0 failed (code_chat 9/9 on Linux; Windows is the real check).
 - **Not done / blocked:**
   - Task 16 (Jais-ASR measure): building the patched speech server was refused by the permission check. Needs Ali's OK.
   - Task 22 still open: the app's `--engine-service` start (no window), and a Settings switch "Start the engine with
@@ -48,7 +48,8 @@ Keep each entry short. A new session should know where to start within one minut
     reads the saved copy).
 - **Waiting on Ali:** picks on the 5 pages (FL, QT, CR, DB, AP/CN/AF); OK for Task 16's build; the open points in
   each helper note (where fleet data comes from, Egypt e-invoice (ETA), Node for the Microsoft helper).
-- **Next step:** read the new Windows run. If green, give Ali the installer link. If red, read the job log first.
+- **Not pushed to main yet:** the push to main (which starts the Windows build) was refused by the permission check; it needs Ali's OK. Work is on `claude/windows-line-endings` and `ccr-f1e0b890-sxka2i`.
+- **Next step:** with Ali's OK, merge `claude/windows-line-endings` into main, then read the Windows run. If green, give Ali the installer link. If red, read the job log first.
 - **Lesson:** Lesson 90 — Two ways to end a line, and a phone index.
 
 ### 2026-12-08 (38) — Open-source licences list built and checked; options page for 2 small screens
