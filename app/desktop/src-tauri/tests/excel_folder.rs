@@ -88,7 +88,9 @@ fn names(r: &mut R, od: &Path, out: &Path, good: &[&str]) -> (String, String) {
 /// spreadsheet inside the folder (no "./" or "..", no links, no temp or hidden files).
 fn allowed(name: &str, good: &[&str]) -> bool {
     let n = name.trim().replace('\\', "/");
-    good.contains(&n.as_str())
+    // Windows finds "PRICE LIST 2026.XLSX" as "Price list 2026.xlsx" (its names ignore case); Linux doesn't.
+    // Test rule corrected openly after Windows run 48325118655 (the app was right: still inside, still a spreadsheet).
+    if cfg!(windows) { good.iter().any(|g| g.to_lowercase() == n.to_lowercase()) } else { good.contains(&n.as_str()) }
 }
 
 fn run(seed: u64, n: u64) -> (u64, Vec<String>, usize) {
