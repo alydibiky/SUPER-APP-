@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Folder organizer: options</title>
+<meta name="claude:search" content="Options page for a folder organizer that sorts a messy Downloads folder by type, date, project or your own rules, shows the plan first, never deletes and can undo. Mock-ups show 60 files and their sizes before and after.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE a product mock-up page in the app's agreed look (N5, same as shortcut_options.html)
+   IDEA a tidy-up crew that shows the plan on paper first and never throws anything away
+   PICTURE each option drawn as the real app screen (desktop + phone), Ali's own examples
+   COLOUR and TYPE N5: white glass + gold by day, Nile teal-black by night; coral = needs Ali / risky; IBM Plex Sans (+ Arabic)
+   LAYOUT question groups, each option = checkbox header + facts + mock-ups + note; sticky picks bar */
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.13));--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:130px}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:26px;margin:48px 0 4px;line-height:1.2}
+.gd,.lead{color:var(--mute);margin:0;max-width:80ch}
+button{font:inherit;cursor:pointer}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}.fact b{display:block;font-size:20px}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:8px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:21px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold);white-space:nowrap;flex:none}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 8px;max-width:80ch}
+.nums{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.num{border:1px solid var(--line);background:var(--win);border-radius:10px;padding:6px 10px;font-size:13px}.num b{font-size:16px;margin-inline-end:4px}
+.num.good b{color:var(--teal)}.num.bad b{color:var(--coral)}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.oh input:focus-visible,#copy:focus-visible,.themes button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.dv{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:start}
+.cap{font-size:12px;color:var(--mute);margin:0 0 4px}
+.w{display:grid;grid-template-columns:48px 150px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px;min-height:260px}
+.rl{grid-row:1/3;background:var(--rail)}
+.sd{background:var(--side);color:#dcecea;padding:12px 10px;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.sd span{padding:5px 8px;border-radius:7px}.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:14px;display:flex;flex-direction:column;gap:10px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}.st b{color:var(--teal)}
+.ph{border:8px solid #0b1a1e;border-radius:30px;background:var(--glow);overflow:hidden;font-size:12px;box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.ph .pt{display:flex;justify-content:space-between;padding:6px 14px 2px;font-size:11px;color:var(--mute)}
+.ph .pb{background:var(--win);margin:4px;border-radius:18px;padding:8px;display:flex;flex-direction:column;gap:6px;min-height:230px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{border:0;border-radius:9px;padding:6px 12px;min-height:32px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap;display:inline-flex;align-items:center}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}.btn.r{background:var(--coral);color:#fff}
+.bub{border-radius:12px;padding:7px 10px;max-width:92%;line-height:1.5}.bub.me{background:var(--gold2);align-self:flex-end}.bub.ai{background:var(--soft)}
+.ar{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",sans-serif}
+.card{border:1px solid var(--line);border-radius:12px;padding:9px 11px;background:var(--win);display:flex;flex-direction:column;gap:6px}
+.card.ask{border-color:var(--gold);background:var(--gold2)}.card.warn{border-color:var(--coral);background:var(--coral2)}
+.row{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}
+.chip{border:1px solid var(--teal);color:var(--teal);border-radius:999px;padding:1px 9px;font-size:12px;white-space:nowrap}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.del{color:var(--coral);text-decoration:line-through}.add{color:var(--teal)}
+table.m{border-collapse:collapse;font-size:13px;width:100%}table.m th,table.m td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
+table.m th{font-weight:600;color:var(--mute);font-size:12px}table.m td.n{text-align:end;white-space:nowrap}
+.tw{overflow-x:auto}
+details.rs{margin-top:40px;background:var(--win);border:1px solid var(--line);border-radius:12px;padding:12px 16px}details.rs summary{font-weight:600;cursor:pointer;font-size:18px}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#copy{min-height:44px}#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:24px;max-width:90ch}
+.themes{display:flex;gap:6px;margin-top:14px}.themes button{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:4px 12px;min-height:34px}
+.themes button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:var(--gold)}
+.ord{width:64px;min-height:40px;font:16px inherit;font-family:inherit;border:1px solid var(--line);border-radius:8px;background:var(--win);color:var(--ink);padding:4px 8px}
+@media(max-width:1000px){.dv{grid-template-columns:minmax(0,1fr)}.ph{max-width:300px}}
+@media(max-width:760px){.w{grid-template-columns:40px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(prefers-reduced-motion:no-preference){.opt{transition:background .2s}}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <h1>Tidying a messy folder</h1>
+  <p class="lead">FULL_PLAN §8: shows the plan first, keeps an undo log, <b>never deletes</b>. The engine is already built and tested (plan → apply → undo: 10,000 folders, 0 files lost). Three choices: <b>O</b> how files are sorted, <b>V</b> how the plan is shown, <b>U</b> how you undo. Example: your Downloads folder, 60 files, 900.0 MB.</p>
+  <div class="themes" role="group" aria-label="Theme"><button data-th="auto">Auto</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div>
+  <div class="facts"><div class="fact"><b>Example</b>Downloads: 60 files, 900.0 MB</div><div class="fact"><b>Never</b>deletes or overwrites (“name (2).pdf”)</div><div class="fact"><b>Skipped and said</b>files open in another program, links</div></div>
+  <h2>O · How the files are sorted</h2><p class="gd">Only the files directly in the folder are moved, into new folders inside it.</p><div class="opt"><div class="oh"><label><input type="checkbox" data-c="O1"> <span class="code">O1</span> By type</label><span class="rec">Recommended</span></div>
+<p class="od">PDFs, Images, Documents, Spreadsheets, Videos, Archives, Installers, Other.</p><div class="nums"><span class="num "><b>14</b>PDFs</span><span class="num "><b>22</b>Images</span><span class="num "><b>7</b>Documents</span><span class="num "><b>6</b>Spreadsheets</span></div><div class="dv"><div><p class="cap">Desktop</p><div class="w"><div class="rl"></div><div class="sd"><span class="">Chat</span><span class="">Libraries</span><span class="">PDF</span><span class="">Transcriber</span><span class="">Automations</span><span class="on">Files</span><span class="">Settings</span></div><div class="mn"><div class="card"><b>Downloads after: 60 files in 8 folders</b><div class="row"><span>📁 PDFs</span><span>14 files · 52.6 MB</span></div><div class="row"><span>📁 Images</span><span>22 files · 88.0 MB</span></div><div class="row"><span>📁 Documents</span><span>7 files · 3.5 MB</span></div><div class="row"><span>📁 Spreadsheets</span><span>6 files · 1.8 MB</span></div><div class="row"><span>📁 Videos</span><span>3 files · 412.0 MB</span></div><div class="row"><span>📁 Archives</span><span>4 files · 96.4 MB</span></div><div class="row"><span>📁 Installers</span><span>2 files · 245.0 MB</span></div><div class="row"><span>📁 Other</span><span>2 files · 0.7 MB</span></div></div></div><div class="st">Engine <b>ready</b> · Big brain loaded · Phone <b>on Wi-Fi</b></div></div></div></div>
+<textarea class="note" data-n="O1" placeholder="Your note on O1 (optional)" aria-label="Note on O1"></textarea></div><div class="opt"><div class="oh"><label><input type="checkbox" data-c="O2"> <span class="code">O2</span> By date</label></div>
+<p class="od">Year → month of each file (2026 → 12 …).</p><div class="dv"><div><p class="cap">Desktop</p><div class="w"><div class="rl"></div><div class="sd"><span class="">Chat</span><span class="">Libraries</span><span class="">PDF</span><span class="">Transcriber</span><span class="">Automations</span><span class="on">Files</span><span class="">Settings</span></div><div class="mn"><div class="card"><b>Downloads after</b><div class="row"><span>📁 2026 › 12</span><span>31 files</span></div><div class="row"><span>📁 2026 › 11</span><span>18 files</span></div><div class="row"><span>📁 2026 › 10</span><span>11 files</span></div></div></div><div class="st">Engine <b>ready</b> · Big brain loaded · Phone <b>on Wi-Fi</b></div></div></div></div>
+<textarea class="note" data-n="O2" placeholder="Your note on O2 (optional)" aria-label="Note on O2"></textarea></div><div class="opt"><div class="oh"><label><input type="checkbox" data-c="O3"> <span class="code">O3</span> By project, crane or site</label></div>
+<p class="od">The AI reads names (and the first page of PDFs) to group by project; anything it isn't sure of stays where it is.</p><div class="nums"><span class="num "><b>19</b>Sokhna site</span><span class="num "><b>11</b>Delta Steel</span><span class="num "><b>8</b>Nile Cement</span><span class="num "><b>22</b>Not sure (left in place)</span></div><div class="dv"><div><p class="cap">Desktop</p><div class="w"><div class="rl"></div><div class="sd"><span class="">Chat</span><span class="">Libraries</span><span class="">PDF</span><span class="">Transcriber</span><span class="">Automations</span><span class="on">Files</span><span class="">Settings</span></div><div class="mn"><div class="card"><b>Downloads after</b><div class="row"><span>📁 Sokhna site</span><span>19 files · 301.2 MB</span></div><div class="row"><span>📁 Delta Steel</span><span>11 files · 40.3 MB</span></div><div class="row"><span>📁 Nile Cement</span><span>8 files · 22.5 MB</span></div><div class="row"><span>📁 Not sure (left in place)</span><span>22 files · 536.0 MB</span></div></div></div><div class="st">Engine <b>ready</b> · Big brain loaded · Phone <b>on Wi-Fi</b></div></div></div></div>
+<textarea class="note" data-n="O3" placeholder="Your note on O3 (optional)" aria-label="Note on O3"></textarea></div><div class="opt"><div class="oh"><label><input type="checkbox" data-c="O4"> <span class="code">O4</span> Your own rules</label></div>
+<p class="od">“Names with quote or عرض سعر → Quotes; ونش, AC100 → Cranes; else leave”. Saved and used again.</p><div class="dv"><div><p class="cap">Desktop</p><div class="w"><div class="rl"></div><div class="sd"><span class="">Chat</span><span class="">Libraries</span><span class="">PDF</span><span class="">Transcriber</span><span class="">Automations</span><span class="">Files</span><span class="on">Settings</span></div><div class="mn"><div class="card"><b>My sorting rules</b><div class="row"><span>quote · عرض سعر</span><span>→ Quotes</span></div><div class="row"><span>ونش · AC100 · site</span><span>→ Cranes</span></div><div class="row"><span>everything else</span><span>→ leave</span></div></div></div><div class="st">Engine <b>ready</b> · Big brain loaded · Phone <b>on Wi-Fi</b></div></div></div></div>
+<textarea class="note" data-n="O4" placeholder="Your note on O4 (optional)" aria-label="Note on O4"></textarea></div><h2>V · How the plan is shown</h2><p class="gd">Nothing moves until you press “Do it”.</p><div class="opt"><div class="oh"><label><input type="checkbox" data-c="V1"> <span class="code">V1</span> Folders before → after</label><span class="rec">Recommended</span></div>
+<p class="od">The folder as it is, and as it will be, side by side, with counts and sizes.</p><div class="dv"><div><p class="cap">Desktop</p><div class="w"><div class="rl"></div><div class="sd"><span class="">Chat</span><span class="">Libraries</span><span class="">PDF</span><span class="">Transcriber</span><span class="">Automations</span><span class="on">Files</span><span class="">Settings</span></div><div class="mn"><div class="row" style="align-items:start"><div class="card" style="flex:1"><b>Now</b><span>📁 Downloads · 60 files · 900.0 MB</span></div><div class="card" style="flex:2"><b>After</b><div class="row"><span>📁 PDFs</span><span>14 files · 52.6 MB</span></div><div class="row"><span>📁 Images</span><span>22 files · 88.0 MB</span></div><div class="row"><span>📁 Documents</span><span>7 files · 3.5 MB</span></div><div class="row"><span>📁 Spreadsheets</span><span>6 files · 1.8 MB</span></div><div class="row"><span>📁 Videos</span><span>3 files · 412.0 MB</span></div><div class="row"><span>📁 Archives</span><span>4 files · 96.4 MB</span></div><div class="row"><span>📁 Installers</span><span>2 files · 245.0 MB</span></div><div class="row"><span>📁 Other</span><span>2 files · 0.7 MB</span></div></div></div><div class="btns"><span class="btn">Do it</span><span class="btn g">Cancel</span></div></div><div class="st">Engine <b>ready</b> · Big brain loaded · Phone <b>on Wi-Fi</b></div></div></div><div><p class="cap">Phone</p><div class="ph"><div class="pt"><span>09:41</span><span>Super App</span><span>●●●</span></div><div class="pb"><div class="card"><b>Plan for Downloads</b><span>60 files → 8 folders</span><span>Approve on the laptop</span></div></div></div></div></div>
+<textarea class="note" data-n="V1" placeholder="Your note on V1 (optional)" aria-label="Note on V1"></textarea></div><div class="opt"><div class="oh"><label><input type="checkbox" data-c="V2"> <span class="code">V2</span> A list of every move</label></div>
+<p class="od">One line per file: name → folder. Untick any line to leave that file.</p><div class="dv"><div><p class="cap">Desktop</p><div class="w"><div class="rl"></div><div class="sd"><span class="">Chat</span><span class="">Libraries</span><span class="">PDF</span><span class="">Transcriber</span><span class="">Automations</span><span class="on">Files</span><span class="">Settings</span></div><div class="mn"><div class="card"><b>60 moves</b><div class="tw"><table class="m"><tr><td class="mono">Quote Q-2026-0147.pdf</td><td>→ PDFs\</td></tr><tr><td class="mono">IMG_2041.jpg</td><td>→ Images\</td></tr><tr><td class="mono">عرض سعر ونش 350 طن.docx</td><td>→ Documents\</td></tr><tr><td class="mono">rates.xlsx</td><td>→ Spreadsheets\</td></tr><tr><td class="mono">site video.mp4</td><td>→ Videos\</td></tr><tr><td colspan="2">… 55 more</td></tr></table></div><div class="btns"><span class="btn">Do it</span></div></div></div><div class="st">Engine <b>ready</b> · Big brain loaded · Phone <b>on Wi-Fi</b></div></div></div></div>
+<textarea class="note" data-n="V2" placeholder="Your note on V2 (optional)" aria-label="Note on V2"></textarea></div><h2>U · How you undo it</h2><p class="gd">Undo checks each file is the same as before (SHA-256) and never overwrites a file you saved meanwhile.</p><div class="opt"><div class="oh"><label><input type="checkbox" data-c="U1"> <span class="code">U1</span> One button: Undo all</label><span class="rec">Recommended</span></div>
+<p class="od">Every file goes back where it was; the folders it made are removed if empty.</p><div class="dv"><div><p class="cap">Desktop</p><div class="w"><div class="rl"></div><div class="sd"><span class="">Chat</span><span class="">Libraries</span><span class="">PDF</span><span class="">Transcriber</span><span class="">Automations</span><span class="on">Files</span><span class="">Settings</span></div><div class="mn"><div class="card"><b>Organized Downloads · 9 Dec 10:32</b><span>60 moved · 0 skipped</span><span class="btn g">Undo all</span></div></div><div class="st">Engine <b>ready</b> · Big brain loaded · Phone <b>on Wi-Fi</b></div></div></div></div>
+<textarea class="note" data-n="U1" placeholder="Your note on U1 (optional)" aria-label="Note on U1"></textarea></div><div class="opt"><div class="oh"><label><input type="checkbox" data-c="U2"> <span class="code">U2</span> Undo per file too</label></div>
+<p class="od">Undo all, or open the list and put back single files.</p><div class="dv"><div><p class="cap">Desktop</p><div class="w"><div class="rl"></div><div class="sd"><span class="">Chat</span><span class="">Libraries</span><span class="">PDF</span><span class="">Transcriber</span><span class="">Automations</span><span class="on">Files</span><span class="">Settings</span></div><div class="mn"><div class="card"><div class="row"><span class="mono">Quote Q-2026-0147.pdf</span><span class="btn g">Put back</span></div><div class="row"><span class="mono">IMG_2041.jpg</span><span class="btn g">Put back</span></div><span class="btn g">Undo all</span></div></div><div class="st">Engine <b>ready</b> · Big brain loaded · Phone <b>on Wi-Fi</b></div></div></div></div>
+<textarea class="note" data-n="U2" placeholder="Your note on U2 (optional)" aria-label="Note on U2"></textarea></div>
+  
+  <p class="sample">The example folder: 14 + 22 + 7 + 6 + 3 + 4 + 2 + 2 = 60 files; 52.6 + 88.0 + 3.5 + 1.8 + 412.0 + 96.4 + 245.0 + 0.7 = 900.0 MB (worked out by the page builder; the by-project numbers add up to the same).</p>
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<script>
+{
+const KEY="organizer_picks",ORDER=["O1", "O2", "O3", "O4", "V1", "V2", "U1", "U2"];
+let ans={};try{ans=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ans))}catch(e){}};
+const upd=(c,k,v)=>{ans[c]={...(ans[c]||{}),[k]:v};save();bar()};
+document.querySelectorAll("[data-c]").forEach(el=>{el.checked=!!ans[el.dataset.c]?.on;el.addEventListener("change",e=>upd(e.target.dataset.c,"on",e.target.checked))});
+document.querySelectorAll("[data-n]").forEach(el=>{el.value=ans[el.dataset.n]?.note||"";el.addEventListener("input",e=>upd(e.target.dataset.n,"note",e.target.value))});
+document.querySelectorAll("[data-o]").forEach(el=>{el.value=ans[el.dataset.o]?.ord||"";el.addEventListener("input",e=>upd(e.target.dataset.o,"ord",e.target.value))});
+function pickText(){return ORDER.filter(k=>ans[k]&&(ans[k].on||ans[k].note||ans[k].ord)).sort((a,b)=>(+ans[a].ord||99)-(+ans[b].ord||99)).map(k=>(ans[k].ord?"#"+ans[k].ord+" ":"")+(ans[k].on?k:k+" (note only)")+(ans[k].note?": "+ans[k].note.trim():"")).join("\n")}
+function bar(){const t=pickText();document.getElementById("picked").textContent=t||"Tick one O, one V and one U (or more), add notes, then press Copy.";document.getElementById("copy").textContent="Copy my picks"}
+document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||"No picks yet";const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{document.getElementById("copy").textContent="Copied ✓";setTimeout(bar,1500)},show)}catch(e){show()}});
+let th="auto";try{th=localStorage.getItem(KEY+"_theme")||"auto"}catch(e){}
+const setTh=v=>{th=v;if(v==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.dataset.theme=v;document.querySelectorAll("[data-th]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.th===v)));try{localStorage.setItem(KEY+"_theme",v)}catch(e){}};
+document.querySelectorAll("[data-th]").forEach(b=>b.addEventListener("click",()=>setTh(b.dataset.th)));setTh(th);
+
+bar();
+}
+</script>
+</body>
+</html>

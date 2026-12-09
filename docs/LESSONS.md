@@ -4920,3 +4920,272 @@ Take 3 photos on the phone (once the APK is on it). Type the site "Test yard" an
 5. **Practice task:** run `cargo test --test code_chat eight` and read `eight_boxes_at_once_all_start`. What would happen if the lock were removed?
 6. **Terms:** race condition / سباق توقيت (حاجتين بيحصلوا في نفس اللحظة) · lock (mutex) / قفل · permissions / صلاحيات · case-insensitive / مش فارق معاه كابيتال ولا سمول.
 7. **Same lesson, second time (run 48352972571):** `Wizard.tsx` (the screen) sat next to `wizard.ts` (its data), and `Palette.tsx` next to `palette.ts`. On Windows, `import "./Wizard"` opened `wizard.ts`, so the installer build failed. The data files are now `wizardData.ts` and `paletteItems.ts`, and `scripts/test_file_names.py` fails if two files ever differ only in capital letters again.
+
+## Lesson 100 — A guard at the door for connected tools (حارس على باب الأدوات المتوصلة)
+
+*Parked on branch `ccr-21df769a-tg6aii`, not on main: Ali gave Phase 5 to the helper (Tasks 37–42). It waits for his word.*
+
+1. **Analogy:** a building guard with a list. Visitors who only look around go in. Anyone carrying boxes out (writing,
+   sending, deleting) waits until the owner says yes, for that exact box, once. Anyone asking for the safe's code
+   (passwords) or the cash drawer (payments) is turned away, whatever their badge says. **Real:** `action_gate.rs`
+   decides, for every step the AI wants to take through a connected tool (MCP: GitHub, Supabase, Vercel…) or PC
+   control: **Allow** (reading only), **Ask** (write, send, deploy, change a database's shape, delete), or **Refuse**
+   (passwords, payments, a server that is off, a write on a read-only server, a folder or app not on Ali's list, and
+   everything after the emergency stop).
+2. **Key code:**
+   ```rust
+   if self.stopped { return Verdict::Refuse { why: "stopped" }; }              // the emergency stop beats everything
+   let kind = Self::kind(step);                                                // the strictest of name, SQL, labels
+   if kind == Kind::Secret  { return Verdict::Refuse { why: "passwords_never" }; }
+   if kind == Kind::Payment { return Verdict::Refuse { why: "payments_never" }; }
+   if mode == Mode::Off     { return Verdict::Refuse { why: "not_connected" }; } // off until Ali turns it on
+   if kind == Kind::Read    { return Verdict::Allow; }                          // unknown is NOT read: it asks
+   if mode == Mode::ReadOnly { return Verdict::Refuse { why: "read_only" }; }
+   Verdict::Ask { kind, backup: db && matches!(kind, Kind::Delete | Kind::Schema), live: … }
+   ```
+   A tool's own label ("I only read") can only make a step stricter, never looser: a server could lie.
+3. **Safety:** the 10,000-case test found a real hole: `D:\Cranes\..\Windows\system.ini` was treated as inside
+   `D:\Cranes`, because Windows-style trailing dots were trimmed before ".." was checked (".." became empty). Now any
+   all-dots folder name is refused first. Words inside SQL strings and comments don't count (`SELECT 'drop'` is a read);
+   one press is for one exact step (a fingerprint), used once.
+4. **How it looks:** no screen yet (the helper's options pages come first). The decision flow:
+   `step → stopped? → password/payment? → server off? → folder/app allowed? → read → Allow · else read-only? Refuse : Ask`
+5. **Practice task:** in `tests/action_gate.rs` `small_rules`, add `name_kind("wipe_bookings")` and predict the answer
+   before running `cargo test --test action_gate`.
+6. **Terms:** gate / بوابة · least privilege / أقل صلاحية لازمة · emergency stop / زرار الوقوف الفوري ·
+   fingerprint (hash) / بصمة الملف · read-only / قراية بس · path traversal ("..") / الخروج من الفولدر بـ ".."
+
+## Lesson 101 — A seal on a signed PDF, and a diary that can't be rewritten (ختم على الـPDF الممضي، ودفتر محدش يقدر يغيّره)
+
+*Helper Task 44, built by the main session (2026-12-09). Engine only: the PDF app's screen is unchanged.*
+
+1. **Analogy:** after a contract is signed, a notary stamps every page and writes in a bound book "Ali signed pages 3
+   and 7 at 10:42". If someone swaps page 5 later, its stamp no longer matches. If someone tears a line out of the book,
+   the numbering breaks. **Real:** `app/sidecar/pdf/seal.py` takes a **fingerprint** (SHA-256) of the whole file and
+   of each page's real content. `check()` says: `same`, `resaved` (saved again, nothing changed), `metadata_only`
+   (only the title or author changed), `changed` (with the page numbers and pages added or removed), or `unreadable`.
+   The **audit trail** is a list of lines (created, signed, viewed, sent, verified). Each line carries a key-signed
+   fingerprint (HMAC) of itself and the line before it, so a line changed, removed or cut off the end is caught.
+2. **Key code:**
+   ```python
+   if fingerprint(data) == sealed["file"]:           # byte-for-byte the same file
+       return {"state": "same", ...}
+   now = seal(data)                                  # a fingerprint per page, from its real content
+   changed = [i + 1 for i in range(min(len(a), len(b))) if a[i] != b[i]]   # which pages differ (1 = first)
+   added, removed = max(0, len(b) - len(a)), max(0, len(a) - len(b))
+   if not changed and not added and not removed:     # pages identical: only a re-save or the title changed
+       state = "resaved" if now["meta"] == sealed["meta"] else "metadata_only"
+   ```
+3. **Safety:** a re-save is not called "changed" (that would teach Ali to ignore the warning). Honest limit: a page that
+   only *moved* is reported as changed where it now differs. The trail's key stays on the laptop; `compare_digest`
+   compares signatures without leaking timing. **Legal:** in Egypt, fully binding e-signatures go through licensed
+   providers; this seal is for everyday agreements, and it proves *change*, not *identity*.
+4. **How it looks:** no screen yet. Flow: `sign → seal + trail line "signed p.3,7" → later open → check → "Changed
+   after signing: page 5"`.
+5. **Practice task:** in `test_seal.py`, make a PDF with 3 pages, seal it, add one page, and predict what `check()`
+   returns before you run it.
+6. **Terms:** fingerprint (hash) / بصمة · audit trail / سجل المراجعة · tamper / تلاعب · HMAC / بصمة بمفتاح سري ·
+   metadata / بيانات الملف (العنوان والمؤلف)
+
+## Lesson 102 — Flashcards that come back at the right time (كروت مذاكرة بترجعلك في الوقت الصح)
+
+*Helper Task 46, built by the main session (2026-12-09). Engine only; Turkish practice is the first use.*
+
+1. **Analogy:** a teacher who sees you forgot a word and asks it again tomorrow, but asks a word you know well only
+   next month. **Real:** `app/sidecar/learn/cards.py` keeps cards in a small database (SQLite) and uses **FSRS**
+   (py-fsrs 6.3.0, MIT, vendored and pinned) to work out each card's next date. Days follow Cairo time, summer time
+   included (tzdata). Cards come from a CSV (comma, semicolon or tab; English, Arabic or Turkish headers) or from a
+   library page; every answer is saved with the card's state before it, so **undo** puts it back exactly.
+2. **Key code:**
+   ```python
+   before = self.db.execute("SELECT state FROM cards WHERE id=?", (cid,)).fetchone()
+   new, _ = self.s.review_card(Card.from_json(before[0]), RATINGS[rating], utc(now))  # FSRS picks the next date
+   with self.db:                                    # both writes happen, or neither
+       self.db.execute("UPDATE cards SET state=?, due=? WHERE id=?", (new.to_json(), new.due.isoformat(), cid))
+       self.db.execute("INSERT INTO reviews(card, rating, at, before) VALUES(?,?,?,?)", (..., before[0]))
+   ```
+3. **Safety:** no card is lost (the test counts them every day); "again" always comes back sooner than "good";
+   fuzzing is off so dates are exact and testable; times are stored in UTC and shown in Cairo time, so the 1-hour
+   summer-time jump can't skip or double a day. All data stays on the laptop.
+4. **How it looks:** no screen yet. Flow: `CSV / book page → cards → "due today: 12" → again · hard · good · easy`.
+5. **Practice task:** import a 3-line CSV of Turkish words, answer one "again" and one "easy", and compare their `due`.
+6. **Terms:** spaced repetition / التكرار المتباعد · scheduler / مُجدوِل · due date / ميعاد المراجعة ·
+   time zone / المنطقة الزمنية · transaction / عملية واحدة يا تتم كلها يا لأ
+
+## Lesson 103 — A kitchen cutting list worked out by code (قايمة التقطيع للمطبخ بالكود)
+
+*Helper Task 45, built by the main session (2026-12-09). Engine only; the kitchen builder screen comes later.*
+
+1. **Analogy:** a carpenter's notebook: for each cabinet, the sides, bottom, shelves and doors with exact sizes, then
+   how many boards to buy. **Real:** `app/sidecar/design/cutlist.py` turns units (base, wall, tall; width, height,
+   depth, shelves, doors, drawers) into parts, joins identical parts, and adds up per material: board area, **sheets
+   to buy** and **edge banding metres**. It writes a CSV and an Excel file whose totals are real formulas. Inputs can be
+   written "60 cm", "0.6 m", "٦٠٠ مم" or "600mm".
+2. **Key code:**
+   ```python
+   t["area_m2"] += p["length"] * p["width"] * p["count"] / 1_000_000          # mm² → m²
+   t["band_m"] += (p["band_l"] * p["length"] + p["band_w"] * p["width"]) * p["count"] / 1000
+   t["sheets"] = math.ceil(t["area_m2"] * WASTE / (SHEET[0] * SHEET[1] / 1_000_000))  # +15 %, round up
+   t["band_buy_m"] = t["band_m"] + t["edges"] * EDGE_TRIM / 1000              # 20 mm extra per edge to trim
+   ```
+   Exact fractions (`Fraction`), not decimals, so nothing is off by 0.01.
+3. **Safety:** every rule is a stated constant at the top (board 18 mm, back 3 mm, door gap 3 mm, sheet 2440 × 1220,
+   15 % waste). Honest limit: sheets are "area + 15 %, rounded up", not a real nesting layout, and the file says so.
+   The Excel file was checked by the app's own formula checker against the code's totals.
+4. **How it looks:** no screen yet. Excel: one sheet per material; columns part, length, width, count, band long, band
+   short; totals at the bottom as formulas.
+5. **Practice task:** a 60 cm base unit with 1 shelf and 2 doors: write down its parts by hand, then run `cutlist()`.
+6. **Terms:** cutting list / قايمة التقطيع · edge banding / الشريط (الحرف) · sheet / لوح · waste allowance / نسبة
+   الهالك · formula / معادلة
+
+## Lesson 104 — Tidying a folder without ever losing a file (ترتيب فولدر من غير ما يضيع ولا ملف)
+
+*Helper Task 42, built by the main session (2026-12-09). Engine only; the screen waits for Ali's picks.*
+
+1. **Analogy:** before moving house, you write a list "box 3 → kitchen". You write the list *first*, so if the power
+   goes out halfway you know what moved. You never throw anything out, and if the kitchen already has a "pan" you
+   label yours "pan (2)". **Real:** `app/sidecar/organizer/organizer.py`: `plan()` lists moves only; `apply()` writes
+   the log to disk **before** moving anything and after every move; `undo()` puts each file back only if its
+   fingerprint (SHA-256) still matches.
+2. **Key code:**
+   ```python
+   _write(log_path, log)                     # the log is on disk before anything moves
+   if st.st_size != m["size"] or st.st_mtime_ns != m["mtime_ns"]:
+       m["state"], m["why"] = "skipped", "changed since the plan"
+   ...
+   os.link(src, dst)     # makes the new name; refuses if the name exists → never overwrites
+   os.unlink(src)        # only then the old name goes (Windows: rename, which also refuses)
+   ```
+3. **Safety:** never deletes, never overwrites ("name (2).ext", ignoring upper/lower case like Windows). Skips with a
+   plain reason: gone, changed since the plan, open in another program, name taken, a link. Undo keeps a file where it
+   is if something else now has its old name, and says so. 3 broken versions are caught by the test (one overwrites,
+   one whose undo overwrites, one that deletes small duplicate files).
+4. **How it looks:** the options page (60 files, 900.0 MB): https://claude.ai/artifact/9U56s4NA4YzATRQ5HDEXbc
+5. **Practice task:** plan a folder with `a.pdf` and `A.PDF` going to the same place; predict the two new names.
+6. **Terms:** plan / خطة · undo log / سجل الرجوع · overwrite / الكتابة فوق ملف · hard link / رابط تاني لنفس الملف ·
+   fingerprint / بصمة
+
+## Lesson 105 — "When X happens, do Y", safely (لما يحصل كذا، اعمل كذا… بأمان)
+
+*Helper Task 38, built by the main session (2026-12-09). Engine only; the AI that turns Ali's words into a rule comes later.*
+
+1. **Analogy:** instructions for an office assistant: "When an RFQ email arrives, put it on the board, copy the
+   details, remind me in 2 days. If it needs sending money or emailing a customer, ask me first." **Real:**
+   `app/sidecar/automation/automation.py`: a rule is `when` + `if` + `do` steps. `check()` refuses a rule where a risky
+   step (send, pay, delete, install, post) isn't marked "asks Ali". `dry_run()` shows each step in plain words without
+   doing it. `Clock` knows Egypt's Friday–Saturday weekend and the holidays (taken from the app's one date engine in
+   `app/tools`, checked by a sync test). `undo()` reverses what it can and says plainly what it can't.
+2. **Key code:**
+   ```python
+   if check(rule): raise ValueError("this rule can't run: ...")       # unsafe rules never start
+   for i, s in enumerate(rule["do"], 1):
+       line = describe(s, event, clock)                                # the same words the dry run showed
+       if s["step"] in ASKS:                                           # send, pay, delete, install, post
+           if s.get("asks_ali") is not True or ask(line) is not True:
+               log.append({..., "state": "not done (you said no)"}); continue
+       undo_info = do(s, event, when)                                  # only now does anything happen
+   ```
+3. **Safety:** a risky step runs only after Ali's yes for that exact line. "Can't undo step 2 (send_email): it already
+   left the laptop" is reported, not hidden. 3 broken versions were tested and caught (a checker that forgets "asks Ali",
+   risky steps that run without asking, and the wrong weekend: Saturday + Sunday).
+4. **How it looks:** no screen yet. Dry run (the plan's own example, a test): `1. Add “RFQ: Terex AC 100 for Sokhna” to the
+   board RFQs · 2. Read crane, tons, site from it · 3. Remind you on Fri 11 Dec 2026, 10:30: Reply to the RFQ ·
+   Nothing is done in a dry run.`
+5. **Practice task:** write a rule "every first working day of the month at 9:00 → remind me to send invoices" and run
+   `dry_run` for January 2027.
+6. **Terms:** trigger / الحدث اللي بيبدأ · condition / شرط · dry run / تجربة على الورق · working day / يوم شغل ·
+   undo log / سجل الرجوع
+
+## Lesson 106 — "OK the plan once" and passwords only on their own site (أوكي على الخطة مرة واحدة، والباسورد على موقعه بس)
+
+*Ali's picks LC4 + LC1 + LC9 (2026-12-09), added to the action gate (Lesson 100), which Ali kept (PC5).*
+
+1. **Analogy:** a site manager approves the day's work list once in the morning; the crew doesn't knock on his door for
+   every bolt. But tearing anything down, sending anything out, or touching the money still needs him. And the office
+   key is given to one trusted driver for one building only: not to a building that looks like it, not to the one next
+   door. **Real:** `press_plan(steps)` lets one OK cover a plan's ordinary changes (each exactly as planned, each
+   once). Delete, send, deploy, database shape, install and settings still ask one by one. `fill_saved_password(url)`
+   lets the app's own code (never the AI) type a password Ali asked to save, only on that exact https site.
+2. **Key code:**
+   ```rust
+   pub fn plan_covers(step: &Step) -> bool {
+       matches!(Self::kind(step), Kind::Write | Kind::Unknown) && !install_or_settings(step) // ordinary changes only
+   }
+   if let Some(i) = self.plan.iter().position(|x| *x == p) { self.plan.remove(i); return Ok(()); } // once
+   // site_host: "https://" only; no user@host; port 443 only; ASCII letters only (no look-alike "е")
+   Some(h) if self.saved.contains(&h) => Ok(h),          // exactly the saved site, not "login." + site
+   ```
+3. **Safety:** a plan with one refused step (a payment, a folder outside the list) is refused whole. The stop clears the
+   plan. A step changed after the OK asks again (its fingerprint differs). The AI asking for a password as a step is
+   still refused; the password itself never passes through the gate or the AI (Windows keeps it, encrypted).
+   Tests: 10,000 plans + 10,000 password cases, seeds 20261209 and held-out 4242003: **0 wrong** (≈4,000 and ≈320
+   shapes); 5 broken versions caught (plan covers deletes, a planned step runs twice, http allowed, a sub-domain of a
+   saved site, "user@host" read as the host).
+4. **How it looks:** the combined page https://claude.ai/artifact/MKZjAhwGUGcPGQhJ41meZW (LC1, LC4). Flow:
+   `plan → Do it (1 OK) → ordinary steps run ✓ · delete/send/install → asks · stop → plan gone`.
+5. **Practice task:** in `small_rules_plans_and_passwords`, add `site_host("https://parts.example.com:8443")` and predict
+   the answer before running `cargo test --test action_gate`.
+6. **Terms:** plan / خطة · approve once / موافقة مرة واحدة · look-alike address / عنوان شبه الأصلي (تقليد) ·
+   sub-domain / نطاق فرعي · https / اتصال مشفّر · credential store / خزنة الباسوردات بتاعة ويندوز
+
+## Lesson 107 — Signing a PDF, and knowing later if it was changed (توقيع ملف PDF، وتعرف بعدين لو اتغيّر)
+
+*Ali's combined page SD1–SD6 + SD-OK (2026-12-09), built on the seal engine of Lesson 101.*
+
+1. **Analogy:** when you sign a paper contract, you initial every page, and the office keeps a photocopy in its file.
+   Later, if someone hands you "the contract", you lay it next to the photocopy page by page: same, or page 2 is
+   different. **Real:** when you save a signed copy, the app keeps a *fingerprint* (بصمة) of every page, plus a record
+   line "signed, by Ali, when, which pages" locked with this laptop's own key. The record is kept in the app's data
+   (`signed/<id>.json`), never inside the PDF. Opening a PDF, or picking several in **Check PDFs**, compares it page
+   by page: green **Same as signed**, coral **Changed after signing: page N**, or "not one you signed". A plain re-save
+   (other compression, a new title) keeps the same pages, so it is *not* called changed.
+2. **Key code** (`app/sidecar/pdf/signing.py`):
+   ```python
+   for r in recs:
+       if r.get("source") == fp:                      # the unsigned original → "before signing", not "changed"
+           return {"state": "before_signing", ...}
+   shared = len(set(mine) & set(theirs))              # page fingerprints in common
+   need = max(1, (min(len(mine), len(theirs)) + 1) // 2)
+   if shared < need: continue                         # under half the pages in common: not this document
+   kk = (shared, same_place, at)                      # most pages in common wins; then same order; then newest
+   ...
+   if n is not None or len(rec["trail"]) < lines:     # the record edited by hand → it can't vouch for anything
+       return {"state": "trail_broken", ...}
+   ```
+   On the screen (`app/desktop/src/sign.ts`): `inkOnly()` removes the paper from a photo. It takes the paper's
+   brightness from the photo's edges, keeps anything clearly darker as ink, and treats see-through pixels as white
+   paper (the phone's drawing). `fitIn` / `moveRect` / `sizeRect` place, move and resize a signature, never off the
+   page and never squashed.
+3. **Safety:**
+   - Save always makes a new copy, and "(signed 2)" never overwrites "(signed)". That overwrite was an older bug, found
+     today and fixed in `out_name`, the one shared naming function.
+   - Pressing Save within half a second of a change used to save the copy without it. Also found today; Save now
+     first keeps the waiting change (`flushKeep`), and a screenshot check saves at once to prove it.
+   - The signature line is only *suggested* ("Put it there?"); nothing is placed without Ali's tap.
+   - The law line says plainly that this is not a licensed e-signature.
+   - Honest limit: someone with the laptop's files and the key could rewrite a record. The key catches edits by hand,
+     not that.
+   - Tests:
+     - 10,000 match cases (seed 20261209) + 10,000 held-out (4242017): **0 wrong**, 270 shapes. They cover the signed
+       copy; edits (re-save, title only, one letter or digit, a page added, removed or turned, a note); the
+       record-page copy; the original; an unrelated PDF; a record edited by hand. HARD names (Arabic, upper case,
+       extra spaces, "(signed 2)", renamed).
+     - 10,000 + 10,000 signature-line placements: 0 wrong.
+     - Screen: 10,000 HARD photos (grey paper, shadow, grain, pencil, phone drawings) + a held-out seed: 0 wrong.
+     - Mutants caught: no "before signing"; exact-bytes only; the record not checked; the first line instead of the
+       last; a fixed ink cut; see-through read as black.
+     - Two generator mistakes were corrected openly: a true tie between two signed versions of the same contract
+       accepts either one.
+4. **How it looks:** `docs/img/sign_placed_light_1280.png` (the signature put on the found line, with its move box and
+   resize corner), `sign_same_*` (green line + record), `sign_changed_*` (coral line + "Open the signed copy"),
+   `sign_check_*`, `sign_panel_*`, `sign_phone_*`.
+   ```
+   Sign → "Signature line found on page 2. Put it there?" → [Put it there] → drag / resize → Save
+        → contract (signed).pdf  +  record kept in the app  (+ record as last page if ticked)
+   Open later → ✓ Same as signed (08-12-2026)   |   ⚠ Changed after signing: page 1  [Open the signed copy]
+   ```
+5. **Practice task:** in `test_signing.py`, run `python3 -I test_signing.py match 1 300`. Then, in `_stem`, delete
+   `" ".join(...split())` and run it again. Which HARD names stop matching, and why?
+6. **Terms:** signature / توقيع · fingerprint (hash) / بصمة · seal / ختم · signing record / سجل التوقيع ·
+   held-out set / اختبار على بيانات جديدة · threshold / حد فاصل · transparent / شفاف ·
+   licensed provider / جهة توقيع إلكتروني مرخّصة

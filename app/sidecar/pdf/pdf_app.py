@@ -36,6 +36,7 @@ for _p in (HERE, os.path.join(HERE, "..", "library"), os.path.join(HERE, "..", "
         sys.path.insert(0, _p)
 
 import pdf_notes as N  # noqa: E402
+import signing  # noqa: E402
 
 MAX_SCALE = 4.0
 KINDS = {"highlight", "ink", "text", "sign", "stamp", "cover", "rect"}
@@ -273,7 +274,11 @@ def op_open(spec: dict) -> dict:
     pages = N.page_layout(spec["path"], want if n > len(want) else None)
     notes, pages = place_notes(kept_notes, pages, lambda: N.page_layout(spec["path"]))
     marks = [m for m in (clean_mark(x) for x in kept.get("marks", [])) if m]
-    return {**info, "layout": pages, "notes": notes, "marks": marks, "saved": kept.get("saved", "")}
+    try:
+        signed = _signed_state(spec["path"], spec["store"])
+    except Exception:  # noqa: BLE001 — the line at the top is a help, never a reason not to open
+        signed = None
+    return {**info, "layout": pages, "notes": notes, "marks": marks, "saved": kept.get("saved", ""), "signed": signed}
 
 
 FIRST_PAGES = 4  # read when a PDF opens (the screen shows 1–2; the rest come while Ali reads)
@@ -597,12 +602,29 @@ def op_save(spec: dict) -> dict:
                 raise Refused("check_failed", "; ".join(problems[:5]))
             cur = nxt
             steps.append("marks")
-        final = N.out_name(src, out_dir).replace(" (notes).pdf", " (edited).pdf")
+        signed = sorted({m["page"] + 1 for m in marks if m["kind"] == "sign"})
+        final = N.out_name(src, out_dir, "signed" if signed else "edited")  # never over an earlier copy
+        rec = None
+        if signed:  # SD3: the seal + "signed" line are kept in the app, never inside the PDF
+            with open(cur, "rb") as f:
+                body = f.read()
+            rec = signing.record_signing(spec["store"], body, os.path.basename(final), signed, _now(),
+                                         src_data=_read(src))
+            if spec.get("record_page"):  # SD3 tick (off by default): the record as the last page
+                cur = add_record_page(cur, rec, os.path.basename(final), work, browser)
+                with open(cur, "rb") as f:
+                    signing.add_copy(spec["store"], rec, f.read(), _now())
+                steps.append("record_page")
+            steps.append("signed")
         shutil.copyfile(cur, final)
         if N.sha_file(src) != before:
             os.remove(final)
             raise Refused("original_changed")
-        return {"ok": True, "path": final, "steps": steps, "marks": len(marks), "notes": len(notes), "lost": lost}
+        out = {"ok": True, "path": final, "steps": steps, "marks": len(marks), "notes": len(notes), "lost": lost}
+        if rec:
+            signing.set_path(spec["store"], rec, final)
+            out["signed"] = {"rid": rec["rid"], "pages": rec["pages"]}
+        return out
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -793,11 +815,92 @@ def op_notes_out(spec: dict) -> dict:
     return {"name": os.path.splitext(os.path.basename(path))[0], "source": fp, "notes": notes}
 
 
+# ---------------------------------------------------------------- Sign documents (SD1–SD6, signing.py)
+def _read(p: str) -> bytes:
+    with open(p, "rb") as f:
+        return f.read()
+
+
+def _now() -> str:
+    import datetime
+    return datetime.datetime.now().replace(microsecond=0).isoformat()
+
+
+def add_record_page(src: str, rec: dict, name: str, work: str, browser: str) -> str:
+    """The signing record printed as one page and added at the end (a new file in `work`)."""
+    from pypdf import PdfReader, PdfWriter
+    from pdf_html import PrintError, print_pdf
+    html_path, page_pdf, out = (os.path.join(work, n) for n in ("record.html", "record.pdf", "with_record.pdf"))
+    with open(html_path, "w", encoding="utf-8") as f:
+        f.write(signing.record_html(rec, name))
+    try:
+        print_pdf(browser, html_path, page_pdf)
+    except PrintError as ex:
+        raise Refused("record_page", str(ex)) from ex
+    w = PdfWriter(clone_from=PdfReader(src))
+    for pg in PdfReader(page_pdf).pages:
+        w.add_page(pg)
+    with open(out, "wb") as f:
+        w.write(f)
+    return out
+
+
+def _signed_state(path: str, store: str) -> dict | None:
+    """SD4: how an opened PDF compares with a document signed in this app (None: not one, or nothing signed yet)."""
+    recs = signing.records(store)
+    if not recs:
+        return None
+    with open(path, "rb") as f:
+        r = signing.match(recs, f.read(), os.path.basename(path), signing.key(store))
+    return None if r["state"] in ("not_signed", "unreadable") else r
+
+
+def op_sign_spot(spec: dict) -> dict:
+    """SD2: where the signature line is (the last "Signature" / "التوقيع"… in the file), or spot: null."""
+    hits = []
+    for w in signing.WORDS:
+        hits += [{**h, "word": w} for h in op_search({**spec, "q": w})["hits"]]
+    pages = op_info(spec)["pages"]
+    return {"spot": signing.choose_spot(hits, [[p["w"], p["h"]] for p in pages])}
+
+
+def op_sign_check(spec: dict) -> dict:
+    """SD5: each file matched to the signed documents → same / resaved / changed (pages) / not_signed. Checking on
+    purpose adds a "verified" line to that document's record."""
+    store = spec["store"]
+    recs, k = signing.records(store), signing.key(store)
+    out = []
+    for p in spec.get("files") or [spec["path"]]:
+        try:
+            with open(p, "rb") as f:
+                data = f.read()
+        except OSError:
+            out.append({"name": os.path.basename(p), "state": "unreadable"})
+            continue
+        r = signing.match(recs, data, os.path.basename(p), k)
+        if r.get("record") and r["state"] not in ("trail_broken", "before_signing"):
+            rec = next(x for x in recs if x["rid"] == r["record"]["rid"])
+            signing.note_check(store, rec, data, _now())
+        out.append({"name": os.path.basename(p), **r})
+    return {"files": out}
+
+
+def op_sign_record(spec: dict) -> dict:
+    """SD3: the signing record of this file's signed document (when, what, who, pages)."""
+    store = spec["store"]
+    st = _signed_state(spec["path"], store)
+    if not st or "record" not in st:
+        return {"record": None}
+    rec = next(x for x in signing.records(store) if x["rid"] == st["record"]["rid"])
+    return {"record": {**st["record"], "lines": signing.trail_view(rec), "pages_total": len(rec["seal"]["pages"])}}
+
+
 OPS = {"open": op_open, "info": op_info, "render": op_render, "thumbs": op_thumbs, "search": op_search,
        "layout": lambda s: {"pages": N.page_layout(s["path"])}, "load": op_load, "keep": op_keep, "save": op_save,
        "compress": op_compress, "images": op_images, "numbers": op_numbers, "password": op_password,
        "merge": op_files, "split": op_files, "pages": op_files, "to_word": op_to_word, "to_excel": op_to_excel,
-       "notes_out": op_notes_out, "layout_pages": op_layout_pages}
+       "notes_out": op_notes_out, "layout_pages": op_layout_pages, "sign_spot": op_sign_spot,
+       "sign_check": op_sign_check, "sign_record": op_sign_record}
 
 
 def run(spec: dict) -> dict:

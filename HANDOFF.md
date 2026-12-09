@@ -15,6 +15,101 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-09 (51) — Sign documents built (Ali's OK on the combined page: SD1–SD6 + SD-OK)
+- **Done (branch `ccr-21df769a-tg6aii`, not on main):**
+  - `app/sidecar/pdf/signing.py` on the seal engine: records in `<store>/signed/`, this laptop's key, which signed
+    document a PDF is (exact file → most page fingerprints in common → same name), "before signing" for the unsigned
+    original, the signature line chosen from "Signature / التوقيع…", the record page HTML.
+  - `pdf_app.py`: ops `sign_spot`, `sign_check` (several files), `sign_record`. Save records a signing when there are
+    signature marks ("(signed).pdf", `record_page` tick). Open returns `signed` for the line at the top.
+  - Rust `pdf_app.rs` allows the new ops (+ test).
+  - Screen: `src/sign.ts` + `PdfScreen.tsx` (Sign panel with Draw / Photo of paper / Type, kept list, law line;
+    "Put it there?"; drag + resize; record tick; green/coral line + "Open the signed copy" + record table; Check
+    PDFs from the empty screen and ⋯). Phone: Files → "Signature for the laptop" (draw or photo, sent as a file).
+  - Two older bugs found and fixed in their shared place, each with a test:
+    - a second save overwrote the first "(edited)" copy (`pdf_notes.out_name` now takes the tag);
+    - Save within 0.5 s of a change saved the copy without it (`flushKeep`, also before "add to library" and "Ask").
+  - Tests:
+    - match 10,000 (seed 20261209) + held-out 10,000 (4242017): 0 wrong, 270 shapes;
+    - placements 10,000 + 10,000: 0 wrong;
+    - photos (vitest, SIGN_N=10000 + seeds 31337, 4711): 0 wrong;
+    - mutants caught;
+    - a real save/open/check with the browser engine;
+    - pytest app/sidecar/pdf 28 passed (PDF_BROWSER set);
+    - vitest 371 passed;
+    - cargo `pdf_app` 7 passed;
+    - screenshots + checks `scripts/shot_sign.cjs` (light/dark, 1280/390, phone), `shot_pdf_app`, `shot_mobile`,
+      `shot_ink` all pass.
+- **Not done / blocked:**
+  - Dropping files onto Check PDFs: dropped files go to the chat's attach desk today, so for now Ali picks files.
+  - The PX13 run (Edge printing the record page; Segoe Script for typed signatures; this container has no
+    handwriting font).
+  - `tests/licences.test.ts` fails 2 on this branch **before and after** this work: the other session's Jais-ASR
+    commit 8207e0b added two llama.cpp-fork parts, and the test still expects one. That session's area; not changed
+    here.
+- **Waiting on Ali:** "OK merge" for this branch to main (then a Windows run).
+- **Next step:** Ali's OK merge → merge + Windows build. Then the next extra from Ali's Task 43 order.
+- **Lesson:** Lesson 107 — Signing a PDF, and knowing later if it was changed.
+
+### 2026-12-09 (49) — Ali: "I want u to finish the tasks": helper Tasks 37–47 (Phases 5 and 6) done here
+- **Done (branch `ccr-21df769a-tg6aii`, not on main):** 5 engines, each with 10,000 cases + a held-out seed (0 wrong)
+  and broken versions that the tests catch. No screens yet: screens wait for Ali's picks.
+  - Task 38: `app/sidecar/automation/` "when X → do Y" rules, checker (send/pay/delete/install must ask), dry run,
+    Egypt working days + holidays (copied from `app/tools`, kept equal by `app/tools/tests/holidays_for_python.rs`),
+    run + undo. Lesson 105.
+  - Task 42: `app/sidecar/organizer/` plan → apply (log first, never overwrite, never delete) → undo (SHA-256). Lesson 104.
+  - Task 44: `app/sidecar/pdf/seal.py` per-page seal + key-signed trail. Lesson 101.
+  - Task 45: `app/sidecar/design/cutlist.py` kitchen cutting list, CSV + Excel with formulas. Lesson 103.
+  - Task 46: `app/sidecar/learn/cards.py` flashcards with FSRS (py-fsrs 6.3.0 MIT + tzdata, vendored, pinned). Lesson 102.
+  - Tasks 37, 39, 40, 41, 43, 47: 6 options pages published (links in `MOCKUPS.md`), built from
+    `mockups/_phase56_build.py` + `_phase56_pages.py`; Playwright: 0 errors, no overflow at 390/1280, picks bar works.
+  - `docs/HELPER_TASKS.md` marks 37–47 "done by the main session, don't redo"; `docs/HELPER_NOTES.md` has the numbers,
+    the Egypt e-signature legal note and the FFmpeg licence note. Merged main 5a50c7e (same Windows-case test fix as
+    mine; kept main's wording).
+- **Tests (after merging main):** pytest automation 3, organizer 2, seal 4, cards 3, cutlist 3, vendor 3: **18 passed, 0 failed**.
+  Rust `cargo test` desktop + tools: **340 passed, 0 failed, 20 ignored**. Linux only; Windows needs a run after merge.
+- **Not done:** screens for any of these (they need Ali's picks). The AI that turns Ali's words into an automation rule
+  (the rule format it must produce is in `automation.py`'s docstring).
+- **Waiting on Ali:** "OK merge" to main (then a new Windows run). (Picks, extras order, FFmpeg = no, keep the gate: all answered.)
+- **Later the same day:** Ali picked (see MOCKUPS.md). Combined page published: https://claude.ai/artifact/RpAC85W5vSYR6ZkXnEmhG7
+  (`mockups/_phase56_combined.py` → `phase56_combined.html`). X2's note “like my mind app” was read as the mymind app
+  (save anything, AI tags, card grid); EX2 asks Ali if he meant X5 instead.
+- **Then:** Ali OK'd all 6 parts with notes (“like Claude”, a daily website agent with logins, the app like Notion) and left
+  OR4 + VI4 unticked. New options page: https://claude.ai/artifact/4iua7YBVZqMXXYQDGfRduK (`mockups/_phase56_likeclaude.py`).
+  Passwords: the action gate refuses them today; WL2 would mean code (not the AI) fills a Windows-encrypted password.
+- **Then:** Ali picked (MOCKUPS.md); combined page https://claude.ai/artifact/MKZjAhwGUGcPGQhJ41meZW (`mockups/_likeclaude_combined.py`).
+- **Then:** Ali OK'd LC1–LC9 and picked **VI4-N (no FFmpeg)**. Built: the gate keeps (PC5) and gains LC4 "OK the plan
+  once" (`press_plan`) and LC9 saved passwords on their own https site only (`save_password_site`,
+  `fill_saved_password`, `site_host`). action_gate 6/6; 10,000 + held-out 4242003: 0 wrong; 5 broken versions caught.
+  Lesson 106.
+- **Then:** X1 Sign documents options page published: https://claude.ai/artifact/3KJRnxKA5f5tEhBVwJZtYG
+  (`mockups/_sign_options.py`; shared CSS gained `.two`, two columns that stack under 700 px).
+- **Then:** Ali picked SG1–3, PL1–2, RC3, CK1–2; combined page https://claude.ai/artifact/HodjUnAPQhB3inv9WN2HB8 (`mockups/_sign_combined.py`).
+- **Next step:** Ali's ticks + SD-OK on sign_combined → build the Sign screen on the seal engine (Lesson 101).
+- **Old next step (done):** read Ali's LC ticks + VI4 answer on like_claude_combined; meanwhile the OK'd parts can start (X1 Sign documents options page first) → build exactly the parts he OKs (start with X1 Sign
+  documents screen if he OKs the order; PC control uses the parked action gate).
+- **Lesson:** Lessons 101–105. Process: `git fetch` before starting *and* before wrapping up (main had moved again).
+
+### 2026-12-09 (48) — "Do phase 5 and 6": stopped, because the helper already has them; one safety engine parked
+- **What happened:** Ali asked this session to "do phase 5 and 6". The session started from an old copy of the branch
+  and did **not** `git fetch` first, so it missed main's HANDOFF 45 / helper Tasks 37–47 (Ali gave Phases 3, 5, 6 to
+  the helper). It began duplicating them; Ali said "it's on the branch in helper tasks", and it stopped.
+  - **Dropped:** a Rust signing seal (same job as helper **Task 44**, which is Python in `app/sidecar/pdf/seal.py`).
+    It was never committed. No options pages were made (the helper's Tasks 37, 39, 40, 41, 43, 47).
+  - **Parked here, NOT on main:** `src-tauri/src/action_gate.rs` + `tests/action_gate.rs`, the one place that
+    decides Allow / Ask / Refuse for every MCP-tool or PC-control step (passwords and payments never; off by
+    default; read-only servers never write; folders/apps on Ali's list only; emergency stop; one press = that exact step,
+    once; database backup before delete/schema; live vs staging deploy). Branch `ccr-21df769a-tg6aii`, on top of main 8a71106.
+- **Tests:** action_gate 3/3; 10,000 at seed 20261209: 0 wrong (1,297 shapes); held-out 10,000 at seed 4242002:
+  0 wrong (1,318 shapes); 4 broken gates caught (trusts the "read-only" label, ignores the stop, unknown = read, no
+  backup). It found a real bug on the way: `D:\Cranes\..\Windows\…` counted as inside `D:\Cranes` (fixed). Whole
+  desktop `cargo test` on this branch: **297 passed / 0 failed / 10 ignored** (main had 294 + these 3).
+- **Waiting on Ali:** the gate: keep it for the helper's Tasks 38/39 to use (it already covers "send, pay, delete,
+  install" asks), give it to the helper to change, or drop it (it would go to `archive/action-gate/`).
+- **Next step:** nothing of Phase 5/6 in main sessions unless Ali says so; the helper does Tasks 33–47. Read the Windows
+  run of main 8a71106 (HANDOFF 45's next step).
+- **Lesson:** Lesson 100 — A guard at the door for connected tools. Process lesson (again, after 45): **`git fetch` and
+  read main's HANDOFF + `docs/HELPER_TASKS.md` before starting anything.**
 ### 2026-12-09 (50) — Option A: the Jais-ASR engine added to the Windows build; this session's work is on main
 - **Done:**
   - Ali: "ok merge" + JS3 option **A**. Main is now 8207e0b, checked after the push. An earlier "merged" (24c48fd) had

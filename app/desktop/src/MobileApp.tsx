@@ -272,6 +272,7 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
         <section className="mbody" data-testid="mb-files">
           <label className="mpick gold">+ {t(lang, "mb.pickAny")}<input type="file" hidden onChange={(e) => void sendFile(e.target.files?.[0])} /></label>
           <span className="msub">{t(lang, "mb.filesSub")}</span>
+          <PhoneSign lang={lang} onSend={async (name, bytes) => { setOops(""); try { await mFile(name, bytes); await load(); return true; } catch (e) { setOops(String(e).replace(/^Error: /, "")); return false; } }} />
           {oops && <span className="mwarn" role="alert">{t(lang, "mb.notAdded", { e: oops })}</span>}
           <Outs outs={{ ...outs, outs: outs.outs.filter((o) => o.kind === "file") }} lang={lang} onAll={() => void sendAll()} />
         </section>
@@ -315,6 +316,47 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
           ))}
         </nav>
       )}
+    </div>
+  );
+}
+
+/** SD1 on the phone: draw the signature with a finger, or take a photo of it on paper; it goes to the laptop's
+ *  phone folder as a picture (the laptop removes the paper when Ali picks it in PDF → Sign → Photo of paper). */
+function PhoneSign({ lang, onSend }: { lang: Lang; onSend: (name: string, bytes: Uint8Array) => Promise<boolean> }) {
+  const cv = useRef<HTMLCanvasElement>(null);
+  const last = useRef<number[] | null>(null);
+  const [inked, setInked] = useState(false);
+  const [sent, setSent] = useState(false);
+  const stamp = () => new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
+  const pos = (e: React.PointerEvent) => { const r = cv.current!.getBoundingClientRect(); return [(e.clientX - r.left) * (cv.current!.width / r.width), (e.clientY - r.top) * (cv.current!.height / r.height)]; };
+  const draw = (e: React.PointerEvent) => {
+    if (!last.current) return;
+    const g = cv.current!.getContext("2d")!;
+    const p = pos(e);
+    g.strokeStyle = "#1d3a8a"; g.lineWidth = 4; g.lineCap = "round";
+    g.beginPath(); g.moveTo(last.current[0], last.current[1]); g.lineTo(p[0], p[1]); g.stroke();
+    last.current = p; setInked(true);
+  };
+  async function send() {
+    const url = cv.current!.toDataURL("image/png");
+    const bin = atob(url.split(",")[1]);
+    const ok = await onSend(`Signature ${stamp()}.png`, Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+    if (ok) { setSent(true); cv.current!.getContext("2d")!.clearRect(0, 0, 600, 200); setInked(false); }
+  }
+  async function photo(f: File | undefined) {
+    if (!f) return;
+    if (await onSend(`Signature photo ${stamp()}.${f.type === "image/png" ? "png" : "jpg"}`, new Uint8Array(await f.arrayBuffer()))) setSent(true);
+  }
+  return (
+    <div className="card msign" data-testid="mb-sign">
+      <b>✍ {t(lang, "sg.phone_title")}</b>
+      <canvas ref={cv} width={600} height={200} className="signpad" style={{ touchAction: "none", background: "#fff", width: "100%", borderRadius: 8 }}
+        onPointerDown={(e) => { (e.target as HTMLElement).setPointerCapture(e.pointerId); last.current = pos(e); setSent(false); }} onPointerMove={draw} onPointerUp={() => { last.current = null; }} />
+      <div className="row">
+        <button type="button" className="gold" disabled={!inked} onClick={() => void send()} data-testid="mb-sign-send">{t(lang, "sg.phone_send")}</button>
+        <label className="mpick">{t(lang, "sg.phone_photo")}<input type="file" accept="image/*" capture="environment" hidden onChange={(e) => void photo(e.target.files?.[0])} /></label>
+      </div>
+      {sent && <span className="msub" role="status">{t(lang, "sg.phone_sent")}</span>}
     </div>
   );
 }

@@ -27,7 +27,7 @@ def test_every_copy_matches_its_checksum():
 
 def test_versions_match_requirements():
     req = (ROOT / "requirements.txt").read_text()
-    for pkg in ("pypdf", "pypdfium2"):
+    for pkg in ("pypdf", "pypdfium2", "fsrs", "tzdata"):
         m = re.search(rf"^{pkg}==([0-9.]+)", req, re.M)
         assert m, pkg
         have = [n for n in sums() if n.startswith(f"{pkg}-{m.group(1)}-") or n == f"{pkg}-{m.group(1)}.tar.gz"]
@@ -39,6 +39,8 @@ def test_versions_match_requirements():
 def test_licences_kept():
     lic = VEND / "licenses"
     assert "BSD" in (lic / "pypdf-6.17.0" / "LICENSE").read_text() or "Redistribution" in (lic / "pypdf-6.17.0" / "LICENSE").read_text()
+    assert "MIT" in (lic / "fsrs-6.3.0" / "LICENSE").read_text()
+    assert (lic / "tzdata-2025.3" / "licenses" / "LICENSE_APACHE").is_file()
     base = lic / "pypdfium2-5.14.0"
     for f in ("LICENSES/Apache-2.0.txt", "LICENSES/BSD-3-Clause.txt", "data/windows_x64/BUILD_LICENSES/pdfium.txt"):
         assert (base / f).is_file(), f

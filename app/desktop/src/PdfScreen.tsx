@@ -17,6 +17,7 @@ import { inTauri } from "./engine";
 import { PdfOfficeOffer } from "./PdfOffice";
 import { addStroke, dropInk, inkSvg, sentenceNear, waitingInk } from "./ink";
 import { libraryList, type LibView } from "./library";
+import { HAND_FONTS, alphaBox, drop, fitIn, inkOnly, inside, isPicture, keep, moveRect, onCorner, readSigns, sizeRect, used, verdict, SIGNS_KEY, type KeptSign, type SignedState } from "./sign";
 
 /** Notes with words in them (an empty card adds nothing to a library). */
 const written = (notes: Note[]) => notes.filter((n) => n.text.trim()).length;
@@ -28,6 +29,10 @@ interface Tab {
   notes: Note[]; marks: Mark[]; fills: Record<string, string>; restored: [string, number][] | null; saved: string;
   /** fit the page to the view's width once it is shown (a phone opens pages like Edge: the whole width) */
   fit: boolean;
+  /** SD3: the signing record as the last page when saving (off by default) */
+  recordPage?: boolean;
+  /** SD2: the signature line was looked for in this tab (once) */
+  spotted?: boolean;
 }
 interface Done { text: string; id?: string; bad?: boolean; notes?: boolean }
 
@@ -48,6 +53,8 @@ export function PdfScreen({ lang, onAsk }: { lang: Lang; onAsk?: () => void }) {
   const [page, setPage] = useState(0);
   const [hits, setHits] = useState<Record<string, Hit[]>>({});
   const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.innerWidth < 760);
+  const [spot, setSpot] = useState<{ id: string; page: number; rect: number[]; label: string } | "finding" | null>(null);
+  const [checking, setChecking] = useState(false);
   const tab = tabs[on] as Tab | undefined;
   const tr = (k: string, v?: Record<string, string | number>) => t(lang, k as Key, v);
 
@@ -80,21 +87,35 @@ export function PdfScreen({ lang, onAsk }: { lang: Lang; onAsk?: () => void }) {
 
   // keep every change by the PDF's fingerprint (a short wait so a stroke is one save)
   const keepTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const keepNow = useRef<(() => Promise<unknown>) | null>(null); // the change still waiting to be kept
   function changed(notes: Note[], marks: Mark[]) {
     if (!tab?.doc) return;
     patch(on, { notes, marks }); // the "Restored" line stays until its ✕: hiding it here moved the page under the pen
     const id = tab.file.id, sha = tab.doc.sha;
     if (keepTimer.current) clearTimeout(keepTimer.current);
-    keepTimer.current = setTimeout(() => { pdfCall("keep", [id], { sha, data: { notes, marks } }).catch(() => setDone({ text: tr("pdf.err.keep"), bad: true })); }, 500);
+    const run = () => { keepNow.current = null; keepTimer.current = null; return pdfCall("keep", [id], { sha, data: { notes, marks } }).catch(() => setDone({ text: tr("pdf.err.keep"), bad: true })); };
+    keepNow.current = run;
+    keepTimer.current = setTimeout(run, 500);
+  }
+  /** Save reads what is kept: a change made in the last half second is kept first (found 2026-12-09: Save right
+   *  after placing a signature saved the copy without it). */
+  async function flushKeep() {
+    if (keepTimer.current) clearTimeout(keepTimer.current);
+    const run = keepNow.current;
+    if (run) await run();
   }
 
   async function save() {
     if (!tab?.doc || busy) return;
     const fills = Object.fromEntries(Object.entries(tab.fills).filter(([k, v]) => v !== (tab.doc!.fields.find((f) => f.name === k)?.value ?? "")));
     setBusy("save");
-    const r = await pdfCall<Answer>("save", [tab.file.id], Object.keys(fills).length ? { fills } : {}).catch((e): Answer => ({ ok: false, refused: String(e) }));
+    await flushKeep();
+    const args: Record<string, unknown> = Object.keys(fills).length ? { fills } : {};
+    if (tab.recordPage && tab.marks.some((m) => m.kind === "sign")) args.record_page = true;
+    const r = await pdfCall<Answer>("save", [tab.file.id], args).catch((e): Answer => ({ ok: false, refused: String(e) }));
     setBusy("");
-    setDone(r.ok ? { text: tr("pdf.saved", { name: String(r.name ?? baseName(String(r.path))) }), id: r.id as string, notes: written(tab.notes) > 0 } : { text: errText(r), bad: true });
+    const nm = String(r.name ?? baseName(String(r.path)));
+    setDone(r.ok ? { text: tr(r.signed ? "sg.saved" : "pdf.saved", { name: nm }), id: r.id as string, notes: written(tab.notes) > 0 } : { text: errText(r), bad: true });
   }
   // Save → "Also add my notes to a library…": asked first (it writes into Ali's library), then added
   async function offerLibrary() {
@@ -106,6 +127,7 @@ export function PdfScreen({ lang, onAsk }: { lang: Lang; onAsk?: () => void }) {
     const lib = libAsk.libs.find((l) => l.id === libAsk.pick)!;
     setBusy("library");
     try {
+      await flushKeep();
       const r = await pdfNotesToLibrary(tab.file.id, lib.id, written(tab.notes), tab.file.name);
       setDone({ text: tr(r.replaced ? "pdf.lib.replaced" : "pdf.lib.added", { n: r.notes, lib: lib.name, title: r.title }) });
       setLibAsk(null);
@@ -158,15 +180,43 @@ export function PdfScreen({ lang, onAsk }: { lang: Lang; onAsk?: () => void }) {
     return got;
   }
 
+  // SD2: when Sign is turned on, the signature line is looked for once per PDF; Ali is asked before anything is put
+  async function findSpot() {
+    if (!tab?.doc || tab.spotted) return;
+    const id = tab.file.id;
+    patch(on, { spotted: true });
+    setSpot("finding");
+    const r = await pdfCall<Answer & { spot?: { page: number; rect: number[]; label: string } | null }>("sign_spot", [id]).catch((): Answer => ({ ok: false }));
+    const got = r.ok ? (r.spot as { page: number; rect: number[]; label: string } | null) : null;
+    setSpot(got ? { id, ...got } : null);
+    if (got) { setPage(got.page); document.getElementById(`pdfp-${got.page}`)?.scrollIntoView({ block: "center" }); }
+    else if (r.ok) setDone({ text: tr("sg.not_found") });
+  }
+  async function putThere() {
+    if (!tab?.doc || !spot || spot === "finding") return;
+    const list = readSigns((k) => { try { return localStorage.getItem(k); } catch { return null; } });
+    const s0 = list[0];
+    if (!s0) { setDone({ text: tr("sg.need_one"), bad: true }); return; }
+    const im = new Image();
+    im.src = s0.img;
+    await im.decode().catch(() => {});
+    const m: Mark = { id: newId("s"), kind: "sign", page: spot.page, color: "#1d4ed8", img: s0.img, rect: fitIn(spot.rect, im.naturalWidth || 3, im.naturalHeight || 1) };
+    try { localStorage.setItem(SIGNS_KEY, JSON.stringify(used(list, s0.id, Date.now()))); } catch { /* private mode */ }
+    changed(tab.notes, [...tab.marks, m]);
+    setSpot(null);
+    setTool("");
+  }
+  const openSigned = (id: string, name: string) => open([{ id, name, size: 0 }]);
+
   async function ask() {
     if (!tab) return;
-    try { if (inTauri()) await invoke("pdf_to_chat", { id: tab.file.id }); onAsk?.(); }
+    try { await flushKeep(); if (inTauri()) await invoke("pdf_to_chat", { id: tab.file.id }); onAsk?.(); }
     catch (e) { setDone({ text: tr("pdf.err.other", { why: String(e) }), bad: true }); }
   }
 
   const toolBtn = (k: Tool, icon: string, label: string, testid?: string) => (
     <button className={"pdfbtn" + (tool === k ? " on" : "")} aria-pressed={tool === k} disabled={!tab?.doc}
-      onClick={() => { setTool(tool === k ? "" : k); if (k === "sign" || k === "stamp") setPanel(tool === k ? "" : "sign"); }} data-testid={testid ?? `pdf-tool-${k}`} title={label}>
+      onClick={() => { setTool(tool === k ? "" : k); if (k === "sign" || k === "stamp") setPanel(tool === k ? "" : "sign"); if (k === "sign" && tool !== k) void findSpot(); }} data-testid={testid ?? `pdf-tool-${k}`} title={label}>
       <span aria-hidden="true">{icon}</span><span className="lbl">{label}</span>
     </button>
   );
@@ -216,7 +266,7 @@ export function PdfScreen({ lang, onAsk }: { lang: Lang; onAsk?: () => void }) {
           </div>
           <div className="grp end">
             <button className="pdfbtn save" disabled={!tab.doc || !!busy} onClick={save} data-testid="pdf-save" title="Ctrl + S"><span aria-hidden="true">💾</span><span className="lbl">{busy === "save" ? tr("pdf.saving") : tr("pdf.save")}</span></button>
-            <More lang={lang} tab={tab} onPick={(k) => { if (k === "rotate") patch(on, { turn: (tab.turn + 90) % 360 }); else if (k === "read") readAloud(); else if (k === "ask") ask(); else if (k === "cover") setTool("cover"); else setPanel(k as Panel); }} />
+            <More lang={lang} tab={tab} onPick={(k) => { if (k === "rotate") patch(on, { turn: (tab.turn + 90) % 360 }); else if (k === "read") readAloud(); else if (k === "ask") ask(); else if (k === "cover") setTool("cover"); else if (k === "check") setChecking(true); else setPanel(k as Panel); }} />
           </div>
         </div>
       )}
@@ -244,6 +294,23 @@ export function PdfScreen({ lang, onAsk }: { lang: Lang; onAsk?: () => void }) {
           </> : <div className="row"><p>{tr("pdf.lib.none")}</p><button className="link" onClick={() => setLibAsk(null)}>{tr("pdf.dismiss")}</button></div>}
         </div>
       )}
+      {spot && tab && (spot === "finding" || spot.id === tab.file.id) && (
+        <div className="pdfspot" role="dialog" data-testid="sg-spot">
+          {spot === "finding" ? <span className="mute">{tr("sg.finding")}</span> : <>
+            <span className="grow">✍ {tr("sg.found", { p: spot.page + 1, word: spot.label })}</span>
+            <button className="gold mini" onClick={putThere} data-testid="sg-put">{tr("sg.put")}</button>
+            <button className="link" onClick={() => setSpot(null)} data-testid="sg-myself">{tr("sg.myself")}</button>
+          </>}
+        </div>
+      )}
+      {tab?.doc && tab.marks.some((m) => m.kind === "sign") && (
+        <label className="pdfsigntick small" data-testid="sg-tick">
+          <input type="checkbox" checked={!!tab.recordPage} onChange={(e) => patch(on, { recordPage: e.target.checked })} />
+          <span>{tr("sg.record_tick")}</span><span className="mute">{tr("sg.record_tick_hint")}</span>
+        </label>
+      )}
+      {tab?.doc?.signed && <SignedLine key={tab.file.id} lang={lang} tab={tab} openSigned={openSigned} />}
+      {checking && <CheckPdfs lang={lang} onClose={() => setChecking(false)} />}
       {tab?.restored && (
         <div className="pdfrestored" data-testid="pdf-restored">
           {tr("pdf.restored", { when: tab.saved ? tab.saved.slice(0, 10).split("-").reverse().join("-") : "", what: tab.restored.map(([k, n]) => tr(n === 1 ? `pdf.count.${k}.one` : `pdf.count.${k}`, { n })).join(", ") })}
@@ -255,7 +322,7 @@ export function PdfScreen({ lang, onAsk }: { lang: Lang; onAsk?: () => void }) {
         <div className="pdfempty card" data-testid="pdf-empty">
           <h2>{tr("pdf.empty_title")}</h2>
           <p className="mute">{tr("pdf.empty_line")}</p>
-          <div><button className="gold" onClick={pick} data-testid="pdf-open">{tr("pdf.open")}</button></div>
+          <div className="row"><button className="gold" onClick={pick} data-testid="pdf-open">{tr("pdf.open")}</button><button className="ghost" onClick={() => setChecking(true)} data-testid="sg-check-open">🔍 {tr("sg.check")}</button></div>
           <p className="mute small">{tr("pdf.private")}</p>
         </div>
       ) : tab.error ? (
@@ -292,7 +359,7 @@ const baseName = (p: string) => p.split(/[\\/]/).pop() ?? p;
 /** ⋯: what doesn't fit on a phone, and Cover-and-retype. */
 function More({ lang, tab, onPick }: { lang: Lang; tab: Tab; onPick: (k: string) => void }) {
   const [openM, setOpenM] = useState(false);
-  const items: [string, Key][] = [["read", "pdf.read_aloud"], ["rotate", "pdf.rotate"], ["ask", "pdf.ask"], ["organise", "pdf.organise"], ["convert", "pdf.convert"], ["contents", "pdf.contents"], ["search", "pdf.search"], ["cover", "pdf.cover"]];
+  const items: [string, Key][] = [["read", "pdf.read_aloud"], ["rotate", "pdf.rotate"], ["ask", "pdf.ask"], ["organise", "pdf.organise"], ["convert", "pdf.convert"], ["contents", "pdf.contents"], ["search", "pdf.search"], ["cover", "pdf.cover"], ["check", "sg.check"]];
   return (
     <span className="more">
       <button className="pdfbtn sq" aria-haspopup="menu" aria-expanded={openM} disabled={!tab.doc} onClick={() => setOpenM(!openM)} aria-label={t(lang, "pdf.more")} data-testid="pdf-more">⋯</button>
@@ -316,6 +383,8 @@ function Pages({ lang, tab, tool, color, narrow, sign, readPages, onPage, onZoom
   const [drag, setDrag] = useState<{ page: number; a: number[]; b: number[]; pts: number[][] } | null>(null);
   const [typing, setTyping] = useState<{ page: number; at: number[]; kind: "text" | "cover" } | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  // SD2: a signature being moved or resized (its rect follows the pointer; kept when the pointer lifts)
+  const [grab, setGrab] = useState<{ id: string; page: number; size: boolean; from: number[]; r0: number[]; r: number[] } | null>(null);
   const [heights, setHeights] = useState<Record<string, number>>({});
   const wrap = useRef<HTMLDivElement>(null);
   const asked = useRef(new Set<string>());
@@ -409,6 +478,15 @@ function Pages({ lang, tab, tool, color, narrow, sign, readPages, onPage, onZoom
   }
 
   async function down(e: React.PointerEvent, p: number) {
+    if ((tool === "" || tool === "sign") && !typing) { // SD2: drag a signature to move it, its corner to resize it
+      const q = at(e, p), tol = Math.max(6, 12 / k);
+      const m = [...tab.marks].reverse().find((x) => x.page === p && x.kind === "sign" && x.rect && (inside(x.rect, q[0], q[1]) || onCorner(x.rect, q[0], q[1], tol)));
+      if (m?.rect) {
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        setGrab({ id: m.id, page: p, size: onCorner(m.rect, q[0], q[1], tol), from: q, r0: m.rect, r: m.rect });
+        return;
+      }
+    }
     if (!tool || typing) return;
     const pt = at(e, p);
     if (tool === "erase") {
@@ -442,11 +520,23 @@ function Pages({ lang, tab, tool, color, narrow, sign, readPages, onPage, onZoom
     setDrag({ page: p, a: pt, b: pt, pts: [pt] });
   }
   function move(e: React.PointerEvent, p: number) {
+    if (grab && grab.page === p) {
+      const q = at(e, p), { w, h } = doc.pages[p];
+      const dx = q[0] - grab.from[0], dy = q[1] - grab.from[1];
+      setGrab({ ...grab, r: grab.size ? sizeRect(grab.r0, dx, w, h) : moveRect(grab.r0, dx, dy, w, h) });
+      return;
+    }
     if (!drag || drag.page !== p) return;
     const pt = at(e, p);
     setDrag({ ...drag, b: pt, pts: tool === "draw" ? [...drag.pts, pt] : drag.pts });
   }
   async function up() {
+    if (grab) {
+      const g = grab;
+      setGrab(null);
+      if (g.r.some((v, i) => v !== g.r0[i])) onChange(tab.notes, tab.marks.map((m) => (m.id === g.id ? { ...m, rect: g.r } : m)));
+      return;
+    }
     if (!drag) return;
     const r = box(drag.a, drag.b);
     if (tool === "highlight" && (r[2] - r[0] > 2)) {
@@ -499,7 +589,11 @@ function Pages({ lang, tab, tool, color, narrow, sign, readPages, onPage, onZoom
                   <svg className="pdfmarks" viewBox={`0 0 ${pg.w} ${pg.h}`} aria-hidden="true">
                     {hl.flatMap((h, i) => h.rects.map((r, j) => <rect key={`q${i}-${j}`} className="hit" x={r[0]} y={r[1]} width={r[2] - r[0]} height={r[3] - r[1]} />))}
                     {notes.map((n) => L?.sentences.find((s) => s.start === n.where!.start)?.rects.map((r, j) => <rect key={n.id + j} className="notesent" x={r[0]} y={r[1]} width={r[2] - r[0]} height={r[3] - r[1]} />))}
-                    {tab.marks.filter((m) => m.page === p).map((m) => <MarkSvg key={m.id} m={m} />)}
+                    {tab.marks.filter((m) => m.page === p).map((m) => <MarkSvg key={m.id} m={grab?.id === m.id ? { ...m, rect: grab.r } : m} />)}
+                    {(tool === "sign" || grab) && tab.marks.filter((m) => m.page === p && m.kind === "sign" && m.rect).map((m) => {
+                      const r = grab?.id === m.id ? grab.r : m.rect!, hs = Math.max(5, 9 / k);
+                      return <g key={"h" + m.id} className="signhandle"><rect x={r[0]} y={r[1]} width={r[2] - r[0]} height={r[3] - r[1]} /><rect className="corner" x={r[2] - hs / 2} y={r[3] - hs / 2} width={hs} height={hs} /></g>;
+                    })}
                     {drag?.page === p && tool === "draw" && <polyline points={drag.pts.map((q) => q.join(",")).join(" ")} fill="none" stroke={color.draw} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />}
                     {drag?.page === p && tool !== "draw" && (() => { const r = box(drag.a, drag.b); return <rect className="dragbox" x={r[0]} y={r[1]} width={r[2] - r[0]} height={r[3] - r[1]} />; })()}
                   </svg>
@@ -635,13 +729,20 @@ function SearchPanel({ lang, tab, go, onHits }: { lang: Lang; tab: Tab; go: (p: 
   );
 }
 
-/** Draw a signature once (kept in this browser only), or type a company stamp; then tap the page to place it. */
+/** SD1: make a signature three ways (draw, a photo of paper, typed), keep one or more (last used first), then tap
+ *  the page. SD6: the law line. Plus the company stamp, as before. Kept on this laptop only (localStorage). */
 function SignPanel({ lang, place }: { lang: Lang; place: (kind: Tool, payload: string) => void }) {
+  const tr = (k: string, v?: Record<string, string | number>) => t(lang, k as Key, v);
   const cv = useRef<HTMLCanvasElement>(null);
+  const [how, setHow] = useState<KeptSign["how"]>("draw");
   const [inked, setInked] = useState(false);
+  const [made, setMade] = useState(""); // photo or typed: the picture ready to keep
+  const [name, setName] = useState("");
+  const [oops, setOops] = useState("");
   const [stamp, setStamp] = useState("");
   const last = useRef<number[] | null>(null);
-  const [saved, setSaved] = useState(() => { try { return localStorage.getItem("sa_pdf_sign") ?? ""; } catch { return ""; } });
+  const [list, setList] = useState<KeptSign[]>(() => readSigns((k) => { try { return localStorage.getItem(k); } catch { return null; } }));
+  const store = (l: KeptSign[]) => { setList(l); try { localStorage.setItem(SIGNS_KEY, JSON.stringify(l)); } catch { /* private mode: kept until the app closes */ } };
   const pos = (e: React.PointerEvent) => { const r = cv.current!.getBoundingClientRect(); return [(e.clientX - r.left) * (cv.current!.width / r.width), (e.clientY - r.top) * (cv.current!.height / r.height)]; };
   const draw = (e: React.PointerEvent) => {
     if (!last.current) return;
@@ -651,22 +752,160 @@ function SignPanel({ lang, place }: { lang: Lang; place: (kind: Tool, payload: s
     c.beginPath(); c.moveTo(last.current[0], last.current[1]); c.lineTo(p[0], p[1]); c.stroke();
     last.current = p; setInked(true);
   };
-  const clear = () => { cv.current!.getContext("2d")!.clearRect(0, 0, 420, 140); setInked(false); };
-  const use = () => {
-    const url = cv.current!.toDataURL("image/png");
-    try { localStorage.setItem("sa_pdf_sign", url); } catch { /* private mode */ }
-    setSaved(url); place("sign", url);
-  };
+  const clear = () => { cv.current?.getContext("2d")!.clearRect(0, 0, 420, 140); setInked(false); };
+  function use(s: KeptSign) { store(used(list, s.id, Date.now())); place("sign", s.img); }
+  function keepNew(img: string) {
+    if (!isPicture(img)) { setOops(tr("sg.photo_none")); return; }
+    const s: KeptSign = { id: newId("sig"), how, img, used: Date.now() };
+    store(keep(list, s));
+    place("sign", img);
+    setMade(""); clear(); setName("");
+  }
+  function fromDrawing() {
+    const c = cv.current!;
+    const px = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+    const b = alphaBox(px, c.width, c.height);
+    if (b) keepNew(crop(c, b));
+  }
+  async function fromPhoto(f: File | undefined) {
+    setOops(""); setMade("");
+    if (!f) return;
+    try {
+      const bmp = await createImageBitmap(f);
+      const k = Math.min(1, 1200 / bmp.width);
+      const c = document.createElement("canvas");
+      c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      const g = c.getContext("2d")!;
+      g.drawImage(bmp, 0, 0, c.width, c.height);
+      const im = g.getImageData(0, 0, c.width, c.height);
+      const b = inkOnly(im.data, c.width, c.height);
+      if (!b) { setOops(tr("sg.photo_none")); return; }
+      g.putImageData(im, 0, 0);
+      setMade(crop(c, b));
+    } catch { setOops(tr("sg.photo_none")); }
+  }
+  useEffect(() => { // typed: the name drawn in a handwriting font
+    if (how !== "type") return;
+    if (!name.trim()) { setMade(""); return; }
+    const c = document.createElement("canvas");
+    c.width = 840; c.height = 220;
+    const g = c.getContext("2d")!;
+    g.font = `64px ${HAND_FONTS}`; g.fillStyle = "#1d3a8a"; g.textBaseline = "middle";
+    g.fillText(name.trim().slice(0, 40), 20, 110, 800);
+    const b = alphaBox(g.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+    setMade(b ? crop(c, b) : "");
+  }, [name, how]);
   return (
-    <div className="col">
-      <p className="small mute">{t(lang, "pdf.sign_hint")}</p>
-      <canvas ref={cv} className="signpad" width={420} height={140} data-testid="pdf-signpad"
-        onPointerDown={(e) => { (e.target as HTMLElement).setPointerCapture(e.pointerId); last.current = pos(e); }} onPointerMove={draw} onPointerUp={() => { last.current = null; }} />
-      <div className="row"><button className="gold mini" disabled={!inked} onClick={use} data-testid="pdf-sign-use">{t(lang, "pdf.place_sign")}</button><button className="ghost mini" onClick={clear}>{t(lang, "pdf.clear")}</button></div>
-      {saved && <button className="savedsign" onClick={() => place("sign", saved)} aria-label={t(lang, "pdf.place_saved")}><img src={saved} alt="" /><span className="small">{t(lang, "pdf.place_saved")}</span></button>}
-      <h3>{t(lang, "pdf.stamp")}</h3>
-      <div className="row"><input className="grow field" dir="auto" value={stamp} onChange={(e) => setStamp(e.target.value.slice(0, 40))} placeholder={t(lang, "pdf.stamp_hint")} data-testid="pdf-stamp" />
-        <button className="gold mini" disabled={!stamp.trim()} onClick={() => place("stamp", stamp.trim())}>{t(lang, "pdf.place")}</button></div>
+    <div className="col" data-testid="pdf-signpanel">
+      <div className="signhow" role="tablist">
+        {(["draw", "photo", "type"] as const).map((h) => (
+          <button key={h} role="tab" aria-selected={how === h} className={"chip" + (how === h ? " on" : "")} onClick={() => { setHow(h); setMade(""); setOops(""); }} data-testid={`sg-how-${h}`}>{tr(`sg.how_${h}`)}</button>
+        ))}
+      </div>
+      {how === "draw" && <>
+        <p className="small mute">{tr("sg.draw_hint")}</p>
+        <canvas ref={cv} className="signpad" width={420} height={140} data-testid="pdf-signpad"
+          onPointerDown={(e) => { (e.target as HTMLElement).setPointerCapture(e.pointerId); last.current = pos(e); }} onPointerMove={draw} onPointerUp={() => { last.current = null; }} />
+        <div className="row"><button className="gold mini" disabled={!inked} onClick={fromDrawing} data-testid="pdf-sign-use">{tr("sg.keep")}</button><button className="ghost mini" onClick={clear}>{tr("pdf.clear")}</button></div>
+      </>}
+      {how === "photo" && <>
+        <p className="small mute">{tr("sg.photo_hint")}</p>
+        <label className="ghost mini filepick">{tr("sg.photo_pick")}<input type="file" accept="image/png,image/jpeg" hidden onChange={(e) => void fromPhoto(e.target.files?.[0])} data-testid="sg-photo" /></label>
+      </>}
+      {how === "type" && <>
+        <p className="small mute">{tr("sg.type_hint")}</p>
+        <input className="field" dir="auto" value={name} onChange={(e) => setName(e.target.value.slice(0, 40))} placeholder={tr("sg.type_ph")} data-testid="sg-type" />
+      </>}
+      {oops && <p className="small bad" role="alert">{oops}</p>}
+      {made && how !== "draw" && <div className="signmade"><img src={made} alt="" /><button className="gold mini" onClick={() => keepNew(made)} data-testid="sg-keep">{tr("sg.keep")}</button></div>}
+      <h3>{tr("sg.kept")}</h3>
+      {list.length ? <div className="signlist" data-testid="sg-list">{list.map((x) => (
+        <div key={x.id} className="savedsign">
+          <button className="grow" onClick={() => use(x)} aria-label={tr("sg.use")}><img src={x.img} alt="" /><span className="small">{tr(`sg.how_${x.how}`)}</span></button>
+          <button className="link" onClick={() => { if (window.confirm(tr("sg.forget_ask"))) store(drop(list, x.id)); }} aria-label={tr("sg.forget")}>✕</button>
+        </div>
+      ))}</div> : <p className="small mute">{tr("sg.none_kept")}</p>}
+      <p className="small mute">{tr("sg.phone")}</p>
+      <p className="signlaw small" data-testid="sg-law">⚖ {tr("sg.law")}</p>
+      <h3>{tr("pdf.stamp")}</h3>
+      <div className="row"><input className="grow field" dir="auto" value={stamp} onChange={(e) => setStamp(e.target.value.slice(0, 40))} placeholder={tr("pdf.stamp_hint")} data-testid="pdf-stamp" />
+        <button className="gold mini" disabled={!stamp.trim()} onClick={() => place("stamp", stamp.trim())}>{tr("pdf.place")}</button></div>
+    </div>
+  );
+}
+
+/** The part of a canvas inside box b (with a little room around), as a PNG. */
+function crop(c: HTMLCanvasElement, b: number[]): string {
+  const pad = 6;
+  const x = Math.max(0, b[0] - pad), y = Math.max(0, b[1] - pad), w = Math.min(c.width, b[2] + pad) - x, h = Math.min(c.height, b[3] + pad) - y;
+  const o = document.createElement("canvas");
+  o.width = w; o.height = h;
+  o.getContext("2d")!.drawImage(c, x, y, w, h, 0, 0, w, h);
+  return o.toDataURL("image/png");
+}
+
+/** SD4: the line at the top of a PDF signed in this app: green "Same as signed" or coral "Changed after signing:
+ *  page N", the signed copy one click away, and the signing record. */
+function SignedLine({ lang, tab, openSigned }: { lang: Lang; tab: Tab; openSigned: (id: string, name: string) => void }) {
+  const tr = (k: string, v?: Record<string, string | number>) => t(lang, k as Key, v);
+  const s = tab.doc!.signed!;
+  const v = verdict(s);
+  const [rec, setRec] = useState<RecordView | null | "none">(null);
+  let text = tr(v.key, v.vars);
+  if (s.state === "changed" && s.pages_changed?.length && s.pages_added) text += tr("sg.and_added", { added: s.pages_added });
+  if (s.state === "changed" && s.pages_changed?.length && s.pages_removed) text += tr("sg.and_removed", { removed: s.pages_removed });
+  async function showRecord() {
+    if (rec) { setRec(null); return; }
+    const r = await pdfCall<Answer & { record: RecordView | null }>("sign_record", [tab.file.id]).catch(() => ({ ok: false, record: null }));
+    setRec(r.record ?? "none");
+  }
+  const other = s.record?.id && s.record.id !== tab.file.id;
+  return (
+    <div className={"signedline " + v.tone} role="status" data-testid="sg-line" data-state={s.state}>
+      <div className="row">
+        <span className="grow">{text}</span>
+        {other && <button className="link" onClick={() => openSigned(s.record!.id!, s.record!.name)} data-testid="sg-open-signed">{tr("sg.open_signed")}</button>}
+        {s.state !== "trail_broken" && <button className="link" onClick={showRecord} data-testid="sg-record">{tr("sg.record")}</button>}
+      </div>
+      {rec === "none" && <p className="small mute">{tr("sg.record_none")}</p>}
+      {rec && rec !== "none" && <RecordTable lang={lang} rec={rec} />}
+    </div>
+  );
+}
+interface RecordView { name: string; pages_total: number; lines: { n: number; at: string; what: string; who: string; pages: number[] }[] }
+function RecordTable({ lang, rec }: { lang: Lang; rec: RecordView }) {
+  const tr = (k: string) => t(lang, k as Key);
+  return (
+    <table className="signrec small" data-testid="sg-record-table">
+      <thead><tr><th>{tr("sg.col_when")}</th><th>{tr("sg.col_what")}</th><th>{tr("sg.col_who")}</th><th>{tr("sg.col_pages")}</th></tr></thead>
+      <tbody>{rec.lines.map((l) => <tr key={l.n}><td>{l.at.slice(0, 16).replace("T", " ")}</td><td>{tr(`sg.what.${l.what}`)}</td><td dir="auto">{l.who}</td><td>{l.pages.join(", ") || "—"}</td></tr>)}</tbody>
+    </table>
+  );
+}
+
+/** SD5: PDF → Check PDFs: several files at once, each matched to the documents signed here. */
+function CheckPdfs({ lang, onClose }: { lang: Lang; onClose: () => void }) {
+  const tr = (k: string, v?: Record<string, string | number>) => t(lang, k as Key, v);
+  const [busy, setBusy] = useState(0);
+  const [rows, setRows] = useState<SignedState[]>([]);
+  async function pickAndCheck() {
+    const files = await pdfPick(true);
+    if (!files.length) return;
+    setBusy(files.length);
+    const r = await pdfCall<Answer & { files?: SignedState[] }>("sign_check", files.map((f) => f.id)).catch((): Answer => ({ ok: false }));
+    setBusy(0);
+    const got = (r.files as SignedState[] | undefined) ?? files.map((f) => ({ name: f.name, state: "unreadable" as const }));
+    setRows((old) => [...got, ...old.filter((o) => !got.some((g) => g.name === o.name))]); // newest first; a file checked again replaces its row
+  }
+  return (
+    <div className="pdfcheck card" data-testid="sg-check">
+      <div className="row"><h3 className="grow">🔍 {tr("sg.check")}</h3><button className="link" onClick={onClose} aria-label={tr("pdf.dismiss")}>✕</button></div>
+      <p className="small mute">{tr("sg.check_hint")}</p>
+      <div><button className="gold mini" disabled={!!busy} onClick={pickAndCheck} data-testid="sg-check-pick">{busy ? tr("sg.checking", { n: busy }) : tr("sg.check_pick")}</button></div>
+      {rows.length > 0 && <ul className="checkrows">{rows.map((x, i) => {
+        const v = verdict(x);
+        return <li key={i} className={v.tone} data-testid="sg-check-row" data-state={x.state}><b dir="auto">📄 {x.name}</b><span>{tr(v.key, v.vars)}</span>{x.record && <span className="small mute" dir="auto">{tr("sg.check_of", { name: x.record.name })}</span>}</li>;
+      })}</ul>}
     </div>
   );
 }

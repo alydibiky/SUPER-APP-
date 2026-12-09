@@ -407,6 +407,7 @@ Report misses and extra flags separately on 10,000 generated + held-out, and on 
 ## Phase 5 — Power
 
 ## Task 37 — Options page: the personal agent on Telegram / WhatsApp
+**Status (2026-12-09): done by the main session on `ccr-21df769a-tg6aii`, don't redo. page done: https://claude.ai/artifact/Hz9SZPju9J8MKoMbZ8S4X9 (C3 / D2 / K1 recommended), waiting for Ali's picks.**
 Branch `helper/personal-agent-options`. Files: `mockups/personal_agent_options.html`, `docs/HELPER_NOTES.md`.
 FULL_PLAN §8: always on, remembers Ali, works in the background, reachable on Telegram / WhatsApp. Research the
 official ways (Telegram Bot API; WhatsApp Business Platform: costs, a business number, rules), what passes through
@@ -415,6 +416,7 @@ their servers (privacy: say it plainly), and a no-outside-server option (the pho
 small tasks Ali listed); how it asks before acting. Example conversation in Egyptian Arabic about a crane booking.
 
 ## Task 38 — Automation builder: the engine for "when X → do Y" in plain words (no screen)
+**Status (2026-12-09): done by the main session on `ccr-21df769a-tg6aii`, don't redo. built: `app/sidecar/automation/` (10,000 + held-out 3030303: 0 wrong, 66 shapes; 3 broken versions caught; Lesson 105).**
 Branch `helper/automation-engine`. Files: `app/sidecar/automation/` (new), `docs/HELPER_NOTES.md`.
 FULL_PLAN §8 example: "When an RFQ email arrives → add it to the board → extract the data → remind me in 2 days."
 Build the safe core: a rule format (trigger, conditions, steps), a checker that refuses unsafe steps unless marked
@@ -425,6 +427,7 @@ separate simple model of the rule expects; unsafe steps never run without the as
 words into a rule comes later (main session); write the exact format it must produce.
 
 ## Task 39 — Options page: PC control (with an emergency stop)
+**Status (2026-12-09): done by the main session on `ccr-21df769a-tg6aii`, don't redo. page done: https://claude.ai/artifact/GYegesehJSbr1cvFJ4yjny (M2 / W2 / S3 / F2 recommended), waiting for Ali's picks.**
 Branch `helper/pc-control-options`. Files: `mockups/pc_control_options.html`, `docs/HELPER_NOTES.md`.
 FULL_PLAN §12: least privilege, allowed apps and folders only, read-only by default, an **emergency stop key**,
 always asks before delete/send/pay/install/system settings. Research MIT/Apache ways to control Windows (UI
@@ -433,18 +436,21 @@ listed apps · everything with asks); how Ali watches (live view · step list ·
 "allowed folders" are chosen. Example: "rename the 12 site photos in this folder by date" with the plan shown first.
 
 ## Task 40 — Self-improving app: research note + options page
+**Status (2026-12-09): done by the main session on `ccr-21df769a-tg6aii`, don't redo. page done: https://claude.ai/artifact/RDhCgJp665Cr6cpWyR4QKk (SI2 / P1 / U1 recommended), waiting for Ali's picks.**
 Branch `helper/self-improve-options`. Files: `mockups/self_improve_options.html`, `docs/HELPER_NOTES.md`.
 FULL_PLAN §12: Git rollback for any code the app changes in itself; tests decide. Options: what it may change
 (nothing · its own skills and templates · small screen fixes · code, with Ali's OK each time); how a change is
 proven (all tests + its own new test); how Ali undoes it (one button = Git rollback). Write plainly what is risky.
 
 ## Task 41 — Options page: the folder organizer (plan first, never deletes)
+**Status (2026-12-09): done by the main session on `ccr-21df769a-tg6aii`, don't redo. page done: https://claude.ai/artifact/9U56s4NA4YzATRQ5HDEXbc (O1 / V1 / U1 recommended), waiting for Ali's picks.**
 Branch `helper/organizer-options`. Files: `mockups/organizer_options.html`, `docs/HELPER_NOTES.md`.
 FULL_PLAN §8: shows the plan first, keeps an undo log, **never deletes**. Options: by type · by date · by project/
 crane/site · Ali's own rules; how the plan is shown (tree before/after · list of moves); undo (one button · per move).
 Example: a messy Downloads folder of 60 files with sizes that add up.
 
 ## Task 42 — Folder organizer engine (no screen)
+**Status (2026-12-09): done by the main session on `ccr-21df769a-tg6aii`, don't redo. built: `app/sidecar/organizer/` (10,000 + held-out 6060061: 0 wrong, ~300 shapes; Lesson 104).**
 Branch `helper/organizer-engine`. Files: `app/sidecar/organizer/` (new), `docs/HELPER_NOTES.md`.
 Plan → apply → undo: a plan of moves only (never delete, never overwrite: "name (2).ext"), applied in one go with
 a log written first, undo puts every file back exactly (SHA-256 before = after). HARD cases: Arabic names, spaces,
@@ -454,6 +460,7 @@ same names, long paths, read-only files, a file open elsewhere (skip and say so)
 ## Phase 6 — Extras (one module at a time; Ali picks the order)
 
 ## Task 43 — Options page: which extra comes first (a menu of modules)
+**Status (2026-12-09): done by the main session on `ccr-21df769a-tg6aii`, don't redo. page done: https://claude.ai/artifact/NMyBecrGuCubDGpr4znJVM (X1 sign documents recommended first), waiting for Ali's order.**
 Branch `helper/extras-menu`. Files: `mockups/extras_menu.html`, `docs/HELPER_NOTES.md`.
 One page, one mini mock-up per module from FULL_PLAN §9.3, §9.5, §9.6, §9.7: interior-design studio (kitchen
 builder first), sign documents, video editing, language tutor (Turkish practice) + flashcards, idea inbox / diary,
@@ -462,6 +469,7 @@ For each: what it does in one line, how long to build (honest), what it needs (P
 checkbox to order them 1, 2, 3…. Mark one "Recommended first" with why.
 
 ## Task 44 — Sign documents: the tamper seal + audit trail (engine only)
+**Status (2026-12-09): done by the main session on `ccr-21df769a-tg6aii`, don't redo. built: `app/sidecar/pdf/seal.py` (10,000 + held-out 7700123: 0 wrong, 59 shapes; Lesson 101).**
 Branch `helper/sign-seal`. Files: `app/sidecar/pdf/seal.py` + `test_seal.py` (new), `docs/HELPER_NOTES.md`.
 FULL_PLAN §9.6 (idea from SignuDoc, MIT): after signing, a SHA-256 fingerprint of the signed PDF and an audit trail
 (who, when, which pages); opening a changed file warns "changed after signing" and says roughly where (page). The PDF
@@ -471,6 +479,7 @@ called "changed" (say honestly if that can't be told apart). Legal note in HELPE
 go through licensed providers).
 
 ## Task 45 — Kitchen builder: the cutting list by code (engine only)
+**Status (2026-12-09): done by the main session on `ccr-21df769a-tg6aii`, don't redo. built: `app/sidecar/design/cutlist.py` (10,000 + held-out 9090017: 0 wrong, 70/72 shapes; Lesson 103).**
 Branch `helper/kitchen-cutlist`. Files: `app/sidecar/design/` (new: `cutlist.py`, `test_cutlist.py`), `docs/HELPER_NOTES.md`.
 FULL_PLAN §9.7 A + PRINCIPLES §6: parametric units (base, wall, tall; width, height, depth, shelves, doors, drawers,
 board thickness, edge banding) → an exact cutting list (part, size, count, edge banding per side), totals (board area,
@@ -479,6 +488,7 @@ exact by code. Tests: 10,000 random kitchens + held-out vs a separate simple cal
 (Arabic digits, "60 cm", "0.6 m", "600mm"). Sheet nesting may be a simple honest rule (say which).
 
 ## Task 46 — Flashcards with spaced repetition (engine only)
+**Status (2026-12-09): done by the main session on `ccr-21df769a-tg6aii`, don't redo. built: `app/sidecar/learn/cards.py` (10,000 study days + held-out 5150001: 0 wrong, 24/24 shapes; Lesson 102).**
 Branch `helper/flashcards-engine`. Files: `app/sidecar/learn/` (new), `docs/HELPER_NOTES.md`.
 FULL_PLAN §9.5 (like Anki; Turkish practice is Ali's first use). Pick a scheduler with a safe licence (FSRS has MIT
 implementations; check and pin), store cards in SQLite, due dates with Ali's time zone, import from a CSV and from a
@@ -486,6 +496,7 @@ library page. Tests: 10,000 simulated study days + held-out (no card lost, due d
 answered "again" comes back sooner). No screen.
 
 ## Task 47 — Video editing: licence check first, then an options page
+**Status (2026-12-09): done by the main session on `ccr-21df769a-tg6aii`, don't redo. page done: https://claude.ai/artifact/1zAGysMngbB5bM2YxVQqtE (V1 Windows Media Foundation + WebCodecs recommended; FFmpeg needs Ali's decision).**
 Branch `helper/video-options`. Files: `mockups/video_options.html`, `docs/HELPER_NOTES.md`.
 FULL_PLAN §9.3 names FFmpeg. **FFmpeg is LGPL/GPL**, which our rules don't allow inside the app. Research honestly:
 an LGPL-only FFmpeg run as a separate program (what that means for selling the app), and MIT/Apache/BSD alternatives

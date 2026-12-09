@@ -2,6 +2,28 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## Tasks 37–47 (Phases 5 and 6) — done by the main session, 2026-12-09 (branch `ccr-21df769a-tg6aii`)
+
+**Status:** Ali asked the main session to finish these, so the helper should **not** redo them. Engines built and tested;
+pages published and waiting for Ali's picks (links in `MOCKUPS.md`).
+
+| Task | What | Numbers |
+|---|---|---|
+| 38 | `app/sidecar/automation/` rule format, checker, dry run, Egypt working-day clock, run + undo | 10,000 + held-out 3030303: 0 wrong, 66 shapes; 3 broken versions caught |
+| 42 | `app/sidecar/organizer/` plan → apply (log first, never overwrite) → undo (SHA-256) | 10,000 + held-out 6060061: 0 wrong, ~300 shapes; 3 broken versions caught |
+| 44 | `app/sidecar/pdf/seal.py` per-page seal + HMAC chained trail (pypdf 6.17.0) | docs and trail 10,000 + held-out 7700123: 0 wrong, 59 shapes |
+| 45 | `app/sidecar/design/cutlist.py` units → parts → sheets + banding, CSV + Excel with formulas | 10,000 + held-out 9090017: 0 wrong, 70/72 shapes |
+| 46 | `app/sidecar/learn/cards.py` FSRS (py-fsrs 6.3.0, MIT) + SQLite + Cairo time (tzdata) | 10,000 study days + held-out 5150001: 0 wrong, 24/24 shapes |
+| 37, 39, 40, 41, 43, 47 | options pages, built by `mockups/_phase56_build.py` from `mockups/_phase56_pages.py` | 0 page errors, no overflow at 390 / 1280 px, light + dark |
+
+**Legal note (Task 44):** in Egypt, fully binding e-signatures go through licensed providers. The seal proves a file
+changed after signing; it does not prove who signed. Say this on the screen when it is built.
+
+**Licence note (Task 47):** FFmpeg is LGPL, or GPL once x264 is included. Our rules allow only MIT/Apache/BSD inside the
+app. An LGPL-only FFmpeg shipped as a separate, replaceable program is allowed for a paid app if its licence and source
+offer ship with it, but it can't use x264. Recommended V1 needs no FFmpeg: Windows' own Media Foundation (H.264/AAC
+encoders come with Windows) + WebCodecs in the app's web view. **Ali decided VI4-N (2026-12-09): no FFmpeg at all.**
+
 ## Task 23 — Connections options page (`helper/connect-options`, 2026-12-08)
 
 **Status:** built and checked; **not published** (the main session publishes). File: `mockups/connect_options.html` (English only, light + dark, desktop 1280 + phone 390). Three groups, 12 options, each with checkbox + note; one sticky "Copy my picks" bar.

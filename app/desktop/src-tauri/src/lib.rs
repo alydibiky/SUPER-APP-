@@ -36,6 +36,7 @@ pub mod phone_app;
 pub mod phone_inbox;
 pub mod shortcut;
 pub mod connections;
+pub mod action_gate;
 pub mod excel_folder;
 pub mod winname;
 pub mod ask_box;

@@ -33,7 +33,7 @@ pub const OPS: &[(&str, &[&str])] = &[
     ("layout", &[]),
     ("load", &["sha"]),
     ("keep", &["sha", "data"]),
-    ("save", &["fills"]),
+    ("save", &["fills", "record_page"]),
     ("compress", &[]),
     ("numbers", &["pattern"]),
     ("password", &["password"]),
@@ -45,12 +45,16 @@ pub const OPS: &[(&str, &[&str])] = &[
     ("images", &[]),
     ("notes_out", &[]),
     ("layout_pages", &["pages"]),
+    // Sign documents (SD2 find the line, SD5 check PDFs, SD3 the signing record)
+    ("sign_spot", &[]),
+    ("sign_check", &[]),
+    ("sign_record", &[]),
 ];
 
 /// Ops that take several files (by id) instead of one.
-const MANY: &[&str] = &["merge", "images"];
+const MANY: &[&str] = &["merge", "images", "sign_check"];
 /// own_files.py reads its files from "files", not "path".
-const AS_FILES: &[&str] = &["split", "pages", "merge", "images"];
+const AS_FILES: &[&str] = &["split", "pages", "merge", "images", "sign_check"];
 
 pub fn find_script(exe_dir: Option<PathBuf>) -> Option<PathBuf> {
     [
@@ -67,6 +71,7 @@ pub fn find_script(exe_dir: Option<PathBuf>) -> Option<PathBuf> {
 pub fn wait_for(op: &str) -> Duration {
     match op {
         "to_word" | "to_excel" => Duration::from_secs(900),
+        "sign_check" => Duration::from_secs(300),
         "save" | "compress" | "numbers" | "merge" | "split" | "pages" | "images" | "password" => Duration::from_secs(300),
         _ => Duration::from_secs(90),
     }
@@ -88,6 +93,7 @@ pub fn build_spec(op: &str, files: &[PathBuf], args: &Value, desk: &PdfDesk) -> 
     if let Some(v) = s.get("sha") { if !sha_ok(v) { return Err("sha".into()); } }
     if let Some(v) = s.get("password") { if v.as_str().is_none_or(|p| p.is_empty() || p.chars().count() > 128) { return Err("password".into()); } }
     if let Some(v) = s.get("pages") { if v.as_array().is_none_or(|a| a.is_empty() || a.len() > 200 || !a.iter().all(|x| x.as_u64().is_some_and(|n| n < 100_000))) { return Err("pages".into()); } }
+    if let Some(v) = s.get("record_page") { if !v.is_boolean() { return Err("record_page".into()); } }
     if let Some(v) = s.get("q") { if v.as_str().is_none_or(|q| q.chars().count() > 300) { return Err("q".into()); } }
     let p = |x: &Path| Value::String(x.to_string_lossy().to_string());
     s.insert("op".into(), json!(op));
@@ -248,6 +254,25 @@ mod tests {
         let m = build_spec("merge", &["/a.pdf".into(), "/b.pdf".into()], &json!({}), &d()).unwrap();
         assert_eq!(m["files"], json!(["/a.pdf", "/b.pdf"]));
         assert!(m.get("path").is_none());
+    }
+
+    #[test]
+    fn sign_ops_allowed_and_checked() {
+        let f = vec![PathBuf::from("/a/c.pdf")];
+        for op in ["sign_spot", "sign_record"] {
+            let s = build_spec(op, &f, &json!({"path": "/etc/passwd", "q": "x"}), &d()).unwrap();
+            assert_eq!(s["path"], "/a/c.pdf");
+            assert!(s.get("q").is_none());
+            assert_eq!(build_spec(op, &["/a.pdf".into(), "/b.pdf".into()], &json!({}), &d()).unwrap_err(), "files");
+        }
+        let many: Vec<PathBuf> = (0..5).map(|i| PathBuf::from(format!("/a/{i}.pdf"))).collect();
+        let s = build_spec("sign_check", &many, &json!({}), &d()).unwrap();
+        assert_eq!(s["files"].as_array().unwrap().len(), 5);
+        assert!(s.get("path").is_none());
+        let s = build_spec("save", &f, &json!({"record_page": true, "fills": {}}), &d()).unwrap();
+        assert_eq!(s["record_page"], true);
+        assert_eq!(build_spec("save", &f, &json!({"record_page": "yes"}), &d()).unwrap_err(), "record_page");
+        assert!(wait_for("sign_check") >= Duration::from_secs(300));
     }
 
     #[test]
