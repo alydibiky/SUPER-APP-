@@ -6,7 +6,7 @@ import { ChatScreen } from "./ChatScreen";
 import { ChatList } from "./ChatList";
 import { SettingsScreen } from "./SettingsScreen";
 import { Wizard } from "./Wizard";
-import { wizardView } from "./wizard";
+import { wizardView } from "./wizardData";
 import { SkillsScreen } from "./SkillsScreen";
 import { MemoryScreen } from "./MemoryScreen";
 import { CorrectionsScreen } from "./CorrectionsScreen";

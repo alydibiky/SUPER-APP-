@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { gb } from "../src/format";
 import { localDigits } from "../src/i18n";
 import type { ItemState } from "../src/models";
-import type { Row, WizModel } from "../src/wizard";
+import type { Row, WizModel } from "../src/wizardData";
 import { canChat, firstLine, gpuName, totalLine, guideSteps, minutesLeft, modelsButton, rowNeed, rowValue, shortName, totalBar } from "../src/wizardText";
 
 function rng(seed: number) {

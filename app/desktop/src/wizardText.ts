@@ -3,7 +3,7 @@
 import { gb } from "./format";
 import { t, type Key, type Lang } from "./i18n";
 import { etaText } from "./modelsText";
-import type { Row, WizModel } from "./wizard";
+import type { Row, WizModel } from "./wizardData";
 
 /** A 200 Mbit/s line moves 25,000,000 bytes a second: the guess until a real speed is measured. */
 export const GUESS_BPS = 25_000_000;
