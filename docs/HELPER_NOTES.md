@@ -6,9 +6,28 @@ Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSO
 Branch `helper/tasks-33-36` (from `main` 74df098). Updated 2026-12-09.
 - Task 33 (Attune link options page): ✅ done. `mockups/attune_link_options.html`, 13 options, 0 page errors at 1280/390 light/dark; not published.
 - Task 34 (Attune auto-tester probe): ⚠ partly. Runner, script format and report built; 10,000 + held-out 10,000: 0 wrong (85 % shapes). The real emulator/phone run needs the PX13.
-- Task 35 (Gmail support agent options page): ⏳ working. Writing the page (40 emails example).
-- Task 36 ("always goes to Ali" checker): ⏳ waiting. Not started yet.
+- Task 35 (Gmail support agent options page): ✅ done. `mockups/support_agent_options.html`, 9 options, 40-email example adds up, 0 page errors; not published.
+- Task 36 ("always goes to Ali" checker): ⏳ working. Writing `app/sidecar/support/rules.py` and its 10,000-case generator.
 - Attune repository: not in this session (only SUPER-APP- is reachable), so nothing here reads or changes Attune.
+
+### Task 35 — Options page: Gmail support agent for Attune (2026-12-09, branch `helper/tasks-33-36`)
+**Status:** ✅ built and checked; **not published**. File: `mockups/support_agent_options.html` (same builder as Task 33:
+`python3 mockups/_phase3_build.py`). English only, light + dark, desktop + phone mock-ups per option.
+
+| Group | Options | Recommended |
+|---|---|---|
+| IN · inbox look | IN1 one list · IN2 board by kind · IN3 "Needs you" first, the rest folded | **IN3** |
+| AS · approved answer before it goes | AS1 always ask · AS2 ask the first 20 times per answer (an edit or "Don't send" resets) · AS3 never ask for exact matches | **AS2** |
+| DS · daily summary | DS1 morning card · DS2 email to Ali (a send: one-time OK, only to him) · DS3 inside the morning brief | **DS3** |
+
+**Example day (made-up users, worked out by the builder with `assert`):** 14 answered (approved) + 11 drafts + 9 always-you
+(4 money + 2 privacy + 2 account + 1 angry) + 2 hard + 4 no reply = **40**; needs you = 9 + 2 = **11**. Arabic and English
+sample emails ("عايز امسح حسابي وكل البيانات" → privacy; "charged twice" → money; "😡 nothing works" → angry).
+The page's notes say the order: code check (Task 36) → approved exact match → draft → hard (Ali, then "Ask Claude"); Gmail
+read-only first, `gmail.send` only as a separate OK (same as Connections CN4).
+
+**Checks:** Playwright light/dark × 1280/390: 0 page errors, no sideways scroll, 0 clipped labels, 9 checkboxes = 9 note boxes,
+a tick + note shows in the bar. **Nothing can be sent from the page:** 0 forms, 0 links, 0 network calls (all buttons are drawings).
 
 ### Task 34 — Attune auto-tester: probe (2026-12-09, branch `helper/tasks-33-36`)
 **Status:** ⚠ partly. Everything that can be proved without a phone is built and tested; the real run on an emulator or

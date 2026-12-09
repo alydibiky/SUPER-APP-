@@ -115,3 +115,96 @@ SPECS.append({
 <p class="gd"><b>Public users.</b> Each user pairs their own computer by QR; there is no shared server and nothing reaches your laptop. A paid version (P3) needs payment and support, so it waits until after Attune launches.</p></details>''',
     "sample": f"Example numbers: receipts 1,250 + 2,370 + 480 = {fmt(rec_total)} EGP; budget {fmt(budget)} EGP, spent {fmt(spent_before)} + {fmt(rec_total)} = {fmt(spent_after)}, left {fmt(left)} EGP; 5 tasks + 1 budget change + 3 receipts = 9 items (worked out by the page builder). Example data only.",
 })
+
+# ======================================================================================= Task 35: Gmail support agent for Attune
+kinds = [("Answered with an approved answer", 14, "good"), ("Drafts waiting for you", 11, ""), ("Always you: money, privacy, account, angry", 9, "bad"),
+         ("Hard: you, then Claude", 2, "bad"), ("No reply needed (spam, thanks)", 4, "")]
+always = [("Money", 4), ("Privacy", 2), ("Account", 2), ("Angry", 1)]
+day_total = sum(k[1] for k in kinds)
+assert day_total == 40 and sum(a[1] for a in always) == kinds[2][1]
+mails = [  # (who, subject, kind, why) — made-up Attune users
+    ("Mona K.", "I was charged twice this month", "Always you", "money: charge"),
+    ("Youssef A.", "عايز امسح حسابي وكل البيانات", "Always you", "privacy: delete my data"),
+    ("Sara M.", "How do I move a task to tomorrow?", "Approved answer", "matches “Move a task” (approved)"),
+    ("Omar H.", "The budget screen is empty after the update", "Draft", "no approved answer; draft ready"),
+    ("Hany R.", "This app is a joke!!! nothing works 😡", "Always you", "angry"),
+    ("Laila F.", "Can I share a budget with my husband?", "Draft", "close to “Sharing” but not exact"),
+    ("Karim S.", "ازاي اغير لون التطبيق؟", "Approved answer", "matches “Change the theme” (approved)"),
+]
+TAG = {"Always you": "warn", "Draft": "", "Approved answer": "ask"}
+
+
+def mail_row(m, short=False):
+    who, subj, kind, why = m
+    ar = ' class="ar" dir="rtl"' if any("؀" <= c <= "ۿ" for c in subj) else ""
+    return (f'<div class="card {TAG[kind]}"><div class="row"><b>{E(who)}</b><span class="chip">{kind}</span></div>'
+            f'<span{ar}>{E(subj)}</span>' + ("" if short else f'<span class="gd" style="font-size:12px">{E(why)}</span>') + '</div>')
+
+
+counts = "".join(f'<div class="row"><span>{E(t)}</span><b class="mono">{v}</b></div>' for t, v, _ in kinds) + \
+    f'<div class="row"><b>Emails today</b><b class="mono">{day_total}</b></div>'
+always_row = " · ".join(f"{t} {v}" for t, v in always)
+SUP = '<div class="row" style="background:#6d4bd8;color:#fff;border-radius:10px;padding:4px 10px"><b>Attune support</b><span>support@attune.example</span></div>'
+board_cols = [("Needs you (11)", [mails[0], mails[1], mails[4]]), ("Drafts (11)", [mails[3], mails[5]]), ("Answered (14)", [mails[2], mails[6]])]
+board = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px">' + "".join(
+    f'<div class="card" style="background:var(--soft)"><b>{h}</b>' + "".join(mail_row(m, True) for m in ms) + '</div>' for h, ms in board_cols) + '</div>'
+approved_card = ('<div class="card ask"><div class="row"><b>Approved answer → Sara M.</b><span class="chip">“Move a task” · used 7 times</span></div>'
+                 '<span>Hi Sara, press and hold the task, then choose “Move to tomorrow”. …</span>'
+                 '<div class="btns"><span class="btn">Send</span><span class="btn g">Edit</span><span class="btn g">Don\'t send</span></div></div>')
+safety = f'<div class="card warn"><b>Always you ({kinds[2][1]})</b><span>{always_row}</span><span class="gd" style="font-size:12px">Checked by code before any AI answer; never answered alone.</span></div>'
+
+SPECS.append({
+    "file": "support_agent_options.html", "key": "support_agent_picks",
+    "title": "Attune support agent: options", "idea": "a support helper that sorts Attune's emails, answers only approved matches and drafts the rest",
+    "search": "Options page for a Gmail support agent for the Attune app: inbox look (list, board by kind, Needs you first), how an approved answer is shown before it goes, and the daily summary. Example day of 40 emails with counts per kind. Money, privacy, account and angry users always go to the owner.",
+    "h1": "Attune's support helper",
+    "lead": "FULL_PLAN §8: it reads and sorts Attune's support emails, answers <b>only approved matches</b>, and drafts the rest. <b>Money, privacy, account and angry users always go to you</b>; hard ones go to you, then Claude. Three choices: <b>IN</b> the inbox look, <b>AS</b> how an approved answer is shown before it goes, <b>DS</b> the daily summary. Nothing is sent from this page.",
+    "hint": "Tick one IN, one AS and one DS (or more), add notes, then press Copy.",
+    "facts": [(f"{day_total} emails", "an example day (made-up users)"), (f"{kinds[2][1]} always you", always_row),
+              ("0 sent alone", "on any option unless you allow exact matches (AS3)"), ("Same rule", "as Connections: read first, sending is a separate OK")],
+    "sections": [
+        {"h2": "IN · How the support inbox looks", "guide": "Every option has the same safety lane: the code that decides “always you” runs first (helper Task 36).",
+         "options": [
+            {"code": "IN1", "title": "One list, newest first", "desc": "Like Gmail: one line per email with its kind and why. Simple; the urgent ones are mixed in.",
+             "desk": win("Chat", '<div class="card"><b>Attune support · today</b></div>' + "".join(mail_row(m) for m in mails[:5])), "phone": phone(SUP + "".join(mail_row(m, True) for m in mails[:4]))},
+            {"code": "IN2", "title": "A board by kind", "desc": "Columns: Needs you · Drafts · Answered. Drag a card to move it. Good on the laptop, tight on the phone (one column at a time).",
+             "desk": win("Chat", board), "phone": phone(SUP + '<div class="row"><span class="chip">Needs you 11</span><span class="chip">Drafts 11</span><span class="chip">Answered 14</span></div>' + "".join(mail_row(m, True) for m in mails[:2]))},
+            {"code": "IN3", "title": "“Needs you” first, the rest folded", "rec": True,
+             "desc": "At the top only what needs you (always-you + hard = 11), each with why. Drafts and answered ones are folded underneath with their counts.",
+             "nums": [("11", "need you (9 always + 2 hard)", "bad"), ("11", "drafts", ""), ("14", "answered", "good"), ("4", "no reply needed", "")],
+             "desk": win("Chat", safety + mail_row(mails[0]) + mail_row(mails[1]) + mail_row(mails[4]) + '<div class="row"><span class="btn g">Drafts (11) ▸</span><span class="btn g">Answered (14) ▸</span><span class="btn g">No reply (4) ▸</span></div>'),
+             "phone": phone(SUP + '<b>Needs you · 11</b>' + mail_row(mails[0], True) + mail_row(mails[4], True) + '<span class="btn g">Drafts 11 · Answered 14</span>')},
+         ]},
+        {"h2": "AS · How an approved answer is shown before it goes", "guide": "An “approved answer” is one you wrote or OK'd once (e.g. “Move a task”). It is used only when the email matches it exactly and is not an always-you email.",
+         "options": [
+            {"code": "AS1", "title": "Always ask", "desc": "Every approved answer waits for your Send, Edit or Don't send. Safest; 14 taps on this example day.",
+             "nums": [("14", "taps today", "bad"), ("0", "sent alone", "good")], "desk": win("Chat", approved_card), "phone": phone(SUP + approved_card)},
+            {"code": "AS2", "title": "Ask the first 20 times for each answer, then send", "rec": True,
+             "desc": "Each approved answer asks for its first 20 uses. After 20 OKs without an edit, it goes by itself for exact matches; one edit or “Don't send” resets the count. You can stop any answer with one switch.",
+             "nums": [("20", "OKs before it trusts an answer", "good"), ("7 of 20", "“Move a task” so far", "")],
+             "desk": win("Chat", approved_card + '<div class="card"><div class="row"><span>“Move a task”</span><span class="chip">asks · 7 of 20</span></div><div class="row"><span>“Change the theme”</span><span class="chip">sends alone · 20 of 20 ✓</span></div></div>'),
+             "phone": phone(SUP + approved_card)},
+            {"code": "AS3", "title": "Never ask for exact matches", "desc": "Exact matches go at once; you see them in the summary. Fastest, but a wrong match reaches a user before you see it.",
+             "nums": [("0", "taps", "good"), ("risk", "a wrong match goes out", "bad")],
+             "desk": win("Chat", '<div class="card"><div class="row"><b>Sent alone today (14)</b><span class="btn g">See each</span></div><span>Move a task 6 · Change the theme 5 · Reminders 3</span></div>'),
+             "phone": phone(SUP + '<div class="card">Sent alone today: 14</div>')},
+         ]},
+        {"h2": "DS · The daily summary", "guide": f"The same numbers in every option: {day_total} emails = " + " + ".join(f"{v} {t.split(':')[0].lower()}" for t, v, _ in kinds) + ".",
+         "options": [
+            {"code": "DS1", "title": "A morning card in the app", "desc": "At 08:00 a card on the main screen with yesterday's counts and the ones still waiting.",
+             "desk": win("Chat", '<div class="card"><b>Attune support · yesterday</b>' + counts + '</div>'), "phone": phone(SUP + '<div class="card"><b>Yesterday</b>' + counts + '</div>')},
+            {"code": "DS2", "title": "An email to you", "desc": "One email to your own address each morning. This is a send, so it needs your one-time OK and goes only to you.",
+             "desk": win("Chat", '<div class="card"><span class="gd">To: you · Subject: Attune support, 9 Dec</span>' + counts + '</div>'), "phone": phone('<div class="card"><b>Gmail</b><span>Attune support, 9 Dec: 40 emails, 11 need you</span></div>', "Gmail")},
+            {"code": "DS3", "title": "Inside the morning brief", "rec": True, "desc": "A short section of the morning brief you already get (tasks, emails, crane bookings, Attune reports): counts + “11 need you” with Open.",
+             "desk": win("Chat", '<div class="card"><b>Morning brief · Wed 9 Dec</b><span>☐ 3 tasks today · 2 crane bookings</span><b>Attune support</b><span>40 emails · 11 need you · 14 answered · 11 drafts · 4 no reply</span><span class="btn">Open the 11</span></div>'),
+             "phone": phone('<div class="card"><b>Morning brief</b><span>Attune: 40 emails · 11 need you</span><span class="btn">Open</span></div>')},
+         ]},
+    ],
+    "research": f'''<details class="rs"><summary>How it decides (notes)</summary>
+<p class="gd">1. <b>Code first</b> (helper Task 36, <span class="mono">app/sidecar/support/rules.py</span>): money (refund, charge, price, card, subscription), privacy (delete my data, export, password, login), the account, or an angry writer → <b>always you</b>, before any AI answer. It leans to safety: an extra email for you is better than a missed money email.</p>
+<p class="gd">2. <b>Approved match?</b> Only an exact match to an answer you approved is answered (with AS1–AS3 deciding if it asks). 3. <b>Otherwise a draft</b> for you. 4. <b>Hard</b> (the AI isn't sure) → you, with “Ask Claude” to get a second opinion.</p>
+<p class="gd"><b>Gmail access</b> (from the Connections page): read with <span class="mono">gmail.readonly</span>; <span class="mono">gmail.send</span> only when sending is allowed, as a separate OK. Emails stay on the laptop; the AI that reads them runs on the laptop.</p>
+<div class="tw"><table class="m"><tr><th>Kind</th><th class="n">Today</th></tr>{"".join(f'<tr><td>{E(t)}</td><td class="n">{v}</td></tr>' for t, v, _ in kinds)}<tr><td><b>Total</b></td><td class="n"><b>{day_total}</b></td></tr></table></div></details>''',
+    "sample": f"Example day: 14 + 11 + 9 + 2 + 4 = {day_total} emails; always-you 4 money + 2 privacy + 2 account + 1 angry = 9; needs you = 9 + 2 hard = 11 (worked out by the page builder). Made-up users; nothing is sent from this page.",
+})
+assert 9 + 2 == 11
