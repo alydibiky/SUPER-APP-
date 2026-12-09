@@ -261,3 +261,18 @@ for m in ['ctypes', '_ctypes', '_winapi', '_posixsubprocess', 'winreg', 'msvcrt'
     assert_eq!(o.stdout.matches(" True\n").count(), 8, "{}", o.stdout);
     assert!(o.stdout.starts_with("['a.txt']\n"), "{}", o.stdout);
 }
+
+/// Many boxes started at the same moment (the chat tests run side by side, and so can the app):
+/// on the Windows build of 2026-12-09, 2 of them failed with error 2 while the shared Python folder's
+/// permissions were being rewritten. All 8 must start and answer.
+#[test]
+fn eight_boxes_at_once_all_start() {
+    let handles: Vec<_> = (0..8).map(|i| std::thread::spawn(move || {
+        let b = boxed(&format!("par{i}"));
+        let o = b.run(&format!("print({i} * 7)"), &[], &Limits::default()).map_err(|e| format!("box {i}: {e}"))?;
+        b.clean(&o);
+        if o.stdout.trim() == (i * 7).to_string() { Ok(()) } else { Err(format!("box {i} said {:?} / {:?}", o.stdout, o.stderr)) }
+    })).collect();
+    let bad: Vec<String> = handles.into_iter().filter_map(|h| h.join().unwrap().err()).collect();
+    assert!(bad.is_empty(), "{bad:#?}");
+}

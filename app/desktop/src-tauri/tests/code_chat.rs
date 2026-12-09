@@ -51,6 +51,20 @@ fn the_box_starts_here() {
     assert_eq!(o.stdout.trim(), "42", "stderr: {}", o.stderr);
 }
 
+/// 8 boxes started at the same moment: on the Windows build of 2026-12-09, 2 failed with error 2 while the
+/// shared Python folder's permissions were being rewritten by another start. All 8 must start and answer.
+#[test]
+fn eight_boxes_at_once_all_start() {
+    let d = tmp("box8");
+    let hs: Vec<_> = (0..8).map(|i| { let d = d.clone(); std::thread::spawn(move || {
+        let cb = CodeBox { python: superapp_desktop_lib::code_tool::python_for_tests(), runner: superapp_desktop_lib::code_tool::find_runner(None).expect("runner.py"), root: d.join(format!("runs{i}")) };
+        let o = cb.run(&format!("print({i} * 7)"), &[], &superapp_codebox::Limits::default()).map_err(|e| format!("box {i}: {e}"))?;
+        if o.stdout.trim() == (i * 7).to_string() { Ok(()) } else { Err(format!("box {i} said {:?} / {:?}", o.stdout, o.stderr)) }
+    }) }).collect();
+    let bad: Vec<String> = hs.into_iter().filter_map(|h| h.join().unwrap().err()).collect();
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
 #[test]
 fn runs_and_the_answer_is_checked_against_the_output() {
     let (d, _) = desk("run");
