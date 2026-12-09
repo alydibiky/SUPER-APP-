@@ -2,6 +2,14 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## Progress — Tasks 33–36 (live)
+Branch `helper/tasks-33-36` (from `main` 74df098). Updated 2026-12-09.
+- Task 33 (Attune link options page): ⏳ working. Starting the page and the research notes.
+- Task 34 (Attune auto-tester probe): ⏳ waiting. Not started yet.
+- Task 35 (Gmail support agent options page): ⏳ waiting. Not started yet.
+- Task 36 ("always goes to Ali" checker): ⏳ waiting. Not started yet.
+- Attune repository: not in this session (only SUPER-APP- is reachable), so nothing here reads or changes Attune.
+
 ## Tasks 37–47 (Phases 5 and 6) — done by the main session, 2026-12-09 (branch `ccr-21df769a-tg6aii`)
 
 **Status:** Ali asked the main session to finish these, so the helper should **not** redo them. Engines built and tested;
