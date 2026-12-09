@@ -2,6 +2,21 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## Progress — Tasks 25–32 (live)
+
+Branch `helper/tasks-25-32` (from main 74df098). Updated after every step.
+
+| Task | Status | What is happening / latest numbers |
+|---|---|---|
+| 25 Picture model | ⏳ waiting | not started yet |
+| 26 Android share | ⏳ waiting | not started yet |
+| 27 Maths strength | ⏳ waiting | not started yet |
+| 28 Calc tools | ⏳ working | started: reading the sidecar layout |
+| 29 Wizard options page | ⏳ waiting | not started yet |
+| 30 Memory probe | ⏳ waiting | not started yet |
+| 31 Skills options page | ⏳ waiting | not started yet |
+| 32 Windows sweep | ⏳ waiting | not started yet |
+
 ## Tasks 37–47 (Phases 5 and 6) — done by the main session, 2026-12-09 (branch `ccr-21df769a-tg6aii`)
 
 **Status:** Ali asked the main session to finish these, so the helper should **not** redo them. Engines built and tested;
