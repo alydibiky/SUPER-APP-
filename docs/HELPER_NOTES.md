@@ -15,7 +15,7 @@ the coordinator was refused by the permission check, so it's written here.)
 
 | Task | Status | What is happening / latest numbers |
 |---|---|---|
-| 25 Picture model | ⏳ waiting | not started yet |
+| 25 Picture model | ⏳ working | checking llama.cpp build + Hugging Face access for picture models |
 | 26 Android share | ⏳ working | reading app/mobile/src-tauri and phone_side.rs |
 | 27 Maths strength | ⏳ working | 10k after fixes: 9,953/10,000 (99.53 %); only failure kind: lim (1+a/x)^x at ∞ (solver's own check hangs); held-out + HARD running |
 | 28 Calc tools | ✅ done | calc.py + test: 10,000 held-out 0 wrong, shapes 97 %, 5 broken versions caught |
