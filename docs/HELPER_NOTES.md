@@ -13,7 +13,7 @@ Branch `helper/tasks-25-32` (from main 74df098). Updated after every step.
 | 27 Maths strength | ⏳ waiting | not started yet |
 | 28 Calc tools | ✅ done | calc.py + test: 10,000 held-out 0 wrong, shapes 97 %, 5 broken versions caught |
 | 29 Wizard options page | ⏳ waiting | not started yet |
-| 30 Memory probe | ⏳ waiting | not started yet |
+| 30 Memory probe | ⏳ working | reading MODELS.md, probe.rs, hardware.rs |
 | 31 Skills options page | ⏳ waiting | not started yet |
 | 32 Windows sweep | ⏳ waiting | not started yet |
 
