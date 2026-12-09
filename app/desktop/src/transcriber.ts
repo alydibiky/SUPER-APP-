@@ -11,8 +11,8 @@ import type { Item as ModelItem } from "./models";
  *  gave under a 42 % chance → coloured coral (N-E, Ali's OK 2026-12-08). Old recordings have no doubt. */
 export interface Line { start: number; end: number; text: string; sure: boolean; language: string; speaker: string; doubt?: number[] }
 export type TrState = "waiting" | "needs_reader" | "needs_model" | "reading" | "naming" | "done" | "failed";
-export interface ItemView { id: string; name: string; from: string; added_ms: number; state: TrState | string; error: string; seconds: number; done_s: number; cut_short: boolean; lines: number; unsure: number; speakers: number }
-export interface Item { id: string; name: string; source: string; from: string; added_ms: number; state: TrState | string; error: string; seconds: number; done_s: number; cut_short: boolean; lines: Line[]; names: Record<string, string>; tabs: Record<string, string>; model: string; names_error?: string }
+export interface ItemView { id: string; name: string; from: string; added_ms: number; state: TrState | string; error: string; seconds: number; done_s: number; cut_short: boolean; lines: number; unsure: number; speakers: number; /** JS3: which model wrote it and the dialect label */ model?: string; dialect?: string }
+export interface Item { id: string; name: string; source: string; from: string; added_ms: number; state: TrState | string; error: string; seconds: number; done_s: number; cut_short: boolean; lines: Line[]; names: Record<string, string>; tabs: Record<string, string>; model: string; dialect?: string; names_error?: string }
 export type TrEvent = { id: string; view?: ItemView; line?: Line | null; done_s?: number; total_s?: number };
 
 // ---------- pure helpers (tested in tests/transcriber.test.ts) ----------
@@ -249,6 +249,7 @@ const view = (p: Item): ItemView => ({
   id: p.id, name: p.name, from: p.from, added_ms: p.added_ms, state: p.state, error: p.error, seconds: p.seconds, done_s: p.done_s,
   cut_short: p.cut_short, lines: p.lines.length, unsure: p.lines.filter(toCheck).length,
   speakers: new Set(p.lines.map((l) => l.speaker).filter(Boolean)).size,
+  model: p.model, dialect: p.dialect ?? "",
 });
 
 export const PREVIEW_LINES: Line[] = [
@@ -259,11 +260,38 @@ export const PREVIEW_LINES: Line[] = [
 ];
 
 let preview: Item[] = [
-  { id: "p1", name: "Site call 07-12", source: "C:\\Users\\Ali\\Downloads\\Site call 07-12.m4a", from: "screen", added_ms: Date.UTC(2026, 11, 7, 7, 41), state: "done", error: "", seconds: 27, done_s: 27, cut_short: false, lines: PREVIEW_LINES, names: { "Speaker 1": "Hany" }, tabs: {}, model: "Qwen3-ASR 1.7B Q8_0" },
+  { id: "p1", name: "Site call 07-12", source: "C:\\Users\\Ali\\Downloads\\Site call 07-12.m4a", from: "screen", added_ms: Date.UTC(2026, 11, 7, 7, 41), state: "done", error: "", seconds: 27, done_s: 27, cut_short: false, lines: PREVIEW_LINES, names: { "Speaker 1": "Hany" }, tabs: {}, model: "Jais-ASR Q8_0 (Arabic)", dialect: "egyptian" },
   { id: "p2", name: "Weekly meeting", source: "C:\\Users\\Ali\\Documents\\Weekly meeting.m4a", from: "chat", added_ms: Date.UTC(2026, 11, 7, 9, 0), state: "reading", error: "", seconds: 2890, done_s: 1850, cut_short: false, lines: [], names: {}, tabs: {}, model: "Qwen3-ASR 1.7B Q8_0" },
   { id: "p3", name: "PTT-20261207-WA0003", source: "C:\\Users\\Ali\\Downloads\\PTT-20261207-WA0003.opus", from: "screen", added_ms: Date.UTC(2026, 11, 7, 9, 5), state: "waiting", error: "", seconds: 0, done_s: 0, cut_short: false, lines: [], names: {}, tabs: {}, model: "" },
 ];
 let previewSpeech: ModelItem = { id: "speech", name: "Qwen3-ASR 1.7B Q8_0", jobs: [], helper_of: null, size_mb: 2404, licence: "Apache-2.0", note_en: "Free, also for business use.", note_ar: "مجاني، وكمان للشغل التجاري.", pinned: false, state: "installed", have_mb: 2404, eta_s: null, error: "" };
+// ---------- JS3 (Ali's OK U1–U7): Jais-ASR for Arabic notes ----------
+export interface JaisView { engine: boolean; installed: boolean; always_qwen: boolean; running: boolean }
+let previewJais: JaisView = { engine: true, installed: typeof location !== "undefined" && new URLSearchParams(location.search).get("jais") === "installed", always_qwen: false, running: false };
+let previewJaisModel: ModelItem = { id: "speech-jais", name: "Jais-ASR Q8_0 (Arabic)", jobs: [], helper_of: null, size_mb: 6404, licence: "Apache-2.0", note_en: "Free, also for business use.", note_ar: "مجاني، وكمان للشغل التجاري.", pinned: false, state: "missing", have_mb: 0, eta_s: null, error: "" };
+export async function jaisView(): Promise<JaisView> {
+  if (inTauri()) return invoke<JaisView>("jais_view");
+  return { ...previewJais };
+}
+export async function jaisModelView(): Promise<ModelItem | null> {
+  if (inTauri()) return invoke<ModelItem | null>("jais_model_view");
+  return previewJaisModel;
+}
+/** U4: only after Ali pressed Download (6.7 GB, free space shown first). */
+export async function jaisDownload(): Promise<void> {
+  if (inTauri()) { await invoke("jais_download"); return; }
+  previewJaisModel = { ...previewJaisModel, state: "downloading", have_mb: 1830 };
+}
+/** U6: "Always use Qwen3-ASR". */
+export async function jaisAlwaysQwen(on: boolean): Promise<JaisView> {
+  if (inTauri()) return invoke<JaisView>("jais_always_qwen", { on });
+  previewJais = { ...previewJais, always_qwen: on };
+  return { ...previewJais };
+}
+/** U3: the label shown on a note ("" when there is none). */
+export const dialectKey = (d: string | undefined): "tr.dialect.egyptian" | "tr.dialect.formal" | "" =>
+  d === "egyptian" ? "tr.dialect.egyptian" : d === "formal" ? "tr.dialect.formal" : "";
+
 /** Browser previews only: show the "download the speech model" ask. */
 export function previewNoModel() { previewSpeech = { ...previewSpeech, state: "missing", have_mb: 0 }; }
 

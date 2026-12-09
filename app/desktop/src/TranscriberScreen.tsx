@@ -7,7 +7,7 @@ import { onAttach } from "./attach";
 import { libraryList, type LibView } from "./library";
 import { t, type Lang } from "./i18n";
 import {
-  clock, errKey, languages, mergeLines, plainText, share, speechDownload, speechView, startRecording, tagOf, trAddChips, trGet, trList,
+  clock, dialectKey, errKey, jaisDownload, jaisModelView, jaisView, languages, mergeLines, plainText, share, speechDownload, speechView, startRecording, tagOf, trAddChips, trGet, trList,
   trPick, trRecord, trRemove, trRename, trRetry, trSave, trSound, trStop, trToLibrary, whenText, who, onTranscriber,
   mb, setSpkNotNow, speakersDownload, speakersPause, speakersView, spkNotNow, trName,
   type Item, type ItemView, type PackView, type Recorder,
@@ -50,6 +50,11 @@ export function TranscriberScreen({ lang, open }: { lang: Lang; open?: { id: str
     setSel((s) => (s && (l.some((x) => x.id === s) || cs.some((x) => x.id === s)) ? s : newest));
   }).catch(() => setList([]));
   const loadModel = () => speechView().then(setModel).catch(() => {});
+  // JS3 (U4): Jais-ASR for Arabic notes, downloaded only after Ali presses Download; "Not now" is remembered
+  const [jais, setJais] = useState<{ v: Awaited<ReturnType<typeof jaisView>>; m: Awaited<ReturnType<typeof jaisModelView>> } | null>(null);
+  const [jaisLater, setJaisLater] = useState(() => { try { return localStorage.getItem("tr_jais_later") === "1"; } catch { return false; } });
+  const loadJais = () => Promise.all([jaisView(), jaisModelView()]).then(([v, m]) => setJais({ v, m })).catch(() => {});
+  useEffect(() => { loadJais(); }, []);
   const loadPack = () => speakersView().then((p) => {
     setPack((old) => { if (old && old.state !== "installed" && p?.state === "installed") setNote("✓ " + t(lang, "spk.done")); return p; });
   }).catch(() => {});
@@ -167,13 +172,15 @@ export function TranscriberScreen({ lang, open }: { lang: Lang; open?: { id: str
     if (x.state === "failed") return t(lang, errKey(x.error));
     const w = whenText(x.added_ms);
     const day = w.day === "today" ? t(lang, "tr.today") : w.day === "yesterday" ? t(lang, "tr.yesterday") : w.date;
-    return [`${day} ${w.time}`, x.speakers ? t(lang, x.speakers === 1 ? "tr.speaker1" : "tr.speakers", { n: x.speakers }) : "", x.unsure ? t(lang, "tr.unsureN", { n: x.unsure }) : ""].filter(Boolean).join(" · ");
+    const label = dialectKey(x.dialect);
+    return [`${day} ${w.time}`, label ? t(lang, label) : "", x.speakers ? t(lang, x.speakers === 1 ? "tr.speaker1" : "tr.speakers", { n: x.speakers }) : "", x.unsure ? t(lang, "tr.unsureN", { n: x.unsure }) : ""].filter(Boolean).join(" · ");
   };
   const recS = rec ? (Date.now() - rec.t0) / 1000 : 0;
   void recTick;
 
   const linesCard = item && (
                 <div className="card trlines" data-testid="tr-lines">
+                  {item.model && <div className="mute small" data-testid="tr-written-by">{t(lang, "tr.writtenBy", { model: item.model })}{dialectKey(item.dialect) ? " · " + t(lang, dialectKey(item.dialect) as "tr.dialect.egyptian") : ""}</div>}
                   {item.lines.map((l, i) => (
                     <div key={i} className={"trline" + (l.sure ? "" : " unsure") + (playing === i ? " on" : "")} data-testid="tr-line">
                       <button type="button" className="trtime" onClick={() => play(i)} aria-label={t(lang, "tr.playLine", { at: clock(l.start) })}>{playing === i ? "■" : "▶"} {clock(l.start)}</button>
@@ -204,6 +211,24 @@ export function TranscriberScreen({ lang, open }: { lang: Lang; open?: { id: str
           )}
           {dl && <div className="mute small">{t(lang, "tr.modelGetting", { have: (model!.have_mb / 1024).toFixed(1), gb: (model!.size_mb / 1024).toFixed(1) })}</div>}
           {model?.state === "failed" && <div className="warn small">{model.error}</div>}
+        </div>
+      )}
+      {jais && jais.v.engine && !jais.v.installed && !jais.v.always_qwen && jais.m && (!jaisLater || jais.m.state === "downloading" || jais.m.state === "paused") && (
+        <div className="card ask" data-testid="tr-jais">
+          <b>{t(lang, "tr.jaisAsk")}</b>
+          <div className="mute small">{t(lang, "tr.jaisSub", { gb: (jais.m.size_mb / 1024).toFixed(1), licence: jais.m.licence })}</div>
+          {jais.m.state === "downloading" || jais.m.state === "paused" ? (
+            <>
+              <div className="bar" role="progressbar" aria-valuenow={Math.round(share(jais.m.have_mb, jais.m.size_mb) * 100)}><i style={{ inlineSize: share(jais.m.have_mb, jais.m.size_mb) * 100 + "%" }} /></div>
+              <div className="mute small">{t(lang, "tr.modelGetting", { have: (jais.m.have_mb / 1024).toFixed(1), gb: (jais.m.size_mb / 1024).toFixed(1) })}</div>
+            </>
+          ) : (
+            <div className="row">
+              <button type="button" className="gold" onClick={() => jaisDownload().then(loadJais).catch(() => loadJais())} data-testid="tr-jais-yes">{t(lang, "tr.jaisYes", { gb: (jais.m.size_mb / 1024).toFixed(1) })}</button>
+              <button type="button" className="ghost" onClick={() => { setJaisLater(true); try { localStorage.setItem("tr_jais_later", "1"); } catch { /* the card simply comes back next time */ } }} data-testid="tr-jais-no">{t(lang, "tr.notNow")}</button>
+            </div>
+          )}
+          {jais.m.state === "failed" && <div className="warn small">{jais.m.error}</div>}
         </div>
       )}
       {pack && pack.state !== "installed" && (askSpk || ["downloading", "installing", "failed", "paused"].includes(pack.state) || (!spkSeen && !!list?.some((x) => x.state === "done" && x.speakers === 0))) && (
