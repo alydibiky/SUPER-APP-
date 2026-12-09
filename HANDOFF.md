@@ -26,9 +26,25 @@ Keep each entry short. A new session should know where to start within one minut
   models, mode and version hidden; one line, phone never shrinks. `scripts/shot_phone.cjs` checks it (390 light/dark:
   phone whole, details hidden, nothing wraps; 1280: details shown); the wrap check caught the first try (3 items).
   vitest 373 passed, tsc clean. Lesson 108.
-- **Waiting on Ali:** which fix for the Jais check (a/b/c), and allowing workflow edits for it.
-- **Next step:** with Ali's word, fix the Jais step, push, read the run; then the installer link.
+- **Ali picked (a): "Do option a and build".** New step "Vulkan runtime for the Jais-ASR engine check" runs only on a
+  cache hit: the same SDK installer, the same locked SHA-256, then it requires `System32/vulkan-1.dll`. The check that
+  starts the engine is unchanged (still strict). The small runtime-only installer could not be used: lunarg.com is
+  blocked from this cloud box, so its SHA-256 could not be taken.
+- **Next step:** read the Windows run of this push; if green, give Ali the installer link.
 - **Lesson:** Lesson 108 — A narrow window keeps what matters.
+### 2026-12-09 (51b) — Windows build GREEN with the Jais-ASR engine inside; installer ready
+- **Done:**
+  - Run https://github.com/alydibiky/SUPER-APP-/actions/runs/48366781510 (main b465aae): every step green, incl.
+    code_chat on Windows.
+  - Installer artifact 16322339640 (SuperApp-Windows-installer, 68.5 MB):
+    https://github.com/alydibiky/SUPER-APP-/actions/runs/48366781510/artifacts/16322339640.
+  - The Jais engine was built in run 48359180803 (0.3.0-dev, build 10671, commit 35999d10, MSVC). Its step is now strict;
+    Vulkan SDK 1.4.313.2 SHA-256 34A921D9…500E is locked; cached for the next runs.
+  - Licences test fixed (3 engine parts; the test held the old list, said openly).
+  - code_tool keeps the box's own error in the note on "refused:nobox".
+- **Next step:** JS3 in the app (U1–U6), then U7 on the PX13 with this installer. Ali can install this build now (Jais is
+  not used by the app yet: the engine is inside, the switch comes next).
+- **Lesson:** none new.
 
 ### 2026-12-09 (52) — Helper branch merged into main (Ali: "Ok merge and build"): Phases 5/6 engines + Sign documents
 - **Done:** `ccr-21df769a-tg6aii` (HANDOFF 48, 49, 51: action gate, automation, organizer, seal, cutting list,

@@ -163,6 +163,19 @@ jobs:
           "Jais-ASR engine: $env:JAIS_FORK @ $env:JAIS_FORK_COMMIT + llama.cpp-jais-asr.patch (Apache-2.0, sha256 $env:JAIS_PATCH_SHA256), Vulkan SDK $env:VULKAN_VERSION" | Set-Content third_party/jais-engine/SOURCE.txt
           Get-ChildItem third_party/jais-engine | Select-Object Name, Length
 
+      # The engine needs Windows' Vulkan runtime (vulkan-1.dll; on Ali's PC it comes with the graphics driver). When the
+      # engine comes from the cache the build step is skipped, so the runtime was missing and the check below could not
+      # start it (run 48376843459). Install it from the same SDK installer, checked against the same locked SHA-256.
+      - name: Vulkan runtime for the Jais-ASR engine check (engine from the cache)
+        if: steps.jaiscache.outputs.cache-hit == 'true'
+        run: |
+          $sdk = "$env:RUNNER_TEMP/VulkanSDK.exe"
+          Invoke-WebRequest "https://sdk.lunarg.com/sdk/download/$env:VULKAN_VERSION/windows/vulkansdk-windows-X64-$env:VULKAN_VERSION.exe" -OutFile $sdk
+          $sdkHash = (Get-FileHash $sdk -Algorithm SHA256).Hash
+          if ($sdkHash -ne $env:VULKAN_SDK_SHA256) { throw "Vulkan SDK checksum mismatch: $sdkHash" }
+          & $sdk --accept-licenses --default-answer --confirm-command install | Out-Null
+          if (-not (Test-Path "$env:SystemRoot/System32/vulkan-1.dll")) { throw "the Vulkan runtime is still missing after the SDK install" }
+
       - name: Put the Jais-ASR engine inside the app
         run: |
           New-Item -ItemType Directory -Force app/desktop/src-tauri/engine-jais | Out-Null
