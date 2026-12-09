@@ -15,6 +15,20 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-09 (44) — Windows run: code_chat fixed (9/9); a new Windows-only bug fixed (zip names); tests green
+- **Done:**
+  - Windows run 48304601498 (main 210d3b9): **code_chat 9/9 passed on Windows** (the \r\n fix works).
+  - The run failed later in `ocr_pack.rs` name tests: "a/NUL/ " and "lib/ /f.py" gave raw OS errors on Windows.
+    Fixed in one shared rule `src-tauri/src/winname.rs` (`windows_can_hold`), used by `ocr_pack::safe_rel` and
+    `skills_store::safe_rel`. The older copies of the reserved-name rule in `library_desk.rs` and `phone_app.rs` are
+    left as they are (still correct); they can move to winname later.
+  - Disk was full (desktop `target` 50 GB): `target/debug` and `target/release` deleted and rebuilt.
+- **Tests:** desktop `cargo test` **287 passed / 0 failed** (fresh build), incl. winname, ocr_pack, excel_folder,
+  excel_chat, connections. vitest 353 passed / 1 skipped.
+- **Waiting on Ali:** "OK merge" to put Excel X1–X5 + this fix on main (starts the Windows build).
+- **Next step:** with OK merge: merge and watch the run. Read the Jais result.
+- **Lesson:** Lesson 93 — Names Windows won't accept.
+
 ### 2026-12-09 (43) — Excel from the OneDrive folder built (Ali's OK2, X1–X5); Task 16 built and measuring
 - **Done:**
   - `src-tauri/src/excel_folder.rs` (the one place):

@@ -4590,3 +4590,25 @@ the phone had started (in real use, Ali taps it first).
    checks and predict what `resolve` says before you run it.
 6. **Terms:** folder / فولدر (مجلد) · sync / مزامنة (نسخ الملفات على اللابتوب أوتوماتيك) · symlink / اختصار بيشاور على
    مكان تاني · cell reference / اسم الخانة (زي C2) · column titles / عناوين الأعمدة · read only / قراية بس
+
+## Lesson 93 — Names Windows won't accept (أسامي ويندوز مش بيقبلها)
+
+1. **Analogy:** a post office that refuses some addresses ("NUL Street", or one ending in a blank). Better to check the
+   address at your own desk than to have the parcel bounce. **Real:** the Windows build (run 48304601498) found that
+   unpacking a zip with a folder named `NUL` or a name of only a space gave a raw Windows error ("The directory name is
+   invalid") instead of a clean "refused". Linux allows these names, so only Windows showed it. One shared rule now
+   (`src-tauri/src/winname.rs`), used by the OCR pack unpacker and the skills import, refuses them the same way on
+   every computer.
+2. **Key code:**
+   ```rust
+   pub fn windows_can_hold(piece: &str) -> bool {
+       if piece.is_empty() || piece.ends_with(' ') || piece.ends_with('.') { return false; }  // "a ", "a."
+       if piece.chars().any(|c| (c as u32) < 0x20 || "<>:\"/\\|?*".contains(c)) { return false; }
+       let base = piece.split('.').next().unwrap_or("").trim_end().to_ascii_uppercase();      // "nul.txt" → "NUL"
+       !(["CON", "PRN", "AUX", "NUL"].contains(&base.as_str()) || /* COM1–9, LPT1–9 */ false)
+   }
+   ```
+3. **Safety:** files. A refused name means nothing is unpacked at all (all or nothing), never half a pack.
+4. **How it looks:** nothing on screen changes; the pack says "couldn't unpack" instead of a Windows error.
+5. **Practice task:** is `COM10` allowed? And `con.txt`? Check with `cargo test --lib winname`.
+6. **Terms:** reserved name / اسم محجوز لويندوز · device / جهاز (زي الطابعة) · all or nothing / يا كله يا بلاش
