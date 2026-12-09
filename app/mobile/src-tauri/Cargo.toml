@@ -23,6 +23,12 @@ base64 = "=0.22.1"
 iroh = "=1.6.0"
 tokio = { version = "=1.54.1", features = ["time", "sync"] }
 superapp_phonelink = { path = "../../phonelink" }
+# Task 26: "Share › Super App" (our own small plugin: the ready-made one, tauri-plugin-sharetarget 0.1.6, is GPL-2.0).
+tauri-plugin-share-in = { path = "share-in" }
+
+[dev-dependencies]
+# share_in tests: a fresh folder per case (MIT OR Apache-2.0, exact version, already in the desktop app's lock).
+tempfile = "=3.27.0"
 
 # Pairing by QR (Ali's U1): the camera reads the laptop's QR. Phone builds only (Android/iOS); Apache-2.0 OR MIT.
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
