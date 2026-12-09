@@ -4,11 +4,41 @@ Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSO
 
 ## Progress — Tasks 33–36 (live)
 Branch `helper/tasks-33-36` (from `main` 74df098). Updated 2026-12-09.
-- Task 33 (Attune link options page): ⏳ working. Starting the page and the research notes.
-- Task 34 (Attune auto-tester probe): ⏳ waiting. Not started yet.
+- Task 33 (Attune link options page): ✅ done. `mockups/attune_link_options.html`, 13 options, 0 page errors at 1280/390 light/dark; not published.
+- Task 34 (Attune auto-tester probe): ⏳ working. Picking the phone driver and writing the script format.
 - Task 35 (Gmail support agent options page): ⏳ waiting. Not started yet.
 - Task 36 ("always goes to Ali" checker): ⏳ waiting. Not started yet.
 - Attune repository: not in this session (only SUPER-APP- is reachable), so nothing here reads or changes Attune.
+
+### Task 33 — Options page: the Attune link (2026-12-09, branch `helper/tasks-33-36`)
+**Status:** ✅ built and checked; **not published** (the main session publishes). File: `mockups/attune_link_options.html`,
+made by `python3 mockups/_phase3_build.py` from `mockups/_phase3_pages.py` (reuses the page maker of `_phase56_build.py`:
+same N5 look, checkbox + code + mock-ups + own note per option, sticky "Copy my picks" bar with select-the-text fallback,
+localStorage in try/catch, Auto/Light/Dark buttons). English only.
+
+| Group | Options | Recommended |
+|---|---|---|
+| W · what goes to Attune | W1 tasks only · W2 + budgets · W3 + receipts from the phone photos · W4 everything, asked each time | **W3** (photo stays on the laptop unless ticked) |
+| H · how Attune's agents reach the laptop | H1 the same paired, encrypted link (iroh) · H2 a local Wi-Fi address with a key · H3 both | **H1** (one door, home + away) |
+| P · public Attune users | P1 not now · P2 their own laptop with the same pairing · P3 later, paid | **P1** |
+| A · who approves | A1 each item asks · A2 a daily batch at 20:00 · A3 rules set once | **A3** (tasks go by the rule, money always asks) |
+
+**Example (made-up, numbers worked out by the builder with `assert`):** 5 tasks; receipts 1,250 + 2,370 + 480 = 4,100 EGP;
+budget 12,000, spent 6,200 + 4,100 = 10,300, left 1,700; 5 + 1 + 3 = 9 items (A1 = 9 questions, A3 = 4 money questions).
+
+**Research (in the page's notes):**
+- *Without changing Attune now:* a small versioned request format kept in the Super App, one JSON object per item
+  `{"v":1,"kind":"task|budget|receipt|ask_model","id","made","body","approved_by":"rule|ali"}`; answers carry the same `id`
+  so nothing runs twice. On H1 it rides the paired link as its own channel name (`superapp/attune/1`, next to the phone's
+  `superapp/phone/1`), so only paired devices can use it. The Attune team adds it later.
+- *Privacy per item:* task (title, date; the source mail/voice stays), budget (name, month, total, spent), receipt (what,
+  amount, date; the photo stays, it may show card numbers), agent question (question + answer; models and libraries stay).
+- *Laptop off:* items wait in the phone's waiting list (same as U7) and go oldest first, each once; an agent question that
+  can't wait gets "your laptop is off; I'll answer when it's back" (or the phone's small model if Ali allows).
+- *Public users:* each pairs their own computer by QR; no shared server; nothing reaches Ali's laptop.
+
+**Checks:** Playwright (Chrome) light/dark × 1280/390: 0 page errors, no sideways scroll, 0 clipped labels, 13 checkboxes =
+13 note boxes, a tick + note shows in the bar. Attune repository: not reachable in this session; nothing in Attune read or changed.
 
 ## Tasks 37–47 (Phases 5 and 6) — done by the main session, 2026-12-09 (branch `ccr-21df769a-tg6aii`)
 
