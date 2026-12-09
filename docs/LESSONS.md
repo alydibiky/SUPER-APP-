@@ -4551,3 +4551,42 @@ the phone had started (in real use, Ali taps it first).
    after pressing Send, and check that `take_approval` says `changed_since_ok`.
 6. **Terms:** permission (scope) / صلاحية · read-only / قراية بس · fingerprint (hash) / بصمة · approval / موافقة ·
    revoke / إلغاء الصلاحية · credential store / خزنة كلمات السر في ويندوز
+
+## Lesson 92 — Reading Excel from the OneDrive folder, with the cell for every number (إكسل من فولدر ون درايف، ومع كل رقم الخانة بتاعته)
+
+1. **Analogy:** a librarian who may only take books from one shelf in your office. When you ask for a price, they
+   bring the page and point at the exact line: "file Price list 2026, sheet Cranes, cell C2". If someone asks for a
+   book from the next room, the answer is no. **Real:** OneDrive already copies your files onto the laptop (the
+   OneDrive folder), so the Super App reads Excel from there, with no Microsoft registration, no sign-in and no
+   internet (Ali's OK2, X1–X5). The new chat tool `excel_folder` (Rust, `src-tauri/src/excel_folder.rs`) can:
+   - **find** words or numbers in every sheet, giving each hit's row with its cell names and the sheet's column titles;
+   - **list** the files, newest first;
+   - **read** one sheet.
+   Code's number check (AI1) then compares every number in the answer with what was read.
+2. **Key code** (the folder guard, in the one shared place):
+   ```rust
+   pub fn resolve(folder: &Path, name: &str) -> Result<PathBuf, &'static str> {
+       let name = name.trim().replace('\\', "/");
+       if rel.is_absolute() || name.contains(':') { return Err("outside_folder"); }      // C:\…, /etc/…
+       if rel.components().any(|c| !matches!(c, Component::Normal(_))) { return Err("outside_folder"); } // .., ./
+       if !is_sheet(&file_name) { return Err("not_a_spreadsheet"); }                    // ~$ temp, .docx, hidden
+       // every step must be a real folder or file, never a link (a link could point anywhere)
+       let real = std::fs::canonicalize(&path)?;
+       if !real.starts_with(&root) { return Err("outside_folder"); }                     // the last wall
+       Ok(real)
+   }
+   ```
+3. **Safety:** privacy. Only spreadsheets inside the chosen folder can be opened; links, "..", full paths, Office
+   temp files and hidden folders are refused. Read only: nothing in the folder is changed. Tests:
+   - 10,000 tricky names at two seeds, 0 wrong; a guard that followed links was caught;
+   - in the chat, a wrong number (65,100 instead of 61,500) is caught and the AI answers again.
+4. **How it looks:** `docs/img/connections_cards_*.png` (the Excel card: "reading the folder", the folder, the
+   newest files, Choose another folder…). In the chat, under the answer:
+   ```
+   📗 Read from your Excel files (1 places):
+      Price list 2026.xlsx › Cranes › A2   [Open]
+   ```
+5. **Practice task:** in `tests/excel_folder.rs`, add a name like `Prices/../Price list 2026.xlsx` to the hand-made
+   checks and predict what `resolve` says before you run it.
+6. **Terms:** folder / فولدر (مجلد) · sync / مزامنة (نسخ الملفات على اللابتوب أوتوماتيك) · symlink / اختصار بيشاور على
+   مكان تاني · cell reference / اسم الخانة (زي C2) · column titles / عناوين الأعمدة · read only / قراية بس

@@ -24,6 +24,8 @@ _FOLD = str.maketrans({"أ": "ا", "إ": "ا", "آ": "ا", "ٱ": "ا", "ة": "ه
 
 def clean(s: str) -> str:
     """The same cleaning for the right text and for every engine's text."""
+    # a label some engines put first, not speech: Jais-ASR's dialect tag "[EG] …", "[msa] …" (Task 16, 2026-12-09)
+    s = re.sub(r"^\s*\[[A-Za-z_-]{2,12}\]\s*", "", s)
     s = unicodedata.normalize("NFKC", s).lower()
     s = _TASHKEEL.sub("", s).translate(_FOLD)
     s = re.sub(r"[^\w\s]|_", " ", s)  # punctuation (Arabic and Latin) → space

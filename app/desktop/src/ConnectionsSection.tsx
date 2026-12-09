@@ -1,7 +1,7 @@
 // Settings → Connections (Ali's OK U1–U9: CN1 cards + CN2 table switch, CN4 reading only first, U4 today's line,
 // U7 Disconnect). Rust decides every rule (src-tauri/src/connections.rs); this screen only shows and asks.
 import { useEffect, useState } from "react";
-import { cells, connDisconnect, connSending, connView, type Cell, type ConnRow, type ConnView } from "./connections";
+import { cells, connDisconnect, connSending, connView, excelChoose, excelView, type Cell, type ConnRow, type ConnView, type ExcelView } from "./connections";
 import { t, type Key, type Lang } from "./i18n";
 
 const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -13,12 +13,31 @@ export function ConnectionsSection({ lang }: { lang: Lang }) {
   const [table, setTable] = useState(false);
   const [note, setNote] = useState<Record<string, string>>({});
   const [sure, setSure] = useState<string | null>(null);
-  useEffect(() => { connView(localDay()).then(setV).catch(() => {}); }, []);
+  const [xl, setXl] = useState<ExcelView | null>(null);
+  useEffect(() => { connView(localDay()).then(setV).catch(() => {}); excelView().then(setXl).catch(() => {}); }, []);
   if (!v) return null;
   const say = (id: string, text: string) => setNote((n) => ({ ...n, [id]: text }));
   const sending = (r: ConnRow, on: boolean) => connSending(r.app.id, on, localDay()).then((nv) => { setV(nv); say(r.app.id, t(lang, on ? "cn.sendOnDone" : "cn.sendOffDone")); }).catch(() => {});
   const disconnect = (r: ConnRow) => connDisconnect(r.app.id, localDay()).then((nv) => { setV(nv); setSure(null); say(r.app.id, t(lang, "cn.gone", { app: r.app.name, provider: r.app.provider })); }).catch(() => {});
   // WhatsApp can't read (U1): connected means "sending off", not "reading only"
+  // X1–X5: Excel and files on OneDrive = the OneDrive folder on this laptop (no sign-in): its own card body
+  const folderCard = (r: ConnRow) => (
+    <div className={"cn-card " + (xl?.folder ? "reading" : "off")} key={r.app.id} data-testid={"cn-card-" + r.app.id}>
+      <div className="cn-top"><span className="cn-name"><Logo id={r.app.id} /> <b>{r.app.name}</b></span><span className={"cn-pill " + (xl?.folder ? "reading" : "off")}>{t(lang, xl?.folder ? "cn.xl.reading" : "cn.xl.none")}</span></div>
+      {xl?.folder ? (
+        <>
+          <p className="small"><b>{t(lang, "cn.xl.folder")}</b> <span className="cn-path" data-testid="cn-xl-folder">{xl.folder}</span></p>
+          <p className="small mute">{t(lang, "cn.xl.how", { n: xl.files })}</p>
+          {xl.newest.length > 0 && <ul className="cn-files small">{xl.newest.map((f) => <li key={f.file}>📗 {f.file}</li>)}</ul>}
+        </>
+      ) : <p className="small">{t(lang, "cn.xl.noneHint")}</p>}
+      <div className="row wrap">
+        <button className="ghost" onClick={() => excelChoose(false).then(setXl).catch(() => {})} data-testid="cn-xl-choose">{t(lang, xl?.folder ? "cn.xl.other" : "cn.xl.choose")}</button>
+        {xl?.chosen && <button className="ghost" onClick={() => excelChoose(true).then(setXl).catch(() => {})} data-testid="cn-xl-reset">{t(lang, "cn.xl.back")}</button>}
+      </div>
+      <p className="small mute cn-priv">🔒 {t(lang, "cn.xl.priv")}</p>
+    </div>
+  );
   const stateText = (r: ConnRow) => t(lang, r.state === "off" ? "cn.off" : r.state === "sending" ? "cn.sending" : r.app.reads ? "cn.reading" : "cn.sendingOffOnly");
   const today = (r: ConnRow) => r.state === "off" ? null : (
     <p className="small cn-today" data-testid={"cn-today-" + r.app.id}>{t(lang, "cn.today", { n: r.today.read })} · {r.today.sent.length ? t(lang, "cn.sent", { list: r.today.sent.join(", ") }) : t(lang, "cn.sentNone")}</p>
@@ -53,12 +72,12 @@ export function ConnectionsSection({ lang }: { lang: Lang }) {
       {table ? (
         <div className="cn-tw"><table className="cn-tbl" data-testid="cn-tbl">
           <thead><tr><th>{t(lang, "cn.app")}</th><th>{t(lang, "cn.read")}</th><th className="cn-wide">{t(lang, "cn.drafts")}</th><th>{t(lang, "cn.send")}</th><th className="cn-wide">{t(lang, "cn.files")}</th><th className="cn-wide">{t(lang, "cn.asked")}</th></tr></thead>
-          <tbody>{v.rows.map((r) => { const c = cells(r); return (
+          <tbody>{v.rows.map((r) => { const c = r.app.id === "onedrive" && xl?.folder ? { read: "on" as Cell, drafts: "—" as Cell, send: "—" as Cell, files: "—" as Cell } : cells(r); return (
             <tr key={r.app.id}><td><Logo id={r.app.id} /> {r.app.name}</td><td>{cellText(c.read)}</td><td className="cn-wide">{cellText(c.drafts)}</td><td>{cellText(c.send)}</td><td className="cn-wide">{cellText(c.files)}</td><td className="small mute cn-wide">{r.scopes.join(" · ") || "—"}</td></tr>
           ); })}</tbody>
         </table></div>
       ) : (
-        <div className="cn-cards">{v.rows.map((r) => (
+        <div className="cn-cards">{v.rows.map((r) => r.app.id === "onedrive" ? folderCard(r) : (
           <div className={"cn-card " + r.state} key={r.app.id} data-testid={"cn-card-" + r.app.id}>
             <div className="cn-top"><span className="cn-name"><Logo id={r.app.id} /> <b>{r.app.name}</b></span><span className={"cn-pill " + r.state}>{stateText(r)}</span></div>
             <p className="small"><b>{t(lang, "cn.reads")}</b> {t(lang, ("cn.r." + r.app.id) as Key)}</p>

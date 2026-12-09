@@ -57,3 +57,24 @@ export function cells(r: ConnRow): { read: Cell; drafts: Cell; send: Cell; files
     files: !on || !r.app.files ? "—" : sending ? "asks" : "off",
   };
 }
+
+// X1–X5 (Ali's OK2): Excel from the OneDrive folder on the laptop. Rust decides the folder and which files may be read.
+export interface ExcelEntry { file: string; size: number; changed_ms: number }
+export interface ExcelView { folder: string | null; chosen: boolean; files: number; newest: ExcelEntry[] }
+const excelPreview: ExcelView = empty ? { folder: null, chosen: false, files: 0, newest: [] } : {
+  folder: "C:\\Users\\Ali\\OneDrive", chosen: false, files: 3,
+  newest: [{ file: "Fuel log.xlsx", size: 18_400, changed_ms: Date.UTC(2026, 11, 8) }, { file: "Price list 2026.xlsx", size: 52_300, changed_ms: Date.UTC(2026, 11, 2) }, { file: "Crane papers.xlsx", size: 31_900, changed_ms: Date.UTC(2026, 10, 28) }],
+};
+export async function excelView(): Promise<ExcelView> {
+  if (inTauri()) return invoke<ExcelView>("excel_view");
+  return { ...excelPreview };
+}
+/** "Choose another folder…" (Windows' folder picker), or reset = back to OneDrive's own folder. */
+export async function excelChoose(reset: boolean): Promise<ExcelView> {
+  if (inTauri()) return invoke<ExcelView>("excel_choose", { reset });
+  return { ...excelPreview, chosen: !reset };
+}
+/** "Open" on a source line in the chat: only a spreadsheet inside the folder. */
+export async function excelOpen(file: string): Promise<void> {
+  if (inTauri()) await invoke("excel_open", { file });
+}

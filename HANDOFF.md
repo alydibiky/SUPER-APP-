@@ -15,6 +15,35 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-09 (43) — Excel from the OneDrive folder built (Ali's OK2, X1–X5); Task 16 built and measuring
+- **Done:**
+  - `src-tauri/src/excel_folder.rs` (the one place):
+    - finds the folder: Ali's choice, else the OneDrive/OneDriveConsumer/OneDriveCommercial variables, else a OneDrive… folder in the user folder;
+    - `list` / `find` / `read` with file › sheet › cell (find skips the title row and gives it with each hit);
+    - the guard `resolve`: no "..", full paths, links, ~$ temp or hidden files;
+    - read only, through `superapp_tools::sheets` (calamine).
+  - Chat tool `excel_folder` in `tool_box.rs` (offered only when a folder exists). ToolNote `excel` lists the sources;
+    the chat shows them with Open (`excel_open`, only inside the folder).
+  - Commands `excel_view` and `excel_choose` (picker / back to OneDrive's folder). The Connections Excel card shows "reading the
+    folder", the folder, the file count and the newest 3. Choose another folder… EN keys `cn.xl.*`, `tools.excel.*`.
+  - Words matched with the phone search's `offline::words` (one shared place).
+  - Dev-dependency `rust_xlsxwriter =0.105.0` (tests only; same version as the tools crate).
+  - Task 16: Ali gave permission; the build worked with `-DLLAMA_USE_PREBUILT_UI=OFF` (the web page download was
+    refused; it's not needed). Weights Q8_0 + mmproj F16 downloaded; 428-clip FLEURS ar_eg run started.
+    `asr_eval.py` `clean` now drops a leading engine label like "[EG]"/"[msa]" (not speech; said openly).
+- **Tests:**
+  - `tests/excel_folder.rs`:
+    - 2,500 names by default;
+    - 10,000 at seed 20261209 and 10,000 at held-out seed 4242001: 0 wrong, 130 shapes of 140;
+    - a broken guard (follows links) was caught;
+    - find/read cells checked on real .xlsx files.
+  - Shape count fixed openly: names were squashed together at first (77); now (kind of name × kind of change).
+  - `tests/excel_chat.rs` 3/3: rate found with its source; a wrong number caught; nothing outside the folder.
+  - vitest 353 passed / 1 skipped; tsc clean; `shot_connections.cjs` all checks pass.
+- **Not done:** the chat note with sources has no screenshot yet (needs a chat preview). Main waits for Ali's OK merge.
+- **Next step:** read the Jais result (`scratchpad/jais/jais_428.json`) vs Qwen3-ASR 9.35 % / 11.41 %; read Windows run 48304601498.
+- **Lesson:** Lesson 92 — Reading Excel from the OneDrive folder, with the cell for every number.
+
 ### 2026-12-09 (42) — Start with Windows: Ali said no; Task 22 archived
 - **Done:** Ali (after the plain-words explanation on https://claude.ai/artifact/AuEjsUPNs4gL7sLLRV7Q6J v2): "No, I
   want it to open when I open it, not when Windows starts." Nothing starts with Windows. Task 22's code moved to
