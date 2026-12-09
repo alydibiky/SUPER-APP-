@@ -114,10 +114,22 @@ pub fn spawn(b: &CodeBox, dir: &Path, l: &Limits) -> Result<Outcome, BoxError> {
     result
 }
 
+/// Permission changes one at a time: two boxes starting together (two chats, or tests in parallel) changed the same
+/// Python folder's permissions at once and one failed ("refused:nobox", Windows build 48315911026).
+static SETUP: std::sync::Mutex<()> = std::sync::Mutex::new(());
+/// Python's folders are granted once per run of the app (thousands of files: slow to redo every time).
+static GRANTED: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+
 fn run_in(sid: PSID, b: &CodeBox, python: &Path, dir: &Path, l: &Limits) -> Result<Outcome, BoxError> {
-    for d in python_dirs(python)? { grant(&d, sid, FILE_GENERIC_READ | FILE_GENERIC_EXECUTE, true)?; }
-    grant(&b.runner, sid, FILE_GENERIC_READ, false)?;
-    grant(dir, sid, FILE_ALL_ACCESS, true)?;
+    {
+        let _one = SETUP.lock().unwrap_or_else(|e| e.into_inner());
+        let mut done = GRANTED.lock().unwrap_or_else(|e| e.into_inner());
+        for d in python_dirs(python)? {
+            if !done.contains(&d) { grant(&d, sid, FILE_GENERIC_READ | FILE_GENERIC_EXECUTE, true)?; done.push(d); }
+        }
+        grant(&b.runner, sid, FILE_GENERIC_READ, false)?;
+        grant(dir, sid, FILE_ALL_ACCESS, true)?;
+    }
 
     let mut caps: Vec<SID_AND_ATTRIBUTES> = vec![];
     let mut net_sid: PSID = null_mut();

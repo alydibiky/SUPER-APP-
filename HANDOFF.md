@@ -15,6 +15,25 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-09 (45) — Windows run 48315911026: code box "nobox" when boxes start together; fixed (to confirm on Windows)
+- **Done:**
+  - Run 48315911026 (main faee5e2) failed in code_chat: 4 of 9 tests got "refused:nobox". The run before (same box code)
+    passed 9/9, so it depends on timing.
+  - Cause found in `codebox/src/windows.rs`: every run re-granted the box read access to Python's whole folder
+    (SetNamedSecurityInfoW with inheritance, thousands of files). Parallel starts changed the same folder at once.
+  - Fixed in that one place:
+    - permission setup is one at a time (static `SETUP` lock);
+    - Python's folders are granted once per process (`GRANTED`).
+    Two chats running code together in the app had the same risk.
+  - Checked: `cargo check` + `clippy --target x86_64-pc-windows-gnu` (target added here) clean.
+  - Also: Windows device names now come from one rule (`winname::is_device_name`) for library names, phone voice
+    notes and zip names. Tests: lib 19, phone_requests 3, library_chat 7, ocr_pack 10, skills_store 4, all pass.
+  - The Jais run was killed by the memory limit when a test build ran beside it; restarted alone.
+- **Waiting on Ali:** OK to merge this fix to main (it starts the Windows build, the only real check of it).
+- **Next step:** with the OK, merge and watch; if "nobox" comes again, add the Windows error text to the
+  test's message (the AI already gets it).
+- **Lesson:** none new yet (the lesson comes when Windows confirms the fix).
+
 ### 2026-12-09 (44) — Windows run: code_chat fixed (9/9); a new Windows-only bug fixed (zip names); tests green
 - **Done:**
   - Windows run 48304601498 (main 210d3b9): **code_chat 9/9 passed on Windows** (the \r\n fix works).
