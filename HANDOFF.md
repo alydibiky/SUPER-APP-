@@ -5,14 +5,6 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Entry template
 ```
-### 2026-12-09 (39) — Helper work merged and tested; helper Tasks 24–31; 5 options pages published
-- **Done:** merged helper branches (Tasks 16 licence part, 17, 18, 19, 20, 21, 22, 23) and `ccr-f1e0b890-sxka2i` (licences screen, old-copies line, code box fix). Their "Lesson 93" → Lesson 94, their entry (38) → (38b). Published the helper's 5 options pages and logged them in `MOCKUPS.md` (fleet, quotes, customers/jobs, dashboard, connections). Wrote helper Tasks 24–31 in `docs/HELPER_TASKS.md`.
-- **Tests after the merge:** engine 219 passed / 0 failed / 7 ignored; phonelink `offline_search_big` 3 passed / 1 ignored; desktop `cargo test` 284 passed / 0 failed / 10 ignored; vitest 361 passed / 1 skipped; licences 4/4.
-- **Real gap found:** `licences.json` didn't list the `image` crate + 4 parts it pulls in (added by the phone photos work). All MIT/Apache/BSD; list regenerated: 453 parts, 0 not safe.
-- **Waiting on Ali:** picks on the 5 options pages; paste "do Tasks 24–31" to the helper; OK to merge to main; old branch `ccr-1f9ea950-txv7fj`. Ali said to wait for his instructions; no new building started.
-- **Next step:** whatever Ali says. Otherwise: first APK on the PX13 with Ali.
-- **Lesson:** a new library in the app also changes the licences list: run `scripts/licences.py --check` after adding any crate.
-
 ### YYYY-MM-DD — <one-line title>
 - **Done:** what was finished, with file paths and commit.
 - **Not done / blocked:** what is left, and why.
@@ -22,6 +14,14 @@ Keep each entry short. A new session should know where to start within one minut
 ```
 
 ## Log (newest first)
+
+### 2026-12-09 (39) — Helper work merged and tested; helper Tasks 24–31; 5 options pages published
+- **Done:** merged helper branches (Tasks 16 licence part, 17, 18, 19, 20, 21, 22, 23) and `ccr-f1e0b890-sxka2i` (licences screen, old-copies line, code box fix). Their "Lesson 93" → Lesson 94, their entry (38) → (38b). Published the helper's 5 options pages and logged them in `MOCKUPS.md` (fleet, quotes, customers/jobs, dashboard, connections). Wrote helper Tasks 24–31 in `docs/HELPER_TASKS.md`.
+- **Tests after the merge:** engine 219 passed / 0 failed / 7 ignored; phonelink `offline_search_big` 3 passed / 1 ignored; desktop `cargo test` 284 passed / 0 failed / 10 ignored; vitest 361 passed / 1 skipped; licences 4/4.
+- **Real gap found:** `licences.json` didn't list the `image` crate + 4 parts it pulls in (added by the phone photos work). All MIT/Apache/BSD; list regenerated: 453 parts, 0 not safe.
+- **Waiting on Ali:** picks on the 5 options pages; paste "do Tasks 24–31" to the helper; OK to merge to main; old branch `ccr-1f9ea950-txv7fj`. Ali said to wait for his instructions; no new building started.
+- **Next step:** whatever Ali says. Otherwise: first APK on the PX13 with Ali.
+- **Lesson:** a new library in the app also changes the licences list: run `scripts/licences.py --check` after adding any crate.
 
 ### 2026-12-08 (38) — Photos and files from the phone built (Ali's PF1–PF9 OK)
 - **Done:**
