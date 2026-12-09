@@ -7,8 +7,70 @@ Branch `helper/tasks-33-36` (from `main` 74df098). Updated 2026-12-09.
 - Task 33 (Attune link options page): ✅ done. `mockups/attune_link_options.html`, 13 options, 0 page errors at 1280/390 light/dark; not published.
 - Task 34 (Attune auto-tester probe): ⚠ partly. Runner, script format and report built; 10,000 + held-out 10,000: 0 wrong (85 % shapes). The real emulator/phone run needs the PX13.
 - Task 35 (Gmail support agent options page): ✅ done. `mockups/support_agent_options.html`, 9 options, 40-email example adds up, 0 page errors; not published.
-- Task 36 ("always goes to Ali" checker): ⏳ working. Writing `app/sidecar/support/rules.py` and its 10,000-case generator.
+- Task 36 ("always goes to Ali" checker): ✅ done. 10,000 + 2 held-out × 10,000: 0 misses, extras 0.1–0.3 %; 50 hand-written: 0 misses, 0 extras.
 - Attune repository: not in this session (only SUPER-APP- is reachable), so nothing here reads or changes Attune.
+
+### Task 36 — Support agent: the "always goes to Ali" checker (2026-12-09, branch `helper/tasks-33-36`)
+**Status:** ✅ engine built and tested. No sending, no Gmail, no model: plain code that runs **before** any model answer.
+**Files:** `app/sidecar/support/rules.py`, `app/sidecar/support/test_rules.py`, `app/sidecar/support/hand_cases.py` (the 50
+hand-written emails; an extra file so the test stays readable).
+
+**What it does:** `check(subject, body)` → `to_ali` (yes/no), `reasons` (money · privacy · account · angry) and `evidence`
+(the words that decided, so Ali sees why). Steps:
+1. Keep only the writer's new words: drop `>` lines and everything from "On … wrote:" / "في … كتب" / "-----Original Message-----";
+   cut the signature after a sign-off ("Best regards", "مع تحياتي", "Sent from my iPhone", "--"), **but keep any line in it that
+   still asks** (P.S., "also please refund me"). Forwarded mails are kept (they may be the bank's charge message).
+2. Clean: direction marks, tatweel, diacritics; أ/إ/آ→ا, ة→ه, ى→ي; Arabic/Persian digits → 0–9; small letters.
+3. Look for: English words and phrases, one-letter slips in long key words ("refnd", "subscribtion", "pasword"; real words
+   one slip away such as change/curious are never counted), Arabic stems inside words (فلوسي، والاشتراك، بالفيزا) with one slip
+   allowed in long ones (بيياناتي), Arabizi (flosy, et5asam, eshterak, 7esaby, akawnt, zbala, 7asbia allah), angry emoji,
+   ALL-CAPS shouting, "!!!".
+4. "Not angry, just asking", "no complaints", "مش زعلان" are removed before the anger check; "delete a task / reminder"
+   is the app working, not privacy.
+It leans to safety on purpose: "how much storage" or "the price of tomatoes in my budget" go to Ali (extras), never the reverse.
+
+**Numbers (misses = should go to Ali but didn't; extras = went to Ali but didn't need to):**
+| Run | Emails | Should go to Ali | Misses | Extras | Shapes |
+|---|---|---|---|---|---|
+| first run, 2,500 (before fixes) | 2,500 | 1,828 | 20 | 142 of 672 (21.1 %) | — |
+| 10,000, seed 20261209 | 10,000 | 7,487 | **0** | 5 of 2,513 (0.2 %) | 8,155 (82 %) |
+| held-out, seed 5150036 (first run found **1 miss**, fixed, re-run) | 10,000 | 7,381 | **0** | 7 of 2,619 (0.3 %) | 8,148 (81 %) |
+| fresh held-out, seed 6060036 (after that fix) | 10,000 | 7,364 | **0** | 2 of 2,636 (0.1 %) | 8,165 (82 %) |
+| 50 hand-written (first run) | 50 | 30 | 3 | 1 | — |
+| 50 hand-written (after fixes) | 50 | 30 | **0** | **0** | — |
+Unit test: 2,500 generated (0 misses, extras ≤ 5 %, shapes ≥ 60 %) + the 50 hand-written (0 misses, ≤ 2 extras) every run;
+`pytest app/sidecar/support app/attune-test-probe`: 11 passed.
+
+**Broken versions caught (1,500 generated + the 50):** Arabic letters not unified → 4 misses; no Arabizi → 40 misses;
+P.S. after the sign-off dropped → 44 misses; quoted older mails counted → 54 extras; "not angry" counted as angry → 73 extras;
+no spelling slips → 8 wrong reasons (no miss: those emails had other key words too; the unit test `subscribtion` / `refnd`
+catches it directly).
+
+**Fixed openly:**
+- Real checker bugs found by the tests: Arabic two-word stems ("حرام عليكم", "حسبي الله") were split into single words, so
+  "عليكم" and "ده" alone flagged anger (most of the 21 % extras); "lost my tasks after a new phone" was not "account"; Arabic
+  and Arabizi spelling slips ("بيياناتي", "fsahal", "akwant"); the Arabic reply header "في … كتب Attune Support:" was not
+  seen as a quote; "2FA" was not read (word started with a digit); "curious" counted as a slip of "furious"; the held-out
+  miss "ازاي اغير الايمميل بتاعي" (doubled letter).
+- Hand-written misses fixed: "where are my photos stored / uploaded" (privacy), "how do I turn on 2FA", "logged in … all my
+  tasks disappeared", "بقالي اسبوع ببعت ومحدش بيرد … مش احترام" (anger). These were fixed after seeing them, so the 50 are no
+  longer unseen; the fresh held-out seed above is the unseen check.
+- Generator fixes (unrealistic cases, said openly): a spelling slip put a Latin letter inside an Arabic word; Arabic
+  spelling variants (ة/ه, ى/ي, أ/ا) were missing, so the letter-unifying step was not really tested; shapes now count the
+  per-sentence kind and language (the first count, 53 %, was below the 60 % aim).
+
+**Lesson (LESSONS format, for the main session to number):**
+1. *What and why:* like a bank teller who must call the manager for any refund, whatever the customer says, this code
+   reads each support email first and sends money, privacy, account and angry ones straight to Ali. The AI can't skip it.
+2. *Key code:* `v = check(subject, body)` → `if v.to_ali: put it in "Needs you"` with `v.evidence` shown; `new_text()` cuts
+   quotes and signatures but keeps lines that still ask; `one_slip()` allows one wrong letter in long key words.
+3. *Safety:* a missed money email is the worst mistake, so every doubt goes to Ali (0.1–0.3 % extras is the price);
+   nothing is sent; no email leaves the laptop.
+4. *How it looks:* the "Always you" card on `mockups/support_agent_options.html` (IN3).
+5. *Practice:* write 5 emails of your own (one Arabizi, one with a P.S.) and run `python3 app/sidecar/support/test_rules.py`
+   after adding them to `hand_cases.py`.
+6. *Terms:* checker / مُراجِع (كود بيراجع), false negative = miss / إيميل فلت, false positive = extra / إيميل زيادة,
+   normalise / توحيد الحروف, held-out set / اختبار جديد ماشافهوش الكود قبل كده.
 
 ### Task 35 — Options page: Gmail support agent for Attune (2026-12-09, branch `helper/tasks-33-36`)
 **Status:** ✅ built and checked; **not published**. File: `mockups/support_agent_options.html` (same builder as Task 33:
