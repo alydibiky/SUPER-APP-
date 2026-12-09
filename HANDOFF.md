@@ -15,6 +15,28 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-09 (41) — Merged to main (Ali's OK); options page for engine start + Microsoft guide; Task 16 refused again
+- **Done:**
+  - Ali: "ok merge" → main fast-forwarded to 210d3b9. Windows run https://github.com/alydibiky/SUPER-APP-/actions/runs/48304601498
+    (result: see below). The same work is on `ccr-f1e0b890-sxka2i` (2efa671, [skip ci], Lesson 95 there).
+  - Ali: build order "do as u see" → Excel/OneDrive first; the Microsoft calls will be written in Rust (no Node.js
+    to ship, U8).
+  - Options page https://claude.ai/artifact/UHPyLYnzxwSJjnkKTVE48k (`mockups/engine_ms_options.html`):
+    - SA1/SA2: what starts at sign-in (whole app hidden by the clock (recommended) / engine alone);
+    - ST1–ST3: how it is turned on (Settings switch that asks (recommended));
+    - RG1–RG3: the one-time Microsoft registration guide (step list beside drawn pages (recommended)).
+    Why a page first: Task 22's engine-only start would need the app to find an engine already running (a new port
+    hand-over). SA1 (start the whole app hidden) avoids that, and the switch is visible, so Ali picks first.
+- **Not done / blocked:**
+  - **Task 16 (Jais-ASR):** fork cloned at 35999d10, patch downloaded (sha256 e195f6b4…419ec, matches) and applied.
+    `cmake` build refused by the session's permission check again ("Undermining Oversight"). Not worked around; the
+    download was stopped and the model files deleted. Ali can allow it with a permission rule for Bash in the
+    project's settings, or run it on another machine.
+  - Task 22 code waits for Ali's SA/ST pick; Excel/OneDrive waits for his RG pick and the registration itself.
+- **Waiting on Ali:** SA + ST + RG picks; whether to allow the Task 16 build.
+- **Next step:** read run 48304601498 (if red: the job log first). Then build Ali's SA/ST/RG picks.
+- **Lesson:** none new (no new app code since Lesson 91).
+
 ### 2026-12-09 (40) — Connections: Ali's picks combined and OK'd; rules + Settings screen built; pathlib in the box
 - **Done:**
   - Ali's picks: FL3 note only "I won't do cranes now"; quotes (18), customers (20), dashboard (21) saved for later;
