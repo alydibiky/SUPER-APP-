@@ -15,6 +15,31 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-09 (48) — Option A: the Jais-ASR engine added to the Windows build; this session's work is on main
+- **Done:**
+  - Ali: "ok merge" + JS3 option **A**. Main is now 8207e0b, checked after the push. An earlier "merged" (24c48fd) had
+    not landed because main moved; it is now dropped (the other session's d760259 is the same fix).
+  - The other session ("Super App 9-12-2026 Phase 5 and 6") works on main at the same time. It was sent a note
+    about what this session pushed and the workflow change.
+  - `.github/workflows/windows.yml`:
+    - env `JAIS_FORK`/`JAIS_FORK_COMMIT`/`JAIS_PATCH_URL`/`JAIS_PATCH_SHA256`/`VULKAN_VERSION`;
+    - steps "Cache the Jais-ASR engine" (actions/cache, key = fork commit + patch sha + Vulkan version), "Build the
+      Jais-ASR engine" (Vulkan SDK 1.4.313.2 from LunarG, its SHA-256 printed so it can be locked after the first run;
+      fork clone + checkout; patch download + SHA-256 check + apply; cmake Vulkan build of llama-server; LICENSE +
+      SOURCE.txt), and "Put the Jais-ASR engine inside the app" (`engine-jais/`, always created; NOT_BUILT.txt if
+      the build failed);
+    - the build step is `continue-on-error` while new.
+  - `tauri.windows.conf.json`: `engine-jais/` packed. `.gitignore` adds it. `docs/licences_extra.json`: the fork
+    (MIT) and the patch (Apache-2.0); `licences.json` regenerated: 455 parts, 0 not safe; `test_licences.py` OK.
+- **Not done yet (JS3, after the engine builds on Windows):**
+  - the app side: download Jais from Models (asks first, U4); per note, the first seconds → Arabic or English (U2);
+    Arabic → engine-jais with Jais; dialect tag → label (U3); Jais's own "not sure" cut-off on FLEURS dev 295 (U5);
+    "Always use Qwen3-ASR" (U6);
+  - U7 on the PX13.
+- **Next step:** read run 48353798921. If the Jais step built, lock the Vulkan SDK SHA-256 and make the step strict.
+  If not, read its log.
+- **Lesson:** none new yet (it comes with the app side of JS3).
+
 ### 2026-12-09 (47) — JS3 OK'd (U1–U7); U5 check: Jais gives per-word "how sure" scores; one decision needed (second engine)
 - **Done:**
   - Ali: OK + U1–U7 on https://claude.ai/artifact/3VaNczewFAFixPhYz86rH6 (MOCKUPS.md).
