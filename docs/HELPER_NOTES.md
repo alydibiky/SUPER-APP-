@@ -19,7 +19,7 @@ the coordinator was refused by the permission check, so it's written here.)
 | 26 Android share | ⏳ waiting | not started yet |
 | 27 Maths strength | ⏳ working | generator + key check done (2,500 keys right); 10,000 + held-out solver runs going |
 | 28 Calc tools | ✅ done | calc.py + test: 10,000 held-out 0 wrong, shapes 97 %, 5 broken versions caught |
-| 29 Wizard options page | ⏳ waiting | not started yet |
+| 29 Wizard options page | ⏳ working | collecting real PX13 + model sizes from the catalog |
 | 30 Memory probe | ✅ done | memory_probe.rs: 40,000 machines incl. held-out 0 wrong, 45/46 shapes, 3 broken versions caught |
 | 31 Skills options page | ✅ done | mockups/skills_options.html: 16 options, 7/7 checks, 0 errors at 1280/390 light+dark (not published) |
 | 32 Windows sweep | ⏳ waiting | not started yet |
