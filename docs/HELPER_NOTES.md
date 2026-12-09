@@ -183,8 +183,17 @@ The sample is the quote Q-2026-0147 for Delta Steel Co.: total 313,745.10 EGP, d
     allows the internet), and Arabic on the printed PDF (the interface stays English-first; the customer's PDF
     may need Arabic).
 
-## Task 16 — Jais-ASR measured against today's speech model — ⏸ licence checked, measuring BLOCKED
-- **Status:** ⏸ 2026-12-08, branch `helper/jais-asr`. Licence step done; the measuring itself is **not done**.
+## Task 16 — Jais-ASR measured against today's speech model — ✅ measured 2026-12-09 (main sessions)
+- **Result (same clips, order and `asr_eval` scoring as Qwen3-ASR; Q8_0 + mmproj F16, fork 35999d10 + patch):**
+  | FLEURS ar_eg | Jais-ASR words / letters wrong | Qwen3-ASR words wrong | Jais bad clips (≥ 30 % words wrong) | Jais s/clip (cloud CPU, 4 threads) |
+  |---|---|---|---|---|
+  | test 428 | **7.29 % / 4.19 %** (two separate runs agree) | 9.35 % | 18 | 8.1 |
+  | train 300 | **9.42 % / 5.64 %** | 11.41 % | 23 | 7.4 |
+  Memory: about 12–14 GB with one slot and `-c 4096` (this box's limit stopped it a few times; the run resumes clip
+  by clip). Per-clip files: `docs/measures/jais_asr_fleurs_ar_eg_test428.jsonl`, `…_train300.jsonl`.
+  Per-word "how sure" scores: they exist in the same shape (HANDOFF 47). Ali picked JS3 (Jais for Arabic, Qwen for
+  English); the engine is in the Windows build (HANDOFF 48/50). Still open: speed and memory on the PX13.
+- **History:** 2026-12-08, branch `helper/jais-asr`: licence step done, the measuring was blocked then (below).
 - **Licences (all OK for commercial use):**
   | Part | Where (exact version) | Licence |
   |---|---|---|
