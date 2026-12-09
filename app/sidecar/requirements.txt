@@ -22,3 +22,6 @@ pypdf==6.17.0        # BSD-3-Clause, github.com/py-pdf/pypdf
 typing_extensions==4.16.0  # PSF-2.0 — python-docx, python-pptx
 charset-normalizer==3.5.3  # MIT — reportlab
 # Phase 2 libraries (library/library.py, 2026-12-07): no new library — Python's own sqlite3 (FTS5), pypdfium2 and python-docx above.
+# Phase 6 flashcards (learn/cards.py, 2026-12-09): kept copies in vendor/python.
+fsrs==6.3.0          # MIT, github.com/open-spaced-repetition/py-fsrs — when each card comes back (FSRS)
+tzdata==2025.3       # Apache-2.0, github.com/python/tzdata — Egypt's time zone + summer time on Windows
