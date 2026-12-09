@@ -17,7 +17,7 @@ the coordinator was refused by the permission check, so it's written here.)
 |---|---|---|
 | 25 Picture model | ⏳ waiting | not started yet |
 | 26 Android share | ⏳ working | reading app/mobile/src-tauri and phone_side.rs |
-| 27 Maths strength | ⏳ working | first 10k: 99.51 % (lim (1+a/x)^x at ∞ hangs in the solver's own check); rerunning 10k + held-out + all-HARD after harness fixes |
+| 27 Maths strength | ⏳ working | 10k after fixes: 9,953/10,000 (99.53 %); only failure kind: lim (1+a/x)^x at ∞ (solver's own check hangs); held-out + HARD running |
 | 28 Calc tools | ✅ done | calc.py + test: 10,000 held-out 0 wrong, shapes 97 %, 5 broken versions caught |
 | 29 Wizard options page | ✅ done | mockups/wizard_options.html: IN×4 + WZ×5, real sizes 114.6 GB, 6/6 checks, 0 errors (not published) |
 | 30 Memory probe | ✅ done | memory_probe.rs: 40,000 machines incl. held-out 0 wrong, 45/46 shapes, 3 broken versions caught |
