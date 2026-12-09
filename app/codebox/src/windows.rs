@@ -203,8 +203,8 @@ fn launch(sc: &SECURITY_CAPABILITIES, python: &Path, runner: &Path, dir: &Path, 
         let (o, e) = (File::from_raw_handle(out_r.0 as _), File::from_raw_handle(err_r.0 as _));
         std::mem::forget(out_r);
         std::mem::forget(err_r); // now owned by the Files
-        let to = std::thread::spawn(move || read_capped(o, cap));
-        let te = std::thread::spawn(move || read_capped(e, cap));
+        let to = std::thread::spawn(move || read_capped(o, cap, true));
+        let te = std::thread::spawn(move || read_capped(e, cap, true));
         let ms = (l.seconds * 1000).min(u32::MAX as u64 - 1) as u32;
         let timed_out = WaitForSingleObject(proc_h.0, ms) == WAIT_TIMEOUT;
         if timed_out { TerminateJobObject(job.0, 1); WaitForSingleObject(proc_h.0, INFINITE); }

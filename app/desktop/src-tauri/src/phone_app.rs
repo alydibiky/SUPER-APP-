@@ -468,13 +468,18 @@ pub struct PhoneView {
     pub pair: Option<PairView>,
     pub asking: Option<AskView>,
     pub devices: Vec<Device>,
+    /// The status bar (U4): the phone seen in the last 2 minutes and its way ("home" Wi-Fi, "direct", "tunnel").
+    pub bar: Option<PhoneBar>,
 }
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct PhoneBar { pub name: String, pub route: superapp_phonelink::route::Route }
 
 impl PhoneDesk {
     pub fn new(dir: PathBuf) -> PhoneDesk {
         let devices = std::fs::read_to_string(dir.join("devices.json")).map(|s| Devices::from_json(&s)).unwrap_or_default();
         PhoneDesk {
-            state: Arc::new(State { invite: Mutex::new(None), devices: Mutex::new(devices), laptop_name: laptop_name() }),
+            state: Arc::new(State::new(&laptop_name(), devices)),
             dir,
             laptop: tokio::sync::Mutex::new(None),
             asking: Arc::new(Mutex::new(None)),
@@ -544,6 +549,7 @@ impl PhoneDesk {
             pair,
             asking,
             devices: self.state.devices.lock().unwrap().list.clone(),
+            bar: self.state.bar(ready, now).map(|(name, route)| PhoneBar { name, route }),
         }
     }
 }

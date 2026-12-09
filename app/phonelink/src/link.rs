@@ -8,6 +8,7 @@
 //! answer with several frames (a chat answer arrives in pieces) and then closes the stream.
 
 use crate::pairing::{self, Devices, Hello, Invite, Proof, Refuse};
+use crate::route::{self, Route};
 use iroh::endpoint::{Connection, RecvStream, SendStream};
 use iroh::protocol::{AcceptError, ProtocolHandler, Router};
 use iroh::{Endpoint, EndpointAddr, SecretKey};
@@ -75,6 +76,34 @@ pub struct State {
     pub invite: Mutex<Option<Invite>>,
     pub devices: Mutex<Devices>,
     pub laptop_name: String,
+    /// Each phone's last route (U4) and when it was seen: (phone id in hex, route, ms).
+    pub routes: Mutex<Vec<(String, Route, u64)>>,
+}
+
+impl State {
+    pub fn new(laptop_name: &str, devices: Devices) -> State {
+        State { invite: Mutex::new(None), devices: Mutex::new(devices), laptop_name: laptop_name.into(), routes: Mutex::new(vec![]) }
+    }
+    /// Keep one line per phone: the newest route.
+    pub fn saw(&self, phone: &str, r: Route, now: u64) {
+        let mut g = self.routes.lock().unwrap();
+        g.retain(|(id, _, _)| id != phone);
+        g.push((phone.to_string(), r, now));
+    }
+    /// The status bar line (U4): the paired phone seen most recently, and its route.
+    pub fn bar(&self, link_on: bool, now: u64) -> Option<(String, Route)> {
+        let phones: Vec<(String, String, bool)> = self.devices.lock().unwrap().list.iter().map(|d| (d.id.clone(), d.name.clone(), true)).collect();
+        let seen = self.routes.lock().unwrap().clone();
+        route::bar(link_on, &phones, &seen, now).map(|(n, r)| (n.to_string(), r))
+    }
+}
+
+/// The route of the connection's chosen path right now (None before a path is chosen).
+fn route_now(conn: &Connection) -> Option<Route> {
+    let paths = conn.paths();
+    let p = paths.iter().find(|p| p.is_selected())?;
+    let ip = match p.remote_addr() { iroh::TransportAddr::Ip(a) => Some(a.ip()), _ => None };
+    route::route_of(p.is_relay(), ip)
 }
 
 struct Handler<H: Host> {
@@ -97,9 +126,15 @@ impl<H: Host> ProtocolHandler for Handler<H> {
         loop {
             let Ok((mut send, mut recv)) = conn.accept_bi().await else { break };
             let me = self.clone();
+            let c = conn.clone();
             tokio::spawn(async move {
                 let _ = me.one(peer, &mut send, &mut recv).await;
                 let _ = send.finish();
+                // after the answer the path has settled (a relay start often turns direct); only paired phones
+                let id = pairing::hex(&peer);
+                if me.state.devices.lock().unwrap().is_paired(&peer) {
+                    if let Some(r) = route_now(&c) { me.state.saw(&id, r, me.host.now_ms()); }
+                }
             });
         }
         Ok(())

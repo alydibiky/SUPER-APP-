@@ -4465,3 +4465,84 @@ the phone had started (in real use, Ali taps it first).
 6. **Terms:** licence / رخصة (شروط استخدام الكود) · open source / كود مفتوح · permissive / رخصة سمحة (خد واستخدم
    واذكر اسمي) · copyleft / رخصة "لازم تفتح كودك إنت كمان" · SPDX / طريقة موحّدة لكتابة اسم الرخصة · checksum
    (SHA-256) / بصمة الملف · dependency / مكتبة البرنامج معتمد عليها
+
+
+## Lesson 90 — Throw away safely: the Recycle Bin first, and only the folder you mean (ارمي بأمان: سلة المحذوفات الأول، والفولدر اللي تقصده بس)
+1. **Analogy:** clearing a storeroom. You only touch the boxes on the "old" shelf, never the shop. Everything goes
+   to the skip outside first, where you can still pull it back. If the skip is too small, you don't burn the box
+   quietly: you come back and ask "it doesn't fit; throw it away for good?". **Real:** older model copies sit in
+   `old_models`. The app frees one only when Ali asks. It tries the Recycle Bin first, and only if Windows refuses
+   does a second question offer "Delete for good".
+2. **Key code** (`app/desktop/src-tauri/src/old_copies.rs`):
+   ```rust
+   let p = inside(&self.old, name)?;          // one plain folder name inside old_models, not a link: nothing else
+   if for_good {
+       if !refused.contains(name) { return Err("first move it to the Recycle Bin".into()); }
+       std::fs::remove_dir_all(&p)?;          // only after Windows said no to the bin, and Ali said yes again
+   }
+   let r = self.bin.recycle(&p);              // Windows' own Recycle Bin (trash crate, MIT)
+   if gone(&p) { return Ok(Freed::Recycled { bytes }) }      // he can get it back
+   refused.insert(name.to_string());          // still there: Windows refused
+   Ok(Freed::TooBig { bytes, why })           // the screen asks the second question
+   ```
+3. **Safety:** data is the risk. Three guards: (1) only a folder **directly inside** `old_models`, so the model
+   in use and Ali's files can't be reached, whatever name is sent; (2) the Recycle Bin first; (3) "for good" only
+   after Windows refused that same folder. The generator tries 10,000 random cases with evil names and checks
+   every byte outside `old_models` stays.
+4. **How it looks:** `docs/img/oldcopy_ask_light_1280.png`, `oldcopy_toobig_light_390.png`,
+   `licences_search_dark_1280.png`.
+   ```
+   📦 66.4 GB kept aside ─► "Move to Recycle Bin?" ─► Recycle Bin ✓ (restore later)
+                                                └─► too big ─► "Keep it" (main) / "Delete for good"
+   ```
+5. **Practice task:** in `tests/old_copies.rs`, add a case where the folder name is `brain-1796644800/../..` and
+   check `free` refuses it. Run `cargo test --test old_copies`.
+6. **Terms:** Recycle Bin / سلة المحذوفات · delete for good / مسح نهائي · path / مسار الملف · guard / حارس (شرط
+   بيمنع الغلط) · open-source licence / رخصة الكود المفتوح · search highlight / تلوين الكلمة اللي بتدوّر عليها
+
+
+## Lesson 91 — One line end for everyone, and "which road did the phone take?" (نهاية سطر واحدة للكل، والموبايل جه من أنهي طريق؟)
+
+1. **Analogy:** two clerks copy the same list. One ends every line with "full stop", the other with "full stop +
+   new page". The words are the same, but a checker comparing them letter by letter says "different". And a courier
+   who brings you a parcel can tell you which road he took: the street inside your compound (home Wi-Fi), the
+   highway straight to your door (away, direct), or through the central post office (the relay "tunnel").
+   **Real (part 1):** Python on Windows turns every printed `\n` into `\r\n`. The code box's output went to the
+   screen, to the AI and to the number check with an extra `\r` (Windows run 48187221462: `"350\r\n"` instead of
+   `"350\n"`). Now the one reader of the box's output (`read_capped`) undoes exactly that, and only on Windows.
+   A program on Linux that prints `\r\n` on purpose keeps it. Files that Python saves keep Windows line ends (normal
+   for Excel and Notepad); that test's rule was wrong and was corrected openly.
+   **Real (part 2, Ali's U4):** each phone request tells the laptop which path the connection chose. Code
+   (`phonelink/src/route.rs`) names it: relay → **🌍 Away · tunnel**; direct to a home address (192.168…, 10…,
+   172.16–31…, fd00::, fe80::, this computer) → **🏠 Wi-Fi**; direct to an internet address → **🌍 Away · direct**.
+   A 4G address (100.64…) is *not* home. The status bar shows it for 2 minutes after the last request.
+2. **Key code:**
+   ```rust
+   // app/codebox/src/lib.rs — the one place that reads the box's output (Windows passes true)
+   (if windows { undo_windows_line_ends(&text) } else { text.into_owned() }, cut)
+   pub fn undo_windows_line_ends(s: &str) -> String { s.replace("\r\n", "\n") } // the exact opposite of Python's
+   // app/phonelink/src/route.rs — the way, decided by code
+   pub fn route_of(relay: bool, ip: Option<IpAddr>) -> Option<Route> {
+       if relay { return Some(Route::Tunnel); }                  // through the relay
+       ip.map(|ip| if is_home_ip(ip) { Route::Home } else { Route::Direct })
+   }                                                             // no chosen path → None: nothing is claimed
+   fn home_v4(v: Ipv4Addr) -> bool { v.is_private() || v.is_loopback() || v.is_link_local() } // not 100.64/10 (4G)
+   ```
+3. **Safety:** the line-end change only removes the `\r` Windows added; nothing else in the output changes, and the
+   saved files are kept byte for byte. The status bar shows only phones Ali paired and that are still paired;
+   a removed phone disappears at once; with the link off nothing is shown. No address is stored or shown: only the
+   word for the way. Tests: 10,000 outputs + held-out (69 % shapes; random chunking so `\r` and `\n` arrive apart),
+   10,000 addresses + held-out against a separate answer key in plain number ranges, 10,000 status bars + held-out,
+   the real link on one computer shows 🏠; four broken versions were caught (no undo; every `\r` removed; 4G counted
+   as home; the 2-minute window one ms short).
+4. **How it looks:** `docs/img/phone_bar_home_light_1280.png` (and `_dark`, `_390`, `phone_bar_direct_*`,
+   `phone_bar_tunnel_*`):
+   ```
+   ● Engine ready   0 GB of 96 GB   No models loaded   Automatic   📱 Ali's Honor · 🏠 Wi-Fi
+   ```
+5. **Practice task:** in `route.rs` change `v.is_private()` to `v.octets()[0] == 100 || v.is_private()` and run
+   `cargo test --test route_generators` in `app/phonelink`. Read which phone network the test says you just called
+   "home", then put it back.
+6. **Terms:** line end / نهاية السطر (`\n` لينكس، `\r\n` ويندوز) · relay / ريلاي (سيرفر وسيط بيوصّل لما الطريق
+   المباشر مش متاح) · direct path / طريق مباشر · private address / عنوان داخلي (جوّه البيت أو الشركة) ·
+   carrier NAT (100.64) / عنوان شبكة الموبايل · status bar / شريط الحالة

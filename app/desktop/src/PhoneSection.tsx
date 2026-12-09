@@ -2,7 +2,7 @@
 // Off: one button. On: ready line, route, the Windows network steps, "Pair a phone" → QR + 6-digit code that
 // changes every 60 s → the phone asks → 4 emojis + Allow / Refuse → the paired phones, each with Remove… (asks first).
 import { useEffect, useState } from "react";
-import { phoneAnswer, phoneArrived, phoneCancel, phoneKeepSet, phoneKeepView, phoneOn, phonePair, phoneRemove, phoneView, whenText, type Arrived, type KeepView, type PhoneView } from "./phone";
+import { barKey, phoneAnswer, phoneArrived, phoneCancel, phoneKeepSet, phoneKeepView, phoneOn, phonePair, phoneRemove, phoneView, whenText, type Arrived, type KeepView, type PhoneView } from "./phone";
 import { mmss } from "./phoneMode";
 import { t, type Lang } from "./i18n";
 
@@ -136,4 +136,20 @@ export function PhoneSection({ lang }: { lang: Lang }) {
       )}
     </section>
   );
+}
+
+/** Status bar (U4): which way the phone reached the laptop — 🏠 Wi-Fi, 🌍 Away · direct, or 🌍 Away · tunnel.
+ *  Shown only while a paired phone was active in the last 2 minutes; Rust decides the way. */
+export function PhoneBar({ lang }: { lang: Lang }) {
+  const [bar, setBar] = useState<PhoneView["bar"]>(null);
+  useEffect(() => {
+    let live = true;
+    const read = () => phoneView().then((v) => { if (live) setBar(v.bar ?? null); }).catch(() => { if (live) setBar(null); });
+    read();
+    const id = setInterval(read, 5000);
+    return () => { live = false; clearInterval(id); };
+  }, []);
+  const key = bar ? barKey(bar.route) : null;
+  if (!bar || !key) return null;
+  return <span data-testid="phone-bar" data-route={bar.route} title={t(lang, "phone.barTip", { name: bar.name })} dir="auto">{t(lang, key, { name: bar.name })}</span>;
 }

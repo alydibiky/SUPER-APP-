@@ -68,6 +68,7 @@ Tick items as they're done (`- [x]`). Work on the first unticked item.
 
 ## Phase 3 — Phone + Attune link (~4–6 weeks)
 - [ ] "Connect phone" → QR → paired and encrypted; tunnel for use away from home.
+  Progress (2026-12-09, Lesson 91): U4 status bar built: "📱 Ali's Honor · 🏠 Wi-Fi / 🌍 Away · direct / 🌍 Away · tunnel", decided by code from the connection's path (`phonelink/src/route.rs`), 10,000 + held-out 0 wrong; real tunnel still to see on the PX13 + Honor.
   Progress (2026-12-08, Lesson 78, Ali's U1, U3–U7 + OK; U2 not ticked so not built): `app/phonelink` — QR + 6-digit code (changes every 60 s, 20 s grace) + 4 emojis with a seal against key-guessing + Allow; paired-phones list; iroh link (MIT/Apache, kept copies in `app/vendor-crates`). 10,000 pairings 0 wrong + held-out 0 wrong (51 % shapes); real link on one machine: code (Arabic digits) and QR, Allow, Deny, stranger refused, 5-try limit, Remove, answers in pieces. Settings → 📱 Phone link built (one button, ready line, Windows network steps, QR + code + countdown, Allow/Refuse with emojis, Remove… asks first), screenshots light/dark 1280/390. Still to do before ticking: the relay test away from home (blocked in this sandbox; on the PX13 + phone), the status bar "Phone: Wi-Fi / tunnel", the phone app side.
 - [ ] Phone app: chat, voice notes, site photos, files; offline queue.
 - [ ] Attune agents use the laptop's models; Gmail support agent; Attune auto-testing.

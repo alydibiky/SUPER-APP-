@@ -66,3 +66,35 @@ describe("one chat on both", () => {
     expect(told.length).toBe(1);
   });
 });
+
+// ---------- U4: the status bar says which way (Wi-Fi / away direct / tunnel) ----------
+import { barKey } from "../src/phone";
+import { t as tr } from "../src/i18n";
+
+describe("phone status bar (U4)", () => {
+  const rng = (seed: number) => () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 2 ** 32; };
+  const run = (seed: number, n: number) => {
+    const r = rng(seed);
+    const routes = ["home", "direct", "tunnel", "Home", " tunnel", "relay", "", "wifi", "TUNNEL", "home‏", "مباشر"];
+    const names = ["Ali's Honor", "هاتف علي", "  Site phone ", "📱 2", "A {name} B", "x".repeat(40)];
+    let wrong = 0;
+    const shapes = new Set<string>();
+    for (let i = 0; i < n; i++) {
+      const route = routes[Math.floor(r() * routes.length)];
+      const name = names[Math.floor(r() * names.length)];
+      const k = barKey(route);
+      const want = ({ home: "🏠 Wi-Fi", direct: "🌍 Away · direct", tunnel: "🌍 Away · tunnel" } as Record<string, string>)[route] ?? null;
+      shapes.add(route + "|" + name.length);
+      if (want === null) { if (k !== null) wrong++; continue; }
+      const line = tr("en", k!, { name });
+      if (line !== `📱 ${name} · ${want}`) wrong++;
+    }
+    return { wrong, shapes: shapes.size };
+  };
+  it("10,000 routes and names: exact words, unknown ways show nothing", () => {
+    const { wrong, shapes } = run(20261209, 10_000);
+    expect(wrong).toBe(0);
+    expect(shapes).toBe(66); // every route × name-length shape is covered (the input has only 66)
+  });
+  it("held-out seed", () => expect(run(424243, 10_000).wrong).toBe(0));
+});

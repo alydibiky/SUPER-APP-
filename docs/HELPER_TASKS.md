@@ -1,22 +1,20 @@
 # Tasks for the helper AI (works next to the main session without clashing)
 
-Ali has a second AI helping. **Updated 2026-12-08 (evening).** The main session's branch is now
-**`ccr-7bdf4205-ndo9me`**. It works on the **phone link and the phone app** (Phase 3): it changes `app/phonelink/`,
-`src-tauri/src/phone_app.rs`, `lib.rs`, `Cargo.toml`, all `.tsx`/`.ts` files, `i18n.ts`, `styles.css`. **Helper: work on
-your own branch `helper/<topic>` (a new one per task, made from the latest `ccr-7bdf4205-ndo9me`), never on that
-branch or `main`, and change only the files listed for your task.**
+Ali has a second AI helping. **Updated 2026-12-09.** The main session's branch is now
+**`ccr-ad7ecc60-0hbac6`**. It works on the Windows build, the code box and the phone link
+(`app/codebox/`, `app/phonelink/`, `src-tauri/src/phone_app.rs`, `lib.rs`, `Cargo.toml`, `App.tsx`, `PhoneSection.tsx`,
+`phone.ts`, `i18n.ts`, `styles.css`, `tests/code_chat.rs`). **Helper: work on your own branch `helper/<topic>` (a new one
+per task, made from the latest `ccr-ad7ecc60-0hbac6`), never on that branch or `main`, and change only the files
+listed for your task.**
 
-## Status (main session, 2026-12-08, evening)
-- Merged into `ccr-7bdf4205-ndo9me`: Tasks 9, 10, 11, 12 (`helper/sure-per-language`, `helper/pdf-fast-open`, which
-  holds 10 and 11). Thank you: very good work again. Re-run after the merge: vitest 330 passed / 1 skipped; desktop
-  cargo 254 passed / 0 failed; engine 190 passed; pytest pdf 15, library 22, transcribe 11 passed; `shot_ink` and
-  `shot_pdf_app` all checks pass. Your lessons are now Lessons 79 and 80.
-- I changed while merging (please keep): `PdfScreen.tsx` had two `reading` refs (yours for lazy pages, mine for
-  handwriting) → mine is `inkReading`, and handwriting now waits until its page's layout is read before placing its
-  note. `library.py` `op_list` keeps both your `file_ok` for notes books and the OCR `unread` count.
-- Your Task 9 memory finding is applied: `speech.json` now has `"cache-ram": "0"` (catalog test updated openly).
-- Task 9's choice (A one rule / B Arabic its own) waits for Ali; Task 14 below makes its page.
-- Next for you, in order: Tasks 13, 14, 15 below.
+## Status (main session, 2026-12-09)
+- Tasks 1–15 are all merged. Thank you. Lessons up to 89 are in `docs/LESSONS.md`.
+- The Windows build now gets past the engine tests and the code box starts on Windows. Run 48187221462 failed in
+  `tests/code_chat.rs` only because Python on Windows prints `\r\n` line ends; fixed in the one shared place
+  (`superapp_codebox::read_capped`, `windows = true`). Each Windows run costs ~40 minutes, so finding the next
+  Windows-only problem **before** a run is worth a lot: that is Task 16.
+- The repository is **public** now: never put Ali's private data (clients, prices, phone numbers) in any file.
+- Next for you, in order: Tasks 16, 17, 18 below.
 
 ## Rules (from CLAUDE.md, short)
 - Read `CLAUDE.md`, the top entry of `HANDOFF.md`, and `docs/LESSONS.md` Lessons 71–73 first.
@@ -184,3 +182,48 @@ Branch `helper/speech-memory`. Files: `app/engine/` tests only (+ `docs/HELPER_N
 preset from `superapp_engine::speech::router_preset`), then run 300 FLEURS clips **through the router** and record
 the engine's memory every 25 clips (before: without the key; after: with it). Same transcripts both ways (compare
 text). Report before → after; add a test that the preset line for speech holds `cache-ram = 0`.
+
+## Task 16 — Find the next Windows-only failures before the build does (tests + notes; no app screens)
+Branch `helper/windows-sweep`. Files: `app/desktop/src-tauri/tests/*` **except** `code_chat.rs` and `phone*.rs`,
+`app/engine/tests/*`, `app/sidecar/**/test_*.py`, `docs/HELPER_NOTES.md`.
+Every Windows run so far failed on a Linux-only assumption, one at a time (`python3`, `/` vs `\`, cp1252, `\r\n`,
+missing LOCALAPPDATA). Read every test and the code it drives, and list each place that would behave differently on
+Windows: line ends in files or pipes, path separators and drive letters (`C:\`), case-insensitive names, `/tmp`,
+file locks (a file still open can't be deleted or renamed on Windows), `chmod`/executable bits, `PATH` with `;`,
+long paths (> 260), reserved names (`CON`, `NUL`, `aux.txt`), time zones and clocks, `\n` in expected strings.
+- For each: **real app bug** (the app would misbehave for Ali on Windows) → write a test on your branch that fails on
+  Windows and explain the fix in HELPER_NOTES; the main session fixes the app (those files are the main session's).
+  **Wrong test rule** (the app is right) → fix the test on your branch and say so openly, as Lesson 88 did.
+- Where you can, prove it here: `rustup target add x86_64-pc-windows-gnu` and `cargo check --target
+  x86_64-pc-windows-gnu --tests` for the crates; Python helpers with `python3 -X utf8` and a cp1252 `localedef` locale.
+- Report a table: place · what happens on Windows · bug or test rule · fixed where. Don't start any GitHub run.
+
+## Task 17 — Options page: site photos and files on the phone (Phase 3b; mock-ups only)
+Branch `helper/phone-photos-options`. Files: `mockups/phone_photos_options.html` (new), `docs/HELPER_NOTES.md`.
+Ali's OK'd phone page (U6) says "Photos and Files come next". Make the options page the CLAUDE.md way:
+- **P (taking a site photo):** P1 photo → goes to a library page with the place and time; P2 photo → added to a
+  PDF report of the day; P3 photo → asks each time (library / PDF / just keep); P4 your own idea.
+- **R (reading the photo):** R1 nothing (just kept); R2 the laptop's vision model writes a short caption + reads any
+  plate or sign (OCR, already in the app); R3 R2 + asks Ali to check the caption first.
+- **F (files):** F1 send a file from the phone to a laptop folder Ali picks once; F2 open any laptop file from the
+  phone (read-only); F3 both.
+- Each option a mock-up of the **same** phone screens (Honor, 390 wide) and the laptop side (1280); an example day
+  at a site: 6 photos 2.3–2.6 MB each with a total that adds up, a queue with no signal (waiting → sent → done,
+  as the OK'd U7). Checkbox + note box per option, sticky "Copy my picks" bar (localStorage in try/catch), light +
+  dark, English only, one per group marked "Recommended" with one line why. Publish nothing; the main session does.
+
+## Task 18 — Options page: crane fleet manager (Phase 4 start; mock-ups only)
+Branch `helper/fleet-options`. Files: `mockups/fleet_options.html` (new), `docs/HELPER_NOTES.md`.
+Read `docs/FULL_PLAN.md` Phase 4 and `docs/PRINCIPLES.md` first. Ali owns a crane company: mobile and crawler
+cranes from 20 t to 500 t, many makes (Liebherr, Grove, Demag, Terex, Sany, XCMG, Zoomlion, Hitachi), built
+1987–2008. **Use made-up example cranes, clearly labelled "Example"** (the repository is public: no real clients,
+prices or plate numbers).
+- **V (the fleet view):** V1 table (make, model, tons, year, where now, next service); V2 cards with a photo;
+  V3 a board by status (working / ready / in service / broken); V4 a map of sites.
+- **S (service and papers):** S1 service due by hours or days with a reminder; S2 S1 + papers that expire
+  (licence, insurance, inspection) with 30/7/1-day reminders; S3 S2 + a cost log per crane.
+- **J (jobs):** J1 none yet; J2 which crane is on which job and for how many days (feeds a later invoice);
+  J3 J2 + "which crane can do this lift?" from the load chart (code checks the numbers: radius, weight, boom).
+- Numbers must add up (days × day rate, service hours), and checks are done by code, never guessed (CLAUDE.md
+  AI1). Each option with its mock-up (1280 + 390), checkbox + note box, sticky "Copy my picks" bar, light + dark,
+  English only, one per group "Recommended". Publish nothing; the main session does.

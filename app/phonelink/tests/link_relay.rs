@@ -22,7 +22,7 @@ async fn through_the_relay() {
     lap_ep.online().await;
     let relay = lap_ep.addr().relay_urls().next().cloned().expect("a home relay");
     eprintln!("laptop's relay: {relay}");
-    let state = Arc::new(State { invite: Mutex::new(None), devices: Mutex::new(Devices::default()), laptop_name: "PX13".into() });
+    let state = Arc::new(State::new("PX13", Devices::default()));
     let lap = Laptop::start(lap_ep, state, Arc::new(H));
     // the phone knows only the laptop's key and relay: no IP address at all
     let only_relay = EndpointAddr::new(iroh::PublicKey::from_bytes(&lap.id()).unwrap()).with_relay_url(relay);

@@ -106,7 +106,10 @@ fn saving_asks_and_never_replaces() {
     assert_eq!(det.saved, vec![dir.join("Code results").join("rates.csv").display().to_string()]);
     let (_, ev, _) = turn(&d, vec![ans("", vec![c.clone()]), ans("Saved.", vec![])], "x", true);
     assert!(notes(&ev)[0].code.as_ref().unwrap().saved[0].ends_with("rates (2).csv"));
-    assert_eq!(std::fs::read_to_string(dir.join("Code results").join("rates.csv")).unwrap(), "crane,day\nLTM 1100,1200\n");
+    // the file is kept byte for byte as the code wrote it; Python on Windows writes `\r\n` line ends in a
+    // text file (normal there, Excel reads both), so that exact form is accepted on Windows (test rule corrected 2026-12-09)
+    let kept = std::fs::read_to_string(dir.join("Code results").join("rates.csv")).unwrap();
+    assert!(kept == "crane,day\nLTM 1100,1200\n" || (cfg!(windows) && kept == "crane,day\r\nLTM 1100,1200\r\n"), "{kept:?}");
     let (_, ev, _) = turn(&d, vec![ans("", vec![c]), ans("ok", vec![])], "x", false);
     let det = notes(&ev)[0].code.clone().unwrap();
     assert_eq!((det.saved.len(), det.not_saved.clone()), (0, vec!["rates.csv".to_string()]));

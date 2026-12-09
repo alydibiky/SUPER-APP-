@@ -232,7 +232,10 @@ fn remove_dir(d: &Path) -> std::io::Result<()> {
 
 /// Reads a pipe to the end, keeping at most `cap` bytes (the rest is read and dropped, so the
 /// program never blocks on a full pipe). Returns (text, was cut).
-pub(crate) fn read_capped(mut r: impl std::io::Read, cap: usize) -> (String, bool) {
+/// `windows`: Python on Windows turns every printed `\n` into `\r\n`; that is undone here, so the
+/// screen, the AI and the number check see exactly what the same code prints on Linux (found on the
+/// Windows build, 2026-12-09). Nothing else changes (a lone `\r` progress line stays).
+pub(crate) fn read_capped(mut r: impl std::io::Read, cap: usize, windows: bool) -> (String, bool) {
     let mut kept = Vec::new();
     let mut buf = [0u8; 8192];
     let mut cut = false;
@@ -242,5 +245,86 @@ pub(crate) fn read_capped(mut r: impl std::io::Read, cap: usize) -> (String, boo
         if n > room { cut = true; }
         kept.extend_from_slice(&buf[..n.min(room)]);
     }
-    (String::from_utf8_lossy(&kept).into_owned(), cut)
+    let text = String::from_utf8_lossy(&kept);
+    (if windows { undo_windows_line_ends(&text) } else { text.into_owned() }, cut)
+}
+
+/// Each `\r\n` → `\n` (the exact opposite of Python's Windows printing); everything else unchanged.
+pub fn undo_windows_line_ends(s: &str) -> String { s.replace("\r\n", "\n") }
+
+#[cfg(test)]
+mod line_end_tests {
+    use super::read_capped;
+
+    /// A reader that hands out the bytes in random small pieces, so `\r` and `\n` often land in
+    /// different reads (the case a careless fix would miss).
+    struct Pieces { b: Vec<u8>, at: usize, seed: u64 }
+    impl std::io::Read for Pieces {
+        fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+            self.seed ^= self.seed << 13; self.seed ^= self.seed >> 7; self.seed ^= self.seed << 17;
+            let n = (1 + (self.seed % 5) as usize).min(out.len()).min(self.b.len() - self.at);
+            out[..n].copy_from_slice(&self.b[self.at..self.at + n]);
+            self.at += n;
+            Ok(n)
+        }
+    }
+
+    /// The expected text, worked out a different way from the code: walk the letters and drop a
+    /// `\r` that comes right before a `\n`.
+    fn expected(s: &str) -> String {
+        let c: Vec<char> = s.chars().collect();
+        (0..c.len()).filter(|&i| !(c[i] == '\r' && c.get(i + 1) == Some(&'\n'))).map(|i| c[i]).collect()
+    }
+
+    fn run(seed: u64, n: usize) -> (usize, usize) {
+        let parts = ["1176.6666666666667", "ready", "crane,day", "LTM 1100,1200", "الونش ٣٥٠ طن", "fuel 1350", "  ", "\t", "😀", "\u{200f}", "x", "", "50%"];
+        let ends = ["\n", "\r\n", "\r", "\r\r\n", "\n\r", "\r\n\r\n"];
+        let mut s = seed;
+        let mut next = || { s ^= s << 13; s ^= s >> 7; s ^= s << 17; s };
+        let (mut wrong, mut shapes) = (0, std::collections::HashSet::new());
+        for _ in 0..n {
+            let mut text = String::new();
+            let mut shape = String::new();
+            for _ in 0..(next() % 11) {
+                let e = (next() % ends.len() as u64) as usize;
+                text.push_str(parts[(next() % parts.len() as u64) as usize]);
+                text.push_str(ends[e]);
+                shape.push(char::from(b'a' + e as u8));
+            }
+            // `text` is what Python prints on Linux; on Windows every `\n` becomes `\r\n`
+            let windows = next() % 2 == 0;
+            let fed = if windows { text.replace('\n', "\r\n") } else { text.clone() };
+            let cap = if next() % 4 == 0 { (next() % (fed.len() as u64 + 1)) as usize } else { 1 << 20 };
+            shapes.insert(format!("{shape}{windows}{}", cap < fed.len()));
+            let (got, cut) = read_capped(Pieces { b: fed.as_bytes().to_vec(), at: 0, seed: next() | 1 }, cap, windows);
+            let kept = String::from_utf8_lossy(&fed.as_bytes()[..cap.min(fed.len())]).into_owned();
+            let want = if cap >= fed.len() { text.clone() } else if windows { expected(&kept) } else { kept };
+            if got != want || cut != (cap < fed.len()) { wrong += 1; }
+        }
+        (wrong, shapes.len())
+    }
+
+    #[test]
+    fn ten_thousand_outputs_one_line_end() {
+        let (wrong, shapes) = run(0x5eed_2026_1209, 10_000);
+        println!("different shapes: {shapes} of 10000");
+        assert_eq!(wrong, 0);
+        assert!(shapes >= 6_000, "shapes {shapes}");
+    }
+
+    #[test]
+    fn held_out() { assert_eq!(run(0x0d0e_77aa_4242, 10_000).0, 0); }
+
+    #[test]
+    fn sample_2500_and_the_windows_cases() {
+        assert_eq!(run(91, 2_500).0, 0);
+        // the exact outputs from Windows run 48187221462
+        for (win, want) in [("1176.6666666666667\r\n", "1176.6666666666667\n"), ("ready\r\n", "ready\n"), ("350\r\n", "350\n"), ("fuel 1350\r\n", "fuel 1350\n")] {
+            assert_eq!(read_capped(win.as_bytes(), 1 << 20, true).0, want);
+            assert_eq!(read_capped(win.as_bytes(), 1 << 20, false).0, win, "Linux output is never changed");
+        }
+        assert_eq!(read_capped("10%\r20%\r".as_bytes(), 100, true).0, "10%\r20%\r", "a lone \\r stays");
+        // print('a\r\n') on Windows comes out as a\r\r\n; Linux prints a\r\n: both end up a\r\n
+        assert_eq!(read_capped("a\r\r\n".as_bytes(), 100, true).0, "a\r\n");
+    }
 }

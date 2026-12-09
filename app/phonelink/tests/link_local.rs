@@ -38,7 +38,7 @@ fn addr_of(ep: &Endpoint) -> EndpointAddr {
 #[tokio::test(flavor = "multi_thread")]
 async fn pair_then_ask() {
     let host = Arc::new(FakeHost { allow: Mutex::new(true), asked: Mutex::new(vec![]), saved: Mutex::new(0) });
-    let state = Arc::new(State { invite: Mutex::new(None), devices: Mutex::new(Devices::default()), laptop_name: "PX13".into() });
+    let state = Arc::new(State::new("PX13", Devices::default()));
     let lap = Laptop::start(local_ep().await, state.clone(), host.clone());
     let la = addr_of(lap.router.endpoint());
     let phone = Phone { ep: local_ep().await };
@@ -83,8 +83,17 @@ async fn pair_then_ask() {
     assert_eq!(end, PairEnd::Refused { why: "not_allowed".into(), left: None });
     assert_eq!(stranger.request(la.clone(), json!({})).await, Err("not_paired".into()));
 
-    // Remove the phone: it is refused again
+    // U4: after a request the status bar knows the way: on one computer the path is a home address
     let id = pairing::hex(phone.ep.id().as_bytes());
+    let mut bar = None;
+    for _ in 0..50 { bar = state.bar(true, 1_000); if bar.is_some() { break } tokio::time::sleep(std::time::Duration::from_millis(20)).await; }
+    let (name, route) = bar.expect("the status bar shows the phone after a request");
+    assert_eq!(route, superapp_phonelink::route::Route::Home, "a direct path to this computer is home");
+    assert!(!name.is_empty());
+    assert_eq!(state.bar(false, 1_000), None, "link off: nothing shown");
+    assert_eq!(state.bar(true, 1_000 + superapp_phonelink::route::FRESH_MS + 1), None, "2 minutes quiet: nothing shown");
+
+    // Remove the phone: it is refused again
     assert!(state.devices.lock().unwrap().remove(&id));
     assert_eq!(phone.request(la.clone(), json!({"q": "hi"})).await, Err("not_paired".into()));
     lap.stop().await;
@@ -93,7 +102,7 @@ async fn pair_then_ask() {
 #[tokio::test(flavor = "multi_thread")]
 async fn five_wrong_codes_close_the_invite() {
     let host = Arc::new(FakeHost { allow: Mutex::new(true), asked: Mutex::new(vec![]), saved: Mutex::new(0) });
-    let state = Arc::new(State { invite: Mutex::new(None), devices: Mutex::new(Devices::default()), laptop_name: "PX13".into() });
+    let state = Arc::new(State::new("PX13", Devices::default()));
     let lap = Laptop::start(local_ep().await, state, host.clone());
     let la = addr_of(lap.router.endpoint());
     let phone = Phone { ep: local_ep().await };

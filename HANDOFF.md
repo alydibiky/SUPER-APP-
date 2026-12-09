@@ -15,6 +15,24 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-09 (40) — Windows build: code box line ends fixed; phone status bar U4 built; helper Tasks 16–18
+- **Done:**
+  - Windows run 48187221462 (main ad6d2d9): the code box now **starts** on Windows (yesterday's error-203 fix worked). It failed only in `tests/code_chat.rs` because Python on Windows prints `\r\n`. **Real app fix** in the one shared place: `app/codebox/src/lib.rs` `read_capped(…, windows)` undoes exactly Python's Windows `\n → \r\n` (Linux output never changed; a lone `\r` stays). **Test-rule fix, stated openly:** a CSV that Python saves on Windows keeps `\r\n` (normal there), so `saving_asks_and_never_replaces` accepts that exact form on Windows only. `cargo check --target x86_64-pc-windows-gnu` passes for the box.
+  - **U4 (phone combined page, OK'd 2026-12-08): the status bar says which way.** `app/phonelink/src/route.rs` (relay → tunnel; direct to a home/private address → 🏠 Wi-Fi; direct to an internet address → 🌍 Away · direct; 100.64/10 4G is not home), `link.rs` records each paired phone's route after every request (`State::new`, `saw`, `bar`), `phone_app.rs` `PhoneView.bar`, screen `PhoneBar` in `PhoneSection.tsx` (status bar, polls 5 s, shown 2 min after the last request), `phone.ts` `barKey` + preview `?route=`, EN keys `phone.bar*`.
+  - Helper: `docs/HELPER_TASKS.md` updated (main branch now `ccr-ad7ecc60-0hbac6`, repo public → no private data) with Tasks 16 (find Windows-only failures before the build), 17 (phone photos/files options page), 18 (crane fleet manager options page).
+  - Notes: entry (39) below written for the previous session's work; MOCKUPS rows for licences A1+A3+F1 and its combined page; Lessons 90 (copied) and 91 (new).
+- **Tests:** codebox: line ends 10,000 (69 % shapes) + held-out 10,000 + 2,500 sample, 0 wrong; two broken versions caught; box tests 10 passed (needed `bubblewrap` installed in this container). phonelink: routes 10,000 + held-out, bars 10,000 + held-out, 0 wrong; real link on one computer shows 🏠; two broken versions caught (4G as home; window 1 ms short); all phonelink tests pass. Generator fixes stated openly: the line-end answer key first demanded no `\r\n` at all (wrong for `print('a\r')`), and the bar key's tie rule was loose. vitest 42 files 353 passed / 1 skipped (351 before + 2 new); tsc clean; desktop `cargo test` 277 passed / 0 failed / 10 ignored (run twice, the second on the final code); clippy: no warning in the changed lines; `shot_phone.cjs` all checks pass (+ 12 new `docs/img/phone_bar_*`).
+- **Not done / blocked:** the Windows run for this fix needs a merge to main (Ali's OK). At 390 px the status bar is too crowded (it was before this change too): which items a narrow window keeps is Ali's choice. The real tunnel route can only be seen on the PX13 + the Honor away from home.
+- **Waiting on Ali:** OK to merge to main (starts the Windows build); the narrow status bar choice; give the helper Tasks 16–18.
+- **Next step:** after Ali's OK: merge to main, read the Windows run; if red, read the log first, fix in the shared place, add the test.
+- **Lesson:** Lesson 91 — One line end for everyone, and "which road did the phone take?"
+
+### 2026-12-08 (39) — Licences screen A1+A3, older copies line F1, code box start on Windows (written 2026-12-09 from the commits and HELPER_NOTES)
+- **Done:** (session `ccr-f1e0b890-sxka2i`, which had been asked not to edit HANDOFF): Settings → About → grouped open-source licences with search (`LicencesView.tsx`, `licences.ts`); Models screen line "Older copies kept aside: 66.4 GB · Free this space…" → Recycle Bin first, second ask if Windows refuses (`old_copies.rs`, `OldCopiesLine.tsx`, `trash =5.4.0` MIT); licence list 444 parts, name-only licence files dropped. Then the code box's Windows start error 203 fixed (`env_block`: sorted environment with LOCALAPPDATA/USERPROFILE, commit ad6d2d9). Details and numbers: `docs/HELPER_NOTES.md` "Licences screen (A1 + A3)".
+- **Tests (as reported):** vitest 355 / 1 skipped; desktop cargo 278 / 0 failed; licences search 10,000 + held-out 0 wrong; old copies 10,000 + held-out 0 wrong.
+- **Not done:** U5 (licences on the phone) waits for a phone Settings place. PX13: a real 66.4 GB folder into the Recycle Bin.
+- **Lesson:** Lesson 90 — Throw away safely.
+
 ### 2026-12-08 (38) — Open-source licences list built and checked; options page for 2 small screens
 - **Done:** Ali said "do the other tasks" (he will save the signing key later).
   - `scripts/licences.py` lists every open-source part the Windows app ships: Rust from cargo metadata, npm, Python wheels downloaded by pinned URL with SHA-256 checked, and llama.cpp from `docs/licences_extra.json`. Texts come from each part's own files; standard texts in `docs/licence_texts/` are the fallback.

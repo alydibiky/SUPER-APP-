@@ -3,3 +3,4 @@ pub mod link;
 pub mod pairing;
 pub mod offline;
 pub mod queue;
+pub mod route;

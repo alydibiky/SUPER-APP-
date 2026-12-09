@@ -50,8 +50,8 @@ pub fn spawn(b: &CodeBox, dir: &Path, l: &Limits) -> Result<Outcome, BoxError> {
     let mut child = c.spawn().map_err(|e| BoxError::NoLock(e.to_string()))?;
     let cap = l.output_kb * 1024;
     let (o, e) = (child.stdout.take().unwrap(), child.stderr.take().unwrap());
-    let to = std::thread::spawn(move || read_capped(o, cap));
-    let te = std::thread::spawn(move || read_capped(e, cap));
+    let to = std::thread::spawn(move || read_capped(o, cap, false));
+    let te = std::thread::spawn(move || read_capped(e, cap, false));
     let deadline = Instant::now() + Duration::from_secs(l.seconds);
     let mut timed_out = false;
     let status = loop {

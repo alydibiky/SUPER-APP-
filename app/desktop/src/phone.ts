@@ -10,12 +10,16 @@ export interface PhoneView {
   pair: { qr_svg: string; code: string; code_left: number; left: number } | null;
   asking: { name: string; id: string; emojis: { e: string; name: string }[] } | null;
   devices: PhoneDevice[];
+  /** U4: the phone seen in the last 2 minutes and its way; worked out in Rust (phonelink route.rs). */
+  bar: PhoneBar | null;
 }
+export type PhoneRoute = "home" | "direct" | "tunnel";
+export interface PhoneBar { name: string; route: PhoneRoute }
 
 // ---------- the example for previews ----------
 
 const PREVIEW_PHONE_ID = "5f".repeat(32);
-let prev: PhoneView = { on: false, starting: false, ready: false, error: null, pair: null, asking: null, devices: [] };
+let prev: PhoneView = { on: false, starting: false, ready: false, error: null, pair: null, asking: null, devices: [], bar: null };
 let pairAt = 0;
 let askTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -42,7 +46,22 @@ function previewPair(): PhoneView["pair"] {
   return { qr_svg: previewQr(), code: "482 913", code_left: Math.ceil((60_000 - (el % 60_000)) / 1000), left: Math.ceil((600_000 - el) / 1000) };
 }
 
-function view(): PhoneView { return { ...prev, pair: previewPair(), devices: [...prev.devices] }; }
+/** Previews: a paired phone shows on Wi-Fi; `?route=tunnel` / `?route=direct` show the other ways (screenshots). */
+function previewRoute(): PhoneRoute {
+  try { const r = new URLSearchParams(location.search).get("route"); if (r === "tunnel" || r === "direct") return r; } catch { /* no location */ }
+  return "home";
+}
+function previewBar(): PhoneBar | null {
+  const d = prev.devices[prev.devices.length - 1];
+  return prev.ready && d ? { name: d.name, route: previewRoute() } : null;
+}
+
+function view(): PhoneView { return { ...prev, pair: previewPair(), devices: [...prev.devices], bar: previewBar() }; }
+
+/** The status-bar words for the phone (U4). Unknown route → nothing (never a guess). */
+export function barKey(route: string): "phone.barHome" | "phone.barDirect" | "phone.barTunnel" | null {
+  return route === "home" ? "phone.barHome" : route === "direct" ? "phone.barDirect" : route === "tunnel" ? "phone.barTunnel" : null;
+}
 
 export async function phoneView(): Promise<PhoneView> {
   if (inTauri()) return invoke<PhoneView>("phone_view");
