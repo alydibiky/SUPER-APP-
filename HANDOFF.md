@@ -30,7 +30,8 @@ Keep each entry short. A new session should know where to start within one minut
   - `docs/HELPER_TASKS.md` marks 37–47 "done by the main session, don't redo"; `docs/HELPER_NOTES.md` has the numbers,
     the Egypt e-signature legal note and the FFmpeg licence note. Merged main 5a50c7e (same Windows-case test fix as
     mine; kept main's wording).
-- **Tests:** see the numbers in the final report of this session (pytest per engine; desktop + tools `cargo test`).
+- **Tests (after merging main):** pytest automation 3, organizer 2, seal 4, cards 3, cutlist 3, vendor 3: **18 passed, 0 failed**.
+  Rust `cargo test` desktop + tools: **340 passed, 0 failed, 20 ignored**. Linux only; Windows needs a run after merge.
 - **Not done:** screens for any of these (they need Ali's picks). The AI that turns Ali's words into an automation rule
   (the rule format it must produce is in `automation.py`'s docstring).
 - **Waiting on Ali:** picks on the 6 pages; the order of extras (X1–X9); FFmpeg yes/no (V1 needs none); keep, change or
