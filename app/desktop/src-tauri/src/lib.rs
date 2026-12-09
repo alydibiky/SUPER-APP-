@@ -36,6 +36,8 @@ pub mod phone_app;
 pub mod phone_inbox;
 pub mod shortcut;
 pub mod connections;
+pub mod excel_folder;
+pub mod winname;
 pub mod ask_box;
 pub mod shortcut_app;
 pub mod tabs;
@@ -1279,7 +1281,11 @@ pub fn run() {
                         data.as_ref().map(|d| d.join("libraries")).unwrap_or_else(|| std::path::PathBuf::from("libraries")),
                         docs_dir.join("Libraries"),
                     )));
+            // X1–X5: Excel from the OneDrive folder on the laptop; one shared choice for every chat desk and the screen
+            let excel = Arc::new(excel_folder::ExcelFolder::open(data.as_ref().map(|d| d.join("excel_folder.json"))));
+            app.manage(excel.clone());
             let recipe: Arc<dyn Fn() -> chat::ChatDesk + Send + Sync> = {
+                let excel = excel.clone();
                 let (chats_dir, activity_dir, web_file, cache, dates_file, skills_dir) = (chats_dir, activity_dir.clone(), web_file, cache, dates_file, skills_dir.clone());
                 let (corrections_file, memory_file, code, exe_dir, data, docs_dir) = (corrections_file, memory_file, code, exe_dir.clone(), data.clone(), docs_dir.clone());
                 Arc::new(move || {
@@ -1331,6 +1337,7 @@ pub fn run() {
                         // DS2: Ali's assistants and brand kit, in the app's data
                         assistants: data.as_ref().map(|d| assistants_store::AssistantStore::new(d.join("assistants"), d.join("brand"))),
                         assistant_edit: Default::default(),
+                        excel: Some(excel.clone()),
                     })
                 })
             };
@@ -1497,6 +1504,9 @@ pub fn run() {
             phone_app::phone_view,
             shortcut_app::shortcut_view,
             connections::connections_view,
+            excel_folder::excel_view,
+            excel_folder::excel_choose,
+            excel_folder::excel_open,
             connections::connections_sending,
             connections::connections_disconnect,
             shortcut_app::shortcut_set,

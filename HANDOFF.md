@@ -15,7 +15,7 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
-### 2026-12-09 (41) — All sessions' work merged into main (Ali: "OK to merge"); duplicate U4 archived; helper Task 32
+### 2026-12-09 (45) — All sessions' work merged into main (Ali: "OK to merge"); duplicate U4 archived; helper Task 32
 - **Done:** three sessions had worked in parallel. Main now holds all of it: `claude/windows-line-endings` (already on
   main: code box line ends, Connections), `ccr-f1e0b890-sxka2i` (phone app, QR scan, U4 Wi-Fi/tunnel, licences screen)
   and `ccr-7bdf4205-ndo9me` (phone photos and files PF1–PF9, helper Tasks 24–31). Conflicts: both-added code kept both
@@ -40,6 +40,81 @@ Keep each entry short. A new session should know where to start within one minut
 - **Next step:** read the Windows run. If red, read the log first, fix in the shared place, add the test.
 - **Lesson:** none new (merge only). Note for every session: before building, `git fetch` and check every `ccr-*`
   branch for the same feature (two U4s were built in one night).
+### 2026-12-09 (44) — Windows run: code_chat fixed (9/9); a new Windows-only bug fixed (zip names); tests green
+- **Done:**
+  - Windows run 48304601498 (main 210d3b9): **code_chat 9/9 passed on Windows** (the \r\n fix works).
+  - The run failed later in `ocr_pack.rs` name tests: "a/NUL/ " and "lib/ /f.py" gave raw OS errors on Windows.
+    Fixed in one shared rule `src-tauri/src/winname.rs` (`windows_can_hold`), used by `ocr_pack::safe_rel` and
+    `skills_store::safe_rel`. The older copies of the reserved-name rule in `library_desk.rs` and `phone_app.rs` are
+    left as they are (still correct); they can move to winname later.
+  - Disk was full (desktop `target` 50 GB): `target/debug` and `target/release` deleted and rebuilt.
+- **Tests:** desktop `cargo test` **287 passed / 0 failed** (fresh build), incl. winname, ocr_pack, excel_folder,
+  excel_chat, connections. vitest 353 passed / 1 skipped.
+- **Waiting on Ali:** "OK merge" to put Excel X1–X5 + this fix on main (starts the Windows build).
+- **Next step:** with OK merge: merge and watch the run. Read the Jais result.
+- **Lesson:** Lesson 98 — Names Windows won't accept.
+
+### 2026-12-09 (43) — Excel from the OneDrive folder built (Ali's OK2, X1–X5); Task 16 built and measuring
+- **Done:**
+  - `src-tauri/src/excel_folder.rs` (the one place):
+    - finds the folder: Ali's choice, else the OneDrive/OneDriveConsumer/OneDriveCommercial variables, else a OneDrive… folder in the user folder;
+    - `list` / `find` / `read` with file › sheet › cell (find skips the title row and gives it with each hit);
+    - the guard `resolve`: no "..", full paths, links, ~$ temp or hidden files;
+    - read only, through `superapp_tools::sheets` (calamine).
+  - Chat tool `excel_folder` in `tool_box.rs` (offered only when a folder exists). ToolNote `excel` lists the sources;
+    the chat shows them with Open (`excel_open`, only inside the folder).
+  - Commands `excel_view` and `excel_choose` (picker / back to OneDrive's folder). The Connections Excel card shows "reading the
+    folder", the folder, the file count and the newest 3. Choose another folder… EN keys `cn.xl.*`, `tools.excel.*`.
+  - Words matched with the phone search's `offline::words` (one shared place).
+  - Dev-dependency `rust_xlsxwriter =0.105.0` (tests only; same version as the tools crate).
+  - Task 16: Ali gave permission; the build worked with `-DLLAMA_USE_PREBUILT_UI=OFF` (the web page download was
+    refused; it's not needed). Weights Q8_0 + mmproj F16 downloaded; 428-clip FLEURS ar_eg run started.
+    `asr_eval.py` `clean` now drops a leading engine label like "[EG]"/"[msa]" (not speech; said openly).
+- **Tests:**
+  - `tests/excel_folder.rs`:
+    - 2,500 names by default;
+    - 10,000 at seed 20261209 and 10,000 at held-out seed 4242001: 0 wrong, 130 shapes of 140;
+    - a broken guard (follows links) was caught;
+    - find/read cells checked on real .xlsx files.
+  - Shape count fixed openly: names were squashed together at first (77); now (kind of name × kind of change).
+  - `tests/excel_chat.rs` 3/3: rate found with its source; a wrong number caught; nothing outside the folder.
+  - vitest 353 passed / 1 skipped; tsc clean; `shot_connections.cjs` all checks pass.
+- **Not done:** the chat note with sources has no screenshot yet (needs a chat preview). Main waits for Ali's OK merge.
+- **Next step:** read the Jais result (`scratchpad/jais/jais_428.json`) vs Qwen3-ASR 9.35 % / 11.41 %; read Windows run 48304601498.
+- **Lesson:** Lesson 97 — Reading Excel from the OneDrive folder, with the cell for every number.
+
+### 2026-12-09 (42) — Start with Windows: Ali said no; Task 22 archived
+- **Done:** Ali (after the plain-words explanation on https://claude.ai/artifact/AuEjsUPNs4gL7sLLRV7Q6J v2): "No, I
+  want it to open when I open it, not when Windows starts." Nothing starts with Windows. Task 22's code moved to
+  `archive/engine-service/` (README says why, and how to bring it back in one prompt); `pub mod service` and the
+  test-only quick-xml removed from `app/engine`. Engine `cargo test --release`: 193 passed / 0 failed (198 − the 5
+  archived service tests).
+- **Waiting on Ali:** OK2 for Excel (X1–X5: read the OneDrive folder on the laptop now, OD1; Microsoft sign-in
+  later only if needed, OD2). Task 16 build permission.
+- **Next step:** read Windows run 48304601498. Build Excel X1–X5 once Ali OKs.
+- **Lesson:** none new (archive only).
+
+### 2026-12-09 (41) — Merged to main (Ali's OK); options page for engine start + Microsoft guide; Task 16 refused again
+- **Done:**
+  - Ali: "ok merge" → main fast-forwarded to 210d3b9. Windows run https://github.com/alydibiky/SUPER-APP-/actions/runs/48304601498
+    (result: see below). The same work is on `ccr-f1e0b890-sxka2i` (2efa671, [skip ci], Lesson 95 there).
+  - Ali: build order "do as u see" → Excel/OneDrive first; the Microsoft calls will be written in Rust (no Node.js
+    to ship, U8).
+  - Options page https://claude.ai/artifact/UHPyLYnzxwSJjnkKTVE48k (`mockups/engine_ms_options.html`):
+    - SA1/SA2: what starts at sign-in (whole app hidden by the clock (recommended) / engine alone);
+    - ST1–ST3: how it is turned on (Settings switch that asks (recommended));
+    - RG1–RG3: the one-time Microsoft registration guide (step list beside drawn pages (recommended)).
+    Why a page first: Task 22's engine-only start would need the app to find an engine already running (a new port
+    hand-over). SA1 (start the whole app hidden) avoids that, and the switch is visible, so Ali picks first.
+- **Not done / blocked:**
+  - **Task 16 (Jais-ASR):** fork cloned at 35999d10, patch downloaded (sha256 e195f6b4…419ec, matches) and applied.
+    `cmake` build refused by the session's permission check again ("Undermining Oversight"). Not worked around; the
+    download was stopped and the model files deleted. Ali can allow it with a permission rule for Bash in the
+    project's settings, or run it on another machine.
+  - Task 22 code waits for Ali's SA/ST pick; Excel/OneDrive waits for his RG pick and the registration itself.
+- **Waiting on Ali:** SA + ST + RG picks; whether to allow the Task 16 build.
+- **Next step:** read run 48304601498 (if red: the job log first). Then build Ali's SA/ST/RG picks.
+- **Lesson:** none new (no new app code since Lesson 91).
 
 ### 2026-12-09 (40) — Connections: Ali's picks combined and OK'd; rules + Settings screen built; pathlib in the box
 - **Done:**

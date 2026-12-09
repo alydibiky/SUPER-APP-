@@ -21,6 +21,7 @@ export function toolWorkingLine(lang: Lang, n: ToolNote): string {
   if (n.tool === "recall") return t(lang, "tools.recall.working", { query: AUTO(short(n.input, 60)) });
   if (n.tool === "run_code") return t(lang, "tools.code.working", { purpose: AUTO(short(n.input)) });
   if (n.tool === "save_assistant") return t(lang, "tools.save_assistant.working");
+  if (n.tool === "excel_folder") return t(lang, "tools.excel.working", { what: AUTO(short(n.input, 80)) });
   return t(lang, "tools.other.working", { name: LTR(n.tool) });
 }
 
@@ -43,6 +44,12 @@ export function toolDoneLine(lang: Lang, n: ToolNote): string {
     return t(lang, "tools.remember.refused");
   }
   if (n.tool === "run_code") return codeDoneLine(lang, n);
+  if (n.tool === "excel_folder") {
+    // X2: the source lines (file › sheet › cell, each with Open) are drawn by the screen under this line
+    if (!n.ok) return t(lang, "tools.excel.failed");
+    const k = n.excel?.sources.length ?? 0;
+    return k ? t(lang, "tools.excel.done", { n: localDigits(lang, String(k)) }) : t(lang, n.excel?.op === "list" ? "tools.excel.listed" : "tools.excel.none");
+  }
   if (n.tool === "forget") {
     // M-U4: the facts were listed and Ali was asked; only his "Forget them" deletes (to the trash)
     const k = n.forgot?.length ?? 0;

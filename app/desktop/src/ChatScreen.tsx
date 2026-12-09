@@ -19,6 +19,7 @@ import { correctionAdd } from "./corrections";
 import { corrError, usedLines } from "./corrText";
 import { checkSums, claudePrompt, clientNames, mask, promptParts, suggestClaude, sumsLine, unmask, type Strength } from "./claudeText";
 import { memoryList } from "./memory";
+import { excelOpen } from "./connections";
 import { canUndo, checkWarns, codeAskFiles, codeAskLine, toolCheckLine, toolDoneLine, toolWorkingLine } from "./toolsText";
 import { existsName, skillError, skillStepLine, withoutSkillBlock } from "./skillsText";
 import { HeardBits } from "./ChatHeard";
@@ -462,6 +463,19 @@ function ToolLine({ lang, note, done, onMaths }: { lang: Lang; note: ToolNote; d
     return (
       <li dir={lang === "ar" ? "rtl" : "ltr"} className={note.own ? "mathsli" : note.ok ? undefined : "warn"} data-testid="tool-own_file">
         {note.own ? <OwnCard lang={lang} o={note.own} /> : ownDone(lang, note)}
+      </li>
+    );
+  }
+  if (note.tool === "excel_folder") {
+    // X2: every place a value came from, each with Open (only files inside the Excel folder open)
+    return (
+      <li dir={lang === "ar" ? "rtl" : "ltr"} className={note.ok ? undefined : "warn"} data-testid="tool-excel_folder">
+        {toolDoneLine(lang, note)}
+        {note.ok && (note.excel?.sources.length ?? 0) > 0 && (
+          <ul className="xl-src">{note.excel!.sources.slice(0, 8).map((x, i) => (
+            <li key={i}><span dir="ltr">{x.file} › {x.sheet}{x.cell ? " › " + x.cell : ""}</span> <button className="link" onClick={() => { excelOpen(x.file).catch(() => {}); }} data-testid="xl-open">{t(lang, "tools.excel.open")}</button></li>
+          ))}</ul>
+        )}
       </li>
     );
   }

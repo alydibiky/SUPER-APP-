@@ -22,6 +22,10 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   await page.waitForTimeout(600);
   await sec.scrollIntoViewIfNeeded();
   if ((await page.locator(".cn-card").count()) !== 5) fail(`${tag}: not 5 apps`);
+  // X5: Excel and files on OneDrive = the OneDrive folder on the laptop (example data outside the app)
+  const xl = clean(await page.getByTestId("cn-card-onedrive").innerText());
+  if (!xl.includes("reading the folder") || !xl.includes("C:\\Users\\Ali\\OneDrive") || !xl.includes("3 Excel and CSV files") || !xl.includes("Price list 2026.xlsx")) fail(`${tag}: excel card ${xl}`);
+  if (await page.getByTestId("cn-disc-onedrive").count()) fail(`${tag}: the folder card has no Disconnect`);
   const gm = clean(await page.getByTestId("cn-card-gmail").innerText());
   if (!gm.includes("reading only") || !gm.includes("Today: read 14 · sent: nothing")) fail(`${tag}: gmail ${gm}`);
   if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) fail(`${tag}: scrolls sideways`);
@@ -30,11 +34,8 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   if (!clean(await page.getByTestId("cn-card-gmail").innerText()).includes("sending allowed · always asks")) fail(`${tag}: allow sending`);
   await page.getByTestId("cn-connect-outlook").click();
   if (!clean(await page.getByTestId("cn-note-outlook").innerText()).startsWith("This sign-in isn't built yet")) fail(`${tag}: connect note`);
-  await page.getByTestId("cn-disc-onedrive").click();
-  await page.getByTestId("cn-yes-onedrive").waitFor();
-  if (width === 1280) await sec.screenshot({ path: `${out}/connections_ask_${scheme}.png` });
-  await page.getByTestId("cn-yes-onedrive").click();
-  if (!clean(await page.getByTestId("cn-card-onedrive").innerText()).includes("not connected")) fail(`${tag}: disconnect`);
+  await page.getByTestId("cn-xl-choose").click();
+  if (!(await page.getByTestId("cn-xl-reset").count())) fail(`${tag}: no way back to OneDrive's folder`);
   await page.getByTestId("cn-table").click();
   const tb = clean(await page.getByTestId("cn-tbl").innerText());
   // the phone shows App · Read · Send (as on the agreed page); wider screens add Drafts, Save files, Permissions
@@ -42,7 +43,14 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   if (!tb.includes(want)) fail(`${tag}: table ${tb}`);
   if (/Send[^]*\bon\b by itself/.test(tb)) fail(`${tag}: sends by itself`);
   if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) fail(`${tag}: table scrolls the page sideways`);
+  if (!tb.includes(width === 390 ? "Excel and files on OneDrive ✓ on —" : "Excel and files on OneDrive ✓ on — — —")) fail(`${tag}: excel row ${tb}`);
   await sec.screenshot({ path: `${out}/connections_table_${tag}.png` });
+  await page.getByTestId("cn-cards").click();
+  await page.getByTestId("cn-disc-gmail").click();
+  await page.getByTestId("cn-yes-gmail").waitFor();
+  if (width === 1280) await sec.screenshot({ path: `${out}/connections_ask_${scheme}.png` });
+  await page.getByTestId("cn-yes-gmail").click();
+  if (!clean(await page.getByTestId("cn-card-gmail").innerText()).includes("not connected")) fail(`${tag}: disconnect`);
   await page.close();
 }
 await browser.close();

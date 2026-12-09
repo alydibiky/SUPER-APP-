@@ -825,3 +825,7 @@ span.wd { cursor: default; }
 .cn-tbl th, .cn-tbl td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: start; white-space: nowrap; }
 .cn-tbl th { color: var(--mute); font-weight: 600; font-size: 12px; }
 @media (max-width: 600px) { .cn-wide { display: none; } .cn-tbl th, .cn-tbl td { white-space: normal; } }
+.cn-path { font-family: ui-monospace, monospace; font-size: 12px; overflow-wrap: anywhere; }
+.cn-files { margin: 0; padding-inline-start: 18px; }
+.xl-src { margin: 4px 0 0; padding-inline-start: 18px; font-size: 12.5px; }
+.xl-src li { margin: 2px 0; }
