@@ -203,3 +203,39 @@ fn env_block_is_sorted_and_ends_twice() {
     assert!(text.contains("APPDATA=z") && !text.contains("=y") && text.contains("علي"));
     assert_eq!(superapp_codebox::env_block(&[]), vec![0, 0]);
 }
+
+/// Windows ends lines with "\r\n"; the box gives "\n" on every computer (Windows build, 2026-12-09).
+#[test]
+fn one_line_end_everywhere() {
+    use superapp_codebox::one_line_end;
+    assert_eq!(one_line_end("1176.6666666666667\r\n"), "1176.6666666666667\n");
+    assert_eq!(one_line_end("crane,day\r\nLTM 1100,1200\r\n"), "crane,day\nLTM 1100,1200\n");
+    assert_eq!(one_line_end("10%\r20%\r\n"), "10%\r20%\n", "a lone \\r (progress line) is kept");
+    assert_eq!(one_line_end("\r\n\r\n"), "\n\n");
+    assert_eq!(one_line_end("سعر\r\nالونش"), "سعر\nالونش");
+    // generator: random pieces joined by "\r\n" or "\n" always come back joined by "\n"
+    let parts = ["LTM 1100", "1,200", "", " ", "\r", "٣٥٠", "x\u{200f}y", "🏗️", "a\tb"];
+    let mut r: u64 = 2026_1209;
+    for _ in 0..10_000 {
+        let n = 1 + (r % 6) as usize;
+        let (mut win, mut lin) = (String::new(), String::new());
+        for _ in 0..n {
+            r = r.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let p = parts[(r >> 33) as usize % parts.len()];
+            if p == "\r" { continue; } // a lone \r right before the line end would make \r\r\n: not a Windows shape
+            win.push_str(p); win.push_str(if r & 1 == 0 { "\r\n" } else { "\n" });
+            lin.push_str(p); lin.push('\n');
+        }
+        assert_eq!(one_line_end(&win), lin, "{win:?}");
+    }
+    // in the box: print and text files written by the code use "\n"; a file that asks for its own newline keeps it
+    let b = boxed("lines");
+    let o = b.run("print('a')\nprint('b')\nopen('out/t.txt','w').write('x\\ny\\n')\nprint('z', file=open('out/p.txt','a'))\nopen('out/w.txt','w',newline='\\r\\n').write('k\\n')", &[], &Limits::default()).expect("box runs");
+    assert_eq!(o.stdout, "a\nb\n", "stderr: {}", o.stderr);
+    let out = o.dir.join("out");
+    assert!(o.ok(), "{o:?}");
+    assert_eq!(std::fs::read(out.join("t.txt")).unwrap(), b"x\ny\n");
+    assert_eq!(std::fs::read(out.join("p.txt")).unwrap(), b"z\n");
+    assert_eq!(std::fs::read(out.join("w.txt")).unwrap(), b"k\r\n");
+    b.clean(&o);
+}

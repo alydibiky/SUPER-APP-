@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Customers and jobs board: options</title>
+<meta name="claude:search" content="Options page with mock-ups for a crane-hire customers and jobs board (15 sample customers, 25 jobs): board by stage, customer list, bookings calendar, today first, customer cards; desktop and phone; checks; copy bar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+
+
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.13));--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:130px}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:26px;margin:48px 0 4px;line-height:1.2}
+.gd,.lead{color:var(--mute);margin:0;max-width:80ch}
+button{font:inherit;cursor:pointer}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.fact b{display:block;font-size:20px}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:8px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:21px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold);white-space:nowrap;flex:none}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 8px;max-width:80ch}
+.nums{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.num{border:1px solid var(--line);background:var(--win);border-radius:10px;padding:6px 10px;font-size:13px}
+.num b{font-size:16px;margin-inline-end:4px}
+.num.good b{color:var(--teal)}.num.bad b{color:var(--coral)}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.oh input:focus-visible,#copy:focus-visible,.themes button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.dv{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.cap{font-size:12px;color:var(--mute);margin:0 0 4px}
+/* the app window */
+.w{display:grid;grid-template-columns:56px 170px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{grid-row:1/3;background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff}
+.sd{background:var(--side);color:#dcecea;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.sd .nb{background:#e9b949;color:#1a1406;border-radius:9px;text-align:center;padding:7px;font-weight:600}
+.sd small{color:#8fb3b0;margin-top:8px;font-size:12px}
+.sd span{padding:6px 8px;border-radius:7px}
+.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:14px;display:flex;flex-direction:column;gap:10px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}
+.st b{color:var(--teal)}
+/* the phone */
+.ph{border:8px solid #0b1a1e;border-radius:30px;background:var(--glow);overflow:hidden;font-size:12px;box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.ph .pt{display:flex;justify-content:space-between;padding:6px 14px 2px;font-size:11px;color:var(--mute)}
+.ph .pb{background:var(--win);margin:4px;border-radius:18px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{border:0;border-radius:9px;padding:6px 12px;min-height:32px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap;display:inline-flex;align-items:center}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#copy{min-height:44px}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:24px;max-width:90ch}
+.themes{display:flex;gap:6px;margin-top:14px}.themes button{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:4px 12px;min-height:34px}
+.themes button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:var(--gold)}
+table.m{border-collapse:collapse;font-size:14px;margin-top:16px;background:var(--win);border-radius:12px;overflow:hidden;width:100%;max-width:900px}
+table.m th,table.m td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:start}
+table.m th{font-weight:600;color:var(--mute);font-size:13px}
+.tw{overflow-x:auto}
+@media(max-width:1000px){.dv{grid-template-columns:minmax(0,1fr)}.ph{max-width:330px}}
+@media(max-width:860px){.w{grid-template-columns:48px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(max-width:600px){.mn{padding:10px}.ln{grid-template-columns:minmax(0,1fr);gap:0}}
+
+
+
+.board{display:grid;grid-template-columns:repeat(6,minmax(130px,1fr));gap:6px;overflow-x:auto}
+.col{background:var(--soft);border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:5px;min-width:130px}
+.col h5{margin:0;font-size:12px;display:flex;justify-content:space-between;gap:4px}
+.jc{background:var(--win);border:1px solid var(--line);border-radius:8px;padding:5px 6px;font-size:11.5px;display:flex;flex-direction:column;gap:1px}
+.jc.call{border-color:var(--coral)}
+.jc b{font-size:12px}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl th,.tbl td{padding:5px 7px;border-bottom:1px solid var(--line);text-align:start;white-space:nowrap}
+.tbl th{color:var(--mute);font-weight:600;font-size:11.5px}
+.tbl td.n{text-align:end;font-variant-numeric:tabular-nums}
+.tw2{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--win)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:10px}
+@media(max-width:1100px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.page{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px;font-size:12.5px;display:flex;flex-direction:column;gap:6px}
+.page h4{margin:0;font-size:15px}
+.todo{display:flex;flex-direction:column;gap:5px}
+.todo div{background:var(--coral2);border-radius:8px;padding:6px 9px;font-size:12.5px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.todo div.soft{background:var(--soft)}
+.stg{display:inline-block;border-radius:999px;padding:0 8px;font-size:11px;border:1px solid var(--line)}
+.s-enq{}.s-quo{border-color:var(--gold);color:var(--gold)}.s-boo{border-color:var(--teal);color:var(--teal)}.s-ons{background:var(--teal2);color:var(--teal);border-color:var(--teal)}.s-inv{border-color:var(--coral);color:var(--coral)}.s-pai{color:var(--mute)}
+.cal{display:grid;grid-template-columns:70px repeat(21,minmax(0,1fr));font-size:10px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--win);min-width:700px}
+.cal>div{border-bottom:1px solid var(--line);min-height:22px;display:flex;align-items:center;justify-content:center;position:relative}
+.cal .nm{justify-content:flex-start;padding-inline-start:6px;font-weight:600}
+.cal .today{background:var(--gold2)}
+.bar{position:absolute;inset:3px 0;border-radius:4px;font-size:9px;color:#fff;display:flex;align-items:center;padding-inline-start:3px;overflow:hidden;white-space:nowrap}
+.b-ons{background:#0f766e}.b-boo{background:#946b00}.b-clash{background:#c2410c}
+.chk{font-size:13px;margin-top:8px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win)}
+.chk.ok{border-color:var(--teal)}.chk.bad{border-color:var(--coral);color:var(--coral)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.cc{background:var(--win);border:1px solid var(--line);border-radius:10px;padding:8px;font-size:12px;display:flex;flex-direction:column;gap:3px}
+.cc.call{border-color:var(--coral)}
+.sx{font-size:11px;color:var(--mute)}.flag{color:var(--coral);font-weight:600}
+
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+
+<h1>Customers and jobs: options for the board</h1>
+<p class="lead">Your crane-hire customers and their jobs, from enquiry → quote → booked → on site → invoiced → paid. Each option shows the <b>same sample</b> (15 customers, 25 jobs; not real), which crane is booked where (the same 12 cranes as the fleet page), and <b>who to call today</b>. Tick any you like, add notes, then Copy my picks.</p>
+<div class="themes" role="group" aria-label="Theme"><button data-th="auto">Auto</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div>
+<div class="facts" id="facts"></div>
+<div id="checks"></div>
+<h2>CR · How customers and jobs are shown</h2>
+<p class="gd">Today in the sample: <b>Tuesday 8 December 2026</b>. “Call today” = the job's next step is due today or late. Money in EGP including VAT.</p>
+<div id="CR"></div>
+<h2>The sample tables every option uses</h2>
+<div class="tw2" id="raw"></div>
+<p class="sample" id="sample"></p>
+<p class="sample" id="ideas"></p>
+
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<script>
+{
+
+function initPicks(KEY,hint){
+ let ans={};try{ans=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ans))}catch(e){}};
+ const ORDER=[...document.querySelectorAll("[data-c]")].map(e=>e.dataset.c);
+ document.querySelectorAll("[data-c]").forEach(el=>{el.checked=!!ans[el.dataset.c]?.on;el.addEventListener("change",e=>{const c=e.target.dataset.c;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()})});
+ document.querySelectorAll("[data-n]").forEach(el=>{el.value=ans[el.dataset.n]?.note||"";el.addEventListener("input",e=>{const c=e.target.dataset.n;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()})});
+ const pickText=()=>ORDER.filter(k=>ans[k]&&(ans[k].on||ans[k].note)).map(k=>(ans[k].on?k:k+" (note only)")+(ans[k].note?": "+ans[k].note.trim():"")).join("\n");
+ function bar(){const t=pickText();document.getElementById("picked").textContent=t||hint;document.getElementById("copy").textContent="Copy my picks"}
+ document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||"No picks yet";const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{document.getElementById("copy").textContent="Copied ✓";setTimeout(bar,1500)},show)}catch(e){show()}});
+ let th="auto";try{th=localStorage.getItem(KEY+"_theme")||"auto"}catch(e){}
+ const setTh=v=>{if(v==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.dataset.theme=v;document.querySelectorAll("[data-th]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.th===v)));try{localStorage.setItem(KEY+"_theme",v)}catch(e){}};
+ document.querySelectorAll("[data-th]").forEach(b=>b.addEventListener("click",()=>setTh(b.dataset.th)));setTh(th);bar();
+}
+const optHTML=(c,title,rec,desc,desk,ph,nums="")=>`<div class="opt"><div class="oh"><label><input type="checkbox" data-c="${c}"> <span class="code">${c}</span> ${title}</label>${rec?'<span class="rec">Recommended</span>':""}</div><p class="od">${desc}</p>${nums}<div class="dv"><div><p class="cap">Desktop</p>${desk}</div><div><p class="cap">Phone (390 px)</p>${ph}</div></div><textarea class="note" data-n="${c}" placeholder="Note on ${c} (optional)" aria-label="Note for ${c}"></textarea></div>`;
+const win=(side,main,status="Engine <b>ready</b>")=>`<div class="w"><div class="rl"><i style="background:#946b00">S</i></div><div class="sd"><span class="nb">+ New session</span>${side}</div><div class="mn">${main}</div><div class="st"><span>${status}</span></div></div>`;
+const phone=(inner)=>`<div class="ph"><div class="pt"><span>09:10</span><span>Super App</span></div><div class="pb">${inner}</div></div>`;
+
+
+const TODAY="2026-12-08";
+const D=s=>Date.parse(s+"T00:00:00Z");const dd=(a,b)=>Math.round((D(a)-D(b))/86400000);
+const fmt=s=>{const d=new Date(D(s));return d.getUTCDate()+" "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getUTCMonth()]};
+const egp=n=>n.toLocaleString("en");
+const CU=[["K01","Delta Steel Co.","Factory","Eng. Samir"],["K02","Sokhna Port Services","Port","Capt. Hossam"],["K03","Capital Towers Dev.","Contractor","Eng. Rania"],["K04","Alex Container Terminal","Port","Mr. Tarek"],["K05","Ring Road Builders","Contractor","Eng. Wael"],["K06","Nile Cement Works","Factory","Mr. Nabil"],["K07","Ramadan Glass Factory","Factory","Eng. Dina"],["K08","Suez Wind Farm","Contractor","Eng. Omar"],["K09","Giza Precast","Factory","Mr. Ehab"],["K10","Obour Logistics","Other","Mr. Fouad"],["K11","Red Sea Marine","Port","Capt. Yasser"],["K12","Helwan Power Station","Factory","Eng. Mona"],["K13","Badr Pharma Plant","Factory","Eng. Hala"],["K14","Mansoura Silos","Factory","Mr. Gamal"],["K15","October Bridges","Contractor","Eng. Sherif"]].map(r=>({id:r[0],name:r[1],kind:r[2],who:r[3]}));
+const ST=[["enq","Enquiry"],["quo","Quote sent"],["boo","Booked"],["ons","On site"],["inv","Invoiced"],["pai","Paid"]];
+// id, customer, stage, cranes, from, to, value EGP (incl. VAT), next step, next date
+const J=[
+["J-101","K06","pai",["C05"],"2026-10-04","2026-10-09",171000,"—",""],
+["J-104","K09","pai",["C11"],"2026-10-20","2026-10-22",39900,"—",""],
+["J-109","K12","pai",["C02","C07"],"2026-11-02","2026-11-12",684000,"—",""],
+["J-112","K01","inv",["C01"],"2026-11-15","2026-11-21",958800,"Payment due (30 days)","2026-12-21"],
+["J-114","K04","inv",["C06"],"2026-11-18","2026-11-28",436560,"Call: payment 9 days late","2026-11-29"],
+["J-116","K13","inv",["C08"],"2026-11-24","2026-12-02",210900,"Send invoice copy by email","2026-12-08"],
+["J-118","K02","ons",["C01"],"2026-12-03","2026-12-12",1197000,"Confirm transformer lift time","2026-12-08"],
+["J-119","K01","ons",["C05","C09"],"2026-12-01","2026-12-16",1134000,"Weekly site check","2026-12-10"],
+["J-120","K04","ons",["C06"],"2026-12-05","2026-12-18",478800,"Overtime sheet to sign","2026-12-08"],
+["J-121","K03","ons",["C02","C07"],"2026-11-30","2026-12-20",1847250,"Night work permit","2026-12-09"],
+["J-122","K05","ons",["C11"],"2026-12-07","2026-12-11",113400,"—",""],
+["J-123","K01","boo",["C05"],"2026-12-17","2026-12-22",313745,"Deposit 30 % (94,124)","2026-12-08"],
+["J-124","K08","boo",["C04"],"2026-12-14","2026-12-24",570000,"Road licence of C04 expired: renew first","2026-12-08"],
+["J-125","K10","boo",["C08"],"2026-12-12","2026-12-13",59850,"Send operator name","2026-12-10"],
+["J-126","K15","boo",["C03"],"2026-12-21","2026-12-31",741000,"Check C03 back from service","2026-12-15"],
+["J-127","K07","quo",["C12"],"2027-01-05","2027-01-09",142500,"Follow up the quote","2026-12-08"],
+["J-128","K11","quo",["C01"],"2027-01-10","2027-01-20",1425000,"Follow up the quote","2026-12-11"],
+["J-129","K14","quo",["C09"],"2026-12-28","2027-01-03",205200,"They asked for 5 % off","2026-12-07"],
+["J-130","K12","quo",["C02"],"2027-01-12","2027-01-16",399000,"Follow up the quote","2026-12-14"],
+["J-131","K06","quo",["C10"],"2026-12-20","2026-12-24",228000,"C10 inspection expired: can't send","2026-12-08"],
+["J-132","K09","enq",[],"2027-01-04","2027-01-06",0,"Call back: needs 40 t for 3 days","2026-12-08"],
+["J-133","K13","enq",[],"2027-02-01","2027-02-10",0,"Site visit to measure","2026-12-12"],
+["J-134","K15","enq",[],"2027-01-15","2027-01-30",0,"Ask: which bridge, what weight","2026-12-09"],
+["J-135","K02","enq",[],"2027-01-08","2027-01-09",0,"Call back today","2026-12-08"],
+["J-136","K11","enq",[],"2027-01-20","2027-01-25",0,"Send price list","2026-12-05"]].map(r=>({id:r[0],cu:r[1],st:r[2],cr:r[3],from:r[4],to:r[5],val:r[6],next:r[7],nd:r[8]}));
+const cuOf=j=>CU.find(c=>c.id===j.cu);
+const STN=Object.fromEntries(ST);
+const CALL=J.filter(j=>j.nd&&j.nd<=TODAY).sort((a,b)=>a.nd.localeCompare(b.nd));
+const byStage=k=>J.filter(j=>j.st===k);
+const sum=a=>a.reduce((x,j)=>x+j.val,0);
+const owed=sum(byStage("inv"));
+const stg=k=>`<span class="stg s-${k}">${STN[k]}</span>`;
+const callLine=(j,short=false)=>`<div><span><b>${cuOf(j).name}</b> · ${cuOf(j).who}${short?"":" · "+j.id}: ${j.next}${j.nd<TODAY?` <span class="flag">(${dd(TODAY,j.nd)} d late)</span>`:""}</span><span class="btn g">📞 Call</span></div>`;
+const custPage=(cid)=>{const c=CU.find(x=>x.id===cid);const js=J.filter(j=>j.cu===cid);return`<div class="page"><h4>${c.name}</h4><span class="sx">${c.kind} · ${c.who} · ${js.length} jobs · ${egp(sum(js.filter(j=>j.st==="pai")))} EGP paid · ${egp(sum(js.filter(j=>j.st==="inv")))} owed</span>${js.map(j=>`<div>${stg(j.st)} <b>${j.id}</b> ${j.cr.join(" + ")||"crane not chosen"} · ${fmt(j.from)}–${fmt(j.to)}${j.val?" · "+egp(j.val):""}${j.nd?`<br><span class="sx">Next: ${j.next} (${fmt(j.nd)})</span>`:""}</div>`).join("")}<div class="btns"><span class="btn">New enquiry</span><span class="btn g">Ask about this customer</span></div></div>`};
+const side=`<span>Fleet</span><span class="on">Customers</span><span>Quotes</span><span>Settings</span>`;
+const board=(cols=ST)=>`<div class="board">${cols.map(([k,n])=>`<div class="col"><h5><span>${n}</span><span class="sx">${byStage(k).length}${sum(byStage(k))?" · "+egp(Math.round(sum(byStage(k))/1000))+"k":""}</span></h5>${byStage(k).map(j=>`<div class="jc${CALL.includes(j)?" call":""}"><b>${j.id} ${cuOf(j).name}</b><span class="sx">${j.cr.join(" + ")||"—"} · ${fmt(j.from)}</span>${CALL.includes(j)?`<span class="flag">📞 ${j.next}</span>`:""}</div>`).join("")}</div>`).join("")}</div>`;
+// bookings calendar 1–21 Dec
+const days=Array.from({length:21},(_,k)=>`2026-12-${String(k+1).padStart(2,"0")}`);
+const cranes=["C01","C02","C03","C04","C05","C06","C07","C08","C09","C10","C11","C12"];
+const calHTML=()=>`<div class="tw2"><div class="cal"><div class="nm">Crane</div>${days.map(d=>`<div class="${d===TODAY?"today":""}">${+d.slice(8)}</div>`).join("")}${cranes.map(c=>{const js=J.filter(j=>j.cr.includes(c)&&(j.st==="ons"||j.st==="boo"));return`<div class="nm">${c}</div>${days.map(d=>{const j=js.find(x=>x.from<=d&&d<=x.to);if(!j)return`<div class="${d===TODAY?"today":""}"></div>`;const first=d===j.from||d===days[0];return`<div class="${d===TODAY?"today":""}"><span class="bar b-${j.st}">${first?j.id:""}</span></div>`}).join("")}`}).join("")}</div></div><p class="sx">Teal = on site · gold = booked · today = gold column. Days 1–21 December.</p>`;
+const tbl=(rows,cols)=>`<div class="tw2"><table class="tbl"><thead><tr>${cols.map(c=>`<th>${c[0]}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td${c[2]?' class="n"':""}>${c[1](r)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+const counts=`<div class="nums">${ST.map(([k,n])=>`<span class="num"><b>${byStage(k).length}</b>${n.toLowerCase()}</span>`).join("")}<span class="num bad"><b>${CALL.length}</b>to call today</span></div>`;
+const soon=d=>dd(d,TODAY)>=0&&dd(d,TODAY)<=4;  // today and the next 4 days
+const moving=J.filter(j=>(j.st==="boo"||j.st==="ons")&&(soon(j.from)||soon(j.to))).sort((a,b)=>(soon(a.from)?a.from:a.to).localeCompare(soon(b.from)?b.from:b.to));
+const O=[
+ ["CR1","Board by stage",0,"Six columns, one card per job, moved along as it goes. Coral card = call today. Shows the whole business at once; wide, so the phone shows one column at a time.",
+  win(side,counts+board()),
+  phone(`<div class="steps" style="display:flex;gap:4px;flex-wrap:wrap">${ST.map(([k,n],i)=>`<span class="stg s-${k}">${n} ${byStage(k).length}</span>`).join("")}</div>`+`<div class="col"><h5><span>On site</span><span class="sx">${byStage("ons").length}</span></h5>${byStage("ons").map(j=>`<div class="jc${CALL.includes(j)?" call":""}"><b>${j.id} ${cuOf(j).name}</b><span class="sx">${j.cr.join(" + ")}</span></div>`).join("")}</div>`)],
+ ["CR2","Customer list + the customer's page",0,"A list of the 15 customers (jobs, money owed, next step); press one and its page shows all its jobs. Best when a customer calls you.",
+  win(side,`${counts}<div class="grid2">${tbl(CU,[["Customer",c=>`<b>${c.name}</b>`],["Jobs",c=>J.filter(j=>j.cu===c.id).length,1],["Owed EGP",c=>{const o=sum(J.filter(j=>j.cu===c.id&&j.st==="inv"));return o?egp(o):""},1],["Next",c=>{const n=J.filter(j=>j.cu===c.id&&j.nd).sort((a,b)=>a.nd.localeCompare(b.nd))[0];return n?(n.nd<=TODAY?'<span class="flag">📞 today</span>':fmt(n.nd)):""}]])}${custPage("K01")}</div>`),
+  phone(tbl(CU.slice(0,7),[["Customer",c=>c.name],["Jobs",c=>J.filter(j=>j.cu===c.id).length,1]])+`<span class="sx">+ 8 more</span>`)+phone(custPage("K01"))],
+ ["CR3","Bookings calendar (cranes × days)",0,"Which crane is booked where and when, December on one screen; a clash would show in coral. Best for planning cranes; calls are on another tab.",
+  win(side,counts+calHTML()),
+  phone(`<b>This week</b>${J.filter(j=>(j.st==="ons"||j.st==="boo")&&j.from<="2026-12-14"&&j.to>=TODAY).map(j=>`<div class="jc"><b>${j.cr.join(" + ")} → ${cuOf(j).name}</b><span class="sx">${fmt(j.from)}–${fmt(j.to)} · ${STN[j.st]}</span></div>`).join("")}`)],
+ ["CR4","“Today” first",1,`Opens on today: the ${CALL.length} calls to make (late first, each with 📞), the cranes moving in the next days, and the money owed (${egp(owed)} EGP). The board and customers are one press away. Same idea as the fleet's “needs you today”.`,
+  win(side,`${counts}<div class="grid2"><div style="display:flex;flex-direction:column;gap:8px"><b>Call today (${CALL.length})</b><div class="todo">${CALL.map(j=>callLine(j)).join("")}</div></div><div style="display:flex;flex-direction:column;gap:8px"><b>Cranes moving in the next 4 days</b><div class="todo">${moving.map(j=>`<div class="soft"><span>${j.cr.join(" + ")} · ${cuOf(j).name} · ${j.from>TODAY?"goes "+fmt(j.from):"back "+fmt(j.to)}</span></div>`).join("")}</div><b>Money owed</b><div class="todo">${byStage("inv").map(j=>`<div class="soft"><span>${cuOf(j).name} · ${j.id}: ${egp(j.val)} EGP</span></div>`).join("")}</div></div></div>`),
+  phone(`<b>Call today (${CALL.length})</b><div class="todo">${CALL.slice(0,5).map(j=>callLine(j,true)).join("")}</div><span class="sx">+ ${CALL.length-5} more · Board ›</span>`)],
+ ["CR5","Customer cards",0,"One card per customer with its live jobs and money; coral when someone needs a call. Friendly; less detail on the jobs.",
+  win(side,`${counts}<div class="cards">${CU.map(c=>{const js=J.filter(j=>j.cu===c.id);const call=js.some(j=>CALL.includes(j));return`<div class="cc${call?" call":""}"><b>${c.name}</b><span class="sx">${c.kind} · ${c.who}</span><span>${js.map(j=>stg(j.st)).join(" ")}</span>${call?'<span class="flag">📞 call today</span>':""}</div>`}).join("")}</div>`),
+  phone(`<div class="cards" style="grid-template-columns:1fr">${CU.slice(0,4).map(c=>{const js=J.filter(j=>j.cu===c.id);const call=js.some(j=>CALL.includes(j));return`<div class="cc${call?" call":""}"><b>${c.name}</b><span>${js.map(j=>stg(j.st)).join(" ")}</span></div>`}).join("")}</div>`)]];
+document.getElementById("CR").innerHTML=O.map(([c,t,rec,d,desk,ph])=>optHTML(c,t,rec,d,desk,`<div style="display:flex;flex-direction:column;gap:10px">${ph}</div>`)).join("");
+// checks (code checks the sample)
+const FLEET_WORKING={C01:"J-118",C02:"J-121",C05:"J-119",C06:"J-120",C07:"J-121",C09:"J-119",C11:"J-122"};  // from the fleet page (Task 17)
+const onsiteCranes=Object.fromEntries(byStage("ons").flatMap(j=>j.cr.map(c=>[c,j.id])));
+const clash=[];for(const c of cranes){const js=J.filter(j=>j.cr.includes(c)&&(j.st==="ons"||j.st==="boo"));for(let a=0;a<js.length;a++)for(let b=a+1;b<js.length;b++)if(js[a].from<=js[b].to&&js[b].from<=js[a].to)clash.push(c+" "+js[a].id+"/"+js[b].id)}
+const checks=[
+ [J.length===25&&CU.length===15,`${CU.length} customers, ${J.length} jobs`],
+ [ST.reduce((a,[k])=>a+byStage(k).length,0)===J.length,`${ST.map(([k])=>byStage(k).length).join(" + ")} = ${J.length} jobs by stage`],
+ [CU.every(c=>J.some(j=>j.cu===c.id)),"every customer has at least one job"],
+ [JSON.stringify(Object.entries(onsiteCranes).sort())===JSON.stringify(Object.entries(FLEET_WORKING).sort()),`cranes on site = the fleet page's working cranes (${Object.keys(FLEET_WORKING).length})`],
+ [clash.length===0,clash.length?"double-booked: "+clash.join(", "):"no crane booked twice on the same days"],
+ [J.every(j=>j.from<=j.to)&&J.filter(j=>j.st==="enq").every(j=>!j.cr.length&&!j.val)&&J.filter(j=>j.st!=="enq").every(j=>j.cr.length&&j.val>0),"dates in order; enquiries have no crane or price yet, the rest do"],
+ [owed===sum(byStage("inv")),`owed ${egp(owed)} = ${byStage("inv").map(j=>egp(j.val)).join(" + ")}`]];
+document.getElementById("checks").innerHTML=checks.map(([ok,t])=>`<div class="chk ${ok?"ok":"bad"}">${ok?"✓":"✗"} ${t}</div>`).join("");
+document.getElementById("facts").innerHTML=[["Sample",`${CU.length} customers · ${J.length} jobs`],["Call today",`${CALL.length} (${CALL.filter(j=>j.nd<TODAY).length} late)`],["Owed (invoiced)",`${egp(owed)} EGP`]].map(([a,b])=>`<div class="fact">${a}<b style="font-size:15px">${b}</b></div>`).join("");
+document.getElementById("raw").innerHTML=`<table class="tbl"><thead><tr><th>job</th><th>customer</th><th>stage</th><th>cranes</th><th>from</th><th>to</th><th>EGP</th><th>next step</th><th>by</th></tr></thead><tbody>${J.map(j=>`<tr><td>${j.id}</td><td>${cuOf(j).name}</td><td>${STN[j.st]}</td><td>${j.cr.join(" + ")||"—"}</td><td>${j.from}</td><td>${j.to}</td><td class="n">${j.val?egp(j.val):"—"}</td><td>${j.next}</td><td>${j.nd||"—"}</td></tr>`).join("")}</tbody></table>`;
+document.getElementById("sample").textContent="Sample data: customer names, people, prices and dates are made up (not real companies). Cranes C01–C12 are the same sample fleet as the fleet page; J-123 is the quote from the quotes page (313,745 EGP). Two warnings come from the fleet page: C04's road licence and C10's inspection have expired, so those jobs say so.";
+document.getElementById("ideas").textContent="Ideas from open-source projects (MIT, safe to learn from): Krayin CRM (krayin/laravel-crm, MIT, 24k ★): a deal board by stage and a 'next activity' on every deal (used: the next step + date on each job, and the board in CR1). Comp AI CRM (trycompai/crm, MIT): an AI that drafts follow-ups (later: 'Ask about this customer'). Not used: Frappe CRM, SuiteCRM, EspoCRM, IDURAR (AGPL).";
+initPicks("crm_picks","Tick one CR option (or more), add notes, then press Copy.");
+
+}
+</script>
+</body>
+</html>

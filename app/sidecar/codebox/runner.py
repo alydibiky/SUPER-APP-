@@ -86,6 +86,28 @@ def guard(event, args):
         raise Refused(f"changing files is allowed only in the box's out folder ({event})")
 
 
+# --- one line end everywhere: print and text files end lines with "\n" on Windows too ---
+# (Windows Python writes "\r\n" by default; the app, its checks and Linux would then see different
+# text from the same code. A file opened with its own newline= keeps what the code asked for.)
+import builtins  # noqa: E402
+import io  # noqa: E402
+
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(newline="\n")
+    except Exception:  # noqa: BLE001
+        pass
+_open = io.open
+
+
+def _open_one_end(file, mode="r", buffering=-1, encoding=None, errors=None, newline=None, closefd=True, opener=None):
+    if newline is None and "b" not in mode and any(c in mode for c in "wax"):
+        newline = "\n"
+    return _open(file, mode, buffering, encoding, errors, newline, closefd, opener)
+
+
+builtins.open = io.open = _open_one_end  # io.open too: pathlib's write_text uses it
+
 sys.dont_write_bytecode = True
 sys.addaudithook(guard)
 os.chdir(BOX)

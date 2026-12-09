@@ -15,6 +15,42 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-09 (39) — Windows line endings fixed in the code box; helper Tasks 17–23 brought in; phone search index
+- **Done:**
+  - **Windows build (run 48187221462):** 5 `code_chat.rs` tests failed because Python on Windows ends lines with "\r\n".
+    Fixed in the box, the one shared place: `app/sidecar/codebox/runner.py` makes print and text files use "\n"
+    (a file opened with its own `newline=` keeps it), and `read_capped` in `app/codebox/src/lib.rs` turns any "\r\n"
+    left into "\n" (`one_line_end`). New test `one_line_end_everywhere` (`app/codebox/tests/codebox.rs`): fixed
+    cases + 10,000 generated lines + files written inside the box.
+  - **Helper pages published** (Tasks 17, 18, 20, 21, 23), logged in MOCKUPS.md, files in `mockups/`:
+    fleet https://claude.ai/artifact/UkK1z6FNf3BWUm6mrz5SCf · quotes https://claude.ai/artifact/HL2STWj2GkZtcBzXu4LqCd ·
+    customers https://claude.ai/artifact/UovPH3xKywWAKMeSDtmayb · dashboard https://claude.ai/artifact/Qg2Td6gHukA44JpHvoK8es ·
+    connections https://claude.ai/artifact/JkhgYdQDRnfCPoEhLScTMm.
+    Two mismatches between pages fixed before publishing: the quote said 14–19 Dec, but C05 is on J-119 until 16 Dec
+    (now 17–22 Dec, as on the customers page); the connections email said "2 cranes" (the quote has 1).
+  - **Task 19 proposal built:** `offline::Index` + `search_in` (word → passages, built once). Same hits as before:
+    `tests/offline_search_big.rs` runs the old full scan beside it (all queries at 1,000; every 10th at 20k/50k).
+    10,000 queries seed 1919: 0 wrong (71 % shapes); held-out seed 808080: 0 wrong (72 %). A broken index was caught.
+    Speed (cloud box, release): 50,000 passages p95 176 ms → 0.6 ms; memory 111.8 → 145.9 MB.
+  - **Task 22 code brought onto main:** `app/engine/src/service.rs` + `tests/service.rs` (5/5 pass), `quick-xml =0.42.0`
+    for tests only. Licence check still passes (444 parts, 0 not safe).
+- **Tests:** codebox 11 passed / 1 ignored (bwrap had to be installed in this new container); phonelink all pass;
+  engine service 5/5; desktop: see the result line added below.
+- **Not done / blocked:**
+  - Task 16 (Jais-ASR measure): building the patched speech server was refused by the permission check. Needs Ali's OK.
+  - Task 22 still open: the app's `--engine-service` start (no window), and a Settings switch "Start the engine with
+    Windows" (a visible change, so it needs a mock-up first). A real `schtasks` test on a Windows runner needs a
+    workflow change (we don't edit workflows).
+  - Found, not fixed: `import pathlib` fails inside the box ("the locked box doesn't allow the module _winapi"),
+    because the box refuses `_winapi` and pathlib imports it. This was already true before today.
+    Next session: decide whether pathlib's import may pass.
+  - The phone search index is not yet used by a screen (the phone screens use example data until the phone shell
+    reads the saved copy).
+- **Waiting on Ali:** picks on the 5 pages (FL, QT, CR, DB, AP/CN/AF); OK for Task 16's build; the open points in
+  each helper note (where fleet data comes from, Egypt e-invoice (ETA), Node for the Microsoft helper).
+- **Next step:** read the new Windows run. If green, give Ali the installer link. If red, read the job log first.
+- **Lesson:** Lesson 90 — Two ways to end a line, and a phone index.
+
 ### 2026-12-08 (38) — Open-source licences list built and checked; options page for 2 small screens
 - **Done:** Ali said "do the other tasks" (he will save the signing key later).
   - `scripts/licences.py` lists every open-source part the Windows app ships: Rust from cargo metadata, npm, Python wheels downloaded by pinned URL with SHA-256 checked, and llama.cpp from `docs/licences_extra.json`. Texts come from each part's own files; standard texts in `docs/licence_texts/` are the fallback.
