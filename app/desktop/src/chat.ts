@@ -76,7 +76,8 @@ export type ChatEvent =
 /** What one tool did (src-tauri/src/tool_box.rs). output — maths: the answers; remember: saved | already |
  *  refused:<why>; recall: how many facts were found. */
 export interface UsingChip { id: string; name: string; theme: string; how: string }
-export interface ToolNote { tool: string; ok: boolean; input: string; output: string; kind?: string; checked?: boolean; memory_id?: number; forgot?: number[]; group?: string; code?: CodeDetail; maths?: MathsDetail; file?: FileDetail; /** DOC-U5 (U8): the new copies made from Ali's own files. */ own?: OwnDetail | null }
+export interface ToolNote { tool: string; ok: boolean; input: string; output: string; kind?: string; checked?: boolean; memory_id?: number; forgot?: number[]; group?: string; code?: CodeDetail; maths?: MathsDetail; file?: FileDetail; /** DOC-U5 (U8): the new copies made from Ali's own files. */ own?: OwnDetail | null; /** X2: where each value came from in Ali's Excel folder. */ excel?: ExcelDetail | null }
+export interface ExcelDetail { folder: string; op: string; sources: { file: string; sheet: string; cell: string }[] }
 /** X-U1–U4 (src-tauri/src/tool_box.rs MathsDetail): what was understood, the checked steps, the request. */
 export interface MathsReq { op: string; expr?: string; exprs?: string[]; var?: string; from?: string; to?: string; at?: string; order?: number; matrix?: string[][] }
 export interface MathsStep { say: string; math: string; ok: boolean }

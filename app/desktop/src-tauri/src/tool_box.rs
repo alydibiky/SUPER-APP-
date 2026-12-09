@@ -123,6 +123,9 @@ pub struct ToolNote {
     /// own_file (DOC-U5, U8): the new copies made from Ali's own files.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub own: Option<Box<crate::own_tool::OwnDetail>>,
+    /// excel_folder (X2): where every value came from (file, sheet, cell), each with Open.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub excel: Option<Box<crate::excel_folder::ExcelDetail>>,
 }
 
 /// One teacher-style step (X-U2): `say` is a word the screen turns into a sentence, `ok` = code checked it.
@@ -181,6 +184,8 @@ pub struct ToolBox {
     pub own: Option<crate::own_tool::OwnTool>,
     /// DS2b: Ali's own changes on the Save card ("Change"), used instead of the AI's draft when he taps Save.
     pub assistant_edit: std::sync::Mutex<Option<crate::assistants_store::Assistant>>,
+    /// X1–X5: Excel files in the OneDrive folder on the laptop (read only; offered only when the folder exists).
+    pub excel: Option<std::sync::Arc<crate::excel_folder::ExcelFolder>>,
 }
 
 impl ToolBox {
@@ -190,6 +195,7 @@ impl ToolBox {
         if self.code.is_some() { v.push(crate::code_tool::spec()); }
         if let Some(f) = &self.files { v.push(crate::file_tool::spec(&crate::file_tool::templates(&f.templates))); }
         if self.own.is_some() { v.push(crate::own_tool::spec()); }
+        if let Some(f) = self.excel.as_ref().and_then(|e| e.folder()) { v.push(crate::excel_folder::spec(&f.display().to_string())); }
         if self.maths.is_some() {
             v.push(ToolSpec { name: "maths".into(), description: "Exact maths by a computer algebra helper that checks its own answers. Use it for equations, derivatives, integrals, limits, matrices, simplifying and any calculation that is not trivial; never work these out in your head. Write maths with ^ for powers, * optional, sqrt(), pi, e, I. Then explain the steps simply.".into(), parameters: json!({
                 "type": "object",
@@ -378,6 +384,12 @@ impl ToolBox {
                 *note = Some(n);
                 out
             }
+            "excel_folder" => {
+                let folder = self.excel.as_ref().and_then(|e| e.folder());
+                let (out, d) = crate::excel_folder::call(folder.as_deref(), &args);
+                *note = Some(ToolNote { tool: "excel_folder".into(), ok: out.ok, input: call_input(c), output: if out.ok { d.sources.len().to_string() } else { "refused".into() }, excel: Some(Box::new(d)), ..Default::default() });
+                out
+            }
             "recall" => {
                 let Some(m) = &self.memory else { return ToolOut::err("memory isn't available") };
                 let q = s("query");
@@ -416,6 +428,8 @@ pub fn call_input(c: &ToolCall) -> String {
         "remember" => s("text"),
         "recall" | "forget" => s("query"),
         // own_file: the job and the names the AI used (names only, never paths)
+        // excel_folder: the job and what was looked for (inside the folder only)
+        "excel_folder" => { let op = s("op"); let what = if op == "find" { s("query") } else { s("file") }; if what.is_empty() { op } else { format!("{op}: {what}") } }
         "own_file" => format!("{}: {}", s("op"), a.get("files").and_then(|f| f.as_array()).map(|f| f.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(", ")).unwrap_or_default()),
         _ => String::new(),
     }
