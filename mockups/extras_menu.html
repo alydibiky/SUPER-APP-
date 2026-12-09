@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extras: which comes first</title>
+<meta name="claude:search" content="A menu page of optional modules for a desktop AI app (sign documents, flashcards, kitchen builder, video editing, idea inbox, receipt scanner, food assistant, screen helper, voice assistant), each with a one-line description, honest build time, what it needs, a mini mock-up, and a box to number the order.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE a product mock-up page in the app's agreed look (N5, same as shortcut_options.html)
+   IDEA a menu card: each dish with what it takes to cook, and you number your order
+   PICTURE each option drawn as the real app screen (desktop + phone), Ali's own examples
+   COLOUR and TYPE N5: white glass + gold by day, Nile teal-black by night; coral = needs Ali / risky; IBM Plex Sans (+ Arabic)
+   LAYOUT question groups, each option = checkbox header + facts + mock-ups + note; sticky picks bar */
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.13));--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:130px}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:26px;margin:48px 0 4px;line-height:1.2}
+.gd,.lead{color:var(--mute);margin:0;max-width:80ch}
+button{font:inherit;cursor:pointer}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}.fact b{display:block;font-size:20px}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:8px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:21px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold);white-space:nowrap;flex:none}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 8px;max-width:80ch}
+.nums{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.num{border:1px solid var(--line);background:var(--win);border-radius:10px;padding:6px 10px;font-size:13px}.num b{font-size:16px;margin-inline-end:4px}
+.num.good b{color:var(--teal)}.num.bad b{color:var(--coral)}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.oh input:focus-visible,#copy:focus-visible,.themes button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.dv{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:start}
+.cap{font-size:12px;color:var(--mute);margin:0 0 4px}
+.w{display:grid;grid-template-columns:48px 150px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px;min-height:260px}
+.rl{grid-row:1/3;background:var(--rail)}
+.sd{background:var(--side);color:#dcecea;padding:12px 10px;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.sd span{padding:5px 8px;border-radius:7px}.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:14px;display:flex;flex-direction:column;gap:10px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}.st b{color:var(--teal)}
+.ph{border:8px solid #0b1a1e;border-radius:30px;background:var(--glow);overflow:hidden;font-size:12px;box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.ph .pt{display:flex;justify-content:space-between;padding:6px 14px 2px;font-size:11px;color:var(--mute)}
+.ph .pb{background:var(--win);margin:4px;border-radius:18px;padding:8px;display:flex;flex-direction:column;gap:6px;min-height:230px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{border:0;border-radius:9px;padding:6px 12px;min-height:32px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap;display:inline-flex;align-items:center}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}.btn.r{background:var(--coral);color:#fff}
+.bub{border-radius:12px;padding:7px 10px;max-width:92%;line-height:1.5}.bub.me{background:var(--gold2);align-self:flex-end}.bub.ai{background:var(--soft)}
+.ar{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",sans-serif}
+.card{border:1px solid var(--line);border-radius:12px;padding:9px 11px;background:var(--win);display:flex;flex-direction:column;gap:6px}
+.card.ask{border-color:var(--gold);background:var(--gold2)}.card.warn{border-color:var(--coral);background:var(--coral2)}
+.row{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}
+.chip{border:1px solid var(--teal);color:var(--teal);border-radius:999px;padding:1px 9px;font-size:12px;white-space:nowrap}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.del{color:var(--coral);text-decoration:line-through}.add{color:var(--teal)}
+table.m{border-collapse:collapse;font-size:13px;width:100%}table.m th,table.m td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
+table.m th{font-weight:600;color:var(--mute);font-size:12px}table.m td.n{text-align:end;white-space:nowrap}
+.tw{overflow-x:auto}
+details.rs{margin-top:40px;background:var(--win);border:1px solid var(--line);border-radius:12px;padding:12px 16px}details.rs summary{font-weight:600;cursor:pointer;font-size:18px}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#copy{min-height:44px}#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:24px;max-width:90ch}
+.themes{display:flex;gap:6px;margin-top:14px}.themes button{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:4px 12px;min-height:34px}
+.themes button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:var(--gold)}
+.ord{width:64px;min-height:40px;font:16px inherit;font-family:inherit;border:1px solid var(--line);border-radius:8px;background:var(--win);color:var(--ink);padding:4px 8px}
+@media(max-width:1000px){.dv{grid-template-columns:minmax(0,1fr)}.ph{max-width:300px}}
+@media(max-width:760px){.w{grid-template-columns:40px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(prefers-reduced-motion:no-preference){.opt{transition:background .2s}}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <h1>Phase 6 extras: which first?</h1>
+  <p class="lead">One module at a time (FULL_PLAN §13). Tick the ones you want and write <b>1, 2, 3…</b> in the Order box. Each gets its own options page with mock-ups before it is built.</p>
+  <div class="themes" role="group" aria-label="Theme"><button data-th="auto">Auto</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div>
+  <div class="facts"><div class="fact"><b>3 engines</b>already built: signing seal, flashcards, cutting list</div><div class="fact"><b>Recommended first</b>X1 Sign documents: smallest screen, daily work use</div><div class="fact"><b>Honest</b>times are for building + testing, part-time</div></div>
+  <h2>The menu</h2><p class="gd">Build times are estimates; each one ends with its tests and a lesson.</p><div class="opt"><div class="oh"><label><input type="checkbox" data-c="X1"> <span class="code">X1</span> Sign documents</label><span class="rec">Recommended</span><label style="font-size:15px;display:flex;gap:8px;align-items:center">Order <input class="ord" type="number" min="1" max="20" inputmode="numeric" data-o="X1" aria-label="Order for X1"></label></div>
+<p class="od">Draw your signature once, place it on a PDF, and a tamper seal says “changed after signing, page 3”.<br><b>Time:</b> Engine built (seal + trail, 20,000 PDFs 0 wrong). Screen: 2–3 days.<br><b>Needs:</b> Nothing new: the PDF app already places pictures</p><div class="dv"><div><p class="cap">Desktop</p><div class="w"><div class="rl"></div><div class="sd"><span class="on">Chat</span><span class="">Libraries</span><span class="">PDF</span><span class="">Transcriber</span><span class="">Automations</span><span class="">Files</span><span class="">Settings</span></div><div class="mn"><div class="card"><b>Hire agreement.pdf · signed by Ali, 9 Dec</b><span class="chip">✓ unchanged since signing</span></div></div><div class="st">Engine <b>ready</b> · Big brain loaded · Phone <b>on Wi-Fi</b></div></div></div></div>
+<textarea class="note" data-n="X1" placeholder="Your note on X1 (optional)" aria-label="Note on X1"></textarea></div><div class="opt"><div class="oh"><label><input type="checkbox" data-c="X2"> <span class="code">X2</span> Flashcards + Turkish practice</label><label style="font-size:15px;display:flex;gap:8px;align-items:center">Order <input class="ord" type="number" min="1" max="20" inputmode="numeric" data-o="X2" aria-label="Order for X2"></label></div>
+<p class="od">Cards that come back just before you forget (like Anki); make them from a CSV or a library page.<br><b>Time:</b> Engine built (FSRS, 20,000 study days 0 wrong). Screen: 3–4 days; Turkish speaking practice later.<br><b>Needs:</b> py-fsrs (MIT), already kept</p><div class="dv"><div><p class="cap">Desktop</p><div class="w"><div class="rl"></div><div class="sd"><span class="on">Chat</span><span class="">Libraries</span><span class="">PDF</span><span class="">Transcriber</span><span class="">Automations</span><span class="">Files</span><span class="">Settings</span></div><div class="mn"><div class="card"><b>Turkish · 24 due today</b><span>vinç → crane</span><div class="btns"><span class="btn g">Again</span><span class="btn g">Hard</span><span class="btn">Good</span><span class="btn g">Easy</span></div></div></div><div class="st">Engine <b>ready</b> · Big brain loaded · Phone <b>on Wi-Fi</b></div></div></div></div>
+<textarea class="note" data-n="X2" placeholder="Your note on X2 (optional)" aria-label="Note on X2"></textarea></div><div class="opt"><div class="oh"><label><input type="checkbox" data-c="X3"> <span class="code">X3</span> Kitchen builder</label><label style="font-size:15px;display:flex;gap:8px;align-items:center">Order <input class="ord" type="number" min="1" max="20" inputmode="numeric" data-o="X3" aria-label="Order for X3"></label></div>
+<p class="od">Units with real sizes → an exact cutting list and Excel; 3D view and the AI layout come after.<br><b>Time:</b> Cutting list built (20,000 kitchens 0 wrong). Screen with a simple 3D view: 2–3 weeks.<br><b>Needs:</b> three.js (MIT) for 3D</p><div class="dv"><div><p class="cap">Desktop</p><div class="w"><div class="rl"></div><div class="sd"><span class="on">Chat</span><span class="">Libraries</span><span class="">PDF</span><span class="">Transcriber</span><span class="">Automations</span><span class="">Files</span><span class="">Settings</span></div><div class="mn"><div class="card"><b>Kitchen · 9 units</b><span>Board 18 mm: 7.4 m² → 3 sheets · banding 41.2 m</span></div></div><div class="st">Engine <b>ready</b> · Big brain loaded · Phone <b>on Wi-Fi</b></div></div></div></div>
+<textarea class="note" data-n="X3" placeholder="Your note on X3 (optional)" aria-label="Note on X3"></textarea></div><div class="opt"><div class="oh"><label><input type="checkbox" data-c="X4"> <span class="code">X4</span> Video editing</label><label style="font-size:15px;display:flex;gap:8px;align-items:center">Order <input class="ord" type="number" min="1" max="20" inputmode="numeric" data-o="X4" aria-label="Order for X4"></label></div>
+<p class="od">Cut, remove silences, subtitles, logo, resize for each platform.<br><b>Time:</b> Licence decision first (see the video page). Then 2–3 weeks.<br><b>Needs:</b> A video engine: Windows' own, or FFmpeg (LGPL, your decision)</p><div class="dv"><div><p class="cap">Desktop</p><div class="w"><div class="rl"></div><div class="sd"><span class="on">Chat</span><span class="">Libraries</span><span class="">PDF</span><span class="">Transcriber</span><span class="">Automations</span><span class="">Files</span><span class="">Settings</span></div><div class="mn"><div class="card"><b>Site video 3:00 → post 0:45</b></div></div><div class="st">Engine <b>ready</b> · Big brain loaded · Phone <b>on Wi-Fi</b></div></div></div></div>
+<textarea class="note" data-n="X4" placeholder="Your note on X4 (optional)" aria-label="Note on X4"></textarea></div><div class="opt"><div class="oh"><label><input type="checkbox" data-c="X5"> <span class="code">X5</span> Idea inbox + private diary</label><label style="font-size:15px;display:flex;gap:8px;align-items:center">Order <input class="ord" type="number" min="1" max="20" inputmode="numeric" data-o="X5" aria-label="Order for X5"></label></div>
+<p class="od">Throw in ideas by voice or text; it groups, links and reminds.<br><b>Time:</b> About 1 week.<br><b>Needs:</b> Nothing new</p><div class="dv"><div><p class="cap">Desktop</p><div class="w"><div class="rl"></div><div class="sd"><span class="on">Chat</span><span class="">Libraries</span><span class="">PDF</span><span class="">Transcriber</span><span class="">Automations</span><span class="">Files</span><span class="">Settings</span></div><div class="mn"><div class="card"><b>Ideas · 12 this week</b></div></div><div class="st">Engine <b>ready</b> · Big brain loaded · Phone <b>on Wi-Fi</b></div></div></div></div>
+<textarea class="note" data-n="X5" placeholder="Your note on X5 (optional)" aria-label="Note on X5"></textarea></div><div class="opt"><div class="oh"><label><input type="checkbox" data-c="X6"> <span class="code">X6</span> Receipt scanner → Attune</label><label style="font-size:15px;display:flex;gap:8px;align-items:center">Order <input class="ord" type="number" min="1" max="20" inputmode="numeric" data-o="X6" aria-label="Order for X6"></label></div>
+<p class="od">Photo of a receipt → amount, shop, date → sent to Attune money after you OK it.<br><b>Time:</b> About 1 week (the phone photos and the reader exist).<br><b>Needs:</b> Attune link (Phase 3)</p><div class="dv"><div><p class="cap">Desktop</p><div class="w"><div class="rl"></div><div class="sd"><span class="on">Chat</span><span class="">Libraries</span><span class="">PDF</span><span class="">Transcriber</span><span class="">Automations</span><span class="">Files</span><span class="">Settings</span></div><div class="mn"><div class="card"><b>Receipt · 1,250 EGP · Spinneys</b><span class="btn">Send to Attune</span></div></div><div class="st">Engine <b>ready</b> · Big brain loaded · Phone <b>on Wi-Fi</b></div></div></div></div>
+<textarea class="note" data-n="X6" placeholder="Your note on X6 (optional)" aria-label="Note on X6"></textarea></div><div class="opt"><div class="oh"><label><input type="checkbox" data-c="X7"> <span class="code">X7</span> Food assistant</label><label style="font-size:15px;display:flex;gap:8px;align-items:center">Order <input class="ord" type="number" min="1" max="20" inputmode="numeric" data-o="X7" aria-label="Order for X7"></label></div>
+<p class="od">Suggests by taste and budget, opens Talabat on the restaurant; you order and pay yourself.<br><b>Time:</b> About 1 week.<br><b>Needs:</b> Internet; never pays</p><div class="dv"><div><p class="cap">Desktop</p><div class="w"><div class="rl"></div><div class="sd"><span class="on">Chat</span><span class="">Libraries</span><span class="">PDF</span><span class="">Transcriber</span><span class="">Automations</span><span class="">Files</span><span class="">Settings</span></div><div class="mn"><div class="card"><b>3 ideas under 400 EGP</b></div></div><div class="st">Engine <b>ready</b> · Big brain loaded · Phone <b>on Wi-Fi</b></div></div></div></div>
+<textarea class="note" data-n="X7" placeholder="Your note on X7 (optional)" aria-label="Note on X7"></textarea></div><div class="opt"><div class="oh"><label><input type="checkbox" data-c="X8"> <span class="code">X8</span> Screen helper + clipboard magic</label><label style="font-size:15px;display:flex;gap:8px;align-items:center">Order <input class="ord" type="number" min="1" max="20" inputmode="numeric" data-o="X8" aria-label="Order for X8"></label></div>
+<p class="od">Explain, translate or reply to what is on screen or what you copied.<br><b>Time:</b> About 1 week (the ask box exists).<br><b>Needs:</b> Nothing new</p><div class="dv"><div><p class="cap">Desktop</p><div class="w"><div class="rl"></div><div class="sd"><span class="on">Chat</span><span class="">Libraries</span><span class="">PDF</span><span class="">Transcriber</span><span class="">Automations</span><span class="">Files</span><span class="">Settings</span></div><div class="mn"><div class="card"><b>Copied text → translate to Arabic</b></div></div><div class="st">Engine <b>ready</b> · Big brain loaded · Phone <b>on Wi-Fi</b></div></div></div></div>
+<textarea class="note" data-n="X8" placeholder="Your note on X8 (optional)" aria-label="Note on X8"></textarea></div><div class="opt"><div class="oh"><label><input type="checkbox" data-c="X9"> <span class="code">X9</span> Offline voice assistant</label><label style="font-size:15px;display:flex;gap:8px;align-items:center">Order <input class="ord" type="number" min="1" max="20" inputmode="numeric" data-o="X9" aria-label="Order for X9"></label></div>
+<p class="od">Talk to the app in Egyptian Arabic, it answers by voice.<br><b>Time:</b> 2–3 weeks (a voice model to choose and measure).<br><b>Needs:</b> A speech-out model (licence to check)</p><div class="dv"><div><p class="cap">Desktop</p><div class="w"><div class="rl"></div><div class="sd"><span class="on">Chat</span><span class="">Libraries</span><span class="">PDF</span><span class="">Transcriber</span><span class="">Automations</span><span class="">Files</span><span class="">Settings</span></div><div class="mn"><div class="card"><b>🎙 “فكرني بكرة الساعة ٩”</b></div></div><div class="st">Engine <b>ready</b> · Big brain loaded · Phone <b>on Wi-Fi</b></div></div></div></div>
+<textarea class="note" data-n="X9" placeholder="Your note on X9 (optional)" aria-label="Note on X9"></textarea></div>
+  
+  <p class="sample">Why X1 first: its engine is built and tested, the PDF app already places pictures, and it is useful for hire agreements every week.</p>
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<script>
+{
+const KEY="extras_menu_picks",ORDER=["X1", "X2", "X3", "X4", "X5", "X6", "X7", "X8", "X9"];
+let ans={};try{ans=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ans))}catch(e){}};
+const upd=(c,k,v)=>{ans[c]={...(ans[c]||{}),[k]:v};save();bar()};
+document.querySelectorAll("[data-c]").forEach(el=>{el.checked=!!ans[el.dataset.c]?.on;el.addEventListener("change",e=>upd(e.target.dataset.c,"on",e.target.checked))});
+document.querySelectorAll("[data-n]").forEach(el=>{el.value=ans[el.dataset.n]?.note||"";el.addEventListener("input",e=>upd(e.target.dataset.n,"note",e.target.value))});
+document.querySelectorAll("[data-o]").forEach(el=>{el.value=ans[el.dataset.o]?.ord||"";el.addEventListener("input",e=>upd(e.target.dataset.o,"ord",e.target.value))});
+function pickText(){return ORDER.filter(k=>ans[k]&&(ans[k].on||ans[k].note||ans[k].ord)).sort((a,b)=>(+ans[a].ord||99)-(+ans[b].ord||99)).map(k=>(ans[k].ord?"#"+ans[k].ord+" ":"")+(ans[k].on?k:k+" (note only)")+(ans[k].note?": "+ans[k].note.trim():"")).join("\n")}
+function bar(){const t=pickText();document.getElementById("picked").textContent=t||"Tick modules and number them 1, 2, 3\u2026, add notes, then press Copy.";document.getElementById("copy").textContent="Copy my picks"}
+document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||"No picks yet";const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{document.getElementById("copy").textContent="Copied ✓";setTimeout(bar,1500)},show)}catch(e){show()}});
+let th="auto";try{th=localStorage.getItem(KEY+"_theme")||"auto"}catch(e){}
+const setTh=v=>{th=v;if(v==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.dataset.theme=v;document.querySelectorAll("[data-th]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.th===v)));try{localStorage.setItem(KEY+"_theme",v)}catch(e){}};
+document.querySelectorAll("[data-th]").forEach(b=>b.addEventListener("click",()=>setTh(b.dataset.th)));setTh(th);
+
+bar();
+}
+</script>
+</body>
+</html>

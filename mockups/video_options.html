@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video editing: options</title>
+<meta name="claude:search" content="Options page for video editing in a desktop AI app: first the engine choice and its licence (FFmpeg under LGPL, Windows&#x27; own Media Foundation, the browser engine&#x27;s WebCodecs), then the layout (timeline, steps, or say what you want). Example: a 3-minute site video cut to a 45-second post.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE a product mock-up page in the app's agreed look (N5, same as shortcut_options.html)
+   IDEA an editing bench: first choose the machine (its licence), then how you drive it
+   PICTURE each option drawn as the real app screen (desktop + phone), Ali's own examples
+   COLOUR and TYPE N5: white glass + gold by day, Nile teal-black by night; coral = needs Ali / risky; IBM Plex Sans (+ Arabic)
+   LAYOUT question groups, each option = checkbox header + facts + mock-ups + note; sticky picks bar */
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.13));--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:130px}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:26px;margin:48px 0 4px;line-height:1.2}
+.gd,.lead{color:var(--mute);margin:0;max-width:80ch}
+button{font:inherit;cursor:pointer}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}.fact b{display:block;font-size:20px}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:8px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:21px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold);white-space:nowrap;flex:none}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 8px;max-width:80ch}
+.nums{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.num{border:1px solid var(--line);background:var(--win);border-radius:10px;padding:6px 10px;font-size:13px}.num b{font-size:16px;margin-inline-end:4px}
+.num.good b{color:var(--teal)}.num.bad b{color:var(--coral)}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.oh input:focus-visible,#copy:focus-visible,.themes button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.dv{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:start}
+.cap{font-size:12px;color:var(--mute);margin:0 0 4px}
+.w{display:grid;grid-template-columns:48px 150px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px;min-height:260px}
+.rl{grid-row:1/3;background:var(--rail)}
+.sd{background:var(--side);color:#dcecea;padding:12px 10px;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.sd span{padding:5px 8px;border-radius:7px}.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:14px;display:flex;flex-direction:column;gap:10px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}.st b{color:var(--teal)}
+.ph{border:8px solid #0b1a1e;border-radius:30px;background:var(--glow);overflow:hidden;font-size:12px;box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.ph .pt{display:flex;justify-content:space-between;padding:6px 14px 2px;font-size:11px;color:var(--mute)}
+.ph .pb{background:var(--win);margin:4px;border-radius:18px;padding:8px;display:flex;flex-direction:column;gap:6px;min-height:230px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{border:0;border-radius:9px;padding:6px 12px;min-height:32px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap;display:inline-flex;align-items:center}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}.btn.r{background:var(--coral);color:#fff}
+.bub{border-radius:12px;padding:7px 10px;max-width:92%;line-height:1.5}.bub.me{background:var(--gold2);align-self:flex-end}.bub.ai{background:var(--soft)}
+.ar{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",sans-serif}
+.card{border:1px solid var(--line);border-radius:12px;padding:9px 11px;background:var(--win);display:flex;flex-direction:column;gap:6px}
+.card.ask{border-color:var(--gold);background:var(--gold2)}.card.warn{border-color:var(--coral);background:var(--coral2)}
+.row{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}
+.chip{border:1px solid var(--teal);color:var(--teal);border-radius:999px;padding:1px 9px;font-size:12px;white-space:nowrap}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.del{color:var(--coral);text-decoration:line-through}.add{color:var(--teal)}
+table.m{border-collapse:collapse;font-size:13px;width:100%}table.m th,table.m td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
+table.m th{font-weight:600;color:var(--mute);font-size:12px}table.m td.n{text-align:end;white-space:nowrap}
+.tw{overflow-x:auto}
+details.rs{margin-top:40px;background:var(--win);border:1px solid var(--line);border-radius:12px;padding:12px 16px}details.rs summary{font-weight:600;cursor:pointer;font-size:18px}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#copy{min-height:44px}#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:24px;max-width:90ch}
+.themes{display:flex;gap:6px;margin-top:14px}.themes button{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:4px 12px;min-height:34px}
+.themes button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:var(--gold)}
+.ord{width:64px;min-height:40px;font:16px inherit;font-family:inherit;border:1px solid var(--line);border-radius:8px;background:var(--win);color:var(--ink);padding:4px 8px}
+@media(max-width:1000px){.dv{grid-template-columns:minmax(0,1fr)}.ph{max-width:300px}}
+@media(max-width:760px){.w{grid-template-columns:40px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(prefers-reduced-motion:no-preference){.opt{transition:background .2s}}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <h1>Video editing: the engine first, then the look</h1>
+  <p class="lead">FULL_PLAN §9.3 names FFmpeg, but <b>FFmpeg is LGPL (and GPL with the best H.264 encoder, x264)</b>, which the app's rules don't allow inside it. So first <b>V</b>: which video engine (your decision on the licence). Then <b>L</b>: how you edit. Example: a 3-minute site video → a 45-second post.</p>
+  <div class="themes" role="group" aria-label="Theme"><button data-th="auto">Auto</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div>
+  <div class="facts"><div class="fact"><b>Example</b>180 s → 45 s (9 + 8 + 14 + 8 + 6)</div><div class="fact"><b>The rule</b>MIT, Apache, BSD only; LGPL needs your decision</div><div class="fact"><b>Already there</b>subtitles from the Transcriber (SRT)</div></div>
+  <h2>V · Which video engine</h2><p class="gd">All three can cut, join, resize, compress and put subtitles and a logo on; they differ in licence, size and formats.</p><div class="opt"><div class="oh"><label><input type="checkbox" data-c="V1"> <span class="code">V1</span> Windows&#x27; own video engine + the browser engine</label><span class="rec">Recommended</span></div>
+<p class="od">Windows 11 has an H.264/AAC encoder (Media Foundation; Microsoft's Rust bindings are MIT/Apache) and the app's web engine (Edge WebView2) can encode video frames (WebCodecs). No new licence, nothing big to ship. Formats: MP4 (H.264 + AAC), the one every platform takes. Can't: rare formats (old AVI codecs, some phone HEVC files may need Windows' HEVC extension).</p><div class="nums"><span class="num good"><b>0 MB</b>extra to download</span><span class="num good"><b>no new licence</b></span><span class="num "><b>MP4 only out</b></span></div><div class="dv"><div><p class="cap">Desktop</p><div class="w"><div class="rl"></div><div class="sd"><span class="on">Chat</span><span class="">Libraries</span><span class="">PDF</span><span class="">Transcriber</span><span class="">Automations</span><span class="">Files</span><span class="">Settings</span></div><div class="mn"><div class="card"><b>Site video 3:00 → post 0:45</b><div style="display:flex;gap:4px"><div style="flex:9;background:var(--teal2);border:1px solid var(--teal);border-radius:6px;padding:4px;font-size:11px">Crane arrives · 9s</div><div style="flex:8;background:var(--teal2);border:1px solid var(--teal);border-radius:6px;padding:4px;font-size:11px">Outriggers out · 8s</div><div style="flex:14;background:var(--teal2);border:1px solid var(--teal);border-radius:6px;padding:4px;font-size:11px">Lift of the tank · 14s</div><div style="flex:8;background:var(--teal2);border:1px solid var(--teal);border-radius:6px;padding:4px;font-size:11px">Set down · 8s</div><div style="flex:6;background:var(--teal2);border:1px solid var(--teal);border-radius:6px;padding:4px;font-size:11px">Logo + phone · 6s</div></div><div class="row"><span class="chip">Subtitles AR + EN</span><span class="chip">9:16 for reels</span><span class="chip">38 s of silence removed</span></div></div></div><div class="st">Engine <b>ready</b> · Big brain loaded · Phone <b>on Wi-Fi</b></div></div></div><div><p class="cap">Phone</p><div class="ph"><div class="pt"><span>09:41</span><span>Super App</span><span>●●●</span></div><div class="pb"><div class="card"><b>Reel ready · 0:45 · 9:16</b><span>made on your laptop</span></div></div></div></div></div>
+<textarea class="note" data-n="V1" placeholder="Your note on V1 (optional)" aria-label="Note on V1"></textarea></div><div class="opt"><div class="oh"><label><input type="checkbox" data-c="V2"> <span class="code">V2</span> FFmpeg, LGPL build, as a separate program</label></div>
+<p class="od">An LGPL-only FFmpeg (no GPL parts, so no x264) shipped next to the app as its own program. Allowed for selling under LGPL if: it stays a separate, replaceable file, its licence and source offer ship with the app, and the About screen names it. Reads almost every format. <b>Needs your OK</b> to make an exception to the MIT/Apache/BSD rule.</p><div class="nums"><span class="num bad"><b>≈ 80–120 MB</b>extra</span><span class="num bad"><b>LGPL</b>your decision</span><span class="num good"><b>every format</b>in</span></div><div class="dv"><div><p class="cap">Desktop</p><div class="w"><div class="rl"></div><div class="sd"><span class="">Chat</span><span class="">Libraries</span><span class="">PDF</span><span class="">Transcriber</span><span class="">Automations</span><span class="">Files</span><span class="on">Settings</span></div><div class="mn"><div class="card warn"><b>About → Open-source licences</b><span>FFmpeg (LGPL-2.1) · separate program · source offer included</span></div><div class="card"><b>Site video 3:00 → post 0:45</b><div style="display:flex;gap:4px"><div style="flex:9;background:var(--teal2);border:1px solid var(--teal);border-radius:6px;padding:4px;font-size:11px">Crane arrives · 9s</div><div style="flex:8;background:var(--teal2);border:1px solid var(--teal);border-radius:6px;padding:4px;font-size:11px">Outriggers out · 8s</div><div style="flex:14;background:var(--teal2);border:1px solid var(--teal);border-radius:6px;padding:4px;font-size:11px">Lift of the tank · 14s</div><div style="flex:8;background:var(--teal2);border:1px solid var(--teal);border-radius:6px;padding:4px;font-size:11px">Set down · 8s</div><div style="flex:6;background:var(--teal2);border:1px solid var(--teal);border-radius:6px;padding:4px;font-size:11px">Logo + phone · 6s</div></div><div class="row"><span class="chip">Subtitles AR + EN</span><span class="chip">9:16 for reels</span><span class="chip">38 s of silence removed</span></div></div></div><div class="st">Engine <b>ready</b> · Big brain loaded · Phone <b>on Wi-Fi</b></div></div></div></div>
+<textarea class="note" data-n="V2" placeholder="Your note on V2 (optional)" aria-label="Note on V2"></textarea></div><div class="opt"><div class="oh"><label><input type="checkbox" data-c="V3"> <span class="code">V3</span> V1 now; FFmpeg only if you download it yourself later</label></div>
+<p class="od">The app ships V1. If a file can't be read, it says so and offers a guide to get the official LGPL FFmpeg yourself (the app never ships it). Keeps the rule; you choose case by case.</p><div class="dv"><div><p class="cap">Desktop</p><div class="w"><div class="rl"></div><div class="sd"><span class="on">Chat</span><span class="">Libraries</span><span class="">PDF</span><span class="">Transcriber</span><span class="">Automations</span><span class="">Files</span><span class="">Settings</span></div><div class="mn"><div class="card warn"><b>This .avi uses an old format Windows can't read</b><span>Option: get FFmpeg yourself (LGPL) · guide inside the app</span></div></div><div class="st">Engine <b>ready</b> · Big brain loaded · Phone <b>on Wi-Fi</b></div></div></div></div>
+<textarea class="note" data-n="V3" placeholder="Your note on V3 (optional)" aria-label="Note on V3"></textarea></div><h2>L · How you edit</h2><p class="gd">Every way shows the plan first; your original video is never changed (a new file is made).</p><div class="opt"><div class="oh"><label><input type="checkbox" data-c="L1"> <span class="code">L1</span> A timeline</label></div>
+<p class="od">Parts on a line you drag and trim, like CapCut.</p><div class="dv"><div><p class="cap">Desktop</p><div class="w"><div class="rl"></div><div class="sd"><span class="on">Chat</span><span class="">Libraries</span><span class="">PDF</span><span class="">Transcriber</span><span class="">Automations</span><span class="">Files</span><span class="">Settings</span></div><div class="mn"><div class="card"><b>Site video 3:00 → post 0:45</b><div style="display:flex;gap:4px"><div style="flex:9;background:var(--teal2);border:1px solid var(--teal);border-radius:6px;padding:4px;font-size:11px">Crane arrives · 9s</div><div style="flex:8;background:var(--teal2);border:1px solid var(--teal);border-radius:6px;padding:4px;font-size:11px">Outriggers out · 8s</div><div style="flex:14;background:var(--teal2);border:1px solid var(--teal);border-radius:6px;padding:4px;font-size:11px">Lift of the tank · 14s</div><div style="flex:8;background:var(--teal2);border:1px solid var(--teal);border-radius:6px;padding:4px;font-size:11px">Set down · 8s</div><div style="flex:6;background:var(--teal2);border:1px solid var(--teal);border-radius:6px;padding:4px;font-size:11px">Logo + phone · 6s</div></div><div class="row"><span class="chip">Subtitles AR + EN</span><span class="chip">9:16 for reels</span><span class="chip">38 s of silence removed</span></div></div></div><div class="st">Engine <b>ready</b> · Big brain loaded · Phone <b>on Wi-Fi</b></div></div></div></div>
+<textarea class="note" data-n="L1" placeholder="Your note on L1 (optional)" aria-label="Note on L1"></textarea></div><div class="opt"><div class="oh"><label><input type="checkbox" data-c="L2"> <span class="code">L2</span> Steps</label></div>
+<p class="od">Cut → silences → subtitles → logo/music → size, one screen each.</p><div class="dv"><div><p class="cap">Desktop</p><div class="w"><div class="rl"></div><div class="sd"><span class="on">Chat</span><span class="">Libraries</span><span class="">PDF</span><span class="">Transcriber</span><span class="">Automations</span><span class="">Files</span><span class="">Settings</span></div><div class="mn"><div class="card"><b>Step 3 of 5 · Subtitles</b><span>Made from the Transcriber (SRT) · Arabic + English</span><div class="btns"><span class="btn g">Back</span><span class="btn">Next: size</span></div></div></div><div class="st">Engine <b>ready</b> · Big brain loaded · Phone <b>on Wi-Fi</b></div></div></div></div>
+<textarea class="note" data-n="L2" placeholder="Your note on L2 (optional)" aria-label="Note on L2"></textarea></div><div class="opt"><div class="oh"><label><input type="checkbox" data-c="L3"> <span class="code">L3</span> Say what you want, then fine-tune on a timeline</label><span class="rec">Recommended</span></div>
+<p class="od">Type or say it; the AI makes the plan (parts and seconds that add up), you press Make it, then adjust on the L1 timeline if you like.</p><div class="dv"><div><p class="cap">Desktop</p><div class="w"><div class="rl"></div><div class="sd"><span class="on">Chat</span><span class="">Libraries</span><span class="">PDF</span><span class="">Transcriber</span><span class="">Automations</span><span class="">Files</span><span class="">Settings</span></div><div class="mn"><div class="bub me">Make a 45-second reel from this site video, with Arabic subtitles and our logo at the end</div><div class="card"><b>Plan: 5 parts, 9 + 8 + 14 + 8 + 6 = 45 s</b><span>9:16 · subtitles AR · logo last 6 s</span><div class="btns"><span class="btn">Make it</span><span class="btn g">Change</span></div></div><div class="card"><b>Site video 3:00 → post 0:45</b><div style="display:flex;gap:4px"><div style="flex:9;background:var(--teal2);border:1px solid var(--teal);border-radius:6px;padding:4px;font-size:11px">Crane arrives · 9s</div><div style="flex:8;background:var(--teal2);border:1px solid var(--teal);border-radius:6px;padding:4px;font-size:11px">Outriggers out · 8s</div><div style="flex:14;background:var(--teal2);border:1px solid var(--teal);border-radius:6px;padding:4px;font-size:11px">Lift of the tank · 14s</div><div style="flex:8;background:var(--teal2);border:1px solid var(--teal);border-radius:6px;padding:4px;font-size:11px">Set down · 8s</div><div style="flex:6;background:var(--teal2);border:1px solid var(--teal);border-radius:6px;padding:4px;font-size:11px">Logo + phone · 6s</div></div><div class="row"><span class="chip">Subtitles AR + EN</span><span class="chip">9:16 for reels</span><span class="chip">38 s of silence removed</span></div></div></div><div class="st">Engine <b>ready</b> · Big brain loaded · Phone <b>on Wi-Fi</b></div></div></div><div><p class="cap">Phone</p><div class="ph"><div class="pt"><span>09:41</span><span>Super App</span><span>●●●</span></div><div class="pb"><div class="bub me">45 s reel, Arabic subtitles, logo at the end</div><div class="card"><b>9 + 8 + 14 + 8 + 6 = 45 s</b><span>Making on the laptop…</span></div></div></div></div></div>
+<textarea class="note" data-n="L3" placeholder="Your note on L3 (optional)" aria-label="Note on L3"></textarea></div>
+  <details class="rs"><summary>Licence research (2026-12-09; re-check before building)</summary><div class="tw"><table class="m"><tr><th>Engine</th><th>Licence</th><th>Selling the app with it</th></tr>
+<tr><td>FFmpeg (default build)</td><td>LGPL-2.1 or later</td><td>Possible as a separate, replaceable program, with its licence, source offer and credit. Needs Ali's exception to the MIT/Apache/BSD rule.</td></tr>
+<tr><td>FFmpeg with x264 / x265</td><td>GPL</td><td>Would put the whole app under the GPL: <b>not usable</b>.</td></tr>
+<tr><td>Windows Media Foundation</td><td>Part of Windows (H.264/AAC encoders licensed by Microsoft); bindings MIT/Apache</td><td>Fine.</td></tr>
+<tr><td>WebCodecs in Edge WebView2</td><td>Part of Windows/Edge</td><td>Fine. MP4 writing in the page needs a small muxer: mp4-muxer (MIT).</td></tr>
+<tr><td>openh264 (Cisco)</td><td>BSD-2</td><td>The code is fine; the free patent cover only applies to Cisco's own downloaded binary.</td></tr></table></div></details>
+  <p class="sample">The example: a 180-second site video; 38 s of silence removed; kept parts 9 + 8 + 14 + 8 + 6 = 45 s (worked out by the page builder).</p>
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<script>
+{
+const KEY="video_picks",ORDER=["V1", "V2", "V3", "L1", "L2", "L3"];
+let ans={};try{ans=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ans))}catch(e){}};
+const upd=(c,k,v)=>{ans[c]={...(ans[c]||{}),[k]:v};save();bar()};
+document.querySelectorAll("[data-c]").forEach(el=>{el.checked=!!ans[el.dataset.c]?.on;el.addEventListener("change",e=>upd(e.target.dataset.c,"on",e.target.checked))});
+document.querySelectorAll("[data-n]").forEach(el=>{el.value=ans[el.dataset.n]?.note||"";el.addEventListener("input",e=>upd(e.target.dataset.n,"note",e.target.value))});
+document.querySelectorAll("[data-o]").forEach(el=>{el.value=ans[el.dataset.o]?.ord||"";el.addEventListener("input",e=>upd(e.target.dataset.o,"ord",e.target.value))});
+function pickText(){return ORDER.filter(k=>ans[k]&&(ans[k].on||ans[k].note||ans[k].ord)).sort((a,b)=>(+ans[a].ord||99)-(+ans[b].ord||99)).map(k=>(ans[k].ord?"#"+ans[k].ord+" ":"")+(ans[k].on?k:k+" (note only)")+(ans[k].note?": "+ans[k].note.trim():"")).join("\n")}
+function bar(){const t=pickText();document.getElementById("picked").textContent=t||"Tick one V and one L (or more), add notes, then press Copy.";document.getElementById("copy").textContent="Copy my picks"}
+document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||"No picks yet";const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{document.getElementById("copy").textContent="Copied ✓";setTimeout(bar,1500)},show)}catch(e){show()}});
+let th="auto";try{th=localStorage.getItem(KEY+"_theme")||"auto"}catch(e){}
+const setTh=v=>{th=v;if(v==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.dataset.theme=v;document.querySelectorAll("[data-th]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.th===v)));try{localStorage.setItem(KEY+"_theme",v)}catch(e){}};
+document.querySelectorAll("[data-th]").forEach(b=>b.addEventListener("click",()=>setTh(b.dataset.th)));setTh(th);
+
+bar();
+}
+</script>
+</body>
+</html>
