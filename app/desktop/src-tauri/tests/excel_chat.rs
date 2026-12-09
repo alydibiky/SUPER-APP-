@@ -61,7 +61,15 @@ fn the_ai_finds_the_rate_and_says_where_it_came_from() {
         ans("The LTM 1100 day rate is 38,000 EGP (Price list 2026.xlsx › Cranes › C2).", vec![]),
     ], "what's the day rate of the LTM 1100?");
     assert!(bodies[0]["tools"].as_array().unwrap().iter().any(|t| t["function"]["name"] == "excel_folder"), "offered when the folder exists");
-    assert!(bodies[0]["tools"].to_string().contains(&f.display().to_string()), "the AI is told which folder");
+    // read the text the AI gets (decoded), not the JSON spelling: in JSON a Windows path's "\" is written "\\"
+    // (test rule corrected 2026-12-09 after Windows run 48319283199; the app was right)
+    fn texts(v: &serde_json::Value, out: &mut Vec<String>) {
+        match v { serde_json::Value::String(s) => out.push(s.clone()), serde_json::Value::Array(a) => a.iter().for_each(|x| texts(x, out)),
+                  serde_json::Value::Object(o) => o.values().for_each(|x| texts(x, out)), _ => {} }
+    }
+    let mut said = vec![];
+    texts(&bodies[0]["tools"], &mut said);
+    assert!(said.iter().any(|s| s.contains(&f.display().to_string())), "the AI is told which folder");
     let n = notes(&ev);
     assert_eq!((n[0].ok, n[0].input.as_str()), (true, "find: LTM 1100 day rate"));
     assert_eq!(n[0].excel.as_ref().unwrap().sources, vec![Source { file: "Price list 2026.xlsx".into(), sheet: "Cranes".into(), cell: "A2".into() }]);

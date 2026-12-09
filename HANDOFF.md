@@ -55,7 +55,8 @@ Keep each entry short. A new session should know where to start within one minut
   library 24 / 2 skipped, transcribe 17 / 1, pdf 15 / 4, maths 12, files 39; phone shell `cargo check` compiles (needs
   `npx vite build --mode phone --outDir dist-phone` first). A fresh container needs: bubblewrap, GTK/WebKit dev
   packages, `npm ci`, `pip install sympy==1.14.0 mpmath==1.3.0`.
-- **Not done / blocked:** the Windows run of this merge (started by the push to main; read it next). Task 16 (Jais-ASR
+- **Windows run 48319283199 (main 8a71106):** everything passed up to `excel_chat`, which failed on Windows: the test looked for the folder path inside the JSON *text*, where a Windows `\\` is written `\\\\`. **Test rule corrected openly** (the app does tell the AI the folder): it now reads the decoded text. No other test searches JSON text for a path. Fix pushed to main; next run started.
+- **Not done / blocked:** Task 16 (Jais-ASR
   build) still needs Ali's OK. At 390 px the laptop status bar is too crowded (older than today): Ali's choice.
 - **Waiting on Ali:** paste the helper message (Tasks 25–47; Ali gave Phases 3, 5, 6 to the helper: Tasks 33–47); which status-bar items a narrow window keeps; FFmpeg licence choice (Task 47).
 - **Next step:** read the Windows run. If red, read the log first, fix in the shared place, add the test.
