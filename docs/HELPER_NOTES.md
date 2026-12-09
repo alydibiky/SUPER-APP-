@@ -150,6 +150,39 @@ The sample is the quote Q-2026-0147 for Delta Steel Co.: total 313,745.10 EGP, d
   or typed in the app), the service interval per crane (250 h is a sample), the hours per day used for FL5
   (10 h sample), and the papers each crane has (road licence, insurance, lifting inspection, operator licence?).
 
+## Task 18 — Options page: quotes and invoices for crane hire — ✅ page made (Ali decides)
+- **Status:** ✅ 2026-12-08, branch `helper/quote-options`, file `mockups/quote_options.html`. **Not published.**
+- **Page:** group "QT · The quote screen and its PDF", 5 options, each with the quote screen, the printed PDF (or invoice) and a
+  phone view. Light/dark, checkbox + note, sticky "Copy my picks" (select-text fallback), localStorage in try/catch,
+  English only.
+  - QT1 classic form + classic PDF · QT2 step by step · **QT3 "Say it, the app fills it, code checks it"
+    (Recommended: Ali's rule AI1)** · QT4 quote → invoice on one line (deposit taken off) · QT5 minimal PDF.
+- **Sample job (marked "sample"):** Delta Steel Co., crane C05 Terex AC 100 (the same crane as Task 17's fleet).
+  - Lines: crane hire 6 days × 38,000 = 228,000.00; mobilisation + return 18,500.00; operator + rigger
+    6 × 2,400 = 14,400.00; overtime 9 h × 3,200 = 28,800.00. Subtotal 289,700.00.
+  - Discount 5 % −14,485.00 → 275,215.00; VAT 14 % 38,530.10; **total 313,745.10 EGP**.
+  - Deposit 30 % 94,123.53 + balance 219,621.57; USD line $6,357.55 at a sample 49.35.
+- **Money checked by code in the page:** amounts are kept in piasters (whole numbers), rounded half up once per
+  step. A second, separate calculation (decimals, line by line) must agree to the piaster. 7 ✓ lines: every line
+  = qty × rate, subtotal, discount, VAT, total, deposit + balance = total, USD. A ✗ would show in coral.
+  Hand check: 313,745.10 × 0.30 = 94,123.53; 313,745.10 ÷ 49.35 = 6,357.549… → 6,357.55.
+- **Checked:** Playwright 1280/390, light/dark: 0 errors, no sideways scroll, nothing clipped (the item tables
+  were 10 px too wide at first and now scroll inside their box), 5 options, 7/7 ✓, picks bar works.
+- **GitHub search first:**
+  - Invoify (`al1abb/invoify`, MIT, 6.4k ★): live totals beside the form, PDF preview.
+  - invoice-builder (`piratuks/invoice-builder`, MIT): offline-first quotes → invoices (QT4).
+  - SolidInvoice (MIT): status line.
+  - Not usable: Invoice Ninja (source-available, not MIT), easy-invoice-pdf and Invoicerr (AGPL).
+  - Ideas only, no code.
+- **Open points for the build:**
+  - **Egypt's e-invoice (ETA) system:** registered companies must issue tax invoices through it. The app's PDF can be
+    the quote and a copy, but the official tax invoice may have to go through ETA. Ask Ali / his accountant before
+    building invoices.
+  - Whether VAT applies to mobilisation (assumed yes), the price list (where the day rates come from), the
+    overtime rule (per started hour after 10 h, sample), the USD rate source (typed by Ali, or fetched only when he
+    allows the internet), and Arabic on the printed PDF (the interface stays English-first; the customer's PDF
+    may need Arabic).
+
 ## Task 14 — Options page: "Not sure" marks (A / B / W, + E = W + B) — Ali decides
 - **Status:** ✅ page made + W measured 2026-12-08, in this cloud box (not the PX13). On the session branch
   `ccr-f1e0b890-sxka2i` (Ali asked for Tasks 13–15 there), not `helper/notsure-options`; said openly.
