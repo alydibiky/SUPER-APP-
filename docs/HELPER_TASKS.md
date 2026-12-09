@@ -4,7 +4,7 @@ Ali has a second AI helping. **Updated 2026-12-09 (midday).** All sessions' work
 phone app, photos and files, Connections, the code box line-end fix, your Tasks 16–23). **Helper: make each
 `helper/<topic>` branch from the latest `main`**, never work on `main` or a `ccr-*` branch, and change only the files
 listed for your task. The phone code (`app/phonelink/`, `phone_app.rs`, `MobileApp.tsx`, `mobile.ts`, `app/mobile/`)
-belongs to the main session.
+belongs to the main session, **except for Tasks 33–36 (Phase 3), which Ali gave to the helper on 2026-12-09**.
 
 ## Status (main session, 2026-12-09, midday)
 - Your 5 options pages are published and Ali answered: fleet "I won't do cranes now"; quotes, customers, dashboard
@@ -344,3 +344,151 @@ long paths (> 260), reserved names (`CON`, `NUL`, `aux.txt`), time zones, `\n` i
   x86_64-pc-windows-gnu --tests` per crate; Python helpers with `python3 -X utf8` under a cp1252 `localedef` locale.
 - Report a table: place · what happens on Windows · bug or test rule · fixed where. Don't start any GitHub run.
 - Commit messages without `[skip ci]` (the permission check refuses it; only pushes to `main` start a build).
+
+
+---
+# Phases 3, 5 and 6 — given to the helper (Ali, 2026-12-09: "I want phase 3, 5, 6 to be given to the other AI")
+
+**How to work through them.** Read `docs/FULL_PLAN.md` §8, §9, §10, §11, §12 and `docs/PRINCIPLES.md` first. Order:
+1. **Options pages first** (Tasks 33, 35, 37, 39, 41, 43, 47): Ali picks from them, so they unblock everything else.
+   Each page: 4–6 options per question, each with a mock-up of its screen (desktop 1280 + phone 390), checkbox + note
+   box per option, sticky "Copy my picks" bar (localStorage in try/catch), light + dark, English only, one option per
+   question "Recommended" with one line why, example numbers that add up, labelled "Example". Publish nothing: the
+   main session publishes in Ali's account and logs it in MOCKUPS.md. Put any research (licences, versions, sources)
+   in HELPER_NOTES.
+2. **Engines with exact answers** (Tasks 38, 42, 44, 45, 46): no screen; code + the 10,000-case generator +
+   held-out seeds + a 2,500 sample in the unit tests + at least two broken versions that the tests catch.
+3. **Build a screen only after Ali's picks and his OK on the combined page** (the main session makes the combined page).
+
+**Rules for all of them:** licences MIT / Apache-2.0 / BSD only (flag anything else, never add it); exact versions;
+nothing is sent, paid, deleted or installed without asking Ali; nothing leaves the laptop by itself; the repository is
+public (example data only, labelled); never change the Attune project (Attune launches first; the Super App only
+talks to it); one branch per task `helper/<topic>` from the latest `main`; results, numbers and the lesson
+(LESSONS format) in `docs/HELPER_NOTES.md`; no `[skip ci]`; don't start GitHub runs.
+
+## Phase 3 — Phone + Attune link
+
+## Task 33 — Options page: the Attune link (research + mock-ups)
+Branch `helper/attune-link-options`. Files: `mockups/attune_link_options.html`, `docs/HELPER_NOTES.md`.
+FULL_PLAN §10–11: the Super App sends tasks, budgets and receipts to Attune and lends Attune's agents the laptop's
+models; public Attune users connect to **their own** computer, never Ali's. Questions to show:
+- **W (what goes to Attune):** tasks only · tasks + budgets · + receipts (from the phone photos) · everything, asked each time.
+- **H (how Attune's agents reach the laptop):** through the same paired, encrypted phone link (iroh, already built) ·
+  a local API on Wi-Fi only · both.
+- **P (public Attune users):** not now · their own laptop with the same pairing · later as a paid feature.
+- **A (who approves):** each item asks · a daily batch to approve · rules Ali sets once.
+Research (in notes): how Attune could call the laptop without changing Attune now (a documented request format the
+Attune team adds later), privacy per item, what happens when the laptop is off (the waiting list, as the phone U7).
+
+## Task 34 — Attune auto-tester: probe (measure; no Attune changes)
+Branch `helper/attune-autotest-probe`. Files: `app/attune-test-probe/` (new), `docs/HELPER_NOTES.md`.
+FULL_PLAN §11: scripted taps + screenshots on an Android emulator (later Ali's phone by USB) → a bug report Ali
+brings to Claude. Prove here what can be proved: an MIT/Apache driver (e.g. adb + a scripted runner; pick one,
+check its licence, pin the version), a script format in plain words ("open Budgets, tap Add, type 250, check the
+total says 1,250"), a report (steps, screenshot names, pass/fail, where it differed). Use a tiny sample APK you build
+or a public open-source one, not Attune. Write what needs the PX13 (emulator speed, USB phone). No Attune code.
+
+## Task 35 — Options page: Gmail support agent for Attune
+Branch `helper/support-agent-options`. Files: `mockups/support_agent_options.html`, `docs/HELPER_NOTES.md`.
+FULL_PLAN §8: reads and sorts, answers **only approved matches**, drafts the rest; **money, privacy, account and
+angry users always go to Ali**; hard ones to Ali, then Claude; a daily summary. Options: inbox look (list · board by
+kind · "Needs you" first); how an approved answer is shown before it goes (always ask · ask only the first 20 times ·
+never ask for exact matches); the daily summary (morning card · email to Ali · in the brief). Example: 40 emails in a
+day, counts per kind that add up. Nothing is sent from the page.
+
+## Task 36 — Support agent: the "always goes to Ali" checker (engine only, no sending, no Gmail)
+Branch `helper/support-rules`. Files: `app/sidecar/support/` (new: `rules.py`, `test_rules.py`), `docs/HELPER_NOTES.md`.
+Code that decides, before any model answer: does this email touch money (refund, charge, price, card, subscription),
+privacy (delete my data, export, password, login), the account, or is the writer angry → **always Ali**. Arabic
+(Egyptian + formal), English and mixed; HARD cases (typos, Arabizi like "flosy", emoji, quoted older mails, signatures,
+"not angry, just asking"). The rule must lean to safety: a missed money mail is worse than an extra one for Ali.
+Report misses and extra flags separately on 10,000 generated + held-out, and on 50 hand-written realistic ones.
+
+## Phase 5 — Power
+
+## Task 37 — Options page: the personal agent on Telegram / WhatsApp
+Branch `helper/personal-agent-options`. Files: `mockups/personal_agent_options.html`, `docs/HELPER_NOTES.md`.
+FULL_PLAN §8: always on, remembers Ali, works in the background, reachable on Telegram / WhatsApp. Research the
+official ways (Telegram Bot API; WhatsApp Business Platform: costs, a business number, rules), what passes through
+their servers (privacy: say it plainly), and a no-outside-server option (the phone app itself). Options: channel
+(Telegram · WhatsApp · the Super App phone app only · several); what it may do alone (nothing · read-only answers ·
+small tasks Ali listed); how it asks before acting. Example conversation in Egyptian Arabic about a crane booking.
+
+## Task 38 — Automation builder: the engine for "when X → do Y" in plain words (no screen)
+Branch `helper/automation-engine`. Files: `app/sidecar/automation/` (new), `docs/HELPER_NOTES.md`.
+FULL_PLAN §8 example: "When an RFQ email arrives → add it to the board → extract the data → remind me in 2 days."
+Build the safe core: a rule format (trigger, conditions, steps), a checker that refuses unsafe steps unless marked
+"asks Ali" (send, pay, delete, install), a **dry run** that shows exactly what would happen without doing it, a
+time engine for "in 2 days / every Sunday 9:00 / first working day of the month" using the app's Egyptian weekend
+and holidays (`app/tools` date maths), and an undo log. Tests: 10,000 generated rules + held-out (dry run = what a
+separate simple model of the rule expects; unsafe steps never run without the ask flag). The model turning Ali's
+words into a rule comes later (main session); write the exact format it must produce.
+
+## Task 39 — Options page: PC control (with an emergency stop)
+Branch `helper/pc-control-options`. Files: `mockups/pc_control_options.html`, `docs/HELPER_NOTES.md`.
+FULL_PLAN §12: least privilege, allowed apps and folders only, read-only by default, an **emergency stop key**,
+always asks before delete/send/pay/install/system settings. Research MIT/Apache ways to control Windows (UI
+Automation, keyboard/mouse, app scripting) and their risks. Options: what it may control (nothing until asked ·
+listed apps · everything with asks); how Ali watches (live view · step list · after-report); the stop key; how
+"allowed folders" are chosen. Example: "rename the 12 site photos in this folder by date" with the plan shown first.
+
+## Task 40 — Self-improving app: research note + options page
+Branch `helper/self-improve-options`. Files: `mockups/self_improve_options.html`, `docs/HELPER_NOTES.md`.
+FULL_PLAN §12: Git rollback for any code the app changes in itself; tests decide. Options: what it may change
+(nothing · its own skills and templates · small screen fixes · code, with Ali's OK each time); how a change is
+proven (all tests + its own new test); how Ali undoes it (one button = Git rollback). Write plainly what is risky.
+
+## Task 41 — Options page: the folder organizer (plan first, never deletes)
+Branch `helper/organizer-options`. Files: `mockups/organizer_options.html`, `docs/HELPER_NOTES.md`.
+FULL_PLAN §8: shows the plan first, keeps an undo log, **never deletes**. Options: by type · by date · by project/
+crane/site · Ali's own rules; how the plan is shown (tree before/after · list of moves); undo (one button · per move).
+Example: a messy Downloads folder of 60 files with sizes that add up.
+
+## Task 42 — Folder organizer engine (no screen)
+Branch `helper/organizer-engine`. Files: `app/sidecar/organizer/` (new), `docs/HELPER_NOTES.md`.
+Plan → apply → undo: a plan of moves only (never delete, never overwrite: "name (2).ext"), applied in one go with
+a log written first, undo puts every file back exactly (SHA-256 before = after). HARD cases: Arabic names, spaces,
+same names, long paths, read-only files, a file open elsewhere (skip and say so), a folder inside itself, links.
+10,000 random folders + held-out; a broken version that overwrites or deletes must be caught.
+
+## Phase 6 — Extras (one module at a time; Ali picks the order)
+
+## Task 43 — Options page: which extra comes first (a menu of modules)
+Branch `helper/extras-menu`. Files: `mockups/extras_menu.html`, `docs/HELPER_NOTES.md`.
+One page, one mini mock-up per module from FULL_PLAN §9.3, §9.5, §9.6, §9.7: interior-design studio (kitchen
+builder first), sign documents, video editing, language tutor (Turkish practice) + flashcards, idea inbox / diary,
+receipt scanner → Attune, food assistant (never pays), screen helper / clipboard magic, offline voice assistant.
+For each: what it does in one line, how long to build (honest), what it needs (PX13, a model, licences), and a
+checkbox to order them 1, 2, 3…. Mark one "Recommended first" with why.
+
+## Task 44 — Sign documents: the tamper seal + audit trail (engine only)
+Branch `helper/sign-seal`. Files: `app/sidecar/pdf/seal.py` + `test_seal.py` (new), `docs/HELPER_NOTES.md`.
+FULL_PLAN §9.6 (idea from SignuDoc, MIT): after signing, a SHA-256 fingerprint of the signed PDF and an audit trail
+(who, when, which pages); opening a changed file warns "changed after signing" and says roughly where (page). The PDF
+app already places signatures: don't change its screen. Tests: 10,000 random PDFs + held-out with random small
+edits (one letter, a page added, metadata only); every real change is caught, a plain re-save with no change is not
+called "changed" (say honestly if that can't be told apart). Legal note in HELPER_NOTES (Egypt: binding e-signatures
+go through licensed providers).
+
+## Task 45 — Kitchen builder: the cutting list by code (engine only)
+Branch `helper/kitchen-cutlist`. Files: `app/sidecar/design/` (new: `cutlist.py`, `test_cutlist.py`), `docs/HELPER_NOTES.md`.
+FULL_PLAN §9.7 A + PRINCIPLES §6: parametric units (base, wall, tall; width, height, depth, shelves, doors, drawers,
+board thickness, edge banding) → an exact cutting list (part, size, count, edge banding per side), totals (board area,
+sheets needed with a stated cutting rule, edge banding metres), exported to Excel (real formulas) and CSV. 100 %
+exact by code. Tests: 10,000 random kitchens + held-out vs a separate simple calculation; sizes in mm; HARD inputs
+(Arabic digits, "60 cm", "0.6 m", "600mm"). Sheet nesting may be a simple honest rule (say which).
+
+## Task 46 — Flashcards with spaced repetition (engine only)
+Branch `helper/flashcards-engine`. Files: `app/sidecar/learn/` (new), `docs/HELPER_NOTES.md`.
+FULL_PLAN §9.5 (like Anki; Turkish practice is Ali's first use). Pick a scheduler with a safe licence (FSRS has MIT
+implementations; check and pin), store cards in SQLite, due dates with Ali's time zone, import from a CSV and from a
+library page. Tests: 10,000 simulated study days + held-out (no card lost, due dates match a separate model, a card
+answered "again" comes back sooner). No screen.
+
+## Task 47 — Video editing: licence check first, then an options page
+Branch `helper/video-options`. Files: `mockups/video_options.html`, `docs/HELPER_NOTES.md`.
+FULL_PLAN §9.3 names FFmpeg. **FFmpeg is LGPL/GPL**, which our rules don't allow inside the app. Research honestly:
+an LGPL-only FFmpeg run as a separate program (what that means for selling the app), and MIT/Apache/BSD alternatives
+(and what they can't do). Write it plainly for Ali to decide. Then the options page: cut and join, silence removal,
+Arabic/English subtitles (the Transcriber already makes SRT), logo/music/text, resize per platform, compress; layouts
+(timeline · steps · "say what you want"). Example: a 3-minute site video → a 45-second post.
