@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Start with Windows: combined</title>
+<meta name="claude:search" content="Combined mock-up of the Super App setting Start with Windows (the whole app starts hidden by the clock, a Settings switch that asks first) with a What I understood list, plus a plain-words explanation of reading Excel files from the OneDrive folder on the laptop versus a Microsoft registration; checkboxes, notes and a copy bar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+
+
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.13));--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:130px}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:26px;margin:48px 0 4px;line-height:1.2}
+.gd,.lead{color:var(--mute);margin:0;max-width:80ch}
+button{font:inherit;cursor:pointer}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.fact b{display:block;font-size:20px}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:8px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:21px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold);white-space:nowrap;flex:none}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 8px;max-width:80ch}
+.nums{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.num{border:1px solid var(--line);background:var(--win);border-radius:10px;padding:6px 10px;font-size:13px}
+.num b{font-size:16px;margin-inline-end:4px}
+.num.good b{color:var(--teal)}.num.bad b{color:var(--coral)}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.oh input:focus-visible,#copy:focus-visible,.themes button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.dv{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.cap{font-size:12px;color:var(--mute);margin:0 0 4px}
+/* the app window */
+.w{display:grid;grid-template-columns:56px 170px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{grid-row:1/3;background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff}
+.sd{background:var(--side);color:#dcecea;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.sd .nb{background:#e9b949;color:#1a1406;border-radius:9px;text-align:center;padding:7px;font-weight:600}
+.sd small{color:#8fb3b0;margin-top:8px;font-size:12px}
+.sd span{padding:6px 8px;border-radius:7px}
+.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:14px;display:flex;flex-direction:column;gap:10px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}
+.st b{color:var(--teal)}
+/* the phone */
+.ph{border:8px solid #0b1a1e;border-radius:30px;background:var(--glow);overflow:hidden;font-size:12px;box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.ph .pt{display:flex;justify-content:space-between;padding:6px 14px 2px;font-size:11px;color:var(--mute)}
+.ph .pb{background:var(--win);margin:4px;border-radius:18px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{border:0;border-radius:9px;padding:6px 12px;min-height:32px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap;display:inline-flex;align-items:center}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#copy{min-height:44px}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:24px;max-width:90ch}
+.themes{display:flex;gap:6px;margin-top:14px}.themes button{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:4px 12px;min-height:34px}
+.themes button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:var(--gold)}
+table.m{border-collapse:collapse;font-size:14px;margin-top:16px;background:var(--win);border-radius:12px;overflow:hidden;width:100%;max-width:900px}
+table.m th,table.m td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:start}
+table.m th{font-weight:600;color:var(--mute);font-size:13px}
+.tw{overflow-x:auto}
+@media(max-width:1000px){.dv{grid-template-columns:minmax(0,1fr)}.ph{max-width:330px}}
+@media(max-width:860px){.w{grid-template-columns:48px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(max-width:600px){.mn{padding:10px}.ln{grid-template-columns:minmax(0,1fr);gap:0}}
+
+
+
+.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.ac{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:9px;font-size:12.5px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.ac h5{margin:0;font-size:13.5px;display:flex;align-items:center;gap:6px;justify-content:space-between}
+.lg{display:inline-flex;width:22px;height:22px;border-radius:6px;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700;flex:none}
+.pill{display:inline-block;border-radius:999px;padding:0 8px;font-size:11px;border:1px solid var(--line);white-space:nowrap}
+.pill.on{border-color:var(--teal);color:var(--teal)}.pill.ask{border-color:var(--gold);color:var(--gold)}.pill.off{color:var(--mute)}
+.r{display:flex;gap:6px;align-items:baseline}.r>b{min-width:44px;font-size:11.5px;color:var(--mute);font-weight:600}
+.priv{font-size:11.5px;color:var(--mute);border-top:1px dashed var(--line);padding-top:4px}
+.askc{border:2px solid var(--gold);border-radius:14px;background:var(--win);padding:12px;display:flex;flex-direction:column;gap:7px;font-size:13px;max-width:520px}
+.askc h4{margin:0;font-size:15px}
+.mail{background:var(--soft);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:3px;font-size:12.5px}
+.mail .k{color:var(--mute);display:inline-block;min-width:58px}
+.att{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:12px;background:var(--win);width:fit-content}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl th,.tbl td{padding:6px 7px;border-bottom:1px solid var(--line);text-align:start;white-space:nowrap}
+.tbl th{color:var(--mute);font-weight:600;font-size:11.5px}
+.tw2{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--win)}
+.tl{display:flex;flex-direction:column;gap:5px;font-size:12.5px}
+.tl div{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:4px 0}
+.chat{display:flex;flex-direction:column;gap:8px;font-size:13px}
+.me{align-self:flex-end;background:var(--gold2);border-radius:12px 12px 2px 12px;padding:7px 10px;max-width:80%}
+.bot{background:var(--soft);border-radius:12px 12px 12px 2px;padding:7px 10px;max-width:90%}
+.sx{font-size:11px;color:var(--mute)}
+.chk{font-size:13px;margin-top:8px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win)}
+.chk.ok{border-color:var(--teal)}.chk.bad{border-color:var(--coral);color:var(--coral)}
+.grp{display:flex;flex-direction:column;gap:8px}
+
+.steps{display:flex;flex-direction:column;gap:6px}
+.stp{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:start;font-size:12.5px}
+.stp i{font-style:normal;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:12px;background:var(--gold2);color:var(--gold)}
+.stp.done i{background:var(--teal2);color:var(--teal)}
+.stp.now{background:var(--soft);border-radius:10px;padding:6px}
+.fake{border:1px solid var(--line);border-radius:10px;padding:8px;background:light-dark(#f7f9fa,#0d1b20);font-size:12px;display:flex;flex-direction:column;gap:4px}
+.fake .bar{display:flex;gap:6px;align-items:center;color:var(--mute);font-size:11px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.hl{outline:2px solid var(--gold);outline-offset:2px;border-radius:6px;padding:0 4px}
+.inp{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-family:ui-monospace,monospace;font-size:12px;background:var(--win);overflow-wrap:anywhere}
+.sw{display:inline-flex;width:38px;height:22px;border-radius:999px;background:var(--line);position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff}
+.sw.on{background:var(--teal)}.sw.on::after{left:19px}
+.srow{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.tray{display:flex;gap:6px;justify-content:flex-end;align-items:center;font-size:11px;color:var(--mute);border-top:1px solid var(--line);padding-top:6px}
+.tray b{background:#946b00;color:#fff;border-radius:5px;padding:1px 5px}
+.u{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--win)}
+.u input{width:22px;height:22px;accent-color:#c99a1d;flex:none;margin-top:2px}
+.ulist{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.unote{display:block;width:100%;margin-top:6px;min-height:38px;font:15px/1.4 inherit;font-family:inherit;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.okrow{display:flex;gap:10px;align-items:center;margin-top:16px;padding:12px;border:2px solid var(--gold);border-radius:12px;background:var(--win);font-size:18px;font-weight:600}
+.okrow input{width:24px;height:24px;accent-color:#c99a1d}
+.plain{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:12px 14px;max-width:80ch}
+.plain p{margin:0 0 8px}
+.folder{font-family:ui-monospace,monospace;font-size:12px}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+<h1>Start with Windows: your picks combined</h1>
+<p class="lead">You picked <b>SA1</b> (the whole app starts hidden by the clock) and <b>ST1</b> (a switch in Settings that asks first). Below: the screens, <b>What I understood</b> to tick, and RG explained simply with an easier way for Excel.</p>
+<div class="themes" role="group" aria-label="Theme"><button data-th="auto">Auto</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div>
+<h2>A · Settings → Engine (ST1)</h2>
+<div class="dv" id="A"></div>
+<h2>B · At 08:31 when you sign in to Windows (SA1)</h2>
+<div class="dv" id="B"></div>
+<h2>What I understood</h2>
+<div class="ulist" id="ulist"></div>
+<label class="okrow"><input type="checkbox" data-c="OK"> OK: build exactly this</label>
+<textarea class="note" data-n="OK" placeholder="Anything else? (optional)" aria-label="Note for OK"></textarea>
+<h2>RG in plain words, and an easier way for Excel</h2>
+<div class="plain">
+<p><b>Why RG existed:</b> to open your files <i>on Microsoft's internet servers</i>, Microsoft wants every app to have an ID card from them (a “registration”, تسجيل). The app's maker (you) gets it once by filling a short form on Microsoft's website; it gives a code that goes into the app. RG was only about how the app helps you fill that form.</p>
+<p><b>The easier way for Excel:</b> if OneDrive is on your laptop, your OneDrive files are already copied there, in a folder like <span class="folder">C:\Users\Ali\OneDrive</span>. The Super App can read the Excel files from that folder like any file you open: <b>no registration, no sign-in, no internet</b>, and nothing leaves the laptop. Saving a new file there is the same as saving to that folder (it asks first, as always), and OneDrive uploads it as it does with any file.</p>
+<p><b>When registration is still needed:</b> only for things that live only online: Outlook mail, Gmail, Google Drive, WhatsApp. We do those later, and I will show you then with pictures.</p>
+</div>
+<div id="OD" class="grp"></div>
+<p class="sample">Sample: times, folder name and the 3 Excel files are made up. Start time (15 s after sign-in) and 3 retries are the values from Task 22's tested code.</p>
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<script>
+{
+function initPicks(KEY,hint){
+ let ans={};try{ans=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ans))}catch(e){}};
+ const ORDER=[...document.querySelectorAll("[data-c]")].map(e=>e.dataset.c);
+ document.querySelectorAll("[data-c]").forEach(el=>{el.checked=!!ans[el.dataset.c]?.on;el.addEventListener("change",e=>{const c=e.target.dataset.c;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()})});
+ document.querySelectorAll("[data-n]").forEach(el=>{el.value=ans[el.dataset.n]?.note||"";el.addEventListener("input",e=>{const c=e.target.dataset.n;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()})});
+ const pickText=()=>ORDER.filter(k=>ans[k]&&(ans[k].on||ans[k].note)).map(k=>(ans[k].on?k:k+" (note only)")+(ans[k].note?": "+ans[k].note.trim():"")).join("\n");
+ function bar(){const t=pickText();document.getElementById("picked").textContent=t||hint;document.getElementById("copy").textContent="Copy my picks"}
+ document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||"No picks yet";const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{document.getElementById("copy").textContent="Copied ✓";setTimeout(bar,1500)},show)}catch(e){show()}});
+ let th="auto";try{th=localStorage.getItem(KEY+"_theme")||"auto"}catch(e){}
+ const setTh=v=>{if(v==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.dataset.theme=v;document.querySelectorAll("[data-th]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.th===v)));try{localStorage.setItem(KEY+"_theme",v)}catch(e){}};
+ document.querySelectorAll("[data-th]").forEach(b=>b.addEventListener("click",()=>setTh(b.dataset.th)));setTh(th);bar();
+}
+const optHTML=(c,title,rec,desc,desk,ph)=>`<div class="opt"><div class="oh"><label><input type="checkbox" data-c="${c}"> <span class="code">${c}</span> ${title}</label>${rec?'<span class="rec">Recommended</span>':""}</div><p class="od">${desc}</p><div class="dv"><div><p class="cap">Desktop</p>${desk}</div><div><p class="cap">Phone (390 px)</p>${ph}</div></div><textarea class="note" data-n="${c}" placeholder="Note on ${c} (optional)" aria-label="Note for ${c}"></textarea></div>`;
+const win=(side,main,status="Engine <b>ready</b>")=>`<div class="w"><div class="rl"><i style="background:#946b00">S</i></div><div class="sd"><span class="nb">+ New session</span>${side}</div><div class="mn">${main}</div><div class="st"><span>${status}</span></div></div>`;
+const phone=(inner)=>`<div class="ph"><div class="pt"><span>09:10</span><span>Super App</span></div><div class="pb">${inner}</div></div>`;
+const side=`<span>Today</span><span>Chats</span><span class="on">Settings</span>`;
+const sw=(on)=>`<div class="srow"><div><b>Start with Windows</b><br><span class="sx">${on?"On · the app starts hidden by the clock when you sign in":"Off · the engine starts when you open the app"}</span></div><span class="sw${on?" on":""}"></span></div>`;
+const ask=`<div class="askc"><h4>Start the Super App with Windows?</h4><span>This adds one entry to Windows: the task <b>Super App</b>, for your user only (no administrator). It starts the app hidden by the clock 15 s after you sign in. If it stops, Windows tries again up to 3 times.</span><span class="sx">Turning it off removes exactly this entry and nothing else.</span><div class="btns"><span class="btn">Add it</span><span class="btn g">Not now</span></div></div>`;
+document.getElementById("A").innerHTML=`<div><p class="cap">Desktop</p>${win(side,`<div class="ac"><b>Engine</b>${sw(false)}</div>${ask}`)}</div><div><p class="cap">Phone (390 px)</p>${phone(`<span class="sx">The phone shows the laptop's state only:</span><div class="ac"><b>Laptop engine</b><span><span class="pill on">ready</span> · started with Windows at 08:31</span></div>`)}</div>`;
+document.getElementById("B").innerHTML=`<div><p class="cap">Desktop</p>${win(side,`<div class="ac"><div class="steps"><div class="stp done"><i>1</i><span>08:31 you sign in · 08:31:15 Windows starts <b>Super App</b> hidden</span></div><div class="stp done"><i>2</i><span>The engine loads your main model in the background (icon: <b>starting…</b>)</span></div><div class="stp done"><i>3</i><span>Icon by the clock: <b>ready</b> · Ctrl+Alt+Space answers at once · click the icon to open the window</span></div></div><div class="tray"><span>EN</span><span>📶</span><b>S</b><span>08:32</span></div></div>`)}</div><div><p class="cap">Phone (390 px)</p>${phone(`<div class="ac"><b>Laptop engine</b><span><span class="pill on">ready</span></span></div>`)}</div>`;
+const U=[
+ ["U1","Settings → Engine gets a switch “Start with Windows”, off at first."],
+ ["U2","Turning it on first shows exactly what will be added (one task named “Super App”, your user only, no administrator, starts 15 s after you sign in, Windows retries up to 3 times) with Add it / Not now."],
+ ["U3","When it is on: at sign-in the whole app starts with no window, only its icon by the clock; the engine loads your main model; Ctrl+Alt+Space works at once. Clicking the icon opens the window."],
+ ["U4","Turning it off removes exactly that one entry, nothing else."],
+ ["U5","If your company's Windows blocks such tasks, the app uses Windows' start-up list instead (same question first) and tells you which one it used."],
+ ["U6","The icon by the clock says “starting…” while the model loads, then “ready”. The phone shows the same."]];
+document.getElementById("ulist").innerHTML=U.map(([c,t])=>`<div class="u"><input type="checkbox" data-c="${c}" aria-label="${c}"><div style="flex:1"><b class="code">${c}</b> ${t}<textarea class="unote" data-n="${c}" placeholder="Note on ${c} (optional)" aria-label="Note for ${c}"></textarea></div></div>`).join("");
+const files=[["Price list 2026.xlsx","Cranes, Rates","2 Dec"],["Crane papers.xlsx","Papers","28 Nov"],["Fuel log.xlsx","Dec","8 Dec"]];
+const od=`<div class="ac"><h5><span style="display:flex;gap:6px;align-items:center"><span class="lg" style="background:#0f7b3e">X</span>Excel and files on OneDrive</span><span class="pill on">reading the folder</span></h5><span class="sx">Folder on this laptop: <span class="folder">C:\\Users\\Ali\\OneDrive</span> · no sign-in · nothing sent</span>${files.map(f=>`<div class="r"><b>📗</b><span>${f[0]} <span class="sx">· sheets ${f[1]} · changed ${f[2]}</span></span></div>`).join("")}<div class="btns"><span class="btn g">Choose another folder…</span></div></div>`;
+const OD=[
+ ["OD1","Excel: read the OneDrive folder on the laptop",1,"No registration. The app finds your OneDrive folder (or you choose it), reads the Excel files there and can answer from them with the cell it used. Works with no internet. Registration waits until we do Outlook or Gmail.",win(side.replace("Settings","Connections"),od),phone(od)],
+ ["OD2","Excel through Microsoft's internet (registration first)",0,"The way RG described: one registration by you, then “Sign in with Microsoft”. Needed only if your Excel files are not synced to this laptop.",win(side.replace("Settings","Connections"),`<div class="ac"><b>Excel and files on OneDrive</b><span class="sx">Needs the one-time Microsoft registration (about 5 minutes, with the guide), then Sign in with Microsoft.</span><div class="btns"><span class="btn">Start the guide</span></div></div>`),phone(`<div class="ac"><b>Excel on OneDrive</b><span class="sx">Registration first</span></div>`)]];
+document.getElementById("OD").innerHTML=OD.map(([c,t,r,d,a,b])=>optHTML(c,t,r,d,a,b)).join("");
+initPicks("start_windows_combined","Tick U1–U6 and OK, pick OD1 or OD2, then press Copy.");
+}
+</script>
+</body>
+</html>
