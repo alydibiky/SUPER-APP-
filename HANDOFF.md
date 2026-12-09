@@ -15,6 +15,42 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-09 (50) — Sign documents built (Ali's OK on the combined page: SD1–SD6 + SD-OK)
+- **Done (branch `ccr-21df769a-tg6aii`, not on main):**
+  - `app/sidecar/pdf/signing.py` on the seal engine: records in `<store>/signed/`, this laptop's key, which signed
+    document a PDF is (exact file → most page fingerprints in common → same name), "before signing" for the unsigned
+    original, the signature line chosen from "Signature / التوقيع…", the record page HTML.
+  - `pdf_app.py`: ops `sign_spot`, `sign_check` (several files), `sign_record`. Save records a signing when there are
+    signature marks ("(signed).pdf", `record_page` tick). Open returns `signed` for the line at the top.
+  - Rust `pdf_app.rs` allows the new ops (+ test).
+  - Screen: `src/sign.ts` + `PdfScreen.tsx` (Sign panel with Draw / Photo of paper / Type, kept list, law line;
+    "Put it there?"; drag + resize; record tick; green/coral line + "Open the signed copy" + record table; Check
+    PDFs from the empty screen and ⋯). Phone: Files → "Signature for the laptop" (draw or photo, sent as a file).
+  - Two older bugs found and fixed in their shared place, each with a test:
+    - a second save overwrote the first "(edited)" copy (`pdf_notes.out_name` now takes the tag);
+    - Save within 0.5 s of a change saved the copy without it (`flushKeep`, also before "add to library" and "Ask").
+  - Tests:
+    - match 10,000 (seed 20261209) + held-out 10,000 (4242017): 0 wrong, 270 shapes;
+    - placements 10,000 + 10,000: 0 wrong;
+    - photos (vitest, SIGN_N=10000 + seeds 31337, 4711): 0 wrong;
+    - mutants caught;
+    - a real save/open/check with the browser engine;
+    - pytest app/sidecar/pdf 28 passed (PDF_BROWSER set);
+    - vitest 371 passed;
+    - cargo `pdf_app` 7 passed;
+    - screenshots + checks `scripts/shot_sign.cjs` (light/dark, 1280/390, phone), `shot_pdf_app`, `shot_mobile`,
+      `shot_ink` all pass.
+- **Not done / blocked:**
+  - Dropping files onto Check PDFs: dropped files go to the chat's attach desk today, so for now Ali picks files.
+  - The PX13 run (Edge printing the record page; Segoe Script for typed signatures; this container has no
+    handwriting font).
+  - `tests/licences.test.ts` fails 2 on this branch **before and after** this work: the other session's Jais-ASR
+    commit 8207e0b added two llama.cpp-fork parts, and the test still expects one. That session's area; not changed
+    here.
+- **Waiting on Ali:** "OK merge" for this branch to main (then a Windows run).
+- **Next step:** Ali's OK merge → merge + Windows build. Then the next extra from Ali's Task 43 order.
+- **Lesson:** Lesson 107 — Signing a PDF, and knowing later if it was changed.
+
 ### 2026-12-09 (49) — Ali: "I want u to finish the tasks": helper Tasks 37–47 (Phases 5 and 6) done here
 - **Done (branch `ccr-21df769a-tg6aii`, not on main):** 5 engines, each with 10,000 cases + a held-out seed (0 wrong)
   and broken versions that the tests catch. No screens yet: screens wait for Ali's picks.

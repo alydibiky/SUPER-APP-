@@ -25,6 +25,8 @@ export interface FileView { id: string; name: string; size: number }
 export interface Opened {
   ok: boolean; sha: string; name: string; pages: PageInfo[]; toc: Toc[]; fields: Field[]; layout: (PageLayout | null)[];
   notes: Note[]; marks: Mark[]; saved: string;
+  /** SD4: how this PDF compares with a document signed in this app (null: not one) */
+  signed?: import("./sign").SignedState | null;
 }
 export interface Rendered { img: string; px: number[]; scale: number }
 export interface Hit { page: number; text: string; rects: number[][] }
@@ -283,6 +285,7 @@ function seed(): void {
     marks: [{ id: "h1", kind: "highlight", page: 0, color: "#facc15", rects: L.sentences[2].rects.map((r) => [...r]) }],
   };
 }
+const PV_REC = { rid: "r1", name: "KOC permit (signed).pdf", at: "2026-12-08T10:41:05", who: "Ali", pages: [1], id: "k" };
 function preview(op: string, ids: string[], args: Record<string, unknown>): Answer {
   seed();
   const key = ids[0] === "k" ? "k" : ids[0] === "q" ? "q" : "m";
@@ -294,8 +297,16 @@ function preview(op: string, ids: string[], args: Record<string, unknown>): Answ
       const k = kept[key] ?? { notes: [], marks: [] };
       return { ok: true, sha: key.repeat(64), name: d.name, pages: d.pages.map((p) => ({ w: p.w, h: p.h, turn: 0 })), toc: key === "m" ? [{ title: "7.3 Load chart, main boom", page: 0, level: 0 }, { title: "7.4 Outriggers", page: 1, level: 0 }] : [],
         // like a large PDF (Task 12): only the first page and the notes' pages are read at open; the screen asks for the rest
-        fields: d.fields, layout: layoutOf(d).map((L, i) => (i === 0 || k.notes.some((n) => n.anchor.page === i) ? L : null)), notes: k.notes, marks: k.marks, saved: key === "m" ? "2026-12-07T18:12:00" : "" };
+        fields: d.fields, layout: layoutOf(d).map((L, i) => (i === 0 || k.notes.some((n) => n.anchor.page === i) ? L : null)), notes: k.notes, marks: k.marks, saved: key === "m" ? "2026-12-07T18:12:00" : "",
+        // SD4 example: the permit was signed here on 08-12-2026; the quote is the copy changed on page 1 after signing
+        signed: key === "k" ? { state: "same", record: PV_REC } : key === "q" ? { state: "changed", pages_changed: [1], pages_added: 0, pages_removed: 0, record: { ...PV_REC, rid: "r2", name: "Q-2026-114 (signed).pdf", id: "made" } } : null };
     }
+    case "sign_spot": { const p = d.pages.length - 1, pg = d.pages[p]; return { ok: true, spot: { page: p, rect: [pg.w - 230, pg.h - 170, pg.w - 80, pg.h - 126], label: "signature" } }; }
+    case "sign_check": return { ok: true, files: ids.map((id) => ({ name: DOCS[id === "k" ? "k" : id === "q" ? "q" : "m"].name,
+      ...(id === "k" ? { state: "same", record: PV_REC } : id === "q" ? { state: "changed", pages_changed: [1], pages_added: 0, pages_removed: 0, record: { ...PV_REC, name: "Q-2026-114 (signed).pdf" } } : { state: "not_signed" }) })) };
+    case "sign_record": return { ok: true, record: key === "m" ? null : { ...PV_REC, pages_total: d.pages.length, lines: [
+      { n: 1, at: "2026-12-08T10:40:12", what: "created", who: "Ali", pages: [] }, { n: 2, at: "2026-12-08T10:41:05", what: "signed", who: "Ali", pages: [1] },
+      { n: 3, at: "2026-12-09T09:12:40", what: "verified", who: "Ali", pages: [] }] } };
     case "layout_pages": { const all = layoutOf(d); return { ok: true, pages: Object.fromEntries((args.pages as number[]).filter((p) => p < all.length).map((p) => [String(p), all[p]])) }; }
     case "render": { const s = Number(args.scale ?? 1.5); const p = d.pages[Number(args.page ?? 0)]; return { ok: true, img: svgPage(d, Number(args.page ?? 0), s), px: [p.w * s, p.h * s], scale: s }; }
     case "thumbs": return { ok: true, thumbs: d.pages.map((_, i) => svgPage(d, i, 0.2)), pages: d.pages.length };
@@ -305,7 +316,11 @@ function preview(op: string, ids: string[], args: Record<string, unknown>): Answ
       return { ok: true, hits };
     }
     case "keep": { const data = args.data as { notes: Note[]; marks: Mark[] }; kept[key] = data; return { ok: true, notes: data.notes.length, marks: data.marks.length }; }
-    case "save": return { ...made(stem + " (edited).pdf"), steps: ["notes", "marks"] };
+    case "save": {
+      const signs = (kept[key]?.marks ?? []).filter((m) => m.kind === "sign").map((m) => m.page + 1);
+      return signs.length ? { ...made(stem + " (signed).pdf"), steps: ["marks", ...(args.record_page ? ["record_page"] : []), "signed"], signed: { rid: "r9", pages: [...new Set(signs)] } }
+        : { ...made(stem + " (edited).pdf"), steps: ["notes", "marks"] };
+    }
     case "to_word": return { ...made(stem + " (Word).docx"), same: true, rounds: 2, pages_src: d.pages.length, pages_out: d.pages.length,
       pages: d.pages.map((_, i) => ({ page: i + 1, lines: 6, found: 6, ok: true, max_dy: i ? 0.4 : 0.8, max_width: 99.4 })) };
     case "to_excel": return { ...made(stem + " (Excel).xlsx"), tables: 1, formulas: 4, check: { ok: true, cells: 12, wrong: [] } };

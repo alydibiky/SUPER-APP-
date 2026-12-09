@@ -5121,3 +5121,65 @@ Take 3 photos on the phone (once the APK is on it). Type the site "Test yard" an
    the answer before running `cargo test --test action_gate`.
 6. **Terms:** plan / خطة · approve once / موافقة مرة واحدة · look-alike address / عنوان شبه الأصلي (تقليد) ·
    sub-domain / نطاق فرعي · https / اتصال مشفّر · credential store / خزنة الباسوردات بتاعة ويندوز
+
+## Lesson 107 — Signing a PDF, and knowing later if it was changed (توقيع ملف PDF، وتعرف بعدين لو اتغيّر)
+
+*Ali's combined page SD1–SD6 + SD-OK (2026-12-09), built on the seal engine of Lesson 101.*
+
+1. **Analogy:** when you sign a paper contract, you initial every page, and the office keeps a photocopy in its file.
+   Later, if someone hands you "the contract", you lay it next to the photocopy page by page: same, or page 2 is
+   different. **Real:** when you save a signed copy, the app keeps a *fingerprint* (بصمة) of every page, plus a record
+   line "signed, by Ali, when, which pages" locked with this laptop's own key. The record is kept in the app's data
+   (`signed/<id>.json`), never inside the PDF. Opening a PDF, or picking several in **Check PDFs**, compares it page
+   by page: green **Same as signed**, coral **Changed after signing: page N**, or "not one you signed". A plain re-save
+   (other compression, a new title) keeps the same pages, so it is *not* called changed.
+2. **Key code** (`app/sidecar/pdf/signing.py`):
+   ```python
+   for r in recs:
+       if r.get("source") == fp:                      # the unsigned original → "before signing", not "changed"
+           return {"state": "before_signing", ...}
+   shared = len(set(mine) & set(theirs))              # page fingerprints in common
+   need = max(1, (min(len(mine), len(theirs)) + 1) // 2)
+   if shared < need: continue                         # under half the pages in common: not this document
+   kk = (shared, same_place, at)                      # most pages in common wins; then same order; then newest
+   ...
+   if n is not None or len(rec["trail"]) < lines:     # the record edited by hand → it can't vouch for anything
+       return {"state": "trail_broken", ...}
+   ```
+   On the screen (`app/desktop/src/sign.ts`): `inkOnly()` removes the paper from a photo. It takes the paper's
+   brightness from the photo's edges, keeps anything clearly darker as ink, and treats see-through pixels as white
+   paper (the phone's drawing). `fitIn` / `moveRect` / `sizeRect` place, move and resize a signature, never off the
+   page and never squashed.
+3. **Safety:**
+   - Save always makes a new copy, and "(signed 2)" never overwrites "(signed)". That overwrite was an older bug, found
+     today and fixed in `out_name`, the one shared naming function.
+   - Pressing Save within half a second of a change used to save the copy without it. Also found today; Save now
+     first keeps the waiting change (`flushKeep`), and a screenshot check saves at once to prove it.
+   - The signature line is only *suggested* ("Put it there?"); nothing is placed without Ali's tap.
+   - The law line says plainly that this is not a licensed e-signature.
+   - Honest limit: someone with the laptop's files and the key could rewrite a record. The key catches edits by hand,
+     not that.
+   - Tests:
+     - 10,000 match cases (seed 20261209) + 10,000 held-out (4242017): **0 wrong**, 270 shapes. They cover the signed
+       copy; edits (re-save, title only, one letter or digit, a page added, removed or turned, a note); the
+       record-page copy; the original; an unrelated PDF; a record edited by hand. HARD names (Arabic, upper case,
+       extra spaces, "(signed 2)", renamed).
+     - 10,000 + 10,000 signature-line placements: 0 wrong.
+     - Screen: 10,000 HARD photos (grey paper, shadow, grain, pencil, phone drawings) + a held-out seed: 0 wrong.
+     - Mutants caught: no "before signing"; exact-bytes only; the record not checked; the first line instead of the
+       last; a fixed ink cut; see-through read as black.
+     - Two generator mistakes were corrected openly: a true tie between two signed versions of the same contract
+       accepts either one.
+4. **How it looks:** `docs/img/sign_placed_light_1280.png` (the signature put on the found line, with its move box and
+   resize corner), `sign_same_*` (green line + record), `sign_changed_*` (coral line + "Open the signed copy"),
+   `sign_check_*`, `sign_panel_*`, `sign_phone_*`.
+   ```
+   Sign → "Signature line found on page 2. Put it there?" → [Put it there] → drag / resize → Save
+        → contract (signed).pdf  +  record kept in the app  (+ record as last page if ticked)
+   Open later → ✓ Same as signed (08-12-2026)   |   ⚠ Changed after signing: page 1  [Open the signed copy]
+   ```
+5. **Practice task:** in `test_signing.py`, run `python3 -I test_signing.py match 1 300`. Then, in `_stem`, delete
+   `" ".join(...split())` and run it again. Which HARD names stop matching, and why?
+6. **Terms:** signature / توقيع · fingerprint (hash) / بصمة · seal / ختم · signing record / سجل التوقيع ·
+   held-out set / اختبار على بيانات جديدة · threshold / حد فاصل · transparent / شفاف ·
+   licensed provider / جهة توقيع إلكتروني مرخّصة

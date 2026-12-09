@@ -50,6 +50,33 @@
 .signpad { width: 100%; aspect-ratio: 3 / 1; background: #fff; border: 1px dashed var(--line); border-radius: 8px; touch-action: none; }
 .savedsign { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
 .savedsign img { height: 34px; background: #fff; border-radius: 4px; }
+/* ✍ Sign documents (SD1–SD6): green = same as signed, coral = changed after signing */
+.signhow { display: flex; flex-wrap: wrap; gap: 6px; }
+.signmade { display: flex; align-items: center; gap: 10px; }
+.signmade img { max-height: 54px; max-width: 70%; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 4px; }
+.signlist { display: grid; gap: 6px; }
+.savedsign > button.grow { display: flex; align-items: center; gap: 8px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; text-align: start; }
+.signlaw { border-inline-start: 3px solid var(--acc); padding: 4px 8px; background: var(--acc2); border-radius: 6px; }
+.filepick { display: inline-block; cursor: pointer; }
+.signedline { padding: 7px 12px; font-size: 13px; border-bottom: 1px solid var(--line); }
+.signedline .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.signedline .row > .grow { flex: 1 1 240px; } /* a phone: the words get the whole line, the links go under them */
+.signedline.ok { background: color-mix(in srgb, var(--okg) 13%, transparent); color: var(--okg); }
+.signedline.bad { background: color-mix(in srgb, var(--coral) 13%, transparent); color: var(--coral); }
+.signedline.plain { background: var(--soft); }
+.signedline .link { color: inherit; text-decoration: underline; }
+.signrec { border-collapse: collapse; margin-top: 6px; color: var(--ink); }
+.signrec th, .signrec td { text-align: start; padding: 3px 10px 3px 0; border-bottom: 1px solid var(--line); }
+.signrec th { color: var(--mute); font-weight: 500; }
+.pdfspot, .pdfsigntick { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 7px 12px; font-size: 13px; border-bottom: 1px solid var(--line); background: var(--acc2); }
+.pdfsigntick { background: transparent; cursor: pointer; }
+.pdfcheck { margin: 12px; display: grid; gap: 8px; }
+.checkrows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.checkrows li { display: grid; gap: 2px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); }
+.checkrows li.ok > span:first-of-type { color: var(--okg); }
+.checkrows li.bad > span:first-of-type { color: var(--coral); }
+.signhandle rect { fill: none; stroke: var(--acc); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.signhandle rect.corner { fill: var(--acc); stroke: #fff; stroke-dasharray: none; cursor: nwse-resize; }
 .pdfside .score ul { padding-inline-start: 0; }
 .pdfside .warn { color: var(--amb); }
 .pdfside hr { border: 0; border-top: 1px solid var(--line); width: 100%; }

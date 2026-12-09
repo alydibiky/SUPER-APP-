@@ -479,12 +479,13 @@ def save_notes(store_dir: str, sha: str, data: dict) -> None:
 
 
 # ---------------------------------------------------------------- saving a new copy with the notes in the margin
-def out_name(src: str, out_dir: str) -> str:
+def out_name(src: str, out_dir: str, tag: str = "notes") -> str:
+    """A new name that is not taken yet: "<name> (<tag>).pdf", then "(<tag> 2)", "(<tag> 3)"… (never overwrites)."""
     base = os.path.splitext(os.path.basename(src))[0]
-    k, cand = 1, os.path.join(out_dir, base + " (notes).pdf")
+    k, cand = 1, os.path.join(out_dir, f"{base} ({tag}).pdf")
     while os.path.exists(cand):
         k += 1
-        cand = os.path.join(out_dir, f"{base} (notes {k}).pdf")
+        cand = os.path.join(out_dir, f"{base} ({tag} {k}).pdf")
     return cand
 
 
