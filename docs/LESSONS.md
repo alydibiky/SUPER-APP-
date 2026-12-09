@@ -4928,3 +4928,144 @@ Take 3 photos on the phone (once the APK is on it). Type the site "Test yard" an
    before running `cargo test --test action_gate`.
 6. **Terms:** gate / بوابة · least privilege / أقل صلاحية لازمة · emergency stop / زرار الوقوف الفوري ·
    fingerprint (hash) / بصمة الملف · read-only / قراية بس · path traversal ("..") / الخروج من الفولدر بـ ".."
+
+## Lesson 100 — A seal on a signed PDF, and a diary that can't be rewritten (ختم على الـPDF الممضي، ودفتر محدش يقدر يغيّره)
+
+*Helper Task 44, built by the main session (2026-12-09). Engine only: the PDF app's screen is unchanged.*
+
+1. **Analogy:** after a contract is signed, a notary stamps every page and writes in a bound book "Ali signed pages 3
+   and 7 at 10:42". If someone swaps page 5 later, its stamp no longer matches. If someone tears a line out of the book,
+   the numbering breaks. **Real:** `app/sidecar/pdf/seal.py` takes a **fingerprint** (SHA-256) of the whole file and
+   of each page's real content. `check()` says: `same`, `resaved` (saved again, nothing changed), `metadata_only`
+   (only the title or author changed), `changed` (with the page numbers and pages added or removed), or `unreadable`.
+   The **audit trail** is a list of lines (created, signed, viewed, sent, verified). Each line carries a key-signed
+   fingerprint (HMAC) of itself and the line before it, so a line changed, removed or cut off the end is caught.
+2. **Key code:**
+   ```python
+   if fingerprint(data) == sealed["file"]:           # byte-for-byte the same file
+       return {"state": "same", ...}
+   now = seal(data)                                  # a fingerprint per page, from its real content
+   changed = [i + 1 for i in range(min(len(a), len(b))) if a[i] != b[i]]   # which pages differ (1 = first)
+   added, removed = max(0, len(b) - len(a)), max(0, len(a) - len(b))
+   if not changed and not added and not removed:     # pages identical: only a re-save or the title changed
+       state = "resaved" if now["meta"] == sealed["meta"] else "metadata_only"
+   ```
+3. **Safety:** a re-save is not called "changed" (that would teach Ali to ignore the warning). Honest limit: a page that
+   only *moved* is reported as changed where it now differs. The trail's key stays on the laptop; `compare_digest`
+   compares signatures without leaking timing. **Legal:** in Egypt, fully binding e-signatures go through licensed
+   providers; this seal is for everyday agreements, and it proves *change*, not *identity*.
+4. **How it looks:** no screen yet. Flow: `sign → seal + trail line "signed p.3,7" → later open → check → "Changed
+   after signing: page 5"`.
+5. **Practice task:** in `test_seal.py`, make a PDF with 3 pages, seal it, add one page, and predict what `check()`
+   returns before you run it.
+6. **Terms:** fingerprint (hash) / بصمة · audit trail / سجل المراجعة · tamper / تلاعب · HMAC / بصمة بمفتاح سري ·
+   metadata / بيانات الملف (العنوان والمؤلف)
+
+## Lesson 101 — Flashcards that come back at the right time (كروت مذاكرة بترجعلك في الوقت الصح)
+
+*Helper Task 46, built by the main session (2026-12-09). Engine only; Turkish practice is the first use.*
+
+1. **Analogy:** a teacher who sees you forgot a word and asks it again tomorrow, but asks a word you know well only
+   next month. **Real:** `app/sidecar/learn/cards.py` keeps cards in a small database (SQLite) and uses **FSRS**
+   (py-fsrs 6.3.0, MIT, vendored and pinned) to work out each card's next date. Days follow Cairo time, summer time
+   included (tzdata). Cards come from a CSV (comma, semicolon or tab; English, Arabic or Turkish headers) or from a
+   library page; every answer is saved with the card's state before it, so **undo** puts it back exactly.
+2. **Key code:**
+   ```python
+   before = self.db.execute("SELECT state FROM cards WHERE id=?", (cid,)).fetchone()
+   new, _ = self.s.review_card(Card.from_json(before[0]), RATINGS[rating], utc(now))  # FSRS picks the next date
+   with self.db:                                    # both writes happen, or neither
+       self.db.execute("UPDATE cards SET state=?, due=? WHERE id=?", (new.to_json(), new.due.isoformat(), cid))
+       self.db.execute("INSERT INTO reviews(card, rating, at, before) VALUES(?,?,?,?)", (..., before[0]))
+   ```
+3. **Safety:** no card is lost (the test counts them every day); "again" always comes back sooner than "good";
+   fuzzing is off so dates are exact and testable; times are stored in UTC and shown in Cairo time, so the 1-hour
+   summer-time jump can't skip or double a day. All data stays on the laptop.
+4. **How it looks:** no screen yet. Flow: `CSV / book page → cards → "due today: 12" → again · hard · good · easy`.
+5. **Practice task:** import a 3-line CSV of Turkish words, answer one "again" and one "easy", and compare their `due`.
+6. **Terms:** spaced repetition / التكرار المتباعد · scheduler / مُجدوِل · due date / ميعاد المراجعة ·
+   time zone / المنطقة الزمنية · transaction / عملية واحدة يا تتم كلها يا لأ
+
+## Lesson 102 — A kitchen cutting list worked out by code (قايمة التقطيع للمطبخ بالكود)
+
+*Helper Task 45, built by the main session (2026-12-09). Engine only; the kitchen builder screen comes later.*
+
+1. **Analogy:** a carpenter's notebook: for each cabinet, the sides, bottom, shelves and doors with exact sizes, then
+   how many boards to buy. **Real:** `app/sidecar/design/cutlist.py` turns units (base, wall, tall; width, height,
+   depth, shelves, doors, drawers) into parts, joins identical parts, and adds up per material: board area, **sheets
+   to buy** and **edge banding metres**. It writes a CSV and an Excel file whose totals are real formulas. Inputs can be
+   written "60 cm", "0.6 m", "٦٠٠ مم" or "600mm".
+2. **Key code:**
+   ```python
+   t["area_m2"] += p["length"] * p["width"] * p["count"] / 1_000_000          # mm² → m²
+   t["band_m"] += (p["band_l"] * p["length"] + p["band_w"] * p["width"]) * p["count"] / 1000
+   t["sheets"] = math.ceil(t["area_m2"] * WASTE / (SHEET[0] * SHEET[1] / 1_000_000))  # +15 %, round up
+   t["band_buy_m"] = t["band_m"] + t["edges"] * EDGE_TRIM / 1000              # 20 mm extra per edge to trim
+   ```
+   Exact fractions (`Fraction`), not decimals, so nothing is off by 0.01.
+3. **Safety:** every rule is a stated constant at the top (board 18 mm, back 3 mm, door gap 3 mm, sheet 2440 × 1220,
+   15 % waste). Honest limit: sheets are "area + 15 %, rounded up", not a real nesting layout, and the file says so.
+   The Excel file was checked by the app's own formula checker against the code's totals.
+4. **How it looks:** no screen yet. Excel: one sheet per material; columns part, length, width, count, band long, band
+   short; totals at the bottom as formulas.
+5. **Practice task:** a 60 cm base unit with 1 shelf and 2 doors: write down its parts by hand, then run `cutlist()`.
+6. **Terms:** cutting list / قايمة التقطيع · edge banding / الشريط (الحرف) · sheet / لوح · waste allowance / نسبة
+   الهالك · formula / معادلة
+
+## Lesson 103 — Tidying a folder without ever losing a file (ترتيب فولدر من غير ما يضيع ولا ملف)
+
+*Helper Task 42, built by the main session (2026-12-09). Engine only; the screen waits for Ali's picks.*
+
+1. **Analogy:** before moving house, you write a list "box 3 → kitchen". You write the list *first*, so if the power
+   goes out halfway you know what moved. You never throw anything out, and if the kitchen already has a "pan" you
+   label yours "pan (2)". **Real:** `app/sidecar/organizer/organizer.py`: `plan()` lists moves only; `apply()` writes
+   the log to disk **before** moving anything and after every move; `undo()` puts each file back only if its
+   fingerprint (SHA-256) still matches.
+2. **Key code:**
+   ```python
+   _write(log_path, log)                     # the log is on disk before anything moves
+   if st.st_size != m["size"] or st.st_mtime_ns != m["mtime_ns"]:
+       m["state"], m["why"] = "skipped", "changed since the plan"
+   ...
+   os.link(src, dst)     # makes the new name; refuses if the name exists → never overwrites
+   os.unlink(src)        # only then the old name goes (Windows: rename, which also refuses)
+   ```
+3. **Safety:** never deletes, never overwrites ("name (2).ext", ignoring upper/lower case like Windows). Skips with a
+   plain reason: gone, changed since the plan, open in another program, name taken, a link. Undo keeps a file where it
+   is if something else now has its old name, and says so. 3 broken versions are caught by the test (one overwrites,
+   one whose undo overwrites, one that deletes small duplicate files).
+4. **How it looks:** the options page (60 files, 900.0 MB): https://claude.ai/artifact/9U56s4NA4YzATRQ5HDEXbc
+5. **Practice task:** plan a folder with `a.pdf` and `A.PDF` going to the same place; predict the two new names.
+6. **Terms:** plan / خطة · undo log / سجل الرجوع · overwrite / الكتابة فوق ملف · hard link / رابط تاني لنفس الملف ·
+   fingerprint / بصمة
+
+## Lesson 104 — "When X happens, do Y", safely (لما يحصل كذا، اعمل كذا… بأمان)
+
+*Helper Task 38, built by the main session (2026-12-09). Engine only; the AI that turns Ali's words into a rule comes later.*
+
+1. **Analogy:** instructions for an office assistant: "When an RFQ email arrives, put it on the board, copy the
+   details, remind me in 2 days. If it needs sending money or emailing a customer, ask me first." **Real:**
+   `app/sidecar/automation/automation.py`: a rule is `when` + `if` + `do` steps. `check()` refuses a rule where a risky
+   step (send, pay, delete, install, post) isn't marked "asks Ali". `dry_run()` shows each step in plain words without
+   doing it. `Clock` knows Egypt's Friday–Saturday weekend and the holidays (taken from the app's one date engine in
+   `app/tools`, checked by a sync test). `undo()` reverses what it can and says plainly what it can't.
+2. **Key code:**
+   ```python
+   if check(rule): raise ValueError("this rule can't run: ...")       # unsafe rules never start
+   for i, s in enumerate(rule["do"], 1):
+       line = describe(s, event, clock)                                # the same words the dry run showed
+       if s["step"] in ASKS:                                           # send, pay, delete, install, post
+           if s.get("asks_ali") is not True or ask(line) is not True:
+               log.append({..., "state": "not done (you said no)"}); continue
+       undo_info = do(s, event, when)                                  # only now does anything happen
+   ```
+3. **Safety:** a risky step runs only after Ali's yes for that exact line. "Can't undo step 2 (send_email): it already
+   left the laptop" is reported, not hidden. 3 broken versions were tested and caught (a checker that forgets "asks Ali",
+   risky steps that run without asking, and the wrong weekend: Saturday + Sunday).
+4. **How it looks:** no screen yet. Dry run (the plan's own example, a test): `1. Add “RFQ: Terex AC 100 for Sokhna” to the
+   board RFQs · 2. Read crane, tons, site from it · 3. Remind you on Fri 11 Dec 2026, 10:30: Reply to the RFQ ·
+   Nothing is done in a dry run.`
+5. **Practice task:** write a rule "every first working day of the month at 9:00 → remind me to send invoices" and run
+   `dry_run` for January 2027.
+6. **Terms:** trigger / الحدث اللي بيبدأ · condition / شرط · dry run / تجربة على الورق · working day / يوم شغل ·
+   undo log / سجل الرجوع

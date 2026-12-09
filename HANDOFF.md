@@ -15,6 +15,29 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-09 (47) — Ali: "I want u to finish the tasks": helper Tasks 37–47 (Phases 5 and 6) done here
+- **Done (branch `ccr-21df769a-tg6aii`, not on main):** 5 engines, each with 10,000 cases + a held-out seed (0 wrong)
+  and broken versions that the tests catch. No screens yet: screens wait for Ali's picks.
+  - Task 38: `app/sidecar/automation/` "when X → do Y" rules, checker (send/pay/delete/install must ask), dry run,
+    Egypt working days + holidays (copied from `app/tools`, kept equal by `app/tools/tests/holidays_for_python.rs`),
+    run + undo. Lesson 104.
+  - Task 42: `app/sidecar/organizer/` plan → apply (log first, never overwrite, never delete) → undo (SHA-256). Lesson 103.
+  - Task 44: `app/sidecar/pdf/seal.py` per-page seal + key-signed trail. Lesson 100.
+  - Task 45: `app/sidecar/design/cutlist.py` kitchen cutting list, CSV + Excel with formulas. Lesson 102.
+  - Task 46: `app/sidecar/learn/cards.py` flashcards with FSRS (py-fsrs 6.3.0 MIT + tzdata, vendored, pinned). Lesson 101.
+  - Tasks 37, 39, 40, 41, 43, 47: 6 options pages published (links in `MOCKUPS.md`), built from
+    `mockups/_phase56_build.py` + `_phase56_pages.py`; Playwright: 0 errors, no overflow at 390/1280, picks bar works.
+  - `docs/HELPER_TASKS.md` marks 37–47 "done by the main session, don't redo"; `docs/HELPER_NOTES.md` has the numbers,
+    the Egypt e-signature legal note and the FFmpeg licence note. Merged main 5a50c7e (same Windows-case test fix as
+    mine; kept main's wording).
+- **Tests:** see the numbers in the final report of this session (pytest per engine; desktop + tools `cargo test`).
+- **Not done:** screens for any of these (they need Ali's picks). The AI that turns Ali's words into an automation rule
+  (the rule format it must produce is in `automation.py`'s docstring).
+- **Waiting on Ali:** picks on the 6 pages; the order of extras (X1–X9); FFmpeg yes/no (V1 needs none); keep, change or
+  drop the parked action gate (Lesson 99); "OK merge" to main (then a new Windows run).
+- **Next step:** read Ali's picks → combined pages with "What I understood" → build what he OKs.
+- **Lesson:** Lessons 100–104. Process: `git fetch` before starting *and* before wrapping up (main had moved again).
+
 ### 2026-12-09 (46) — "Do phase 5 and 6": stopped, because the helper already has them; one safety engine parked
 - **What happened:** Ali asked this session to "do phase 5 and 6". The session started from an old copy of the branch
   and did **not** `git fetch` first, so it missed main's HANDOFF 45 / helper Tasks 37–47 (Ali gave Phases 3, 5, 6 to

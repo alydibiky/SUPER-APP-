@@ -79,7 +79,8 @@ Tick items as they're done (`- [x]`). Work on the first unticked item.
 
 ## Phase 5 — Power (~6–8 weeks)
 - [ ] MCP connections, PC control, personal agent, automation builder, self-improving app.
-  Progress: given to the helper (Tasks 37–42, `docs/HELPER_TASKS.md`). Parked on branch `ccr-21df769a-tg6aii` (not main, waits for Ali): `action_gate.rs`, the Allow/Ask/Refuse rules for MCP tools and PC control (10,000 + held-out 0 wrong, Lesson 99).
+  Progress (2026-12-09, main session on `ccr-21df769a-tg6aii`, not yet on main): automation engine (Task 38) and folder organizer engine (Task 42) built and tested; options pages for the personal agent, PC control, self-improving app and organizer published, **waiting for Ali's picks** (MOCKUPS.md). Also parked on branch `ccr-21df769a-tg6aii` (not main, waits for Ali): `action_gate.rs`, the Allow/Ask/Refuse rules for MCP tools and PC control (10,000 + held-out 0 wrong, Lesson 99).
 
 ## Phase 6 — Extras (one module at a time, mock-ups first)
 - [ ] Interior-design studio (`docs/PRINCIPLES.md` §6), sign documents, video editing, tutor/flashcards, food assistant, and more (FULL_PLAN §9).
+  Progress (2026-12-09, branch `ccr-21df769a-tg6aii`): engines built and tested, no screens yet: sign-documents seal + audit trail (Task 44), kitchen cutting list (Task 45), flashcards with FSRS (Task 46). Pages published, waiting for Ali: which extra comes first (Task 43), video editing + the FFmpeg licence choice (Task 47).
