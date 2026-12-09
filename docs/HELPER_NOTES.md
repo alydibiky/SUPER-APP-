@@ -17,7 +17,7 @@ the coordinator was refused by the permission check, so it's written here.)
 |---|---|---|
 | 25 Picture model | ⏳ waiting | not started yet |
 | 26 Android share | ⏳ waiting | not started yet |
-| 27 Maths strength | ⏳ waiting | not started yet |
+| 27 Maths strength | ⏳ working | reading solver.py |
 | 28 Calc tools | ✅ done | calc.py + test: 10,000 held-out 0 wrong, shapes 97 %, 5 broken versions caught |
 | 29 Wizard options page | ⏳ waiting | not started yet |
 | 30 Memory probe | ✅ done | memory_probe.rs: 40,000 machines incl. held-out 0 wrong, 45/46 shapes, 3 broken versions caught |
