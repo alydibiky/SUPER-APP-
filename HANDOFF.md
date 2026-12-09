@@ -15,6 +15,21 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-09 (53) — Windows run 48376843459: the Jais engine check failed (cache hit, no Vulkan loader); narrow status bar
+- **Run 48376843459 (main 8e14f90) failed before the tests**, at "Put the Jais-ASR engine inside the app":
+  the engine came from GitHub's cache, so the Vulkan SDK step did not run, the runner had no `vulkan-1.dll`, and
+  `llama-server.exe --version` could not load (no output, exit ≠ 0). The green run 48364313300 built it fresh (SDK installed).
+  **Not fixed:** a workflow change (start it only where `vulkan-1.dll` exists, else check its files) was **refused
+  by the session's permission check** as weakening a check; not worked around. Options for Ali/next session:
+  (a) install only the Vulkan runtime on the runner before the check, (b) the change above, (c) cache the SDK too.
+- **Done (Ali: "do what u see best"):** narrow-window status bar (≤ 760 px) keeps engine, OCR, phone, demo; memory,
+  models, mode and version hidden; one line, phone never shrinks. `scripts/shot_phone.cjs` checks it (390 light/dark:
+  phone whole, details hidden, nothing wraps; 1280: details shown); the wrap check caught the first try (3 items).
+  vitest 373 passed, tsc clean. Lesson 108.
+- **Waiting on Ali:** which fix for the Jais check (a/b/c), and allowing workflow edits for it.
+- **Next step:** with Ali's word, fix the Jais step, push, read the run; then the installer link.
+- **Lesson:** Lesson 108 — A narrow window keeps what matters.
+
 ### 2026-12-09 (52) — Helper branch merged into main (Ali: "Ok merge and build"): Phases 5/6 engines + Sign documents
 - **Done:** `ccr-21df769a-tg6aii` (HANDOFF 48, 49, 51: action gate, automation, organizer, seal, cutting list,
   flashcards, 6 options pages + combined pages, Sign documents screen) merged into main with no conflicts.

@@ -81,6 +81,21 @@ for (const scheme of ["light", "dark"]) {
     if (!txt.includes(way === "wifi" ? "Phone: Wi-Fi" : "Phone: tunnel")) fail(`${scheme}: bar says ${txt}`);
     await page.getByTestId("status-bar").screenshot({ path: `${out}/phone_bar_${way}_${scheme}.png` });
   }
+  // a narrow window (Ali: "do what u see best", 2026-12-09): engine + phone stay whole; memory, models, mode and
+  // version step aside
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.waitForTimeout(150);
+  const box = await page.getByTestId("phone-bar").boundingBox();
+  if (!box || box.x + box.width > 390) fail(`${scheme} 390: phone item cut off (${JSON.stringify(box)})`);
+  if (await page.getByTestId("status-mode").isVisible()) fail(`${scheme} 390: details still shown`);
+  // one line: every item as tall as one line of text (a wrapped "Phone: / Wi-Fi" was missed at first)
+  const tall = await page.getByTestId("status-bar").evaluate((bar) => [...bar.children].filter((c) => c.offsetParent).map((c) => [c.textContent, c.getBoundingClientRect().height]));
+  for (const [what, h] of tall) if (h > 24) fail(`${scheme} 390: "${what}" wraps (${h}px)`);
+  if (!(await page.getByTestId("status-bar").innerText()).includes("Phone: Wi-Fi")) fail(`${scheme} 390: phone text`);
+  await page.getByTestId("status-bar").screenshot({ path: `${out}/status_bar_narrow_${scheme}.png` });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForTimeout(150);
+  if (!(await page.getByTestId("status-mode").isVisible())) fail(`${scheme} 1280: details hidden on a wide window`);
   await page.close();
 }
 await browser.close();

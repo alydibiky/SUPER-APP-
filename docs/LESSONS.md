@@ -5189,3 +5189,27 @@ Take 3 photos on the phone (once the APK is on it). Type the site "Test yard" an
 6. **Terms:** signature / توقيع · fingerprint (hash) / بصمة · seal / ختم · signing record / سجل التوقيع ·
    held-out set / اختبار على بيانات جديدة · threshold / حد فاصل · transparent / شفاف ·
    licensed provider / جهة توقيع إلكتروني مرخّصة
+
+## Lesson 108 — A narrow window keeps what matters (الشباك الضيق بيسيب المهم بس)
+
+1. **What we built and why.** Analogy: a car's dashboard on a small screen shows speed and warnings, not the trip
+   computer. On a narrow laptop window (390 px), the status bar had 8 items and they wrapped onto two lines. Ali said
+   "do what u see best": now it keeps the engine dot (is the AI working?), the phone link (Wi-Fi or tunnel), the OCR
+   progress while it runs and the demo tag. Memory numbers, model count, auto/manual mode and the version step aside
+   (they are on the wide window and the Models screen).
+2. **Key code** (`src/App.tsx`, `src/styles.css`):
+   ```tsx
+   <span className="wide">{t(lang, "mem.used", { used, budget })}</span>   // "wide" = only when there is room
+   ```
+   ```css
+   @media (max-width: 760px) {
+     .status > * { white-space: nowrap; flex-shrink: 0; }   /* nothing wraps, the phone item never shrinks */
+     .status .wide { display: none; }                       /* the details step aside */
+     .status .engine, .status .tag { min-width: 0; flex-shrink: 1; text-overflow: ellipsis; } /* these shorten with … */
+   }
+   ```
+3. **Safety:** nothing is lost: hidden items are only hidden, not removed; the wide window still shows all 8 (checked).
+4. **How it looks:** `docs/img/status_bar_narrow_light.png`, `status_bar_narrow_dark.png`.
+5. **Practice task:** in `scripts/shot_phone.cjs`, find the check that catches wrapping (an item taller than 24 px).
+   Remove `white-space: nowrap` from the CSS and run it: which items does it name?
+6. **Terms:** media query / شرط حسب عرض الشاشة · wrap / النص ينزل سطر تاني · ellipsis (…) / تلت نقط لما الكلام يتقص.
