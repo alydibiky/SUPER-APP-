@@ -15,6 +15,24 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-09 (47) — JS3 OK'd (U1–U7); U5 check: Jais gives per-word "how sure" scores; one decision needed (second engine)
+- **Done:**
+  - Ali: OK + U1–U7 on https://claude.ai/artifact/3VaNczewFAFixPhYz86rH6 (MOCKUPS.md).
+  - U5 checked in this box: the patched Jais server answers the app's own call (`transcribe.ask_chat`, chat endpoint +
+    logprobs). It gives mean/low/least and doubted words. Example: clip 2 doubts words 22 and 28.
+- **Found:**
+  1. Jais's text starts with the dialect tag ("[EG]", "[msa]"). It must be cut off before the words are counted, so
+     the doubt positions match, and shown as the label (U3).
+  2. WORD_SURE 0.42 was tuned on Qwen; Jais needs its own cut-off, tuned on FLEURS ar_eg dev 295 (not the test set).
+  3. **Jais runs only on the patched llama.cpp fork (MBZUAI-IFM, 35999d10 + patch).** The installer ships upstream
+     llama.cpp, so JS3 needs a second engine program built for Windows (Vulkan) in the build workflow, which we have
+     not been editing. Ali decides.
+- **Waiting on Ali:** OK to add the patched engine's Windows build to the workflow (or wait for upstream llama.cpp
+  to support Jais). U7: PX13 measure (needs the PX13).
+- **Next step:** with Ali's OK: workflow step for the fork + patch (pinned commit, sha256 of the patch), the tag/label
+  handling, the Jais cut-off on dev 295, then the per-note choice (U2).
+- **Lesson:** none new.
+
 ### 2026-12-09 (46) — Task 16 measured: Jais-ASR 7.29 % vs Qwen3-ASR 9.35 % word errors (FLEURS ar_eg test 428)
 - **Done:**
   - Jais-ASR (Q8_0 + mmproj F16, the patched llama.cpp fork 35999d10 built with `-DLLAMA_USE_PREBUILT_UI=OFF`) on the same
