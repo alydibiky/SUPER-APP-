@@ -15,6 +15,21 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-09 (46) — Task 16 measured: Jais-ASR 7.29 % vs Qwen3-ASR 9.35 % word errors (FLEURS ar_eg test 428)
+- **Done:**
+  - Jais-ASR (Q8_0 + mmproj F16, the patched llama.cpp fork 35999d10 built with `-DLLAMA_USE_PREBUILT_UI=OFF`) on the same
+    428 clips as Qwen3-ASR, same `asr_eval` scoring: **WER 7.29 %, CER 4.19 %**, about 6.7 s per clip on this cloud CPU
+    (Qwen about 4.3 s). Qwen's 9.35 % is on the same test 428; its 11.41 % was train 300 (not run for Jais).
+  - Every Jais output starts with a dialect tag ([EG]/[msa]); `clean` drops a leading tag (said openly).
+  - The server was killed twice by this box's memory limit, so the run moved to `scripts/measure/run_jais.sh` +
+    `resume_eval.py` (one slot, one clip at a time, saved as it goes, resumes).
+  - Results: `docs/measures/jais_asr_fleurs_ar_eg_test428.jsonl`.
+  - Options page https://claude.ai/artifact/2nxXPFR4hcEwcp9dKVkxRx (`mockups/speech_model_options.html`):
+    JS1 switch / JS2 keep / JS3 Jais for Arabic + Qwen for English (recommended).
+- **Not checked:** Jais's per-word "how sure" scores (needed by the N-E marks), English accuracy, speed and memory on the PX13.
+- **Waiting on Ali:** JS pick; "OK merge" for the code-box fix (entry 45).
+- **Lesson:** none new (a measure, no app code).
+
 ### 2026-12-09 (45) — Windows run 48315911026: code box "nobox" when boxes start together; fixed (to confirm on Windows)
 - **Done:**
   - Run 48315911026 (main faee5e2) failed in code_chat: 4 of 9 tests got "refused:nobox". The run before (same box code)
