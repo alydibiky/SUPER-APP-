@@ -69,7 +69,7 @@ export function inkView(m: Mark, notes: Note[], l?: Live): InkView {
                                └─ no model ─────► Waiting for the Photos model · Turn it on ─► (model on) ─► Reading…
 ```
 
-**5. Practice task.** In `tests/inkState.test.ts`, add one more broken version: an `inkView` that forgets the card (swap the 2nd and 3rd `if`). Run `npx vitest run tests/inkState.test.ts` and see the generator catch it. Then undo.
+**5. Practice task.** In `tests/inkState.test.ts`, add one more broken version to the `broken` list: an `ask` that does nothing on a drawing (`m.read === "not_writing" ? l : S.ask(l, m, n)`), so Turn into text would not work on an arrow Ali drew as writing. Run `npx vitest run tests/inkState.test.ts` and see the generator catch it. Then undo.
 
 **6. New terms.**
 | English | Egyptian Arabic | Meaning |
