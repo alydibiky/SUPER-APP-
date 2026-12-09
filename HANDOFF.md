@@ -30,7 +30,11 @@ Keep each entry short. A new session should know where to start within one minut
   cache hit: the same SDK installer, the same locked SHA-256, then it requires `System32/vulkan-1.dll`. The check that
   starts the engine is unchanged (still strict). The small runtime-only installer could not be used: lunarg.com is
   blocked from this cloud box, so its SHA-256 could not be taken.
-- **Next step:** read the Windows run of this push; if green, give Ali the installer link.
+- **Run 48382194649:** the runtime step worked (`vulkan-1.dll` present), but `llama-server.exe --version` from the
+  cache still stopped with no message. My own run 48364313300 had built a working engine and saved this cache, so the
+  copy looks complete (9 files). Now the step prints the files, the Windows exit code (hex) and every part's DLLs
+  (dumpbin /dependents) when it fails; still strict.
+- **Next step:** read that output; fix the exact missing piece; then the installer link.
 - **Lesson:** Lesson 108 — A narrow window keeps what matters.
 ### 2026-12-09 (51b) — Windows build GREEN with the Jais-ASR engine inside; installer ready
 - **Done:**

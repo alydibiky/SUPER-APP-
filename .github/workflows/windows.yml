@@ -181,7 +181,17 @@ jobs:
           New-Item -ItemType Directory -Force app/desktop/src-tauri/engine-jais | Out-Null
           if (Test-Path third_party/jais-engine/llama-server.exe) {
             Copy-Item third_party/jais-engine/* app/desktop/src-tauri/engine-jais/ -Recurse -Force
+            Get-ChildItem app/desktop/src-tauri/engine-jais | Select-Object Name, Length
             & app/desktop/src-tauri/engine-jais/llama-server.exe --version
+            $code = $LASTEXITCODE
+            if ($code -ne 0) {
+              # say why it did not start (run 48382194649 gave no message): the Windows code, and which DLLs each part needs
+              "the Jais-ASR engine did not start: exit 0x{0:X8}" -f $code
+              $vs = & "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe" -latest -property installationPath
+              $db = Get-ChildItem "$vs/VC/Tools/MSVC" -Recurse -Filter dumpbin.exe | Where-Object FullName -match 'Hostx64.x64' | Select-Object -First 1
+              foreach ($f in Get-ChildItem app/desktop/src-tauri/engine-jais -Include *.exe, *.dll -Recurse) { & $db.FullName /nologo /dependents $f.FullName }
+              throw "the Jais-ASR engine did not start (exit 0x$('{0:X8}' -f $code))"
+            }
           } else {
             throw "the Jais-ASR engine is missing (cache empty and the build step did not make it)"
           }
