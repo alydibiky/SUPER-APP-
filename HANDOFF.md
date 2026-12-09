@@ -31,6 +31,10 @@ Keep each entry short. A new session should know where to start within one minut
   to support Jais). U7: PX13 measure (needs the PX13).
 - **Next step:** with Ali's OK: workflow step for the fork + patch (pinned commit, sha256 of the patch), the tag/label
   handling, the Jais cut-off on dev 295, then the per-note choice (U2).
+- **Two sessions on main:** the session "Super App 9-12-2026 Phase 5 and 6" also pushes to main. Its code-box fix d760259 is
+  the same as this session's 24c48fd (lock + grant Python once, plus an 8-boxes-at-once test), so 24c48fd was dropped;
+  this session's other commits were put on top of its main. Earlier "Merged into main" (for 24c48fd) was wrong: the push
+  had stopped because main had moved; said to Ali.
 - **Lesson:** none new.
 
 ### 2026-12-09 (46) — Task 16 measured: Jais-ASR 7.29 % vs Qwen3-ASR 9.35 % word errors (FLEURS ar_eg test 428)
