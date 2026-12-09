@@ -1,0 +1,51 @@
+// Settings → Connections (Ali's OK U1–U9), light and dark, 1280 and 390. Checks: 5 apps; Excel and Gmail reading
+// only (example data); Allow sending → "sending allowed · always asks" and the table says "asks every time", never
+// "on"; Disconnect asks first; Connect on an app whose sign-in isn't built says so. Run with `npx vite` on 1420.
+const { chromium } = require("playwright");
+(async () => {
+const base = process.env.SHOT_URL ?? "http://localhost:1420/";
+const out = process.env.SHOT_DIR ?? "../../docs/img";
+const browser = await chromium.launch();
+let problems = 0;
+const fail = (m) => { problems++; console.error(m); };
+const clean = (s) => s.replace(/\s+/g, " ").trim();
+for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
+  const tag = `${scheme}_${width}`;
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: width === 390 ? 1 : 2, colorScheme: scheme });
+  page.on("pageerror", (e) => fail("page error: " + e.message));
+  await page.addInitScript((s) => { try { localStorage.setItem("sa_lang", "en"); localStorage.setItem("sa_wizard_done", "1"); localStorage.setItem("sa_theme", s); } catch {} }, scheme);
+  await page.goto(base);
+  await page.getByTestId("feat-settings").click();
+  const sec = page.getByTestId("set-conn");
+  await sec.waitFor();
+  await page.setViewportSize({ width, height: 900 });
+  await page.waitForTimeout(600);
+  await sec.scrollIntoViewIfNeeded();
+  if ((await page.locator(".cn-card").count()) !== 5) fail(`${tag}: not 5 apps`);
+  const gm = clean(await page.getByTestId("cn-card-gmail").innerText());
+  if (!gm.includes("reading only") || !gm.includes("Today: read 14 · sent: nothing")) fail(`${tag}: gmail ${gm}`);
+  if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) fail(`${tag}: scrolls sideways`);
+  await sec.screenshot({ path: `${out}/connections_cards_${tag}.png` });
+  await page.getByTestId("cn-send-gmail").click();
+  if (!clean(await page.getByTestId("cn-card-gmail").innerText()).includes("sending allowed · always asks")) fail(`${tag}: allow sending`);
+  await page.getByTestId("cn-connect-outlook").click();
+  if (!clean(await page.getByTestId("cn-note-outlook").innerText()).startsWith("This sign-in isn't built yet")) fail(`${tag}: connect note`);
+  await page.getByTestId("cn-disc-onedrive").click();
+  await page.getByTestId("cn-yes-onedrive").waitFor();
+  if (width === 1280) await sec.screenshot({ path: `${out}/connections_ask_${scheme}.png` });
+  await page.getByTestId("cn-yes-onedrive").click();
+  if (!clean(await page.getByTestId("cn-card-onedrive").innerText()).includes("not connected")) fail(`${tag}: disconnect`);
+  await page.getByTestId("cn-table").click();
+  const tb = clean(await page.getByTestId("cn-tbl").innerText());
+  // the phone shows App · Read · Send (as on the agreed page); wider screens add Drafts, Save files, Permissions
+  const want = width === 390 ? "Gmail ✓ on asks every time O Outlook" : "Gmail ✓ on ✓ on asks every time — gmail.readonly · gmail.send";
+  if (!tb.includes(want)) fail(`${tag}: table ${tb}`);
+  if (/Send[^]*\bon\b by itself/.test(tb)) fail(`${tag}: sends by itself`);
+  if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) fail(`${tag}: table scrolls the page sideways`);
+  await sec.screenshot({ path: `${out}/connections_table_${tag}.png` });
+  await page.close();
+}
+await browser.close();
+console.log(problems ? `${problems} problems` : "connections: all checks pass");
+process.exit(problems ? 1 : 0);
+})();

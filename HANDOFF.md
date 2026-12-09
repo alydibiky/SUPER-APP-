@@ -15,6 +15,50 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-09 (40) — Connections: Ali's picks combined and OK'd; rules + Settings screen built; pathlib in the box
+- **Done:**
+  - Ali's picks: FL3 note only "I won't do cranes now"; quotes (18), customers (20), dashboard (21) saved for later;
+    **AP1–AP5, CN1–CN4, AF1** → combined page https://claude.ai/artifact/9fVyFsAwcLKJYUtrrqnrhq
+    (`mockups/connect_combined.html`) → **Ali OK + U1–U9** (U10 not ticked; CN5/AF2 not built anyway).
+  - Built: `src-tauri/src/connections.rs` (the one place for the rules):
+    - the five apps;
+    - states off → reading only → sending allowed (always asks);
+    - permissions per state;
+    - `may` (what an app may do) and `offer` (what the chat offers, CN3);
+    - the AF1 approval: a SHA-256 fingerprint of the exact email, used once;
+    - today's read/sent;
+    - Disconnect removes the key.
+    Commands `connections_view`, `connections_sending`, `connections_disconnect`. Screen
+    `src/ConnectionsSection.tsx` in Settings (Cards | Table; phone table shows App · Read · Send), `src/connections.ts`,
+    EN keys `cn.*`. `phone_app::write_atomic` is now shared (`pub(crate)`).
+  - `pathlib` works in the code box: refused modules raise ModuleNotFoundError (Python's own fallbacks work), still
+    never loaded. Test `everyday_modules_load_but_refused_ones_never_do` (fails on the old code).
+- **Tests:**
+  - `tests/connections.rs` (separate model):
+    - 2,500 by default: 0 wrong;
+    - 10,000 at seed 12345: 0 wrong; held-out seed 777001: see the result below;
+    - shapes 100 %;
+    - 3 broken versions caught.
+  - Shape measure fixed openly: the first count (which kinds of steps happened) gave 22 %. It now counts the order of
+    the steps, since the same steps in another order are another day of use.
+  - Screen check: `the_screen_lists_the_same_apps` (the screen's copy = Rust's; a wrong flag is caught).
+  - vitest `tests/connections.test.ts` (10,000 rows; only 15 possible shapes, said openly). Totals: vitest 43 files,
+    353 passed / 1 skipped; tsc clean.
+  - `scripts/shot_connections.cjs`: all checks pass, 1280/390 light/dark.
+  - codebox 12 passed / 1 ignored; code_chat 9/9.
+- **Not done / blocked:**
+  - No app can really connect yet: each sign-in needs the Super App's own Google / Microsoft registration (U9) and an
+    in-app guide for Ali. The key store is `NoKeys` until the Windows Credential Manager store is added with the first
+    app. Connect says so plainly.
+  - U7's "removed at Google / Microsoft / Meta" (token revoke) must be built with each sign-in.
+  - The AF1 card on screen and the chat offer (CN3) are wired when the first app connects; the rules are built and tested.
+  - Main still waits for Ali's "OK merge" (the Windows line-ending fix is on `claude/windows-line-endings`).
+  - Task 22 (engine-service start) not started.
+- **Waiting on Ali:** "OK merge" to main (starts the Windows build); build order (U10 unticked; suggested: Excel/OneDrive first).
+- **Next step:** with OK merge, merge and watch the Windows run. Then the first real connection (Excel/OneDrive):
+  registration guide in the app, Credential Manager key store, the MCP helper (pinned, copy kept), the AF1 card in chat.
+- **Lesson:** Lesson 91 — A key that opens one door once.
+
 ### 2026-12-09 (39) — Windows line endings fixed in the code box; helper Tasks 17–23 brought in; phone search index
 - **Done:**
   - **Windows build (run 48187221462):** 5 `code_chat.rs` tests failed because Python on Windows ends lines with "\r\n".

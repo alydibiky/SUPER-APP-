@@ -74,7 +74,10 @@ def guard(event, args):
     if event in NEVER:
         raise Refused(f"the locked box doesn't allow {event}")
     if event == "import" and args and str(args[0]).split(".")[0] in NO_IMPORT:
-        raise Refused(f"the locked box doesn't allow the module {args[0]}")
+        # "not found", not PermissionError: Python's own modules try such imports and carry on without them
+        # (shutil, which pathlib loads: try: import _winapi / except ImportError), so normal code keeps working
+        # while the module itself still never loads.
+        raise ModuleNotFoundError(f"the locked box doesn't allow the module {args[0]}", name=str(args[0]))
     if event in NET_EVENTS and not NET:
         raise Refused("no internet in the locked box (ask Ali first)")
     if event == "open" and len(args) >= 3:

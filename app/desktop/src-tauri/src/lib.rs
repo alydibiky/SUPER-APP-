@@ -34,6 +34,7 @@ pub mod ocr_app;
 pub mod ink_read;
 pub mod phone_app;
 pub mod shortcut;
+pub mod connections;
 pub mod ask_box;
 pub mod shortcut_app;
 pub mod tabs;
@@ -1334,6 +1335,8 @@ pub fn run() {
             };
             app.manage(recipe());
             shortcut_app::setup(app, recipe.clone(), data.clone());
+            // Connections (Ali's OK U1–U9): which apps are connected, reading only or sending (always asks)
+            app.manage(connections::ConnDesk::start(data.as_ref().map(|d| d.join("connections.json"))));
             {
                 // the phone's chats, voice notes (→ the Transcriber) and offline copy (chats + chosen libraries)
                 let pc = phone_app::PhoneChat::new(recipe.clone(), data.as_ref().map(|d| d.join("phone").join("asked.json")));
@@ -1492,6 +1495,9 @@ pub fn run() {
             pdf_read_ink,
             phone_app::phone_view,
             shortcut_app::shortcut_view,
+            connections::connections_view,
+            connections::connections_sending,
+            connections::connections_disconnect,
             shortcut_app::shortcut_set,
             shortcut_app::shortcut_on,
             shortcut_app::shortcut_retry,
