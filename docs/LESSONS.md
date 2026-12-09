@@ -4895,7 +4895,27 @@ Take 3 photos on the phone (once the APK is on it). Type the site "Test yard" an
 5. **Practice task:** is `COM10` allowed? And `con.txt`? Check with `cargo test --lib winname`.
 6. **Terms:** reserved name / اسم محجوز لويندوز · device / جهاز (زي الطابعة) · all or nothing / يا كله يا بلاش
 
-## Lesson 99 — A guard at the door for connected tools (حارس على باب الأدوات المتوصلة)
+## Lesson 99 — Two cooks, one key (طباخين ومفتاح واحد)
+
+1. **What we built and why.** Analogy: two cooks share one pantry. One is changing the lock while the other reaches for the sugar, and the door is stuck for a second. Real story: the Windows build ran 9 code-box tests side by side. Each start rewrote the permissions (صلاحيات) of the shared Python folder, which walks every file in it. A start that came at that moment failed with "error 2". Now the folder's permissions are given **once per app run, behind a lock** (قفل), and later starts skip that step. Also: Windows names ignore capital letters, so `PRICE LIST.XLSX` *is* `Price list.xlsx`. The Excel test's rule had assumed Linux, so it was corrected openly.
+2. **Key code** (`app/codebox/src/windows.rs`):
+   ```rust
+   static DONE: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());   // one list for the whole app
+   let mut done = DONE.lock()...;           // the key: only one start at a time gets past here
+   if done.iter().any(|p| p == python) { return Ok(()); }   // already given this run: skip
+   for d in python_dirs(python)? { grant(&d, sid, READ | EXECUTE, true)?; }
+   done.push(python.to_path_buf());          // remember it
+   ```
+3. **Safety:** the box gets exactly the same rights as before (read and run Python, nothing more). Only *when* they are given changed. A lock that was dropped by a crash is still usable (`into_inner`), so one failed start never blocks the next.
+4. **How it looks:** nothing on screen. A run that used to fail now and then simply works.
+   ```
+   before: start A ──rewrite folder──▶   start B ──open python ✗ (error 2)
+   after:  start A ──lock─rewrite─unlock▶ start B ──(already done)─▶ python ✓
+   ```
+5. **Practice task:** run `cargo test --test code_chat eight` and read `eight_boxes_at_once_all_start`. What would happen if the lock were removed?
+6. **Terms:** race condition / سباق توقيت (حاجتين بيحصلوا في نفس اللحظة) · lock (mutex) / قفل · permissions / صلاحيات · case-insensitive / مش فارق معاه كابيتال ولا سمول.
+
+## Lesson 100 — A guard at the door for connected tools (حارس على باب الأدوات المتوصلة)
 
 *Parked on branch `ccr-21df769a-tg6aii`, not on main: Ali gave Phase 5 to the helper (Tasks 37–42). It waits for his word.*
 
@@ -4929,7 +4949,7 @@ Take 3 photos on the phone (once the APK is on it). Type the site "Test yard" an
 6. **Terms:** gate / بوابة · least privilege / أقل صلاحية لازمة · emergency stop / زرار الوقوف الفوري ·
    fingerprint (hash) / بصمة الملف · read-only / قراية بس · path traversal ("..") / الخروج من الفولدر بـ ".."
 
-## Lesson 100 — A seal on a signed PDF, and a diary that can't be rewritten (ختم على الـPDF الممضي، ودفتر محدش يقدر يغيّره)
+## Lesson 101 — A seal on a signed PDF, and a diary that can't be rewritten (ختم على الـPDF الممضي، ودفتر محدش يقدر يغيّره)
 
 *Helper Task 44, built by the main session (2026-12-09). Engine only: the PDF app's screen is unchanged.*
 
@@ -4961,7 +4981,7 @@ Take 3 photos on the phone (once the APK is on it). Type the site "Test yard" an
 6. **Terms:** fingerprint (hash) / بصمة · audit trail / سجل المراجعة · tamper / تلاعب · HMAC / بصمة بمفتاح سري ·
    metadata / بيانات الملف (العنوان والمؤلف)
 
-## Lesson 101 — Flashcards that come back at the right time (كروت مذاكرة بترجعلك في الوقت الصح)
+## Lesson 102 — Flashcards that come back at the right time (كروت مذاكرة بترجعلك في الوقت الصح)
 
 *Helper Task 46, built by the main session (2026-12-09). Engine only; Turkish practice is the first use.*
 
@@ -4986,7 +5006,7 @@ Take 3 photos on the phone (once the APK is on it). Type the site "Test yard" an
 6. **Terms:** spaced repetition / التكرار المتباعد · scheduler / مُجدوِل · due date / ميعاد المراجعة ·
    time zone / المنطقة الزمنية · transaction / عملية واحدة يا تتم كلها يا لأ
 
-## Lesson 102 — A kitchen cutting list worked out by code (قايمة التقطيع للمطبخ بالكود)
+## Lesson 103 — A kitchen cutting list worked out by code (قايمة التقطيع للمطبخ بالكود)
 
 *Helper Task 45, built by the main session (2026-12-09). Engine only; the kitchen builder screen comes later.*
 
@@ -5012,7 +5032,7 @@ Take 3 photos on the phone (once the APK is on it). Type the site "Test yard" an
 6. **Terms:** cutting list / قايمة التقطيع · edge banding / الشريط (الحرف) · sheet / لوح · waste allowance / نسبة
    الهالك · formula / معادلة
 
-## Lesson 103 — Tidying a folder without ever losing a file (ترتيب فولدر من غير ما يضيع ولا ملف)
+## Lesson 104 — Tidying a folder without ever losing a file (ترتيب فولدر من غير ما يضيع ولا ملف)
 
 *Helper Task 42, built by the main session (2026-12-09). Engine only; the screen waits for Ali's picks.*
 
@@ -5039,7 +5059,7 @@ Take 3 photos on the phone (once the APK is on it). Type the site "Test yard" an
 6. **Terms:** plan / خطة · undo log / سجل الرجوع · overwrite / الكتابة فوق ملف · hard link / رابط تاني لنفس الملف ·
    fingerprint / بصمة
 
-## Lesson 104 — "When X happens, do Y", safely (لما يحصل كذا، اعمل كذا… بأمان)
+## Lesson 105 — "When X happens, do Y", safely (لما يحصل كذا، اعمل كذا… بأمان)
 
 *Helper Task 38, built by the main session (2026-12-09). Engine only; the AI that turns Ali's words into a rule comes later.*
 
@@ -5070,9 +5090,9 @@ Take 3 photos on the phone (once the APK is on it). Type the site "Test yard" an
 6. **Terms:** trigger / الحدث اللي بيبدأ · condition / شرط · dry run / تجربة على الورق · working day / يوم شغل ·
    undo log / سجل الرجوع
 
-## Lesson 105 — "OK the plan once" and passwords only on their own site (أوكي على الخطة مرة واحدة، والباسورد على موقعه بس)
+## Lesson 106 — "OK the plan once" and passwords only on their own site (أوكي على الخطة مرة واحدة، والباسورد على موقعه بس)
 
-*Ali's picks LC4 + LC1 + LC9 (2026-12-09), added to the action gate (Lesson 99), which Ali kept (PC5).*
+*Ali's picks LC4 + LC1 + LC9 (2026-12-09), added to the action gate (Lesson 100), which Ali kept (PC5).*
 
 1. **Analogy:** a site manager approves the day's work list once in the morning; the crew doesn't knock on his door for
    every bolt. But tearing anything down, sending anything out, or touching the money still needs him. And the office

@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speech model: JS3 combined</title>
+<meta name="claude:search" content="Combined mock-up for the Super App Transcriber using Jais-ASR for Arabic voice notes and Qwen3-ASR for English, chosen by the language of each note, with a dialect label, the download asking first, and a What I understood list with checkboxes, notes and a copy bar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+
+
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.13));--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:130px}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:26px;margin:48px 0 4px;line-height:1.2}
+.gd,.lead{color:var(--mute);margin:0;max-width:80ch}
+button{font:inherit;cursor:pointer}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.fact b{display:block;font-size:20px}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:8px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:21px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold);white-space:nowrap;flex:none}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 8px;max-width:80ch}
+.nums{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.num{border:1px solid var(--line);background:var(--win);border-radius:10px;padding:6px 10px;font-size:13px}
+.num b{font-size:16px;margin-inline-end:4px}
+.num.good b{color:var(--teal)}.num.bad b{color:var(--coral)}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.oh input:focus-visible,#copy:focus-visible,.themes button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.dv{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.cap{font-size:12px;color:var(--mute);margin:0 0 4px}
+/* the app window */
+.w{display:grid;grid-template-columns:56px 170px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{grid-row:1/3;background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff}
+.sd{background:var(--side);color:#dcecea;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.sd .nb{background:#e9b949;color:#1a1406;border-radius:9px;text-align:center;padding:7px;font-weight:600}
+.sd small{color:#8fb3b0;margin-top:8px;font-size:12px}
+.sd span{padding:6px 8px;border-radius:7px}
+.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:14px;display:flex;flex-direction:column;gap:10px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}
+.st b{color:var(--teal)}
+/* the phone */
+.ph{border:8px solid #0b1a1e;border-radius:30px;background:var(--glow);overflow:hidden;font-size:12px;box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.ph .pt{display:flex;justify-content:space-between;padding:6px 14px 2px;font-size:11px;color:var(--mute)}
+.ph .pb{background:var(--win);margin:4px;border-radius:18px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{border:0;border-radius:9px;padding:6px 12px;min-height:32px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap;display:inline-flex;align-items:center}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#copy{min-height:44px}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:24px;max-width:90ch}
+.themes{display:flex;gap:6px;margin-top:14px}.themes button{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:4px 12px;min-height:34px}
+.themes button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:var(--gold)}
+table.m{border-collapse:collapse;font-size:14px;margin-top:16px;background:var(--win);border-radius:12px;overflow:hidden;width:100%;max-width:900px}
+table.m th,table.m td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:start}
+table.m th{font-weight:600;color:var(--mute);font-size:13px}
+.tw{overflow-x:auto}
+@media(max-width:1000px){.dv{grid-template-columns:minmax(0,1fr)}.ph{max-width:330px}}
+@media(max-width:860px){.w{grid-template-columns:48px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(max-width:600px){.mn{padding:10px}.ln{grid-template-columns:minmax(0,1fr);gap:0}}
+
+
+
+.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.ac{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:9px;font-size:12.5px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.ac h5{margin:0;font-size:13.5px;display:flex;align-items:center;gap:6px;justify-content:space-between}
+.lg{display:inline-flex;width:22px;height:22px;border-radius:6px;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700;flex:none}
+.pill{display:inline-block;border-radius:999px;padding:0 8px;font-size:11px;border:1px solid var(--line);white-space:nowrap}
+.pill.on{border-color:var(--teal);color:var(--teal)}.pill.ask{border-color:var(--gold);color:var(--gold)}.pill.off{color:var(--mute)}
+.r{display:flex;gap:6px;align-items:baseline}.r>b{min-width:44px;font-size:11.5px;color:var(--mute);font-weight:600}
+.priv{font-size:11.5px;color:var(--mute);border-top:1px dashed var(--line);padding-top:4px}
+.askc{border:2px solid var(--gold);border-radius:14px;background:var(--win);padding:12px;display:flex;flex-direction:column;gap:7px;font-size:13px;max-width:520px}
+.askc h4{margin:0;font-size:15px}
+.mail{background:var(--soft);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:3px;font-size:12.5px}
+.mail .k{color:var(--mute);display:inline-block;min-width:58px}
+.att{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:12px;background:var(--win);width:fit-content}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl th,.tbl td{padding:6px 7px;border-bottom:1px solid var(--line);text-align:start;white-space:nowrap}
+.tbl th{color:var(--mute);font-weight:600;font-size:11.5px}
+.tw2{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--win)}
+.tl{display:flex;flex-direction:column;gap:5px;font-size:12.5px}
+.tl div{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:4px 0}
+.chat{display:flex;flex-direction:column;gap:8px;font-size:13px}
+.me{align-self:flex-end;background:var(--gold2);border-radius:12px 12px 2px 12px;padding:7px 10px;max-width:80%}
+.bot{background:var(--soft);border-radius:12px 12px 12px 2px;padding:7px 10px;max-width:90%}
+.sx{font-size:11px;color:var(--mute)}
+.chk{font-size:13px;margin-top:8px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win)}
+.chk.ok{border-color:var(--teal)}.chk.bad{border-color:var(--coral);color:var(--coral)}
+.grp{display:flex;flex-direction:column;gap:8px}
+
+.steps{display:flex;flex-direction:column;gap:6px}
+.stp{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:start;font-size:12.5px}
+.stp i{font-style:normal;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:12px;background:var(--gold2);color:var(--gold)}
+.stp.done i{background:var(--teal2);color:var(--teal)}
+.stp.now{background:var(--soft);border-radius:10px;padding:6px}
+.fake{border:1px solid var(--line);border-radius:10px;padding:8px;background:light-dark(#f7f9fa,#0d1b20);font-size:12px;display:flex;flex-direction:column;gap:4px}
+.fake .bar{display:flex;gap:6px;align-items:center;color:var(--mute);font-size:11px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.hl{outline:2px solid var(--gold);outline-offset:2px;border-radius:6px;padding:0 4px}
+.inp{border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-family:ui-monospace,monospace;font-size:12px;background:var(--win);overflow-wrap:anywhere}
+.sw{display:inline-flex;width:38px;height:22px;border-radius:999px;background:var(--line);position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff}
+.sw.on{background:var(--teal)}.sw.on::after{left:19px}
+.srow{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.tray{display:flex;gap:6px;justify-content:flex-end;align-items:center;font-size:11px;color:var(--mute);border-top:1px solid var(--line);padding-top:6px}
+.tray b{background:#946b00;color:#fff;border-radius:5px;padding:1px 5px}
+.u{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--win)}
+.u input{width:22px;height:22px;accent-color:#c99a1d;flex:none;margin-top:2px}
+.ulist{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.unote{display:block;width:100%;margin-top:6px;min-height:38px;font:15px/1.4 inherit;font-family:inherit;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.okrow{display:flex;gap:10px;align-items:center;margin-top:16px;padding:12px;border:2px solid var(--gold);border-radius:12px;background:var(--win);font-size:18px;font-weight:600}
+.okrow input{width:24px;height:24px;accent-color:#c99a1d}
+.plain{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:12px 14px;max-width:80ch}
+.plain p{margin:0 0 8px}
+.folder{font-family:ui-monospace,monospace;font-size:12px}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+<h1>Speech model: JS3 combined</h1>
+<p class="lead">You picked <b>JS3</b>: Jais-ASR writes Arabic voice notes (22 % fewer mistakes in the measure), Qwen3-ASR writes English ones. Below: how it looks, then <b>What I understood</b> to tick.</p>
+<div class="themes" role="group" aria-label="Theme"><button data-th="auto">Auto</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div>
+<h2>A · A voice note in the Transcriber</h2>
+<div class="dv" id="A"></div>
+<h2>B · Getting Jais (Models, asks first)</h2>
+<div class="dv" id="B"></div>
+<h2>What I understood</h2>
+<div class="ulist" id="ulist"></div>
+<label class="okrow"><input type="checkbox" data-c="OK"> OK: build JS3 exactly like this</label>
+<textarea class="note" data-n="OK" placeholder="Anything else? (optional)" aria-label="Note for OK"></textarea>
+<p class="sample">Sample: Hany's note, times and sizes on screen are examples; 6.7 GB and the 22 % are measured (Task 16). 6.7 + 2.5 = 9.2 GB with both models.</p>
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<script>
+{
+function initPicks(KEY,hint){
+ let ans={};try{ans=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ans))}catch(e){}};
+ const ORDER=[...document.querySelectorAll("[data-c]")].map(e=>e.dataset.c);
+ document.querySelectorAll("[data-c]").forEach(el=>{el.checked=!!ans[el.dataset.c]?.on;el.addEventListener("change",e=>{const c=e.target.dataset.c;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()})});
+ document.querySelectorAll("[data-n]").forEach(el=>{el.value=ans[el.dataset.n]?.note||"";el.addEventListener("input",e=>{const c=e.target.dataset.n;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()})});
+ const pickText=()=>ORDER.filter(k=>ans[k]&&(ans[k].on||ans[k].note)).map(k=>(ans[k].on?k:k+" (note only)")+(ans[k].note?": "+ans[k].note.trim():"")).join("\n");
+ function bar(){const t=pickText();document.getElementById("picked").textContent=t||hint;document.getElementById("copy").textContent="Copy my picks"}
+ document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||"No picks yet";const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{document.getElementById("copy").textContent="Copied ✓";setTimeout(bar,1500)},show)}catch(e){show()}});
+ let th="auto";try{th=localStorage.getItem(KEY+"_theme")||"auto"}catch(e){}
+ const setTh=v=>{if(v==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.dataset.theme=v;document.querySelectorAll("[data-th]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.th===v)));try{localStorage.setItem(KEY+"_theme",v)}catch(e){}};
+ document.querySelectorAll("[data-th]").forEach(b=>b.addEventListener("click",()=>setTh(b.dataset.th)));setTh(th);bar();
+}
+const optHTML=(c,title,rec,desc,desk,ph)=>`<div class="opt"><div class="oh"><label><input type="checkbox" data-c="${c}"> <span class="code">${c}</span> ${title}</label>${rec?'<span class="rec">Recommended</span>':""}</div><p class="od">${desc}</p><div class="dv"><div><p class="cap">Desktop</p>${desk}</div><div><p class="cap">Phone (390 px)</p>${ph}</div></div><textarea class="note" data-n="${c}" placeholder="Note on ${c} (optional)" aria-label="Note for ${c}"></textarea></div>`;
+const win=(side,main,status="Engine <b>ready</b>")=>`<div class="w"><div class="rl"><i style="background:#946b00">S</i></div><div class="sd"><span class="nb">+ New session</span>${side}</div><div class="mn">${main}</div><div class="st"><span>${status}</span></div></div>`;
+const phone=(inner)=>`<div class="ph"><div class="pt"><span>09:10</span><span>Super App</span></div><div class="pb">${inner}</div></div>`;
+const side=`<span>Chats</span><span class="on">Transcriber</span><span>Settings</span>`;
+const noteAr=`<div class="ac"><div class="srow"><b>Voice note · Hany · 0:48</b><span class="pill on">Egyptian Arabic</span></div><span dir="rtl">الونش LTM 1100 جاهز بكرة الساعة سبعة الصبح في السخنة</span><span class="sx">Written by Jais-ASR (Arabic) · 31 s</span></div>`;
+const noteEn=`<div class="ac"><div class="srow"><b>Voice note · Mark · 0:22</b><span class="pill on">English</span></div><span>The LTM 1100 is ready at Sokhna at 7 tomorrow.</span><span class="sx">Written by Qwen3-ASR (English) · 9 s</span></div>`;
+document.getElementById("A").innerHTML=`<div><p class="cap">Desktop</p>${win(side,noteAr+noteEn)}</div><div><p class="cap">Phone (390 px)</p>${phone(noteAr)}</div>`;
+const dl=`<div class="askc"><h4>Download Jais-ASR for Arabic voice notes?</h4><span><b>6.7 GB</b> (Apache-2.0). Free on this laptop: 312 GB. It writes Arabic notes with about 22 % fewer mistakes; English notes stay with Qwen3-ASR.</span><span class="sx">Until it is here, Qwen3-ASR writes every note, as today.</span><div class="btns"><span class="btn">Download</span><span class="btn g">Not now</span></div></div>`;
+document.getElementById("B").innerHTML=`<div><p class="cap">Desktop</p>${win(side.replace("Transcriber","Models"),dl)}</div><div><p class="cap">Phone (390 px)</p>${phone(`<span class="sx">The phone shows the laptop's choice only.</span>`)}</div>`;
+const U=[
+ ["U1","Arabic voice notes are written by Jais-ASR, English ones by Qwen3-ASR. The app picks by itself for each note."],
+ ["U2","How it knows the language: the small model (Qwen3-ASR) listens to the first seconds and says Arabic or English; then the right model writes the whole note. A note that mixes Arabic and English goes to Jais."],
+ ["U3","Each note shows a small label: “Egyptian Arabic”, “Formal Arabic” or “English” (Jais says the dialect itself), and which model wrote it."],
+ ["U4","Jais (6.7 GB) is downloaded from the Models screen only after you press Download, with the free space shown. Until then Qwen3-ASR writes every note, as today."],
+ ["U5","The “not sure” marks keep working. If Jais can't give the per-word “how sure” scores they need, I tell you before building and we decide together."],
+ ["U6","Settings → Transcriber gets “Always use Qwen3-ASR” to go back to one model (and free the 6.7 GB if you want)."],
+ ["U7","Before building I measure both on your PX13 (speed per note, memory) and check English with Jais; if Jais is too slow there, I show you the numbers first."]];
+document.getElementById("ulist").innerHTML=U.map(([c,t])=>`<div class="u"><input type="checkbox" data-c="${c}" aria-label="${c}"><div style="flex:1"><b class="code">${c}</b> ${t}<textarea class="unote" data-n="${c}" placeholder="Note on ${c} (optional)" aria-label="Note for ${c}"></textarea></div></div>`).join("");
+initPicks("js3_combined","Tick U1–U7 and OK (or write notes), then press Copy.");
+}
+</script>
+</body>
+</html>

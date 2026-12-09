@@ -493,6 +493,8 @@ fn the_phone_and_the_laptop_agree_on_photos() {
 }
 
 /// The real report printer (photo_report.py + the browser engine), when this machine has one.
+/// With the app's own Python (the packed one on Windows): plain "python3" there had no pypdf, and the report
+/// came back "failed" (Windows run 48345588260).
 #[test]
 fn a_real_report() {
     let browser = ["/opt/pw-browsers/chromium"].iter().map(PathBuf::from).find(|p| p.exists())
@@ -500,7 +502,7 @@ fn a_real_report() {
     let Some(browser) = browser else { eprintln!("no browser engine here: skipped"); return };
     let browser = if browser.is_dir() { find_chrome(&browser).unwrap_or(browser) } else { browser };
     let d = tmp("real");
-    let (p, ex) = setup(&d, Ex { real: Some(("python3".into(), browser)), ..Default::default() });
+    let (p, ex) = setup(&d, Ex { real: Some((superapp_desktop_lib::code_tool::python_for_tests(), browser)), ..Default::default() });
     let img = image::RgbImage::from_fn(800, 600, |x, y| image::Rgb([(x % 200) as u8, (y % 200) as u8, 90]));
     let mut jpg = vec![];
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpg, 85).encode_image(&img).unwrap();

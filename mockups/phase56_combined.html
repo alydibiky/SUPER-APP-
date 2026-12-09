@@ -69,7 +69,9 @@ details.rs{margin-top:40px;background:var(--win);border:1px solid var(--line);bo
 .themes{display:flex;gap:6px;margin-top:14px}.themes button{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:4px 12px;min-height:34px}
 .themes button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:var(--gold)}
 .ord{width:64px;min-height:40px;font:16px inherit;font-family:inherit;border:1px solid var(--line);border-radius:8px;background:var(--win);color:var(--ink);padding:4px 8px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
 @media(max-width:1000px){.dv{grid-template-columns:minmax(0,1fr)}.ph{max-width:300px}}
+@media(max-width:700px){.two{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){.w{grid-template-columns:40px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
 @media(prefers-reduced-motion:no-preference){.opt{transition:background .2s}}
 </style>
@@ -99,7 +101,7 @@ details.rs{margin-top:40px;background:var(--win);border:1px solid var(--line);bo
 <textarea class="note" data-n="PC3" placeholder="Your note on PC3 (optional)" aria-label="Note on PC3"></textarea></div><div class="opt"><div class="oh"><label><input type="checkbox" data-c="PC4"> <span class="code">PC4</span> Three ways to stop at once (S3)</label></div>
 <p class="od">Ctrl+Alt+Backspace, the red Stop button that stays on top, or pushing the mouse hard into the top-left corner. Any one stops everything straight away.</p>
 <textarea class="note" data-n="PC4" placeholder="Your note on PC4 (optional)" aria-label="Note on PC4"></textarea></div><div class="opt"><div class="oh"><label><input type="checkbox" data-c="PC5"> <span class="code">PC5</span> These rules live in the action gate</label></div>
-<p class="od">The safety part already built and tested (Lesson 99) is kept and used for this. Nothing else decides.</p>
+<p class="od">The safety part already built and tested (Lesson 100) is kept and used for this. Nothing else decides.</p>
 <textarea class="note" data-n="PC5" placeholder="Your note on PC5 (optional)" aria-label="Note on PC5"></textarea></div><div class="opt"><div class="oh"><label><input type="checkbox" data-c="PC-OK"> <span class="code">PC-OK</span> OK, build PC control exactly like this</label></div>
 <p class="od">Tick this when every line above is right. Untick any line that is wrong and say why in its note.</p>
 <textarea class="note" data-n="PC-OK" placeholder="Your note on PC-OK (optional)" aria-label="Note on PC-OK"></textarea></div><h2>3 · Self-improving app</h2><p class="gd">Your picks: SI4 (“like Claude: it makes a preview of how the change will look, then does it; it can change anything”), P1, U1.</p><div class="opt"><div class="oh"><label><input type="checkbox" data-c="SI-1"> <span class="code">SI-1</span> Like Claude: a preview first, then it builds it</label></div>

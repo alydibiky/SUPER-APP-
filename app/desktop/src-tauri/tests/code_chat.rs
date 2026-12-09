@@ -51,6 +51,20 @@ fn the_box_starts_here() {
     assert_eq!(o.stdout.trim(), "42", "stderr: {}", o.stderr);
 }
 
+/// 8 boxes started at the same moment: on the Windows build of 2026-12-09, 2 failed with error 2 while the
+/// shared Python folder's permissions were being rewritten by another start. All 8 must start and answer.
+#[test]
+fn eight_boxes_at_once_all_start() {
+    let d = tmp("box8");
+    let hs: Vec<_> = (0..8).map(|i| { let d = d.clone(); std::thread::spawn(move || {
+        let cb = CodeBox { python: superapp_desktop_lib::code_tool::python_for_tests(), runner: superapp_desktop_lib::code_tool::find_runner(None).expect("runner.py"), root: d.join(format!("runs{i}")) };
+        let o = cb.run(&format!("print({i} * 7)"), &[], &superapp_codebox::Limits::default()).map_err(|e| format!("box {i}: {e}"))?;
+        if o.stdout.trim() == (i * 7).to_string() { Ok(()) } else { Err(format!("box {i} said {:?} / {:?}", o.stdout, o.stderr)) }
+    }) }).collect();
+    let bad: Vec<String> = hs.into_iter().filter_map(|h| h.join().unwrap().err()).collect();
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
 #[test]
 fn runs_and_the_answer_is_checked_against_the_output() {
     let (d, _) = desk("run");
@@ -80,7 +94,8 @@ fn fails_fixes_itself_at_most_3_tries() {
     // a fixed second try works and says "try 2"
     let (_, ev, _) = turn(&d, vec![ans("", vec![bad(1)]), ans("", vec![code(json!({"purpose": "p", "code": "print(5)"}))]), ans("5", vec![])], "x", true);
     let n = notes(&ev);
-    assert_eq!((n[1].ok, n[1].code.as_ref().unwrap().tries), (true, 2));
+    // on a failure, say what Python said (a Windows run failed here once with no reason shown, 2026-12-09)
+    assert_eq!((n[1].ok, n[1].code.as_ref().unwrap().tries), (true, 2), "{:#?}", n[1]);
 }
 
 #[test]
@@ -114,7 +129,7 @@ fn saving_asks_and_never_replaces() {
     // without save:true nobody is asked and nothing is kept
     let (_, ev, _) = turn(&d, vec![ans("", vec![code(json!({"purpose": "p", "code": "open('out/x.txt','w').write('1')"}))]), ans("ok", vec![])], "x", true);
     assert!(asks(&ev).is_empty());
-    assert_eq!(notes(&ev)[0].code.as_ref().unwrap().not_saved, vec!["x.txt".to_string()]);
+    assert_eq!(notes(&ev)[0].code.as_ref().unwrap().not_saved, vec!["x.txt".to_string()], "{:#?}", notes(&ev)[0]);
     // the run folders are cleaned
     assert_eq!(std::fs::read_dir(dir.join("runs")).map(|r| r.count()).unwrap_or(0), 0);
 }

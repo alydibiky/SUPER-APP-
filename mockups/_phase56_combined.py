@@ -62,7 +62,7 @@ P = [
     item("PC4", "Three ways to stop at once (S3)",
          "Ctrl+Alt+Backspace, the red Stop button that stays on top, or pushing the mouse hard into the top-left corner. Any one stops everything straight away."),
     item("PC5", "These rules live in the action gate",
-         "The safety part already built and tested (Lesson 99) is kept and used for this. Nothing else decides."),
+         "The safety part already built and tested (Lesson 100) is kept and used for this. Nothing else decides."),
     ok("PC-OK", "PC control"),
 ]
 

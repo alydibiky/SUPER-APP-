@@ -15,16 +15,16 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
-### 2026-12-09 (47) — Ali: "I want u to finish the tasks": helper Tasks 37–47 (Phases 5 and 6) done here
+### 2026-12-09 (49) — Ali: "I want u to finish the tasks": helper Tasks 37–47 (Phases 5 and 6) done here
 - **Done (branch `ccr-21df769a-tg6aii`, not on main):** 5 engines, each with 10,000 cases + a held-out seed (0 wrong)
   and broken versions that the tests catch. No screens yet: screens wait for Ali's picks.
   - Task 38: `app/sidecar/automation/` "when X → do Y" rules, checker (send/pay/delete/install must ask), dry run,
     Egypt working days + holidays (copied from `app/tools`, kept equal by `app/tools/tests/holidays_for_python.rs`),
-    run + undo. Lesson 104.
-  - Task 42: `app/sidecar/organizer/` plan → apply (log first, never overwrite, never delete) → undo (SHA-256). Lesson 103.
-  - Task 44: `app/sidecar/pdf/seal.py` per-page seal + key-signed trail. Lesson 100.
-  - Task 45: `app/sidecar/design/cutlist.py` kitchen cutting list, CSV + Excel with formulas. Lesson 102.
-  - Task 46: `app/sidecar/learn/cards.py` flashcards with FSRS (py-fsrs 6.3.0 MIT + tzdata, vendored, pinned). Lesson 101.
+    run + undo. Lesson 105.
+  - Task 42: `app/sidecar/organizer/` plan → apply (log first, never overwrite, never delete) → undo (SHA-256). Lesson 104.
+  - Task 44: `app/sidecar/pdf/seal.py` per-page seal + key-signed trail. Lesson 101.
+  - Task 45: `app/sidecar/design/cutlist.py` kitchen cutting list, CSV + Excel with formulas. Lesson 103.
+  - Task 46: `app/sidecar/learn/cards.py` flashcards with FSRS (py-fsrs 6.3.0 MIT + tzdata, vendored, pinned). Lesson 102.
   - Tasks 37, 39, 40, 41, 43, 47: 6 options pages published (links in `MOCKUPS.md`), built from
     `mockups/_phase56_build.py` + `_phase56_pages.py`; Playwright: 0 errors, no overflow at 390/1280, picks bar works.
   - `docs/HELPER_TASKS.md` marks 37–47 "done by the main session, don't redo"; `docs/HELPER_NOTES.md` has the numbers,
@@ -45,15 +45,15 @@ Keep each entry short. A new session should know where to start within one minut
 - **Then:** Ali OK'd LC1–LC9 and picked **VI4-N (no FFmpeg)**. Built: the gate keeps (PC5) and gains LC4 "OK the plan
   once" (`press_plan`) and LC9 saved passwords on their own https site only (`save_password_site`,
   `fill_saved_password`, `site_host`). action_gate 6/6; 10,000 + held-out 4242003: 0 wrong; 5 broken versions caught.
-  Lesson 105.
+  Lesson 106.
 - **Then:** X1 Sign documents options page published: https://claude.ai/artifact/3KJRnxKA5f5tEhBVwJZtYG
   (`mockups/_sign_options.py`; shared CSS gained `.two`, two columns that stack under 700 px).
 - **Next step:** Ali's picks on sign_options → combined page → build the Sign screen on the seal engine.
 - **Old next step (done):** read Ali's LC ticks + VI4 answer on like_claude_combined; meanwhile the OK'd parts can start (X1 Sign documents options page first) → build exactly the parts he OKs (start with X1 Sign
   documents screen if he OKs the order; PC control uses the parked action gate).
-- **Lesson:** Lessons 100–104. Process: `git fetch` before starting *and* before wrapping up (main had moved again).
+- **Lesson:** Lessons 101–105. Process: `git fetch` before starting *and* before wrapping up (main had moved again).
 
-### 2026-12-09 (46) — "Do phase 5 and 6": stopped, because the helper already has them; one safety engine parked
+### 2026-12-09 (48) — "Do phase 5 and 6": stopped, because the helper already has them; one safety engine parked
 - **What happened:** Ali asked this session to "do phase 5 and 6". The session started from an old copy of the branch
   and did **not** `git fetch` first, so it missed main's HANDOFF 45 / helper Tasks 37–47 (Ali gave Phases 3, 5, 6 to
   the helper). It began duplicating them; Ali said "it's on the branch in helper tasks", and it stopped.
@@ -71,8 +71,45 @@ Keep each entry short. A new session should know where to start within one minut
   install" asks), give it to the helper to change, or drop it (it would go to `archive/action-gate/`).
 - **Next step:** nothing of Phase 5/6 in main sessions unless Ali says so; the helper does Tasks 33–47. Read the Windows
   run of main 8a71106 (HANDOFF 45's next step).
-- **Lesson:** Lesson 99 — A guard at the door for connected tools. Process lesson (again, after 45): **`git fetch` and
+- **Lesson:** Lesson 100 — A guard at the door for connected tools. Process lesson (again, after 45): **`git fetch` and
   read main's HANDOFF + `docs/HELPER_TASKS.md` before starting anything.**
+
+### 2026-12-09 (47) — JS3 OK'd (U1–U7); U5 check: Jais gives per-word "how sure" scores; one decision needed (second engine)
+- **Done:**
+  - Ali: OK + U1–U7 on https://claude.ai/artifact/3VaNczewFAFixPhYz86rH6 (MOCKUPS.md).
+  - U5 checked in this box: the patched Jais server answers the app's own call (`transcribe.ask_chat`, chat endpoint +
+    logprobs). It gives mean/low/least and doubted words. Example: clip 2 doubts words 22 and 28.
+- **Found:**
+  1. Jais's text starts with the dialect tag ("[EG]", "[msa]"). It must be cut off before the words are counted, so
+     the doubt positions match, and shown as the label (U3).
+  2. WORD_SURE 0.42 was tuned on Qwen; Jais needs its own cut-off, tuned on FLEURS ar_eg dev 295 (not the test set).
+  3. **Jais runs only on the patched llama.cpp fork (MBZUAI-IFM, 35999d10 + patch).** The installer ships upstream
+     llama.cpp, so JS3 needs a second engine program built for Windows (Vulkan) in the build workflow, which we have
+     not been editing. Ali decides.
+- **Waiting on Ali:** OK to add the patched engine's Windows build to the workflow (or wait for upstream llama.cpp
+  to support Jais). U7: PX13 measure (needs the PX13).
+- **Next step:** with Ali's OK: workflow step for the fork + patch (pinned commit, sha256 of the patch), the tag/label
+  handling, the Jais cut-off on dev 295, then the per-note choice (U2).
+- **Two sessions on main:** the session "Super App 9-12-2026 Phase 5 and 6" also pushes to main. Its code-box fix d760259 is
+  the same as this session's 24c48fd (lock + grant Python once, plus an 8-boxes-at-once test), so 24c48fd was dropped;
+  this session's other commits were put on top of its main. Earlier "Merged into main" (for 24c48fd) was wrong: the push
+  had stopped because main had moved; said to Ali.
+- **Lesson:** none new.
+
+### 2026-12-09 (46) — Task 16 measured: Jais-ASR 7.29 % vs Qwen3-ASR 9.35 % word errors (FLEURS ar_eg test 428)
+- **Done:**
+  - Jais-ASR (Q8_0 + mmproj F16, the patched llama.cpp fork 35999d10 built with `-DLLAMA_USE_PREBUILT_UI=OFF`) on the same
+    428 clips as Qwen3-ASR, same `asr_eval` scoring: **WER 7.29 %, CER 4.19 %**, about 6.7 s per clip on this cloud CPU
+    (Qwen about 4.3 s). Qwen's 9.35 % is on the same test 428; its 11.41 % was train 300 (not run for Jais).
+  - Every Jais output starts with a dialect tag ([EG]/[msa]); `clean` drops a leading tag (said openly).
+  - The server was killed twice by this box's memory limit, so the run moved to `scripts/measure/run_jais.sh` +
+    `resume_eval.py` (one slot, one clip at a time, saved as it goes, resumes).
+  - Results: `docs/measures/jais_asr_fleurs_ar_eg_test428.jsonl`.
+  - Options page https://claude.ai/artifact/2nxXPFR4hcEwcp9dKVkxRx (`mockups/speech_model_options.html`):
+    JS1 switch / JS2 keep / JS3 Jais for Arabic + Qwen for English (recommended).
+- **Not checked:** Jais's per-word "how sure" scores (needed by the N-E marks), English accuracy, speed and memory on the PX13.
+- **Waiting on Ali:** JS pick; "OK merge" for the code-box fix (entry 45).
+- **Lesson:** none new (a measure, no app code).
 
 ### 2026-12-09 (45) — All sessions' work merged into main (Ali: "OK to merge"); duplicate U4 archived; helper Task 32
 - **Done:** three sessions had worked in parallel. Main now holds all of it: `claude/windows-line-endings` (already on
@@ -95,6 +132,9 @@ Keep each entry short. A new session should know where to start within one minut
   packages, `npm ci`, `pip install sympy==1.14.0 mpmath==1.3.0`.
 - **Windows run 48319283199 (main 8a71106):** everything passed up to `excel_chat`, which failed on Windows: the test looked for the folder path inside the JSON *text*, where a Windows `\\` is written `\\\\`. **Test rule corrected openly** (the app does tell the AI the folder): it now reads the decoded text. No other test searches JSON text for a path. Fix pushed to main; next run started.
 - **Windows run 48325118655:** `excel_folder` failed 60 of 2,500 on upper-case names (`PRICE LIST 2026.XLSX`). Windows names ignore case, so the app opened the right file (inside the folder, a spreadsheet); the test rule assumed Linux. **Test rule corrected openly** (on Windows it compares names without case). Linux run unchanged and green. Pushed to main; next Windows run started.
+- **Windows run 48333476550:** excel_folder passed; `code_chat` failed 2 of 9 at random: the code box didn't start (error 2). The run before passed with the same box code, so it was a race: each start rewrote the shared Python folder's permissions while another start was using it. **Fix in the shared place:** `app/codebox/src/windows.rs` gives them once per app run, behind a lock. New test `eight_boxes_at_once_all_start` (in code_chat.rs, so it runs on Windows, and in the box's own tests). Builds for Windows here; Linux green. Lesson 99.
+- **Windows run 48338911853:** the box now starts every time (`the_box_starts_here` and `eight_boxes_at_once_all_start` passed). Two *later* runs inside `fails_fixes_itself_at_most_3_tries` (try 2 `print(5)` not ok) and `saving_asks_and_never_replaces` (`out/x.txt` not made) went wrong, and the tests didn't show what Python said. **Not fixed yet:** both assertions now print the whole tool note (stderr, exit code). The next Windows run will say why. Not reproducible on Linux (green).
+- **Windows run 48345588260 (main 57542b3):** `code_chat` all passed this time (10/10, incl. the two that failed before): those were random, still unexplained; the tests now print Python's own message if it happens again. New failure further on: `phone_inbox` › `a_real_report` said `report_failed:failed`. Cause: the test started plain `python3` (no `pypdf` on the Windows runner) instead of the app's packed Python. **Test fixed** to use `code_tool::python_for_tests()` (the one shared place). Green on Linux (5/5, real 159,584-byte PDF). On the work branch, **not on main yet**: Ali asked to be asked before each Windows run.
 - **Not done / blocked:** Task 16 (Jais-ASR
   build) still needs Ali's OK. At 390 px the laptop status bar is too crowded (older than today): Ali's choice.
 - **Waiting on Ali:** paste the helper message (Tasks 25–47; Ali gave Phases 3, 5, 6 to the helper: Tasks 33–47); which status-bar items a narrow window keeps; FFmpeg licence choice (Task 47).

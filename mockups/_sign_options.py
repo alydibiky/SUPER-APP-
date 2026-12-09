@@ -1,4 +1,4 @@
-"""Options page for X1 Sign documents (Ali's order: first extra; its seal engine is app/sidecar/pdf/seal.py, Lesson 100).
+"""Options page for X1 Sign documents (Ali's order: first extra; its seal engine is app/sidecar/pdf/seal.py, Lesson 101).
   python3 mockups/_sign_options.py   → writes mockups/sign_options.html
 """
 import os
@@ -64,7 +64,7 @@ SPEC = {
     "search": "Options page for signing PDFs inside a desktop and phone assistant app: how the signature is made, how it is placed, how the signing record is kept, and how a changed file is flagged. Each option has a mock-up, a checkbox and a note, with a copy-my-picks bar.",
     "idea": "a signed contract with a tamper stamp: the page, the signature, the record of who did what",
     "h1": "Sign documents: how should it work?",
-    "lead": "First of your extras (X1). The part that seals the file and keeps the record is already built and tested (Lesson 100). This page is the screen around it. Example: Delta Steel’s 4-page crane hire agreement, signed on page 4.",
+    "lead": "First of your extras (X1). The part that seals the file and keeps the record is already built and tested (Lesson 101). This page is the screen around it. Example: Delta Steel’s 4-page crane hire agreement, signed on page 4.",
     "facts": [("4 pages", "Delta Steel agreement"), (f"{total:,} EGP", f"{days} days × {rate:,} + 14 % VAT"), ("page 4", "where you sign"), ("0 wrong", "seal engine, 10,000 + held-out")],
     "hint": "Tick one or more in each group.",
     "sections": [
@@ -77,7 +77,7 @@ SPEC = {
             {"code": "PL1", "title": "The AI finds the signature line; you say yes", "rec": True, "desc": "It reads the PDF, finds “Signature”, “التوقيع” or a signature box, and asks. If it finds none, you place it yourself.", "desk": place_ai},
             {"code": "PL2", "title": "You drag it where you want", "desc": "Drag, resize, and put it on more than one page if needed.", "desk": place_drag},
         ]},
-        {"h2": "3 · The signing record (who, when, which pages)", "guide": "The record is key-signed, so a line changed or removed is caught (Lesson 100).", "options": [
+        {"h2": "3 · The signing record (who, when, which pages)", "guide": "The record is key-signed, so a line changed or removed is caught (Lesson 101).", "options": [
             {"code": "RC1", "title": "Kept in the app only", "desc": "The PDF you send looks exactly as signed; the record is in the app (PDF → Signing record).", "desk": trail_app},
             {"code": "RC2", "title": "Also added as a last page of the PDF", "desc": "A “Signing record” page with the fingerprint, so the other side sees it too. The seal covers pages 1–4; the record page is added after.", "desk": trail_page},
             {"code": "RC3", "title": "RC1, and RC2 only when you tick “add the record page” on sending", "rec": True, "desc": "Normal contracts go clean; you add the page when it helps."},

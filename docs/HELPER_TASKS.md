@@ -416,7 +416,7 @@ their servers (privacy: say it plainly), and a no-outside-server option (the pho
 small tasks Ali listed); how it asks before acting. Example conversation in Egyptian Arabic about a crane booking.
 
 ## Task 38 — Automation builder: the engine for "when X → do Y" in plain words (no screen)
-**Status (2026-12-09): done by the main session on `ccr-21df769a-tg6aii`, don't redo. built: `app/sidecar/automation/` (10,000 + held-out 3030303: 0 wrong, 66 shapes; 3 broken versions caught; Lesson 104).**
+**Status (2026-12-09): done by the main session on `ccr-21df769a-tg6aii`, don't redo. built: `app/sidecar/automation/` (10,000 + held-out 3030303: 0 wrong, 66 shapes; 3 broken versions caught; Lesson 105).**
 Branch `helper/automation-engine`. Files: `app/sidecar/automation/` (new), `docs/HELPER_NOTES.md`.
 FULL_PLAN §8 example: "When an RFQ email arrives → add it to the board → extract the data → remind me in 2 days."
 Build the safe core: a rule format (trigger, conditions, steps), a checker that refuses unsafe steps unless marked
@@ -450,7 +450,7 @@ crane/site · Ali's own rules; how the plan is shown (tree before/after · list 
 Example: a messy Downloads folder of 60 files with sizes that add up.
 
 ## Task 42 — Folder organizer engine (no screen)
-**Status (2026-12-09): done by the main session on `ccr-21df769a-tg6aii`, don't redo. built: `app/sidecar/organizer/` (10,000 + held-out 6060061: 0 wrong, ~300 shapes; Lesson 103).**
+**Status (2026-12-09): done by the main session on `ccr-21df769a-tg6aii`, don't redo. built: `app/sidecar/organizer/` (10,000 + held-out 6060061: 0 wrong, ~300 shapes; Lesson 104).**
 Branch `helper/organizer-engine`. Files: `app/sidecar/organizer/` (new), `docs/HELPER_NOTES.md`.
 Plan → apply → undo: a plan of moves only (never delete, never overwrite: "name (2).ext"), applied in one go with
 a log written first, undo puts every file back exactly (SHA-256 before = after). HARD cases: Arabic names, spaces,
@@ -469,7 +469,7 @@ For each: what it does in one line, how long to build (honest), what it needs (P
 checkbox to order them 1, 2, 3…. Mark one "Recommended first" with why.
 
 ## Task 44 — Sign documents: the tamper seal + audit trail (engine only)
-**Status (2026-12-09): done by the main session on `ccr-21df769a-tg6aii`, don't redo. built: `app/sidecar/pdf/seal.py` (10,000 + held-out 7700123: 0 wrong, 59 shapes; Lesson 100).**
+**Status (2026-12-09): done by the main session on `ccr-21df769a-tg6aii`, don't redo. built: `app/sidecar/pdf/seal.py` (10,000 + held-out 7700123: 0 wrong, 59 shapes; Lesson 101).**
 Branch `helper/sign-seal`. Files: `app/sidecar/pdf/seal.py` + `test_seal.py` (new), `docs/HELPER_NOTES.md`.
 FULL_PLAN §9.6 (idea from SignuDoc, MIT): after signing, a SHA-256 fingerprint of the signed PDF and an audit trail
 (who, when, which pages); opening a changed file warns "changed after signing" and says roughly where (page). The PDF
@@ -479,7 +479,7 @@ called "changed" (say honestly if that can't be told apart). Legal note in HELPE
 go through licensed providers).
 
 ## Task 45 — Kitchen builder: the cutting list by code (engine only)
-**Status (2026-12-09): done by the main session on `ccr-21df769a-tg6aii`, don't redo. built: `app/sidecar/design/cutlist.py` (10,000 + held-out 9090017: 0 wrong, 70/72 shapes; Lesson 102).**
+**Status (2026-12-09): done by the main session on `ccr-21df769a-tg6aii`, don't redo. built: `app/sidecar/design/cutlist.py` (10,000 + held-out 9090017: 0 wrong, 70/72 shapes; Lesson 103).**
 Branch `helper/kitchen-cutlist`. Files: `app/sidecar/design/` (new: `cutlist.py`, `test_cutlist.py`), `docs/HELPER_NOTES.md`.
 FULL_PLAN §9.7 A + PRINCIPLES §6: parametric units (base, wall, tall; width, height, depth, shelves, doors, drawers,
 board thickness, edge banding) → an exact cutting list (part, size, count, edge banding per side), totals (board area,
@@ -488,7 +488,7 @@ exact by code. Tests: 10,000 random kitchens + held-out vs a separate simple cal
 (Arabic digits, "60 cm", "0.6 m", "600mm"). Sheet nesting may be a simple honest rule (say which).
 
 ## Task 46 — Flashcards with spaced repetition (engine only)
-**Status (2026-12-09): done by the main session on `ccr-21df769a-tg6aii`, don't redo. built: `app/sidecar/learn/cards.py` (10,000 study days + held-out 5150001: 0 wrong, 24/24 shapes; Lesson 101).**
+**Status (2026-12-09): done by the main session on `ccr-21df769a-tg6aii`, don't redo. built: `app/sidecar/learn/cards.py` (10,000 study days + held-out 5150001: 0 wrong, 24/24 shapes; Lesson 102).**
 Branch `helper/flashcards-engine`. Files: `app/sidecar/learn/` (new), `docs/HELPER_NOTES.md`.
 FULL_PLAN §9.5 (like Anki; Turkish practice is Ali's first use). Pick a scheduler with a safe licence (FSRS has MIT
 implementations; check and pin), store cards in SQLite, due dates with Ali's time zone, import from a CSV and from a

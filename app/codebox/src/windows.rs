@@ -97,6 +97,18 @@ fn python_dirs(python: &Path) -> Result<Vec<PathBuf>, BoxError> {
     Ok(v)
 }
 
+/// The Python folder is shared by every run. Rewriting its permissions walks the whole folder, and a
+/// second run starting Python from it at that moment failed with error 2 (Windows build, 2026-12-09).
+/// So it is given once per app run, behind a lock; other runs wait until it is done.
+fn grant_python_once(python: &Path, sid: PSID) -> Result<(), BoxError> {
+    static DONE: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+    let mut done = DONE.lock().unwrap_or_else(|e| e.into_inner());
+    if done.iter().any(|p| p == python) { return Ok(()); }
+    for d in python_dirs(python)? { grant(&d, sid, FILE_GENERIC_READ | FILE_GENERIC_EXECUTE, true)?; }
+    done.push(python.to_path_buf());
+    Ok(())
+}
+
 fn pipe(sa: &SECURITY_ATTRIBUTES, parent_reads: bool) -> Result<(H, H), BoxError> {
     let (mut r, mut wr): (HANDLE, HANDLE) = (null_mut(), null_mut());
     if unsafe { CreatePipe(&mut r, &mut wr, sa, 0) } == 0 { return Err(last("CreatePipe")); }
@@ -115,7 +127,7 @@ pub fn spawn(b: &CodeBox, dir: &Path, l: &Limits) -> Result<Outcome, BoxError> {
 }
 
 fn run_in(sid: PSID, b: &CodeBox, python: &Path, dir: &Path, l: &Limits) -> Result<Outcome, BoxError> {
-    for d in python_dirs(python)? { grant(&d, sid, FILE_GENERIC_READ | FILE_GENERIC_EXECUTE, true)?; }
+    grant_python_once(python, sid)?;
     grant(&b.runner, sid, FILE_GENERIC_READ, false)?;
     grant(dir, sid, FILE_ALL_ACCESS, true)?;
 
