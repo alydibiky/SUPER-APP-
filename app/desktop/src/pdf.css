@@ -134,3 +134,13 @@
 .pdflib p { margin: 0; max-width: 72ch; }
 .pdflib .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .pdflib select { margin-inline-start: 6px; min-block-size: 32px; }
+/* HS2: the small tag under an ink (on the paper, so paper colours in light and dark); HS5: the ink's menu */
+.inktag { position: absolute; z-index: 4; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; max-inline-size: min(300px, calc(100% - 4px)); font: 12px/1.3 "IBM Plex Sans", system-ui, sans-serif; color: #4f6467; background: #f2f6f5; border: 1px solid #d6e2e0; border-radius: 8px; padding: 3px 7px; box-shadow: 0 1px 2px rgba(0,0,0,.06); pointer-events: auto; }
+.inktag.bad { border-color: #f3c3a8; background: #fff6f0; color: #9a3412; }
+.inktag button { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: #946b00; text-decoration: underline; cursor: pointer; }
+.inktag button:focus-visible { outline: 2px solid #946b00; outline-offset: 1px; border-radius: 3px; }
+.inkmenu { position: absolute; z-index: 21; display: flex; flex-direction: column; min-inline-size: 160px; padding: 4px; background: light-dark(#fff, #10262b); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.18); font: 13px/1.3 "IBM Plex Sans", system-ui, sans-serif; }
+.inkmenu button { text-align: start; padding: 7px 10px; border: 0; border-radius: 7px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.inkmenu button:hover:not(:disabled), .inkmenu button:focus-visible { background: var(--soft); }
+.inkmenu button.on:not(:disabled) { background: light-dark(#fbf1d6, rgba(233,185,73,.14)); color: light-dark(#6b4d00, #e9b949); font-weight: 600; }
+.inkmenu button:disabled { opacity: .5; cursor: default; }

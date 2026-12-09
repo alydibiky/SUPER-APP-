@@ -232,7 +232,7 @@ def one_ink_keep(seed: int) -> dict:
         m = {"id": mid, "kind": kind, "page": r.randint(0, 40), "color": "#1d4ed8"}
         if kind == "ink":
             m["strokes"] = [[[r.uniform(0, 595), r.uniform(0, 842)] for _ in range(r.randint(1, 6))] for _ in range(r.randint(0, 4))]
-            m["read"] = r.choice([None, None, "note", "not_writing", "cant_read", "NOTE", "", 3, ["note"], {"a": 1}])
+            m["read"] = r.choice([None, None, "note", "not_writing", "cant_read", "typed", "NOTE", "", 3, ["note"], {"a": 1}])
             if m["read"] is None:
                 del m["read"]
         elif kind == "highlight":
@@ -345,13 +345,13 @@ class TestMarks(unittest.TestCase):
             sha = N.sha_file(pdf)
             ink = {"id": "i7", "kind": "ink", "page": 0, "color": "#1d4ed8", "width": 1.6, "read": "note",
                    "strokes": [[[520, 100], [530, 104]], [[540, 101], [552, 99]]]}
-            tried = [{**ink, "id": f"i{k}", "read": k} for k in ("not_writing", "cant_read")]
+            tried = [{**ink, "id": f"i{k}", "read": k} for k in ("not_writing", "cant_read", "typed")]  # typed: HS-U2 Type it
             note = {"id": "n1", "text": "Check pads", "label": "Handwritten · 09-12-2026", "ink": "i7",
                     "anchor": {"page": 0, "start": 0, "end": 31, "quote": "Check the wind before the lift.", "page_sha": ""}}
             A.run({"op": "keep", "path": pdf, "store": store, "sha": sha, "data": {"notes": [note], "marks": [ink, *tried]}})
             r = A.run({"op": "open", "path": pdf, "store": store})
             self.assertEqual([n.get("ink") for n in r["notes"]], ["i7"])
-            self.assertEqual([m.get("read") for m in r["marks"]], ["note", "not_writing", "cant_read"])
+            self.assertEqual([m.get("read") for m in r["marks"]], ["note", "not_writing", "cant_read", "typed"])
             # only the three known answers, only on ink; a short plain id for the link
             self.assertNotIn("read", A.clean_mark({**ink, "read": "<b>x</b>"}))
             self.assertEqual(A.clean_mark({**ink, "read": ["note"]})["strokes"], ink["strokes"])  # odd value: mark kept

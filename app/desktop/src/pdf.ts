@@ -16,8 +16,9 @@ export type MarkKind = "highlight" | "ink" | "text" | "sign" | "stamp" | "cover"
 export interface Mark {
   id: string; kind: MarkKind; page: number; color: string;
   rect?: number[]; rects?: number[][]; strokes?: number[][][]; width?: number; text?: string; size?: number; img?: string;
-  /** ink only: tried by the Photos model ("note" = a Handwritten note was made from it). */
-  read?: "note" | "not_writing" | "cant_read";
+  /** ink only: tried by the Photos model ("note" = a Handwritten note was made from it; "typed" = Ali typed its
+   * card himself after "Couldn't read · Type it", HS-U2). */
+  read?: "note" | "not_writing" | "cant_read" | "typed";
 }
 export interface Field { name: string; type: "text" | "choice" | "box"; value: string; page: number; rect: number[] }
 export interface Toc { title: string; page: number; level: number }
@@ -206,7 +207,11 @@ export async function pdfCall<T = Answer>(op: string, ids: string[], args: Recor
  * The preview (outside the app) plays a labelled example reading. */
 export async function pdfReadInk(png: string): Promise<string> {
   if (inTauri()) return invoke<string>("pdf_read_ink", { png });
-  await new Promise((r) => setTimeout(r, 400));
+  // preview only (screenshots of HS2): localStorage "sa_ink_preview" plays another answer: slow | no_model | cant_read | not_writing
+  let play = "";
+  try { play = localStorage.getItem("sa_ink_preview") ?? ""; } catch { /* no storage: the usual example */ }
+  await new Promise((r) => setTimeout(r, play === "slow" ? 60_000 : 400));
+  if (["no_model", "cant_read", "not_writing"].includes(play)) throw new Error(play);
   return "Check the wind on site before the 7 am lift";
 }
 

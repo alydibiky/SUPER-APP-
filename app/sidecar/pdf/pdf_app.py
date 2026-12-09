@@ -40,7 +40,7 @@ import signing  # noqa: E402
 
 MAX_SCALE = 4.0
 KINDS = {"highlight", "ink", "text", "sign", "stamp", "cover", "rect"}
-INK_READ = {"note", "not_writing", "cant_read"}  # U7: what the Photos model said about an ink mark (pdf.ts Mark.read)
+INK_READ = {"note", "not_writing", "cant_read", "typed"}  # U7: what the Photos model said about an ink mark (pdf.ts Mark.read); "typed" = Ali typed its card (HS-U2)
 COLOR_OK = set("0123456789abcdefABCDEF#")
 LAYER = "/SAEdits"
 
