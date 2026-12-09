@@ -15,6 +15,68 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-09 (50) — Option A: the Jais-ASR engine added to the Windows build; this session's work is on main
+- **Done:**
+  - Ali: "ok merge" + JS3 option **A**. Main is now 8207e0b, checked after the push. An earlier "merged" (24c48fd) had
+    not landed because main moved; it is now dropped (the other session's d760259 is the same fix).
+  - The other session ("Super App 9-12-2026 Phase 5 and 6") works on main at the same time. It was sent a note
+    about what this session pushed and the workflow change.
+  - `.github/workflows/windows.yml`:
+    - env `JAIS_FORK`/`JAIS_FORK_COMMIT`/`JAIS_PATCH_URL`/`JAIS_PATCH_SHA256`/`VULKAN_VERSION`;
+    - steps "Cache the Jais-ASR engine" (actions/cache, key = fork commit + patch sha + Vulkan version), "Build the
+      Jais-ASR engine" (Vulkan SDK 1.4.313.2 from LunarG, its SHA-256 printed so it can be locked after the first run;
+      fork clone + checkout; patch download + SHA-256 check + apply; cmake Vulkan build of llama-server; LICENSE +
+      SOURCE.txt), and "Put the Jais-ASR engine inside the app" (`engine-jais/`, always created; NOT_BUILT.txt if
+      the build failed);
+    - the build step is `continue-on-error` while new.
+  - `tauri.windows.conf.json`: `engine-jais/` packed. `.gitignore` adds it. `docs/licences_extra.json`: the fork
+    (MIT) and the patch (Apache-2.0); `licences.json` regenerated: 455 parts, 0 not safe; `test_licences.py` OK.
+- **Not done yet (JS3, after the engine builds on Windows):**
+  - the app side: download Jais from Models (asks first, U4); per note, the first seconds → Arabic or English (U2);
+    Arabic → engine-jais with Jais; dialect tag → label (U3); Jais's own "not sure" cut-off on FLEURS dev 295 (U5);
+    "Always use Qwen3-ASR" (U6);
+  - U7 on the PX13.
+- **Next step:** read run 48353798921. If the Jais step built, lock the Vulkan SDK SHA-256 and make the step strict.
+  If not, read its log.
+- **Lesson:** none new yet (it comes with the app side of JS3).
+
+### 2026-12-09 (47) — JS3 OK'd (U1–U7); U5 check: Jais gives per-word "how sure" scores; one decision needed (second engine)
+- **Done:**
+  - Ali: OK + U1–U7 on https://claude.ai/artifact/3VaNczewFAFixPhYz86rH6 (MOCKUPS.md).
+  - U5 checked in this box: the patched Jais server answers the app's own call (`transcribe.ask_chat`, chat endpoint +
+    logprobs). It gives mean/low/least and doubted words. Example: clip 2 doubts words 22 and 28.
+- **Found:**
+  1. Jais's text starts with the dialect tag ("[EG]", "[msa]"). It must be cut off before the words are counted, so
+     the doubt positions match, and shown as the label (U3).
+  2. WORD_SURE 0.42 was tuned on Qwen; Jais needs its own cut-off, tuned on FLEURS ar_eg dev 295 (not the test set).
+  3. **Jais runs only on the patched llama.cpp fork (MBZUAI-IFM, 35999d10 + patch).** The installer ships upstream
+     llama.cpp, so JS3 needs a second engine program built for Windows (Vulkan) in the build workflow, which we have
+     not been editing. Ali decides.
+- **Waiting on Ali:** OK to add the patched engine's Windows build to the workflow (or wait for upstream llama.cpp
+  to support Jais). U7: PX13 measure (needs the PX13).
+- **Next step:** with Ali's OK: workflow step for the fork + patch (pinned commit, sha256 of the patch), the tag/label
+  handling, the Jais cut-off on dev 295, then the per-note choice (U2).
+- **Two sessions on main:** the session "Super App 9-12-2026 Phase 5 and 6" also pushes to main. Its code-box fix d760259 is
+  the same as this session's 24c48fd (lock + grant Python once, plus an 8-boxes-at-once test), so 24c48fd was dropped;
+  this session's other commits were put on top of its main. Earlier "Merged into main" (for 24c48fd) was wrong: the push
+  had stopped because main had moved; said to Ali.
+- **Lesson:** none new.
+
+### 2026-12-09 (46) — Task 16 measured: Jais-ASR 7.29 % vs Qwen3-ASR 9.35 % word errors (FLEURS ar_eg test 428)
+- **Done:**
+  - Jais-ASR (Q8_0 + mmproj F16, the patched llama.cpp fork 35999d10 built with `-DLLAMA_USE_PREBUILT_UI=OFF`) on the same
+    428 clips as Qwen3-ASR, same `asr_eval` scoring: **WER 7.29 %, CER 4.19 %**, about 6.7 s per clip on this cloud CPU
+    (Qwen about 4.3 s). Qwen's 9.35 % is on the same test 428; its 11.41 % was train 300 (not run for Jais).
+  - Every Jais output starts with a dialect tag ([EG]/[msa]); `clean` drops a leading tag (said openly).
+  - The server was killed twice by this box's memory limit, so the run moved to `scripts/measure/run_jais.sh` +
+    `resume_eval.py` (one slot, one clip at a time, saved as it goes, resumes).
+  - Results: `docs/measures/jais_asr_fleurs_ar_eg_test428.jsonl`.
+  - Options page https://claude.ai/artifact/2nxXPFR4hcEwcp9dKVkxRx (`mockups/speech_model_options.html`):
+    JS1 switch / JS2 keep / JS3 Jais for Arabic + Qwen for English (recommended).
+- **Not checked:** Jais's per-word "how sure" scores (needed by the N-E marks), English accuracy, speed and memory on the PX13.
+- **Waiting on Ali:** JS pick; "OK merge" for the code-box fix (entry 45).
+- **Lesson:** none new (a measure, no app code).
+
 ### 2026-12-09 (45) — All sessions' work merged into main (Ali: "OK to merge"); duplicate U4 archived; helper Task 32
 - **Done:** three sessions had worked in parallel. Main now holds all of it: `claude/windows-line-endings` (already on
   main: code box line ends, Connections), `ccr-f1e0b890-sxka2i` (phone app, QR scan, U4 Wi-Fi/tunnel, licences screen)
