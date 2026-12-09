@@ -48,7 +48,8 @@ Keep each entry short. A new session should know where to start within one minut
   Lesson 106.
 - **Then:** X1 Sign documents options page published: https://claude.ai/artifact/3KJRnxKA5f5tEhBVwJZtYG
   (`mockups/_sign_options.py`; shared CSS gained `.two`, two columns that stack under 700 px).
-- **Next step:** Ali's picks on sign_options → combined page → build the Sign screen on the seal engine.
+- **Then:** Ali picked SG1–3, PL1–2, RC3, CK1–2; combined page https://claude.ai/artifact/HodjUnAPQhB3inv9WN2HB8 (`mockups/_sign_combined.py`).
+- **Next step:** Ali's ticks + SD-OK on sign_combined → build the Sign screen on the seal engine (Lesson 101).
 - **Old next step (done):** read Ali's LC ticks + VI4 answer on like_claude_combined; meanwhile the OK'd parts can start (X1 Sign documents options page first) → build exactly the parts he OKs (start with X1 Sign
   documents screen if he OKs the order; PC control uses the parked action gate).
 - **Lesson:** Lessons 101–105. Process: `git fetch` before starting *and* before wrapping up (main had moved again).
