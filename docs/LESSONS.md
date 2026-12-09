@@ -5213,3 +5213,39 @@ Take 3 photos on the phone (once the APK is on it). Type the site "Test yard" an
 5. **Practice task:** in `scripts/shot_phone.cjs`, find the check that catches wrapping (an item taller than 24 px).
    Remove `white-space: nowrap` from the CSS and run it: which items does it name?
 6. **Terms:** media query / شرط حسب عرض الشاشة · wrap / النص ينزل سطر تاني · ellipsis (…) / تلت نقط لما الكلام يتقص.
+
+## Lesson 109 — Two ears for one voice note: Jais for Arabic, Qwen for English (ودنين لنفس الفويس نوت: Jais للعربي و Qwen للإنجليزي)
+
+1. **What we built and why.** Analogy: an office with two typists. One types English fast; the other was born in
+   Cairo and catches Egyptian words the first one misses. The receptionist listens to the first sentence and hands the
+   whole tape to the right typist. In the app: Qwen3-ASR hears the first piece of a voice note. If it is Arabic (or
+   Arabic mixed with English), Jais-ASR writes that piece and every piece after it; English stays with Qwen. On the
+   FLEURS Egyptian test (428 clips) Jais made fewer mistakes: WER 7.29 % vs 9.35 % (about 6.7 s per clip vs 4.3 s).
+   Jais has its own small engine that starts only when an Arabic note needs it and stops after 2 idle minutes.
+   Each note shows "Written by Jais-ASR · Egyptian Arabic"; Settings → Speech has "Always use Qwen".
+2. **Key code** (`app/sidecar/transcribe/transcribe.py`):
+   ```python
+   def two_models(ask_qwen, ask_jais):
+       chosen = {}                              # decided once per recording
+       def ask(wav, language):
+           if "model" not in chosen:
+               first = ask_qwen(wav, language)  # the receptionist hears piece 1
+               if not is_arabic(first):         # English → Qwen keeps it
+                   chosen["model"] = "qwen"
+                   return {**first, "model": "qwen"}
+               chosen["model"] = "jais"         # Arabic or mixed → Jais from now on
+           if chosen["model"] == "jais":
+               return {**untag(ask_jais(wav, language)), "model": "jais"}  # "[EG]" tag off the text, kept as the label
+           return {**ask_qwen(wav, language), "model": "qwen"}
+       return ask
+   ```
+3. **Safety:** the audio never leaves the laptop (both engines are local). Jais uses about 7 GB, so it only runs when
+   needed and stops when idle; if it is missing or fails to start, the note is still written by Qwen (never lost).
+   The model files are checked by size and SHA-256 before use. The dialect tag is removed from the text by code, so
+   Ali's note shows only what he said.
+4. **How it looks:** `docs/img/js3_jais_card_light_1280.png`, `js3_jais_card_dark_1280.png`, `js3_jais_card_light_390.png`,
+   `js3_note_light.png`, `js3_settings_light_1280.png` (+ dark).
+5. **Practice task:** in `test_js3.py`, add a case where the first piece is "ok ok" and the rest is Arabic. Which model
+   writes the note? Is that what you want? (Hint: the first piece decides.)
+6. **Terms:** speech recognition (ASR) / تحويل الكلام لكتابة · dialect / لهجة · WER (word error rate) / نسبة الكلمات
+   الغلط · idle / فاضي مش شغال · fallback / خطة بديلة.

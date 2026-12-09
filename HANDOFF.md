@@ -15,6 +15,21 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-09 (54) — JS3 in the app: Jais-ASR writes Arabic voice notes; picks for 4 new features OK'd
+- **Done:** JS3 helper (`transcribe.py` two_models, dialect label, test_js3 10,000 + held-out 0 wrong), engine
+  catalog `speech_jais.json` (sizes + SHA-256 checked against Hugging Face), `jais_engine.rs` (starts on need, stops
+  after 2 idle min), Transcriber card / "Written by" line / dialect label, Settings → Speech "Always use Qwen".
+  Real engine test: an Egyptian clip → model "Jais-ASR Q8_0 (Arabic)", dialect "egyptian", no tag in the text.
+  vitest 373 passed, tsc clean. Lesson 109.
+- **Picks:** 4 options pages published (handwriting, Attune link, support helper, skills); Ali picked and OK'd every
+  line of the combined page https://claude.ai/artifact/GKVriQv8bJ9t1HfAAgNaJc (HS, AT, SU, SK; see MOCKUPS.md).
+  Helpers building HS2+HS5 (branch helper/hs2-hs5) and the Claude-like Skills screen (helper/skills-screen).
+- **Not done:** U5 (tune Jais's own "not sure" cut-off on FLEURS dev 295) and U7 (test on the PX13). Attune link (AT)
+  and support helper (SU) builds not started. Old JS3 copy in the main checkout is in `git stash` (safe, not needed).
+- **Next step:** merge helper branches (pdf-handwriting + hs2-hs5, tasks-33-36, tasks-25-32, skills-screen) after
+  tests; then AT and SU; watch the Windows build for the installer link.
+- **Lesson:** Lesson 109 — Two ears for one voice note.
+
 ### 2026-12-09 (53) — Windows run 48376843459: the Jais engine check failed (cache hit, no Vulkan loader); narrow status bar
 - **Run 48376843459 (main 8e14f90) failed before the tests**, at "Put the Jais-ASR engine inside the app":
   the engine came from GitHub's cache, so the Vulkan SDK step did not run, the runner had no `vulkan-1.dll`, and
