@@ -89,6 +89,7 @@ def run(spec: str, tsv: str, audio: str, n: int, seed: int = 7) -> dict:
     we = wn = ce = cn = 0
     secs = 0.0
     worst, per = [], []
+    bad = 0
     for f, ref in rows:
         t = time.time()
         hyp = go(os.path.join(audio, f))
@@ -100,10 +101,13 @@ def run(spec: str, tsv: str, audio: str, n: int, seed: int = 7) -> dict:
         if sure is not None:
             per.append({"wer": round(a / max(b, 1), 3), "words": b, "mean": sure["mean"], "low": sure["low"], "least": sure["least"], "ref": ref[:60], "hyp": hyp[:60]})
         we, wn, ce, cn = we + a, wn + b, ce + c, cn + d
+        bad += a >= 0.30 * max(b, 1)  # exact, before any rounding
         worst.append((round(a / max(b, 1), 2), ref[:80], hyp[:80]))
     worst.sort(key=lambda x: -x[0])
     return {"engine": spec, "clips": len(rows), "wer": round(100 * we / wn, 2), "cer": round(100 * ce / cn, 2),
-            "sec_per_clip": round(secs / len(rows), 2), "worst": worst[:5], **({"per_clip": per} if per else {})}
+            "sec_per_clip": round(secs / len(rows), 2),
+            # clips where 30 % or more of the words are wrong: the ones Ali would have to fix by hand (Task 16)
+            "bad_clips": bad, "worst": worst[:5], **({"per_clip": per} if per else {})}
 
 
 if __name__ == "__main__":
