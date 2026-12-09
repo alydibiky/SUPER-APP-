@@ -4,6 +4,7 @@
     "resources": {
       "engine/": "engine/",
       "engine-cpu/": "engine-cpu/",
+      "engine-jais/": "engine-jais/",
       "python/": "python/",
       "sidecar/": "sidecar/"
     }
