@@ -104,9 +104,15 @@ pub fn parse(text: &str) -> Result<Skill, SkillError> {
     Ok(Skill { name, description, body: body.trim_start_matches('\n').to_string(), extra: fields })
 }
 
+const RUNS: &[&str] = &["py", "js", "mjs", "ts", "sh", "bash", "ps1", "bat", "cmd", "exe", "dll", "vbs", "rb", "pl"];
+
+/// A file that could run (a program or script), by its ending; the app asks before any of them runs.
+pub fn is_program(file: &str) -> bool {
+    file.rsplit_once('.').is_some_and(|(_, x)| RUNS.contains(&x.to_ascii_lowercase().as_str()))
+}
+
 /// A skill folder has more than SKILL.md that could run (scripts): the app must ask before using them.
 pub fn has_scripts(dir: &Path) -> bool {
-    const RUNS: &[&str] = &["py", "js", "mjs", "ts", "sh", "bash", "ps1", "bat", "cmd", "exe", "dll", "vbs", "rb", "pl"];
     fn walk(d: &Path, depth: u32) -> bool {
         if depth > 6 { return true; } // a folder too deep to check is treated as "has scripts"
         let Ok(rd) = std::fs::read_dir(d) else { return false };
