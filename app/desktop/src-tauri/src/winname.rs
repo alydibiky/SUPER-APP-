@@ -7,10 +7,15 @@
 pub fn windows_can_hold(piece: &str) -> bool {
     if piece.is_empty() || piece.ends_with(' ') || piece.ends_with('.') { return false; }
     if piece.chars().any(|c| (c as u32) < 0x20 || matches!(c, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*')) { return false; }
+    !is_device_name(piece)
+}
+
+/// CON, PRN, AUX, NUL, COM0–9, LPT0–9, with or without an extension, any letter case ("nul.txt", "NUL .txt").
+/// The one place for this rule: library names, phone voice notes and zip names all use it.
+pub fn is_device_name(piece: &str) -> bool {
     let base = piece.split('.').next().unwrap_or("").trim_end().to_ascii_uppercase();
-    let device = ["CON", "PRN", "AUX", "NUL"].contains(&base.as_str())
-        || ((base.starts_with("COM") || base.starts_with("LPT")) && base.len() == 4 && base.as_bytes()[3].is_ascii_digit());
-    !device
+    ["CON", "PRN", "AUX", "NUL"].contains(&base.as_str())
+        || ((base.starts_with("COM") || base.starts_with("LPT")) && base.len() == 4 && base.as_bytes()[3].is_ascii_digit())
 }
 
 #[cfg(test)]
