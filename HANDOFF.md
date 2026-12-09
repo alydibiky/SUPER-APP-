@@ -15,6 +15,19 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-09 (52) — Helper branch merged into main (Ali: "Ok merge and build"): Phases 5/6 engines + Sign documents
+- **Done:** `ccr-21df769a-tg6aii` (HANDOFF 48, 49, 51: action gate, automation, organizer, seal, cutting list,
+  flashcards, 6 options pages + combined pages, Sign documents screen) merged into main with no conflicts.
+  Before the push, all on Linux: Rust desktop `cargo test` 47 files, **302 passed / 0 failed** / 10 ignored; vitest
+  **373 passed** / 1 skipped, tsc clean; pytest automation 3, organizer 2, pdf 23 (5 skipped), design 3, learn 3;
+  `scripts/test_file_names.py`, `test_workflows.py`, `test_licences.py` OK. Windows build started on the push.
+- **Gap found (not blocking):** `fsrs` (flashcards) and its `tzdata` are vendored as wheels but **not in the
+  Windows packed Python** (`python-windows.lock.json`). Nothing uses them in the app yet; add them before the
+  flashcards screen is built, or that screen fails on Windows.
+- **Waiting on Ali:** nothing new for this merge.
+- **Next step:** read the Windows run of this push; if green, give Ali the installer link.
+- **Lesson:** none new (merge only; the helper's Lessons 100–107 came with it).
+
 ### 2026-12-09 (51) — Sign documents built (Ali's OK on the combined page: SD1–SD6 + SD-OK)
 - **Done (branch `ccr-21df769a-tg6aii`, not on main):**
   - `app/sidecar/pdf/signing.py` on the seal engine: records in `<store>/signed/`, this laptop's key, which signed
