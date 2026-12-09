@@ -1,0 +1,32 @@
+[package]
+name = "superapp_mobile"
+version = "0.1.0"
+edition = "2021"
+license = "UNLICENSED"
+publish = false
+
+# The phone app (Ali's U5, U6, U7, OK 2026-12-08): the laptop app's screens built for the phone (VITE_PHONE=1),
+# with the phone's side of the link (`superapp_phonelink::phone_side`). Built for Android as the Task 13 guide says.
+[lib]
+name = "superapp_mobile_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "=2.8.0", features = [] }
+
+[dependencies]
+# Same exact versions the desktop app locks.
+tauri = { version = "=2.13.0", features = [] }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+base64 = "=0.22.1"
+iroh = "=1.6.0"
+tokio = { version = "=1.54.1", features = ["time", "sync"] }
+superapp_phonelink = { path = "../../phonelink" }
+
+# Pairing by QR (Ali's U1): the camera reads the laptop's QR. Phone builds only (Android/iOS); Apache-2.0 OR MIT.
+[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
+tauri-plugin-barcode-scanner = "=2.5.3"
+
+[profile.dev]
+debug = 0

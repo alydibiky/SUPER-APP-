@@ -4,6 +4,7 @@
 //! - `phone_pair` / `phone_cancel`: a new QR + code, or stop showing it;
 //! - `phone_answer`: Allow or Refuse for the phone that asks;
 //! - `phone_remove`: forget a paired phone (the screen asks first).
+//!
 //! Nothing connects without Allow. The laptop's key, the on switch and the paired phones are kept in the app's
 //! data folder (`phone/`); nothing is sent anywhere until Ali turns the link on.
 use serde::Serialize;
@@ -58,6 +59,7 @@ pub type Answer<'a> = &'a dyn Fn(&crate::chat::ChatDesk, &str, &mut dyn FnMut(cr
 ///   Only voice notes the phone sent itself can be read this way.
 /// - `sync` {libs?}: the offline copy (Ali's F5 / U5): every chat, and the libraries named in `libs`, each passage
 ///   with its search words; plus the names of all libraries, so the phone can offer them.
+
 pub struct PhoneChat {
     recipe: Arc<dyn Fn() -> crate::chat::ChatDesk + Send + Sync>,
     /// one phone question at a time

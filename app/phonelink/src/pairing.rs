@@ -239,6 +239,9 @@ pub struct Device {
     pub name: String,
     pub paired_ms: u64,
     pub seen_ms: u64,
+    /// U4: which way its last request came: "wifi" (home network) or "tunnel" (away). Empty before the first.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub way: String,
 }
 
 /// At most this many phones; a new one past it is refused (remove one first).
@@ -260,7 +263,7 @@ impl Devices {
             return Ok(());
         }
         if self.list.len() >= MAX_DEVICES { return Err("too_many"); }
-        self.list.push(Device { id, name, paired_ms: now_ms, seen_ms: now_ms });
+        self.list.push(Device { id, name, paired_ms: now_ms, seen_ms: now_ms, way: String::new() });
         Ok(())
     }
     pub fn is_paired(&self, phone_id: &[u8; 32]) -> bool {
@@ -276,6 +279,12 @@ impl Devices {
     pub fn seen(&mut self, phone_id: &[u8; 32], now_ms: u64) {
         let id = hex(phone_id);
         if let Some(d) = self.list.iter_mut().find(|d| d.id == id) { d.seen_ms = d.seen_ms.max(now_ms); }
+    }
+    /// Which way a paired phone's request came (only "wifi" or "tunnel" are kept; anything else is ignored).
+    pub fn set_way(&mut self, phone_id: &[u8; 32], way: &str) {
+        if way != "wifi" && way != "tunnel" { return; }
+        let id = hex(phone_id);
+        if let Some(d) = self.list.iter_mut().find(|d| d.id == id) { d.way = way.into(); }
     }
     /// Reads the saved list; a damaged file gives an empty list (nothing is paired by mistake).
     pub fn from_json(s: &str) -> Devices {

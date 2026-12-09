@@ -1,6 +1,7 @@
 """Resumable per-clip run: every clip's text, its correct text, WER and every token's log-probability (so new
 'not sure' rules can be tried later without running the model again).
-usage: python3 -I run_clips.py URL TSV AUDIO_DIR N SEED OUT.jsonl"""
+usage: python3 -I sure_runs.py URL TSV AUDIO_DIR N SEED OUT.jsonl
+SURE_CONTEXT=<text> (optional): a hint given to the model before the audio (Qwen3-ASR "context"), to measure if it helps."""
 import base64, json, os, random, sys, time, urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from asr_eval import load, score  # the same cleaning and scoring as every earlier measurement
@@ -15,7 +16,7 @@ with open(out, "a") as fo:
         t = time.time()
         wav = open(os.path.join(audio, f), "rb").read()
         body = {"model": "speech", "logprobs": True, "max_tokens": 400, "temperature": 0,
-                "messages": [{"role": "user", "content": [{"type": "input_audio", "input_audio": {"data": base64.b64encode(wav).decode(), "format": "wav"}}]}]}
+                "messages": ([{"role": "system", "content": os.environ["SURE_CONTEXT"]}] if os.environ.get("SURE_CONTEXT") else []) + [{"role": "user", "content": [{"type": "input_audio", "input_audio": {"data": base64.b64encode(wav).decode(), "format": "wav"}}]}]}
         req = urllib.request.Request(url + "/v1/chat/completions", data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
         try:
             c = json.loads(urllib.request.urlopen(req, timeout=900).read())["choices"][0]

@@ -259,3 +259,37 @@ fn generator() {
     assert!(fails.is_empty(), "{} wrong, first: {:?}", fails.len(), &fails[..fails.len().min(5)]);
     assert!(shapes.len() * 100 >= n * 60, "only {} shapes", shapes.len());
 }
+
+/// The phone app's own side (`superapp_phonelink::phone_side`, what the Android app runs) against THIS laptop
+/// code: the two sides must agree on every request name and reply (one version kept, 2026-12-08).
+#[test]
+fn the_phone_app_and_the_laptop_agree() {
+    use superapp_phonelink::phone_side::{pump, Line, PhoneCore};
+    let d = tmp("agree");
+    let (p, ex, _inbox) = setup(&d);
+    let answer = |desk: &ChatDesk, text: &str, emit: &mut dyn FnMut(ChatEvent)| {
+        desk.refresh();
+        desk.keep(SavedTurn { user: text.into(), answer: format!("A:{text}"), ..Default::default() });
+        emit(ChatEvent::Done { model: "m".into(), finish: "stop".into(), first_ms: None, total_ms: 1, load_ms: 0 });
+    };
+    let core = std::sync::Mutex::new(PhoneCore::open(&d.join("phone_app")));
+    let send = |b: Value| { let mut out = vec![]; p.request(&b, &answer, &mut |v| out.push(v)); async move { Ok::<_, String>(out) } };
+    let rt = tokio::runtime::Builder::new_current_thread().build().unwrap();
+    let q = core.lock().unwrap().ask("Load at 12 m?", None, 1).unwrap();
+    let v = core.lock().unwrap().add_voice("PTT-20261208-WA0004.opus", b"OggS fake opus", 1).unwrap();
+    assert_eq!(rt.block_on(pump(&core, 1_000, 60_000, send)), Line::Connected);
+    // Ali ticks a library on the phone: it comes with the next round
+    assert!(core.lock().unwrap().keep_lib("Crane manuals"));
+    rt.block_on(pump(&core, 2_000, 60_000, send));
+    let c = core.lock().unwrap();
+    let a = c.mine.asks.iter().find(|a| a.id == q).unwrap();
+    assert_eq!(a.answer.as_deref(), Some("A:Load at 12 m?"));
+    let chat = a.chat.clone().expect("the laptop named the chat");
+    assert_eq!(c.chat(&chat).len(), 2, "the answered chat is in the phone's saved copy");
+    let voice = c.mine.voices.iter().find(|x| x.id == v).unwrap();
+    let tid = voice.rec.clone().expect("the laptop's Transcriber id");
+    assert_eq!(ex.tr.get(&tid).unwrap().from, "phone");
+    assert_eq!(voice.state, "reading", "asked how far it is with `result` (no speech helper here)");
+    assert_eq!(c.search("winch brake", None)[0].book, "Rigging", "the kept library is searched on the phone");
+    assert_eq!(c.mine.libs_there.len(), 2);
+}

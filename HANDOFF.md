@@ -57,7 +57,7 @@ Keep each entry short. A new session should know where to start within one minut
 - **Waiting on Ali:** "OK merge" to main (starts the Windows build); build order (U10 unticked; suggested: Excel/OneDrive first).
 - **Next step:** with OK merge, merge and watch the Windows run. Then the first real connection (Excel/OneDrive):
   registration guide in the app, Credential Manager key store, the MCP helper (pinned, copy kept), the AF1 card in chat.
-- **Lesson:** Lesson 91 — A key that opens one door once.
+- **Lesson:** Lesson 95 — A key that opens one door once.
 
 ### 2026-12-09 (39) — Windows line endings fixed in the code box; helper Tasks 17–23 brought in; phone search index
 - **Done:**
@@ -76,6 +76,8 @@ Keep each entry short. A new session should know where to start within one minut
     `tests/offline_search_big.rs` runs the old full scan beside it (all queries at 1,000; every 10th at 20k/50k).
     10,000 queries seed 1919: 0 wrong (71 % shapes); held-out seed 808080: 0 wrong (72 %). A broken index was caught.
     Speed (cloud box, release): 50,000 passages p95 176 ms → 0.6 ms; memory 111.8 → 145.9 MB.
+    On this branch the phone app (`phone_side.rs` `PhoneCore`) keeps one index, built at the first search and dropped
+    when a library comes or goes (`on_sync`, `drop_lib`); test `the_index_follows_the_libraries` (a missing reset is caught).
   - **Task 22 code brought onto main:** `app/engine/src/service.rs` + `tests/service.rs` (5/5 pass), `quick-xml =0.42.0`
     for tests only. Licence check still passes (444 parts, 0 not safe).
 - **Tests:** codebox 11 passed / 1 ignored (bwrap had to be installed in this new container); phonelink all pass;
@@ -94,7 +96,8 @@ Keep each entry short. A new session should know where to start within one minut
   each helper note (where fleet data comes from, Egypt e-invoice (ETA), Node for the Microsoft helper).
 - **Not pushed to main yet:** the push to main (which starts the Windows build) was refused by the permission check; it needs Ali's OK. Work is on `claude/windows-line-endings` and `ccr-f1e0b890-sxka2i`.
 - **Next step:** with Ali's OK, merge `claude/windows-line-endings` into main, then read the Windows run. If green, give Ali the installer link. If red, read the job log first.
-- **Lesson:** Lesson 90 — Two ways to end a line, and a phone index.
+- **Lesson:** Lesson 94 — Two ways to end a line, and a phone index.
+- **Lesson:** Lesson 94 — Two ways to end a line, and a phone index.
 
 ### 2026-12-08 (38) — Open-source licences list built and checked; options page for 2 small screens
 - **Done:** Ali said "do the other tasks" (he will save the signing key later).
@@ -109,6 +112,42 @@ Keep each entry short. A new session should know where to start within one minut
 - **Next step:** read run 48173160537. If red: log → fix in the shared place → test → merge. If green: give Ali the installer link. Then build Ali's picks.
 - **Lesson:** Lesson 89 — Whose code is inside the app, and is it safe to sell?
 
+- **Lesson:** Lesson 93 — Whose code is inside the app, and is it safe to sell?
+
+### 2026-12-08 (36) — Merged the other session's work; ONE phone app (no duplicates)
+- **Done:** merged `ccr-f1e0b890-sxka2i` (shortcut K1+Q1 ask box, Python UTF-8 on Windows `py_cmd`, phone `voice`/`result`/`sync`, Settings kept/arrived; Lessons 86–88). Two sessions had built phone parts twice; now ONE of each: laptop protocol = the other session's (`phone_app.rs` + `PhoneExtras`), phone core = `app/phonelink/src/phone_side.rs` (switched to that protocol: `voice` → `{"voice":rec}`, poll with `result`, `sync {libs}` by name), phone screen = `MobileApp.tsx` (+ the other design's 4 home tiles and waiting list, `mobile_queue`). Duplicates archived: `archive/phone-dup-main/`, `archive/phone-ui-example/` (README each). `mmss` fixed (59.6 s showed 0:00) in `phone.ts` with a test. Contract test `tests/phone_requests.rs` `the_phone_app_and_the_laptop_agree`. A merge slip in `test_library.py` (lost `finally:`) fixed. Lesson 90 updated. **QR scan on the phone** (Lesson 91): gold "Scan the laptop's QR code" button, `mScan` → Tauri barcode-scanner 2.5.3 (phone builds only, `capabilities/scan.json`), clear failure lines (`pairWhyKey`), preview `?phone&line=unpaired`; the real camera can only be tried on the phone (first APK). **U4 Wi-Fi vs tunnel** (Lesson 92): `link::way_of` + `Phone::request_on`; phone line "Connected · Wi-Fi / tunnel"; laptop status bar "📱 Phone: Wi-Fi / tunnel" (`PhoneBar`, `phoneBarKey`, device `way`). **Bug fixed:** a 5-s round that sent nothing said "no line" (phone would show No line between the 1-minute syncs) → `Line::Quiet`, checked in the 10,000-day test.
+- **Tests:** see the commit; vitest 41 files 345 passed / 1 skipped; `shot_mobile.cjs` all pass (home, chats, voice, libraries; light/dark; 390/1280); library pytest 11 pass; phonelink 10,000 + held-out 777777 after the protocol switch; desktop `cargo test`.
+- **Owner note for the other session:** phone app, `phone_app.rs`, `app/phonelink` and the phone screens are owned by the main session now — please send phone changes as notes in HANDOFF, not new copies.
+- **Unused but kept:** `library.py` op `export` (my old paged copy; the laptop now uses `offline`), tested, left in place.
+- **Not done:** older branch `ccr-1f9ea950-txv7fj` (public build copy tool, 13 commits, 2026-12-07) is NOT in main or here — check with Ali before merging. First APK (PX13; then try the camera scan for real), the relay case of U4 (tunnel) only tried for real away from home.
+- **Waiting on Ali:** paste the helper message (Tasks 16–23; no helper branch for them yet). OK to merge this branch to main.
+- **Next step:** photos and files from the phone (needs a mock-up first: options page), then first APK on the PX13 with Ali.
+- **Lesson:** after a merge, compile every touched language (a Python file lost one line and only pytest's collection showed it).
+
+### 2026-12-08 (35) — Phone app built (U5–U7); helper's N-E merged (A + W archived); helper Tasks 16–23
+- **Done:** merged helper Tasks 13–15 and its N-E "not sure" build (Ali's later OK); A + W archived in `archive/notsure-aw/` (Lesson 89). Phone app: `app/phonelink/src/phone_side.rs` (`PhoneCore`: ask, voice notes, sync, kept libraries in pieces, offline search, waiting list; `pump`: one round of sending), screens `app/desktop/src/MobileApp.tsx` + `mobile.ts` (preview `?phone`, build `--mode phone`), shell `app/mobile/src-tauri` (`mobile_*` commands, 5 s send loop, phone key kept on the phone). Lesson 90. Helper Tasks 16–23 written (`docs/HELPER_TASKS.md`).
+- **Tests:** `tests/phone_side.rs` 10,000 days 0 wrong (99.9 % shapes) + held-out seed 777777 10,000 0 wrong; mutation check (laptop without "never twice") fails 105/300 — the test bites; `phone_side_link.rs` over the real link passes; whole phonelink suite green; vitest 40 files 340 passed / 1 skipped; `shot_mobile.cjs` all checks pass (light/dark, 390/1280); desktop `cargo test` green after the N-E merge.
+- **Not done:** first APK (Gradle blocked here → PX13, `app/mobile/README.md`); QR camera screen; Wi-Fi vs tunnel label (status says Connected / No line); photos, files.
+- **Waiting on Ali:** paste the helper message (Tasks 16–23).
+- **Next step:** QR scanning screen on the phone (Tauri barcode-scanner plugin, check licence), then the status bar "Phone: …" on the laptop.
+- **Lesson:** a test stuck at 0 % CPU is waiting on itself (a lock taken twice), not slow: check CPU before waiting longer.
+
+### 2026-12-08 (34) — W built: the doubtful word marked inside coral lines; accuracy measured
+- **Done:** Ali OK'd NS-U1–U6 → built W. `transcribe.py` `word_scores` + `doubt_words` (at most 2 words under 75 %, only in "not sure" lines, nothing when the words don't line up); `transcriber_desk.rs` `Line.doubt` (kept only for coral lines, ≤ 2, in range; left out of the file when empty, so old recordings and Word/PDF/SRT are unchanged); `transcriber.ts` `lineParts` + `TranscriberScreen.tsx` `<mark class="trdoubt">` (light + dark, 1280 + 390 screenshots `docs/img/transcriber_doubt_*`). Lesson 85. Numbers in `docs/HELPER_NOTES.md` "Speech accuracy and word marks".
+- **Measured (NS-U6):** held-out 428 clips: 138/153 = 90.2 % of wrong coral lines get a mark on the real mistake; 56.6 % of marks sit on a wrong word; 171/171 coral lines line up. Accuracy options on train 300: current Q8 11.41 % (kept), dialect fine-tune 13.02 %, Egyptian hint 11.77 %, BF16 11.43 % but 47 % slower. Held-out WER with the current model 9.35 %.
+- **Tests:** `test_doubt.py` 10,000 0 wrong (84 % shapes) + held-out seeds 900000+ 10,000 0 wrong; Rust `tests/transcriber_desk.rs` 9/9; vitest 39 files 333 passed / 1 skipped (new: 10,000 HARD lines + held-out seed 777001, 0 wrong); `shot_transcriber.cjs` all checks pass.
+- **Waiting on Ali:** helper message for Tasks 13 and 15 (unchanged).
+- **Next step:** phone screens U5/U6/U7 once helper Task 13's Android guide is in; then status bar "Phone: Wi-Fi / tunnel".
+- **Lesson:** a background watcher that waits on a file can sit forever if the next step's output is buffered: when the data is there, run the measurement directly.
+
+### 2026-12-08 (33) — "Not sure": Ali picked A + W; accuracy measurement running; phone voice notes
+- **Done:** A/B/W options page (https://claude.ai/artifact/FSBzxWKfN1bdRAAMxPon7i) → **Ali: A + W**. Combined page with NS-U1–U6 + OK (https://claude.ai/artifact/1nyYU9Qao66yrEPnX9eDZ6) — **waiting for his OK**. `sure_words.py` (W measured before building: does the marked word hit the real mistake). `sure_runs.py` takes an optional `SURE_CONTEXT` hint. Phone: `voice {id,name,data}` / `voice_state {rec}` in `phone_app.rs` (test in `tests/shared_chat.rs`, 8/8 pass); kept copies base64 0.22.1 + unicode-normalization 0.1.26.
+- **Ali also asked:** "make it as accurate as possible so we don't need these things often" → measuring, on FLEURS ar_eg train 300 (tune) then test 428 (held-out), 4 options: (1) current Q8_0; (2) `oddadmix/qwen3-asr-1.7b-arabic-dialectal-v2` (Apache-2.0, rev db4253ae…, trained on lahgtna-v3, not FLEURS; converted to Q8_0 through a renamed copy because b12966's converter can't read the "-hf" layout: `shim/`, sizes match the original within 160 bytes); (3) context hint "كلام باللهجة المصرية."; (4) BF16. Rejected: lemura (trained on FLEURS = unfair test), UAE model (wrong dialect).
+- **Sandbox setup (not in the repo):** `/home/user/work`: llama.cpp b12966 built, models, FLEURS clips, `run_set.sh`, `queue.sh` (runs all four; results in `runs/*.jsonl`, resumable), venv for the converter. ~10–13 s per clip on 4 CPU threads.
+- **Next step (exact):** when `runs/queue.done` exists: compare WER per option on train 300 (`asr_eval.score` lines in the jsonl: mean `wer`); run the best + current on test 428; then `sure_words.py runs/base_q8_train.jsonl runs/base_q8_test.jsonl` for W. Report numbers to Ali; change the catalog model only with his OK (download size, licence).
+- **Waiting on Ali:** OK on the A + W combined page; helper message for Tasks 13 and 15.
+- **Lesson:** a converted model that loads is not yet a working model: check a few clips against the original before spending hours on it (the first conversion failed to load; the second matched).
+### 2026-12-08 (33h) — Helper Tasks 13–15 done on `ccr-f1e0b890-sxka2i`; "not sure" N-E picked, combined page out
 ### 2026-12-08 (37) — Windows: Arabic through the Python pipes fixed (all helpers); build re-run
 - **Done:** Windows run 48160129825 got past the engine tests, then failed at "Put Python and the helpers inside the app". The maths tests' "✓" could not be printed in cp1252. Looking closer, this was a **real app bug**: on Windows every Python helper read and wrote its pipe as cp1252. The library, Transcriber, PDF, files and speaker helpers all print Arabic (`ensure_ascii=False`), so on Windows they crashed or garbled any Arabic answer. Setting PYTHONIOENCODING didn't help, because `-I` ignores it.
   - Fixed in one place: `code_tool::py_cmd` (`-X utf8 -I`), used by all 10 starts: chat_exports, file_tool, lib.rs PDF count, library_desk, own_tool, pdf_app, speaker_pack ×2, tool_box, transcriber_desk.
@@ -184,9 +223,9 @@ Keep each entry short. A new session should know where to start within one minut
 ### 2026-12-08 (32) — One chat on the laptop and the phone, like Claude (Ali's ask)
 - **Done:** chats are shared: the phone's questions are answered on the laptop by a second chat desk made from the same recipe as the window's (`lib.rs` `recipe`), so it uses the same chats, memory, libraries and settings. `chat.rs`: `refresh()` (re-read the open chat before each answer), `keep()` merges the other side's turns under one app-wide lock, `store()`. `memory_store.rs`: one write lock for all saves. `phone_app.rs` `PhoneChat`: requests `chats`, `chat {id}`, `ask {id, chat?, text}` (answer in pieces, never answered twice, ids kept in `phone/asked.json`); the window gets `chats_changed` and updates the list and the open chat (`App.tsx`, `ChatScreen.tsx`, `chat.ts onChatsChanged`). `CodeTool` is `Clone`. Lesson 81.
 - **Tests:** `tests/shared_chat.rs` (6): two desks 10,000 runs 0 wrong (seed 77) + held-out 0 (seed 9191), ~70 % shapes; laptop+phone 10,000 0 wrong (seed 5) + held-out 0 (seed 31337), 60 % shapes; memory test fails 3/3 with the lock off, passes with it. vitest 39 files 331 passed / 1 skipped. Two generator mistakes fixed openly (its laptop never opened a chat the phone started).
-- **Not done / blocked:** the **full desktop `cargo test` was not re-run** after this change: the sandbox disk filled (target/ was 50 GB) and the rebuild was stopped by Ali. Next session: run it first with `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0` (much smaller target). Voice notes (`voice`) and the offline copy (`sync`) requests not built yet.
-- **Waiting on Ali:** paste the helper message (Tasks 13–15, not started by the helper yet); "not sure" A/B choice (A recommended).
-- **Next step (exact):** run all desktop tests (above flags); then requests `voice` → Transcriber and `sync` → `offline::Saved`; then the phone screens U5/U6/U7 at 390 px light/dark after the helper's Task 13 Android guide.
+- **Later the same day:** full desktop `cargo test` re-run: **260 passed / 0 failed / 10 ignored** (built with `CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0`: target 3.1 GB instead of 50 GB — use these in this sandbox). Offline copy built: `library.py` op `export` (pieces of passages with their words, pytest) + `PhoneChat` requests `sync` (every chat + library list) and `lib {id, after}`; end-to-end test: the phone assembles chats + a real library and its own search finds the page ("610 Nm"). "Not sure" options page A/B/W made and published (was helper Task 14): https://claude.ai/artifact/FSBzxWKfN1bdRAAMxPon7i. Still not built: `voice` request → Transcriber.
+- **Waiting on Ali:** paste the helper message (Tasks 13 and 15; 14 done by me); his pick on the "not sure" page (A recommended).
+- **Next step (exact):** request `voice {id, name, bytes}` → the Transcriber worker (pieces, `Seen`), then then the phone screens U5/U6/U7 at 390 px light/dark after the helper's Task 13 Android guide.
 - **Lesson:** a test generator must act like Ali does (he opens a chat before writing in it); when it doesn't, fix the generator and say so. Keep build caches small in the sandbox: debug info made the test programs 50 GB.
 
 ### 2026-12-08 (31) — Phone link: pairing + encrypted link + Settings screen; "not sure" re-checked

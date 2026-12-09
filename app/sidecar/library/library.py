@@ -1036,6 +1036,19 @@ def op_passage_texts(db, ids: list) -> dict:
     return {"texts": out}
 
 
+def op_export(db, after: int = 0, limit: int = 1000) -> dict:
+    """The phone's offline copy (Ali's F5 / U5): the passages in order, with their book, the page as the book
+    shows it, and their search words, a piece at a time (`after` = the last id received)."""
+    limit = max(1, min(int(limit), 5000))
+    rows = db.execute(
+        "SELECT p.id, b.title, COALESCE(g.label, CAST(p.page AS TEXT)), p.text FROM passages p "
+        "JOIN books b ON b.id = p.book LEFT JOIN pages g ON g.book = p.book AND g.page = p.page "
+        "WHERE p.id > ? ORDER BY p.id LIMIT ?", (int(after), limit)).fetchall()
+    total = db.execute("SELECT COUNT(*) FROM passages").fetchone()[0]
+    out = [{"id": pid, "book": title, "page": label, "text": text, "words": words(text)} for pid, title, label, text in rows]
+    return {"passages": out, "next": rows[-1][0] if len(rows) == limit else None, "total": total}
+
+
 # How the word ranking and the meaning ranking are combined. Chosen from the measurement in test_library.py
 # (`meaning` generator, real model): the test fails if another way measures clearly better.
 MEANING_WAY = "blend"
@@ -1462,6 +1475,8 @@ def run(spec: dict, lib_dir: str) -> dict:
             if not isinstance(ids, list):
                 raise Refused("bad_request", "ids")
             return op_passage_texts(db, ids[:20_000])
+        if op == "export":
+            return op_export(db, int(spec.get("after", 0)), int(spec.get("limit", 1000)))
         if op == "picture":
             r = op_picture(db, lib_dir, int(spec.get("book", -1)), str(spec.get("page", "")), str(spec.get("mark", ""))[:2000])
             if spec.get("inline") and r["picture"]:

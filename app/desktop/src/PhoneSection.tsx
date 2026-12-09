@@ -3,7 +3,7 @@
 // changes every 60 s → the phone asks → 4 emojis + Allow / Refuse → the paired phones, each with Remove… (asks first).
 import { useEffect, useState } from "react";
 import { phoneAnswer, phoneArrived, phoneCancel, phoneKeepSet, phoneKeepView, phoneOn, phonePair, phoneRemove, phoneView, whenText, type Arrived, type KeepView, type PhoneView } from "./phone";
-import { mmss } from "./phoneMode";
+import { mmss, phoneBarKey } from "./phone";
 import { t, type Lang } from "./i18n";
 
 export function PhoneSection({ lang }: { lang: Lang }) {
@@ -136,4 +136,18 @@ export function PhoneSection({ lang }: { lang: Lang }) {
       )}
     </section>
   );
+}
+
+/** U4: the status bar's "Phone: Wi-Fi / tunnel" (checks every 15 s; nothing when no phone was heard from lately). */
+export function PhoneBar({ lang }: { lang: Lang }) {
+  const [key, setKey] = useState<ReturnType<typeof phoneBarKey>>(null);
+  useEffect(() => {
+    let live = true;
+    const look = () => { phoneView().then((v) => { if (live) setKey(phoneBarKey(v, Date.now())); }).catch(() => {}); };
+    look();
+    const iv = setInterval(look, 15_000);
+    return () => { live = false; clearInterval(iv); };
+  }, []);
+  if (!key) return null;
+  return <span data-testid="phone-bar">📱 {t(lang, key)}</span>;
 }

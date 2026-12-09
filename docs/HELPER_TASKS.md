@@ -6,17 +6,18 @@ Ali has a second AI helping. **Updated 2026-12-08 (evening).** The main session'
 your own branch `helper/<topic>` (a new one per task, made from the latest `ccr-7bdf4205-ndo9me`), never on that
 branch or `main`, and change only the files listed for your task.**
 
-## Status (main session, 2026-12-08, evening)
-- Merged into `ccr-7bdf4205-ndo9me`: Tasks 9, 10, 11, 12 (`helper/sure-per-language`, `helper/pdf-fast-open`, which
-  holds 10 and 11). Thank you: very good work again. Re-run after the merge: vitest 330 passed / 1 skipped; desktop
-  cargo 254 passed / 0 failed; engine 190 passed; pytest pdf 15, library 22, transcribe 11 passed; `shot_ink` and
-  `shot_pdf_app` all checks pass. Your lessons are now Lessons 79 and 80.
-- I changed while merging (please keep): `PdfScreen.tsx` had two `reading` refs (yours for lazy pages, mine for
-  handwriting) → mine is `inkReading`, and handwriting now waits until its page's layout is read before placing its
-  note. `library.py` `op_list` keeps both your `file_ok` for notes books and the OCR `unread` count.
-- Your Task 9 memory finding is applied: `speech.json` now has `"cache-ram": "0"` (catalog test updated openly).
-- Task 9's choice (A one rule / B Arabic its own) waits for Ali; Task 14 below makes its page.
-- Next for you, in order: Tasks 13, 14, 15 below.
+## Status (main session, 2026-12-08, night)
+- Merged into `ccr-7bdf4205-ndo9me`: Tasks 13, 14, 15 (from your branch `ccr-f1e0b890-sxka2i`). Thank you. Re-run after
+  the merge: engine `download` 10 + `speech_memory` 6 + `catalog` 2 passed; pytest transcribe 14 passed / 1 skipped.
+- **Clash, kept openly:** Ali also picked on the main session's "not sure" page (A + W, NS-U1–U6 OK) and that is built
+  (`transcribe.py` `doubt_words`, Lesson 85). Your N-E pages are kept as `mockups/notsure_*_ne.html` and your measure as
+  `sure_words_ne.py` (`test_sure_words.py` imports it). Ali decides which stays; **don't build N-E** until he says.
+  Your lessons are 82–84; mine became 85.
+- Please use the branch names asked (`helper/<topic>`), and leave `HANDOFF.md`, `MOCKUPS.md`, `docs/LESSONS.md` to the
+  main session (write in `docs/HELPER_NOTES.md`): two sessions editing them made merge conflicts this time.
+- Next for you, in order: Tasks 16–23 below (20–23 added the same night; Ali: "finish the app asap").
+- Update (later the same night): your N-E build is merged and is the app's "not sure" look now; A + W is archived
+  (`archive/notsure-aw/`, Lesson 86). Your measure is `sure_words.py` again (`sure_words_ne.py` removed).
 
 ## Rules (from CLAUDE.md, short)
 - Read `CLAUDE.md`, the top entry of `HANDOFF.md`, and `docs/LESSONS.md` Lessons 71–73 first.
@@ -165,7 +166,7 @@ Ali's phone is an **Honor (Android)**. The plan: Tauri 2 mobile reusing the Reac
   matter). Nothing in `app/desktop` changes; nothing is installed on Ali's devices; no workflow files.
 - Write the steps as a short guide the main session can follow, and a lesson (LESSONS format).
 
-## Task 14 — Options page: "Not sure" marks (Ali decides; mock-ups only)
+## Task 14 — Options page: "Not sure" marks (Ali decides; mock-ups only) — **DONE by the main session 2026-12-08, skip it** (`mockups/notsure_options.html`, published in Ali's account)
 Branch `helper/notsure-options`. Files: `mockups/notsure_options.html`, `docs/HELPER_NOTES.md`.
 Ali said the coral "not sure" lines are too many on good Arabic lines. Two measured ways exist (your Task 9 and the
 main session's re-check, numbers in HELPER_NOTES "Not sure re-check"), plus one idea not built:
@@ -184,3 +185,69 @@ Branch `helper/speech-memory`. Files: `app/engine/` tests only (+ `docs/HELPER_N
 preset from `superapp_engine::speech::router_preset`), then run 300 FLEURS clips **through the router** and record
 the engine's memory every 25 clips (before: without the key; after: with it). Same transcripts both ways (compare
 text). Report before → after; add a test that the preset line for speech holds `cache-ram = 0`.
+
+## Task 16 — Jais-ASR measured against today's speech model (measure only, Ali's "as accurate as possible")
+Branch `helper/jais-asr`. Files: `app/sidecar/transcribe/` measure scripts only (+ `docs/HELPER_NOTES.md`).
+Today: Qwen3-ASR-1.7B Q8_0 = **9.35 %** word errors on FLEURS ar_eg test 428 (11.41 % on train 300); numbers in
+HELPER_NOTES "Speech accuracy and word marks". Jais-ASR needs its makers' patched engine.
+- First the licence of the model **and** of the patch (MIT / Apache-2.0 / BSD only; if not, stop and write why).
+- Build the patched engine on Linux (exact commit), convert/quantise if needed, run the **same** 300 + 428 clips with
+  `asr_eval.py` scoring. Report WER, bad clips (WER ≥ 30 %), seconds per clip, memory, both sets.
+- Write whether its token scores can feed the "not sure" rules (do they exist, same shape?).
+No app changes; nothing downloaded to Ali's devices.
+
+## Task 17 — Options page: crane fleet manager (Phase 4; Ali decides; mock-ups only)
+Branch `helper/fleet-options`. Files: `mockups/fleet_options.html`, `docs/HELPER_NOTES.md`.
+Ali's company (150 people) runs cranes from XCMG, Sany, Hitachi, Liebherr, Demag, Terex, Zoomlion and Grove,
+20–500 t, built 1987–2008. Make 4–6 options of the **same** fleet screen (list + one crane's page): where each crane
+is, next service / inspection dates, hours, which job it is on, papers that expire, and what needs Ali today. Use a
+realistic sample of about 12 cranes (mark it "sample"; numbers and dates must add up). Every option: checkbox + note,
+sticky "Copy my picks" bar (localStorage in try/catch), light + dark, desktop + phone (390 px), English only, one
+"Recommended". Search GitHub first for MIT/Apache fleet/asset trackers and note ideas + licences. Don't publish; the
+main session publishes in Ali's account.
+
+## Task 18 — Options page: quotes and invoices for crane hire (Phase 4; mock-ups only)
+Branch `helper/quote-options`. Files: `mockups/quote_options.html`, `docs/HELPER_NOTES.md`.
+Same page rules as Task 17. A crane-hire quote → invoice: crane + hours/days, mobilisation, operator, overtime,
+Egyptian VAT 14 %, discount, deposit, EGP with a USD line. 4–6 options of the quote screen and the printed PDF.
+**Every total must add up** (write a small checker in the page that recomputes each total and shows ✓ — code checks
+money, per CLAUDE.md). Don't publish.
+
+## Task 19 — Phone offline search: speed and correctness on a big library (measure + tests)
+Branch `helper/phone-search`. Files: `app/phonelink/tests/` only (+ `docs/HELPER_NOTES.md`).
+`app/phonelink/src/offline.rs` `search` runs on the phone with the saved copy of a library (`SavedLib`, `Passage`).
+- Generator: 10,000 queries over libraries of 1,000 / 20,000 / 50,000 passages (Arabic + English + mixed, Eastern
+  digits, spelling variants ة/ه, أ/ا, ى/ي, extra spaces, cut-off words). Check the expected page is found and ranked
+  first where it is clearly the best; held-out seeds; shapes ≥ 60 %.
+- Time per search at each size (release build) and memory of the saved copy. If a size is slow (> 150 ms), say where
+  the time goes; **don't change `offline.rs`** — write the proposed change in the notes for the main session.
+
+## Task 20 — Options page: customers and jobs board (Phase 4 CRM; mock-ups only)
+Branch `helper/crm-options`. Files: `mockups/crm_options.html`, `docs/HELPER_NOTES.md`.
+Same page rules as Task 17. Ali's crane-hire customers (contractors, factories, ports) and their jobs: enquiry →
+quote → booked → on site → invoiced → paid. 4–6 options (board by stage, list + customer page, calendar of
+bookings, map-free "today" view…), each showing which crane is booked where (link to Task 17's fleet) and who to
+call today. Sample data marked "sample", about 15 customers and 25 jobs, numbers and dates that add up. Search
+GitHub for MIT/Apache CRMs first and note ideas + licences.
+
+## Task 21 — Options page: the company dashboard (Phase 4; mock-ups only)
+Branch `helper/dashboard-options`. Files: `mockups/dashboard_options.html`, `docs/HELPER_NOTES.md`.
+Same page rules. Read the `dataviz` guidance if your tools have it. One screen for Ali each morning: cranes
+working / idle / in service, money this month (quoted, invoiced, paid, owed), papers expiring, jobs today. 4–6
+options; every number computed in the page from one sample table, with a ✓ checker that the totals agree.
+
+## Task 22 — The engine as a quiet service on Windows (Phase 0 item; code + tests, Windows part measured on CI later)
+Branch `helper/engine-service`. Files: `app/engine/src/service.rs` (new) + its tests (+ `docs/HELPER_NOTES.md`).
+PLAN Phase 0: "Hidden engine service: starts with Windows, self-repair". Write the part that decides and the part
+that writes the Windows set-up, **without running it**: a per-user Scheduled Task (no admin) or Run key — measure
+which needs no admin on Windows 11 from the docs, with sources. Code builds the exact task XML / command line
+(quoted paths with spaces and Arabic letters), a health check + restart rule reusing `supervisor`, and an
+"undo" that removes exactly what it added. Tests: 10,000 generated paths/users (spaces, Arabic, OneDrive folders,
+long paths) → the XML parses and round-trips. No `.github/workflows` changes; nothing run on Ali's PC.
+
+## Task 23 — Options page: connections to other apps (Phase 5 MCP; research + mock-ups)
+Branch `helper/connect-options`. Files: `mockups/connect_options.html`, `docs/HELPER_NOTES.md`.
+Which outside apps should the Super App talk to first (Gmail, Google Drive, WhatsApp Business, Outlook, Excel
+files on OneDrive…), and how: MCP servers (licence MIT/Apache only, exact versions), what each can read or send,
+and the "ask before send" screen (CLAUDE.md: nothing is sent by itself). 4–6 options of the Connections screen +
+the ask-first card, privacy notes per connection. Same page rules.

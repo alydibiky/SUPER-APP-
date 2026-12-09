@@ -4,7 +4,18 @@
 import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "./engine";
 
-export interface PhoneDevice { id: string; name: string; paired_ms: number; seen_ms: number }
+export interface PhoneDevice { id: string; name: string; paired_ms: number; seen_ms: number; way?: string }
+
+/** U4, the laptop's status bar: "Phone: Wi-Fi" / "Phone: tunnel" while a paired phone was heard from in the last
+ *  2.5 minutes (the phone checks in every minute); nothing otherwise. The latest-seen phone decides. */
+export const PHONE_BAR_MS = 150_000;
+export function phoneBarKey(v: Pick<PhoneView, "on" | "devices">, now: number): "phone.barWifi" | "phone.barTunnel" | null {
+  if (!v.on) return null;
+  const recent = v.devices.filter((d) => (d.way === "wifi" || d.way === "tunnel") && d.seen_ms <= now + 5_000 && now - d.seen_ms <= PHONE_BAR_MS);
+  if (!recent.length) return null;
+  const last = recent.reduce((a, b) => (b.seen_ms > a.seen_ms ? b : a));
+  return last.way === "wifi" ? "phone.barWifi" : "phone.barTunnel";
+}
 export interface PhoneView {
   on: boolean; starting: boolean; ready: boolean; error: string | null;
   pair: { qr_svg: string; code: string; code_left: number; left: number } | null;
@@ -40,6 +51,12 @@ function previewPair(): PhoneView["pair"] {
   const el = Date.now() - pairAt;
   if (el > 600_000) { pairAt = 0; return null; }
   return { qr_svg: previewQr(), code: "482 913", code_left: Math.ceil((60_000 - (el % 60_000)) / 1000), left: Math.ceil((600_000 - el) / 1000) };
+}
+
+// Preview only: "?phoneway=tunnel" (or wifi) shows a paired phone heard from just now, for the status bar.
+if (typeof location !== "undefined") {
+  const w = new URLSearchParams(location.search).get("phoneway");
+  if (w === "wifi" || w === "tunnel") prev = { ...prev, on: true, ready: true, devices: [{ id: PREVIEW_PHONE_ID, name: "Ali's Honor", paired_ms: Date.now() - 86_400_000, seen_ms: Date.now(), way: w }] };
 }
 
 function view(): PhoneView { return { ...prev, pair: previewPair(), devices: [...prev.devices] }; }
@@ -146,3 +163,9 @@ export async function phoneArrived(): Promise<Arrived[]> {
     { id: "t1", name: "Voice note · GC-15 ground check", state: "done", added_ms: t0 - 180_000, seconds: 72 },
   ];
 }
+
+/** A voice note's length as "m:ss". Rounded once, then split (59.6 s is "1:00", never "0:00"). */
+export const mmss = (s: number): string => {
+  const r = Math.round(Math.max(0, Number.isFinite(s) ? s : 0));
+  return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, "0")}`;
+};
