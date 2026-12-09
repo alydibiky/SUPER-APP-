@@ -79,6 +79,7 @@ Tick items as they're done (`- [x]`). Work on the first unticked item.
 
 ## Phase 5 — Power (~6–8 weeks)
 - [ ] MCP connections, PC control, personal agent, automation builder, self-improving app.
+  Progress: given to the helper (Tasks 37–42, `docs/HELPER_TASKS.md`). Parked on branch `ccr-21df769a-tg6aii` (not main, waits for Ali): `action_gate.rs`, the Allow/Ask/Refuse rules for MCP tools and PC control (10,000 + held-out 0 wrong, Lesson 99).
 
 ## Phase 6 — Extras (one module at a time, mock-ups first)
 - [ ] Interior-design studio (`docs/PRINCIPLES.md` §6), sign documents, video editing, tutor/flashcards, food assistant, and more (FULL_PLAN §9).

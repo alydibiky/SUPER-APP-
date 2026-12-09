@@ -4894,3 +4894,37 @@ Take 3 photos on the phone (once the APK is on it). Type the site "Test yard" an
 4. **How it looks:** nothing on screen changes; the pack says "couldn't unpack" instead of a Windows error.
 5. **Practice task:** is `COM10` allowed? And `con.txt`? Check with `cargo test --lib winname`.
 6. **Terms:** reserved name / اسم محجوز لويندوز · device / جهاز (زي الطابعة) · all or nothing / يا كله يا بلاش
+
+## Lesson 99 — A guard at the door for connected tools (حارس على باب الأدوات المتوصلة)
+
+*Parked on branch `ccr-21df769a-tg6aii`, not on main: Ali gave Phase 5 to the helper (Tasks 37–42). It waits for his word.*
+
+1. **Analogy:** a building guard with a list. Visitors who only look around go in. Anyone carrying boxes out (writing,
+   sending, deleting) waits until the owner says yes, for that exact box, once. Anyone asking for the safe's code
+   (passwords) or the cash drawer (payments) is turned away, whatever their badge says. **Real:** `action_gate.rs`
+   decides, for every step the AI wants to take through a connected tool (MCP: GitHub, Supabase, Vercel…) or PC
+   control: **Allow** (reading only), **Ask** (write, send, deploy, change a database's shape, delete), or **Refuse**
+   (passwords, payments, a server that is off, a write on a read-only server, a folder or app not on Ali's list, and
+   everything after the emergency stop).
+2. **Key code:**
+   ```rust
+   if self.stopped { return Verdict::Refuse { why: "stopped" }; }              // the emergency stop beats everything
+   let kind = Self::kind(step);                                                // the strictest of name, SQL, labels
+   if kind == Kind::Secret  { return Verdict::Refuse { why: "passwords_never" }; }
+   if kind == Kind::Payment { return Verdict::Refuse { why: "payments_never" }; }
+   if mode == Mode::Off     { return Verdict::Refuse { why: "not_connected" }; } // off until Ali turns it on
+   if kind == Kind::Read    { return Verdict::Allow; }                          // unknown is NOT read: it asks
+   if mode == Mode::ReadOnly { return Verdict::Refuse { why: "read_only" }; }
+   Verdict::Ask { kind, backup: db && matches!(kind, Kind::Delete | Kind::Schema), live: … }
+   ```
+   A tool's own label ("I only read") can only make a step stricter, never looser: a server could lie.
+3. **Safety:** the 10,000-case test found a real hole: `D:\Cranes\..\Windows\system.ini` was treated as inside
+   `D:\Cranes`, because Windows-style trailing dots were trimmed before ".." was checked (".." became empty). Now any
+   all-dots folder name is refused first. Words inside SQL strings and comments don't count (`SELECT 'drop'` is a read);
+   one press is for one exact step (a fingerprint), used once.
+4. **How it looks:** no screen yet (the helper's options pages come first). The decision flow:
+   `step → stopped? → password/payment? → server off? → folder/app allowed? → read → Allow · else read-only? Refuse : Ask`
+5. **Practice task:** in `tests/action_gate.rs` `small_rules`, add `name_kind("wipe_bookings")` and predict the answer
+   before running `cargo test --test action_gate`.
+6. **Terms:** gate / بوابة · least privilege / أقل صلاحية لازمة · emergency stop / زرار الوقوف الفوري ·
+   fingerprint (hash) / بصمة الملف · read-only / قراية بس · path traversal ("..") / الخروج من الفولدر بـ ".."

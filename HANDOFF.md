@@ -15,6 +15,27 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-09 (46) — "Do phase 5 and 6": stopped, because the helper already has them; one safety engine parked
+- **What happened:** Ali asked this session to "do phase 5 and 6". The session started from an old copy of the branch
+  and did **not** `git fetch` first, so it missed main's HANDOFF 45 / helper Tasks 37–47 (Ali gave Phases 3, 5, 6 to
+  the helper). It began duplicating them; Ali said "it's on the branch in helper tasks", and it stopped.
+  - **Dropped:** a Rust signing seal (same job as helper **Task 44**, which is Python in `app/sidecar/pdf/seal.py`).
+    It was never committed. No options pages were made (the helper's Tasks 37, 39, 40, 41, 43, 47).
+  - **Parked here, NOT on main:** `src-tauri/src/action_gate.rs` + `tests/action_gate.rs`, the one place that
+    decides Allow / Ask / Refuse for every MCP-tool or PC-control step (passwords and payments never; off by
+    default; read-only servers never write; folders/apps on Ali's list only; emergency stop; one press = that exact step,
+    once; database backup before delete/schema; live vs staging deploy). Branch `ccr-21df769a-tg6aii`, on top of main 8a71106.
+- **Tests:** action_gate 3/3; 10,000 at seed 20261209: 0 wrong (1,297 shapes); held-out 10,000 at seed 4242002:
+  0 wrong (1,318 shapes); 4 broken gates caught (trusts the "read-only" label, ignores the stop, unknown = read, no
+  backup). It found a real bug on the way: `D:\Cranes\..\Windows\…` counted as inside `D:\Cranes` (fixed). Whole
+  desktop `cargo test` on this branch: **297 passed / 0 failed / 10 ignored** (main had 294 + these 3).
+- **Waiting on Ali:** the gate: keep it for the helper's Tasks 38/39 to use (it already covers "send, pay, delete,
+  install" asks), give it to the helper to change, or drop it (it would go to `archive/action-gate/`).
+- **Next step:** nothing of Phase 5/6 in main sessions unless Ali says so; the helper does Tasks 33–47. Read the Windows
+  run of main 8a71106 (HANDOFF 45's next step).
+- **Lesson:** Lesson 99 — A guard at the door for connected tools. Process lesson (again, after 45): **`git fetch` and
+  read main's HANDOFF + `docs/HELPER_TASKS.md` before starting anything.**
+
 ### 2026-12-09 (45) — All sessions' work merged into main (Ali: "OK to merge"); duplicate U4 archived; helper Task 32
 - **Done:** three sessions had worked in parallel. Main now holds all of it: `claude/windows-line-endings` (already on
   main: code box line ends, Connections), `ccr-f1e0b890-sxka2i` (phone app, QR scan, U4 Wi-Fi/tunnel, licences screen)
