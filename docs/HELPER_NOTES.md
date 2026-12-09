@@ -22,7 +22,7 @@ the coordinator was refused by the permission check, so it's written here.)
 | 29 Wizard options page | ✅ done | mockups/wizard_options.html: IN×4 + WZ×5, real sizes 114.6 GB, 6/6 checks, 0 errors (not published) |
 | 30 Memory probe | ✅ done | memory_probe.rs: 40,000 machines incl. held-out 0 wrong, 45/46 shapes, 3 broken versions caught |
 | 31 Skills options page | ✅ done | mockups/skills_options.html: 16 options, 7/7 checks, 0 errors at 1280/390 light+dark (not published) |
-| 32 Windows sweep | ⏳ waiting | not started yet |
+| 32 Windows sweep | ⏳ working | adding the Windows target; listing every test file to read |
 
 ## Task 29 — Options page: installer + 3-screen first-run wizard (`helper/tasks-25-32`, 2026-12-09) — ✅ done (not published)
 
