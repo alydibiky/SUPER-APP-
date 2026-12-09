@@ -59,6 +59,8 @@ impl App {
     pub async fn round(&self) {
         let Some(addr) = self.laptop_addr() else { return };
         let Ok(phone) = self.phone().await else { *self.line.lock().unwrap() = "none"; return };
+        // D5: the core decides what may go on this line from the way the last round went (Wi-Fi or tunnel)
+        { let last = *self.line.lock().unwrap(); if matches!(last, "wifi" | "tunnel") { self.core.lock().unwrap().set_way(last); } }
         let way = std::sync::Mutex::new("connected");
         let line = pump(&self.core, now_ms(), 60_000, |b| {
             let a = addr.clone();
@@ -68,6 +70,7 @@ impl App {
         // U4: "Connected · Wi-Fi" at home, "Connected · tunnel" away; a quiet round keeps what was shown
         let w = *way.lock().unwrap();
         match line { Line::Connected => *self.line.lock().unwrap() = w, Line::NoLine => *self.line.lock().unwrap() = "none", Line::Quiet => {} }
+        if matches!(w, "wifi" | "tunnel") { self.core.lock().unwrap().set_way(w); }
     }
 
     pub fn state(&self) -> Value {
@@ -155,6 +158,48 @@ type St<'a> = tauri::State<'a, Arc<App>>;
     let name = lib.and_then(|id| c.mine.keep.iter().find(|k| k.id == id).map(|k| k.name.clone()));
     json!(c.search(&q, name.as_deref()).into_iter().map(|h| json!({ "lib": h.lib, "book": h.book, "page": h.page, "text": h.text })).collect::<Vec<_>>())
 }
+/// PF1: a batch of photos, the site typed once and the choice (ask, report, library, save).
+#[tauri::command] fn mobile_photos(s: St, names: Vec<String>, datas: Vec<String>, site: String, choice: String) -> Result<Vec<String>, String> {
+    if names.len() != datas.len() { return Err("bad".into()); }
+    let mut photos = vec![];
+    for (n, d) in names.into_iter().zip(datas) {
+        photos.push((n, base64::engine::general_purpose::STANDARD.decode(d.as_bytes()).map_err(|_| "bad".to_string())?));
+    }
+    s.core.lock().unwrap().add_photos(&photos, &site, &choice, now_ms()).map_err(str::to_string)
+}
+/// S5: the choice offered first for this site (the last one used there).
+#[tauri::command] fn mobile_last_choice(s: St, site: String) -> Option<String> { s.core.lock().unwrap().last_choice(&site) }
+/// PF6: "+ Pick a file" (and, later, Share › Super App).
+#[tauri::command] fn mobile_file(s: St, name: String, data: String) -> Result<String, String> {
+    let bytes = base64::engine::general_purpose::STANDARD.decode(data.as_bytes()).map_err(|_| "bad".to_string())?;
+    s.core.lock().unwrap().add_file(&name, &bytes, now_ms()).map_err(str::to_string)
+}
+/// PF8: photos and files on their way, newest first, each with what it waits for.
+#[tauri::command] fn mobile_outs(s: St) -> Value { outs(&s.core.lock().unwrap()) }
+/// PF8: "Send all now on 4G".
+#[tauri::command] fn mobile_send_all(s: St) -> Value { let mut c = s.core.lock().unwrap(); c.send_all_now(now_ms()); outs(&c) }
+/// PF7 (B4): the files the laptop made in this chat, kept on the phone.
+#[tauri::command] fn mobile_backs(s: St, chat: String) -> Value {
+    json!(s.core.lock().unwrap().backs(&chat).into_iter().map(|b| json!({ "ask": b.ask, "name": b.name, "bytes": b.bytes })).collect::<Vec<_>>())
+}
+/// One kept file's bytes (base64), to open it on the phone.
+#[tauri::command] fn mobile_back(s: St, chat: String, ask: String, name: String) -> Result<String, String> {
+    let b = s.core.lock().unwrap().backs(&chat).into_iter().find(|b| b.ask == ask && b.name == name).ok_or("not_found")?;
+    std::fs::read(&b.file).map(|d| base64::engine::general_purpose::STANDARD.encode(d)).map_err(|_| "not_found".into())
+}
+
+fn outs(c: &superapp_phonelink::phone_side::PhoneCore) -> Value {
+    let wifi = c.mine.way == "wifi" || c.mine.all_now;
+    json!({ "way": c.mine.way, "all_now": c.mine.all_now, "wifi_waiting": c.wifi_waiting(), "outs": c.mine.outs.iter().rev().take(80).map(|o| {
+        let waiting = c.queue.items.iter().any(|i| i.id == o.id && i.state == superapp_phonelink::queue::State::Waiting);
+        let waits_wifi = !wifi && o.state != "done" && o.state != "failed"
+            && superapp_phonelink::phone_side::go_rule(o, waiting, false).is_none() && (waiting || o.small_sent);
+        json!({ "id": o.id, "kind": o.kind, "name": o.name, "bytes": o.bytes, "small_bytes": o.small_bytes, "small_sent": o.small_sent,
+            "state": o.state, "error": o.error, "note": o.note, "site": o.site, "batch": o.batch, "choice": o.choice,
+            "n": o.n, "i": o.i, "made_ms": o.made_ms, "waits_wifi": waits_wifi })
+    }).collect::<Vec<_>>() })
+}
+
 #[tauri::command] async fn mobile_pair(s: St<'_>, proof: String) -> Result<Value, String> { Ok(s.pair(&proof, "Phone").await) }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -175,7 +220,8 @@ pub fn run() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![mobile_state, mobile_chats, mobile_chat, mobile_ask, mobile_voices, mobile_voice, mobile_libs, mobile_queue, mobile_keep, mobile_search, mobile_pair])
+        .invoke_handler(tauri::generate_handler![mobile_state, mobile_chats, mobile_chat, mobile_ask, mobile_voices, mobile_voice, mobile_libs, mobile_queue, mobile_keep, mobile_search, mobile_pair,
+            mobile_photos, mobile_last_choice, mobile_file, mobile_outs, mobile_send_all, mobile_backs, mobile_back])
         .run(tauri::generate_context!())
         .expect("the phone app could not start");
 }

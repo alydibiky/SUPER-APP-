@@ -117,3 +117,128 @@ describe("laptop status bar: Phone: Wi-Fi / tunnel (U4)", () => {
     expect(EN["phone.barTunnel"]).toBe("Phone: tunnel");
   });
 });
+
+import { arrivedActions } from "../src/phone";
+import { batches, noteLine, outStep, tenths, wifiTenths, mOuts, mSendAll, type MOut } from "../src/mobile";
+describe("phone photos and files (PF1–PF9)", () => {
+  const rng = (seed: number) => {
+    let s = seed >>> 0;
+    return (k: number) => { s = (s + 0x6d2b79f5) >>> 0; let x = Math.imul(s ^ (s >>> 15), 1 | s); x ^= x + Math.imul(x ^ (x >>> 7), 61 | x); return ((x ^ (x >>> 14)) >>> 0) % k; };
+  };
+  // each day: random batches and files in random states; the expected numbers are worked out here from the rules
+  // written out (tenths of a MB per item, then added), never from batches()
+  const run = (seed: number) => {
+    const rnd = rng(seed);
+    let wrong = 0;
+    const shapes = new Set<string>();
+    for (let day = 0; day < 10_000; day++) {
+      const outs: MOut[] = [];
+      const want = new Map<string, { n: number; done: number; failed: number; sentT: number; fullT: number; wifiT: number; note: string }>();
+      let wifiAll = 0, shape = "";
+      for (let b = 0; b < 1 + rnd(3); b++) {
+        const n = 1 + rnd(6);
+        const w = { n, done: 0, failed: 0, sentT: 0, fullT: 0, wifiT: 0, note: "" };
+        for (let i = 1; i <= n; i++) {
+          const bytes = [1, 999_999, 2_349_999, 2_350_000, 14_400_000, 22 * 1024 * 1024][rnd(6)] + rnd(1000);
+          const small = rnd(3) ? Math.floor(bytes / (2 + rnd(5))) : 0;
+          const state = (["waiting", "sent", "done", "failed"] as const)[rnd(4)];
+          const small_sent = small > 0 && state !== "waiting" && rnd(2) === 0;
+          const waits_wifi = state !== "done" && state !== "failed" && rnd(2) === 0;
+          const note = rnd(4) === 0 ? ["report:x.pdf", "library:Sites", "saved:2026-12-08 GC", "no_picture_model"][rnd(4)] : "";
+          outs.push({ id: `${b}-${i}`, kind: "photo", name: "p.jpg", bytes, small_bytes: small, small_sent, state, error: "", note, site: "S", batch: `b${b}`, choice: "report", n, i, made_ms: b, waits_wifi });
+          const t10 = Math.round(bytes / 100_000);
+          w.fullT += t10;
+          if (state === "done") { w.done++; w.sentT += t10; } else if (small_sent) w.sentT += Math.round(small / 100_000);
+          if (state === "failed") w.failed++;
+          if (waits_wifi) { w.wifiT += t10; wifiAll += t10; }
+          if (note) w.note = note;
+          shape += state[0] + (small_sent ? "s" : "") + (waits_wifi ? "w" : "");
+        }
+        want.set(`b${b}`, w);
+        shape += "|";
+      }
+      for (let f = 0; f < rnd(3); f++) {
+        const bytes = 1 + rnd(9_000_000), waits_wifi = rnd(2) === 0;
+        outs.push({ id: `f${f}`, kind: "file", name: "x.pdf", bytes, small_bytes: 0, small_sent: false, state: waits_wifi ? "waiting" : "done", error: "", note: "", site: "", batch: "", choice: "", n: 0, i: 0, made_ms: 9, waits_wifi });
+        if (waits_wifi) wifiAll += Math.round(bytes / 100_000);
+        shape += waits_wifi ? "F" : "f";
+      }
+      shapes.add(shape);
+      const rows = batches(outs);
+      let ok = rows.length === want.size && wifiTenths(outs) === wifiAll;
+      for (const r of rows) {
+        const w = want.get(r.batch)!;
+        ok &&= !!w && r.n === w.n && r.done === w.done && r.failed === w.failed && r.sentT === w.sentT && r.fullT === w.fullT && r.wifiT === w.wifiT && r.note === w.note;
+        // what is shown adds up: the batch's total is the sum of its photos as each is shown (tenths)
+        ok &&= r.fullT === outs.filter((o) => o.batch === r.batch).reduce((a, o) => a + tenths(o.bytes), 0);
+      }
+      for (const o of outs) {
+        const k = outStep(o);
+        const exp = o.state === "failed" ? "mb.oFailed" : o.state === "done" ? "mb.vDone" : o.waits_wifi ? (o.small_sent ? "mb.oSmallSent" : "mb.oWifi") : o.state === "sent" ? "mb.vSent" : "mb.vWaiting";
+        ok &&= k === exp && !!EN[k];
+      }
+      if (!ok) wrong++;
+    }
+    return { wrong, shapes: shapes.size / 10_000 };
+  };
+  it("10,000 random waiting lists: every number adds up, every tag is right", () => {
+    const r = run(20261208);
+    expect(r.wrong).toBe(0);
+    expect(r.shapes).toBeGreaterThan(0.6);
+  });
+  it("held-out: 10,000 more from a new seed", () => expect(run(424_242).wrong).toBe(0));
+
+  it("Ali's numbers: 6 photos 14.4 MB, smaller 3.1 MB; Send all now = 14.4 + 8.4 = 22.8 MB", async () => {
+    const o = await mOuts();
+    const [b] = batches(o.outs);
+    expect([b.n, b.fullT, b.sentT, b.wifiT]).toEqual([6, 144, 31, 144]);
+    expect(wifiTenths(o.outs)).toBe(228);
+    expect(EN["mb.sendAll"].replace("{mb}", "22.8")).toBe("Send all now on 4G (22.8 MB)");
+    const after = await mSendAll();
+    expect(wifiTenths(after.outs)).toBe(0);
+  });
+
+  it("every note the laptop sends has its line, with the file name kept", () => {
+    const cases: [string, string | null, string][] = [
+      ["report:2026-12-08 GC-15 report.pdf", "mb.nReport", "2026-12-08 GC-15 report.pdf"],
+      ["report:a:b.pdf", "mb.nReport", "a:b.pdf"],
+      ["library:Sites", "mb.nLibrary", "Sites"],
+      ["report:x.pdf|library_failed", "mb.nLibraryFailed", "x.pdf"],
+      ["saved:2026-12-08 موقع ٦ أكتوبر", "mb.nSaved", "2026-12-08 موقع ٦ أكتوبر"],
+      ["no_picture_model", "mb.nNoModel", ""],
+      ["report_failed:pdf_engine", "mb.nReportFailed", ""],
+      ["", null, ""],
+    ];
+    for (const [n, key, f] of cases) {
+      const r = noteLine(n);
+      expect(r?.key ?? null).toBe(key);
+      if (r) { expect(r.f).toBe(f); expect(EN[r.key]).toBeTruthy(); }
+    }
+  });
+
+  it("10,000 random arrived files: Open is never offered for a file that can run a program", () => {
+    const rnd = rng(99);
+    const runs = ["exe", "EXE", "bat", "cmd", "msi", "ps1", "vbs", "js", "lnk", "scr", "reg", "hta", "jar", "url", "iso"];
+    const safe = ["pdf", "PDF", "docx", "txt", "md", "jpg", "xlsx", "png", "opus"];
+    let wrong = 0;
+    for (let i = 0; i < 10_000; i++) {
+      const bad = rnd(2) === 0;
+      const ext = bad ? runs[rnd(runs.length)] : safe[rnd(safe.length)];
+      const trick = ["", ".pdf", " (2)", ".jpg "][rnd(4)];
+      const name = `Invoice${trick}.${ext}${["", ".", " ", ". "][rnd(4)]}`;
+      const kind = rnd(4) === 0 ? "photos" : "file";
+      const path = `C:\\Users\\Ali\\Documents\\Super App\\Phone\\Files\\${name}`;
+      const a = arrivedActions({ id: "x", name, state: "done", added_ms: 0, seconds: 0, kind, path });
+      const book = ["pdf", "docx", "txt", "md"].includes(ext.toLowerCase());
+      const expOpen = kind === "photos" ? ext.toLowerCase() === "pdf" : !bad;
+      if (a.open !== expOpen || !a.folder || a.library !== book) wrong++;
+    }
+    expect(wrong).toBe(0);
+    expect(arrivedActions({ id: "v", name: "v", state: "done", added_ms: 0, seconds: 0, kind: "voice" }).open).toBe(false);
+  });
+
+  it("the phone screen has the Photos and Files tiles, the 4 choices and Send all now", () => {
+    for (const id of ["mb-tile-photos", "mb-tile-files", "mb-site", "mb-sendall", "mb-backs", "mb-choice-${c}"]) expect(screen).toContain(id);
+    for (const k of ["mb.c.ask", "mb.c.report", "mb.c.library", "mb.c.save", "mb.needsModel", "mb.oWifi", "mb.oSmallSent"] as const) expect(EN[k]).toBeTruthy();
+  });
+});

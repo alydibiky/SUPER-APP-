@@ -123,7 +123,27 @@ export function whenText(ms: number, now = Date.now()): string {
 
 export interface KeepLib { name: string; on: boolean; books: number; mb: number | null; failed: boolean }
 export interface KeepView { chats: number; chats_mb: number; libs: KeepLib[]; total_mb: number }
-export interface Arrived { id: string; name: string; state: string; added_ms: number; seconds: number }
+/** kind: voice | photos (one row per batch) | file. path: what Open opens (the report, else the first photo, or the
+ *  file). note: what the laptop did with a batch (report:…, library:Sites, saved:…, no_picture_model). */
+export interface Arrived {
+  id: string; name: string; state: string; added_ms: number; seconds: number;
+  kind?: "voice" | "photos" | "file"; path?: string; count?: number; n?: number; note?: string; bytes?: number;
+}
+
+/** What a row offers (PF6): Open (or only its folder), Add to library (PDF, Word, text), Save a copy. Nothing opens
+ *  by itself; a file that could run a program only shows its folder (the laptop checks the same, phone_app.rs). */
+const RUNS = new Set(["exe", "com", "bat", "cmd", "msi", "msp", "msix", "appx", "appxbundle", "ps1", "psm1", "vbs", "vbe", "js", "jse", "wsf", "wsh", "scr", "pif", "lnk", "url", "reg", "hta", "cpl", "jar", "msc", "inf", "dll", "sys", "application", "gadget", "scf", "settingcontent-ms", "iso"]);
+const extOf = (p: string) => { const n = p.split(/[\\/]/).pop() ?? ""; const k = n.lastIndexOf("."); return k > 0 ? n.slice(k + 1).toLowerCase() : ""; };
+export function arrivedActions(a: Arrived): { open: boolean; folder: boolean; library: boolean; save: boolean } {
+  if (!a.kind || a.kind === "voice" || !a.path) return { open: false, folder: false, library: false, save: false };
+  const ext = extOf(a.path.trim().replace(/[. ]+$/, ""));
+  const book = ["pdf", "docx", "txt", "md"].includes(ext);
+  if (a.kind === "photos") return { open: ext === "pdf", folder: true, library: book, save: ext === "pdf" };
+  return { open: ext !== "" && !RUNS.has(ext), folder: true, library: book, save: true };
+}
+export async function phoneArrivedOpen(id: string, folder: boolean): Promise<void> { if (inTauri()) await invoke("phone_arrived_open", { id, folder }); }
+export async function phoneArrivedLibrary(id: string, lib: string): Promise<void> { if (inTauri()) await invoke("phone_arrived_library", { id, lib }); }
+export async function phoneArrivedSave(id: string): Promise<boolean> { return inTauri() ? invoke<boolean>("phone_arrived_save", { id }) : true; }
 
 // the combined page's example: chats 3.1 MB + Crane manuals 84.2 MB + Permits 9.6 MB = 96.9 MB
 const PREVIEW_LIBS: KeepLib[] = [
@@ -157,7 +177,11 @@ export async function phoneKeepSet(libs: string[]): Promise<KeepView> {
 export async function phoneArrived(): Promise<Arrived[]> {
   if (inTauri()) return invoke<Arrived[]>("phone_arrived");
   const t0 = Date.UTC(2026, 11, 8, 15, 20);
+  const docs = "C:\\Users\\Ali\\Documents\\Super App\\Phone\\";
   return [
+    { id: "b1", name: "Ahmadi GC-15", state: "copies", added_ms: t0 - 30_000, seconds: 0, kind: "photos", path: docs + "2026-12-08 Ahmadi GC-15\\2026-12-08 Ahmadi GC-15 report.pdf", count: 6, n: 6, note: "report:2026-12-08 Ahmadi GC-15 report.pdf", bytes: 3_100_000 },
+    { id: "f1", name: "KOC lifting permit.pdf", state: "done", added_ms: t0 - 40_000, seconds: 0, kind: "file", path: docs + "Files\\KOC lifting permit.pdf", count: 1, n: 1, note: "", bytes: 1_100_000 },
+    { id: "f0", name: "Site sketch.jpg", state: "done", added_ms: t0 - 50_000, seconds: 0, kind: "file", path: docs + "Files\\Site sketch.jpg", count: 1, n: 1, note: "", bytes: 900_000 },
     { id: "t3", name: "Voice note · rigging plan", state: "reading", added_ms: t0 - 60_000, seconds: 125 },
     { id: "t2", name: "Voice note · Al-Sayer call back", state: "done", added_ms: t0 - 120_000, seconds: 48 },
     { id: "t1", name: "Voice note · GC-15 ground check", state: "done", added_ms: t0 - 180_000, seconds: 72 },

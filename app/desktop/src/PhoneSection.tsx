@@ -3,7 +3,9 @@
 // changes every 60 s → the phone asks → 4 emojis + Allow / Refuse → the paired phones, each with Remove… (asks first).
 import { useEffect, useState } from "react";
 import { phoneAnswer, phoneArrived, phoneCancel, phoneKeepSet, phoneKeepView, phoneOn, phonePair, phoneRemove, phoneView, whenText, type Arrived, type KeepView, type PhoneView } from "./phone";
-import { mmss, phoneBarKey } from "./phone";
+import { arrivedActions, mmss, phoneArrivedLibrary, phoneArrivedOpen, phoneArrivedSave, phoneBarKey } from "./phone";
+import { libraryList, type LibView } from "./library";
+import { mb, noteLine, tenths } from "./mobile";
 import { t, type Lang } from "./i18n";
 
 export function PhoneSection({ lang }: { lang: Lang }) {
@@ -12,10 +14,14 @@ export function PhoneSection({ lang }: { lang: Lang }) {
   const [note, setNote] = useState("");
   const [keep, setKeep] = useState<KeepView | null>(null);
   const [arrived, setArrived] = useState<Arrived[]>([]);
+  const [libs, setLibs] = useState<LibView[]>([]);
+  const [toLib, setToLib] = useState<string | null>(null);
+  const [said, setSaid] = useState("");
   useEffect(() => {
     // U5 / U7: read once when the section opens (the sizes run the library helper)
     phoneKeepView().then(setKeep).catch(() => {});
     phoneArrived().then(setArrived).catch(() => {});
+    libraryList().then(setLibs).catch(() => {});
   }, []);
   useEffect(() => {
     let alive = true;
@@ -125,12 +131,38 @@ export function PhoneSection({ lang }: { lang: Lang }) {
           )}
           <h3 className="small">{t(lang, "phone.arrivedTitle")}</h3>
           {arrived.length === 0 && <p className="mute small">{t(lang, "phone.arrivedNone")}</p>}
-          {arrived.map((a) => (
-            <div className="setrow wrap" key={a.id} data-testid="phone-arrived">
-              <span className="grow" dir="auto">🎙 {a.name}{a.seconds ? ` · ${mmss(a.seconds)}` : ""}</span>
-              <span className={"tag " + (a.state === "done" ? "t-ok" : a.state === "failed" ? "t-warn" : "t-dl")}>{t(lang, a.state === "done" ? "pm.state.done" : a.state === "failed" ? "pm.state.failed" : a.state === "waiting" ? "pm.state.waiting" : "phone.writing")}</span>
-            </div>
-          ))}
+          {arrived.map((a) => {
+            if (a.kind === "photos" || a.kind === "file") {
+              const can = arrivedActions(a);
+              const note = noteLine(a.note ?? "");
+              const run = (p: Promise<unknown>, ok?: string) => p.then(() => setSaid(ok ?? "")).catch((e) => setSaid(String(e) === "show_only" ? t(lang, "phone.showOnly") : t(lang, "phone.failedAct", { e: String(e) })));
+              return (
+                <div className="setrow wrap" key={a.id} data-testid="phone-arrived">
+                  <span className="grow" dir="auto">{a.kind === "photos" ? "📷 " + t(lang, "phone.photosRow", { n: a.n ?? 0, site: a.name }) : "📄 " + a.name} · {mb(tenths(a.bytes ?? 0))} MB
+                    {note && <span className="mute small" dir="auto"> · {t(lang, note.key, { f: note.f })}</span>}</span>
+                  <span className={"tag " + (a.state === "done" ? "t-ok" : "t-dl")}>{a.state === "arriving" ? t(lang, "phone.photosOf", { count: a.count ?? 0, n: a.n ?? 0 }) : a.state === "copies" ? t(lang, "phone.copies") : t(lang, "pm.state.done")}</span>
+                  <span className="arracts">
+                    {can.open && <button type="button" className="gold" onClick={() => run(phoneArrivedOpen(a.id, false))} data-testid="arr-open">{t(lang, "phone.open")}</button>}
+                    {can.folder && <button type="button" onClick={() => run(phoneArrivedOpen(a.id, true))} data-testid="arr-folder">{t(lang, "phone.openFolder")}</button>}
+                    {can.library && libs.length > 0 && (toLib === a.id
+                      ? <select aria-label={t(lang, "phone.pickLib")} defaultValue="" onChange={(e) => { setToLib(null); if (e.target.value) run(phoneArrivedLibrary(a.id, e.target.value), t(lang, "phone.added")); }} data-testid="arr-libpick">
+                          <option value="" disabled>{t(lang, "phone.pickLib")}</option>
+                          {libs.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                        </select>
+                      : <button type="button" onClick={() => setToLib(a.id)} data-testid="arr-lib">{t(lang, "phone.toLibrary")}</button>)}
+                    {can.save && <button type="button" onClick={() => run(phoneArrivedSave(a.id), t(lang, "phone.saved"))} data-testid="arr-save">{t(lang, "phone.save")}</button>}
+                  </span>
+                </div>
+              );
+            }
+            return (
+              <div className="setrow wrap" key={a.id} data-testid="phone-arrived">
+                <span className="grow" dir="auto">🎙 {a.name}{a.seconds ? ` · ${mmss(a.seconds)}` : ""}</span>
+                <span className={"tag " + (a.state === "done" ? "t-ok" : a.state === "failed" ? "t-warn" : "t-dl")}>{t(lang, a.state === "done" ? "pm.state.done" : a.state === "failed" ? "pm.state.failed" : a.state === "waiting" ? "pm.state.waiting" : "phone.writing")}</span>
+              </div>
+            );
+          })}
+          {said && <p className="small" role="status" data-testid="arr-said">{said}</p>}
           {arrived.length > 0 && <p className="mute small">{t(lang, "phone.arrivedHelp")}</p>}
         </>
       )}

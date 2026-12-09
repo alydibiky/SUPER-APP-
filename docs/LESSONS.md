@@ -4644,8 +4644,72 @@ link test checks "wifi" on both ends. Laptop status bar: 10,000 + held-out 10,00
 | private address (home network) | عنوان داخلي (شبكة البيت) |
 | status bar | شريط الحالة |
 
+## Lesson 93 — Photos and files from the phone: one question per batch, smaller copies away (الصور والملفات من الموبايل)
 
-## Lesson 93 — Whose code is inside the app, and is it safe to sell? (كود مين جوّه البرنامج، وينفع نبيعه؟)
+### 1. What we built and why
+**Everyday picture:** think of a site engineer who hands the office a pile of photos. He says once: "make these a report for Ahmadi GC-15". He doesn't explain each photo. When he's far away he sends small prints by courier. The full-size negatives come later, when he's back at the office. The office files each photo in the site's folder. It makes the report once all the photos are in, and makes it again with the sharp originals once they arrive.
+
+**The real thing (Ali's PF1–PF9):**
+- **Phone:** 📷 Photos → take or pick → type the site name once → choose **Ask about it · Site report · Library · Just save**. The last choice for that site is offered first.
+- **Away (tunnel / التانل):** only a smaller copy goes, 2048 px, about 3.1 MB instead of 14.4 MB. Files over 5 MB wait. One button, "Send all now on 4G", sends everything at once.
+- **At home on Wi-Fi:** the originals follow at full size.
+- **Laptop (`phone_inbox.rs`):** each photo is kept in `Documents › Super App › Phone › <date> <site>` as "01 name", "02 name"… When the last photo arrives, the choice is done once:
+  - **Report:** a PDF with a cover page and one page per photo, with its time and place under it.
+  - **Library:** the same PDF is added to library "Sites", and the scanned-pages reader reads its words.
+  - **Save:** the photos are only kept.
+  - **Ask:** the photos are kept, and the phone is told the picture model isn't there yet.
+- **When the originals arrive:** the PDF is made again, once.
+- **Files:** a picked file goes to `Phone › Files` and is never put over another file. Files the laptop makes in a chat asked from the phone come back with the answer and stay on the phone (B4).
+
+### 2. The key code
+```rust
+// phone_inbox.rs: when is the batch's choice done?
+let complete = b.photos.len() as u32 == b.n;                 // every photo is here (copy or original)
+let all_full = b.photos.iter().all(|p| p.full);              // no smaller copy left
+if complete && (b.note.is_empty()                            // first time: do the choice
+    || (all_full && !b.made_full                             // or: the originals just finished arriving…
+        && matches!(b.choice.as_str(), "report" | "library"))) {  // …and there is a PDF to remake
+    b.note = act(b, mk);                                     // make the report / add to Sites / save
+    b.made_full = all_full;                                  // never a third time
+}
+```
+- `complete`: a smaller copy counts as "here". Ali gets his report while still on site.
+- `made_full`: remembers that the PDF was made from the originals, so nothing makes it again.
+- `act`: the only place that runs the choice. The phone only shows its note ("Site report made: …").
+
+### 3. Safety
+- **Nothing opens or runs by itself.** Arrived files are only saved. "Open" is never offered for a file that could run a program (.exe, .bat, .lnk, .js, .ps1 …), only "Open folder". The laptop checks this again (`may_open`), so a changed screen can't get around it. A 10,000-case test checks it; a broken list fails 273 cases.
+- **Names from the phone are made safe.** No folders ("../../"), no Windows-forbidden characters, no hidden direction marks, no device names like CON. Nothing the user typed is lost: "Giza/plant" becomes "Giza plant". This was a real bug the test found: it used to become just "plant".
+- **The screen never sends a path.** Open, Add to library and Save find the row by its id, and only inside `Documents › Super App › Phone`.
+- **Mobile data:** originals and big files wait for Wi-Fi unless Ali presses "Send all now on 4G".
+- **Size:** at most 22 MB per file, and 60 photos per batch (one report). Bigger is refused before it is read.
+- **Nothing is sent twice:** the same request again (a lost reply) gets the same answer back.
+
+**A bug that showed only 4 times in 40,000 test days:** when the line came back, the phone made every waiting item "ready now" in memory, and saved it only when the item was sent. A big file waiting for Wi-Fi isn't sent, so a restart brought back its old retry time. The fix is one line in the shared place: save whenever "line back" changes something. Lesson: a rare failure is still a real bug. Make its message say exactly what differs, then run enough cases to catch it again.
+
+### 4. How it looks
+`docs/img/mobile_photos_light_390.png` (site name + 4 choices), `mobile_home_dark_390.png` (waiting list, "Send all now on 4G (22.8 MB)"), `mobile_files_dark_390.png`, `mobile_backs_light_390.png` (files that came with the answer), and the laptop's `phone_arrived_light_1280.png` / `phone_arrived_dark_390.png`.
+```
+phone: 📷 6 photos ─ site "Ahmadi GC-15" ─ 📄 Site report
+   away:  6 smaller copies 3.1 MB ──tunnel──▶ laptop: Phone/2026-12-08 Ahmadi GC-15/01…06 + report.pdf
+   home:  6 originals 14.4 MB ─────Wi-Fi───▶ laptop: photos replaced, report made again (once)
+```
+
+### 5. Practice task for Ali
+Take 3 photos on the phone (once the APK is on it). Type the site "Test yard" and choose **Just save**. On the laptop, open Settings › Phone link › Arrived from the phone and press **Open folder**. Check that the photos are named 01, 02, 03. Then do it again with **Site report**. Is the second batch remembered with "Site report" as the first choice?
+
+### 6. New terms
+| English | Egyptian Arabic |
+|---|---|
+| batch (of photos) | دفعة صور |
+| smaller copy | نسخة أصغر |
+| original | الأصل |
+| mobile data (4G) | باقة النت / الفور جي |
+| waiting list | قايمة الانتظار |
+| executable file | ملف بيشغّل برنامج |
+| file name made safe | اسم ملف آمن |
+
+## Lesson 94 — Whose code is inside the app, and is it safe to sell? (كود مين جوّه البرنامج، وينفع نبيعه؟)
 
 1. **Analogy:** a builder uses bricks from many factories. Each brick carries a stamp: "free, just keep my name on
    it" (MIT), "free, keep my name and my notice" (Apache), or "free only if your whole building is free too"
@@ -4684,7 +4748,7 @@ link test checks "wifi" on both ends. Laptop status bar: 10,000 + held-out 10,00
    واذكر اسمي) · copyleft / رخصة "لازم تفتح كودك إنت كمان" · SPDX / طريقة موحّدة لكتابة اسم الرخصة · checksum
    (SHA-256) / بصمة الملف · dependency / مكتبة البرنامج معتمد عليها
 
-## Lesson 94 — Two ways to end a line, and a phone index (طريقتين لآخر السطر، وفهرس للموبايل)
+## Lesson 95 — Two ways to end a line, and a phone index (طريقتين لآخر السطر، وفهرس للموبايل)
 
 1. **Analogy:** two typists. One presses Enter and the paper moves up a line ("\n"). The other also pushes the
    carriage back to the left first ("\r\n"), like an old typewriter. Same words on the page, but a strict checker
@@ -4728,7 +4792,7 @@ link test checks "wifi" on both ends. Laptop status bar: 10,000 + held-out 10,00
    pipe / الماسورة اللي بيعدّي فيها الكلام بين برنامجين · index / فهرس · reference test / اختبار بنقارن فيه بالطريقة
    القديمة المضمونة
 
-## Lesson 95 — A key that opens one door once (مفتاح بيفتح باب واحد مرة واحدة)
+## Lesson 96 — A key that opens one door once (مفتاح بيفتح باب واحد مرة واحدة)
 
 1. **Analogy:** you give a driver a signed delivery note for one parcel. He can deliver that parcel once. If anyone
    changes the address or adds a second parcel, the note no longer matches, and he must come back for a new

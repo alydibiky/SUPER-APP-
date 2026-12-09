@@ -19,6 +19,16 @@ use std::path::{Path, PathBuf};
 
 /// The largest voice note the laptop takes (the same number as the laptop's `MAX_VOICE`).
 pub const MAX_VOICE: usize = 22 * 1024 * 1024;
+/// PF9: one photo or file up to 22 MB in the first version (the same as voice notes).
+pub const MAX_FILE: usize = MAX_VOICE;
+/// D5: away from home (tunnel), files and photos bigger than this wait for Wi-Fi (unless "Send all now").
+pub const WIFI_OVER: u64 = 5 * 1024 * 1024;
+/// D5: the smaller copy's long side, in pixels.
+pub const SMALL_SIDE: u32 = 2048;
+/// The most photos in one batch (one site report holds at most this many photos).
+pub const MAX_PHOTOS: u32 = 60;
+/// S5: what Ali chose for a batch of photos.
+pub const CHOICES: [&str; 4] = ["ask", "report", "library", "save"];
 
 /// A question as the phone shows it, before and after the laptop answers.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -61,6 +71,47 @@ pub struct LibCopy {
     pub total: u64,
 }
 
+/// A photo or file going to the laptop (PF1, PF6).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Out {
+    pub id: String,
+    /// "photo" | "file"
+    pub kind: String,
+    pub name: String,
+    /// the original on the phone (kept until it reached the laptop in full)
+    pub file: String,
+    pub bytes: u64,
+    /// D5: the smaller copy for mobile data (None: it could not be made smaller)
+    pub small: Option<String>,
+    pub small_bytes: u64,
+    /// the laptop has the smaller copy; the original follows on Wi-Fi
+    pub small_sent: bool,
+    pub made_ms: u64,
+    /// photos: the batch, its site and Ali's choice for it (S5), and this photo's place in it
+    pub batch: String,
+    pub site: String,
+    pub choice: String,
+    pub n: u32,
+    pub i: u32,
+    /// the picture's own data (time, place), sent with the smaller copy (which has none)
+    pub exif: Option<String>,
+    /// "waiting" | "sent" (smaller copy there) | "done" | "failed"
+    pub state: String,
+    pub error: String,
+    /// what the laptop made or noted (e.g. "Site report GC-15 2026-12-08.pdf", "no_picture_model")
+    pub note: String,
+}
+
+/// B4: a file the laptop made in a chat the phone asked in; kept on the phone so it opens with no signal.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Back {
+    pub chat: String,
+    pub ask: String,
+    pub name: String,
+    pub file: String,
+    pub bytes: u64,
+}
+
 /// Everything the phone keeps besides the saved copy and the waiting list.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Mine {
@@ -73,6 +124,21 @@ pub struct Mine {
     /// libraries were ticked on the phone (otherwise the laptop's ticks in Settings → Phone link are used)
     #[serde(default)]
     pub chose: bool,
+    /// photos and files on their way (PF1, PF6)
+    #[serde(default)]
+    pub outs: Vec<Out>,
+    /// U4/D5: "wifi" at home, "tunnel" away (the last way the link went; unknown = treated as away)
+    #[serde(default)]
+    pub way: String,
+    /// D5: "Send all now on 4G" was pressed (until nothing big waits any more)
+    #[serde(default)]
+    pub all_now: bool,
+    /// S5: the last choice for each site (site, choice)
+    #[serde(default)]
+    pub choices: Vec<(String, String)>,
+    /// B4: files made in phone chats
+    #[serde(default)]
+    pub backs: Vec<Back>,
 }
 
 /// The phone's state, kept in one folder: `saved.json`, `queue.json`, `mine.json`, `voice/`.
@@ -119,9 +185,57 @@ fn safe_name(name: &str) -> String {
     if n.is_empty() { "Voice note.m4a".into() } else { n.chars().take(120).collect() }
 }
 
+/// D5, the one rule: may this photo or file go now, and as the smaller copy (Some(true)) or in full (Some(false))?
+/// `waiting`: its waiting-list state is Waiting (not Sent). `full`: at home on Wi-Fi, or "Send all now".
+pub fn go_rule(o: &Out, waiting: bool, full: bool) -> Option<bool> {
+    if o.state == "done" || o.state == "failed" { return None; }
+    if full { return (waiting || o.small_sent).then_some(false); }
+    if !waiting { return None; }
+    if o.small.is_some() && !o.small_sent { return Some(true); }   // the smaller copy now; the original waits
+    (o.small.is_none() && o.bytes <= WIFI_OVER).then_some(false)
+}
+
+/// A photo's or file's name made safe (the laptop cleans it again).
+fn safe_file(name: &str, or: &str) -> String {
+    let base = name.rsplit(['/', '\\']).next().unwrap_or("");
+    let n: String = base.chars().filter(|c| !c.is_control() && !"\\/:*?\"<>|".contains(*c)).collect();
+    let n = n.trim().trim_matches('.').to_string();
+    if n.is_empty() { or.into() } else { n.chars().take(120).collect() }
+}
+
+fn ext_of(name: &str, or: &str) -> String {
+    Path::new(name).extension().and_then(|e| e.to_str()).filter(|e| e.len() <= 8 && e.chars().all(|c| c.is_ascii_alphanumeric()))
+        .map(|e| e.to_lowercase()).unwrap_or_else(|| or.into())
+}
+
+/// D5: the smaller copy (long side 2048 px, JPEG quality 80, turned the right way up) and the picture's own data
+/// (time and place, base64), which the copy does not carry. None when it can't be read (e.g. HEIC) or the copy
+/// would not be clearly smaller (at least 20 % less).
+pub fn small_copy(bytes: &[u8]) -> (Option<Vec<u8>>, Option<String>) {
+    use base64::Engine;
+    use image::ImageDecoder;
+    let Ok(reader) = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format() else { return (None, None) };
+    let Ok(mut dec) = reader.into_decoder() else { return (None, None) };
+    let exif = dec.exif_metadata().ok().flatten().filter(|e| !e.is_empty() && e.len() < 256 * 1024)
+        .map(|e| base64::engine::general_purpose::STANDARD.encode(e));
+    let turn = dec.orientation().ok();
+    let Ok(mut img) = image::DynamicImage::from_decoder(dec) else { return (None, exif) };
+    if let Some(o) = turn { img.apply_orientation(o); }
+    if img.width().max(img.height()) > SMALL_SIDE {
+        img = img.resize(SMALL_SIDE, SMALL_SIDE, image::imageops::FilterType::Triangle);
+    }
+    let mut out = vec![];
+    let rgb = image::DynamicImage::ImageRgb8(img.to_rgb8());
+    if image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 80).encode_image(&rgb).is_err() { return (None, exif) }
+    if out.len() * 10 > bytes.len() * 8 { return (None, exif) }
+    (Some(out), exif)
+}
+
 impl PhoneCore {
     pub fn open(dir: &Path) -> PhoneCore {
         let _ = std::fs::create_dir_all(dir.join("voice"));
+        let _ = std::fs::create_dir_all(dir.join("out"));
+        let _ = std::fs::create_dir_all(dir.join("files"));
         PhoneCore {
             dir: dir.into(),
             saved: read_or_default(&dir.join("saved.json")),
@@ -163,9 +277,120 @@ impl PhoneCore {
         Ok(id)
     }
 
+    /// S5: a batch of photos with Ali's choice for it, and the site name he typed. Each photo is kept on the phone
+    /// with a smaller copy for mobile data (D5). Refused (nothing kept): no photos, an empty or too-big photo
+    /// (PF9), an unknown choice, no site name.
+    pub fn add_photos(&mut self, photos: &[(String, Vec<u8>)], site: &str, choice: &str, now: u64) -> Result<Vec<String>, &'static str> {
+        let site = crate::pairing::clean_text(site);
+        if photos.is_empty() { return Err("empty"); }
+        if photos.len() > MAX_PHOTOS as usize { return Err("too_many"); }
+        if site.is_empty() { return Err("no_site"); }
+        if !CHOICES.contains(&choice) { return Err("bad_choice"); }
+        if photos.iter().any(|(_, b)| b.is_empty()) { return Err("empty"); }
+        if photos.iter().any(|(_, b)| b.len() > MAX_FILE) { return Err("too_big"); }
+        let batch = new_id(now);
+        let mut ids = vec![];
+        for (k, (name, bytes)) in photos.iter().enumerate() {
+            let id = new_id(now);
+            let name = safe_file(name, "Photo.jpg");
+            let ext = ext_of(&name, "jpg");
+            let file = self.dir.join("out").join(format!("{id}.{ext}"));
+            write_atomic(&file, bytes).map_err(|_| "not_saved")?;
+            let (small, exif) = small_copy(bytes);
+            let (small, small_bytes) = match small {
+                Some(b) => {
+                    let f = self.dir.join("out").join(format!("{id}.small.jpg"));
+                    write_atomic(&f, &b).map_err(|_| "not_saved")?;
+                    (Some(f.to_string_lossy().to_string()), b.len() as u64)
+                }
+                None => (None, 0),
+            };
+            self.queue.add(&id, Kind::Photo, &name, bytes.len() as u64, now);
+            self.mine.outs.push(Out {
+                id: id.clone(), kind: "photo".into(), name, file: file.to_string_lossy().into(), bytes: bytes.len() as u64,
+                small, small_bytes, made_ms: now, batch: batch.clone(), site: site.clone(), choice: choice.into(),
+                n: photos.len() as u32, i: k as u32 + 1, exif, state: "waiting".into(), ..Default::default()
+            });
+            ids.push(id);
+        }
+        self.mine.choices.retain(|(s, _)| s != &site);
+        self.mine.choices.push((site, choice.into()));
+        self.keep();
+        Ok(ids)
+    }
+
+    /// S5: the choice to offer first for this site (the last one used there).
+    pub fn last_choice(&self, site: &str) -> Option<String> {
+        let site = crate::pairing::clean_text(site);
+        self.mine.choices.iter().find(|(s, _)| *s == site).map(|(_, c)| c.clone())
+    }
+
+    /// PF6: a file picked or shared on the phone.
+    pub fn add_file(&mut self, name: &str, bytes: &[u8], now: u64) -> Result<String, &'static str> {
+        if bytes.is_empty() { return Err("empty"); }
+        if bytes.len() > MAX_FILE { return Err("too_big"); }
+        let id = new_id(now);
+        let name = safe_file(name, "File");
+        let ext = ext_of(&name, "bin");
+        let file = self.dir.join("out").join(format!("{id}.{ext}"));
+        write_atomic(&file, bytes).map_err(|_| "not_saved")?;
+        self.queue.add(&id, Kind::File, &name, bytes.len() as u64, now);
+        self.mine.outs.push(Out { id: id.clone(), kind: "file".into(), name, file: file.to_string_lossy().into(), bytes: bytes.len() as u64, made_ms: now, state: "waiting".into(), ..Default::default() });
+        self.keep();
+        Ok(id)
+    }
+
+    /// U4/D5: which way the link goes now ("wifi" | "tunnel"); set by the app after each round.
+    pub fn set_way(&mut self, way: &str) {
+        if self.mine.way != way { self.mine.way = way.into(); self.keep(); }
+    }
+
+    /// D5: "Send all now on 4G".
+    /// The line is back: what waits may go now, and that is saved at once (a file kept for Wi-Fi stays waiting, so
+    /// no reply would save it; without this a restart brought back its old retry time).
+    pub fn online(&mut self, now: u64) { if self.queue.online(now) { self.keep(); } }
+
+    pub fn send_all_now(&mut self, now: u64) {
+        self.mine.all_now = true;
+        self.queue.online(now);
+        self.settle_all_now();
+        self.keep();
+    }
+
+    /// "Send all now" lasts only while photos or files still wait: once none do, the next ones follow D5 again.
+    fn settle_all_now(&mut self) {
+        if self.mine.all_now && !self.mine.outs.iter().any(|o| o.state == "waiting" || o.state == "sent") { self.mine.all_now = false; }
+    }
+
+    /// D5: what may go now. At home (Wi-Fi) or after "Send all now": everything, photos in full. Away: questions
+    /// and voice notes; a photo's smaller copy (its original waits); a photo or file up to 5 MB that has no smaller
+    /// copy; bigger ones wait for Wi-Fi.
+    fn may_go(&self, it: &crate::queue::Item) -> Option<bool> {
+        match it.kind {
+            Kind::Question | Kind::Voice => Some(false),
+            Kind::Photo | Kind::File => {
+                let o = self.mine.outs.iter().find(|o| o.id == it.id)?;
+                go_rule(o, it.state == State::Waiting, self.mine.way == "wifi" || self.mine.all_now)
+            }
+        }
+    }
+
+    /// Photos and files waiting for Wi-Fi now (D5), for "Waiting for Wi-Fi" on the screen.
+    pub fn wifi_waiting(&self) -> usize {
+        if self.mine.way == "wifi" || self.mine.all_now { return 0; }
+        self.queue.items.iter().filter(|i| matches!(i.kind, Kind::Photo | Kind::File) && i.state != State::Done)
+            .filter_map(|i| self.mine.outs.iter().find(|o| o.id == i.id).map(|o| (o, i.state == State::Waiting)))
+            .filter(|(o, w)| o.state != "done" && o.state != "failed" && go_rule(o, *w, false).is_none())
+            .count()
+    }
+
     /// The next thing to send now (the oldest waiting item whose wait is over), with the request's body.
     pub fn next_send(&self, now: u64) -> Option<(String, Value)> {
-        let it = self.queue.next(now)?;
+        let it = self.queue.items.iter()
+            .filter(|i| i.next_ms <= now && (i.state == State::Waiting || (i.kind == Kind::Photo && i.state == State::Sent)))
+            .filter(|i| self.may_go(i).is_some())
+            .min_by_key(|i| (i.made_ms, i.id.clone()))?;
+        let small = self.may_go(it) == Some(true);
         let body = match it.kind {
             Kind::Question => {
                 let a = self.mine.asks.iter().find(|a| a.id == it.id)?;
@@ -179,7 +404,21 @@ impl PhoneCore {
                 let data = std::fs::read(&v.file).ok()?;
                 json!({ "t": "voice", "id": v.id, "name": v.name, "data": base64::engine::general_purpose::STANDARD.encode(data) })
             }
-            Kind::Photo => return None, // photos come next (U6)
+            Kind::Photo | Kind::File => {
+                use base64::Engine;
+                let o = self.mine.outs.iter().find(|o| o.id == it.id)?;
+                let path = if small { o.small.as_deref()? } else { o.file.as_str() };
+                let data = std::fs::read(path).ok()?;
+                let b64 = |d: &[u8]| base64::engine::general_purpose::STANDARD.encode(d);
+                if o.kind == "file" {
+                    json!({ "t": "file", "id": o.id, "name": o.name, "data": b64(&data) })
+                } else {
+                    let mut b = json!({ "t": "photo", "id": o.id, "name": o.name, "data": b64(&data), "small": small,
+                        "batch": o.batch, "site": o.site, "choice": o.choice, "n": o.n, "i": o.i, "made_ms": o.made_ms });
+                    if let Some(e) = &o.exif { b["exif"] = json!(e); }
+                    b
+                }
+            }
         };
         Some((it.id.clone(), body))
     }
@@ -202,6 +441,11 @@ impl PhoneCore {
                         if let Some(c) = d["chat"].as_str() { a.chat = Some(c.into()); }
                         a.answer = Some(answer.clone());
                         self.queue.done(id, &answer);
+                        // B4: the files this answer made come with it
+                        if let (Some(c), Some(files)) = (a.chat.clone(), d.get("files").and_then(|f| f.as_array()).cloned()) {
+                            self.keep_backs(&c, id, &files);
+                        }
+                        let Some(a) = self.mine.asks.iter_mut().find(|a| a.id == id) else { return };
                         // the saved copy shows it too, until the next sync brings the laptop's own copy
                         if let Some(c) = a.chat.clone() { let (q, t) = (a.text.clone(), a.made_ms); add_turns(&mut self.saved, &c, &q, &answer, t); }
                     }
@@ -229,9 +473,52 @@ impl PhoneCore {
                     _ => self.queue.failed(id, now),
                 }
             }
-            Kind::Photo => {}
+            Kind::Photo | Kind::File => {
+                // the laptop answers {"got": "small" | "full", "note"?} (phone_app.rs)
+                let got = parts.iter().rev().find_map(|p| p.get("got").and_then(|r| r.as_str()).map(str::to_string));
+                let note = parts.iter().rev().find_map(|p| p.get("note").and_then(|r| r.as_str()).map(str::to_string));
+                let Some(o) = self.mine.outs.iter_mut().find(|o| o.id == id) else { return };
+                if let Some(n) = note { o.note = n; }
+                match (got.as_deref(), err.as_deref()) {
+                    (Some("small"), _) => {
+                        o.small_sent = true; o.state = "sent".into(); self.queue.sent(id);
+                        if let Some(i) = self.queue.items.iter_mut().find(|i| i.id == id) { i.next_ms = now; i.tries = 0; }
+                    }
+                    (Some("full"), _) => {
+                        o.state = "done".into();
+                        let label = o.note.clone();
+                        self.queue.done(id, &label);
+                    }
+                    (None, Some(e @ ("empty" | "too_big" | "bad" | "not_image"))) => {
+                        o.state = "failed".into(); o.error = e.into(); self.queue.done(id, "");
+                    }
+                    _ => {
+                        self.queue.failed(id, now);
+                        // a failed original after the smaller copy: still "sent" (the laptop has the smaller one)
+                        if o.small_sent { if let Some(i) = self.queue.items.iter_mut().find(|i| i.id == id) { i.state = State::Sent; } }
+                    }
+                }
+            }
         }
+        self.settle_all_now();
         self.keep();
+    }
+
+    /// B4: files the laptop made in this chat, kept on the phone.
+    pub fn backs(&self, chat: &str) -> Vec<Back> { self.mine.backs.iter().filter(|b| b.chat == chat).cloned().collect() }
+
+    fn keep_backs(&mut self, chat: &str, ask: &str, files: &[Value]) {
+        use base64::Engine;
+        for f in files {
+            let (Some(name), Some(data)) = (f["name"].as_str(), f["data"].as_str()) else { continue };
+            let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(data.trim()) else { continue };
+            if bytes.is_empty() || bytes.len() > MAX_FILE { continue; }
+            let name = safe_file(name, "File");
+            if self.mine.backs.iter().any(|b| b.ask == ask && b.name == name) { continue; } // the same answer twice
+            let file = self.dir.join("files").join(format!("{ask}-{name}"));
+            if write_atomic(&file, &bytes).is_err() { continue; }
+            self.mine.backs.push(Back { chat: chat.into(), ask: ask.into(), name, file: file.to_string_lossy().into(), bytes: bytes.len() as u64 });
+        }
     }
 
     /// Voice notes the laptop has and is writing: ask how far each one is.
@@ -382,7 +669,7 @@ where
         if let Ok(r) = send(body).await { line = Line::Connected; core.lock().unwrap().on_sync(r, now); }
     }
     // a line again: everything waiting may go now
-    if line == Line::Connected { core.lock().unwrap().queue.online(now); }
+    if line == Line::Connected { core.lock().unwrap().online(now); }
     let mut sent = 0;
     loop {
         let next = core.lock().unwrap().next_send(now);

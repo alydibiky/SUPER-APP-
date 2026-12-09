@@ -40,7 +40,7 @@ fn run(n: usize, seed: u64) -> (usize, usize) {
         for step in 0..400 {
             now += 500 + r.u(4_000);
             if made < items && r.u(3) == 0 {
-                let kind = [Kind::Question, Kind::Voice, Kind::Photo][r.u(3) as usize];
+                let kind = [Kind::Question, Kind::Voice, Kind::Photo, Kind::File][r.u(4) as usize];
                 kinds_used.push(kind);
                 q.add(&format!("i{made}"), kind, "x", r.u(10_000_000), now);
                 if r.u(10) == 0 { q.add(&format!("i{made}"), kind, "x", 1, now); shape.push("dup-add".into()); } // a double tap adds once
@@ -75,7 +75,7 @@ fn run(n: usize, seed: u64) -> (usize, usize) {
             if r.u(30) == 0 {
                 if let Some(msg) = q.tell() {
                     for part in msg.split(" · ") {
-                        let k = if part.contains("voice") { "v" } else if part.contains("answer") { "q" } else { "p" };
+                        let k = if part.contains("voice") { "v" } else if part.contains("answer") { "q" } else if part.contains("file") { "f" } else { "p" };
                         *told_total.entry(k).or_default() += part.split(' ').next().unwrap().parse::<u32>().unwrap();
                     }
                 }
@@ -95,17 +95,17 @@ fn run(n: usize, seed: u64) -> (usize, usize) {
         // the message counts every done item exactly once
         if let Some(msg) = q.tell() {
             for part in msg.split(" · ") {
-                let k = if part.contains("voice") { "v" } else if part.contains("answer") { "q" } else { "p" };
+                let k = if part.contains("voice") { "v" } else if part.contains("answer") { "q" } else if part.contains("file") { "f" } else { "p" };
                 *told_total.entry(k).or_default() += part.split(' ').next().unwrap().parse::<u32>().unwrap();
             }
         }
-        for k in &kinds_used { *want.entry(match k { Kind::Voice => "v", Kind::Question => "q", Kind::Photo => "p" }).or_default() += 1; }
+        for k in &kinds_used { *want.entry(match k { Kind::Voice => "v", Kind::Question => "q", Kind::Photo => "p", Kind::File => "f" }).or_default() += 1; }
         if told_total != want { fails += 1; eprintln!("case {case}: told {told_total:?} want {want:?}"); }
         if q.tell().is_some() { fails += 1; eprintln!("case {case}: told twice"); }
         shape.push(format!("flips{}", flips.min(9)));
         shape.push(format!("drops{}", drops.min(6)));
         shape.push(format!("restarts{}", restarts.min(4)));
-        shape.push(kinds_used.iter().map(|k| match k { Kind::Voice => 'V', Kind::Question => 'Q', Kind::Photo => 'P' }).collect::<String>());
+        shape.push(kinds_used.iter().map(|k| match k { Kind::Voice => 'V', Kind::Question => 'Q', Kind::Photo => 'P', Kind::File => 'F' }).collect::<String>());
         shape.sort(); shape.dedup();
         shapes.insert(shape.join("+"));
     }

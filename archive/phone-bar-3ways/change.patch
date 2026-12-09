@@ -1,0 +1,571 @@
+diff --git a/app/desktop/scripts/shot_phone.cjs b/app/desktop/scripts/shot_phone.cjs
+index 55952ef..eb60490 100644
+--- a/app/desktop/scripts/shot_phone.cjs
++++ b/app/desktop/scripts/shot_phone.cjs
+@@ -1,5 +1,5 @@
+ // Settings → Phone link (U1, U3, U4, Ali's OK 2026-12-08): off → Turn on → ready → Pair a phone → QR + code →
+-// the phone asks with 4 emojis → Allow → paired list → Remove… asks first. Light + dark, 1280 and 390 wide.
++// the phone asks with 4 emojis → Allow → paired list (+ the status bar's way, U4) → Remove… asks first. Light + dark, 1280 and 390 wide.
+ // Usage: npm run dev (port 1420), then NODE_PATH=$(npm root -g) node scripts/shot_phone.cjs
+ const { chromium } = require("playwright");
+ (async () => {
+@@ -44,6 +44,12 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
+   await page.getByTestId("phone-device").waitFor();
+   if (!(await page.getByTestId("phone-device").innerText()).includes("Ali's Honor")) fail("device row");
+   await shot("paired");
++  // U4: the status bar shows the phone and its way
++  const bar = page.getByTestId("phone-bar");
++  await bar.waitFor({ timeout: 7000 });
++  if ((await bar.innerText()).trim() !== "📱 Ali's Honor · 🏠 Wi-Fi") fail(`${width}/${scheme} bar: ` + await bar.innerText());
++  await page.getByTestId("status-bar").screenshot({ path: `${out}/phone_bar_home_${scheme}_${width}.png` });
++  await wide("bar");
+   await page.getByTestId("phone-remove").click();
+   if (!(await page.getByTestId("phone-remove-ask").innerText()).includes("Remove Ali's Honor?")) fail("remove asks first");
+   await shot("remove");
+@@ -52,6 +58,26 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
+   await wide("end");
+   await page.close();
+ }
++// U4 away: the same bar for the two other ways (previews pick them with ?route=)
++for (const [route, words] of [["direct", "🌍 Away · direct"], ["tunnel", "🌍 Away · tunnel"]]) for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
++  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2, colorScheme: scheme });
++  page.on("pageerror", (e) => fail("page error: " + e.message));
++  await page.addInitScript(() => { try { localStorage.setItem("sa_lang", "en"); localStorage.setItem("sa_wizard_done", "1"); } catch {} });
++  await page.goto(base + "?route=" + route);
++  await page.getByTestId("feat-settings").click();
++  await page.getByTestId("phone-turn-on").click();
++  await page.getByTestId("phone-pair").click();
++  await page.getByTestId("phone-asking").waitFor({ timeout: 5000 });
++  await page.getByTestId("phone-allow").click();
++  await page.setViewportSize({ width, height: 900 });
++  const bar = page.getByTestId("phone-bar");
++  await bar.waitFor({ timeout: 7000 });
++  if ((await bar.innerText()).trim() !== `📱 Ali's Honor · ${words}`) fail(`${route} ${width}/${scheme} bar: ` + await bar.innerText());
++  if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) fail(`${route} ${width}/${scheme}: scrolls sideways`);
++  await page.waitForTimeout(150);
++  await page.getByTestId("status-bar").screenshot({ path: `${out}/phone_bar_${route}_${scheme}_${width}.png` });
++  await page.close();
++}
+ await browser.close();
+ console.log(problems ? `${problems} problem(s)` : "phone link screens: all checks pass");
+ process.exit(problems ? 1 : 0);
+diff --git a/app/desktop/src-tauri/src/phone_app.rs b/app/desktop/src-tauri/src/phone_app.rs
+index aaaee3a..4a5dbce 100644
+--- a/app/desktop/src-tauri/src/phone_app.rs
++++ b/app/desktop/src-tauri/src/phone_app.rs
+@@ -468,13 +468,18 @@ pub struct PhoneView {
+     pub pair: Option<PairView>,
+     pub asking: Option<AskView>,
+     pub devices: Vec<Device>,
++    /// The status bar (U4): the phone seen in the last 2 minutes and its way ("home" Wi-Fi, "direct", "tunnel").
++    pub bar: Option<PhoneBar>,
+ }
+ 
++#[derive(Serialize, Clone, Debug, PartialEq)]
++pub struct PhoneBar { pub name: String, pub route: superapp_phonelink::route::Route }
++
+ impl PhoneDesk {
+     pub fn new(dir: PathBuf) -> PhoneDesk {
+         let devices = std::fs::read_to_string(dir.join("devices.json")).map(|s| Devices::from_json(&s)).unwrap_or_default();
+         PhoneDesk {
+-            state: Arc::new(State { invite: Mutex::new(None), devices: Mutex::new(devices), laptop_name: laptop_name() }),
++            state: Arc::new(State::new(&laptop_name(), devices)),
+             dir,
+             laptop: tokio::sync::Mutex::new(None),
+             asking: Arc::new(Mutex::new(None)),
+@@ -544,6 +549,7 @@ impl PhoneDesk {
+             pair,
+             asking,
+             devices: self.state.devices.lock().unwrap().list.clone(),
++            bar: self.state.bar(ready, now).map(|(name, route)| PhoneBar { name, route }),
+         }
+     }
+ }
+diff --git a/app/desktop/src/App.tsx b/app/desktop/src/App.tsx
+index c6a3651..69d49af 100644
+--- a/app/desktop/src/App.tsx
++++ b/app/desktop/src/App.tsx
+@@ -14,6 +14,7 @@ import { StrengthScreen } from "./StrengthScreen";
+ import { ActivityScreen } from "./ActivityScreen";
+ import { LibrariesScreen } from "./LibrariesScreen";
+ import { OcrBar } from "./OcrParts";
++import { PhoneBar } from "./PhoneSection";
+ import { onChat } from "./chat";
+ import { TranscriberScreen } from "./TranscriberScreen";
+ import { PdfScreen } from "./PdfScreen";
+@@ -362,6 +363,7 @@ export function App() {
+         <span>{plural(lang, "models", status?.models.length ?? 0)}</span>
+         <span data-testid="status-mode">{manual ? t(lang, "mdl.manualStatus", { model: manual }) : t(lang, "mdl.auto")}</span>
+         <OcrBar lang={lang} />
++        <PhoneBar lang={lang} />
+         {status?.preview && <span className="tag">{t(lang, "ui.demo")}</span>}
+         <span className="grow" />
+         <span>{n(0)}.{n(1)}.{n(0)}</span>
+diff --git a/app/desktop/src/PhoneSection.tsx b/app/desktop/src/PhoneSection.tsx
+index b83d40b..8227498 100644
+--- a/app/desktop/src/PhoneSection.tsx
++++ b/app/desktop/src/PhoneSection.tsx
+@@ -2,7 +2,7 @@
+ // Off: one button. On: ready line, route, the Windows network steps, "Pair a phone" → QR + 6-digit code that
+ // changes every 60 s → the phone asks → 4 emojis + Allow / Refuse → the paired phones, each with Remove… (asks first).
+ import { useEffect, useState } from "react";
+-import { phoneAnswer, phoneArrived, phoneCancel, phoneKeepSet, phoneKeepView, phoneOn, phonePair, phoneRemove, phoneView, whenText, type Arrived, type KeepView, type PhoneView } from "./phone";
++import { barKey, phoneAnswer, phoneArrived, phoneCancel, phoneKeepSet, phoneKeepView, phoneOn, phonePair, phoneRemove, phoneView, whenText, type Arrived, type KeepView, type PhoneView } from "./phone";
+ import { mmss } from "./phoneMode";
+ import { t, type Lang } from "./i18n";
+ 
+@@ -137,3 +137,19 @@ export function PhoneSection({ lang }: { lang: Lang }) {
+     </section>
+   );
+ }
++
++/** Status bar (U4): which way the phone reached the laptop — 🏠 Wi-Fi, 🌍 Away · direct, or 🌍 Away · tunnel.
++ *  Shown only while a paired phone was active in the last 2 minutes; Rust decides the way. */
++export function PhoneBar({ lang }: { lang: Lang }) {
++  const [bar, setBar] = useState<PhoneView["bar"]>(null);
++  useEffect(() => {
++    let live = true;
++    const read = () => phoneView().then((v) => { if (live) setBar(v.bar ?? null); }).catch(() => { if (live) setBar(null); });
++    read();
++    const id = setInterval(read, 5000);
++    return () => { live = false; clearInterval(id); };
++  }, []);
++  const key = bar ? barKey(bar.route) : null;
++  if (!bar || !key) return null;
++  return <span data-testid="phone-bar" data-route={bar.route} title={t(lang, "phone.barTip", { name: bar.name })} dir="auto">{t(lang, key, { name: bar.name })}</span>;
++}
+diff --git a/app/desktop/src/i18n.ts b/app/desktop/src/i18n.ts
+index 0d6a65c..47dda80 100644
+--- a/app/desktop/src/i18n.ts
++++ b/app/desktop/src/i18n.ts
+@@ -1573,6 +1573,10 @@ const EN = {
+   "phone.ready": "Ready · Wi-Fi at home, tunnel away · nothing for you to set up",
+   "phone.failed": "The phone link couldn't start: {e}",
+   "phone.retry": "Try again",
++  "phone.barHome": "📱 {name} · 🏠 Wi-Fi",
++  "phone.barDirect": "📱 {name} · 🌍 Away · direct",
++  "phone.barTunnel": "📱 {name} · 🌍 Away · tunnel",
++  "phone.barTip": "How {name} reached this laptop on its last request (shown for 2 minutes).",
+   "phone.route": "📱 Phone → 🏠 same Wi-Fi? direct → else 🌍 tunnel → 💻 this laptop. It picks by itself.",
+   "phone.winTitle": "If Windows asks about networks",
+   "phone.winSteps": "Windows may show “Allow Super App to communicate on these networks?”. 1. Tick “Private networks”. 2. Leave “Public networks” unticked. 3. Press Allow.",
+diff --git a/app/desktop/src/phone.ts b/app/desktop/src/phone.ts
+index 86b3f89..067833a 100644
+--- a/app/desktop/src/phone.ts
++++ b/app/desktop/src/phone.ts
+@@ -10,12 +10,16 @@ export interface PhoneView {
+   pair: { qr_svg: string; code: string; code_left: number; left: number } | null;
+   asking: { name: string; id: string; emojis: { e: string; name: string }[] } | null;
+   devices: PhoneDevice[];
++  /** U4: the phone seen in the last 2 minutes and its way; worked out in Rust (phonelink route.rs). */
++  bar: PhoneBar | null;
+ }
++export type PhoneRoute = "home" | "direct" | "tunnel";
++export interface PhoneBar { name: string; route: PhoneRoute }
+ 
+ // ---------- the example for previews ----------
+ 
+ const PREVIEW_PHONE_ID = "5f".repeat(32);
+-let prev: PhoneView = { on: false, starting: false, ready: false, error: null, pair: null, asking: null, devices: [] };
++let prev: PhoneView = { on: false, starting: false, ready: false, error: null, pair: null, asking: null, devices: [], bar: null };
+ let pairAt = 0;
+ let askTimer: ReturnType<typeof setTimeout> | null = null;
+ 
+@@ -42,7 +46,22 @@ function previewPair(): PhoneView["pair"] {
+   return { qr_svg: previewQr(), code: "482 913", code_left: Math.ceil((60_000 - (el % 60_000)) / 1000), left: Math.ceil((600_000 - el) / 1000) };
+ }
+ 
+-function view(): PhoneView { return { ...prev, pair: previewPair(), devices: [...prev.devices] }; }
++/** Previews: a paired phone shows on Wi-Fi; `?route=tunnel` / `?route=direct` show the other ways (screenshots). */
++function previewRoute(): PhoneRoute {
++  try { const r = new URLSearchParams(location.search).get("route"); if (r === "tunnel" || r === "direct") return r; } catch { /* no location */ }
++  return "home";
++}
++function previewBar(): PhoneBar | null {
++  const d = prev.devices[prev.devices.length - 1];
++  return prev.ready && d ? { name: d.name, route: previewRoute() } : null;
++}
++
++function view(): PhoneView { return { ...prev, pair: previewPair(), devices: [...prev.devices], bar: previewBar() }; }
++
++/** The status-bar words for the phone (U4). Unknown route → nothing (never a guess). */
++export function barKey(route: string): "phone.barHome" | "phone.barDirect" | "phone.barTunnel" | null {
++  return route === "home" ? "phone.barHome" : route === "direct" ? "phone.barDirect" : route === "tunnel" ? "phone.barTunnel" : null;
++}
+ 
+ export async function phoneView(): Promise<PhoneView> {
+   if (inTauri()) return invoke<PhoneView>("phone_view");
+diff --git a/app/desktop/src/styles.css b/app/desktop/src/styles.css
+index 01d4d11..65e4fb6 100644
+--- a/app/desktop/src/styles.css
++++ b/app/desktop/src/styles.css
+@@ -100,6 +100,7 @@ header h1 { font-size: 22px; }
+ /* Status bar */
+ .status { grid-column: 2 / 4; background: var(--statusbg); backdrop-filter: var(--blur); border-top: 1px solid var(--line); display: flex; align-items: center; gap: 18px; padding: 0 14px; font-size: 12px; color: var(--mute); }
+ .status > span { display: flex; align-items: center; gap: 6px; }
++.status > span[data-testid="phone-bar"] { white-space: nowrap; flex-shrink: 0; }
+ .tag { background: var(--acc2); color: var(--acc); border-radius: 6px; padding: 0 6px; }
+ 
+ /* Narrow windows: the sidebar folds away so nothing overflows. */
+diff --git a/app/desktop/tests/phone.test.ts b/app/desktop/tests/phone.test.ts
+index 33c7930..a4400d4 100644
+--- a/app/desktop/tests/phone.test.ts
++++ b/app/desktop/tests/phone.test.ts
+@@ -66,3 +66,35 @@ describe("one chat on both", () => {
+     expect(told.length).toBe(1);
+   });
+ });
++
++// ---------- U4: the status bar says which way (Wi-Fi / away direct / tunnel) ----------
++import { barKey } from "../src/phone";
++import { t as tr } from "../src/i18n";
++
++describe("phone status bar (U4)", () => {
++  const rng = (seed: number) => () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 2 ** 32; };
++  const run = (seed: number, n: number) => {
++    const r = rng(seed);
++    const routes = ["home", "direct", "tunnel", "Home", " tunnel", "relay", "", "wifi", "TUNNEL", "home‏", "مباشر"];
++    const names = ["Ali's Honor", "هاتف علي", "  Site phone ", "📱 2", "A {name} B", "x".repeat(40)];
++    let wrong = 0;
++    const shapes = new Set<string>();
++    for (let i = 0; i < n; i++) {
++      const route = routes[Math.floor(r() * routes.length)];
++      const name = names[Math.floor(r() * names.length)];
++      const k = barKey(route);
++      const want = ({ home: "🏠 Wi-Fi", direct: "🌍 Away · direct", tunnel: "🌍 Away · tunnel" } as Record<string, string>)[route] ?? null;
++      shapes.add(route + "|" + name.length);
++      if (want === null) { if (k !== null) wrong++; continue; }
++      const line = tr("en", k!, { name });
++      if (line !== `📱 ${name} · ${want}`) wrong++;
++    }
++    return { wrong, shapes: shapes.size };
++  };
++  it("10,000 routes and names: exact words, unknown ways show nothing", () => {
++    const { wrong, shapes } = run(20261209, 10_000);
++    expect(wrong).toBe(0);
++    expect(shapes).toBe(66); // every route × name-length shape is covered (the input has only 66)
++  });
++  it("held-out seed", () => expect(run(424243, 10_000).wrong).toBe(0));
++});
+diff --git a/app/phonelink/src/lib.rs b/app/phonelink/src/lib.rs
+index 1b4ffca..b57a5c4 100644
+--- a/app/phonelink/src/lib.rs
++++ b/app/phonelink/src/lib.rs
+@@ -3,3 +3,4 @@ pub mod link;
+ pub mod pairing;
+ pub mod offline;
+ pub mod queue;
++pub mod route;
+diff --git a/app/phonelink/src/link.rs b/app/phonelink/src/link.rs
+index 7b186e9..9d3775e 100644
+--- a/app/phonelink/src/link.rs
++++ b/app/phonelink/src/link.rs
+@@ -8,6 +8,7 @@
+ //! answer with several frames (a chat answer arrives in pieces) and then closes the stream.
+ 
+ use crate::pairing::{self, Devices, Hello, Invite, Proof, Refuse};
++use crate::route::{self, Route};
+ use iroh::endpoint::{Connection, RecvStream, SendStream};
+ use iroh::protocol::{AcceptError, ProtocolHandler, Router};
+ use iroh::{Endpoint, EndpointAddr, SecretKey};
+@@ -75,6 +76,34 @@ pub struct State {
+     pub invite: Mutex<Option<Invite>>,
+     pub devices: Mutex<Devices>,
+     pub laptop_name: String,
++    /// Each phone's last route (U4) and when it was seen: (phone id in hex, route, ms).
++    pub routes: Mutex<Vec<(String, Route, u64)>>,
++}
++
++impl State {
++    pub fn new(laptop_name: &str, devices: Devices) -> State {
++        State { invite: Mutex::new(None), devices: Mutex::new(devices), laptop_name: laptop_name.into(), routes: Mutex::new(vec![]) }
++    }
++    /// Keep one line per phone: the newest route.
++    pub fn saw(&self, phone: &str, r: Route, now: u64) {
++        let mut g = self.routes.lock().unwrap();
++        g.retain(|(id, _, _)| id != phone);
++        g.push((phone.to_string(), r, now));
++    }
++    /// The status bar line (U4): the paired phone seen most recently, and its route.
++    pub fn bar(&self, link_on: bool, now: u64) -> Option<(String, Route)> {
++        let phones: Vec<(String, String, bool)> = self.devices.lock().unwrap().list.iter().map(|d| (d.id.clone(), d.name.clone(), true)).collect();
++        let seen = self.routes.lock().unwrap().clone();
++        route::bar(link_on, &phones, &seen, now).map(|(n, r)| (n.to_string(), r))
++    }
++}
++
++/// The route of the connection's chosen path right now (None before a path is chosen).
++fn route_now(conn: &Connection) -> Option<Route> {
++    let paths = conn.paths();
++    let p = paths.iter().find(|p| p.is_selected())?;
++    let ip = match p.remote_addr() { iroh::TransportAddr::Ip(a) => Some(a.ip()), _ => None };
++    route::route_of(p.is_relay(), ip)
+ }
+ 
+ struct Handler<H: Host> {
+@@ -97,9 +126,15 @@ impl<H: Host> ProtocolHandler for Handler<H> {
+         loop {
+             let Ok((mut send, mut recv)) = conn.accept_bi().await else { break };
+             let me = self.clone();
++            let c = conn.clone();
+             tokio::spawn(async move {
+                 let _ = me.one(peer, &mut send, &mut recv).await;
+                 let _ = send.finish();
++                // after the answer the path has settled (a relay start often turns direct); only paired phones
++                let id = pairing::hex(&peer);
++                if me.state.devices.lock().unwrap().is_paired(&peer) {
++                    if let Some(r) = route_now(&c) { me.state.saw(&id, r, me.host.now_ms()); }
++                }
+             });
+         }
+         Ok(())
+diff --git a/app/phonelink/src/route.rs b/app/phonelink/src/route.rs
+new file mode 100644
+index 0000000..18dbc32
+--- /dev/null
++++ b/app/phonelink/src/route.rs
+@@ -0,0 +1,50 @@
++//! Which way the phone reaches the laptop (Ali's U4, OK 2026-12-08): "the status bar shows which".
++//! Code decides from the connection's chosen path, never a guess:
++//! - through iroh's relay                         → Tunnel ("🌍 Away · tunnel")
++//! - straight to a home/private address           → Home   ("🏠 Wi-Fi")
++//! - straight to an internet address (away, but the two found each other directly) → Direct
++use std::net::{IpAddr, Ipv4Addr};
++use serde::Serialize;
++
++/// How long after the last request the status bar still shows the phone (each request is a short connection).
++pub const FRESH_MS: u64 = 120_000;
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
++#[serde(rename_all = "lowercase")]
++pub enum Route { Home, Direct, Tunnel }
++
++/// An address only reachable inside a home or office network (or this same computer).
++/// 100.64.0.0/10 (mobile carriers' shared space) is NOT home: a phone on 4G gets one.
++pub fn is_home_ip(ip: IpAddr) -> bool {
++    match ip {
++        IpAddr::V4(v) => home_v4(v),
++        IpAddr::V6(v) => match v.to_ipv4_mapped() {
++            Some(m) => home_v4(m),
++            None => {
++                let s = v.segments()[0];
++                v.is_loopback() || (s & 0xfe00) == 0xfc00 /* fc00::/7 private */ || (s & 0xffc0) == 0xfe80 /* fe80::/10 link */
++            }
++        },
++    }
++}
++
++fn home_v4(v: Ipv4Addr) -> bool { v.is_private() || v.is_loopback() || v.is_link_local() }
++
++/// The route of the path the connection uses now. `relay` = the chosen path goes through the relay;
++/// `ip` = its address when it is a direct one. No chosen path → None (nothing is claimed).
++pub fn route_of(relay: bool, ip: Option<IpAddr>) -> Option<Route> {
++    if relay { return Some(Route::Tunnel); }
++    ip.map(|ip| if is_home_ip(ip) { Route::Home } else { Route::Direct })
++}
++
++/// What the status bar shows: the paired phone seen most recently within FRESH_MS, with its route.
++/// Equal times: the one recorded last wins (`max_by_key` keeps the last of equals).
++/// `phones`: (id, name, still paired); `seen`: (id, route, when).
++pub fn bar<'a>(link_on: bool, phones: &'a [(String, String, bool)], seen: &[(String, Route, u64)], now: u64) -> Option<(&'a str, Route)> {
++    if !link_on { return None; }
++    seen.iter()
++        .filter(|(_, _, t)| *t <= now && now - *t <= FRESH_MS)
++        .filter_map(|(id, r, t)| phones.iter().find(|(pid, _, paired)| pid == id && *paired).map(|(_, n, _)| (n.as_str(), *r, *t)))
++        .max_by_key(|&(_, _, t)| t)
++        .map(|(n, r, _)| (n, r))
++}
+diff --git a/app/phonelink/tests/link_local.rs b/app/phonelink/tests/link_local.rs
+index 787edd1..0c61817 100644
+--- a/app/phonelink/tests/link_local.rs
++++ b/app/phonelink/tests/link_local.rs
+@@ -38,7 +38,7 @@ fn addr_of(ep: &Endpoint) -> EndpointAddr {
+ #[tokio::test(flavor = "multi_thread")]
+ async fn pair_then_ask() {
+     let host = Arc::new(FakeHost { allow: Mutex::new(true), asked: Mutex::new(vec![]), saved: Mutex::new(0) });
+-    let state = Arc::new(State { invite: Mutex::new(None), devices: Mutex::new(Devices::default()), laptop_name: "PX13".into() });
++    let state = Arc::new(State::new("PX13", Devices::default()));
+     let lap = Laptop::start(local_ep().await, state.clone(), host.clone());
+     let la = addr_of(lap.router.endpoint());
+     let phone = Phone { ep: local_ep().await };
+@@ -83,8 +83,17 @@ async fn pair_then_ask() {
+     assert_eq!(end, PairEnd::Refused { why: "not_allowed".into(), left: None });
+     assert_eq!(stranger.request(la.clone(), json!({})).await, Err("not_paired".into()));
+ 
+-    // Remove the phone: it is refused again
++    // U4: after a request the status bar knows the way: on one computer the path is a home address
+     let id = pairing::hex(phone.ep.id().as_bytes());
++    let mut bar = None;
++    for _ in 0..50 { bar = state.bar(true, 1_000); if bar.is_some() { break } tokio::time::sleep(std::time::Duration::from_millis(20)).await; }
++    let (name, route) = bar.expect("the status bar shows the phone after a request");
++    assert_eq!(route, superapp_phonelink::route::Route::Home, "a direct path to this computer is home");
++    assert!(!name.is_empty());
++    assert_eq!(state.bar(false, 1_000), None, "link off: nothing shown");
++    assert_eq!(state.bar(true, 1_000 + superapp_phonelink::route::FRESH_MS + 1), None, "2 minutes quiet: nothing shown");
++
++    // Remove the phone: it is refused again
+     assert!(state.devices.lock().unwrap().remove(&id));
+     assert_eq!(phone.request(la.clone(), json!({"q": "hi"})).await, Err("not_paired".into()));
+     lap.stop().await;
+@@ -93,7 +102,7 @@ async fn pair_then_ask() {
+ #[tokio::test(flavor = "multi_thread")]
+ async fn five_wrong_codes_close_the_invite() {
+     let host = Arc::new(FakeHost { allow: Mutex::new(true), asked: Mutex::new(vec![]), saved: Mutex::new(0) });
+-    let state = Arc::new(State { invite: Mutex::new(None), devices: Mutex::new(Devices::default()), laptop_name: "PX13".into() });
++    let state = Arc::new(State::new("PX13", Devices::default()));
+     let lap = Laptop::start(local_ep().await, state, host.clone());
+     let la = addr_of(lap.router.endpoint());
+     let phone = Phone { ep: local_ep().await };
+diff --git a/app/phonelink/tests/link_relay.rs b/app/phonelink/tests/link_relay.rs
+index 0507a4b..ffcdc88 100644
+--- a/app/phonelink/tests/link_relay.rs
++++ b/app/phonelink/tests/link_relay.rs
+@@ -22,7 +22,7 @@ async fn through_the_relay() {
+     lap_ep.online().await;
+     let relay = lap_ep.addr().relay_urls().next().cloned().expect("a home relay");
+     eprintln!("laptop's relay: {relay}");
+-    let state = Arc::new(State { invite: Mutex::new(None), devices: Mutex::new(Devices::default()), laptop_name: "PX13".into() });
++    let state = Arc::new(State::new("PX13", Devices::default()));
+     let lap = Laptop::start(lap_ep, state, Arc::new(H));
+     // the phone knows only the laptop's key and relay: no IP address at all
+     let only_relay = EndpointAddr::new(iroh::PublicKey::from_bytes(&lap.id()).unwrap()).with_relay_url(relay);
+diff --git a/app/phonelink/tests/route_generators.rs b/app/phonelink/tests/route_generators.rs
+new file mode 100644
+index 0000000..52c11b1
+--- /dev/null
++++ b/app/phonelink/tests/route_generators.rs
+@@ -0,0 +1,134 @@
++//! U4 "the status bar shows which": the route decided from the connection's path.
++//! Generators of 10,000 HARD cases + held-out seeds; answers worked out a different way (number ranges
++//! on the whole address, not the standard library's checks the code uses).
++use std::collections::HashSet;
++use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
++use superapp_phonelink::route::{bar, is_home_ip, route_of, Route, FRESH_MS};
++
++struct Rng(u64);
++impl Rng {
++    fn next(&mut self) -> u64 { self.0 ^= self.0 << 13; self.0 ^= self.0 >> 7; self.0 ^= self.0 << 17; self.0 }
++    fn below(&mut self, n: u64) -> u64 { self.next() % n }
++}
++
++/// The answer key: home ranges as plain numbers.
++fn home_key_v4(a: u32) -> bool {
++    let inr = |base: u32, bits: u32| (a >> (32 - bits)) == (base >> (32 - bits));
++    inr(0x0A00_0000, 8) || inr(0xAC10_0000, 12) || inr(0xC0A8_0000, 16) || inr(0x7F00_0000, 8) || inr(0xA9FE_0000, 16)
++}
++fn home_key(ip: IpAddr) -> bool {
++    match ip {
++        IpAddr::V4(v) => home_key_v4(u32::from(v)),
++        IpAddr::V6(v) => {
++            let n = u128::from(v);
++            if n >> 32 == 0xffff { return home_key_v4(n as u32); }
++            n == 1 || (n >> 121) == (0xfc00u128 >> 9) || (n >> 118) == (0xfe80u128 >> 6)
++        }
++    }
++}
++
++/// Addresses from the shapes a phone really meets, edges included.
++fn address(r: &mut Rng) -> (IpAddr, &'static str) {
++    let edge = |r: &mut Rng, base: u32, bits: u32| -> u32 {
++        let span = 1u64 << (32 - bits);
++        match r.below(4) { 0 => base, 1 => base + (span - 1) as u32, 2 => base.wrapping_sub(1), _ => base.wrapping_add(span as u32) }
++    };
++    let k = r.below(16);
++    let v4 = |a: u32| IpAddr::V4(Ipv4Addr::from(a));
++    match k {
++        0 => (v4(0xC0A8_0000 | (r.below(1 << 16) as u32)), "192.168 home Wi-Fi"),
++        1 => (v4(0x0A00_0000 | (r.below(1 << 24) as u32)), "10/8 office"),
++        2 => (v4(0xAC10_0000 | (r.below(1 << 20) as u32)), "172.16/12"),
++        3 => (v4(edge(r, 0xAC10_0000, 12)), "172.16/12 edges (172.15 / 172.32 are internet)"),
++        4 => (v4(0x6440_0000 | (r.below(1 << 22) as u32)), "100.64/10 carrier 4G (away)"),
++        5 => (v4(edge(r, 0xC0A8_0000, 16)), "192.168 edges"),
++        6 => (v4(r.next() as u32), "any IPv4"),
++        7 => (v4(0x7F00_0000 | (r.below(1 << 24) as u32)), "loopback"),
++        8 => (v4(0xA9FE_0000 | (r.below(1 << 16) as u32)), "169.254 link"),
++        9 => { let a = 0xC0A8_0000 | (r.below(1 << 16) as u32); (IpAddr::V6(Ipv4Addr::from(a).to_ipv6_mapped()), "IPv6-mapped home") }
++        10 => (IpAddr::V6(Ipv4Addr::from(r.next() as u32).to_ipv6_mapped()), "IPv6-mapped any"),
++        11 => (IpAddr::V6(Ipv6Addr::from((0xfd00u128 << 112) | (r.next() as u128))), "fd00 home IPv6"),
++        12 => (IpAddr::V6(Ipv6Addr::from((0xfe80u128 << 112) | (r.next() as u128))), "fe80 link"),
++        13 => (IpAddr::V6(Ipv6Addr::from((0x2001_0db8u128 << 96) | ((r.next() as u128) << 32))), "2000::/3 internet"),
++        14 => (IpAddr::V6(Ipv6Addr::from(((r.next() as u128) << 64) | r.next() as u128)), "any IPv6"),
++        _ => (IpAddr::V6(Ipv6Addr::LOCALHOST), "::1"),
++    }
++}
++
++fn routes(seed: u64, n: usize) -> (usize, usize) {
++    let mut r = Rng(seed);
++    let (mut wrong, mut shapes) = (0, HashSet::new());
++    for _ in 0..n {
++        let (ip, shape) = address(&mut r);
++        let relay = r.below(3) == 0;
++        let has_ip = r.below(10) != 0;
++        let want = if relay { Some(Route::Tunnel) } else if !has_ip { None } else if home_key(ip) { Some(Route::Home) } else { Some(Route::Direct) };
++        let got = route_of(relay, has_ip.then_some(ip));
++        shapes.insert(format!("{shape}|{relay}|{has_ip}|{:?}", want));
++        if got != want || (!relay && has_ip && is_home_ip(ip) != home_key(ip)) { wrong += 1; println!("WRONG {ip} relay={relay} got {got:?} want {want:?}"); }
++    }
++    (wrong, shapes.len())
++}
++
++#[test]
++fn ten_thousand_routes() {
++    let (wrong, shapes) = routes(20261209, 10_000);
++    println!("route shapes: {shapes}");
++    assert_eq!(wrong, 0);
++}
++
++#[test]
++fn routes_held_out() { assert_eq!(routes(0xbadc0ffee, 10_000).0, 0); }
++
++#[test]
++fn routes_sample_2500_and_fixed_cases() {
++    assert_eq!(routes(7, 2_500).0, 0);
++    let p = |s: &str| s.parse::<IpAddr>().unwrap();
++    for (ip, home) in [("192.168.1.23", true), ("10.0.0.5", true), ("172.31.255.255", true), ("172.32.0.1", false), ("172.15.255.255", false),
++                       ("100.72.4.9", false), ("41.33.10.2", false), ("127.0.0.1", true), ("::1", true), ("fd12::1", true), ("fe80::1", true),
++                       ("::ffff:192.168.0.10", true), ("::ffff:8.8.8.8", false), ("2a02:8108::1", false)] {
++        assert_eq!(is_home_ip(p(ip)), home, "{ip}");
++    }
++}
++
++/// The bar: which phone and which way, from paired phones and their last routes.
++fn bars(seed: u64, n: usize) -> (usize, usize) {
++    let mut r = Rng(seed);
++    let names = ["Ali's Honor", "هاتف علي", "  Site phone ", "Phone 2", "😀"];
++    let (mut wrong, mut shapes) = (0, HashSet::new());
++    for _ in 0..n {
++        let now = 1_000_000 + r.below(1_000_000_000);
++        let on = r.below(8) != 0;
++        let k = r.below(4) as usize;
++        let phones: Vec<(String, String, bool)> = (0..k).map(|i| (format!("{i:064x}"), names[r.below(5) as usize].to_string(), r.below(6) != 0)).collect();
++        let mut seen = vec![];
++        for _ in 0..r.below(5) {
++            let id = format!("{:064x}", r.below(6)); // sometimes a phone that isn't in the list
++            let age = match r.below(5) { 0 => FRESH_MS, 1 => FRESH_MS + 1, 2 => 0, 3 => r.below(FRESH_MS), _ => r.below(10 * FRESH_MS) };
++            let t = if r.below(30) == 0 { now + 5_000 } else { now - age }; // a clock that jumped back
++            let route = [Route::Home, Route::Direct, Route::Tunnel][r.below(3) as usize];
++            seen.push((id, route, t));
++        }
++        // answer key: walk every (seen, phone) pair by hand
++        let mut best: Option<(String, Route, u64)> = None;
++        if on {
++            for (id, route, t) in &seen {
++                if *t > now || now - t > FRESH_MS { continue; }
++                for (pid, name, paired) in &phones {
++                    if pid == id && *paired && best.as_ref().map(|b| *t >= b.2).unwrap_or(true) { best = Some((name.clone(), *route, *t)); }
++                }
++            }
++        }
++        let got = bar(on, &phones, &seen, now).map(|(n, r)| (n.to_string(), r));
++        let want = best.map(|(n, r, _)| (n, r));
++        // equal times: the one recorded last wins (State::saw adds the newest at the end)
++        shapes.insert(format!("{on}|{k}|{}|{:?}", seen.len(), want.as_ref().map(|w| w.1)));
++        if got != want { wrong += 1; if wrong < 3 { println!("BAR now={now} on={on} phones={phones:?} seen={seen:?} got={got:?} want={want:?}"); } }
++    }
++    (wrong, shapes.len())
++}
++
++#[test]
++fn ten_thousand_bars() { let (w, s) = bars(31, 10_000); println!("bar shapes: {s}"); assert_eq!(w, 0); }
++#[test]
++fn bars_held_out() { assert_eq!(bars(99_000_017, 10_000).0, 0); }

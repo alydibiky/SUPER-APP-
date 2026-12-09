@@ -57,7 +57,7 @@ Keep each entry short. A new session should know where to start within one minut
 - **Waiting on Ali:** "OK merge" to main (starts the Windows build); build order (U10 unticked; suggested: Excel/OneDrive first).
 - **Next step:** with OK merge, merge and watch the Windows run. Then the first real connection (Excel/OneDrive):
   registration guide in the app, Credential Manager key store, the MCP helper (pinned, copy kept), the AF1 card in chat.
-- **Lesson:** Lesson 95 — A key that opens one door once.
+- **Lesson:** Lesson 96 — A key that opens one door once.
 
 ### 2026-12-09 (39) — Windows line endings fixed in the code box; helper Tasks 17–23 brought in; phone search index
 - **Done:**
@@ -96,10 +96,53 @@ Keep each entry short. A new session should know where to start within one minut
   each helper note (where fleet data comes from, Egypt e-invoice (ETA), Node for the Microsoft helper).
 - **Not pushed to main yet:** the push to main (which starts the Windows build) was refused by the permission check; it needs Ali's OK. Work is on `claude/windows-line-endings` and `ccr-f1e0b890-sxka2i`.
 - **Next step:** with Ali's OK, merge `claude/windows-line-endings` into main, then read the Windows run. If green, give Ali the installer link. If red, read the job log first.
-- **Lesson:** Lesson 94 — Two ways to end a line, and a phone index.
+- **Lesson:** Lesson 95 — Two ways to end a line, and a phone index.
 - **Lesson:** Lesson 94 — Two ways to end a line, and a phone index.
 
 ### 2026-12-08 (38) — Open-source licences list built and checked; options page for 2 small screens
+### 2026-12-09 (39) — Helper work merged and tested; helper Tasks 24–31; 5 options pages published
+- **Done:** merged helper branches (Tasks 16 licence part, 17, 18, 19, 20, 21, 22, 23) and `ccr-f1e0b890-sxka2i` (licences screen, old-copies line, code box fix). Their "Lesson 93" → Lesson 94, their entry (38) → (38b). Published the helper's 5 options pages and logged them in `MOCKUPS.md` (fleet, quotes, customers/jobs, dashboard, connections). Wrote helper Tasks 24–31 in `docs/HELPER_TASKS.md`.
+- **Tests after the merge:** engine 219 passed / 0 failed / 7 ignored; phonelink `offline_search_big` 3 passed / 1 ignored; desktop `cargo test` 284 passed / 0 failed / 10 ignored; vitest 361 passed / 1 skipped; licences 4/4.
+- **Real gap found:** `licences.json` didn't list the `image` crate + 4 parts it pulls in (added by the phone photos work). All MIT/Apache/BSD; list regenerated: 453 parts, 0 not safe.
+- **Waiting on Ali:** picks on the 5 options pages; paste "do Tasks 24–31" to the helper; OK to merge to main; old branch `ccr-1f9ea950-txv7fj`. Ali said to wait for his instructions; no new building started.
+- **Next step:** whatever Ali says. Otherwise: first APK on the PX13 with Ali.
+- **Lesson:** a new library in the app also changes the licences list: run `scripts/licences.py --check` after adding any crate.
+
+### 2026-12-08 (38) — Photos and files from the phone built (Ali's PF1–PF9 OK)
+- **Done:**
+  - **Phone core** (`app/phonelink/src/phone_side.rs`): batches of photos with the site name and a choice, the last choice per site, files, smaller copies (2048 px, JPEG 80, EXIF kept aside), D5 `go_rule`, "Send all now", files back with the answer (B4), at most 60 photos per batch, 22 MB per file.
+  - **Laptop** `app/desktop/src-tauri/src/phone_inbox.rs` + `phone_app.rs` (`photo` / `file` requests):
+    - photos saved in `Documents/Super App/Phone/<date> <site>/NN name`;
+    - the choice is done when the last photo arrives: report PDF (`sidecar/files/photo_report.py`, browser engine), library "Sites" (made if missing; the old copy is taken out when the report is made again; OCR if the pack is installed), save, or ask (note `no_picture_model`);
+    - the PDF is made again once when the originals arrive;
+    - files go to `Phone/Files` and are never put over another file;
+    - B4 attaches made files (stored as paths; read again when an answer is sent again).
+  - **Arrived from the phone** (Settings › Phone link): Open · Open folder · Add to library · Save a copy… The row is found by its id, never by a path from the screen; a runnable file only opens its folder (`may_open`).
+  - **Phone shell commands:** `mobile_photos`, `mobile_last_choice`, `mobile_file`, `mobile_outs`, `mobile_send_all`, `mobile_backs`, `mobile_back`. The round sets the Wi-Fi / tunnel way on the core.
+  - **Screens** (`MobileApp.tsx`): Photos and Files tiles; the 4 choices, with "Ask about it" saying it needs the picture model; the waiting list ("smaller sent · original on Wi-Fi", "Send all now on 4G (22.8 MB)"); the chat's files with "tap to open". English strings only.
+  - Lesson 93. MOCKUPS row marked OK → built. PLAN progress updated.
+- **Bug found by the new test and fixed:** a site typed "Giza/plant" made the folder "plant", losing the date and "Giza". Now "2026-12-08 Giza plant". The check "nothing typed is lost" is in the generator.
+- **Test mistakes, stated openly** (fixed in the tests, not the app): the examples counted 6 batches where 5 are right; the report check compared against the photos at the end instead of the ones the PDF was made from; the folder check mishandled the "(2)" added for a second batch from the same site.
+- **Tests:**
+  - `tests/phone_inbox.rs`: generator 10,000 days 0 wrong (97.8 % shapes) + held-out seed 900001 10,000 0 wrong (97.6 %).
+  - Mutation check: removing the "make again" rule fails 893/1,000. (Removing only `!made_full` changed nothing, because nothing can trigger the batch after the last original; noted honestly.)
+  - Real report printed through photo_report.py + Chromium; phone core + laptop together (real 3000×2000 JPEGs: copies on the tunnel, originals on Wi-Fi, report made twice); B4 incl. a replayed answer.
+  - Unit `only_safe_files_open`.
+  - Vitest 41 files 356 passed / 1 skipped: new 10,000 waiting lists + held-out, Ali's numbers 14.4 / 3.1 / 22.8 MB, notes, and 10,000 arrived files where Open is never offered for a runnable file (mutation: dropping .lnk fails 273).
+  - `shot_mobile.cjs` and `shot_phone.cjs`: all checks pass (light/dark, 390/1280).
+  - photo_report pytest 4 passed. Phone core: 10,000 + held-out 777777 0 wrong. Mobile shell `cargo check` clean.
+  - Full suites on the final code: desktop `cargo test` 42 test binaries, 278 passed / 0 failed / 10 ignored; phonelink `cargo test` 10 binaries, 20 passed / 0 failed / 1 ignored (incl. 2,500 phone days in debug).
+- **Rare failure found and fixed (after the first commit):** 40,000 more phone days (seeds 100001+, 200001+, 300001+, 400001+) failed on 4 days, all "lost something over a restart". The message now says which part differs: the waiting list's retry time. **Cause:** when the line came back, `pump` made everything ready to send (`queue.online`) in memory only. A file kept for Wi-Fi isn't sent, so nothing saved it, and a restart brought back its old retry time. **Fix** in the one shared place: `PhoneCore::online` saves when anything changed (`queue.online` now says whether it did). New test `line_back_is_saved_for_what_waits_for_wifi`, which fails with the old code. The 4 seeds now pass. After the fix: 10,000 days × 4 (seeds 100001, 200001, 1, held-out 777777) 0 wrong; whole phonelink suite 21 passed / 0 failed / 1 ignored.
+- **Not done:**
+  - Android "Share › Super App" target: needs the Android project (gen/android), PX13.
+  - Opening a returned file on a real phone (`mOpenBack` uses a download link): try it on the first APK.
+  - The picture model for "Ask about it".
+  - HEIC photos are refused as `not_image`. A phone camera or picker gives JPEG; check this on the phone.
+- **Waiting on Ali:** paste the helper message (Tasks 16–23); OK to merge this branch to main; older branch `ccr-1f9ea950-txv7fj` (public build copy tool), merge or not.
+- **Next step:** first APK on the PX13 with Ali: pairing by camera, photos from the real camera, share target.
+- **Lesson:** a mutation that "survives" can be a rule that is truly redundant. Check whether anything could ever reach that state before adding a test for it.
+
+### 2026-12-08 (38b) — Open-source licences list built and checked; options page for 2 small screens
 - **Done:** Ali said "do the other tasks" (he will save the signing key later).
   - `scripts/licences.py` lists every open-source part the Windows app ships: Rust from cargo metadata, npm, Python wheels downloaded by pinned URL with SHA-256 checked, and llama.cpp from `docs/licences_extra.json`. Texts come from each part's own files; standard texts in `docs/licence_texts/` are the fallback.
   - Output `app/desktop/public/licences.json`: 443 parts (rust 421, python 15, screen 6, engine 1), 318 texts, **0 not safe**. `--check` fails when it is out of date or any licence is unsafe or unknown.
@@ -120,8 +163,8 @@ Keep each entry short. A new session should know where to start within one minut
 - **Owner note for the other session:** phone app, `phone_app.rs`, `app/phonelink` and the phone screens are owned by the main session now — please send phone changes as notes in HANDOFF, not new copies.
 - **Unused but kept:** `library.py` op `export` (my old paged copy; the laptop now uses `offline`), tested, left in place.
 - **Not done:** older branch `ccr-1f9ea950-txv7fj` (public build copy tool, 13 commits, 2026-12-07) is NOT in main or here — check with Ali before merging. First APK (PX13; then try the camera scan for real), the relay case of U4 (tunnel) only tried for real away from home.
-- **Waiting on Ali:** paste the helper message (Tasks 16–23; no helper branch for them yet). OK to merge this branch to main.
-- **Next step:** photos and files from the phone (needs a mock-up first: options page), then first APK on the PX13 with Ali.
+- **Waiting on Ali:** OK on the photos and files combined page (https://claude.ai/artifact/8uSq9r8dx8zLydr8nT4Gxu; picks S5, U3, B4, D5); paste the helper message (Tasks 16–23; no helper branch for them yet). OK to merge this branch to main.
+- **Next step:** after Ali's OK on PF1–PF9, build photos and files; first APK on the PX13 with Ali.
 - **Lesson:** after a merge, compile every touched language (a Python file lost one line and only pytest's collection showed it).
 
 ### 2026-12-08 (35) — Phone app built (U5–U7); helper's N-E merged (A + W archived); helper Tasks 16–23

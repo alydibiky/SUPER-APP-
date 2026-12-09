@@ -50,6 +50,20 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   await page.getByTestId("phone-remove-yes").click();
   await page.getByTestId("phone-none").waitFor();
   await wide("end");
+  // PF6: Arrived from the phone: the photos batch (its report), two files, three voice notes; Open · Add to library · Save
+  const rows = page.getByTestId("phone-arrived");
+  if ((await rows.count()) !== 6) fail(`arrived rows: ${await rows.count()}`);
+  const first = await rows.first().innerText();
+  if (!first.includes("6 photos · Ahmadi GC-15 · 3.1 MB") || !first.includes("Site report made: 2026-12-08 Ahmadi GC-15 report.pdf")) fail("photos row: " + first);
+  for (const id of ["arr-open", "arr-folder", "arr-save"]) if (!(await rows.first().getByTestId(id).count())) fail(`photos row has no ${id}`);
+  if (!(await rows.nth(1).getByTestId("arr-lib").count())) fail("the permit (PDF) can't go to a library");
+  if (await rows.nth(2).getByTestId("arr-lib").count()) fail("a photo offered to a library");
+  await rows.nth(1).getByTestId("arr-lib").click();
+  if (!(await rows.nth(1).getByTestId("arr-libpick").count())) fail("library picker");
+  await rows.first().scrollIntoViewIfNeeded();
+  await page.waitForTimeout(150);
+  await rows.first().evaluate((e) => e.parentElement.scrollIntoView({ block: "end" }));
+  await sec.screenshot({ path: `${out}/phone_arrived_${scheme}_${width}.png` });
   await page.close();
 }
 // U4: the status bar says "Phone: tunnel" / "Phone: Wi-Fi" while the phone was heard from lately; nothing before

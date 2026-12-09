@@ -722,6 +722,18 @@ span.wd { cursor: default; }
 .mback { align-self: flex-start; background: none; border: 0; color: var(--acc); font: inherit; padding: 4px 0; }
 .mpick { display: inline-flex; align-items: center; padding: 7px 14px; border-radius: 9px; border: 1px solid var(--line); cursor: pointer; }
 .mrec { filter: saturate(1.4); }
+/* PF6: Arrived from the phone: the row's buttons wrap whole, never word by word */
+.arracts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.arracts button, .arracts select { white-space: nowrap; min-height: 36px; }
+/* PF1: the 4 choices for a batch of photos; PF8: one card per batch in the waiting list */
+.mmenu { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mmenu button { min-height: 52px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; text-align: start; }
+.mmenu button.on { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 14%, transparent); font-weight: 600; }
+.mmenu button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.mpick { min-height: 44px; justify-content: center; background: var(--card); color: inherit; font: inherit; }
+.mpick.gold { background: var(--acc); color: var(--onacc); border-color: transparent; font-weight: 600; }
+.mall { inline-size: 100%; margin-top: 6px; }
+.mout { padding: 10px 12px; gap: 4px; }
 .mvoice { padding: 10px 12px; }
 .mline { padding: 2px 0 2px 8px; border-inline-start: 2px solid transparent; line-height: 1.6; }
 .mline.edge { border-inline-start-color: var(--amb); }

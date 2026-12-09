@@ -1,16 +1,57 @@
 // The phone app's screens (Ali's U5, U6, U7, OK 2026-12-08): the status line (Wi-Fi / tunnel / no line), Chats
 // (one chat with the laptop, like Claude), Voice notes (waiting → sent → done, lines with the "not sure" marks),
-// Libraries (choose what is kept, search the saved copy with no line). Photos and Files come next (U6).
+// Libraries (choose what is kept, search the saved copy with no line), Photos and Files (PF1–PF9: asked once per
+// batch, smaller copies away and originals on Wi-Fi, files the laptop made kept with their chat).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { t, type Lang } from "./i18n";
 import { LineText } from "./LineText";
 import { isArabic } from "./transcriber";
 import {
+  batches, CHOICES, mb, mBacks, mFile, mLastChoice, mOpenBack, mOuts, mPhotos, mSendAll, noteLine, outStep, tenths, wifiTenths,
+  type Choice, type MBack, type MOuts,
   keptMb, lineKey, mAddVoice, mAsk, mChat, mChats, mKeep, mLibs, mPair, mQueue, mScan, pairWhyKey, type PairWhy, mSearch, mState, mVoices, queueStep, voiceStep, PREVIEW_CHATS_MB,
   type MChat, type MHit, type MLib, type MobileState, type MQItem, type MTurn, type MVoice,
 } from "./mobile";
 
-type Tab = "home" | "chats" | "voice" | "libs";
+type Tab = "home" | "chats" | "voice" | "libs" | "photos" | "files";
+const CHOICE_ICON: Record<Choice, string> = { ask: "💬", report: "📄", library: "📚", save: "💾" };
+const SITE_KEY = "sa_last_site";
+
+/** The waiting list's photos and files (PF8): one row per batch, one per file, and "Send all now on 4G". */
+function Outs({ outs, lang, onAll }: { outs: MOuts; lang: Lang; onAll: () => void }) {
+  const rows = batches(outs.outs);
+  const files = outs.outs.filter((o) => o.kind === "file");
+  const all = wifiTenths(outs.outs);
+  if (!rows.length && !files.length) return null;
+  return (
+    <div className="mlist" data-testid="mb-outs">
+      {rows.map((b) => {
+        const note = noteLine(b.note);
+        const done = b.done === b.n;
+        return (
+          <div key={b.batch} className="card mout" data-testid="mb-batch">
+            <div className="row"><span>📷</span><span className="grow" dir="auto">{t(lang, "mb.photosN", { n: b.n })} · {b.site}</span>
+              <span className={"tag " + (done ? "mok" : b.failed ? "mno" : "mwait")}>{t(lang, done ? "mb.vDone" : b.failed ? "mb.oFailed" : b.wifiT ? (b.sentT ? "mb.oSmallSent" : "mb.oWifi") : b.sentT ? "mb.vSent" : "mb.vWaiting")}</span></div>
+            {b.sentT > 0 && !done && <span className="msub">{t(lang, "mb.sentSmall", { mb: mb(b.sentT), full: mb(b.fullT) })}</span>}
+            {note && <span className="msub" data-testid="mb-note" dir="auto">{t(lang, note.key, { f: note.f })}</span>}
+          </div>
+        );
+      })}
+      {files.map((o) => (
+        <div key={o.id} className="mrow" data-testid="mb-fileout">
+          <span>📄</span><span className="grow" dir="auto">{o.name} · {mb(tenths(o.bytes))} MB</span>
+          <span className={"tag " + (o.state === "done" ? "mok" : o.state === "failed" ? "mno" : "mwait")}>{t(lang, outStep(o))}</span>
+        </div>
+      ))}
+      {all > 0 && (
+        <div className="card">
+          <span className="msub">{t(lang, "mb.wifiWhy")}</span>
+          <button type="button" className="mpick mall" onClick={onAll} data-testid="mb-sendall">{t(lang, "mb.sendAll", { mb: mb(all) })}</button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function Bubble({ turn, lang }: { turn: MTurn; lang: Lang }) {
   const ar = isArabic(turn.text);
@@ -39,6 +80,12 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
   const [why, setWhy] = useState<PairWhy | "">("");
   const [rec, setRec] = useState<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
+  const [outs, setOuts] = useState<MOuts>({ way: "", all_now: false, wifi_waiting: 0, outs: [] });
+  const [picked, setPicked] = useState<{ name: string; bytes: Uint8Array }[]>([]);
+  const [site, setSite] = useState(() => { try { return localStorage.getItem(SITE_KEY) ?? ""; } catch { return ""; } });
+  const [choice, setChoice] = useState<Choice | null>(null);
+  const [backs, setBacks] = useState<MBack[]>([]);
+  const [oops, setOops] = useState("");
 
   const load = useCallback(async () => {
     setSt(await mState());
@@ -46,11 +93,14 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
     setVoices(await mVoices());
     setLibs(await mLibs());
     setQueue(await mQueue());
+    setOuts(await mOuts());
   }, []);
   // light / dark: the same saved choice as the laptop app ("system" follows the phone)
   useEffect(() => { try { document.documentElement.dataset.theme = localStorage.getItem("sa_theme") ?? "system"; } catch { /* private mode */ } }, []);
   useEffect(() => { void load(); const i = setInterval(() => void load(), 5000); return () => clearInterval(i); }, [load]);
-  useEffect(() => { if (open) void mChat(open).then(setTurns); }, [open, chats]);
+  useEffect(() => { if (open) { void mChat(open).then(setTurns); void mBacks(open).then(setBacks); } else setBacks([]); }, [open, chats]);
+  // S5: the last choice for this site is offered first
+  useEffect(() => { void mLastChoice(site).then((c) => setChoice((x) => x ?? c)); }, [site, picked.length]);
 
   const send = async () => {
     const id = await mAsk(text, open);
@@ -80,6 +130,27 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
     } catch { /* no microphone permission: the button stays; Android asks again next time */ }
   };
   const pick = async (f: File | undefined) => { if (f) { await mAddVoice(f.name, new Uint8Array(await f.arrayBuffer())); await load(); } };
+  const takePhotos = async (fl: FileList | null) => {
+    const fs = Array.from(fl ?? []);
+    setOops("");
+    setPicked(await Promise.all(fs.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }))));
+    setChoice(await mLastChoice(site));
+  };
+  const sendPhotos = async () => {
+    if (!choice) return;
+    try {
+      await mPhotos(picked, site, choice);
+      try { localStorage.setItem(SITE_KEY, site.trim()); } catch { /* private mode */ }
+      setPicked([]); setChoice(null);
+      await load();
+    } catch (e) { setOops(String(e).replace(/^Error: /, "")); }
+  };
+  const sendFile = async (f: File | undefined) => {
+    if (!f) return;
+    setOops("");
+    try { await mFile(f.name, new Uint8Array(await f.arrayBuffer())); await load(); } catch (e) { setOops(String(e).replace(/^Error: /, "")); }
+  };
+  const sendAll = async () => setOuts(await mSendAll());
   const keep = async (id: string, k: boolean) => setLibs(await mKeep(id, k));
   const find = async () => setHits(await mSearch(q, null));
   const pair = async (proof: string) => {
@@ -126,12 +197,14 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
             <button type="button" className="mtile" onClick={() => { setOpen(null); setTab("chats"); }} data-testid="mb-tile-chat">💬 {t(lang, "mb.chat")}</button>
             <button type="button" className="mtile" onClick={() => setTab("voice")} data-testid="mb-tile-voice">🎙 {t(lang, "mb.voiceNote")}</button>
             <button type="button" className="mtile" onClick={() => setTab("libs")} data-testid="mb-tile-libs">📚 {t(lang, "mb.libs")}</button>
+            <button type="button" className="mtile" onClick={() => setTab("photos")} data-testid="mb-tile-photos">📷 {t(lang, "mb.photos")}</button>
+            <button type="button" className="mtile" onClick={() => setTab("files")} data-testid="mb-tile-files">📁 {t(lang, "mb.files")}</button>
             <button type="button" className="mtile" onClick={() => { setOpen(null); setTab("chats"); }} data-testid="mb-tile-old">🕘 {t(lang, "mb.oldChats")}</button>
           </div>
-          <span className="msub">{t(lang, "mb.next")}</span>
-          {queue.length > 0 && <b>{t(lang, "mb.queue")}</b>}
+          {(queue.length > 0 || outs.outs.length > 0) && <b>{t(lang, "mb.queue")}</b>}
+          <Outs outs={outs} lang={lang} onAll={() => void sendAll()} />
           <div className="mlist" data-testid="mb-queue">
-            {queue.map((x) => (
+            {queue.filter((x) => x.kind === "Question" || x.kind === "Voice").map((x) => (
               <div key={x.id} className="mrow" data-testid="mb-qitem">
                 <span>{x.kind === "Question" ? "💬" : x.kind === "Voice" ? "🎙" : "📷"}</span><span className="grow" dir="auto">{x.label}</span>
                 <span className={"tag " + (x.state === "Done" ? "mok" : "mwait")}>{t(lang, queueStep(x.state))}</span>
@@ -145,6 +218,16 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
             <>
               <button type="button" className="mback" onClick={() => setOpen(null)}>‹ {t(lang, "mb.chats")}</button>
               <div className="mturns" data-testid="mb-chat">{turns.map((x, i) => <Bubble key={i} turn={x} lang={lang} />)}</div>
+              {backs.length > 0 && (
+                <div className="mlist" data-testid="mb-backs">
+                  {backs.map((b) => (
+                    <button type="button" key={b.ask + b.name} className="mrow" onClick={() => void mOpenBack(open, b)} data-testid="mb-back">
+                      <span>📄</span><span className="grow" dir="auto">{b.name} · {mb(tenths(b.bytes))} MB</span><span className="tag mok">{t(lang, "mb.tapOpen")}</span>
+                    </button>
+                  ))}
+                  <span className="msub">{t(lang, "mb.backsSub")}</span>
+                </div>
+              )}
             </>
           ) : (
             <div className="mlist" data-testid="mb-chats">
@@ -160,6 +243,37 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
             <textarea className="minput grow" rows={1} value={text} onChange={(e) => setText(e.target.value)} placeholder={t(lang, open ? "mb.askHere" : "mb.askNew")} aria-label={t(lang, "mb.askNew")} dir="auto" />
             <button type="button" className="gold" onClick={() => void send()} disabled={!text.trim()}>{t(lang, "mb.send")}</button>
           </div>
+        </section>
+      ) : tab === "photos" ? (
+        <section className="mbody" data-testid="mb-photos">
+          <div className="mmenu">
+            <label className="mpick gold">📷 {t(lang, "mb.takePhotos")}<input type="file" accept="image/*" capture="environment" multiple hidden onChange={(e) => void takePhotos(e.target.files)} /></label>
+            <label className="mpick">🖼 {t(lang, "mb.gallery")}<input type="file" accept="image/*" multiple hidden onChange={(e) => void takePhotos(e.target.files)} /></label>
+          </div>
+          {picked.length > 0 && (
+            <div className="card" data-testid="mb-batchask">
+              <b>{t(lang, "mb.whatNow", { n: picked.length })}</b>
+              <input className="minput" value={site} onChange={(e) => setSite(e.target.value)} placeholder={t(lang, "mb.siteHint")} aria-label={t(lang, "mb.siteHint")} dir="auto" data-testid="mb-site" />
+              <div className="mmenu">
+                {CHOICES.map((c) => (
+                  <button type="button" key={c} className={choice === c ? "on" : ""} onClick={() => setChoice(c)} data-testid={`mb-choice-${c}`}>
+                    {CHOICE_ICON[c]} {t(lang, `mb.c.${c}` as const)}{c === "ask" && <span className="msub"> · {t(lang, "mb.needsModel")}</span>}
+                  </button>
+                ))}
+              </div>
+              <span className="msub">{t(lang, "mb.remembers")}</span>
+              <button type="button" className="gold" onClick={() => void sendPhotos()} disabled={!choice || !site.trim()} data-testid="mb-sendphotos">{t(lang, "mb.sendPhotos", { n: picked.length })}</button>
+            </div>
+          )}
+          {oops && <span className="mwarn" role="alert">{t(lang, "mb.notAdded", { e: oops })}</span>}
+          <Outs outs={{ ...outs, outs: outs.outs.filter((o) => o.kind === "photo") }} lang={lang} onAll={() => void sendAll()} />
+        </section>
+      ) : tab === "files" ? (
+        <section className="mbody" data-testid="mb-files">
+          <label className="mpick gold">+ {t(lang, "mb.pickAny")}<input type="file" hidden onChange={(e) => void sendFile(e.target.files?.[0])} /></label>
+          <span className="msub">{t(lang, "mb.filesSub")}</span>
+          {oops && <span className="mwarn" role="alert">{t(lang, "mb.notAdded", { e: oops })}</span>}
+          <Outs outs={{ ...outs, outs: outs.outs.filter((o) => o.kind === "file") }} lang={lang} onAll={() => void sendAll()} />
         </section>
       ) : tab === "voice" ? (
         <section className="mbody" data-testid="mb-voices">

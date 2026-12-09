@@ -2,6 +2,324 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## Task 23 — Connections options page (`helper/connect-options`, 2026-12-08)
+
+**Status:** built and checked; **not published** (the main session publishes). File: `mockups/connect_options.html` (English only, light + dark, desktop 1280 + phone 390). Three groups, 12 options, each with checkbox + note; one sticky "Copy my picks" bar.
+
+**AP · Which apps first (tick the ones Ali uses).** Each card shows what it reads, what it can send, and its privacy note.
+
+| | App | Helper (exact version) |
+|---|---|---|
+| AP1 | Excel and files on OneDrive | `ms-365-mcp-server` 0.202.0 (Softeria, MIT, Node) |
+| AP2 | Gmail | `workspace-mcp` 2.10.0 (taylorwilsdon/google_workspace_mcp, MIT, Python) |
+| AP3 | Outlook mail | `ms-365-mcp-server` 0.202.0 |
+| AP4 | Google Drive | `workspace-mcp` 2.10.0, `drive.file` only for uploads |
+| AP5 | WhatsApp Business | Meta's official Cloud API through a **small connector of our own** |
+
+Suggested order: files first (AP1), then the mail Ali really uses (AP2 or AP3).
+
+**CN · Connections screen:**
+- CN1 app cards;
+- CN2 permission table;
+- CN3 connect from the chat when needed;
+- **CN4 — Recommended: "Read first, sending later"**: every app starts read-only, sending is a separate step per app, and each send still shows the card;
+- CN5 activity list first.
+
+**AF · Ask-before-send card:**
+- **AF1 — Recommended:** the full email (from, to, subject, text, attachment) with Send / Edit / Don't send.
+- AF2: one line, press to open the full email.
+
+The sample is the quote Q-2026-0147 for Delta Steel Co.: total 313,745.10 EGP, deposit 94,123.53. These are the same numbers as the quotes page, checked.
+
+**Privacy table (per connection):**
+- the sign-in permissions asked (e.g. `gmail.readonly`, plus `gmail.send` only when sending is allowed; `Files.Read`; `drive.file`);
+- where the data goes: read on the PC by the AI on the PC, never copied to another server;
+- the sign-in key is kept in Windows Credential Manager;
+- what Disconnect removes.
+
+**✓ checks: 5/5 green.**
+- licences allowed; exact versions; every app lists reads, sends, permissions and privacy;
+- **every "Send" button on the page is inside an ask-before-send card;**
+- the card's total = subtotal − discount + VAT, deposit = 30 %.
+- Mutation: a Send button outside a card → ✗ (caught).
+- Playwright: 0 errors, no overflow, 0 clipped, light/dark × 1280/390.
+
+**Fixed openly:**
+- The checker caught **my own sample mistake**: the card's amounts were in tenths of a pound, not piasters (it showed 31,374.51 instead of 313,745.10). Fixed in the data; the check was not changed.
+- Two display bugs: the "asks first" tag took the card's style (a class-name clash), and the gold/plain buttons were swapped (Send must be the gold one).
+
+**Research (licences from npm / PyPI, 8 Dec 2026):**
+- Not picked:
+  - `@modelcontextprotocol/server-gdrive` (archived);
+  - `@gongrzhe/server-gmail-autoauth-mcp` 1.1.11 (ISC, no update since Aug 2025);
+  - npm WhatsApp helpers (`whatsapp-business-mcp-server` 1.1.0 MIT, `whatsapp-mcp-server` 1.0.0 MIT: single-maintainer projects, used only as ideas);
+  - anything for personal WhatsApp (against WhatsApp's terms).
+- WhatsApp Business: *reading* needs a webhook (a public HTTPS address), so for now it is **send only**, with Meta's approved templates.
+
+**Open points for the main session / Ali:**
+1. The Microsoft helper is Node: ship Node (~30 MB) or write the few Graph calls ourselves (Rust/Python). Decide when building.
+2. Our own Google/Microsoft app registrations are needed (sign-in screens show "Super App"). Google's review is needed for `gmail.readonly` if more than 100 users ever use it.
+3. Publish, log in MOCKUPS.md, and wait for Ali's AP/CN/AF picks.
+
+## Task 20 — CRM options page (`helper/crm-options`, 2026-12-08)
+
+**Status:** built and checked; **not published** (the main session publishes). File: `mockups/crm_options.html` (English only, light + dark, desktop 1280 + phone 390).
+
+**Options (each with checkbox + note box; sticky "Copy my picks" bar with select-text fallback; picks in localStorage inside try/catch):**
+- **CR1** Board by stage (Enquiry → Quoted → Booked → On site → Invoiced → Paid).
+- **CR2** Customer list + one customer page (jobs, quotes, money owed, notes).
+- **CR3** Bookings calendar (which crane is with which customer, which days).
+- **CR4 — Recommended:** "Today" first: who to call today, cranes moving in the next 4 days, money owed; the board and list are one tap away.
+- **CR5** Customer cards (big cards, best on the phone).
+
+**Sample (marked "sample", same world as the fleet + quote pages, today Tue 8 Dec 2026):** 15 customers K01–K15, 25 jobs J-101…J-136. Stages: enquiry 5, quoted 5, booked 4, on site 5, invoiced 3, paid 3 (= 25). 12 people to call today; money owed 1,606,260 EGP.
+
+**✓ checks on the page (code, not the model): 7/7 green.** Stage counts add up to 25; owed = the sum of invoiced-unpaid jobs; the call list matches the rules; cranes on site = the fleet page's working cranes (C01, C02, C07, C05, C09, C06, C11); **no crane double-booked**; every job points to a real customer; the moving-soon list = bookings starting/ending today…+4 days.
+- Mutation test: booking C05 twice (J-119/J-123 with J-124) → the checker shows "✗ double-booked: C05 J-119/J-124, C05 J-123/J-124". It catches it.
+- Playwright: 0 errors, no overflow, 0 clipped, in light/dark × 1280/390.
+
+**Bugs found and fixed openly (in the page, not by loosening a check):**
+- The checker compared the on-site crane list in a different order from the fleet list → a false ✗. Made it compare as sets (order doesn't matter).
+- "Cranes moving soon" showed only one crane: the filter missed cranes *coming back* within 4 days. Now it is today…+4 days for both start and end, sorted by date (C11 back 11 Dec, C01 back 12 Dec, C08 goes 12 Dec).
+
+**Ideas from GitHub (licence-safe):** Krayin CRM (MIT, ~24k★): pipeline board + lead page; trycompai/crm (MIT): the "today" list idea. **Not used (AGPL/GPL):** Frappe CRM, SuiteCRM, EspoCRM, IDURAR.
+
+**For the main session:** publish the page, add the link to MOCKUPS.md, and wait for Ali's picks before building anything.
+
+## Task 21 — Morning dashboard options page (`helper/dashboard-options`, 2026-12-08)
+
+**Status:** built and checked; **not published** (the main session publishes). File: `mockups/dashboard_options.html` (English only, light + dark, desktop 1280 + phone 390).
+
+**Options:**
+- **DB1** Four boxes (classic): money tiles + cranes / papers / jobs today / calls.
+- **DB2 — Recommended:** "Needs you first": the urgent list (C04 licence blocks J-124, C10 inspection blocks quote J-131, 436,560 EGP 9 days late, 12 calls, 2 papers soon), then the crane bar, today's jobs and the money. It matches FL3 (fleet) and CR4 (customers), so the app feels like one thing.
+- **DB3** The yard: 12 crane squares (colour + word + icon; red ring = expired papers).
+- **DB4** Money first: a big "owed" number + quoted → invoiced → paid bars on one scale.
+- **DB5** A morning note in words: the AI writes it, code checks every number, and each number opens its rows (Ali's AI1 rule).
+
+**One sample table (marked "sample"):** 12 cranes (same as the fleet page) + 15 money papers (6 quotes, 6 invoices, 3 payments; same jobs as the customers page).
+- Cranes: 7 working + 3 idle + 2 in service = 12.
+- December 1–8: quoted 2,713,445 · invoiced 210,900 · paid 684,000 EGP.
+- Owed 1,606,260 EGP (3 invoices; 436,560 late), the same as the customers page.
+- Papers: 2 expired (C10 inspection, C04 road licence) + 3 within 30 days (C02 inspection 15 Dec, C07 insurance 18 Dec, C06 inspection 20 Dec) = 5.
+- Jobs today: 5 jobs using exactly the 7 working cranes.
+
+**✓ checks (code, recounted a second, separate way, compared with what is *shown*): 6/6 green.**
+- **Mutation 1:** the "paid" box shows +1,000 → ✗ money check.
+- **Mutation 2:** C08 marked working with no job → ✗ "6 jobs use exactly the 8 working cranes".
+- Playwright: 0 errors, no overflow, 0 clipped, light/dark × 1280/390. The hover tooltip on the bars works ("2 in service: C03, C12").
+
+**Charts guidance followed (dataviz skill):**
+- Crane split = one segmented bar (3 parts) with a legend; money = stat tiles, not charts; DB4 = one axis only.
+- Colours validated with the palette checker: light and dark both pass the colour-blind checks (worst ΔE 12.6 / 12.8). Light mode has a contrast warning, so the numbers are always written as text and there is a table view.
+- **Fixed openly:** the "2 in service" segment label was cut off (the overflow check missed it because the text was clipped inside the segment); the segments now show numbers only, and the legend names them.
+
+**Ideas:** Tremor (Apache-2.0): KPI cards with a sub-note; Apache Superset (Apache-2.0): one filter row above everything (later). Metabase is AGPL, so only the general idea of a written summary is used, no code.
+
+**For the main session:** publish, log in MOCKUPS.md, and wait for Ali's pick.
+
+## Task 17 — Options page: crane fleet manager — ✅ page made (Ali decides)
+- **Status:** ✅ 2026-12-08, branch `helper/fleet-options`. **Not published** (the main session publishes it in Ali's
+  account). File: `mockups/fleet_options.html`.
+- **Page:** one group "FL · How the fleet is shown", 5 options, each with the same 12 sample cranes, a list and one crane's page, desktop + phone
+  (390 px, two phone screens: list and crane page), light/dark, checkbox + note each, sticky "Copy my picks"
+  (select-text fallback), picks in localStorage (try/catch), English only.
+  - FL1 table + crane page beside it · FL2 cards · **FL3 "Needs you today" first, then the list (Recommended)** ·
+    FL4 grouped by site · FL5 this month on a calendar (S service / I inspection / P papers).
+- **Sample (marked "sample"):** 12 cranes from all 8 makes (XCMG, Sany, Hitachi, Liebherr, Demag, Terex, Zoomlion,
+  Grove), 20–500 t, built 1987–2008, 7 sites. Today = 8 Dec 2026. Status: 7 working + 3 idle + 2 in service = 12.
+  "Needs you" (expired, ≤ 14 days, or a working crane ≤ 25 h from service): **7 things on 7 cranes**. They are C04's road
+  licence (expired 7 days ago), C10's inspection (expired 10 days ago), C11's and C01's service (10 h and 20 h),
+  C02's inspection (7 days), C07's insurance (10 days) and C06's inspection (12 days).
+- **Numbers checked by the page itself** (6 ✓ lines at the top, computed from the one table at the bottom):
+  - the status counts add up to 12;
+  - hours to service = next service − hours;
+  - every crane is within one 250 h service step;
+  - the "needs you" count matches;
+  - all cranes are 20–500 t and built 1987–2008;
+  - working cranes have a job and an operator, the others have none.
+- **Checked:** Playwright at 1280 and 390, light and dark. 0 script errors, no sideways scroll, nothing clipped,
+  5 options, 6/6 checks ✓, ticking + a note fill the bar ("FL1: test note").
+- **GitHub search first** (`gh api search/repositories`): LubeLogger (`hargata/lubelog`, MIT, 3.0k ★) reminders
+  due by date **or** by distance/hours, whichever comes first, with urgency levels. That idea is used for service by
+  hours and papers by date. OdoDash (MIT) and mashina (MIT) supplied the idea of one vehicle's page with its papers and
+  history. Not usable: Snipe-IT, Fleetbase (AGPL). No code copied; ideas only.
+- **Why FL3:** Ali's ask is "what needs Ali today". FL3 puts the 7 items first (expired first) and keeps the
+  full list one scroll below. FL5's calendar is good for planning but doesn't fit a phone.
+- **Open points for the build (after Ali picks):** where the real data comes from (Ali's Excel sheets → an import,
+  or typed in the app), the service interval per crane (250 h is a sample), the hours per day used for FL5
+  (10 h sample), and the papers each crane has (road licence, insurance, lifting inspection, operator licence?).
+
+## Task 18 — Options page: quotes and invoices for crane hire — ✅ page made (Ali decides)
+- **Status:** ✅ 2026-12-08, branch `helper/quote-options`, file `mockups/quote_options.html`. **Not published.**
+- **Page:** group "QT · The quote screen and its PDF", 5 options, each with the quote screen, the printed PDF (or invoice) and a
+  phone view. Light/dark, checkbox + note, sticky "Copy my picks" (select-text fallback), localStorage in try/catch,
+  English only.
+  - QT1 classic form + classic PDF · QT2 step by step · **QT3 "Say it, the app fills it, code checks it"
+    (Recommended: Ali's rule AI1)** · QT4 quote → invoice on one line (deposit taken off) · QT5 minimal PDF.
+- **Sample job (marked "sample"):** Delta Steel Co., crane C05 Terex AC 100 (the same crane as Task 17's fleet).
+  - Lines: crane hire 6 days × 38,000 = 228,000.00; mobilisation + return 18,500.00; operator + rigger
+    6 × 2,400 = 14,400.00; overtime 9 h × 3,200 = 28,800.00. Subtotal 289,700.00.
+  - Discount 5 % −14,485.00 → 275,215.00; VAT 14 % 38,530.10; **total 313,745.10 EGP**.
+  - Deposit 30 % 94,123.53 + balance 219,621.57; USD line $6,357.55 at a sample 49.35.
+- **Money checked by code in the page:** amounts are kept in piasters (whole numbers), rounded half up once per
+  step. A second, separate calculation (decimals, line by line) must agree to the piaster. 7 ✓ lines: every line
+  = qty × rate, subtotal, discount, VAT, total, deposit + balance = total, USD. A ✗ would show in coral.
+  Hand check: 313,745.10 × 0.30 = 94,123.53; 313,745.10 ÷ 49.35 = 6,357.549… → 6,357.55.
+- **Checked:** Playwright 1280/390, light/dark: 0 errors, no sideways scroll, nothing clipped (the item tables
+  were 10 px too wide at first and now scroll inside their box), 5 options, 7/7 ✓, picks bar works.
+- **GitHub search first:**
+  - Invoify (`al1abb/invoify`, MIT, 6.4k ★): live totals beside the form, PDF preview.
+  - invoice-builder (`piratuks/invoice-builder`, MIT): offline-first quotes → invoices (QT4).
+  - SolidInvoice (MIT): status line.
+  - Not usable: Invoice Ninja (source-available, not MIT), easy-invoice-pdf and Invoicerr (AGPL).
+  - Ideas only, no code.
+- **Open points for the build:**
+  - **Egypt's e-invoice (ETA) system:** registered companies must issue tax invoices through it. The app's PDF can be
+    the quote and a copy, but the official tax invoice may have to go through ETA. Ask Ali / his accountant before
+    building invoices.
+  - Whether VAT applies to mobilisation (assumed yes), the price list (where the day rates come from), the
+    overtime rule (per started hour after 10 h, sample), the USD rate source (typed by Ali, or fetched only when he
+    allows the internet), and Arabic on the printed PDF (the interface stays English-first; the customer's PDF
+    may need Arabic).
+
+## Task 16 — Jais-ASR measured against today's speech model — ⏸ licence checked, measuring BLOCKED
+- **Status:** ⏸ 2026-12-08, branch `helper/jais-asr`. Licence step done; the measuring itself is **not done**.
+- **Licences (all OK for commercial use):**
+  | Part | Where (exact version) | Licence |
+  |---|---|---|
+  | Jais-ASR weights (GGUF) | `IFM/Jais-ASR-GGUF` rev `3e7418cf479a454782a95b03db32c41f3002a0e2` | Apache-2.0 (model card `license: apache-2.0`) |
+  | Original weights | `IFM/Jais-ASR` rev `1323995fa189c479369a3929be0e95039eba5cba` | Apache-2.0 |
+  | Engine patch `llama.cpp-jais-asr.patch` (53,904 bytes, sha256 `e195f6b4…419ec`) | same GGUF repo | Apache-2.0 (the repo's licence) |
+  | Engine fork | `github.com/MBZUAI-IFM/llama.cpp`, branch `model/K2Horizon`, commit `35999d101cf2233fc54f09c3c8d599da7303ce02` | MIT (its LICENSE: "The ggml authors") |
+  One third-party listing mentions CC-BY-NC-4.0, but it refers to another repository; both IFM repos say Apache-2.0.
+- **What the patch touches** (read before building): `common/` (arg parsing `--language`, chat, sampling,
+  `jais-language.h`), `tools/mtmd/` (audio encoder, `qwen3a.cpp`), `tools/server/` (the `/v1/audio/transcriptions`
+  path), conversion scripts and two tests. Source only; no downloads at run time.
+- **Blocked:** applying the patch and building the engine in this cloud box was refused by the session's automatic
+  permission check (twice), so no numbers yet. Nothing was run around it. The weights are downloaded here
+  (`/opt/work/jais/`, Q8_0 5.39 GB + audio part F16 1.33 GB, the 8-bit pair the makers say matches full accuracy).
+  Nothing went to Ali's devices.
+- **Ready to run once allowed** (same clips and scoring as Qwen3-ASR's 9.35 % / 11.41 %):
+  ```
+  cd /opt/work/jais/llama.cpp && git apply ../llama.cpp-jais-asr.patch
+  cmake -B build -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF && cmake --build build -j3 --target llama-server
+  build/bin/llama-server -m ../Jais-ASR-Q8_0.gguf --mmproj ../mmproj-Jais-ASR-F16.gguf --port 8091
+  python3 -I app/sidecar/transcribe/asr_eval.py http://127.0.0.1:8091 /opt/work/fleurs/ar_eg/test.tsv /opt/work/fleurs/ar_eg/test 428
+  ```
+  Train 300 needs the FLEURS ar_eg train set; this box has only dev 295 + test 428, so it must be downloaded.
+- **What the makers report** (not our measure): 22.83 % WER at Q8_0 vs 22.85 % full size, averaged over the six
+  sets of the Open Universal Arabic ASR leaderboard, where they also list Qwen3-ASR-1.7B as behind. Ours must be
+  measured on the same FLEURS ar_eg clips before any decision.
+- **"Not sure" scores:** the patched server keeps llama.cpp's sampling, so per-token chances (`n_probs` /
+  `logprobs` on `/v1/chat/completions`) should exist in the same shape as with Qwen3-ASR; **not checked yet**
+  (needs the built engine). The output also carries a language/dialect label and `[IFM-NoTranscript]` for no speech.
+- **Expected cost on the PX13** (from the sizes, not measured): 6.7 GB on disk vs Qwen's ~2.5 GB, and a 4B
+  decoder vs 1.7B, so roughly 2× slower per clip unless the GPU carries it.
+- **Waiting on Ali:** allow the build step (the permission check), then this task finishes in this box.
+
+## Task 19 — Phone offline search: speed and correctness on a big library — ✅ measured (offline.rs unchanged)
+- **Status:** ✅ 2026-12-08, branch `helper/phone-search`. One new file: `app/phonelink/tests/offline_search_big.rs`.
+  `offline.rs` is **not** changed; the proposed change is below for the main session.
+- **What it does:**
+  - Builds libraries of 1,000 / 20,000 / 50,000 passages in 3 saved libraries ("Manuals", "Site reports",
+    "تقارير") and many books. Each passage has 30–70 crane words (40 Arabic + 40 English + 12 filler) plus 2 rare
+    words of its own (a made-up Arabic word, an English code or a number like 31,245.67).
+  - Each query takes 1–2 of a passage's rare words and up to 3 more of its words, typed in many ways: ة→ه,
+    ا→أ/إ/آ, ي→ى, tashkeel/tatweel, hidden direction marks, و/ب/ف/ك before ال, Eastern and Persian digits,
+    CAPITALS, plurals, extra spaces / new lines / tabs / Arabic comma, padding. It may add words no library has
+    ("where", "صفحة") or a cut-off half word.
+  - A query may also be limited to its own library (must be found) or to another library (must not be found).
+- **Checks per query:**
+  - the passage is **first**, scores 100 when it holds every word asked, and there is no tie at the top;
+  - scores are 1–100 and best first;
+  - no hit comes from another library when one is chosen.
+- **Results:**
+  | Run | Queries | Wrong | Different shapes |
+  |---|---|---|---|
+  | release, 1k + 20k + 50k, seed 1919 | 10,000 | **0** | 7,133 (71 %) |
+  | release, held-out seed 808080 | 10,000 | **0** | 7,244 (72 %) |
+  | default unit run (debug: 1k + 20k), seed 1919 | 2,500 | **0** | 2,095 (83 %) |
+- **Generator bug found and fixed (said openly):** the first "rare" words had only 16³ = 4,096 forms, so at 20,000
+  passages two passages shared a "rare" word. 159 of 2,000 were reported wrong, but they were unrealistic cases, not
+  a search bug. Now 5 syllables (about a million per kind), and a new test `rare_words_are_really_rare` checks
+  100,000 of each stay unique after cleaning.
+- **Speed and memory** (`cargo test --release --test offline_search_big speed -- --ignored --nocapture`, 200 queries
+  per size, **this cloud box's x86 CPU, not a phone**: a mid-range Android phone is likely 2–4× slower):
+  | Passages | Saved copy (JSON) | Memory (RSS growth) | p50 | p95 | max |
+  |---|---|---|---|---|---|
+  | 1,000 | 1.1 MB | 4.5 MB | 0.4 ms | 1.4 ms | 1.9 ms |
+  | 20,000 | 21.6 MB | 79.6 MB | 14.3 ms | 53.0 ms | 67.0 ms |
+  | 50,000 | 54.0 MB | 111.8 MB | 52.3 ms | **176.1 ms** | 218.1 ms |
+  At 50,000 the slow queries pass 150 ms here, so on a phone 20,000 will likely pass it too.
+- **Where the time goes:** `search` reads every word of every passage **twice per query word**: once to count
+  how many passages hold it (the weight), once to score. One query word = one full pass = 15.1 ms at 50,000
+  (5.7 ms at 20,000). A query with 4–5 words makes 8–10 passes. Memory: every passage keeps its text **and** its
+  words as separate strings (about 52 words each).
+- **Proposal for the main session (not built here):** build a word index once when the saved copy is loaded
+  (word → list of passage numbers), and keep it beside `Saved`.
+  - Measured: built in 4 / 113 / 311 ms for 1k / 20k / 50k (100,092 words at 50k). One lookup takes 0.9 µs.
+  - Weight = the length of the word's list. Score = add the weight to each passage in the list. The work is then
+    the size of the lists for the words asked, not the whole library, so it should drop to about 1 ms.
+  - Results stay the same, so keep this test as the check: same hits, same order, before and after.
+  - Optional: store words as numbers (u32 ids) to cut memory roughly in half at 50k.
+- **Open:** run the speed test on the real phone once the first APK exists.
+
+## Task 22 — The engine as a quiet Windows service (`helper/engine-service`, 2026-12-08)
+
+**Status:** code + tests done; **nothing run on Ali's PC**, no workflow changes. Files:
+- `app/engine/src/service.rs` (new) and `app/engine/tests/service.rs` (new).
+- Also, as needed and said openly: `pub mod service;` in `app/engine/src/lib.rs`, and a **test-only** dev-dependency `quick-xml = "=0.42.0"` (MIT) in `app/engine/Cargo.toml` + Cargo.lock. It is not in the app; it is used as an independent XML reader for the checks.
+
+**Which way (Microsoft docs, read 2026-12-08):**
+- **Per-user Scheduled Task: chosen.**
+  - Logon trigger for your own user, `LogonType=InteractiveToken`, `RunLevel=LeastPrivilege`.
+  - No admin needed: the RegisterTask docs limit only *boot* triggers to Administrators. "Access is denied" comes from asking for highest rights (`/RL HIGHEST`), which we never do.
+  - It has a restart rule built in: `RestartOnFailure`, Count ≥ 1, Interval 1 min … 31 days.
+  - It runs on battery, `IgnoreNew` blocks a second copy, it is `Hidden`, and it has no time limit (`PT0S`).
+  - Sources: learn.microsoft.com Task Scheduler schema pages (RestartOnFailure, Count, Interval, LogonTrigger), "Logon Trigger Example (XML)", "Security Contexts for Tasks", TaskFolder.RegisterTask, schtasks /create.
+- **Run key (`HKCU\…\CurrentVersion\Run`): fallback only.**
+  - No admin either, but the command line may be **at most 260 characters** ("Run and RunOnce Registry Keys" docs). Long OneDrive or Arabic folders can pass that.
+  - It has no restart rule.
+  - Used only if a company policy refuses the task. If the line doesn't fit, the app says so plainly.
+
+**What the code does (it writes; the app runs, after asking Ali):**
+- `choose(setup, task_allowed)` → Task / RunKey / a plain-words refusal. Refusals: not a full path, a forbidden character, path longer than 259, bad user, control character in an argument, too long for the Run key.
+- `task_xml` builds the exact XML; `task_xml_file` writes it as UTF-16 LE with BOM (the format Task Scheduler exports).
+  - The task name is "Super App Engine", at the library root: no folder is left behind by undo.
+  - Logon delay 15 s; restart 3 times, 1 min apart.
+- `command_line` / `quote_arg` follow Windows' CommandLineToArgvW rules: the program path is always quoted, and backslashes are doubled before a quote.
+- `install` → steps + a **receipt**. It doesn't use `/F`, so an existing task with our name is never overwritten silently. Steps are argument lists for `std::process::Command`, never a shell line.
+- `undo(receipt)` removes exactly what was added: for the task, `/End` then `/Delete`; for the Run key, deletes the one value. A changed receipt file naming another task or Run value (e.g. Defender, OneDrive, HKLM) is refused.
+- Health + restart reuse the existing rules:
+  - Inside the service, `supervisor_config` uses the same settings as today (check every 2 s, 3 misses, `RestartPolicy::default`).
+  - Outside, `Watch` uses the same "3 misses in a row" + `CrashGuard`: restart after 1, 2, 4, 8, 16 s, then **tell Ali**, and stay quiet until "Try again".
+
+**Tests (`cargo test --test service`): 5/5 green.** The generator mixes:
+- users: Arabic, spaces, `&`, `'`, UPN, SID, domains, and bad names;
+- paths: Program Files, AppData\Programs, OneDrive with Arabic company names, UNC, `&`/`'`;
+- HARD bits: RLM/LRM marks, Eastern digits, emoji, double spaces, long paths around 259/260, trailing dot, forbidden characters, relative paths, `/`;
+- arguments: quotes, trailing backslashes, empty, Arabic, control characters.
+
+Each case is checked by **independent** code: quick-xml must parse it, Command/UserId/WorkingDirectory/settings must read back exactly, and the Arguments + Run key line are split back by a separate CommandLineToArgvW copy. The UTF-16 file decodes back to the same XML, install/undo touch only our names, and a refusal must match a separately written rule.
+
+| run | right | shapes |
+|---|---|---|
+| default 2,500 (seed 2212) | 2,500/2,500 | 98.2 % |
+| 10,000 (seed 2212) | 10,000/10,000 | 94.8 % |
+| held-out 10,000 (seed 606060) | 10,000/10,000 | 94.4 % |
+
+- All 8 outcomes are reached (5,377 task · 2,239 Run key · 835 not full · 615 too long · 325 bad user · 324 bad arg · 259 bad char · 26 too long for the Run key).
+- **Mutations:** without `&` escaping, the XML no longer parses (caught); without backslash doubling, 679/2,500 wrong.
+- **Fixed openly (generator, not the check):** the "every outcome reached" assert found the generator never made a bad user name and made too many control-character arguments (612). It now adds bad users (4 %) and control-character arguments (4 %).
+- The whole engine suite is green; clippy is clean for the new files.
+- The Windows-target check of the engine can't run in this container (a dependency's build needs MSVC `lib.exe`). `service.rs` has no Windows-only code, so the Linux build compiles all of it.
+
+**Still open (main session / Ali):**
+1. The app's program needs a `--engine-service` start that runs `Supervisor` with no window (`windows_subsystem = "windows"`).
+2. A Settings switch "Start the engine with Windows" that shows what will be added and asks first; saves the receipt; "Remove" runs `undo`.
+3. A first real test on a Windows CI runner (`schtasks /Create` as a standard user, `/Query`, `/Delete`). Not added here: no workflow changes allowed.
+
 ## Licences screen (A1 + A3) and older-copies line (F1) — ✅ built (Ali OK U1–U9 + OK, 2026-12-08)
 - **Status:** ✅ built on `ccr-f1e0b890-sxka2i`, except **U5 (phone)**: see "Not done". Written here because
   Ali asked this session not to edit HANDOFF / MOCKUPS / LESSONS; the main session copies these in.

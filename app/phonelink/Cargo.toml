@@ -24,4 +24,7 @@ unicode-normalization = "=0.1.26"
 iroh = "=1.6.0"
 # Voice notes go to the laptop as base64 (MIT OR Apache-2.0), the same exact version as the desktop app.
 base64 = "=0.22.1"
+# Site photos (Ali's D5, OK 2026-12-08): a smaller copy (2048 px long side, JPEG) is made on the phone for mobile
+# data; the original follows on Wi-Fi. MIT OR Apache-2.0, exact version (already in the desktop app's lock file).
+image = { version = "=0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
 tokio = { version = "=1.54.1", features = ["rt-multi-thread", "macros", "io-util", "time", "sync"] }

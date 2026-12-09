@@ -15,7 +15,7 @@ pub const MAX_WAIT_MS: u64 = 5 * 60_000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Kind { Question, Voice, Photo }
+pub enum Kind { Question, Voice, Photo, File }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -70,20 +70,24 @@ impl Queue {
         }
     }
     /// The line is back: everything waiting may be tried at once.
-    pub fn online(&mut self, now: u64) {
-        for i in self.items.iter_mut().filter(|i| i.state == State::Waiting) { i.next_ms = i.next_ms.min(now); }
+    /// The line is back: everything waiting may go now. True when anything changed (the caller saves it).
+    pub fn online(&mut self, now: u64) -> bool {
+        let mut changed = false;
+        for i in self.items.iter_mut().filter(|i| i.state == State::Waiting && i.next_ms > now) { i.next_ms = now; changed = true; }
+        changed
     }
     /// "3 voice notes written · 1 answer ready" for the items done and not yet told; marks them told.
     pub fn tell(&mut self) -> Option<String> {
-        let mut v = 0; let mut q = 0; let mut p = 0;
+        let mut v = 0; let mut q = 0; let mut p = 0; let mut f = 0;
         for i in self.items.iter_mut().filter(|i| i.state == State::Done && !i.told) {
             i.told = true;
-            match i.kind { Kind::Voice => v += 1, Kind::Question => q += 1, Kind::Photo => p += 1 }
+            match i.kind { Kind::Voice => v += 1, Kind::Question => q += 1, Kind::Photo => p += 1, Kind::File => f += 1 }
         }
         let mut parts = vec![];
         if v > 0 { parts.push(format!("{v} voice note{} written", if v == 1 { "" } else { "s" })); }
         if q > 0 { parts.push(format!("{q} answer{} ready", if q == 1 { "" } else { "s" })); }
         if p > 0 { parts.push(format!("{p} photo{} saved", if p == 1 { "" } else { "s" })); }
+        if f > 0 { parts.push(format!("{f} file{} sent", if f == 1 { "" } else { "s" })); }
         (!parts.is_empty()).then(|| parts.join(" · "))
     }
     /// "Waiting to send · 5 items" (waiting + sent but not done).

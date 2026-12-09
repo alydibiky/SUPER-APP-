@@ -33,6 +33,7 @@ pub mod ocr_pack;
 pub mod ocr_app;
 pub mod ink_read;
 pub mod phone_app;
+pub mod phone_inbox;
 pub mod shortcut;
 pub mod connections;
 pub mod ask_box;
@@ -1512,6 +1513,9 @@ pub fn run() {
             phone_app::phone_keep_view,
             phone_app::phone_keep_set,
             phone_app::phone_arrived,
+            phone_app::phone_arrived_open,
+            phone_app::phone_arrived_library,
+            phone_app::phone_arrived_save,
             ocr_app::ocr_view,
             ocr_app::ocr_download,
             ocr_app::ocr_pause_download,
