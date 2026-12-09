@@ -6,7 +6,80 @@ Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSO
 
 Branch `helper/hs2-hs5` (from `helper/pdf-handwriting` 4cde3df). Ali's picks HS2 + HS5, page lines HS-U1..U6, all OK.
 
-- ⏳ 1. Read the branch (ink.ts, PdfScreen read loop, sidecar `INK_READ`, mock-up HS2/HS5). Plan: one shared state module `app/desktop/src/inkState.ts` decides tag / card / "Turn into text" for every ink; the screen only draws what it says.
+- ✅ 1. Read the branch (ink.ts, PdfScreen read loop, sidecar `INK_READ`, mock-up HS2/HS5).
+- ✅ 2. Built: one shared state module `app/desktop/src/inkState.ts` decides tag / card / "Turn into text" for every ink; the screen (`PdfScreen.tsx`) and the two UI pieces (`InkTag.tsx`: tag + menu) only draw what it says. Commit 55fc0bf.
+- ✅ 3. Tests: vitest 375 passed / 1 skipped → **392 passed / 1 skipped** (+10 state, +7 UI); `tsc --noEmit` clean. Generator 10,000/10,000 (seed 4711) + held-out 10,000/10,000 (seed 8080123), 92 % different shapes; 2,500 per normal run. 7 broken versions all caught (30–153 of 2,500 each). PDF sidecar pytest 25 passed / 5 skipped (same as before; the 5 need the browser engine). No Rust changed, so cargo was not re-run (another session was using the one cargo slot).
+- ✅ 4. Screen check `app/desktop/scripts/shot_hs.cjs`: all checks pass, 0 page errors, no sideways scroll; 16 shots `docs/img/hs_{reading,cant,waiting,menu}_{light,dark}_{1280,390}.png`. Commit 9fb5c85.
+- ✅ 5. Lesson + handoff entry below.
+
+### HS2 + HS5 — handoff entry (for HANDOFF.md; the main session numbers it)
+
+**Done.** The PDF handwriting moments Ali picked (HS2 + HS5, HS-U1..U6), on `helper/hs2-hs5`:
+- HS-U1 a grey **Reading…** tag under the ink while it is read; it goes when the Handwritten card appears.
+- HS-U2 **Couldn't read · Type it · Try again**. Type it opens an empty card beside the same sentence (the card does not say "read by the AI"; the ink is saved as `read: "typed"`, kept by the sidecar). Try again reads it once more.
+- HS-U3 **Waiting for the Photos model · Turn it on**. Turn it on opens Models in the app. While ink waits, the screen looks at the Models desk every 8 s (it loads nothing); when a Photos model has come on since (downloaded, or loaded), the waiting ink is read by itself. A model that is there but won't load is not tried again and again.
+- HS-U4 a drawing gets no tag and no card.
+- HS-U5 right-click any ink (hold a finger on it on the phone) → **Turn into text** / Erase. Works on drawings, ink it couldn't read, ink from before, and ink whose card was deleted; off while it is being read or has its card. When Ali asks, "not writing" counts as "couldn't read" (he said it is writing).
+- HS-U6 the ink never changes (checked in every generator step and in the screen check); reading is the local Photos model only.
+
+**Numbers:** vitest 375 → 392 passed (1 skipped); generator 10,000/10,000 + held-out 10,000/10,000, 92 % shapes; 7/7 broken versions caught; pytest 25 passed / 5 skipped; screen check all pass at 1280/390 × light/dark.
+
+**Not done / open:**
+- Not measured on the real PX13 with the real Photos model (no laptop here). The preview plays the answers (`sa_ink_preview` in localStorage, preview only).
+- A drawing shows **Reading…** for the 1–3 s it is read: the app can't know it is a drawing before the model says so. Then the tag goes (HS-U4).
+- The mock-up's menu also showed "Change colour"; it was not in HS-U1..U6, so the menu has Turn into text + Erase only. Ask Ali if he wants it.
+- Long-press is wired (550 ms, finger only) but the screen check uses right-click; a real phone test waits for the phone app (Phase 3). Phones also send right-click on a long press.
+- No Arabic for the 8 new lines (English first, listed by `arabicLater()`).
+
+**Next:** the main session merges `helper/hs2-hs5` after the full test run and Ali's OK, numbers the lesson, and tests it on the PX13 with the Photos model on and off.
+
+### Lesson — "The small tag under your handwriting" (HS2 + HS5)
+
+**1. What we built and why.** Think of a waiter who takes your order: he nods ("got it, I'm on it"), and if the kitchen is closed he tells you, instead of just walking away. Before, the app was silent while the AI read Ali's handwriting, when it couldn't read it, and when the Photos model was off. Now a small tag under the ink says what is happening, and a right-click menu lets Ali ask "turn this into text" on purpose.
+The real explanation: every ink has a state (being read, couldn't read, waiting for the model, a drawing, has its card). **One function, `inkView`, decides what to show from that state**, so the tag, the card and the menu can never disagree, on any screen size.
+
+**2. Key code** (`app/desktop/src/inkState.ts`):
+```ts
+export function inkView(m: Mark, notes: Note[], l?: Live): InkView {
+  if (m.kind !== "ink") return { tag: null, card: false, canTurn: false };       // only ink gets a tag
+  if (notes.some((n) => n.ink === m.id))                                          // the card is there…
+    return { tag: null, card: true, canTurn: false };                             // …so the tag goes (HS-U1)
+  if (l?.s === "queued" || l?.s === "reading")
+    return { tag: "reading", card: false, canTurn: false };                       // "Reading…"
+  if (l?.s === "model_off") return { tag: "model_off", card: false, canTurn: true }; // "Waiting for the Photos model"
+  if (l?.s === "failed" || m.read === "cant_read")
+    return { tag: "cant_read", card: false, canTurn: true };                      // "Couldn't read · Type it · Try again"
+  return { tag: null, card: false, canTurn: true };                               // a drawing: nothing (HS-U4)
+}
+```
+- `m.read` is saved with the PDF (what the model said last time); `l` (live) is only what is happening now.
+- The order of the `if`s is the rule: the card wins over everything, then "reading", then the problems.
+
+**3. Safety.**
+- *Data:* nothing here changes or deletes ink. Only Erase removes ink (and its card). The generator checks after every step that each ink's strokes are unchanged.
+- *Privacy:* the picture of the ink goes only to the AI on the laptop (the Photos model); nothing is sent out.
+- *Not looping:* ink waiting for the model is not asked again and again; it waits until the Models desk shows a Photos model that wasn't ready before. Busy AI → it waits 5 s, 10 s, 20 s… (at most 6 tries), then says "Couldn't read" with Try again.
+- *No wrong claim:* a card Ali typed himself (Type it) does not say "Read from your handwriting by the AI".
+
+**4. How it looks:** `docs/img/hs_reading_light_1280.png`, `hs_cant_light_1280.png`, `hs_waiting_dark_390.png`, `hs_menu_dark_390.png`. Diagram:
+```
+ write ─► (pause) ─► Reading… ─┬─ text ─────────► Handwritten card (tag goes)
+                               ├─ not writing ──► nothing (a drawing)   ◄─ right-click: Turn into text
+                               ├─ can't read ───► Couldn't read · Type it · Try again
+                               └─ no model ─────► Waiting for the Photos model · Turn it on ─► (model on) ─► Reading…
+```
+
+**5. Practice task.** In `tests/inkState.test.ts`, add one more broken version: an `inkView` that forgets the card (swap the 2nd and 3rd `if`). Run `npx vitest run tests/inkState.test.ts` and see the generator catch it. Then undo.
+
+**6. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| state | الحالة | where something is now: reading, couldn't read, waiting… |
+| single source of truth | مصدر واحد للحقيقة | one place decides; every screen asks it |
+| context menu | القايمة اللي بتطلع بالكليك اليمين | the small menu on right-click / long-press |
+| long-press | ضغطة طويلة | holding a finger on the screen |
+| polling | السؤال كل شوية | asking again every few seconds (here: is the model on?) |
+| broken version (mutation) | نسخة مكسورة عن قصد | a wrong copy of the code, to prove the test catches it |
 
 ## Progress — PDF handwriting (live)
 
