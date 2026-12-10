@@ -26,9 +26,11 @@ const empty = typeof location !== "undefined" && new URLSearchParams(location.se
 const preview: Record<string, { st: ConnState; read: number }> = empty ? {} : { onedrive: { st: "reading", read: 1 }, gmail: { st: "reading", read: 14 } };
 const previewView = (): ConnView => ({
   rows: APPS.map((a) => { const p = preview[a.id]; const st = p?.st ?? "off"; return { app: a, state: st, scopes: scopes(a, st), today: { read: p?.read ?? 0, sent: [] } }; }),
-  ready: [],
+  ready: ["gmail"], // GG2: Gmail's sign-in is built (connections.rs READY)
 });
 
+/** GG2 preview: the guide finished → Gmail reads (the app asks Rust instead). */
+export function previewConnected(app: string, st: ConnState) { preview[app] = { st, read: 0 }; }
 export async function connView(today: string): Promise<ConnView> {
   if (inTauri()) return invoke<ConnView>("connections_view", { today });
   return previewView();

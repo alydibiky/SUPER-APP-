@@ -155,6 +155,12 @@ export function App() {
     if (g.feature) setFeature(g.feature);
     setPlace(g.place);
   };
+  // SH2: other screens ask to go somewhere (Settings → Phone link → Open in PDF / Ask about it)
+  useEffect(() => {
+    const on = (e: Event) => { const g = (e as CustomEvent<Go>).detail; if (g) goTo(g); };
+    window.addEventListener("sa-go", on);
+    return () => window.removeEventListener("sa-go", on);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
   /** A clear order is carried out (and written in the Organizer); anything else is a question: false. */
   const tryOrder = async (text: string): Promise<boolean> => {
     const o = understand(text, await listChats("").catch(() => []));

@@ -10,12 +10,13 @@ import {
   batches, CHOICES, mb, mBacks, mFile, mLastChoice, mOpenBack, mOuts, mPhotos, mSendAll, noteLine, outStep, tenths, wifiTenths,
   type Choice, type MBack, type MOuts,
   keptMb, lineKey, mAddVoice, mAsk, mChat, mChats, mKeep, mLibs, mPair, mQueue, mScan, pairWhyKey, type PairWhy, mSearch, mState, mVoices, queueStep, voiceStep, PREVIEW_CHATS_MB,
-  mShared, mSharedDrop, mSharedTake, sharedPlan, type MSharedList,
+  mShared, mSharedDrop, mSharedTake, sharedPlan, type MSharedList, sharedDests, lastDest, keepDest, type FileDest,
   type MChat, type MHit, type MLib, type MobileState, type MQItem, type MTurn, type MVoice,
 } from "./mobile";
 
 type Tab = "home" | "chats" | "voice" | "libs" | "photos" | "files";
 const CHOICE_ICON: Record<Choice, string> = { ask: "💬", report: "📄", library: "📚", save: "💾" };
+const DEST_ICON: Record<FileDest, string> = { pdf: "📄", library: "📚", transcriber: "🎙", ask: "💬", save: "💾" };
 const SITE_KEY = "sa_last_site";
 
 /** The waiting list's photos and files (PF8): one row per batch, one per file, and "Send all now on 4G". */
@@ -71,12 +72,17 @@ function SharedSheet({ list, lang, site, setSite, onDone }: {
 }) {
   const p = sharedPlan(list);
   const [choice, setChoice] = useState<Choice | null>(null);
+  // SH2: where the files go (only places every one of them may go; the last one used comes first)
+  const fileNames = list.items.filter((x) => !x.problem && x.kind !== "photo").map((x) => x.name);
+  const dests = sharedDests(fileNames);
+  const [dest, setDest] = useState<FileDest | null>(() => lastDest(fileNames) ?? dests[0] ?? null);
   const [oops, setOops] = useState("");
   useEffect(() => { if (p.needsSite) void mLastChoice(site).then((c) => setChoice((x) => x ?? c)); }, [site, p.needsSite]);
   const add = async () => {
     setOops("");
     try {
-      const got = p.take.length ? await mSharedTake(p.take, site, choice ?? "save") : [];
+      const got = p.take.length ? await mSharedTake(p.take, site, choice ?? "save", dest ?? "") : [];
+      if (dest && fileNames.length) keepDest(fileNames, dest);
       if (p.bad.length) await mSharedDrop(p.bad);         // the ones that can't be added: told above, then cleared
       if (p.needsSite) { try { localStorage.setItem(SITE_KEY, site.trim()); } catch { /* private mode */ } }
       onDone(got.length);
@@ -107,6 +113,16 @@ function SharedSheet({ list, lang, site, setSite, onDone }: {
           ))}
         </div>
         <span className="msub">{t(lang, "mb.remembers")}</span>
+      </>)}
+      {fileNames.length > 0 && dests.length > 0 && (<>
+        <span className="msub">{t(lang, "mb.sh.where")}</span>
+        <div className="mmenu" data-testid="mb-shared-dests">
+          {dests.map((d) => (
+            <button type="button" key={d} className={dest === d ? "on" : ""} onClick={() => setDest(d)} data-testid={`mb-shared-dest-${d}`}>
+              {DEST_ICON[d]} {t(lang, `mb.d.${d}` as const)}{lastDest(fileNames) === d && <span className="msub"> · {t(lang, "mb.d.last")}</span>}
+            </button>
+          ))}
+        </div>
       </>)}
       <div className="mshared-acts">
         <button type="button" className="gold" onClick={() => void add()} disabled={!p.take.length || (p.needsSite && (!choice || !site.trim()))} data-testid="mb-shared-add">{t(lang, "mb.sh.add", { n: p.take.length })}</button>

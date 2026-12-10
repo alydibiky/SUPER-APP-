@@ -143,6 +143,11 @@ export function arrivedActions(a: Arrived): { open: boolean; folder: boolean; li
 }
 export async function phoneArrivedOpen(id: string, folder: boolean): Promise<void> { if (inTauri()) await invoke("phone_arrived_open", { id, folder }); }
 export async function phoneArrivedLibrary(id: string, lib: string): Promise<void> { if (inTauri()) await invoke("phone_arrived_library", { id, lib }); }
+/** SH2: the phone's choice for this file ("pdf" | "ask" | …), read from the laptop's note on it. */
+export const arrivedDest = (a: Arrived): string => (a.kind === "file" ? ((a.note ?? "").split(":")[0] ?? "") : "");
+export async function phoneArrivedPdf(id: string): Promise<FileViewLike | null> { return inTauri() ? invoke<FileViewLike>("phone_arrived_pdf", { id }) : null; }
+export async function phoneArrivedAsk(id: string): Promise<void> { if (inTauri()) await invoke("phone_arrived_ask", { id }); }
+export type FileViewLike = { id: string; name: string } & Record<string, unknown>;
 export async function phoneArrivedSave(id: string): Promise<boolean> { return inTauri() ? invoke<boolean>("phone_arrived_save", { id }) : true; }
 
 // the combined page's example: chats 3.1 MB + Crane manuals 84.2 MB + Permits 9.6 MB = 96.9 MB

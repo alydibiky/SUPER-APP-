@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { cells, connDisconnect, connSending, connView, excelChoose, excelView, type Cell, type ConnRow, type ConnView, type ExcelView } from "./connections";
 import { t, type Key, type Lang } from "./i18n";
+import { errText, GmailGuide } from "./GmailGuide";
+import { gmailConnect } from "./gmail";
 
 const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const LOGO: Record<string, [string, string]> = { onedrive: ["X", "#0f7b3e"], gmail: ["G", "#c5221f"], outlook: ["O", "#0a64c2"], drive: ["D", "#1a73e8"], whatsapp: ["W", "#128c4a"] };
@@ -14,10 +16,15 @@ export function ConnectionsSection({ lang }: { lang: Lang }) {
   const [note, setNote] = useState<Record<string, string>>({});
   const [sure, setSure] = useState<string | null>(null);
   const [xl, setXl] = useState<ExcelView | null>(null);
+  const [guide, setGuide] = useState(false);
   useEffect(() => { connView(localDay()).then(setV).catch(() => {}); excelView().then(setXl).catch(() => {}); }, []);
   if (!v) return null;
   const say = (id: string, text: string) => setNote((n) => ({ ...n, [id]: text }));
-  const sending = (r: ConnRow, on: boolean) => connSending(r.app.id, on, localDay()).then((nv) => { setV(nv); say(r.app.id, t(lang, on ? "cn.sendOnDone" : "cn.sendOffDone")); }).catch(() => {});
+  const refresh = () => connView(localDay()).then(setV).catch(() => {});
+  // GG-U5: Gmail sending asks Google again (for send permission) before the switch turns on
+  const sending = (r: ConnRow, on: boolean) => (r.app.id === "gmail" && on && v.ready.includes("gmail")
+    ? (say(r.app.id, t(lang, "gm.sendAsk")), gmailConnect(true).then(() => refresh()).then(() => say(r.app.id, t(lang, "cn.sendOnDone"))).catch((e) => say(r.app.id, t(lang, "gm.notConnected", { e: errText(lang, e) }))))
+    : connSending(r.app.id, on, localDay()).then((nv) => { setV(nv); say(r.app.id, t(lang, on ? "cn.sendOnDone" : "cn.sendOffDone")); }).catch(() => {}));
   const disconnect = (r: ConnRow) => connDisconnect(r.app.id, localDay()).then((nv) => { setV(nv); setSure(null); say(r.app.id, t(lang, "cn.gone", { app: r.app.name, provider: r.app.provider })); }).catch(() => {});
   // WhatsApp can't read (U1): connected means "sending off", not "reading only"
   // X1–X5: Excel and files on OneDrive = the OneDrive folder on this laptop (no sign-in): its own card body
@@ -43,7 +50,7 @@ export function ConnectionsSection({ lang }: { lang: Lang }) {
     <p className="small cn-today" data-testid={"cn-today-" + r.app.id}>{t(lang, "cn.today", { n: r.today.read })} · {r.today.sent.length ? t(lang, "cn.sent", { list: r.today.sent.join(", ") }) : t(lang, "cn.sentNone")}</p>
   );
   const buttons = (r: ConnRow) => r.state === "off" ? (
-    <button className="gold" onClick={() => say(r.app.id, t(lang, "cn.notYet", { provider: r.app.provider }))} data-testid={"cn-connect-" + r.app.id}>{t(lang, r.app.reads ? "cn.connect" : "cn.connectSendOff")}</button>
+    <button className="gold" onClick={() => v.ready.includes(r.app.id) && r.app.id === "gmail" ? setGuide(true) : say(r.app.id, t(lang, "cn.notYet", { provider: r.app.provider }))} data-testid={"cn-connect-" + r.app.id}>{t(lang, r.app.reads ? "cn.connect" : "cn.connectSendOff")}</button>
   ) : sure === r.app.id ? (
     <span className="row wrap cn-sure" role="group">
       <span className="small">{t(lang, "cn.sure", { app: r.app.name })}</span>
@@ -78,12 +85,12 @@ export function ConnectionsSection({ lang }: { lang: Lang }) {
         </table></div>
       ) : (
         <div className="cn-cards">{v.rows.map((r) => r.app.id === "onedrive" ? folderCard(r) : (
-          <div className={"cn-card " + r.state} key={r.app.id} data-testid={"cn-card-" + r.app.id}>
+          <div className={"cn-card " + r.state + (r.app.id === "gmail" && guide && r.state === "off" ? " guiding" : "")} key={r.app.id} data-testid={"cn-card-" + r.app.id}>
             <div className="cn-top"><span className="cn-name"><Logo id={r.app.id} /> <b>{r.app.name}</b></span><span className={"cn-pill " + r.state}>{stateText(r)}</span></div>
             <p className="small"><b>{t(lang, "cn.reads")}</b> {t(lang, ("cn.r." + r.app.id) as Key)}</p>
             <p className="small"><b>{t(lang, "cn.sends")}</b> {t(lang, ("cn.s." + r.app.id) as Key)} <span className="cn-pill asks">{t(lang, "cn.asksFirst")}</span></p>
             {today(r)}
-            <div className="row wrap">{buttons(r)}</div>
+            {r.app.id === "gmail" && guide && r.state === "off" ? <GmailGuide lang={lang} onConnected={() => { setGuide(false); void refresh(); say("gmail", t(lang, "gm.connected")); }} onClose={() => setGuide(false)} /> : <div className="row wrap">{buttons(r)}</div>}
             {note[r.app.id] && <p className="small cn-note" role="status" data-testid={"cn-note-" + r.app.id}>{note[r.app.id]}</p>}
             <p className="small mute cn-priv">🔒 {t(lang, "cn.priv")} · {r.app.helper}{r.app.version ? " " + r.app.version : ""} ({r.app.licence})</p>
           </div>

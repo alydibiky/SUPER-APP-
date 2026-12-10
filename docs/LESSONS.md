@@ -5957,3 +5957,33 @@ skipping Fridays and Saturdays. (Answers: 14,250.00 EGP; Wednesday 2026-12-23.)
 - **Tests:** `app/engine/tests/cite_labels.rs`: Ali's exact case, label and claim examples, a generator (5 heading
   styles × 4 bodies × bold/plain; 10,000 + 10,000 HARD + held-out + fresh held-out: 0 wrong, 40/40 shapes). The old
   code fails 2 tests. Generator bug said openly: `Rng::range` includes its top end; fixed in the generator.
+
+## Lesson 135 — Signing in to Gmail without giving the app your password (تدخل على Gmail من غير ما تدّي البرنامج الباسورد)
+
+1. **What we built and why.** Analogy: a hotel key card. You show your ID at the front desk (Google's own page), and
+   the desk gives the app a card that opens only one door ("read email"), not your whole house. The app never sees
+   your password. Google needs to know the app first, so a one-time guide in Settings → Connections → Gmail walks Ali
+   through 6 steps in his Google Cloud (project, Gmail API, sign-in screen, publish, Desktop key, paste the Client ID
+   and secret), with a drawing of each Google page and the button circled. Then **Connect** opens Google's sign-in in
+   the browser; Google sends the answer back to the app on `127.0.0.1` (this computer only).
+2. **Key code** (`src-tauri/src/google.rs`, the exact parts; tested):
+   ```rust
+   let p = pkce(&random32()?);                         // secret word kept here, its fingerprint sent to Google
+   open(&auth_url(&id, &redirect, &["gmail.readonly"], &p.challenge, &state))?; // asks reading only
+   match parse_back(&request_line, &state) {           // only the answer to OUR question (same `state`)
+       Back::Code(c) => …,                             // swap it, proving it's us with p.verifier
+       Back::Refused(e) => return Err(…),              // Ali pressed Cancel: nothing kept
+       Back::NotOurs => continue,                      // another page or someone else's answer: ignored
+   }
+   let k = parse_keys(&answer, &asked)?;               // Google must give EXACTLY what was asked — more = refused
+   secrets.set("SuperApp/google/gmail", &refresh)?;    // the long key → Windows Credential Manager
+   ```
+3. **Safety:** the password is typed only on Google's page; the app asks reading only (sending is a separate switch
+   that asks Google again, and every email still asks Ali); the keys live in Windows Credential Manager, never in a
+   file; the app opens only the 6 guide pages and Google's sign-in (anything else is refused); an email being sent
+   can't grow extra lines (a hidden "Bcc:" in the subject is removed); Disconnect deletes the key.
+4. **How it looks:** `docs/img/gmail_guide_step1_*.png`, `gmail_guide_step6_*.png`, `gmail_connected_*.png` (light, dark, 1280, 390).
+5. **Practice task:** in `tests/google.rs`, `back_broken_rules_are_caught` turns off one rule at a time. Add a third
+   broken rule: "accept an answer with no state at all". Run `cargo test --test google` and watch the generator catch it.
+6. **Terms:** OAuth / تسجيل الدخول بتصريح محدود · scope (permission) / صلاحية · loopback 127.0.0.1 / الجهاز نفسه ·
+   PKCE / كلمة سر مؤقتة تثبت إن ده نفس البرنامج · refresh token / المفتاح الطويل · Credential Manager / خزنة ويندوز.

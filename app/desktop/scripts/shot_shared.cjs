@@ -1,6 +1,6 @@
 // Phone: Share › Super App (Task 26 screen, Ali 2026-12-10 "do what's best": the S5 photo sheet + one Add for files).
 // WhatsApp / Gallery / Files hand over 3 photos, a PDF and one too-big video; the sheet asks the site once and one
-// choice, adds the 4 good ones, clears the too-big one; "Don't add" clears all. 390 + 1280, light + dark.
+// choice, and (SH2) where the PDF goes, adds the 4 good ones, clears the too-big one; "Don't add" clears all. 390 + 1280, light + dark.
 // Usage: npm run dev (port 1420), then NODE_PATH=$(npm root -g) node scripts/shot_shared.cjs
 const { chromium } = require("playwright");
 (async () => {
@@ -40,6 +40,12 @@ for (const width of [390, 1280]) for (const scheme of ["light", "dark"]) for (co
   }
   await page.getByTestId("mb-shared-site").fill("Ahmadi GC-15");
   await page.getByTestId("mb-shared-choice-report").click();
+  // SH2: the PDF asks where it goes: Open in PDF · Library · Ask about it · Just save, the first one picked
+  const dests = await page.getByTestId("mb-shared-dests").innerText();
+  for (const d of ["Open in PDF", "Library", "Ask about it", "Just save"]) if (!dests.includes(d)) fail(`${tag}: place ${d} missing: ${dests}`);
+  if (dests.includes("Transcriber")) fail(`${tag}: Transcriber offered for a PDF`);
+  if (!(await page.getByTestId("mb-shared-dest-pdf").getAttribute("class"))?.includes("on")) fail(`${tag}: Open in PDF not picked first`);
+  await page.getByTestId("mb-shared-dest-library").click();
   if ((await page.getByTestId("mb-shared-add").innerText()) !== "Add 4") fail(`${tag}: Add count`);
   await page.screenshot({ path: `${out}/mobile_shared_${tag}.png`, fullPage: true });
   await page.getByTestId("mb-shared-add").click();

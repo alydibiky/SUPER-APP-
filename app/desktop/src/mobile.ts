@@ -161,7 +161,7 @@ export function outStep(o: MOut): OutKey {
 }
 
 /** What the laptop did with a batch (its note) as a line on the phone. */
-export type NoteKey = "mb.nReport" | "mb.nLibrary" | "mb.nLibraryFailed" | "mb.nSaved" | "mb.nNoModel" | "mb.nReportFailed";
+export type NoteKey = "mb.nReport" | "mb.nLibrary" | "mb.nLibraryFailed" | "mb.nSaved" | "mb.nNoModel" | "mb.nReportFailed" | "mb.nPdf" | "mb.nAsk" | "mb.nTranscriber" | "mb.nSavedFailed";
 export function noteLine(note: string): { key: NoteKey; f: string } | null {
   const n = (note ?? "").trim();
   if (!n) return null;
@@ -171,7 +171,11 @@ export function noteLine(note: string): { key: NoteKey; f: string } | null {
   if (kind === "report" && f.endsWith("|library_failed")) return { key: "mb.nLibraryFailed", f: f.slice(0, -"|library_failed".length) };
   if (kind === "report") return { key: "mb.nReport", f };
   if (kind === "library") return { key: "mb.nLibrary", f };
+  if (kind === "saved" && /\|(library|transcriber)_failed$/.test(f)) return { key: "mb.nSavedFailed", f: f.replace(/\|(library|transcriber)_failed$/, "") };
   if (kind === "saved") return { key: "mb.nSaved", f };
+  if (kind === "pdf") return { key: "mb.nPdf", f };
+  if (kind === "ask") return { key: "mb.nAsk", f };
+  if (kind === "transcriber") return { key: "mb.nTranscriber", f };
   return { key: "mb.nReportFailed", f: "" };
 }
 
@@ -273,8 +277,38 @@ let pvShared: MSharedList = (() => {
   return { skipped: 0, items: [] };
 })();
 export async function mShared(): Promise<MSharedList> { return inTauri() ? invoke("mobile_shared") : { ...pvShared, items: [...pvShared.items] }; }
-export async function mSharedTake(ids: string[], site: string, choice: string): Promise<string[]> {
-  if (inTauri()) return invoke("mobile_shared_take", { ids, site, choice });
+/** SH2 (Ali's OK 2026-12-10): the kind of a file by its name's ending — the same rule as phone_inbox.rs `file_kind`. */
+export type FileDest = "pdf" | "library" | "transcriber" | "ask" | "save";
+export function fileKind(name: string): "pdf" | "audio" | "doc" | "other" {
+  const e = (name.includes(".") ? name.slice(name.lastIndexOf(".") + 1) : "").toLowerCase();
+  if (e === "pdf") return "pdf";
+  if (["opus", "ogg", "m4a", "mp3", "wav", "aac", "amr", "flac", "3gp"].includes(e)) return "audio";
+  if (["doc", "docx", "txt", "md", "rtf", "odt", "xls", "xlsx", "csv", "ppt", "pptx"].includes(e)) return "doc";
+  return "other";
+}
+/** Where a file of this kind may go (first = offered first) — the same lists as phone_inbox.rs `file_dests`. */
+export function fileDests(name: string): FileDest[] {
+  switch (fileKind(name)) {
+    case "pdf": return ["pdf", "library", "ask", "save"];
+    case "audio": return ["transcriber", "ask", "save"];
+    case "doc": return ["library", "ask", "save"];
+    default: return ["ask", "save"];
+  }
+}
+/** The places every one of these files may go (in the first file's order); "save" always. */
+export function sharedDests(names: string[]): FileDest[] {
+  if (!names.length) return [];
+  return fileDests(names[0]).filter((d) => names.every((n) => fileDests(n).includes(d)));
+}
+const DEST_KEY = (names: string[]) => "sa_file_dest_" + [...new Set(names.map(fileKind))].sort().join("+");
+/** The last place used for files of these kinds (SH-U2: offered first next time). */
+export function lastDest(names: string[]): FileDest | null {
+  try { const d = localStorage.getItem(DEST_KEY(names)) as FileDest | null; return d && sharedDests(names).includes(d) ? d : null; } catch { return null; }
+}
+export function keepDest(names: string[], d: FileDest) { try { localStorage.setItem(DEST_KEY(names), d); } catch { /* private mode */ } }
+
+export async function mSharedTake(ids: string[], site: string, choice: string, dest = ""): Promise<string[]> {
+  if (inTauri()) return invoke("mobile_shared_take", { ids, site, choice, dest });
   const got = pvShared.items.filter((x) => ids.includes(x.id));
   if (!got.length || got.some((x) => x.problem)) throw new Error("bad_id");
   const ph = got.filter((x) => x.kind === "photo");

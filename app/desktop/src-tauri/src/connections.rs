@@ -226,6 +226,9 @@ impl KeyStore for NoKeys {
     fn remove(&mut self, _app: &str) {}
 }
 
+/// The apps whose sign-in is built (GG2: Gmail).
+pub const READY: [&str; 1] = ["gmail"];
+
 /// The screen's view: the five apps, and whether each one's sign-in is built yet (`ready`).
 #[derive(Debug, Clone, Serialize)]
 pub struct ConnView { pub rows: Vec<Row>, pub ready: Vec<&'static str> }
@@ -233,9 +236,11 @@ pub struct ConnView { pub rows: Vec<Row>, pub ready: Vec<&'static str> }
 pub struct ConnDesk(pub std::sync::Mutex<Connections>);
 impl ConnDesk {
     pub fn start(file: Option<PathBuf>) -> Self { Self(std::sync::Mutex::new(Connections::open(file, Box::new(NoKeys)))) }
+    /// GG2: with the real key store (Gmail's sign-in is built).
+    pub fn start_with(file: Option<PathBuf>, keys: Box<dyn KeyStore>) -> Self { Self(std::sync::Mutex::new(Connections::open(file, keys))) }
     fn view(&self, today: &str) -> ConnView {
         let mut c = self.0.lock().unwrap_or_else(|e| e.into_inner());
-        ConnView { rows: c.view(today), ready: vec![] }
+        ConnView { rows: c.view(today), ready: READY.to_vec() }
     }
 }
 

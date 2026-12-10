@@ -2,10 +2,11 @@
 // Off: one button. On: ready line, route, the Windows network steps, "Pair a phone" → QR + 6-digit code that
 // changes every 60 s → the phone asks → 4 emojis + Allow / Refuse → the paired phones, each with Remove… (asks first).
 import { useEffect, useState } from "react";
-import { phoneAnswer, phoneArrived, phoneCancel, phoneKeepSet, phoneKeepView, phoneOn, phonePair, phoneRemove, phoneView, whenText, type Arrived, type KeepView, type PhoneView } from "./phone";
+import { phoneAnswer, phoneArrived, phoneCancel, phoneKeepSet, phoneKeepView, phoneOn, phonePair, phoneRemove, phoneView, whenText, type Arrived, type KeepView, type PhoneView, arrivedDest, phoneArrivedAsk, phoneArrivedPdf } from "./phone";
 import { arrivedActions, mmss, phoneArrivedLibrary, phoneArrivedOpen, phoneArrivedSave, phoneBarKey } from "./phone";
 import { libraryList, type LibView } from "./library";
 import { mb, noteLine, tenths } from "./mobile";
+import { queuePdfOpen, type FileView } from "./pdf";
 import { t, type Lang } from "./i18n";
 
 export function PhoneSection({ lang }: { lang: Lang }) {
@@ -142,7 +143,9 @@ export function PhoneSection({ lang }: { lang: Lang }) {
                     {note && <span className="mute small" dir="auto"> · {t(lang, note.key, { f: note.f })}</span>}</span>
                   <span className={"tag " + (a.state === "done" ? "t-ok" : "t-dl")}>{a.state === "arriving" ? t(lang, "phone.photosOf", { count: a.count ?? 0, n: a.n ?? 0 }) : a.state === "copies" ? t(lang, "phone.copies") : t(lang, "pm.state.done")}</span>
                   <span className="arracts">
-                    {can.open && <button type="button" className="gold" onClick={() => run(phoneArrivedOpen(a.id, false))} data-testid="arr-open">{t(lang, "phone.open")}</button>}
+                    {arrivedDest(a) === "pdf" && <button type="button" className="gold" onClick={() => run(phoneArrivedPdf(a.id).then((f) => { if (f) queuePdfOpen(f as unknown as FileView); window.dispatchEvent(new CustomEvent("sa-go", { detail: { place: "all", feature: "pdf" } })); }))} data-testid="arr-pdf">{t(lang, "phone.openPdf")}</button>}
+                    {arrivedDest(a) === "ask" && <button type="button" className="gold" onClick={() => run(phoneArrivedAsk(a.id).then(() => { window.dispatchEvent(new CustomEvent("sa-go", { detail: { place: "chat" } })); }))} data-testid="arr-ask">{t(lang, "phone.askAbout")}</button>}
+                    {can.open && <button type="button" className={arrivedDest(a) === "pdf" || arrivedDest(a) === "ask" ? "" : "gold"} onClick={() => run(phoneArrivedOpen(a.id, false))} data-testid="arr-open">{t(lang, "phone.open")}</button>}
                     {can.folder && <button type="button" onClick={() => run(phoneArrivedOpen(a.id, true))} data-testid="arr-folder">{t(lang, "phone.openFolder")}</button>}
                     {can.library && libs.length > 0 && (toLib === a.id
                       ? <select aria-label={t(lang, "phone.pickLib")} defaultValue="" onChange={(e) => { setToLib(null); if (e.target.value) run(phoneArrivedLibrary(a.id, e.target.value), t(lang, "phone.added")); }} data-testid="arr-libpick">

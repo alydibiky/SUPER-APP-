@@ -109,7 +109,9 @@ pub fn sweep(dir: &Path, now: std::time::SystemTime) {
 /// Put the chosen items into the waiting list. Photos go as ONE batch with the site and the choice (like the photo
 /// sheet); PDFs and other files go one by one (like "+ Pick a file"). Everything is checked BEFORE anything is
 /// added, so a refusal adds nothing. Added items leave the inbox; refused ones stay so Ali can try again.
-pub fn take(dir: &Path, core: &mut PhoneCore, ids: &[String], site: &str, choice: &str, now: u64) -> Result<Vec<String>, &'static str> {
+pub fn take(dir: &Path, core: &mut PhoneCore, ids: &[String], site: &str, choice: &str, now: u64) -> Result<Vec<String>, &'static str> { take_to(dir, core, ids, site, choice, "", now) }
+/// SH2: the same, with where the files go (`dest`: "" = not asked, the laptop keeps them in Phone/Files).
+pub fn take_to(dir: &Path, core: &mut PhoneCore, ids: &[String], site: &str, choice: &str, dest: &str, now: u64) -> Result<Vec<String>, &'static str> {
     if ids.is_empty() { return Err("empty"); }
     if ids.iter().any(|i| !valid_id(i)) { return Err("bad_id"); }
     let mut seen = std::collections::HashSet::new();
@@ -131,7 +133,7 @@ pub fn take(dir: &Path, core: &mut PhoneCore, ids: &[String], site: &str, choice
         out.extend(core.add_photos(&photos, site, choice, now)?);
     }
     for (name, bytes) in &files {
-        out.push(core.add_file(name, bytes, now)?);
+        out.push(core.add_file_to(name, bytes, dest, now)?);
     }
     remove(dir, ids);
     Ok(out)

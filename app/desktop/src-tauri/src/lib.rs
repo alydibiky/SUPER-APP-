@@ -29,6 +29,10 @@ pub mod library_meaning;
 pub mod transcriber_app;
 pub mod transcriber_desk;
 pub mod jais_engine;
+/// GG2: Gmail sign-in (Google's desktop way, PKCE + 127.0.0.1) and read-only reading.
+pub mod google;
+/// GG2: Gmail keys in Windows Credential Manager, the browser sign-in, the real mailbox.
+pub mod gmail_desk;
 pub mod chat_exports;
 pub mod speaker_pack;
 pub mod ocr_pack;
@@ -1462,7 +1466,9 @@ pub fn run() {
             app.manage(recipe());
             shortcut_app::setup(app, recipe.clone(), data.clone());
             // Connections (Ali's OK U1–U9): which apps are connected, reading only or sending (always asks)
-            app.manage(connections::ConnDesk::start(data.as_ref().map(|d| d.join("connections.json"))));
+            let secrets = gmail_desk::system_secrets();
+            app.manage(connections::ConnDesk::start_with(data.as_ref().map(|d| d.join("connections.json")), Box::new(gmail_desk::GoogleKeys(secrets.clone()))));
+            app.manage(Arc::new(gmail_desk::GmailDesk::new(data.clone().unwrap_or_default(), secrets)));
             // the Attune link (Ali's AT-U1…U6): rules, ask cards, what waits for the phone to pull
             app.manage(attune_link::AttuneDesk::open(data.as_ref().map(|d| d.join("attune.json"))));
             // Attune's questions answered by the laptop's model, one at a time, only while the engine is idle
@@ -1652,6 +1658,7 @@ pub fn run() {
             excel_folder::excel_view,
             excel_folder::excel_choose,
             excel_folder::excel_open,
+            gmail_desk::gmail_view, gmail_desk::gmail_tick, gmail_desk::gmail_open, gmail_desk::gmail_save_client, gmail_desk::gmail_connect,
             connections::connections_sending,
             connections::connections_disconnect,
             support_desk::support_view,
@@ -1679,7 +1686,7 @@ pub fn run() {
             phone_app::phone_keep_view,
             phone_app::phone_keep_set,
             phone_app::phone_arrived,
-            phone_app::phone_arrived_open,
+            phone_app::phone_arrived_open, phone_app::phone_arrived_pdf, phone_app::phone_arrived_ask,
             phone_app::phone_arrived_library,
             phone_app::phone_arrived_save,
             ocr_app::ocr_view,

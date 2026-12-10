@@ -203,10 +203,10 @@ fn inbox(app: &tauri::AppHandle, s: &App) -> PathBuf {
     share_in::to_json(&items, skipped)
 }
 /// Add the shared items to the waiting list, through the same core calls as `mobile_photos` / `mobile_file`.
-#[tauri::command] fn mobile_shared_take(app: tauri::AppHandle, s: St, ids: Vec<String>, site: String, choice: String) -> Result<Vec<String>, String> {
+#[tauri::command] fn mobile_shared_take(app: tauri::AppHandle, s: St, ids: Vec<String>, site: String, choice: String, dest: Option<String>) -> Result<Vec<String>, String> {
     let dir = inbox(&app, &s);
     let mut c = s.core.lock().unwrap();
-    share_in::take(&dir, &mut c, &ids, &site, &choice, now_ms()).map_err(str::to_string)
+    share_in::take_to(&dir, &mut c, &ids, &site, &choice, dest.as_deref().unwrap_or(""), now_ms()).map_err(str::to_string)
 }
 /// "Don't add": the app's copies are removed (Ali's originals in the other app are not touched).
 #[tauri::command] fn mobile_shared_drop(app: tauri::AppHandle, s: St, ids: Vec<String>) { share_in::remove(&inbox(&app, &s), &ids) }

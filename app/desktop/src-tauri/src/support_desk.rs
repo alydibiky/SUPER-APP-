@@ -222,16 +222,18 @@ pub fn support_view(desk: tauri::State<'_, SupportDesk>, conn: tauri::State<'_, 
     desk.0.view(&day_before(&today), &c)
 }
 #[tauri::command]
-pub fn support_fetch(desk: tauri::State<'_, SupportDesk>, conn: tauri::State<'_, crate::connections::ConnDesk>, bell: tauri::State<'_, DraftBell>, today: String) -> Result<usize, String> {
+pub fn support_fetch(desk: tauri::State<'_, SupportDesk>, conn: tauri::State<'_, crate::connections::ConnDesk>, gm: tauri::State<'_, Arc<crate::gmail_desk::GmailDesk>>, bell: tauri::State<'_, DraftBell>, today: String) -> Result<usize, String> {
     let mut c = conn.0.lock().unwrap_or_else(|e| e.into_inner());
-    let n = desk.0.fetch(&mut c, &mut NoMail, &today)?;
+    let mut mail = crate::gmail_desk::GmailMail { secrets: gm.secrets.clone(), http: Box::new(crate::google::Web) };
+    let n = desk.0.fetch(&mut c, &mut mail, &today)?;
     bell.0.ring();
     Ok(n)
 }
 #[tauri::command]
-pub fn support_decide(desk: tauri::State<'_, SupportDesk>, conn: tauri::State<'_, crate::connections::ConnDesk>, id: String, act: String, text: Option<String>, today: String) -> Result<Value, String> {
+pub fn support_decide(desk: tauri::State<'_, SupportDesk>, conn: tauri::State<'_, crate::connections::ConnDesk>, gm: tauri::State<'_, Arc<crate::gmail_desk::GmailDesk>>, id: String, act: String, text: Option<String>, today: String) -> Result<Value, String> {
     let mut c = conn.0.lock().unwrap_or_else(|e| e.into_inner());
-    desk.0.decide(&mut c, &mut NoMail, &id, &act, text, &today)
+    let mut mail = crate::gmail_desk::GmailMail { secrets: gm.secrets.clone(), http: Box::new(crate::google::Web) };
+    desk.0.decide(&mut c, &mut mail, &id, &act, text, &today)
 }
 /// Ali opened a card: the AI stops writing it (SU drafts: "cancel if Ali opens the card").
 #[tauri::command]

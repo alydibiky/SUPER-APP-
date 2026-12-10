@@ -975,3 +975,32 @@ span.wd { cursor: default; }
 .md-table tr:last-child td { border-block-end: 0; }
 .md-table .al-r { text-align: end; } .md-table .al-c { text-align: center; }
 .md.result { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* GG2: Connect Gmail guide (checklist + a drawing of each Google step, the button circled) */
+.cn-card.guiding { grid-column: 1 / -1; }
+.gm-guide { container-type: inline-size; display: flex; flex-direction: column; gap: 8px; border-top: 1px dashed var(--line); padding-top: 8px; }
+.gm-head { justify-content: space-between; gap: 6px; }
+.gm-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.gm-now { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.gm-now p { margin: 0; }
+.gm-pic { width: 100%; max-width: 360px; height: auto; }
+.gm-frame { fill: var(--card, #fff); stroke: var(--line); }
+.gm-bar { fill: var(--soft, rgba(127,127,127,.12)); }
+.gm-dot { fill: var(--mute); opacity: .5; }
+.gm-title { font: 600 13px "IBM Plex Sans", system-ui, sans-serif; fill: var(--ink); }
+.gm-small { font: 10.5px "IBM Plex Sans", system-ui, sans-serif; fill: var(--mute); }
+.gm-field { fill: none; stroke: var(--line); }
+.gm-btn { fill: #1a73e8; }
+.gm-btntext { font: 600 11px "IBM Plex Sans", system-ui, sans-serif; fill: #fff; }
+.gm-ring { fill: none; stroke: var(--acc); stroke-width: 3; }
+.gm-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.gm-list li button { text-align: start; padding: 3px 4px; min-height: 28px; color: var(--ink); text-decoration: none; }
+.gm-list li.at button { font-weight: 600; }
+.gm-list li.done .gm-n { background: var(--okg); }
+.gm-n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--acc); color: var(--onacc); font-size: 11px; font-weight: 700; margin-inline-end: 4px; }
+.gm-keys { display: flex; flex-direction: column; gap: 6px; }
+.gm-keys label { display: flex; flex-direction: column; gap: 3px; }
+.gm-keys input { font: 13px ui-monospace, monospace; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--ink); min-width: 0; }
+.gm-connect { border: 1px solid var(--acc); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.gm-connect p { margin: 0; }
+.gm-later { align-self: flex-start; }
+@container (min-width: 560px) { .gm-two { grid-template-columns: minmax(0, 1fr) minmax(200px, 240px); } }

@@ -61,7 +61,9 @@ pub struct Batch {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
-pub struct InFile { pub id: String, pub name: String, pub path: String, pub bytes: u64, pub added_ms: u64 }
+pub struct InFile { pub id: String, pub name: String, pub path: String, pub bytes: u64, pub added_ms: u64,
+    /// SH2: where Ali sent it from the phone ("save" for older phones and older lists)
+    #[serde(default)] pub dest: String }
 
 /// What the photo and file arms need from the app (the report printer and the library); tests give stand-ins.
 pub trait Makers {
@@ -71,6 +73,35 @@ pub trait Makers {
     fn to_library(&self, lib: &str, pdf: &Path, old: Option<i64>) -> Result<i64, String>;
     /// a picture model is installed (PF2: "Ask about it")
     fn picture_model(&self) -> bool;
+    /// SH2: a voice or audio file sent "to the Transcriber"
+    fn to_transcriber(&self, _path: &Path) -> Result<(), String> { Err("not_yet".into()) }
+}
+
+/// SH2 library for files sent from the phone (photos have "Sites").
+pub const PHONE_FILES: &str = "From the phone";
+
+/// SH2 (Ali's OK 2026-12-10): what kind of file it is, by its name's ending (the same rule as mobile.ts `fileKind`).
+pub fn file_kind(name: &str) -> &'static str {
+    let e = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+    match e.as_str() {
+        "pdf" => "pdf",
+        "opus" | "ogg" | "m4a" | "mp3" | "wav" | "aac" | "amr" | "flac" | "3gp" => "audio",
+        "doc" | "docx" | "txt" | "md" | "rtf" | "odt" | "xls" | "xlsx" | "csv" | "ppt" | "pptx" => "doc",
+        _ => "other",
+    }
+}
+/// The places a file of this kind may go, the first is offered first (the same list as mobile.ts `fileDests`).
+pub fn file_dests(name: &str) -> &'static [&'static str] {
+    match file_kind(name) {
+        "pdf" => &["pdf", "library", "ask", "save"],
+        "audio" => &["transcriber", "ask", "save"],
+        "doc" => &["library", "ask", "save"],
+        _ => &["ask", "save"],
+    }
+}
+/// The place asked, when this kind of file may go there; else "save" (an older phone sends none: never refused).
+pub fn file_dest(name: &str, asked: &str) -> &'static str {
+    file_dests(name).iter().find(|d| **d == asked).copied().unwrap_or("save")
 }
 
 /// What the bytes are: an image the report can show (JPEG, PNG, WebP, GIF), else None.
@@ -187,7 +218,7 @@ impl Inbox {
     }
 
     /// One file → Phone/Files.
-    pub fn file(&self, id: &str, name: &str, bytes: &[u8], now: u64) -> Result<Value, &'static str> {
+    pub fn file(&self, id: &str, name: &str, bytes: &[u8], dest: &str, mk: &dyn Makers, now: u64) -> Result<Value, &'static str> {
         if bytes.is_empty() { return Err("empty"); }
         if bytes.len() > MAX_FILE { return Err("too_big"); }
         let mut list = self.files();
@@ -196,9 +227,18 @@ impl Inbox {
         let path = unique(&dir, &safe_name(base_name(name), "File"), &|p| p.exists() || used.contains(&p.to_string_lossy().to_lowercase()));
         write_atomic(&path, bytes).map_err(|_| "not_saved")?;
         let fname = path.file_name().and_then(|x| x.to_str()).unwrap_or("File").to_string();
-        list.push(InFile { id: id.into(), name: fname.clone(), path: path.to_string_lossy().into(), bytes: bytes.len() as u64, added_ms: now });
+        let dest = file_dest(&fname, dest);
+        list.push(InFile { id: id.into(), name: fname.clone(), path: path.to_string_lossy().into(), bytes: bytes.len() as u64, added_ms: now, dest: dest.into() });
         self.keep_files(&list).map_err(|_| "not_saved")?;
-        Ok(json!({ "got": "full", "note": format!("saved:{fname}") }))
+        // SH2: the choice made on the phone, done now (the file is saved either way)
+        let note = match dest {
+            "library" => match mk.to_library(PHONE_FILES, &path, None) { Ok(_) => format!("library:{PHONE_FILES}"), Err(_) => format!("saved:{fname}|library_failed") },
+            "transcriber" => match mk.to_transcriber(&path) { Ok(()) => format!("transcriber:{fname}"), Err(_) => format!("saved:{fname}|transcriber_failed") },
+            "pdf" => format!("pdf:{fname}"),
+            "ask" => format!("ask:{fname}"),
+            _ => format!("saved:{fname}"),
+        };
+        Ok(json!({ "got": "full", "note": note }))
     }
 }
 
