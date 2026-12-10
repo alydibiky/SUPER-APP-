@@ -490,6 +490,15 @@ pub fn trim_history(h: &[Msg], limit: usize) -> Vec<Msg> {
     out
 }
 
+/// One question to the engine on `port` with these exact messages: the answer's text (tool-call text removed), or
+/// Err "stopped" (cancelled), "empty", "engine_…". Nothing leaves this computer (127.0.0.1).
+pub fn ask_port(port: u16, model: &str, msgs: &[Msg], max_tokens: u32, cancel: &AtomicBool) -> Result<String, String> {
+    let a = stream::chat(port, model, msgs, Some(max_tokens), cancel, &mut |_| {}).map_err(|e| format!("engine_{e:?}"))?;
+    if a.finish == "stopped_by_you" || cancel.load(Ordering::SeqCst) { return Err("stopped".into()); }
+    let t = superapp_engine::agent::text_calls(&a.text).0;
+    if t.trim().is_empty() { Err("empty".into()) } else { Ok(t.trim().to_string()) }
+}
+
 impl ChatDesk {
     pub fn with_store(store: ChatStore) -> Self {
         Self {
@@ -1549,6 +1558,25 @@ impl ChatDesk {
             let cancel = AtomicBool::new(false);
             stream::chat(port, &model, &msgs, Some(max_tokens), &cancel, &mut |_| {}).map_err(|e| format!("engine_{e:?}"))
                 .map(|a| superapp_engine::agent::text_calls(&a.text).0)
+        })();
+        self.busy.store(false, Ordering::SeqCst);
+        out
+    }
+
+    /// Support drafts and Attune questions: these exact messages (the caller built them; no history, no memory,
+    /// no files, nothing saved), only while the engine is idle. `job_text` picks the model the way a chat would
+    /// (an Arabic email gets the Arabic writer). Err: "busy" (the chat or another helper is answering),
+    /// "not_ready" (engine off or starting), "no_model", "stopped" (cancelled), "empty", "engine_…".
+    pub fn ask_msgs(&self, host: &EngineHost, desk: &ModelsDesk, job_text: &str, msgs: &[Msg], max_tokens: u32, cancel: &AtomicBool) -> Result<String, String> {
+        if self.busy.swap(true, Ordering::SeqCst) { return Err("busy".into()); }
+        let out = (|| {
+            let port = host.port().filter(|_| host.status().state == "ready").ok_or("not_ready")?;
+            let job = format!("{:?}", detect(job_text, false).job);
+            let engine = host.models();
+            let loaded: Vec<(String, &str, Option<u64>)> = engine.iter().map(|m| (m.id.clone(), m.state, m.size_mb)).collect();
+            let model = desk.view_for(&loaded, host.budget_mb(), host.reserve_mb, None).plans.into_iter().find(|p| p.job == job).and_then(|p| p.model).ok_or("no_model")?;
+            if !engine.iter().any(|m| m.id == model && m.state == "loaded") && !host.load(&model).ok { return Err("no_model".to_string()); }
+            ask_port(port, &model, msgs, max_tokens, cancel)
         })();
         self.busy.store(false, Ordering::SeqCst);
         out

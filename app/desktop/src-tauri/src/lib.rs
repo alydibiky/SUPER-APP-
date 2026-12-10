@@ -39,6 +39,7 @@ pub mod shortcut;
 pub mod connections;
 pub mod support_desk;
 pub mod attune_link;
+pub mod local_model;
 pub mod action_gate;
 pub mod excel_folder;
 pub mod winname;
@@ -1429,9 +1430,17 @@ pub fn run() {
             app.manage(connections::ConnDesk::start(data.as_ref().map(|d| d.join("connections.json"))));
             // the Attune link (Ali's AT-U1…U6): rules, ask cards, what waits for the phone to pull
             app.manage(attune_link::AttuneDesk::open(data.as_ref().map(|d| d.join("attune.json"))));
+            // Attune's questions answered by the laptop's model, one at a time, only while the engine is idle
+            let bell = local_model::Bell::default();
+            app.manage(attune_link::AnswerBell(bell.clone()));
+            attune_link::start_answerer(app.handle().clone(), bell);
             // the support helper (Ali's SU-U1…U5): the board's state stays in the app's folder; Gmail only through Connections
             if let Some(script) = support_desk::find_board(exe_dir.clone()) {
                 app.manage(support_desk::SupportDesk(support_desk::Support::new(code_tool::python(), script, data.as_ref().map(|d| d.join("support.json")))));
+                // drafts by the laptop's model: one card at a time, only while the engine is idle; never sent by themselves
+                let bell = local_model::Bell::default();
+                app.manage(support_desk::DraftBell(bell.clone()));
+                support_desk::start_drafter(app.handle().clone(), bell);
             }
             {
                 // the phone's chats, voice notes (→ the Transcriber) and offline copy (chats + chosen libraries)
@@ -1614,6 +1623,8 @@ pub fn run() {
             support_desk::support_fetch,
             support_desk::support_decide,
             support_desk::support_move,
+            support_desk::support_open,
+            support_desk::support_draft,
             support_desk::support_stop,
             support_desk::support_approve,
             attune_link::attune_view,
