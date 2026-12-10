@@ -5631,3 +5631,48 @@ we can't see.)
 - free space / المساحة الفاضية
 - restart (close and open again by itself) / يقفل ويفتح تاني لوحده
 - atomic write (.part then rename) / كتابة يا كلها يا مفيش
+
+## Lesson 123 — The AI talks, the calculator weighs (الـ AI بيتكلم، والآلة الحاسبة هي اللي بتوزن)
+
+**1. What we built and why.** *Analogy:* at the weighbridge, the driver can say "about 50 tons", but the ticket is
+printed by the scale. *Real:* the helper built `calc.py` (Task 28): exact unit conversions (t, kN, bar, psi, hp…),
+Egypt working days (Friday + Saturday weekend, official holidays) and EGP money (VAT 14 %, to the piaster). Today it
+became a tool the model can call: "calc", one short sentence in, the exact answer out. The answer shows in the chat
+as "🧮 50 t = 490.3325 kN · ✓ checked" and is never folded away. If calc doesn't understand, it says so; it never
+guesses. Also packed into the Windows app, with its tests run on that Python in every build.
+
+**2. The key code** (`app/sidecar/calc/calc.py`, the door the app uses):
+```python
+def run(req):
+    text = req.get("text")
+    if not isinstance(text, str) or not text.strip() or len(text) > 2000:
+        return {"ok": False, "refused": "bad_request"}      # nothing to weigh
+    r = ask(text, today)                                      # the helper's exact code (Fraction / Decimal)
+    if r.get("kind") == "unknown":
+        return {"ok": False, "refused": "unknown"}           # never a guess
+    return {"ok": True, "answer": r["answer"], "value": _plain(r["value"])}  # "196133/400", "12500.00": no float
+```
+
+**3. Safety.** No float anywhere (0.1 can't be stored exactly; money would drift by piasters). The helper runs with
+`-I` (Python ignores anything planted in the user's folders) and one line at a time, stopped if it hangs (40 s).
+A test checks that 2,500 generated questions give through the door exactly what calc gives directly.
+While packing it, a pack test showed two libraries (fsrs, tzdata, for flashcards) had no Windows file in the lock:
+added with PyPI's checksums, which match our kept copies byte for byte.
+
+**4. How it looks:**
+```
+You: How many kN is a 50 t load?
+▸ ✓ 1 step
+🧮 50 t = 490.3325 kN · ✓ checked        ← the calculator's line, always visible
+AI: About 490 kN (it uses standard gravity, 9.80665).
+```
+
+**5. Practice task.** Run `echo '{"text":"VAT on 12,500 EGP"}' | python -I app/sidecar/calc/calc.py` and check the gross
+by hand: 12,500 × 1.14. Then try `{"text":"10 working days after 2026-12-09"}` and count the days on a calendar,
+skipping Fridays and Saturdays. (Answers: 14,250.00 EGP; Wednesday 2026-12-23.)
+
+**6. New terms.**
+- tool call (the AI asks code to do a job) / الـ AI بيطلب من الكود يعمل حاجة
+- exact (fraction / decimal, no rounding drift) / دقيق بالظبط
+- lock file (exact versions + checksums) / ملف بيثبّت النسخ
+- checksum (SHA-256, a file's fingerprint) / بصمة الملف

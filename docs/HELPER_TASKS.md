@@ -6,6 +6,57 @@ phone app, photos and files, Connections, the code box line-end fix, your Tasks 
 listed for your task. The phone code (`app/phonelink/`, `phone_app.rs`, `MobileApp.tsx`, `mobile.ts`, `app/mobile/`)
 belongs to the main session, **except for Tasks 33–36 (Phase 3), which Ali gave to the helper on 2026-12-09**.
 
+## Status (main session, 2026-12-10) — READ THIS FIRST
+- **Merged into `main`** (all tests green; one Windows build for the lot): `helper/tasks-33-36`, `helper/hs2-hs5`
+  (+ `pdf-handwriting`), `helper/skills-screen`, `helper/attune-support` (Part 1, the support helper) and
+  `helper/tasks-25-32` up to Task 25's 667f050. Thank you. Your lessons were numbered **110–118** in `docs/LESSONS.md`
+  (HELPER_NOTES says which is which). **Start every new branch from the latest `main`**, and before you push, merge the
+  latest `main` into your branch (it moved a lot today).
+- **Your Task 32 bug is fixed on `main`** (WhatsApp zip names Windows refuses): `chat_export.safe_part` / `safe_rel`,
+  the same rule as the phone. The generator also found a 2nd bug (a ":" anywhere in the first part dropped the file);
+  fixed. Your failing test passes now; don't change it.
+- **Done by the main session today, don't redo:** Task 26's phone screen ("📥 Shared with Super App" in
+  `MobileApp.tsx`, the S5 photo sheet + one Add); Task 28 wired in (the model's `calc` tool, `MathsHelper::find_calc`,
+  packed for Windows, calc tests run on the packed Python); Task 29 picks built (IN3 drive choice + WZ3 "Next: …");
+  every answer's steps now fold like Claude's (results, Undo lines and failures stay shown); fsrs + tzdata added to
+  the Windows lock.
+- Ali said "do what's best" for the waiting picks: MOCKUPS.md (2026-12-10 row) says what was chosen for him.
+- Next for you, in order: **Tasks 48–52** below.
+
+## Tasks 48–52 (2026-12-10)
+
+## Task 48 — Finish Task 25: the picture model, and an options page for Ali
+Branch `helper/picture-model` (from `main`). Finish the measure (InternVL3-2B, the 2B re-time on the quiet machine),
+then write the result table in HELPER_NOTES (right answers / 30, median seconds, peak MB, licence, file size), and make
+`mockups/picture_model_options.html` (the usual page rules: checkbox + note per option, sticky "Copy my picks" bar,
+light + dark, 1280 + 390, English only). Each option shows the "Ask about it" photo answer screen with a REAL answer
+the model gave on one of your 30 test pictures (no invented answers). Mark one **Recommended**, say why in one line.
+Don't publish it and don't change the app.
+
+## Task 49 — Finish Task 32: the rest of the Windows-only sweep
+Branch `helper/windows-sweep-2` (from `main`). The office_pages re-run and the desktop check you had pending. Same rules
+as Task 32: a real bug gets a failing test and a note naming the fix (the main session fixes it in the one shared
+place); a test rule that only fails because of the test machine is fixed openly. Report before → after numbers.
+
+## Task 50 — Attune link (AT-U1 … AT-U6), Part 2 of `helper/attune-support`
+Continue on `helper/attune-support` (merge the latest `main` into it first). Build exactly the combined page Ali OK'd
+(AT-U1–U6: W3 tasks + budgets + receipts, H1 the paired encrypted link, P1 no public users now, A3 rules set once).
+Engine + tests first (10,000 + held-out, broken versions caught); screens in light + dark, 1280 + 390, English only;
+lesson + HANDOFF-style entry in HELPER_NOTES. Attune itself is not in this session: build only the Super App side and
+a stand-in, and say plainly what needs the real Attune.
+
+## Task 51 — Strength test: Egyptian / formal Arabic answers (PLAN Phase 1 item; measure only)
+Branch `helper/strength-arabic`. Like Task 27 for maths: a generator of Arabic questions with known right answers
+(dates, numbers, Ali's crane-work words, Egyptian vs formal, mixed Arabic/English, HARD mode), a grader by code, and the
+honest pass rate per model with the scripted stand-in model (the real models run on the PX13 later). Nothing in the
+app changes. Report the share of different shapes (aim ≥ 60 %).
+
+## Task 52 — Options page: the phone app's Settings screen (Phase 3; mock-ups only)
+The phone app has no Settings yet (that's why U5 wasn't done). `mockups/phone_settings_options.html`: 4–6 options for
+where Settings lives and what's in it (pairing / forget this laptop, Wi-Fi-only rule, storage used, theme, about +
+licences), each drawn at 390 px light + dark with the real numbers the phone shows today (`mobile.ts` preview).
+Recommended marked. Don't publish; the main session publishes it in Ali's account.
+
 ## Status (main session, 2026-12-09, midday)
 - Your 5 options pages are published and Ali answered: fleet "I won't do cranes now"; quotes, customers, dashboard
   saved for later (don't build them); Connections OK'd and **built** (Settings → Connections).
