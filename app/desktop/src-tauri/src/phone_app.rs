@@ -541,7 +541,14 @@ impl Host for AppHost {
     /// AT-U2: Attune's own channel on this paired phone → the Attune link's rules (attune_link.rs)
     fn handle_attune(&self, _phone_id: &str, body: serde_json::Value) -> serde_json::Value {
         match self.app.as_ref().and_then(|a| a.try_state::<crate::attune_link::AttuneDesk>()) {
-            Some(d) => d.with(|l| l.handle(&body)),
+            Some(d) => {
+                let out = d.with(|l| l.handle_at(&body, now_ms()));
+                // a new question for the laptop's model: wake the answerer (it answers when the engine is idle)
+                if out.get("answer").is_some() && out["again"] == false {
+                    if let Some(b) = self.app.as_ref().and_then(|a| a.try_state::<crate::attune_link::AnswerBell>()) { b.0.ring(); }
+                }
+                out
+            }
             None => serde_json::json!({ "refused": "attune_off" }),
         }
     }

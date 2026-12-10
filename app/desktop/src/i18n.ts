@@ -2287,6 +2287,13 @@ const EN = {
   "sup.cancel": "Cancel",
   "sup.write": "Write your reply",
   "sup.writeDraft": "Write a draft with the AI",
+  "sup.myself": "Write it myself",
+  "sup.ai.queued": "The AI writes a draft when the laptop is free",
+  "sup.ai.writing": "Writing a draft…",
+  "sup.ai.done": "Draft by the AI · code checked its numbers and promises · nothing is sent until you press Send",
+  "sup.ai.needs_you": "Draft needs you: {why}",
+  "sup.queuedNote": "✓ The AI will write a draft when the laptop is free.",
+  "sup.err.not_a_draft": "Only a new question in Drafts can get an AI draft.",
   "sup.askClaude": "Ask Claude",
   "sup.approve": "Save as approved answer",
   "sup.moveTo": "Move to…",
@@ -2361,6 +2368,14 @@ const EN = {
   "at.noAsks": "Nothing waiting for you.",
   "at.waiting": "{n} ready for the phone · {d} delivered",
   "at.err.link_off": "The link is stopped. Turn it on first.",
+  "at.q.title": "Questions from Attune · {n} answered",
+  "at.q.how": "Your laptop's model answers them one at a time, when it is free. Only the question's words go to it: Attune can't search your files.",
+  "at.q.none": "No questions from Attune yet.",
+  "at.q.writing": "Writing…",
+  "at.q.waiting": "Waiting: your laptop is busy",
+  "at.q.answered": "Answered",
+  "at.q.failed": "Couldn't answer",
+  "at.q.count": "{n} waiting",
 } as const;
 
 export type Key = keyof typeof EN;

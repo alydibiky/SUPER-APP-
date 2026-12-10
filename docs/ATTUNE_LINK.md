@@ -34,7 +34,9 @@ Bodies (amounts are strings with exactly 2 decimals and thousands commas, in EGP
 - `budget`: `{"name","currency":"EGP","total","spent_before","receipts":[{"label","amount"}],"spent_now","left"}`.
   Code checks before the card is shown **and** before it goes: `spent_before + Σ receipts = spent_now` and
   `total − spent_now = left`, in whole piastres. A wrong sum (e.g. from the model) is refused with the right numbers.
-- `ask_model`: `{"question"}` — a question for the laptop's own model (the answer is not built yet).
+- `ask_model`: `{"question"}` — a question for the laptop's own model. Only the `question` words go to the model
+  (any other field is ignored; Attune can't search Ali's files, libraries, chats or memory). Answered once per id by
+  the laptop's model, one at a time, only while its engine is idle.
 
 ## Requests on `superapp/attune/1`
 | request body | answer |
@@ -42,7 +44,9 @@ Bodies (amounts are strings with exactly 2 decimals and thousands commas, in EGP
 | `{"op":"pull"}` | `{"items":[msg, …]}` — ready items, oldest first, at most 20 |
 | `{"op":"got","ids":["t-1",…]}` | `{"delivered":n}` — each id marked delivered once, never offered again |
 | `{"op":"send","msg":{…}}` (Attune → laptop: `ask_model` or a `task`) | `{"got":"q-1","again":false}`; a copy sent again answers `"again":true` and is not done twice |
-| any request while the link is stopped | `{"refused":"link_off"}` |
+| `send` of an `ask_model` | the same, plus `"answer"`: `{"id","state":"answered","text"}` (a copy sent again gets the stored answer, the model is not asked twice), `{"id","state":"writing"}`, `{"id","state":"busy","text":"Your laptop is busy; I'll answer when it's free."}` (engine busy/off, or no answer within 60 s; it still waits and is answered later) or `{"id","state":"failed","text":…}` |
+| `{"op":"answer","id":"q-1"}` | the same `answer` object; `{"refused":"no_question"}` for an id the laptop never got |
+| any request while the link is stopped | `{"refused":"link_off"}` (and no question is answered while it is stopped) |
 
 ## Rules (AT-U3)
 Tasks: go by themselves · ask · off. Budgets and receipts: ask · off (never by themselves). One switch stops the link.

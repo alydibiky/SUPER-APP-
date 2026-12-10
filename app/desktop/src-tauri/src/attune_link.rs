@@ -10,6 +10,9 @@
 //!   from Attune (questions for the laptop's model, tasks) are taken once by id.
 //! - AT-U4 P1: only Ali's paired devices (the phone link decides); nothing for other users.
 //!
+//! - ask_model: Attune's questions are answered by the laptop's own model (`local_model`, idle only), each id once;
+//!   only the question's words go to the model (Attune can't search Ali's files). Busy or off → BUSY_LINE.
+//!
 //! The format: `superapp_phonelink::attune::Msg` (v1), spec in docs/ATTUNE_LINK.md.
 
 use serde::{Deserialize, Serialize};
@@ -140,6 +143,62 @@ pub struct Link {
     pub got: Vec<Msg>,
     pub seen: Seen,
     pub n: u64,
+    /// Attune's questions for the laptop's model, each answered once (by id)
+    #[serde(default)]
+    pub questions: Vec<Question>,
+}
+
+// ------------------------------------------------------------------------------------------------ questions (ask_model)
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum QState { Waiting, Writing, Answered, Failed }
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Question {
+    pub id: String,
+    /// only the question's words (what Ali typed in Attune), nothing else from the message
+    pub question: String,
+    /// when the laptop got it (ms)
+    pub got: u64,
+    pub state: QState,
+    #[serde(default)]
+    pub answer: String,
+    /// times the model was asked (1 when it answered at once; the engine being busy doesn't count)
+    #[serde(default)]
+    pub asks: u32,
+    /// why it is still waiting ("busy", "not_ready", …)
+    #[serde(default)]
+    pub wait: String,
+    #[serde(default)]
+    pub answered: Option<u64>,
+}
+
+/// What Attune is told while the laptop can't answer yet (busy, engine off, or past the limit).
+pub const BUSY_LINE: &str = "Your laptop is busy; I'll answer when it's free.";
+pub const FAILED_LINE: &str = "Your laptop couldn't answer this one. Ask it again in the Super App.";
+/// A question not answered within this time gets BUSY_LINE (it still waits and is answered later).
+pub const BUSY_AFTER_MS: u64 = 60_000;
+pub const QUESTION_MAX: usize = 2_000;
+pub const ANSWER_TOKENS: u32 = 600;
+
+/// The model's instructions for an Attune question. Attune can't search Ali's files, libraries, chats or memory
+/// (the research table: "Attune can't search your files unless you allow it"), so only the question goes.
+pub const ATTUNE_SYSTEM: &str = "You are the assistant on Ali's laptop. Ali asked this from the Attune app on his phone. \
+From Attune you can't see his files, libraries, chats or memory: answer from general knowledge only, and if the question \
+needs his files, say he can ask it in the Super App on the laptop. Answer in the same language and dialect he writes in \
+(Egyptian Arabic gets Egyptian Arabic, English gets English). Be short. Never invent numbers, names, prices or facts; \
+if you are not sure, say so.";
+
+/// The exact messages for one question: the instructions and the question's words. Nothing else.
+pub fn question_msgs(question: &str) -> Vec<superapp_engine::stream::Msg> {
+    use superapp_engine::stream::Msg as M;
+    vec![M { role: "system".into(), content: ATTUNE_SYSTEM.into() }, M { role: "user".into(), content: question.into() }]
+}
+
+/// The words of an ask_model body: `question` only (any other field is ignored), trimmed and capped.
+pub fn question_text(body: &Value) -> String {
+    let q = body.get("question").and_then(|v| v.as_str()).unwrap_or("").trim();
+    q.chars().take(QUESTION_MAX).collect()
 }
 
 impl Link {
@@ -218,16 +277,59 @@ impl Link {
     }
 
     /// One item from Attune (a question for the laptop's model, or a task Ali made there): taken once by id.
-    pub fn from_attune(&mut self, m: Msg) -> Result<bool, &'static str> {
+    pub fn from_attune(&mut self, m: Msg) -> Result<bool, &'static str> { self.from_attune_at(m, 0) }
+
+    pub fn from_attune_at(&mut self, m: Msg, now: u64) -> Result<bool, &'static str> {
         if !self.rules.on { return Err("link_off"); }
         attune::check_from_attune(&m)?;
         if !self.seen.take(&m.id) { return Ok(false); }
+        if m.kind == Kind::AskModel {
+            self.questions.push(Question { id: m.id.clone(), question: question_text(&m.body), got: now, state: QState::Waiting,
+                answer: String::new(), asks: 0, wait: String::new(), answered: None });
+        }
         self.got.push(m);
         Ok(true)
     }
 
-    /// The Attune channel's requests (from the phone link): pull · got · send.
-    pub fn handle(&mut self, body: &Value) -> Value {
+    /// The next question for the model (oldest first), now "writing", with its exact messages. None while the
+    /// link is stopped or nothing waits. One at a time: nothing new while one is being written.
+    pub fn take_question(&mut self) -> Option<(String, Vec<superapp_engine::stream::Msg>)> {
+        if !self.rules.on || self.questions.iter().any(|q| q.state == QState::Writing) { return None; }
+        let q = self.questions.iter_mut().filter(|q| q.state == QState::Waiting).min_by_key(|q| q.got)?;
+        q.state = QState::Writing;
+        Some((q.id.clone(), question_msgs(&q.question)))
+    }
+
+    /// The model's result for a question taken with `take_question`. Ok: answered, once (a second answer for the same
+    /// id is refused). Err "busy" / "not_ready" / …: waits again (tried later). Err "stopped" / "empty": failed, with
+    /// FAILED_LINE. Returns true when this call stored the answer.
+    pub fn put_answer(&mut self, id: &str, r: Result<String, String>, now: u64) -> bool {
+        let Some(q) = self.questions.iter_mut().find(|q| q.id == id) else { return false };
+        if q.state != QState::Writing { return false; }
+        match r {
+            Ok(t) if !t.trim().is_empty() => { q.asks += 1; q.answer = t.trim().to_string(); q.state = QState::Answered; q.answered = Some(now); q.wait.clear(); true }
+            Err(e) if crate::local_model::is_wait(&e) => { q.state = QState::Waiting; q.wait = e; false }
+            _ => { q.asks += 1; q.answer = FAILED_LINE.into(); q.state = QState::Failed; q.answered = Some(now); true }
+        }
+    }
+
+    /// What Attune gets for a question id: the stored answer (the same every time), or BUSY_LINE when the engine
+    /// is busy/off or the question waited past BUSY_AFTER_MS, else "writing".
+    pub fn answer_of(&self, id: &str, now: u64) -> Option<Value> {
+        let q = self.questions.iter().find(|q| q.id == id)?;
+        Some(match q.state {
+            QState::Answered => json!({ "id": q.id, "state": "answered", "text": q.answer }),
+            QState::Failed => json!({ "id": q.id, "state": "failed", "text": q.answer }),
+            _ if !q.wait.is_empty() || now.saturating_sub(q.got) >= BUSY_AFTER_MS => json!({ "id": q.id, "state": "busy", "text": BUSY_LINE }),
+            _ => json!({ "id": q.id, "state": "writing" }),
+        })
+    }
+
+    /// The Attune channel's requests (from the phone link): pull · got · send · answer.
+    pub fn handle(&mut self, body: &Value) -> Value { self.handle_at(body, 0) }
+
+    /// The same, with the laptop's clock (ms) for the busy limit.
+    pub fn handle_at(&mut self, body: &Value, now: u64) -> Value {
         if !self.rules.on { return json!({ "refused": "link_off" }); }
         match body.get("op").and_then(|v| v.as_str()) {
             Some("pull") => json!({ "items": self.ready().into_iter().take(20).cloned().collect::<Vec<_>>() }),
@@ -236,8 +338,23 @@ impl Link {
                 json!({ "delivered": ids.iter().filter(|i| self.delivered(i)).count() })
             }
             Some("send") => match serde_json::from_value::<Msg>(body.get("msg").cloned().unwrap_or(Value::Null)) {
-                Ok(m) => { let id = m.id.clone(); match self.from_attune(m) { Ok(first) => json!({ "got": id, "again": !first }), Err(e) => json!({ "refused": e }) } }
+                Ok(m) => {
+                    let id = m.id.clone();
+                    match self.from_attune_at(m, now) {
+                        Ok(first) => {
+                            let mut v = json!({ "got": id, "again": !first });
+                            // a question: its answer as it stands (a resend gets the stored answer)
+                            if let Some(a) = self.answer_of(&id, now) { v["answer"] = a; }
+                            v
+                        }
+                        Err(e) => json!({ "refused": e }),
+                    }
+                }
                 Err(_) => json!({ "refused": "bad_message" }),
+            },
+            Some("answer") => match body.get("id").and_then(|v| v.as_str()).and_then(|id| self.answer_of(id, now)) {
+                Some(a) => a,
+                None => json!({ "refused": "no_question" }),
             },
             _ => json!({ "refused": "bad_op" }),
         }
@@ -248,7 +365,9 @@ impl Link {
 pub struct AttuneDesk { pub file: Option<PathBuf>, pub link: std::sync::Mutex<Link> }
 impl AttuneDesk {
     pub fn open(file: Option<PathBuf>) -> Self {
-        let link = file.as_ref().and_then(|f| std::fs::read(f).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        let mut link: Link = file.as_ref().and_then(|f| std::fs::read(f).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        // a question that was being written when the app closed waits again (answered once, later)
+        for q in link.questions.iter_mut().filter(|q| q.state == QState::Writing) { q.state = QState::Waiting; }
         AttuneDesk { file, link: std::sync::Mutex::new(link) }
     }
     pub fn with<T>(&self, f: impl FnOnce(&mut Link) -> T) -> T {
@@ -258,12 +377,43 @@ impl AttuneDesk {
         out
     }
     pub fn view(&self) -> Value {
-        self.with(|l| json!({ "rules": l.rules, "asks": l.asks(), "ready": l.ready().len(), "delivered": l.out.iter().filter(|o| o.state == OutState::Delivered).count(),
+        self.with(|l| json!({ "rules": l.rules, "asks": l.asks(),
+            "questions": l.questions.iter().rev().take(20).collect::<Vec<_>>(),
+            "answered": l.questions.iter().filter(|q| q.state == QState::Answered).count(),
+            "waiting": l.questions.iter().filter(|q| matches!(q.state, QState::Waiting | QState::Writing)).count(), "ready": l.ready().len(), "delivered": l.out.iter().filter(|o| o.state == OutState::Delivered).count(),
             "counts": { "tasks": l.out.iter().filter(|o| o.msg.kind == Kind::Task && o.state != OutState::NotSent).count(),
                         "budgets": l.out.iter().filter(|o| o.msg.kind == Kind::Budget && o.state != OutState::NotSent).count(),
                         "receipts": l.out.iter().filter(|o| o.msg.kind == Kind::Receipt && o.state != OutState::NotSent).count() } }))
     }
 }
+
+/// One waiting question answered by the laptop's model (the desk is not locked while the model writes).
+/// Returns the id when an answer was stored.
+pub fn answer_one(desk: &AttuneDesk, model: &dyn crate::local_model::Model, now: &dyn Fn() -> u64) -> Option<String> {
+    let (id, msgs) = desk.with(|l| l.take_question())?;
+    let job_text = msgs.last().map(|m| m.content.clone()).unwrap_or_default();
+    let r = model.ask(&job_text, &msgs, ANSWER_TOKENS, &std::sync::atomic::AtomicBool::new(false));
+    let stored = desk.with(|l| l.put_answer(&id, r, now()));
+    stored.then_some(id)
+}
+
+/// The background answerer: Attune's questions one at a time, only while the engine is idle. Wakes when a question
+/// arrives (rung by the phone link) or every 20 s.
+pub fn start_answerer(app: tauri::AppHandle, bell: crate::local_model::Bell) {
+    std::thread::spawn(move || {
+        use tauri::{Emitter, Manager};
+        let model = crate::local_model::AppModel(app.clone());
+        let now = || std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+        loop {
+            bell.wait(std::time::Duration::from_secs(20));
+            let Some(desk) = app.try_state::<AttuneDesk>() else { continue };
+            while let Some(id) = answer_one(&desk, &model, &now) { let _ = app.emit("attune_changed", json!({ "answered": id })); }
+        }
+    });
+}
+
+/// Rings the answerer (a question came in over the Attune channel).
+pub struct AnswerBell(pub crate::local_model::Bell);
 
 #[tauri::command]
 pub fn attune_view(desk: tauri::State<'_, AttuneDesk>) -> Value { desk.view() }

@@ -60,3 +60,22 @@ describe("ask cards", () => {
     expect(arabicLater()).toEqual(expect.arrayContaining(keys));
   });
 });
+
+describe("Attune questions answered by the laptop's model", () => {
+  it("lists the last answers with a count", async () => {
+    const { AttuneQuestions } = await import("../src/AttuneSection");
+    const { qState } = await import("../src/attune");
+    resetPreview();
+    const v = await atView();
+    expect(v.answered).toBe(v.questions!.filter((q) => q.state === "answered").length);
+    expect(v.waiting).toBe(v.questions!.filter((q) => q.state === "waiting" || q.state === "writing").length);
+    const h = text(renderToStaticMarkup(createElement(AttuneQuestions, { lang: "en", qs: v.questions!, answered: v.answered!, waiting: v.waiting! })));
+    expect(h).toContain("Questions from Attune · 3 answered");
+    expect(h).toContain("1 waiting");
+    expect(h).toContain("Attune can't search your files");
+    expect(h).toContain("A crane lifts and moves a load sideways");
+    expect(qState(v.questions![0])).toBe("at.q.waiting");
+    expect(text(renderToStaticMarkup(createElement(AttuneQuestions, { lang: "en", qs: [], answered: 0, waiting: 0 })))).toContain("No questions from Attune yet.");
+    expect(STRINGS.en["at.q.title"]).toContain("{n}");
+  });
+});

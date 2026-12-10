@@ -114,13 +114,16 @@ impl<H: Host> ProtocolHandler for Handler<H> {
     }
 }
 
+/// AT-U2: the one check for the Attune channel: only a phone Ali paired (and not removed) is answered.
+pub fn attune_allowed(devices: &crate::pairing::Devices, peer: &[u8; 32]) -> bool { devices.is_paired(peer) }
+
 impl<H: Host> Handler<H> {
     async fn one(&self, peer: [u8; 32], send: &mut SendStream, recv: &mut RecvStream) -> Result<(), String> {
         match read_msg(recv).await? {
             Msg::Pair { name, qr, code, seal } if !self.attune => self.pair(peer, name, qr, code, seal, send, recv).await,
             Msg::Req { body } if self.attune => {
                 // AT-U2: only a phone Ali paired; Attune has no address of its own on the Wi-Fi
-                if !self.state.devices.lock().unwrap().is_paired(&peer) {
+                if !attune_allowed(&self.state.devices.lock().unwrap(), &peer) {
                     return write_msg(send, &Msg::NotPaired).await;
                 }
                 let now = self.host.now_ms();

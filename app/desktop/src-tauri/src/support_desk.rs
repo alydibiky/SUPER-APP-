@@ -8,6 +8,10 @@
 //!   its 20 OKs is `approve_by_rule`, and both are taken once by `take_approval` (one approval = one exact email).
 //!   If the send fails the card goes back (board.py `unsend`), so nothing is counted that didn't go.
 //!
+//! - drafts by the AI: a new question's card is queued; `start_drafter` lets the laptop's model write it, one card
+//!   at a time, only while the engine is idle (`local_model`), and board.py checks it (drafts.py) before Ali sees
+//!   it. A draft is never sent by itself.
+//!
 //! Gmail's own sign-in is not built yet (Connections U9: its registration first), so `NoMail` is used and the board
 //! says "Connect Gmail (reading only) in Settings → Connections". Tests use fake inboxes only.
 
@@ -16,7 +20,8 @@ use serde_json::{json, Value};
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::Stdio;
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 /// Where the mail comes from and goes to. The real one is Gmail through the Connections helper (workspace-mcp).
 pub trait Mail: Send {
@@ -41,6 +46,8 @@ pub struct Support {
     pub mem: Mutex<Value>,
     /// the support address the replies come from
     pub from: String,
+    /// the card the model is writing now, and its stop flag (Ali opening that card stops it)
+    pub writing: Mutex<Option<(String, Arc<AtomicBool>)>>,
 }
 
 fn empty() -> Value { json!({ "emails": {}, "order": [], "answers": {} }) }
@@ -48,7 +55,7 @@ fn empty() -> Value { json!({ "emails": {}, "order": [], "answers": {} }) }
 impl Support {
     pub fn new(python: PathBuf, script: PathBuf, file: Option<PathBuf>) -> Self {
         let st = file.as_ref().and_then(|f| std::fs::read(f).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_else(empty);
-        Support { python, script, file, mem: Mutex::new(st), from: "support@attune".into() }
+        Support { python, script, file, mem: Mutex::new(st), from: "support@attune".into(), writing: Mutex::new(None) }
     }
 
     /// One call to board.py with the current state; the new state is kept only when it answered ok.
@@ -122,6 +129,85 @@ impl Support {
     }
 }
 
+/// What one drafting step did (for the worker and the tests).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Drafted {
+    /// nothing queued
+    Nothing,
+    /// the engine is busy or off: the card waits in the queue
+    Wait(String),
+    /// done | needs_you | hard | cancelled, and how many times the model was asked
+    Card { id: String, state: String, asks: u32 },
+}
+
+pub const DRAFT_TOKENS: u32 = 700;
+
+impl Support {
+    /// One queued card: the model writes the draft (board.py built the messages), code checks it (board.py
+    /// `draft_done` → drafts.check), one rewrite with the exact problem told, else "Draft needs you". Never sends:
+    /// a draft is text on a card; Send stays Ali's press (`decide`). One card at a time.
+    pub fn draft_one(&self, model: &dyn crate::local_model::Model) -> Result<Drafted, String> {
+        let job = self.call(json!({ "cmd": "draft_next" }))?;
+        let Some(id) = job["id"].as_str().map(String::from) else { return Ok(Drafted::Nothing) };
+        let stop = Arc::new(AtomicBool::new(false));
+        *self.writing.lock().unwrap_or_else(|e| e.into_inner()) = Some((id.clone(), stop.clone()));
+        let job_text = job["messages"][1]["content"].as_str().unwrap_or("").to_string();
+        let mut msgs = crate::local_model::msgs_of(&job["messages"]);
+        let mut asks = 0;
+        let out = loop {
+            if stop.load(Ordering::SeqCst) { break Ok(Drafted::Card { id: id.clone(), state: "cancelled".into(), asks }); }
+            asks += 1;
+            let text = match model.ask(&job_text, &msgs, DRAFT_TOKENS, &stop) {
+                Ok(t) => t,
+                Err(e) if e == "stopped" || stop.load(Ordering::SeqCst) => break Ok(Drafted::Card { id: id.clone(), state: "cancelled".into(), asks }),
+                Err(e) if crate::local_model::is_wait(&e) => { self.call(json!({ "cmd": "draft_wait", "id": id }))?; break Ok(Drafted::Wait(e)); }
+                Err(_) => String::new(), // "empty": the model had nothing: HARD (Needs you + Ask Claude)
+            };
+            let done = self.call(json!({ "cmd": "draft_done", "id": id, "text": text }))?;
+            match done["state"].as_str().unwrap_or("") {
+                "fix" => { msgs = crate::local_model::msgs_of(&done["messages"]); }
+                st => break Ok(Drafted::Card { id: id.clone(), state: st.to_string(), asks }),
+            }
+        };
+        *self.writing.lock().unwrap_or_else(|e| e.into_inner()) = None;
+        out
+    }
+
+    /// Ali opened a card: if the model is writing it, it stops now; a queued one is not written (board.py
+    /// `draft_cancel`). He can ask again with "Write a draft with the AI".
+    pub fn open(&self, id: &str) -> Result<Value, String> {
+        if let Some((w, stop)) = self.writing.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+            if w == id { stop.store(true, Ordering::SeqCst); }
+        }
+        self.call(json!({ "cmd": "draft_cancel", "id": id }))
+    }
+
+    pub fn queued(&self) -> usize {
+        let st = self.mem.lock().unwrap_or_else(|e| e.into_inner());
+        st["emails"].as_object().map(|o| o.values().filter(|c| c["ai"]["state"] == "queued").count()).unwrap_or(0)
+    }
+}
+
+/// The background writer: one card at a time, only while the engine is idle; when it is busy or off the card
+/// waits and is tried again later. Wakes when rung (new emails, "Write a draft with the AI") or every 20 s.
+pub fn start_drafter(app: tauri::AppHandle, bell: crate::local_model::Bell) {
+    std::thread::spawn(move || {
+        use tauri::{Emitter, Manager};
+        let model = crate::local_model::AppModel(app.clone());
+        loop {
+            bell.wait(std::time::Duration::from_secs(20));
+            let Some(desk) = app.try_state::<SupportDesk>() else { continue };
+            // nothing queued, engine busy (tried again in 20 s) or the helper failed: wait for the next round
+            while let Ok(Drafted::Card { id, state, .. }) = desk.0.draft_one(&model) {
+                let _ = app.emit("support_changed", json!({ "id": id, "state": state }));
+            }
+        }
+    });
+}
+
+/// Rings the drafter (new emails were sorted, or Ali asked for a draft again).
+pub struct DraftBell(pub crate::local_model::Bell);
+
 pub struct SupportDesk(pub Support);
 
 /// Yesterday for the DS1 card is the screen's date minus one day.
@@ -136,14 +222,26 @@ pub fn support_view(desk: tauri::State<'_, SupportDesk>, conn: tauri::State<'_, 
     desk.0.view(&day_before(&today), &c)
 }
 #[tauri::command]
-pub fn support_fetch(desk: tauri::State<'_, SupportDesk>, conn: tauri::State<'_, crate::connections::ConnDesk>, today: String) -> Result<usize, String> {
+pub fn support_fetch(desk: tauri::State<'_, SupportDesk>, conn: tauri::State<'_, crate::connections::ConnDesk>, bell: tauri::State<'_, DraftBell>, today: String) -> Result<usize, String> {
     let mut c = conn.0.lock().unwrap_or_else(|e| e.into_inner());
-    desk.0.fetch(&mut c, &mut NoMail, &today)
+    let n = desk.0.fetch(&mut c, &mut NoMail, &today)?;
+    bell.0.ring();
+    Ok(n)
 }
 #[tauri::command]
 pub fn support_decide(desk: tauri::State<'_, SupportDesk>, conn: tauri::State<'_, crate::connections::ConnDesk>, id: String, act: String, text: Option<String>, today: String) -> Result<Value, String> {
     let mut c = conn.0.lock().unwrap_or_else(|e| e.into_inner());
     desk.0.decide(&mut c, &mut NoMail, &id, &act, text, &today)
+}
+/// Ali opened a card: the AI stops writing it (SU drafts: "cancel if Ali opens the card").
+#[tauri::command]
+pub fn support_open(desk: tauri::State<'_, SupportDesk>, id: String) -> Result<Value, String> { desk.0.open(&id) }
+/// "Write a draft with the AI": queued again; the drafter writes it when the engine is idle.
+#[tauri::command]
+pub fn support_draft(desk: tauri::State<'_, SupportDesk>, bell: tauri::State<'_, DraftBell>, id: String) -> Result<Value, String> {
+    let out = desk.0.call(json!({ "cmd": "draft_again", "id": id }))?;
+    bell.0.ring();
+    Ok(out)
 }
 #[tauri::command]
 pub fn support_move(desk: tauri::State<'_, SupportDesk>, id: String, to: String) -> Result<Value, String> {
