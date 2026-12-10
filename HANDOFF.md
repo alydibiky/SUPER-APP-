@@ -15,6 +15,22 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-10 (55) — Helper's finished work merged into main (Ali: "Take the things that the helper finished and merge it to main")
+- **Merged:** `helper/tasks-33-36` (Phase 3: Attune link options page, Attune auto-tester probe, Gmail support-agent options
+  page, the "always goes to Ali" checker `app/sidecar/support/`) and `helper/hs2-hs5` (includes `helper/pdf-handwriting`:
+  PDF handwriting HS2 + HS5, `inkState.ts` one place for the ink tag / card / menu).
+- **Conflicts:** HANDOFF, HELPER_NOTES, LESSONS: both sides kept. The helper's handwriting lesson was 109 like main's JS3
+  lesson: **renumbered to Lesson 110** (HELPER_NOTES says so).
+- **Tests before the push (Linux):** vitest **392 passed** / 1 skipped (was 373), tsc clean; pytest support 4, attune probe 7,
+  pdf 30 (with the browser); `shot_hs.cjs` and `shot_phone.cjs` all checks pass; file-name and workflow tests OK.
+  No Rust changed. Windows build starts on this push.
+- **Not merged (not finished):** `helper/skills-screen` (SK-U2 in progress, SK-U3 to do); `helper/tasks-25-32` (Task 25
+  still measuring, Task 32 still running and it holds a test that fails on purpose for a real bug, the WhatsApp zip names,
+  not fixed yet: merging it now would turn main red). Tasks 26–31 on that branch are done; they come with the branch.
+- **Not published yet:** the helper's options pages (Attune link, support agent) are in `mockups/`; MOCKUPS.md has Ali's picks.
+- **Next step:** read the Windows run of this push; merge the two other helper branches when the helper says they are done.
+- **Lesson:** none new here (the helper's Lesson 110 came with it).
+
 ### 2026-12-09 (54) — JS3 in the app: Jais-ASR writes Arabic voice notes; picks for 4 new features OK'd
 - **Done:** JS3 helper (`transcribe.py` two_models, dialect label, test_js3 10,000 + held-out 0 wrong), engine
   catalog `speech_jais.json` (sizes + SHA-256 checked against Hugging Face), `jais_engine.rs` (starts on need, stops
