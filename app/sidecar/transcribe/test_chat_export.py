@@ -411,6 +411,34 @@ class WindowsNames(unittest.TestCase):
             self.assertEqual(bad, [], "names Windows refuses (the whole export would fail to open there)")
             self.assertIn("PTT-20261207-WA0001.opus", written)
 
+    def test_a_cleaned_voice_note_still_matches_its_message(self):
+        import tempfile
+        import zipfile
+        with tempfile.TemporaryDirectory() as d:
+            z = os.path.join(d, "WhatsApp Chat with Hany.zip")
+            with zipfile.ZipFile(z, "w") as w:
+                w.writestr("WhatsApp Chat with Hany.txt", "07/12/2026, 09:05 - Hany: aux.opus (file attached)\n")
+                w.writestr("aux.opus", b"x")
+            out = os.path.join(d, "out")
+            os.makedirs(out)
+            r = C.open_export(z, out)
+            self.assertNotIn("error", r)
+            self.assertEqual([(v["how"], os.path.basename(v["path"])) for v in r["voices"]], [("exact", "_aux.opus")])
+
+    def test_two_names_that_clean_to_one_are_both_kept(self):
+        import tempfile
+        import zipfile
+        with tempfile.TemporaryDirectory() as d:
+            z = os.path.join(d, "x.zip")
+            with zipfile.ZipFile(z, "w") as w:
+                w.writestr("a?.pdf", b"1")
+                w.writestr("a*.pdf", b"2")
+            out = os.path.join(d, "out")
+            os.makedirs(out)
+            written = C.safe_unzip(z, out)
+            self.assertEqual(sorted(written), ["a (2).pdf", "a.pdf"])
+            self.assertEqual({open(os.path.join(out, n), "rb").read() for n in written}, {b"1", b"2"})
+
 
 # Windows-safe names (HANDOFF 56): a generator of exports whose file names mix what Windows refuses with normal ones
 _BAD = list('<>:"|?*') + ["\x01", " ", ".", "..."]
@@ -505,11 +533,13 @@ class WindowsNamesSample(unittest.TestCase):
         r = run_names(1, 2500)
         self.assertEqual(r["wrong"], 0, r)
 
+    # "_" goes in front, as on the phone (2026-12-10 merge: my first version put it after the stem; the helper's test and
+    # phone_inbox.rs say in front, so the code was changed, not the rule)
     def test_safe_part_examples(self):
         self.assertEqual([C.safe_part(x) for x in ["Quote? v2.pdf", "a|b.jpg", "report.", "aux.opus", 'say "hi".pdf',
                                                     "COM1", "...", "عرض سعر.pdf", "nul.tar.gz"]],
-                         ["Quote v2.pdf", "ab.jpg", "report", "aux_.opus", "say hi.pdf", "COM1_", "_", "عرض سعر.pdf",
-                          "nul_.tar.gz"])
+                         ["Quote v2.pdf", "ab.jpg", "report", "_aux.opus", "say hi.pdf", "_COM1", "_", "عرض سعر.pdf",
+                          "_nul.tar.gz"])
 
 
 if __name__ == "__main__":

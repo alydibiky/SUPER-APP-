@@ -10,7 +10,9 @@ use superapp_engine::supervisor::Event;
 /// Build the stand-in server from the engine crate once, and return its path.
 fn fake() -> PathBuf {
     let engine = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../engine");
-    let ok = Command::new(env!("CARGO")).args(["build", "-q", "--bin", "fake_llama", "--manifest-path"]).arg(engine.join("Cargo.toml")).status().unwrap();
+    let ok = Command::new(env!("CARGO")).args(["build", "-q", "--bin", "fake_llama", "--manifest-path"]).arg(engine.join("Cargo.toml"))
+        .arg("--target-dir").arg(engine.join("target")) // the path below, even when CARGO_TARGET_DIR points elsewhere
+        .status().unwrap();
     assert!(ok.success());
     let p = engine.join("target/debug").join(if cfg!(windows) { "fake_llama.exe" } else { "fake_llama" });
     assert!(p.is_file(), "{p:?}");

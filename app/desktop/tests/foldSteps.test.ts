@@ -17,8 +17,11 @@ function note(r: () => number): { note: ToolNote; done: boolean; result: boolean
   if (tool === "forget" && withRes) { n.output = "forgot"; n.forgot = r() < 0.8 ? [3] : []; }
   if (tool === "save_assistant" && withRes) { n.output = "saved"; if (r() < 0.9) n.group = "Quotes"; }
   if (tool === "excel_folder" && withRes) n.excel = { sources: r() < 0.7 ? [{ file: "a.xlsx", sheet: "S" }] : [] } as never;
+  if (tool === "run_code" && withRes) n.code = { code: "print(1)", stdout: "1" } as never;
   const result = tool === "calc" || (tool === "maths" && !!n.maths) || (tool === "make_file" && ok && !!n.file?.path) || (tool === "own_file" && !!n.own)
-    || (tool === "excel_folder" && (n.excel?.sources.length ?? 0) > 0)
+    // 2026-12-10 merge with the helper's rule: any Excel search result stays ("nothing found" is read too), and code
+    // with its output stays
+    || tool === "excel_folder" || (tool === "run_code" && !!n.code)
     || (tool === "remember" && n.output === "saved" && n.memory_id === 7) || (tool === "forget" && (n.forgot?.length ?? 0) > 0)
     || (tool === "save_assistant" && n.output === "saved" && !!n.group);
   return { note: n, done, result };

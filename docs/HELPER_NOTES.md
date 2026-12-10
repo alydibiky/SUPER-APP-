@@ -69,14 +69,98 @@ Ali's picks SL3 · SP2 · SA4 · SC3 ("exactly like Claude in everything"); buil
    check card / كارت الفحص · path traversal / مسار بيهرب برّه الفولدر · sandbox (code box) / صندوق مقفول.
 
 ## Attune link + support helper progress (live)
-Branch `helper/attune-support` (from `main` 0616208). Updated 2026-12-10.
-- Part 1 — support helper (SU-U1…U5): ✅ built (Rust cargo test still waiting for the shared build lock).
-  `app/sidecar/support/board.py` (rules first → no-reply → approved answer exact match → draft / hard), AS2 counter,
-  DS1 counts; `support_desk.rs` reads/sends Gmail only through Connections (`approve_by_rule` + `take_approval`);
-  board screen + phone chips + 08:00 card. 10,000 days + 4 held-out seeds: 0 failures, shapes 60–61 %; 10 broken
-  versions all caught. 2 real checker misses found by the board generator and fixed in rules.py ("الامييل", "a2fel el …").
-- Part 2 — Attune link (AT-U1…U6): ⏳ starting.
-- Tests before: vitest 394 passed (1 skipped); pytest support + probe 11 passed.
+Branch `helper/attune-support` (from `main` 0616208, main be33604 merged in). Updated 2026-12-10.
+- Part 1 — support helper (SU-U1…U5): ✅ built and tested.
+- Part 2 — Attune link (AT-U1…U6): ✅ built and tested (Super App side; Attune not changed).
+- Tests before → after: vitest 394 → 423 passed (1 skipped); pytest support + probe 11 → 21 passed;
+  phonelink 29 passed (incl. the new Attune channel + waiting list); desktop cargo 320 passed, 0 failed (incl. support_desk 4, attune_link 3, connections).
+
+### Support helper + Attune link — entry for the main session to number (2026-12-10, branch `helper/attune-support`)
+**Done**
+- Support helper (Ali's IN2 + AS2 + DS1): `app/sidecar/support/board.py` is the one place that sorts: `rules.check`
+  first (always you → Needs you), no reply needed, an approved answer whose question is exactly the same after cleaning
+  (asks Send · Edit · Don't send until 20 OKs with no edit; then by itself only while Gmail sending is allowed and its
+  stop switch is off), otherwise a draft (hard → Needs you + Ask Claude). Drag rules: always you never to Answered /
+  No reply. DS1 counts raise if they don't add up. `support_desk.rs`: Gmail read only if Connections says reading is
+  allowed; every send = Connections' one approval for one exact email (`press_send`, or the new `approve_by_rule` for
+  the 20-OK answers) taken once; a failed send goes back to Drafts uncounted (`unsend`). Screen: Features → Support
+  helper (3 columns + folded No reply, drag, Move to… for keyboard/phone, chips on a phone-width window, approved answers
+  with stop switches); the 08:00 card on the main screen. Shipped in the Windows Python (`pack_python_windows.py`).
+- Attune link (W3 + H1 + P1 + A3): `app/phonelink/src/attune.rs` (v1 format, channel `superapp/attune/1` on the same
+  paired encrypted link; pairing only on the phone channel; phone waiting list + laptop seen ids), `attune_link.rs`
+  (rules: tasks by themselves/ask/off, money ask/off never by itself; receipts read from the OCR amount; sums checked
+  when the card is made, when Ali presses Send and before it goes; photo only with the tick; stop switch), wired into
+  the app's phone host. Settings → Attune link. Spec: `docs/ATTUNE_LINK.md`.
+
+**Numbers**
+| Generator | Days | Failures | Held-out | Shapes | Broken versions caught |
+|---|---|---|---|---|---|
+| support board (`test_board.py`) | 10,000 (32,414 emails) | 0 | 4 seeds × 10,000: 0 | 60–61 % | 10 of 10 |
+| Attune waiting list (`phonelink/tests/attune.rs`) | 10,000 | 0 | 1 seed × 10,000: 0 | 97 % | 2 of 2 |
+| Attune laptop side (`tests/attune_link.rs`) | 10,000 | 0 | 1 seed × 10,000: 0 | 100 % | 4 of 4 |
+| always-you checker, re-run after 2 fixes | 10,000 + 3 held-out | 0 misses | fresh seed 1110041: 0 misses, 0.3 % extras | 82 % | — |
+Unit runs keep 2,500 of each. Checker extras inside the board run: ~1.4 % of safe emails go to Ali (safe direction).
+
+**Found by the generators and fixed (in the shared place)**
+- rules.py missed "ازاي اغير الامييل" (letters swapped after Arabic variants) and "3ayez a2fel el aaawnt" (Arabizi
+  "close the …"): both now go to Ali; unit tests added. "a2fel el notification" is now an extra (safe direction).
+- board.py's greeting rule ate a question's first word ("مساء الخير كيف …" lost "كيف"): removed; greetings are now cut
+  only as a leading phrase.
+- attune_link.rs refused an over-budget card (left below zero, "-300.00") at Send: `budget_of` now reads a minus on
+  `left`; test added.
+- Generator fixes said openly: the checker's own generator sometimes asks one of our approved questions word for word
+  (not "new"); "827,41" is unclear to the shared money reader (827.41 or 82,741?) so it asks — the reader is right.
+
+**Not done / waiting**
+- Gmail's real sign-in (Connections U9) is still not built, so `NoMail` is used: the board shows the example only in
+  the preview; in the app it says "Connect Gmail (reading only)". The model drafter is not wired: new questions wait in
+  Drafts with "Write a draft with the AI" (opens the Chat). Attune `ask_model` questions are stored, not yet answered.
+- The phone app's own copy of the ask card (the phone screen on the agreed page) is not built; the desktop section works
+  at 390 px. Attune's side is for the Attune team (`docs/ATTUNE_LINK.md`).
+- `scripts/test_pack_python_windows.py::test_real_lock_is_well_formed` fails on main already (fsrs + tzdata pinned in
+  requirements.txt with no Windows file in the lock, from 074bd65) — not from this branch.
+
+**Lesson A (LESSONS format) — the support board that knows when it may answer alone**
+1. *What and why:* like a new shop assistant: for the first 20 customers with the same question, the owner checks each
+   answer; after 20 with no correction the assistant may answer that exact question alone — but anything about money or
+   an angry customer always goes to the owner. One correction and the 20 start again.
+2. *Key code (board.py):*
+   ```python
+   v = rules.check(subject, body)             # 1. code first: money/privacy/account/angry
+   if v.to_ali: column = "needs_you"           #    nothing after this can change it
+   a = answer whose key == key(subject, body)  # 2. exact same question after cleaning
+   if may_go_alone(a, card, sending_on):       # ok >= 20, not stopped, sending allowed,
+       sent_by = "rule"                        #    and rules.check again (belt and braces)
+   if act == "send": a["ok"] += 1              # Ali's OK counts …
+   else: a["ok"] = 0                           # … one edit or Don't send resets to 0
+   ```
+3. *Safety:* money emails can't be answered alone (checked twice); sending still goes through Connections' one
+   approval for one exact email; a failed send isn't counted; emails stay in `support.json` on the laptop.
+4. *How it looks:* `docs/img/support_board_light_1280.png`, `support_board_dark_390.png`, `support_morning_dark_1280.png`.
+5. *Practice:* in `test_board.py`, change `TRUST = 20` to 19 in a copy of board.py and run the mutant test: watch it
+   catch the change. Then add one question of your own to `QS` in four forms.
+6. *Terms:* trust counter / عدّاد الثقة, exact match / تطابق حرفي, drag and drop / اسحب وافلت, mutation test / اختبار
+   نسخة مكسورة, held-out seed / بذرة جديدة ماشافهاش الكود.
+
+**Lesson B (LESSONS format) — sending money numbers to another app safely**
+1. *What and why:* like a cashier who adds the receipts before handing the envelope over, and the manager who adds
+   them again before signing: the Super App adds every budget's numbers in code, shows them to Ali, and adds them again
+   before anything goes to Attune, over the same locked phone line he already paired.
+2. *Key code (attune_link.rs):*
+   ```rust
+   let now = b.receipts.iter().try_fold(b.spent_before, |s, r| s.checked_add(r.1)); // whole piastres
+   let left = b.total - now;                         // total − spent now
+   if now != b.spent_now || left != b.left { Err(Mismatch { spent_now: now, left }) } // the model fixes it
+   // money is never approved by a rule:
+   if matches!(m.kind, Kind::Budget | Kind::Receipt) && m.approved_by != Some(ApprovedBy::Ali) { Err("money_needs_ali") }
+   ```
+3. *Safety:* amounts are integers (no 0.1 + 0.2 mistakes); "1.250" (unclear) is never guessed; the photo stays unless
+   ticked; one switch stops everything; only a paired phone gets an answer; each item is delivered once.
+4. *How it looks:* `docs/img/attune_link_light_1280.png`, `attune_budget_dark_390.png`, `attune_stopped_dark.png`.
+5. *Practice:* write three receipt amounts the way a shop would (one with Arabic digits, one with "ج.م"), call
+   `piastres()` on them in a small test, and check the sum by hand.
+6. *Terms:* piastre / قرش, integer / رقم صحيح, channel / قناة, idempotent (done once) / بيتعمل مرة واحدة بس, queue /
+   طابور, stop switch / مفتاح إيقاف.
 
 ## Progress — Tasks 33–36 (live)
 Branch `helper/tasks-33-36` (from `main` 74df098). Updated 2026-12-09.
@@ -360,14 +444,148 @@ the coordinator was refused by the permission check, so it's written here.)
 
 | Task | Status | What is happening / latest numbers |
 |---|---|---|
-| 25 Picture model | ⏳ working |  qwen3vl-4b 18 / 30 median 21.2 s, peak 8937 MB; smolvlm2-2.2b 15 / 30 median 31.6 s, peak 6802 MB; InternVL3 + 2B re-time running |
+| 25 Picture model | ✅ done | Recommended Qwen3-VL-8B (f982a07…): 28/30, Arabic 8/10; 2B 20, 4B 18, InternVL3 16, SmolVLM2 15 |
 | 26 Android share | ⚠ partly | code + tests done: 30,000 inboxes 0 wrong, 3/3 broken versions caught; the Kotlin share sheet only testable on the real phone; phone screen not built (needs mock-up) |
 | 27 Maths strength | ✅ done | solver 99.53 % / held-out 99.42 % / all-HARD 99.35 %; only (1+a/x)^x at ∞ fails (its own check hangs): fix proposed |
 | 28 Calc tools | ✅ done | calc.py + test: 10,000 held-out 0 wrong, shapes 97 %, 5 broken versions caught |
 | 29 Wizard options page | ✅ done | mockups/wizard_options.html: IN×4 + WZ×5, real sizes 114.6 GB, 6/6 checks, 0 errors (not published) |
 | 30 Memory probe | ✅ done | memory_probe.rs: 40,000 machines incl. held-out 0 wrong, 45/46 shapes, 3 broken versions caught |
 | 31 Skills options page | ✅ done | mockups/skills_options.html: 16 options, 7/7 checks, 0 errors at 1280/390 light+dark (not published) |
-| 32 Windows sweep | ⏳ working | Python under cp1252 + -X utf8: all pass except the known bug test; test_library started its child without -X utf8 (test rule, fixed); office_pages re-run pending |
+| 32 Windows sweep | ✅ done | engine/tools/desktop tests compile for Windows (0 errors); Python 31/32 under cp1252 + -X utf8; 1 real bug (WhatsApp zip names, failing test); 3 test rules fixed |
+
+## Task 32 — Windows-only failures, found before the build (`helper/tasks-25-32`, 2026-12-09) — ✅ done
+
+**How it was proven here** (no GitHub run started):
+- **Compiling every test for Windows:** `rustup target add x86_64-pc-windows-gnu`, then
+  `cargo check --target x86_64-pc-windows-gnu --tests` per crate. A MinGW C compiler had to be installed **in this
+  container** (`ring` needs one). For the desktop crate, empty ignored placeholders were made for the folders the
+  Windows build adds (`engine*/`, `python/`, `sidecar/`, `../dist`) and removed after.
+  - **engine: 0 errors · tools: 0 errors · desktop (src-tauri, all 44 test files): 0 errors.** There are 2 harmless
+    Windows-only warnings: an unused `inside` import in `tests/old_copies.rs`, and an unused `site` in
+    `tests/speaker_pack.rs`, because their symlink parts are `#[cfg(unix)]`.
+- **Python:** every `app/sidecar/**/test_*.py` was run from `app/sidecar` the way CI does (`-I -m unittest discover`),
+  under a cp1252 locale made with `localedef -f CP1252 -i en_US`, in the app's own mode (`-X utf8`, which `code_tool::py_cmd` always uses).
+  Results are below the table.
+
+**Python sweep** (cp1252 locale + `-X utf8`, 32 test files): **31 pass** after the fixes below.
+- `test_chat_export`: only the new Windows-names test fails, on purpose (the bug below).
+- `test_library`: failed until its test rule was fixed (below); now OK.
+- `test_cards`: an `ImportError` only because `fsrs` was not installed in this box. With the pinned `fsrs 6.3.0`, OK.
+- `test_office_pages`: hit the 900 s limit while the machine was shared. Re-run on a quiet machine: **3 tests OK (566 s)**.
+- **Said openly:** an earlier sweep **without** `-X utf8` failed `test_files` on Arabic file names. That is an
+  emulation artifact: on Linux a cp1252 locale also changes the file-name encoding, but Windows always uses Unicode
+  for file names (PEP 529). So only the `-X utf8` sweep counts.
+- **Reading:** every desktop / engine test that starts a program, builds a path, sets file rights, makes links, uses
+  local time or embeds a file, plus the code it drives. Most Linux-only spots were already handled; see the bottom.
+
+| Place | What happens on Windows | Bug or test rule | Fixed where |
+|---|---|---|---|
+| `app/sidecar/transcribe/chat_export.py` `safe_unzip` | A WhatsApp export with a document named `Quote? v2.pdf`, `a\|b.jpg`, `say "hi".pdf`, `report.` or `aux.opus`: `open()` refuses the name ("Errno 22"), so the **whole export fails to open** and Ali gets no chat. On Linux the name is written as is. Also, a name with `:` (e.g. `Meeting 10:30.pdf`) is skipped silently on every OS, because the `":" in parts[0]` drive check sees it. | **Real app bug** | **Not fixed (main session).** Failing test added: `test_chat_export.py` `WindowsNames.test_windows_unsafe_names_in_an_export`. It fails here too, on purpose, until fixed. Fix: clean each part with the phone's `safe_file` rule (drop `\/:*?"<>\|` and control characters, trim dots and spaces, add `_` to CON/PRN/AUX/NUL/COM1-9/LPT1-9), apply the drive-letter check only to `X:`-shaped first parts, and keep a map from the original name to the written name, so the chat text still matches its file. |
+| `app/sidecar/organizer/test_organizer.py` (10 % of cases) | `os.symlink` needs admin rights or Developer Mode (WinError 1314), so the test crashes. | Test rule (the organizer itself skips links) | **Fixed on this branch:** try/except; that sub-case is skipped where Windows refuses. |
+| `app/sidecar/files/test_own_files.py` locked/link check | The same `os.symlink`. | Test rule | **Fixed on this branch:** the link check runs only where a link can be made. |
+| `app/sidecar/library/test_library.py` `test_screen_parts` (2 places) | The test starts `library.py` as a child with `sys.executable -I`, **without `-X utf8`**. On Windows (cp1252) the child prints Arabic as cp1252, the parent reads UTF-8, and the test fails with `UnicodeDecodeError: 0xa7`. Reproduced here under cp1252. The app itself is fine: it always starts helpers through `py_cmd`, with `-X utf8`. | Test rule | **Fixed on this branch:** `[sys.executable, "-X", "utf8", "-I", …]`. Passes under cp1252. |
+| `app/desktop/src-tauri/tests/chat_exports.rs` `touch -d` | Works on GitHub runners only because Git's `usr\bin` is on PATH. On a plain Windows PC, `touch` doesn't exist. | Test rule (not hit in CI) | Not changed. If it is ever run elsewhere, use `File::set_modified` (std, Rust ≥ 1.75) with the same local time. |
+| `app/desktop/src-tauri/tests/speaker_pack.rs` `a_real_recording_gets_its_speakers` | Only runs with `SPK_*` set. On Windows the `site` link is `#[cfg(unix)]`, so the pack has no Python libraries and the run would fail. | Test rule (env-gated, not in CI) | Not changed. On Windows, copy the folder (or point the helper at it) instead of linking. |
+| CI step "Put Python and the helpers inside the app" (`windows.yml`) | It runs `& $py -I -m unittest discover -s maths` **without `-X utf8`**, while the app always uses `-X utf8`. Maths passes today. Any other sidecar test added there the same way would read and write pipes and files as cp1252, unlike the app. | Test rule (a trap) | Not changed (workflow = main session). Use `& $py -X utf8 -I -m unittest …`, and add `calc` and `maths/strength` (both pass in this mode). |
+| No `.gitattributes` | A Windows checkout with `core.autocrlf=true` turns embedded files (`include_str!` SKILL.md, catalog JSON, `tester_public_key.txt`) into CRLF. `skills::parse` normalises `\r\n`, and JSON doesn't care, so nothing breaks today. | Risk, no bug | Suggest `* text=auto eol=lf` for `*.md *.json *.txt` under `app/`. |
+| `app/sidecar/pdf/signing.py` `os.chmod(tmp, 0o600)` | On Windows `chmod` can only set read-only; the key file is protected by the user's AppData folder permissions instead. | Note (same result on a single-user PC) | — |
+| `app/sidecar/maths/strength/run.py` (Task 27) | Uses `fork` + `SIGALRM`, so it is a Linux measuring tool. | By design (not in the app or CI) | Said in its docstring. |
+
+**Already handled (checked, no change needed):**
+- Python is started as `python` vs `python3` through `code_tool`.
+- `-X utf8` is used for every helper (`python_utf8.rs` checks it).
+- Preset paths are written with `/` (`catalog.rs` `replace('\\', "/")`).
+- The organizer renames on Windows refuse to overwrite, and long paths use `_long()`.
+- `codebox/runner.py` doesn't need `resource` on Windows (the Job Object does that job).
+- zip slip: `\` is treated as a separator, and `C:` and `/abs` are refused.
+- Symlink tests in Rust are `#[cfg(unix)]`.
+- `/tmp` appears only in measuring helpers, never in tests or app code; local time is used the same way on both OSes.
+
+**Lesson — "Try Windows before Windows tries you"**
+1. *Analogy:* testing the new crane on the yard before sending it to the site. *Real:* we build the tests for Windows
+   here (`cargo check --target x86_64-pc-windows-gnu --tests`) and run Python with a Windows code page, so a 40-minute
+   CI run isn't the first time we see a Windows problem.
+2. *Key code:*
+   ```bash
+   rustup target add x86_64-pc-windows-gnu
+   cargo check --target x86_64-pc-windows-gnu --tests        # every test file must compile for Windows
+   LC_ALL=en_US.CP1252 python3 -X utf8 -I -m unittest discover -s library   # Windows-like code page
+   ```
+3. *Safety:* a Windows-unsafe file name must never stop a whole WhatsApp export from opening; names are cleaned,
+   never trusted.
+4. *Looks like:* `engine 0 errors · tools 0 errors · desktop 0 errors · Python 31/32 (1 = the known bug)`.
+5. *Practice:* add `"Meeting 10:30.pdf"` to the Windows-names test and say what should happen to it.
+6. *Terms:* code page / ترميز ويندوز القديم · cross-compile / نبني لنظام تاني · reserved name / اسم محجوز.
+
+## Task 25 — The picture model for "Ask about it" (`helper/tasks-25-32`, 2026-12-10) — ✅ done (research + measure; nothing in the app)
+
+**How it was measured:**
+- llama.cpp `3a4d30417d94d6856b60ea3fcf9d4817dd512c58` (9 Dec 2026), built for CPU here.
+- `llama-server` with `--mmproj`, 4 threads, `-c 8192`, temperature 0.
+- **30 test pictures made for this test (CC0, no outside images)**, by `scripts/picture_model/make_pictures.cjs`
+  (Playwright + the app's own IBM Plex fonts):
+  - 8 English plates and tags: Liebherr/Tadano plates, a load chart, SWL, WLL, axle load, wire rope, a gauge;
+  - 10 Arabic papers: invoice, sign, letter date, quote, delivery note, card, permit, table, VAT, address;
+  - 6 mixed: bilingual invoice, receipt, card, quantities to add, road sign, spec sheet;
+  - 6 scenes: count trucks / hard hats / cones, crane colour, sign shape, clock.
+- Half the questions are in Egyptian Arabic.
+- Runner + grader: `scripts/picture_model/run_models.py`. Numbers are compared as numbers (12,000 = ١٢٬٠٠٠), with
+  Arabic letter forms folded. Answers and timings: `scripts/picture_model/results.json`; the questions:
+  `scripts/picture_model/qa.json`.
+- Each model was downloaded pinned to its commit, measured, then **deleted** (nothing on Ali's devices).
+
+| Model (Q4_K_M + mmproj Q8_0) | Licence | Download Q4 / Q8 (+ mmproj) | Peak memory at Q4 (CPU) | Right /30 | EN /8 | **AR /10** | Mixed /6 | Scenes /6 | s / picture (median, CPU) |
+|---|---|---|---|---|---|---|---|---|---|
+| **Qwen3-VL-8B-Instruct** ⭐ | Apache-2.0 | 5.03 / 8.71 GB (+0.75) | 11.0 GB | **28** | 8 | **8** | 6 | 6 | 36.8 |
+| Qwen3-VL-2B-Instruct | Apache-2.0 | 1.11 / 1.83 GB (+0.45) | 5.3 GB | 20 | 7 | 4 | 6 | 3 | 8.7 |
+| Qwen3-VL-4B-Instruct | Apache-2.0 | 2.50 / 4.28 GB (+0.45) | 8.7 GB | 18 | 7 | 1 | 6 | 4 | 21.2 |
+| InternVL3-2B-Instruct | Apache-2.0 (ggml-org tag; its language part is Qwen2.5, Apache) | 1.12 / 1.89 GB (+0.34) | 3.8 GB | 16 | 7 | 0 | 5 | 4 | 21.4 |
+| SmolVLM2-2.2B-Instruct | Apache-2.0 | 1.11 / 1.93 GB (+0.59) | 6.6 GB | 15 | 6 | 0 | 6 | 3 | 31.6 |
+
+**About these numbers:**
+- **Memory at Q8** was not measured. Estimate: Q8 file + mmproj + ~2 GB (about 11.5 GB for the 8B).
+- **Speeds are CPU-only on this 4-core box.** They were partly shared with other work: 2B, 4B and 8B ran on a quiet
+  machine; SmolVLM2 and InternVL3 did not. On the PX13's GPU they will be several times faster; measure there.
+
+**Recommended: Qwen3-VL-8B-Instruct.** It is the only one that reads Arabic papers well (8/10, against 4/10 for the
+next best), and it got every English plate, every mixed paper and every scene right.
+- **Repo** `Qwen/Qwen3-VL-8B-Instruct-GGUF`, **commit `f982a07559d4a2f6c8744d840bf6fccab30eea96`**.
+- **Files:** `Qwen3VL-8B-Instruct-Q4_K_M.gguf` (5,027,784,800 bytes) + `mmproj-Qwen3VL-8B-Instruct-Q8_0.gguf` (752,289,728 bytes).
+- About 5.8 GB on disk and 11 GB in memory: small beside the 96 GB plan, so it can stay loaded next to the brain.
+- **Its 2 misses:** the sign "ممنوع الوقوف" (answered "فوقا"), and the phone ٠١٠٠٢٣٤٥٦٧٨ (one digit dropped).
+  - **Rule for the app:** a phone number, an amount or a permit number read from a picture is shown to Ali as
+    "read from the picture, check it", and amounts go through the calc checker (CLAUDE.md AI1).
+
+**Not measured, said openly:**
+- The app's own brain (B3 Qwen3.8-Flash-Next + vision, 84.5 GB) and Qwen4-35B-A3B + vision already read pictures, but
+  they are too big for this box. On the PX13, run the same 30 pictures through them (`run_models.py` with their files).
+  If the brain matches the 8B, "Ask about it" needs no extra model.
+- Gemma 3 4B was left out: custom "Gemma" licence. Qwen2.5-VL-3B was left out: its original licence is Qwen Research,
+  even though the ggml-org copy is tagged Apache.
+
+**Fixed in the measuring tools (said openly):**
+- The grader first wanted digits only, so InternVL3's right answers "three yellow hats" and "five traffic cones" were
+  marked wrong. Number words (English and Arabic, up to 10) now count, and all saved answers were re-graded
+  (InternVL3 14 → 16; no other model changed).
+- The first timings were taken while the machine was shared (66 s/picture for 2B); the 2B was re-timed on the quiet
+  machine (8.7 s).
+
+**Lesson — "Test the model on your own kind of pictures"**
+1. *Analogy:* hiring a driver: you test him on your own crane, on your own site, not on a brochure.
+   *Real:* scores on public tests don't say how a model reads an Egyptian invoice with Eastern digits, so we made 30 of
+   Ali's kinds of pictures with known answers.
+2. *Key code:*
+   ```python
+   def ok(answer, need):
+       a = norm(answer)                       # ٣١٣٬٧٤٥٫١٠ → 313745.10, أ/ا folded
+       nums = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", a)]
+       return all(float(t) in nums if t.replace(".", "").isdigit() else t in a for t in need)
+   ```
+3. *Safety:* nothing was downloaded to Ali's devices; every model was deleted after its test; numbers read from a
+   picture are always shown as "check it".
+4. *Looks like:* 8B → "شركة النيل للرافعات" ✓ · "15 December 2026" ✓ · "0102345678" ✗ (a digit dropped).
+5. *Practice:* add a picture of a real crane plate to `make_pictures.cjs` with its question and answer.
+6. *Terms:* vision model / موديل بيشوف الصور · mmproj / الجزء اللي بيقرا الصورة · ground truth / الإجابة الصح المعروفة.
 
 ## Task 26 — Phone: Android "Share › Super App" (`helper/tasks-25-32`, 2026-12-09) — ⚠ code + tests done; the phone part is untried
 

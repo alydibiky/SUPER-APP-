@@ -5277,35 +5277,200 @@ And `ink.ts`: `inkRetryMs("busy", 0)` → 5000 ms; `"no_model"`, `"cant_read"`, 
 - retry with back-off (wait longer each time) / تعيد المحاولة وتستنى أكتر كل مرة
 - allow-list (only known values pass) / قايمة المسموح بس
 
-## Lesson 111 — Skills that open only when needed (سكيلز بتتفتح بس وقت ما تلزم)
+## Lesson 111 — Skills like Claude, and answers that fold their steps (مهارات زي Claude، وإجابات بتطوي خطواتها)
 
-*From the helper (Skills screen, SK-U1…U6); copied from `docs/HELPER_NOTES.md` and numbered at the merge, 2026-12-10.*
+1. **What we built and why.** Analogy: a kitchen with recipe cards in a drawer. The cook reads only the card titles
+   until a dish needs one, then pulls out that card. A skill is such a card: a folder with `SKILL.md` (name, one-line
+   description, then the steps), in the same format Claude uses, so the same card works in both. The AI now sees only
+   the names and descriptions; when a skill fits, it opens it with the `read_skill` tool. The Skills screen shows the
+   cards in groups (Work · Papers · Learning · Other) with on/off switches, a page per skill (About · Used in · File),
+   and one "+ Add skill" menu. Under an answer: the skill chip and "Not this skill". Ali also asked (2026-12-10)
+   "fold every answer like claude": when any answer is done, its steps fold into one "✓ N steps" line.
+2. **Key code** (`src/toolsText.ts`, the one place that decides what stays in sight):
+   ```ts
+   export const keepsInSight = (n: ToolNote) =>
+     !n.ok                                              // something went wrong: never hidden
+     || (n.tool === "make_file" && !!n.file?.path)       // a made file card (open it)
+     || (n.tool === "maths" && !!n.maths)                // the maths card (checked answer)
+     || (n.tool === "own_file" && !!n.own)               // a copy of Ali's own file
+     || n.tool === "excel_folder" || !!n.code             // Excel places with Open; code and its output
+     || canUndo(n);                                      // an Undo button
+   ```
+   Everything else (plain step lines) goes inside `<details>` with the summary "✓ N steps".
+3. **Safety:** a skill's program never runs by itself: Ali is asked first and it runs only in the code box. A made-up
+   or switched-off skill name, or a path outside the skill's folder, is refused by code. Removing a skill moves it to a
+   trash, never deletes it. Folding never hides a mistake, a file, a checked number or a button Ali must press: the
+   first try hid them and 6 screen checks failed, so the rule above was added and all 10 checks pass again.
+4. **How it looks:** `docs/img/skills_list_light_1280.png`, `skills_page_*`, `skills_chip_*`, `skills_steps_*` (+ dark, 390).
+5. **Practice task:** in `tests/stepsFold.test.ts`, add a case: a `calc` step that worked. Should it fold? Run
+   `npx vitest run tests/stepsFold.test.ts` to see if you were right.
+6. **Terms:** skill / مهارة (كارت وصفة) · progressive disclosure / بنوري الحاجة بس لما تلزم · fold / نطوي ·
+   in sight / قدام عينك · trash / سلة المهملات.
 
-1. **What and why.** Think of a cookbook shelf: you read the spines (titles) and only take down the book you
-   need. The AI gets only each skill's name and one-line description (the spines); when one fits, it calls the
-   tool `read_skill` (أداة / tool) to open it. Fewer words for the model = faster answers, and it can open two
-   books for one question.
-2. **Key code** (`app/engine/src/skills.rs`):
+## Lesson 112 — the support board that knows when it may answer alone
+
+(Support helper, SU-U1–U5.)
+
+1. *What and why:* like a new shop assistant: for the first 20 customers with the same question, the owner checks each
+   answer; after 20 with no correction the assistant may answer that exact question alone — but anything about money or
+   an angry customer always goes to the owner. One correction and the 20 start again.
+2. *Key code (board.py):*
+   ```python
+   v = rules.check(subject, body)             # 1. code first: money/privacy/account/angry
+   if v.to_ali: column = "needs_you"           #    nothing after this can change it
+   a = answer whose key == key(subject, body)  # 2. exact same question after cleaning
+   if may_go_alone(a, card, sending_on):       # ok >= 20, not stopped, sending allowed,
+       sent_by = "rule"                        #    and rules.check again (belt and braces)
+   if act == "send": a["ok"] += 1              # Ali's OK counts …
+   else: a["ok"] = 0                           # … one edit or Don't send resets to 0
+   ```
+3. *Safety:* money emails can't be answered alone (checked twice); sending still goes through Connections' one
+   approval for one exact email; a failed send isn't counted; emails stay in `support.json` on the laptop.
+4. *How it looks:* `docs/img/support_board_light_1280.png`, `support_board_dark_390.png`, `support_morning_dark_1280.png`.
+5. *Practice:* in `test_board.py`, change `TRUST = 20` to 19 in a copy of board.py and run the mutant test: watch it
+   catch the change. Then add one question of your own to `QS` in four forms.
+6. *Terms:* trust counter / عدّاد الثقة, exact match / تطابق حرفي, drag and drop / اسحب وافلت, mutation test / اختبار
+   نسخة مكسورة, held-out seed / بذرة جديدة ماشافهاش الكود.
+
+## Lesson 113 — sending money numbers to another app safely
+
+(Attune link, AT-U1–U6.)
+
+1. *What and why:* like a cashier who adds the receipts before handing the envelope over, and the manager who adds
+   them again before signing: the Super App adds every budget's numbers in code, shows them to Ali, and adds them again
+   before anything goes to Attune, over the same locked phone line he already paired.
+2. *Key code (attune_link.rs):*
    ```rust
-   pub fn read_args(args: &Value, on: &[String]) -> Result<(String, Option<String>), String> {
-       let said = /* the name, invisible marks dropped, quotes/spaces/case forgiven */;
-       let Some(name) = on.iter().find(|n| **n == said).cloned() else {   // only an exact, switched-on name
-           return Err(format!("\"{said}\" is not one of Ali's switched-on skills ..."));
-       };
-       let file = /* "./a.md" → "a.md"; SKILL.md = the instructions */;
-       Ok((name, file))                                                  // the store then reads only listed files
+   let now = b.receipts.iter().try_fold(b.spent_before, |s, r| s.checked_add(r.1)); // whole piastres
+   let left = b.total - now;                         // total − spent now
+   if now != b.spent_now || left != b.left { Err(Mismatch { spent_now: now, left }) } // the model fixes it
+   // money is never approved by a rule:
+   if matches!(m.kind, Kind::Budget | Kind::Receipt) && m.approved_by != Some(ApprovedBy::Ali) { Err("money_needs_ali") }
+   ```
+3. *Safety:* amounts are integers (no 0.1 + 0.2 mistakes); "1.250" (unclear) is never guessed; the photo stays unless
+   ticked; one switch stops everything; only a paired phone gets an answer; each item is delivered once.
+4. *How it looks:* `docs/img/attune_link_light_1280.png`, `attune_budget_dark_390.png`, `attune_stopped_dark.png`.
+5. *Practice:* write three receipt amounts the way a shop would (one with Arabic digits, one with "ج.م"), call
+   `piastres()` on them in a small test, and check the sum by hand.
+6. *Terms:* piastre / قرش, integer / رقم صحيح, channel / قناة, idempotent (done once) / بيتعمل مرة واحدة بس, queue /
+   طابور, stop switch / مفتاح إيقاف.
+
+## Lesson 114 — Try Windows before Windows tries you
+
+(Helper Tasks 25–32.)
+
+1. *Analogy:* testing the new crane on the yard before sending it to the site. *Real:* we build the tests for Windows
+   here (`cargo check --target x86_64-pc-windows-gnu --tests`) and run Python with a Windows code page, so a 40-minute
+   CI run isn't the first time we see a Windows problem.
+2. *Key code:*
+   ```bash
+   rustup target add x86_64-pc-windows-gnu
+   cargo check --target x86_64-pc-windows-gnu --tests        # every test file must compile for Windows
+   LC_ALL=en_US.CP1252 python3 -X utf8 -I -m unittest discover -s library   # Windows-like code page
+   ```
+3. *Safety:* a Windows-unsafe file name must never stop a whole WhatsApp export from opening; names are cleaned,
+   never trusted.
+4. *Looks like:* `engine 0 errors · tools 0 errors · desktop 0 errors · Python 31/32 (1 = the known bug)`.
+5. *Practice:* add `"Meeting 10:30.pdf"` to the Windows-names test and say what should happen to it.
+6. *Terms:* code page / ترميز ويندوز القديم · cross-compile / نبني لنظام تاني · reserved name / اسم محجوز.
+
+## Lesson 115 — Test the model on your own kind of pictures
+
+(Helper Tasks 25–32.)
+
+1. *Analogy:* hiring a driver: you test him on your own crane, on your own site, not on a brochure.
+   *Real:* scores on public tests don't say how a model reads an Egyptian invoice with Eastern digits, so we made 30 of
+   Ali's kinds of pictures with known answers.
+2. *Key code:*
+   ```python
+   def ok(answer, need):
+       a = norm(answer)                       # ٣١٣٬٧٤٥٫١٠ → 313745.10, أ/ا folded
+       nums = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", a)]
+       return all(float(t) in nums if t.replace(".", "").isdigit() else t in a for t in need)
+   ```
+3. *Safety:* nothing was downloaded to Ali's devices; every model was deleted after its test; numbers read from a
+   picture are always shown as "check it".
+4. *Looks like:* 8B → "شركة النيل للرافعات" ✓ · "15 December 2026" ✓ · "0102345678" ✗ (a digit dropped).
+5. *Practice:* add a picture of a real crane plate to `make_pictures.cjs` with its question and answer.
+6. *Terms:* vision model / موديل بيشوف الصور · mmproj / الجزء اللي بيقرا الصورة · ground truth / الإجابة الصح المعروفة.
+
+## Lesson 116 — A door that only opens inward
+
+(Helper Tasks 25–32.)
+
+1. *Analogy:* a post box. Anyone can drop a letter in, but nobody outside can reach in and take one out.
+   *Real:* other apps hand us a `content://` item. We copy it into our own folder; we never take a path we're given.
+2. *Key code:*
+   ```kotlin
+   val all = uris(i).filter { it.scheme == "content" }   // never file:// (our private files stay private)
+   all.take(MAX_ITEMS).forEachIndexed { k, uri -> copy(uri, dir, "$stamp-$k") }
+   if (n > MAX_BYTES) { tooBig = true; break }           // counted while copying, never trusting the size given
+   ```
+3. *Safety:* ids are digits only, so there is no `../`; everything is checked before anything is added; Ali's
+   originals are never changed.
+4. *Looks like:* WhatsApp → Share → Super App → "Add 3 photos to Port Said?" → the waiting list.
+5. *Practice:* add `"audio/*"` to the manifest and say where a voice note should then go (`add_voice`).
+6. *Terms:* share sheet / قائمة المشاركة · intent / طلب من تطبيق لتطبيق · inbox / صندوق الوارد.
+
+## Lesson 117 — A test whose answers are built backwards
+
+(Helper Tasks 25–32.)
+
+1. *Analogy:* to test a scale, put a 5 kg weight on it you already know. *Real:* choose the roots, then build the
+   equation, so the right answer is known before the solver sees it.
+2. *Key code:*
+   ```python
+   roots = [Fr(rng.randint(-9, 9)) for _ in range(deg)]       # the answer first
+   coeffs = poly_from_roots(roots)                             # then the question
+   expr = f"{poly_text(coeffs, x)} = 0"
+   # key check (not SymPy): put each root back with mpmath
+   ```
+3. *Safety:* each problem runs with a 10 s limit, so a runaway limit can't freeze the app.
+4. *Looks like:* `level 4: 1953/2000 (97.7%) · lim_e 0/47 · too_slow`.
+5. *Practice:* run `python3 -I run.py 5 200` and find the one failing kind.
+6. *Terms:* held-out set / مجموعة اختبار جديدة · timeout / مهلة · exact fraction / كسر دقيق.
+
+## Lesson 118 — Try the ways in order, keep the first that fits
+
+(Helper Tasks 25–32.)
+
+1. *Analogy:* moving furniture into a flat: try the big lift; if it is too small, take the sofa apart (split) and
+   carry the pieces up the stairs; leave a little room so the door still closes (margin).
+2. *Key code:*
+   ```rust
+   for t in teams {                    // strongest team first
+       for w in order {                // ROCm → Vulkan → split → one engine per model
+           if let Some(m) = measured.iter().find(|m| m.way == *w) {   // only ways really measured
+               if let Ok(p) = fits(machine, t, m, rules) { return Decision::Pick(p); }
+           }
+       }
    }
    ```
-3. **Safety.** A made-up or switched-off name loads nothing; a path like `../../secret` is refused (only files the
-   skill folder lists); programs run only in the locked code box and only after Ali presses Allow once; drops,
-   zips and folders are size- and count-limited and links are never followed; removing moves to the skills trash.
-4. **How it looks:** `docs/img/skills_list_light_1280.png`, `skills_check_dark_390.png`, `skills_chip_light_1280.png`.
-5. **Practice for Ali:** make a skill with a description containing `: ` (e.g. "Use when: a client asks for a quote"),
-   add it, then open its File tab: see the quotes the app added so Claude can read it too.
-6. **Terms:** progressive disclosure / الكشف خطوة بخطوة · tool / أداة · front matter (header) / رأس الملف ·
-   check card / كارت الفحص · path traversal / مسار بيهرب برّه الفولدر · sandbox (code box) / صندوق مقفول.
+3. *Safety:* never picks a way that wasn't measured; keeps 16 GB for Windows plus a margin; refuses wrong catalog
+   numbers; the advice to change the GPU setting is a guided step, never automatic.
+4. *Looks like:* "Team B (absolute max): 55.2 GB on the graphics chip and 41.3 GB in normal memory (split…)."
+5. *Practice:* change `MIN_MARGIN_MB` to 0 and run `cargo test --test memory_probe`: see the broken version caught.
+6. *Terms:* safety margin / هامش أمان · cap / سقف · split / تقسيم · expert layer / طبقة خبراء · fallback / بديل.
 
-## Lesson 112 — The teller who must call the manager: support mail that always goes to Ali (إيميلات الدعم اللي لازم تروح لعلي)
+## Lesson 119 — A calculator that never guesses
+
+(Helper Tasks 25–32.)
+
+1. *Analogy:* a shop scale. The seller may chat, but the price comes from the scale. The AI talks; `calc.py` weighs.
+   *Real:* floats can't hold 0.1 exactly, so money is `Decimal` and units are `Fraction` (a/b, exact).
+2. *Key code:*
+   ```python
+   def vat(net, rate=Decimal("0.14")):
+       n = piasters(money(net))          # "12,500" / "١٢٬٥٠٠" -> Decimal, rounded to the piaster
+       v = piasters(n * rate)            # half-up, like an invoice
+       return {"net": n, "vat": v, "gross": n + v}   # gross is a sum, never re-rounded
+   ```
+3. *Safety:* a float is refused (TypeError); an unclear question returns "unknown"; dates outside the holiday list say so.
+4. *Looks like:* `"VAT on 12,500 EGP" → Net 12,500.00 EGP + VAT 14 % 1,750.00 EGP = 14,250.00 EGP`.
+5. *Practice:* ask `calc.ask("50 t to kN", date.today())` and check 50 × 9.80665 = 490.3325 by hand.
+6. *Terms:* exact / دقيق بالظبط · rounding half-up / التقريب لفوق من النص · working day / يوم عمل · unit / وحدة.
+
+## Lesson 120 — The teller who must call the manager: support mail that always goes to Ali (إيميلات الدعم اللي لازم تروح لعلي)
 
 *From the helper (helper Task 36); copied from `docs/HELPER_NOTES.md` and numbered at the merge, 2026-12-10.*
 
@@ -5321,7 +5486,7 @@ And `ink.ts`: `inkRetryMs("busy", 0)` → 5000 ms; `"no_model"`, `"cant_read"`, 
 6. *Terms:* checker / مُراجِع (كود بيراجع), false negative = miss / إيميل فلت, false positive = extra / إيميل زيادة,
    normalise / توحيد الحروف, held-out set / اختبار جديد ماشافهوش الكود قبل كده.
 
-## Lesson 113 — A driving examiner with a checklist: the Attune auto-tester (فاحص بيمشي على ليستة)
+## Lesson 121 — A driving examiner with a checklist: the Attune auto-tester (فاحص بيمشي على ليستة)
 
 *From the helper (helper Task 34); copied from `docs/HELPER_NOTES.md` and numbered at the merge, 2026-12-10.*
 
@@ -5339,7 +5504,7 @@ And `ink.ts`: `inkRetryMs("busy", 0)` → 5000 ms; `"no_model"`, `"cant_read"`, 
 6. *Terms:* driver / السواق (البرنامج اللي بيتحكم في الموبايل), emulator / محاكي, screenshot / صورة الشاشة,
    test script / سكريبت الاختبار, USB debugging / تصحيح الأخطاء عبر USB.
 
-## Lesson 114 — The small tag under your handwriting (التاج الصغير تحت خط إيدك)
+## Lesson 122 — The small tag under your handwriting (التاج الصغير تحت خط إيدك)
 
 *From the helper (HS2 + HS5); copied from `docs/HELPER_NOTES.md` and numbered at the merge, 2026-12-10.*
 
@@ -5390,83 +5555,7 @@ export function inkView(m: Mark, notes: Note[], l?: Live): InkView {
 | polling | السؤال كل شوية | asking again every few seconds (here: is the model on?) |
 | broken version (mutation) | نسخة مكسورة عن قصد | a wrong copy of the code, to prove the test catches it |
 
-## Lesson 115 — A door that only opens inward: Share › Super App on the phone (باب بيفتح لجوه بس)
-
-*From the helper (helper Task 26); copied from `docs/HELPER_NOTES.md` and numbered at the merge, 2026-12-10.*
-
-1. *Analogy:* a post box. Anyone can drop a letter in, but nobody outside can reach in and take one out.
-   *Real:* other apps hand us a `content://` item. We copy it into our own folder; we never take a path we're given.
-2. *Key code:*
-   ```kotlin
-   val all = uris(i).filter { it.scheme == "content" }   // never file:// (our private files stay private)
-   all.take(MAX_ITEMS).forEachIndexed { k, uri -> copy(uri, dir, "$stamp-$k") }
-   if (n > MAX_BYTES) { tooBig = true; break }           // counted while copying, never trusting the size given
-   ```
-3. *Safety:* ids are digits only, so there is no `../`; everything is checked before anything is added; Ali's
-   originals are never changed.
-4. *Looks like:* WhatsApp → Share → Super App → "Add 3 photos to Port Said?" → the waiting list.
-5. *Practice:* add `"audio/*"` to the manifest and say where a voice note should then go (`add_voice`).
-6. *Terms:* share sheet / قائمة المشاركة · intent / طلب من تطبيق لتطبيق · inbox / صندوق الوارد.
-
-## Lesson 116 — A test whose answers are built backwards (اختبار إجاباته متعملة بالعكس)
-
-*From the helper (helper Task 27); copied from `docs/HELPER_NOTES.md` and numbered at the merge, 2026-12-10.*
-
-1. *Analogy:* to test a scale, put a 5 kg weight on it you already know. *Real:* choose the roots, then build the
-   equation, so the right answer is known before the solver sees it.
-2. *Key code:*
-   ```python
-   roots = [Fr(rng.randint(-9, 9)) for _ in range(deg)]       # the answer first
-   coeffs = poly_from_roots(roots)                             # then the question
-   expr = f"{poly_text(coeffs, x)} = 0"
-   # key check (not SymPy): put each root back with mpmath
-   ```
-3. *Safety:* each problem runs with a 10 s limit, so a runaway limit can't freeze the app.
-4. *Looks like:* `level 4: 1953/2000 (97.7%) · lim_e 0/47 · too_slow`.
-5. *Practice:* run `python3 -I run.py 5 200` and find the one failing kind.
-6. *Terms:* held-out set / مجموعة اختبار جديدة · timeout / مهلة · exact fraction / كسر دقيق.
-
-## Lesson 117 — Try the ways in order, keep the first that fits (جرّب الطرق بالترتيب وخد أول واحدة تنفع)
-
-*From the helper (helper Task 30); copied from `docs/HELPER_NOTES.md` and numbered at the merge, 2026-12-10.*
-
-1. *Analogy:* moving furniture into a flat: try the big lift; if it is too small, take the sofa apart (split) and
-   carry the pieces up the stairs; leave a little room so the door still closes (margin).
-2. *Key code:*
-   ```rust
-   for t in teams {                    // strongest team first
-       for w in order {                // ROCm → Vulkan → split → one engine per model
-           if let Some(m) = measured.iter().find(|m| m.way == *w) {   // only ways really measured
-               if let Ok(p) = fits(machine, t, m, rules) { return Decision::Pick(p); }
-           }
-       }
-   }
-   ```
-3. *Safety:* never picks a way that wasn't measured; keeps 16 GB for Windows plus a margin; refuses wrong catalog
-   numbers; the advice to change the GPU setting is a guided step, never automatic.
-4. *Looks like:* "Team B (absolute max): 55.2 GB on the graphics chip and 41.3 GB in normal memory (split…)."
-5. *Practice:* change `MIN_MARGIN_MB` to 0 and run `cargo test --test memory_probe`: see the broken version caught.
-6. *Terms:* safety margin / هامش أمان · cap / سقف · split / تقسيم · expert layer / طبقة خبراء · fallback / بديل.
-
-## Lesson 118 — A calculator that never guesses (آلة حاسبة عمرها ما بتخمّن)
-
-*From the helper (helper Task 28); copied from `docs/HELPER_NOTES.md` and numbered at the merge, 2026-12-10.*
-
-1. *Analogy:* a shop scale. The seller may chat, but the price comes from the scale. The AI talks; `calc.py` weighs.
-   *Real:* floats can't hold 0.1 exactly, so money is `Decimal` and units are `Fraction` (a/b, exact).
-2. *Key code:*
-   ```python
-   def vat(net, rate=Decimal("0.14")):
-       n = piasters(money(net))          # "12,500" / "١٢٬٥٠٠" -> Decimal, rounded to the piaster
-       v = piasters(n * rate)            # half-up, like an invoice
-       return {"net": n, "vat": v, "gross": n + v}   # gross is a sum, never re-rounded
-   ```
-3. *Safety:* a float is refused (TypeError); an unclear question returns "unknown"; dates outside the holiday list say so.
-4. *Looks like:* `"VAT on 12,500 EGP" → Net 12,500.00 EGP + VAT 14 % 1,750.00 EGP = 14,250.00 EGP`.
-5. *Practice:* ask `calc.ask("50 t to kN", date.today())` and check 50 × 9.80665 = 490.3325 by hand.
-6. *Terms:* exact / دقيق بالظبط · rounding half-up / التقريب لفوق من النص · working day / يوم عمل · unit / وحدة.
-
-## Lesson 119 — One bad file name must not lose the whole chat (اسم ملف واحد غلط مايضيّعش الشات كله)
+## Lesson 123 — One bad file name must not lose the whole chat (اسم ملف واحد غلط مايضيّعش الشات كله)
 
 **1. What we built and why.** *Analogy:* a post office that refuses a whole sack of letters because one envelope has a
 smudged address. Better: rewrite that one address neatly, keep a note of the old one, and deliver everything.
@@ -5485,7 +5574,7 @@ def safe_part(part):
     n = n.strip(" .")                                  # Windows drops dots/spaces at the end: do it ourselves
     if not n: return "_"                               # a name made only of bad letters still gets a name
     stem = n.split(".")[0].strip().upper()
-    return ... + "_" if stem in _WIN_RESERVED else n   # "aux.opus" -> "aux_.opus"
+    return "_" + n if stem in _WIN_RESERVED else n     # "aux.opus" -> "_aux.opus" (in front, like the phone)
 def is_drive(first):                                   # only "C:" style is a drive; "Quote 10:30.pdf" is not
     return len(first) >= 2 and first[1] == ":" and first[0].isascii() and first[0].isalpha()
 ```
@@ -5498,7 +5587,7 @@ another. Ali's own chat text is not changed: only the names on disk are cleaned.
 **4. How it looks** (no screen change; what happens to the files):
 ```
 zip:  "Quote? v2.pdf"  "aux.opus"   "report."  "Quote 10:30.pdf"  "C:/win.txt"
- ->   "Quote v2.pdf"   "aux_.opus"  "report"   "Quote 1030.pdf"   (skipped: a drive path)
+ ->   "Quote v2.pdf"   "_aux.opus"  "report"   "Quote 1030.pdf"   (skipped: a drive path)
 chat: "Quote? v2.pdf (file attached)"  -> cleaned the same way -> found: "Quote v2.pdf" ✓
 ```
 
@@ -5512,7 +5601,7 @@ chat: "Quote? v2.pdf (file attached)"  -> cleaned the same way -> found: "Quote 
 - generator test / اختبار بيولّد حالات كتير لوحده
 - collision (two names become one) / تصادم: اسمين بقوا اسم واحد
 
-## Lesson 120 — Fold the work, never the result (اطوي الشغل، بس ماتطويش النتيجة)
+## Lesson 124 — Fold the work, never the result (اطوي الشغل، بس ماتطويش النتيجة)
 
 **1. What we built and why.** *Analogy:* a mechanic gives you back your car with one folded paper: "✓ 6 steps done".
 You can unfold it to read each step. But the bill and the "your brake pads are worn" note are stapled on top, not
@@ -5553,7 +5642,7 @@ Now make the web search fail: what changes? (Answer: n = 1 with a box; then n = 
 - undo / تراجع
 - single source of truth (one place decides) / مكان واحد بيقرر
 
-## Lesson 121 — The phone's front door: Share › Super App (باب الموبايل: Share › Super App)
+## Lesson 125 — The phone's front door: Share › Super App (باب الموبايل: Share › Super App)
 
 **1. What we built and why.** *Analogy:* a reception desk. A courier (WhatsApp, Gallery, Files) drops parcels; the
 receptionist doesn't open them or send them on by herself. She shows you the pile and asks once: "Which site, and
@@ -5590,7 +5679,7 @@ Files:", and what does "Add" say? (Answer: Photos: 1 · Files: 1, "Add 2".)
 - inbox (the waiting folder) / صندوق الوارد
 - batch (one group sent together) / دفعة واحدة
 
-## Lesson 122 — Pick the shelf before the furniture arrives (اختار الرف قبل ما العفش يوصل)
+## Lesson 126 — Pick the shelf before the furniture arrives (اختار الرف قبل ما العفش يوصل)
 
 **1. What we built and why.** *Analogy:* tell the movers which room to use before they unload 114 GB of furniture.
 Once it is in, moving it again is slow and risky. *Real:* the wizard's models screen now says which drive the AI
@@ -5632,7 +5721,7 @@ we can't see.)
 - restart (close and open again by itself) / يقفل ويفتح تاني لوحده
 - atomic write (.part then rename) / كتابة يا كلها يا مفيش
 
-## Lesson 123 — The AI talks, the calculator weighs (الـ AI بيتكلم، والآلة الحاسبة هي اللي بتوزن)
+## Lesson 127 — The AI talks, the calculator weighs (الـ AI بيتكلم، والآلة الحاسبة هي اللي بتوزن)
 
 **1. What we built and why.** *Analogy:* at the weighbridge, the driver can say "about 50 tons", but the ticket is
 printed by the scale. *Real:* the helper built `calc.py` (Task 28): exact unit conversions (t, kN, bar, psi, hp…),
@@ -5677,7 +5766,7 @@ skipping Fridays and Saturdays. (Answers: 14,250.00 EGP; Wednesday 2026-12-23.)
 - lock file (exact versions + checksums) / ملف بيثبّت النسخ
 - checksum (SHA-256, a file's fingerprint) / بصمة الملف
 
-## Lesson 124 — Two words with the same name (كلمتين ليهم نفس الاسم)
+## Lesson 128 — Two words with the same name (كلمتين ليهم نفس الاسم)
 1. **What and why.** Ali's PX13 screenshot (2026-12-10): the bottom bar said "Engine / ready" on two lines and was cut
    off at the window's edge. Everyday picture: two employees both called "Ahmed". You tell "Ahmed" to stretch across
    the whole desk, and *both* do it, so the small desk gets squeezed. In the code the bar's items had the class name
@@ -5704,7 +5793,7 @@ skipping Fridays and Saturdays. (Answers: 14,250.00 EGP; Wednesday 2026-12-23.)
   1143×714) in light and dark: every bar item on one line, nothing cut at the right, the bar inside the window. The old
   code fails it at 990×640 and 800×600; the new code passes.
 
-## Lesson 125 — The suitcase and the hand luggage (الشنطة والهاند باج)
+## Lesson 129 — The suitcase and the hand luggage (الشنطة والهاند باج)
 1. **What and why.** Ali's PX13 (2026-12-10): the Brain finished downloading, yet every chat said "No model fits in
    memory right now". Everyday picture: an airline lets you check in 64 kg. Your luggage weighs 78.7 kg, but 26.8 kg
    of it is hand luggage that goes in the cabin with you. The desk clerk weighed *everything* and refused you. The

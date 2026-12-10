@@ -1,8 +1,7 @@
 // Every line the skills screens show (K-U1–U5), from i18n, so both languages are tested together.
 import { localDigits, t, type Key, type Lang } from "./i18n";
 import type { ToolNote } from "./chat";
-import { hasCard } from "./filesText";
-import { canUndo } from "./toolsText";
+import { keepsInSight } from "./toolsText";
 
 export interface SkillStep { step: string; name: string; detail: string }
 
@@ -95,9 +94,11 @@ export const skippedSkills = (steps: SkillStep[] | undefined) => (steps ?? []).f
 /** A tool step that is a result Ali must see (a maths result, a made file, new copies of his files, Excel sources)
  * a change to his data with an Undo (remembered, forgot, saved assistant), or one that went wrong: these stay outside
  * the folded steps box. */
-export const stepShown = (n: ToolNote, done: boolean) =>
-  done && (!n.ok || hasCard(n) || canUndo(n) || (n.tool === "maths" && !!n.maths) || n.tool === "calc" || (n.tool === "own_file" && !!n.own)
-    || (n.tool === "excel_folder" && (n.excel?.sources.length ?? 0) > 0));
+export const stepShown = (n: ToolNote, done: boolean) => done && keepsInSight(n);
+
+/** How many steps fold under "✓ N steps" (kept from the helper's version, 2026-12-10 merge; foldSteps().n is what the
+ *  chat uses). */
+export const stepCount = (skills?: unknown[] | null, tools?: unknown[] | null) => (skills?.length ?? 0) + (tools?.length ?? 0);
 
 /** Ali's pick (2026-12-10, "do what's best"): like Claude, every answer's steps fold into one "✓ N steps" line once the
  * answer is done, open while it works. Results and failed steps are never folded away: they stay below the line.

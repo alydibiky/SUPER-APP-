@@ -106,10 +106,11 @@ jobs:
         run: |
           python scripts/pack_python_windows.py --out app/desktop/src-tauri
           $py = (Resolve-Path app/desktop/src-tauri/python/python.exe).Path
-          & $py -I -c "import sympy, mpmath, openpyxl, docx, pptx, xlsxwriter, lxml.etree, PIL.Image, reportlab, pypdfium2, pypdf, fsrs, tzdata; print('packed Python OK')"
+          & $py -I -c "import sympy, mpmath, openpyxl, docx, pptx, xlsxwriter, lxml.etree, PIL.Image, reportlab, pypdfium2, pypdf, fsrs, zoneinfo; zoneinfo.ZoneInfo('Africa/Cairo'); print('packed Python OK')"
           if ($LASTEXITCODE -ne 0) { throw "the packed Python can't load its libraries" }
           Push-Location app/sidecar
-          & $py -I -m unittest discover -s maths -p "test_*.py"
+          # the same way the app starts its helpers (-X utf8 -I); calc = units, dates and money (Task 28)
+          & $py -X utf8 -I -m unittest discover -s maths -p "test_*.py"
           if ($LASTEXITCODE -ne 0) { throw "maths tests failed on the packed Python" }
           & $py -X utf8 -I -m unittest discover -s calc -p "test_*.py"
           if ($LASTEXITCODE -ne 0) { throw "calc tests failed on the packed Python" }
@@ -136,7 +137,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: third_party/jais-engine
-          key: jais-${{ env.JAIS_FORK_COMMIT }}-${{ env.JAIS_PATCH_SHA256 }}-vulkan-${{ env.VULKAN_VERSION }}
+          key: jais-${{ env.JAIS_FORK_COMMIT }}-${{ env.JAIS_PATCH_SHA256 }}-vulkan-${{ env.VULKAN_VERSION }}-avx2
 
       - name: Build the Jais-ASR engine (patched llama.cpp fork, Vulkan)
         if: steps.jaiscache.outputs.cache-hit != 'true'
@@ -155,7 +156,7 @@ jobs:
           if ($hash -ne $env:JAIS_PATCH_SHA256) { throw "Jais patch checksum mismatch: $hash" }
           git -C third_party/jais-src apply ../jais.patch
           if ($LASTEXITCODE -ne 0) { throw "the Jais patch did not apply" }
-          cmake -S third_party/jais-src -B third_party/jais-build -DGGML_VULKAN=ON -DLLAMA_CURL=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF
+          cmake -S third_party/jais-src -B third_party/jais-build -DGGML_VULKAN=ON -DGGML_NATIVE=OFF -DLLAMA_CURL=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF
           cmake --build third_party/jais-build --config Release -j 4 --target llama-server
           if ($LASTEXITCODE -ne 0) { throw "the Jais engine did not build" }
           $exe = Get-ChildItem -Recurse third_party/jais-build -Filter llama-server.exe | Select-Object -First 1

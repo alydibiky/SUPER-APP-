@@ -280,14 +280,14 @@ _WIN_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)),
 
 def safe_part(part: str) -> str:
     """One piece of a path made safe for Windows, by the phone's rule (phone_side.rs safe_file): drop \\/:*?"<>| and
-    control characters, trim spaces and dots at the ends, and add "_" to a reserved device name (CON, AUX, COM1...).
+    control characters, trim spaces and dots at the ends, and put "_" in front of a reserved device name (CON, AUX, COM1...).
     Without this one bad name in a WhatsApp export ("Quote? v2.pdf") made the whole export fail to open on Windows."""
     n = "".join(c for c in part if ord(c) >= 32 and c not in '\\/:*?"<>|')
     n = n.strip(" .")
     if not n:
         return "_"
     stem = n.split(".")[0].strip().upper()
-    return n.replace(n.split(".")[0], n.split(".")[0] + "_", 1) if stem in _WIN_RESERVED else n
+    return "_" + n if stem in _WIN_RESERVED else n  # in front, exactly like the phone (phone_inbox.rs, phone_app.rs)
 
 
 def safe_rel(name: str) -> str:
