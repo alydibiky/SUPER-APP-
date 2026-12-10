@@ -1,3 +1,4 @@
+import json
 """Maths solver tests. Run: python -I -m unittest test_solver  (env MATHS_N / MATHS_FROM for bigger runs)
 
 Answers come from how each problem was BUILT, never from SymPy:
@@ -270,6 +271,15 @@ class Solver(unittest.TestCase):
         print(f"{fn.__name__}: {n - len(bad)}/{n}, steps not all ✓: {len(STEP_BAD)}")
         self.assertEqual(bad[:3], [])
         self.assertEqual(STEP_BAD[:3], [])
+
+    def test_compound_interest_limit_finishes(self):
+        # Task 27: lim (1 + 3/x)^x at ∞ = e³; its own check used to never finish
+        import time
+        t = time.time()
+        q = solver.run_limited({"op": "limit", "expr": "(1+3/x)^x", "at": "oo"})
+        self.assertLess(time.time() - t, 5)
+        self.assertTrue(q.get("ok"), q)  # the old code said {"refused": "too_slow"}
+        self.assertEqual((q["answer"], q["checked"]), (["exp(3)"], True))
 
     def test_steps_examples(self):
         """X-U2 on Ali's own examples (the approved page): teacher steps, each with its own ✓."""

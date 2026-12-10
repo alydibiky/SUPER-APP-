@@ -312,7 +312,8 @@ def op_limit(req: dict) -> dict:
                     ok = False
     elif at in (sp.oo, -sp.oo) and r.is_finite:
         try:
-            ok = _close(_num(f, {x: (1 if at == sp.oo else -1) * sp.Integer(10**8)}), complex(sp.N(r, 30)), 1e-5)
+            # Task 27: an exact 10⁸ made the check of lim (1+a/x)^x at ∞ never finish; a 30-digit float does it at once
+            ok = _close(_num(f, {x: (1 if at == sp.oo else -1) * sp.Float(10**8, 30)}), complex(sp.N(r, 30)), 1e-5)
         except (TypeError, ValueError, ZeroDivisionError):
             ok = False
     return {"kind": "exact", "understood": [f"lim {x} → {show(at)} {'(' + d + ')' if d in ('+', '-') else ''} of {show(f)}"], "answer": [show(r)], "checked": ok}
