@@ -5987,3 +5987,41 @@ skipping Fridays and Saturdays. (Answers: 14,250.00 EGP; Wednesday 2026-12-23.)
    broken rule: "accept an answer with no state at all". Run `cargo test --test google` and watch the generator catch it.
 6. **Terms:** OAuth / تسجيل الدخول بتصريح محدود · scope (permission) / صلاحية · loopback 127.0.0.1 / الجهاز نفسه ·
    PKCE / كلمة سر مؤقتة تثبت إن ده نفس البرنامج · refresh token / المفتاح الطويل · Credential Manager / خزنة ويندوز.
+
+## Lesson 136 — The phone says where it goes, and money waits for your finger (الموبايل بيقول الحاجة رايحة فين، والفلوس مستنية صباعك)
+
+1. **What we built and why.** Analogy: a courier who asks "where should I drop this?" at the door instead of leaving
+   everything in the hall, and a bank that asks for your fingerprint before money leaves. **SH2:** when Ali shares a
+   file to the Super App on the phone, the sheet asks where it goes — Open in PDF, Library, Transcriber, Ask about it
+   or Just save — only the places that fit that kind of file, the last choice first. The laptop does it when the file
+   arrives. **PQ2:** the Attune money cards (budgets, receipts) also show on the phone: a notification says only
+   "Attune: 4 money items waiting" (no amounts on the lock screen); tapping opens the card with its sums; Send asks the
+   phone's own unlock (fingerprint or PIN).
+2. **Key code** (one rule, two copies checked against each other: `phone_inbox.rs` and `mobile.ts`):
+   ```rust
+   pub fn file_dests(name: &str) -> &'static [&'static str] {
+       match file_kind(name) {                     // by the name's ending
+           "pdf" => &["pdf", "library", "ask", "save"],
+           "audio" => &["transcriber", "ask", "save"],
+           "doc" => &["library", "ask", "save"],
+           _ => &["ask", "save"],
+       }
+   }
+   pub fn file_dest(name: &str, asked: &str) -> &'static str {
+       file_dests(name).iter().find(|d| **d == asked).copied().unwrap_or("save") // never refused: just saved
+   }
+   ```
+   ```ts
+   if (yes && isMoney(card) && !(await phoneUnlock(reason))) return; // no finger, no send
+   ```
+3. **Safety:** a place that doesn't fit (Transcriber for a zip) just saves the file; the file is always kept byte for
+   byte; the laptop decides and checks the sums again before anything goes to Attune; the receipt photo's place on the
+   laptop never goes to the phone; a card that doesn't add up can't be sent from the phone; one notification per new
+   card, never an amount on it.
+4. **How it looks:** `docs/img/mobile_shared_*.png` (the "Where do the files go?" row), `attune_phone_receipt_*.png`,
+   `attune_phone_budget_*.png` (light, dark, 390, 1280).
+5. **Practice task:** add ".heic" (iPhone photos) to the "doc" list in `phone_inbox.rs` only, then run
+   `cargo test --test phone_file_dest` and `npx vitest run tests/fileDests.test.ts`. Which test tells you the two
+   copies no longer agree? Put it back.
+6. **Terms:** destination / المكان اللي رايحله · notification / إشعار · biometric unlock / فتح ببصمة الصباع ·
+   lock screen / شاشة القفل · generator / مولّد حالات عشوائية.

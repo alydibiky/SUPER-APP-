@@ -15,6 +15,23 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-10 (62) — Gmail sign-in (GG2), phone share destinations (SH2), Attune cards on the phone (PQ2)
+- **Done (Ali: SH2 · PQ2 · GG2, then "Ok build like that"):**
+  - GG2: `google.rs` (PKCE + 127.0.0.1 sign-in, exact-permission check, Gmail reading; generators 10k + held-out, 0 wrong,
+    82–89 % shapes, broken rules caught), `gmail_desk.rs` (keys in Windows Credential Manager, browser sign-in end to
+    end, the email can't grow headers, real mailbox for the support board), Settings → Connections → Gmail 6-step guide
+    (`GmailGuide.tsx`, drawn step pictures, `shot_gmail.cjs`). Allow sending on Gmail asks Google again. Lesson 135.
+  - SH2: shared files carry a place (`phone_side::add_file_to`, `share_in::take_to`); the laptop checks it fits
+    (`phone_inbox::file_dests`, same list in `mobile.ts`) and does it (library "From the phone", Transcriber); Open in
+    PDF / Ask about it buttons on Settings → Phone link. Generator 10k + held-out, 0 wrong, 86 %. Lesson 136.
+  - PQ2: phone asks the laptop each round for Attune cards (`attune_asks` / `attune_answer`), one notification per new
+    card (no amounts), Send asks the phone's unlock (tauri-plugin-biometric 2.5.0, -notification 2.8.1, phone only).
+    Generator 10k + held-out, 0 wrong, 97 %; broken versions caught. `shot_attune_phone.cjs`.
+- **Not done / can't be tested here:** the real Google sign-in (needs Ali's Google Cloud registration on the PX13),
+  the Android notification and fingerprint (needs the real phone build), "Open in PDF" end to end in the Windows app.
+- **Waiting on Ali:** do the 6 Gmail steps on the PX13 when he wants Gmail; try a share + an Attune card on the phone.
+- **Lesson:** Lessons 135–136.
+
 ### 2026-12-10 (61) — Ali's PX13: black console window, maths "x − 20480 = 0", raw `**`/tables, whole window scrolling; merged main + helper drafts
 - **Done (Ali OK'd "merge to main … best"):**
   - Merged origin/main (8 conflicts, see the merge commit) and `helper/drafts-answers` (clean).

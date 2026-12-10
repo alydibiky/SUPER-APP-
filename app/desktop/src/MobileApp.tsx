@@ -3,14 +3,14 @@
 // Libraries (choose what is kept, search the saved copy with no line), Photos and Files (PF1–PF9: asked once per
 // batch, smaller copies away and originals on Wi-Fi, files the laptop made kept with their chat).
 import { useCallback, useEffect, useRef, useState } from "react";
-import { t, type Lang } from "./i18n";
+import { plural, t, type Lang } from "./i18n";
 import { LineText } from "./LineText";
 import { isArabic } from "./transcriber";
 import {
   batches, CHOICES, mb, mBacks, mFile, mLastChoice, mOpenBack, mOuts, mPhotos, mSendAll, noteLine, outStep, tenths, wifiTenths,
   type Choice, type MBack, type MOuts,
   keptMb, lineKey, mAddVoice, mAsk, mChat, mChats, mKeep, mLibs, mPair, mQueue, mScan, pairWhyKey, type PairWhy, mSearch, mState, mVoices, queueStep, voiceStep, PREVIEW_CHATS_MB,
-  mShared, mSharedDrop, mSharedTake, sharedPlan, type MSharedList, sharedDests, lastDest, keepDest, type FileDest,
+  mShared, mSharedDrop, mSharedTake, sharedPlan, type MSharedList, sharedDests, lastDest, keepDest, type FileDest, mAttune, mAttuneAnswer, mAttuneTell, isMoney, budgetAddsUp, phoneUnlock, notifyAttune, type MAttune,
   type MChat, type MHit, type MLib, type MobileState, type MQItem, type MTurn, type MVoice,
 } from "./mobile";
 
@@ -134,6 +134,48 @@ function SharedSheet({ list, lang, site, setSite, onDone }: {
   );
 }
 
+/** PQ2 (Ali's OK 2026-12-10): Attune's Send? cards, one at a time with the sums; Send asks the phone's unlock. */
+function AttuneCards({ list, lang, onDone }: { list: MAttune[]; lang: Lang; onDone: () => void }) {
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const a = list[0];
+  if (!a) return null;
+  const b = a.body as Record<string, string | { label: string; amount: string }[]>;
+  const s = (k: string) => String(b[k] ?? "");
+  const adds = a.kind !== "budget" || budgetAddsUp(a.body);
+  const answer = async (yes: boolean) => {
+    setMsg(""); setBusy(true);
+    try {
+      if (yes && isMoney(a) && !(await phoneUnlock(t(lang, "mb.at.reason", { what: a.kind === "budget" ? s("name") : s("label") })))) { setMsg(t(lang, "mb.at.noUnlock")); return; }
+      await mAttuneAnswer(a.id, yes);
+      onDone();
+    } catch (e) { setMsg(t(lang, "mb.notAdded", { e: String(e) })); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="card mattune" data-testid="mb-attune">
+      <div className="mrow"><b className="grow">{t(lang, "mb.at.title")}</b><span className="msub">{t(lang, "mb.at.of", { i: 1, n: list.length })}</span></div>
+      {a.kind === "receipt" && <span dir="auto" data-testid="mb-attune-line">{t(lang, "mb.at.receipt", { label: s("label"), amount: s("amount"), budget: s("budget") })}</span>}
+      {a.kind === "budget" && (
+        <div className="mlist" data-testid="mb-attune-line">
+          <div className="mrow"><b className="grow" dir="auto">{s("name")}</b><span>{s("total")} EGP</span></div>
+          <div className="mrow"><span className="grow">{t(lang, "mb.at.before")}</span><span>{s("spent_before")}</span></div>
+          {(Array.isArray(b.receipts) ? b.receipts : []).map((r, i) => <div className="mrow" key={i}><span className="grow" dir="auto">+ {r.label}</span><span>{r.amount}</span></div>)}
+          <div className="mrow"><b className="grow">{t(lang, "mb.at.nowLeft")}</b><b>{s("spent_now")} · {s("left")} EGP</b></div>
+        </div>
+      )}
+      {a.kind !== "budget" && a.kind !== "receipt" && <span dir="auto">{s("title")}</span>}
+      {!adds && <span className="mwarn" role="alert">{t(lang, "mb.at.checkLaptop")}</span>}
+      {isMoney(a) && <span className="msub">🔒 {t(lang, "mb.at.unlock")}</span>}
+      <div className="mshared-acts">
+        <button type="button" className="gold" disabled={busy || !adds} onClick={() => void answer(true)} data-testid="mb-attune-send">{t(lang, "mb.at.send")}</button>
+        <button type="button" disabled={busy} onClick={() => void answer(false)} data-testid="mb-attune-no">{t(lang, "mb.at.notNow")}</button>
+      </div>
+      {msg && <span className="mwarn" role="alert" data-testid="mb-attune-msg">{msg}</span>}
+    </div>
+  );
+}
+
 export function MobileApp({ lang = "en" }: { lang?: Lang }) {
   const [st, setSt] = useState<MobileState | null>(null);
   const [tab, setTab] = useState<Tab>("home");
@@ -159,6 +201,7 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
   const [oops, setOops] = useState("");
   const [shared, setShared] = useState<MSharedList>({ skipped: 0, items: [] });
   const [sharedAdded, setSharedAdded] = useState(0);
+  const [attune, setAttune] = useState<MAttune[]>([]);
 
   const load = useCallback(async () => {
     setSt(await mState());
@@ -168,7 +211,11 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
     setQueue(await mQueue());
     setOuts(await mOuts());
     setShared(await mShared().catch(() => ({ skipped: 0, items: [] })));
-  }, []);
+    // PQ2: Attune's cards, and one notification per new card ("Attune: 4 money items waiting", no amounts)
+    setAttune(await mAttune().catch(() => []));
+    const n = await mAttuneTell().catch(() => 0);
+    if (n > 0) void notifyAttune(t(lang, "mb.at.nTitle"), plural(lang, "moneyItems", n));
+  }, [lang]);
   // light / dark: the same saved choice as the laptop app ("system" follows the phone)
   useEffect(() => { try { document.documentElement.dataset.theme = localStorage.getItem("sa_theme") ?? "system"; } catch { /* private mode */ } }, []);
   useEffect(() => { void load(); const i = setInterval(() => void load(), 5000); return () => clearInterval(i); }, [load]);
@@ -256,6 +303,7 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
       </header>
       {st.waiting > 0 && <div className="msub" data-testid="mb-waiting">{t(lang, "mb.waitingN", { n: st.waiting })}</div>}
       {st.tell && <div className="card mtell" data-testid="mb-tell">🔔 {st.tell}</div>}
+      {attune.length > 0 && line !== "unpaired" && <AttuneCards list={attune} lang={lang} onDone={() => void load()} />}
       {shared.items.length > 0 && line !== "unpaired" && (
         <SharedSheet key={shared.items.map((x) => x.id).join()} list={shared} lang={lang} site={site} setSite={setSite}
           onDone={(n) => { setSharedAdded(n); void load(); }} />

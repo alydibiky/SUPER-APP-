@@ -322,3 +322,61 @@ export async function mSharedDrop(ids: string[]): Promise<void> {
   if (inTauri()) return invoke("mobile_shared_drop", { ids });
   pvShared = { skipped: 0, items: pvShared.items.filter((x) => !ids.includes(x.id)) };
 }
+
+// ---------- PQ2 (Ali's OK 2026-12-10): Attune's money cards on the phone ----------
+/** One card waiting for Ali (the laptop's Attune link decides; the phone only shows and answers). */
+export interface MAttune { id: string; kind: "budget" | "receipt" | "task" | string; made: number; body: Record<string, unknown> }
+let pvAttune: MAttune[] = [
+  { id: "r-0001", kind: "receipt", made: 1765360000000, body: { label: "Diesel, Sokhna site", amount: "1,250", currency: "EGP", budget: "Site materials (Dec)" } },
+  { id: "r-0002", kind: "receipt", made: 1765360060000, body: { label: "Safety shoes ×4", amount: "2,370", currency: "EGP", budget: "Site materials (Dec)" } },
+  { id: "r-0003", kind: "receipt", made: 1765360120000, body: { label: "Lunch for the crew", amount: "480", currency: "EGP", budget: "Site materials (Dec)" } },
+  { id: "b-0001", kind: "budget", made: 1765360180000, body: { name: "Site materials (Dec)", currency: "EGP", total: "12,000", spent_before: "6,200",
+    receipts: [{ label: "Diesel, Sokhna site", amount: "1,250" }, { label: "Safety shoes ×4", amount: "2,370" }, { label: "Lunch for the crew", amount: "480" }], spent_now: "10,300", left: "1,700" } },
+];
+let pvTold: string[] = [];
+export function resetAttunePreview(list?: MAttune[]) { if (list) pvAttune = list; pvTold = []; }
+export async function mAttune(): Promise<MAttune[]> { return inTauri() ? invoke<MAttune[]>("mobile_attune") : [...pvAttune]; }
+export async function mAttuneAnswer(id: string, yes: boolean): Promise<void> {
+  if (inTauri()) return invoke("mobile_attune_answer", { id, yes });
+  if (!pvAttune.some((a) => a.id === id)) throw "no_item";
+  pvAttune = pvAttune.filter((a) => a.id !== id);
+}
+/** How many cards are new since the last notification (0 = tell nothing). The same rule as phone_side `attune_tell`. */
+export async function mAttuneTell(): Promise<number> {
+  if (inTauri()) return invoke<number>("mobile_attune_tell");
+  const fresh = pvAttune.filter((a) => !pvTold.includes(a.id));
+  if (!fresh.length) return 0;
+  pvTold = [...pvTold, ...fresh.map((a) => a.id)].filter((id) => pvAttune.some((a) => a.id === id));
+  return pvAttune.length;
+}
+/** A money card? (budgets and receipts: Send asks the phone's unlock) */
+export const isMoney = (a: MAttune) => a.kind === "budget" || a.kind === "receipt";
+/** The amounts on a budget card add up (code checks; a card that doesn't is shown "Check on the laptop", never sent). */
+export function budgetAddsUp(b: Record<string, unknown>): boolean {
+  const n = (v: unknown) => Number(String(v ?? "").replace(/,/g, ""));
+  const rs = Array.isArray(b.receipts) ? (b.receipts as { amount: unknown }[]).map((r) => n(r.amount)) : [];
+  const before = n(b.spent_before), now = n(b.spent_now), total = n(b.total), left = n(b.left);
+  if (![before, now, total, left, ...rs].every(Number.isFinite)) return false;
+  const cents = (x: number) => Math.round(x * 100);
+  return cents(before) + rs.reduce((a, x) => a + cents(x), 0) === cents(now) && cents(total) - cents(now) === cents(left);
+}
+/** The phone's own unlock (fingerprint, face or PIN) before money goes. Outside the phone (preview) it passes. */
+export async function phoneUnlock(reason: string): Promise<boolean> {
+  if (!inTauri()) return true;
+  try {
+    const b = await import("@tauri-apps/plugin-biometric");
+    await b.authenticate(reason, { allowDeviceCredential: true, cancelTitle: "Cancel" });
+    return true;
+  } catch { return false; }
+}
+/** "Attune: 4 money items waiting" — never an amount on the lock screen (PQ-U1). */
+export async function notifyAttune(title: string, body: string): Promise<boolean> {
+  if (!inTauri()) return false;
+  try {
+    const nt = await import("@tauri-apps/plugin-notification");
+    let ok = await nt.isPermissionGranted();
+    if (!ok) ok = (await nt.requestPermission()) === "granted";
+    if (ok) nt.sendNotification({ title, body });
+    return ok;
+  } catch { return false; }
+}

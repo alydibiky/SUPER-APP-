@@ -2247,6 +2247,23 @@ const EN = {
   "mb.nSavedFailed": "Saved on the laptop, but it couldn't go where you chose: {f}",
   "phone.openPdf": "Open in PDF",
   "phone.askAbout": "Ask about it",
+  "mb.at.title": "Send to Attune?",
+  "mb.at.of": "{i} of {n}",
+  "mb.at.receipt": "Receipt \u201c{label}\u201d \u00b7 {amount} EGP \u2192 {budget}",
+  "mb.at.before": "Spent before",
+  "mb.at.nowLeft": "Spent now \u00b7 left",
+  "mb.at.unlock": "Send asks your fingerprint or PIN (money)",
+  "mb.at.send": "Send",
+  "mb.at.notNow": "Not now",
+  "mb.at.reason": "Send to Attune: {what}",
+  "mb.at.noUnlock": "Not sent: the phone's unlock didn't pass. It still waits here and on the laptop.",
+  "mb.at.checkLaptop": "These numbers don't add up. Check it on the laptop; it can't be sent from here.",
+  "mb.at.nTitle": "Attune",
+  "mb.at.nBody": "{n} money items waiting",
+  "moneyItems.zero": "No money items waiting",
+  "moneyItems.one": "1 money item waiting",
+  "moneyItems.two": "2 money items waiting",
+  "moneyItems.other": "{n} money items waiting",
   "mb.remembers": "Remembers your last choice for this site.",
   "mb.sendPhotos": "Send {n} photos",
   "mb.notAdded": "Not added: {e}",
@@ -3051,7 +3068,7 @@ export function t(lang: Lang, key: Key, vars: Record<string, string | number> = 
 
 /** Counting words in one shared place: the language's own plural rules decide the form.
  *  "once / twice / 3 times", "مرة واحدة / مرتين / ٣ مرات / ١١ مرة". */
-export function plural(lang: Lang, base: "times" | "models" | "pages" | "used" | "rounds", n: number): string {
+export function plural(lang: Lang, base: "times" | "models" | "pages" | "used" | "rounds" | "moneyItems", n: number): string {
   const safe = Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
   const cat = safe === 0 ? "zero" : safe === 1 ? "one" : safe === 2 ? "two" : new Intl.PluralRules(lang === "ar" ? "ar-EG" : "en").select(safe);
   const key = (["zero", "one", "two", "few", "many"].includes(cat) ? `${base}.${cat}` : `${base}.other`) as Key;
