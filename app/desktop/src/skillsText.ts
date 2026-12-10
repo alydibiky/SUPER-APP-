@@ -1,5 +1,8 @@
 // Every line the skills screens show (K-U1–U5), from i18n, so both languages are tested together.
 import { localDigits, t, type Key, type Lang } from "./i18n";
+import type { ToolNote } from "./chat";
+import { hasCard } from "./filesText";
+import { canUndo } from "./toolsText";
 
 export interface SkillStep { step: string; name: string; detail: string }
 
@@ -89,6 +92,27 @@ export function usedSkills(steps: SkillStep[] | undefined): string[] {
 export const skippedSkills = (steps: SkillStep[] | undefined) => (steps ?? []).filter((s) => s.step === "skipped").map((s) => s.name);
 
 /** SK-U3: the folded steps line: "✓ 3 steps" when done, "Working: 2 steps so far" while it works. */
+/** A tool step that is a result Ali must see (a maths result, a made file, new copies of his files, Excel sources)
+ * a change to his data with an Undo (remembered, forgot, saved assistant), or one that went wrong: these stay outside
+ * the folded steps box. */
+export const stepShown = (n: ToolNote, done: boolean) =>
+  done && (!n.ok || hasCard(n) || canUndo(n) || (n.tool === "maths" && !!n.maths) || (n.tool === "own_file" && !!n.own)
+    || (n.tool === "excel_folder" && (n.excel?.sources.length ?? 0) > 0));
+
+/** Ali's pick (2026-12-10, "do what's best"): like Claude, every answer's steps fold into one "✓ N steps" line once the
+ * answer is done, open while it works. Results and failed steps are never folded away: they stay below the line.
+ * Returns which tool steps go in the box and which are shown; box = false means there is nothing to fold. */
+export function foldSteps(skills: SkillStep[] | undefined, tools: { note: ToolNote; done: boolean }[], working: boolean) {
+  const sk = skills ?? [];
+  const shown = working ? [] : tools.map((x, i) => (stepShown(x.note, x.done) ? i : -1)).filter((i) => i >= 0);
+  const folded = tools.map((_, i) => i).filter((i) => !shown.includes(i));
+  // "↷ Answered without the skill …" answers Ali's own "Not this skill" press: shown, never folded away
+  const skillsShown = working ? [] : sk.map((x, i) => (x.step === "skipped" ? i : -1)).filter((i) => i >= 0);
+  const skillsFolded = sk.map((_, i) => i).filter((i) => !skillsShown.includes(i));
+  const n = skillsFolded.length + folded.length;
+  return { box: n > 0, folded, shown, skillsFolded, skillsShown, n };
+}
+
 export const stepsSummary = (lang: Lang, n: number, done: boolean) => t(lang, done ? "skills.steps.done" : "skills.steps.working", { n: localDigits(lang, String(n)) });
 
 /** SP2 About: where it came from. */

@@ -31,6 +31,9 @@ for (const width of [1280, 390]) for (const lang of ["en", "ar"]) for (const sch
   if (!m.replace(/[\u2068\u2069]/g, "").includes("x = 10 , x = 15") || !m.includes("✓ checked")) fail(`${tag}: maths card wrong: ${m}`);
   const c = await page.getByTestId("tool-check").last().innerText();
   if (!c.includes(lang === "ar" ? "مطابقة" : "match")) fail(`${tag}: check line wrong: ${c}`);
+  // Ali 2026-12-10 (steps fold like Claude's): the result card is never folded away, and a lone result gets no box
+  if (!(await page.getByTestId("tool-maths").last().isVisible())) fail(`${tag}: maths card hidden in the folded steps`);
+  if (await page.locator(".turn").last().getByTestId("steps-box").count()) fail(`${tag}: an empty steps box around a lone result`);
   await shot("maths");
   // a wrong number → told, corrected (✎)
   await ask(lang === "ar" ? "حلها تاني بس غلط" : "Solve it again, wrong this time");
@@ -43,6 +46,7 @@ for (const width of [1280, 390]) for (const lang of ["en", "ar"]) for (const sch
   await ask(lang === "ar" ? "افتكر إن سعر يوم الـ LTM 1100 في الكويت 1,200 دينار" : "Remember: LTM 1100 day rate in Kuwait is 1,200 KWD");
   const r = await page.getByTestId("tool-remember").last().innerText();
   if (!r.includes("1,200 KWD") || !r.includes(lang === "ar" ? "تراجع" : "Undo")) fail(`${tag}: remember line wrong: ${r}`);
+  if (!(await page.getByTestId("tool-undo").last().isVisible())) fail(`${tag}: Undo hidden in the folded steps`);
   await shot("remember");
   await page.getByTestId("tool-undo").last().click();
   const r2 = await page.getByTestId("tool-remember").last().innerText();

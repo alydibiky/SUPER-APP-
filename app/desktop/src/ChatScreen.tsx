@@ -22,7 +22,7 @@ import { checkSums, claudePrompt, clientNames, mask, promptParts, suggestClaude,
 import { memoryList } from "./memory";
 import { excelOpen } from "./connections";
 import { canUndo, checkWarns, codeAskFiles, codeAskLine, toolCheckLine, toolDoneLine, toolWorkingLine } from "./toolsText";
-import { existsName, skillError, skillStepLine, skippedSkills, stepsSummary, usedSkills, withoutSkillBlock } from "./skillsText";
+import { existsName, foldSteps, skillError, skillStepLine, skippedSkills, stepsSummary, usedSkills, withoutSkillBlock } from "./skillsText";
 import { HeardBits } from "./ChatHeard";
 import { apply, askLine, choiceLabel, moneyAskTitle, moneyBank, moneyCheck, moneyHidesAnswer, moneyMaths, moneyRate, moneyRead, moneyResult, moneySource, moneySteps, busy, checkedLines, citeWarnings, copyLines, copyTag, errorLine, fromSaved, isReport, levelTag, loadingLine, marksKey, metaLine, offerBrain, routeLine, newTurn, PLAN_MAX, planLines, privateLine, reportStats, resendOpts, savedLine, searchingTitle, shownAnswer, sourceLine, stepLines, twoStepLines, webFailedLine, workText, writerLine, webWhy, whyLines, type Turn } from "./chatText";
 import { localDigits, t, type Lang } from "./i18n";
@@ -1091,18 +1091,24 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
               {tn.using && <UsingLine lang={lang} chip={tn.using} live={i === turns.length - 1 && !working} />}
               {tn.library && <LibUsingLine lang={lang} name={tn.library.name} live={i === turns.length - 1 && !working} current={libPick} onPick={pickLibrary} />}
               {(() => {
-                // SK-U3 (like Claude): the skill and tool steps as they happen; once the answer is done, an answer
-                // that used a skill folds them into one "✓ N steps" line (press to open)
-                const skillLines = tn.skills && tn.skills.length > 0 ? <ul className="steps small skillsteps" data-testid="skill-steps">{tn.skills.map((k, j) => <li key={j} dir={lang === "ar" ? "rtl" : "ltr"}>{skillStepLine(lang, k)}</li>)}</ul> : null;
-                const toolLines = tn.tools && tn.tools.length > 0 ? <ul className="steps small toolsteps" data-testid="tool-steps">{tn.tools.map((x, j) => <ToolLine key={j} lang={lang} note={x.note} done={x.done} onMaths={openPanel} />)}</ul> : null;
-                if (!usedSkills(tn.skills).length) return <>{skillLines}{toolLines}</>;
-                const n = (tn.skills?.length ?? 0) + (tn.tools?.length ?? 0);
-                return (
-                  <details className="small stepsbox" open={busy(tn)} data-testid="steps-box">
-                    <summary className="mute">{stepsSummary(lang, n, !busy(tn))}</summary>
-                    {skillLines}{toolLines}
-                  </details>
-                );
+                // SK-U3 (like Claude) for every answer (Ali, 2026-12-10): the steps as they happen in an open box; once
+                // the answer is done it folds into "✓ N steps". Results (maths, files, sources) and failed steps stay out.
+                const tools = tn.tools ?? [];
+                const f = foldSteps(tn.skills, tools, busy(tn));
+                const line = (j: number) => <ToolLine key={j} lang={lang} note={tools[j].note} done={tools[j].done} onMaths={openPanel} />;
+                const sl = (list: number[]) => list.length > 0 ? <ul className="steps small skillsteps" data-testid="skill-steps">{list.map((j) => <li key={j} dir={lang === "ar" ? "rtl" : "ltr"}>{skillStepLine(lang, tn.skills![j])}</li>)}</ul> : null;
+                const skillLines = sl(f.skillsFolded);
+                const folded = f.folded.length > 0 ? <ul className="steps small toolsteps" data-testid="tool-steps">{f.folded.map(line)}</ul> : null;
+                const shown = f.shown.length > 0 ? <ul className="steps small toolsteps" data-testid="tool-results">{f.shown.map(line)}</ul> : null;
+                return (<>
+                  {f.box && (
+                    <details className="small stepsbox" open={busy(tn)} data-testid="steps-box">
+                      <summary className="mute">{stepsSummary(lang, f.n, !busy(tn))}</summary>
+                      {skillLines}{folded}
+                    </details>
+                  )}
+                  {sl(f.skillsShown)}{shown}
+                </>);
               })()}
               {tn.codeAsk && busy(tn) && <CodeAskCard key={tn.codeAsk.id} lang={lang} ask={tn.codeAsk} onOtherFiles={() => pick(false)} />}
               {tn.looksAsk && busy(tn) && <LooksCard key={tn.looksAsk.id} lang={lang} ask={tn.looksAsk} />}
