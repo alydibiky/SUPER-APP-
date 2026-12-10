@@ -275,12 +275,38 @@ MAX_UNZIP_FILES = 50_000
 _SOUND = (".opus", ".ogg", ".oga", ".m4a", ".aac", ".mp3", ".amr", ".wav", ".caf")
 
 
+_WIN_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+
+
+def safe_part(part: str) -> str:
+    """One piece of a path made safe for Windows, by the phone's rule (phone_side.rs safe_file): drop \\/:*?"<>| and
+    control characters, trim spaces and dots at the ends, and add "_" to a reserved device name (CON, AUX, COM1...).
+    Without this one bad name in a WhatsApp export ("Quote? v2.pdf") made the whole export fail to open on Windows."""
+    n = "".join(c for c in part if ord(c) >= 32 and c not in '\\/:*?"<>|')
+    n = n.strip(" .")
+    if not n:
+        return "_"
+    stem = n.split(".")[0].strip().upper()
+    return n.replace(n.split(".")[0], n.split(".")[0] + "_", 1) if stem in _WIN_RESERVED else n
+
+
+def safe_rel(name: str) -> str:
+    """A name the chat text uses, cleaned the same way as the unzipped files, so the two still match."""
+    return "/".join(safe_part(x) for x in name.replace("\\", "/").split("/") if x not in ("", "."))
+
+
+def is_drive(first: str) -> bool:
+    """"C:" / "c:win.txt": a Windows drive, so the name points outside the folder: skipped. Before 2026-12-10 ANY ":"
+    in the first part was skipped, so a WhatsApp file like "Quote 10:30.pdf" was silently lost (found by run_names)."""
+    return len(first) >= 2 and first[1] == ":" and first[0].isascii() and first[0].isalpha()
+
+
 def safe_unzip(zip_path: str, out_dir: str) -> list:
-    """Unpacks into out_dir only: names that climb out (../, C:\\, /abs) are skipped, sizes are capped.
-    Returns the relative names written."""
+    """Unpacks into out_dir only: names that climb out (../, C:\\, /abs) are skipped, sizes are capped, and every
+    name is made one Windows can use (safe_part). Returns the relative names written (the cleaned ones)."""
     import zipfile
     out_real = os.path.realpath(out_dir)
-    written, total = [], 0
+    written, total, seen = [], 0, set()
     with zipfile.ZipFile(zip_path) as z:
         infos = z.infolist()
         if len(infos) > MAX_UNZIP_FILES:
@@ -290,11 +316,21 @@ def safe_unzip(zip_path: str, out_dir: str) -> list:
         for i in infos:
             name = i.filename.replace("\\", "/")
             parts = [x for x in name.split("/") if x not in ("", ".")]
-            if i.is_dir() or not parts or ".." in parts or ":" in parts[0] or name.startswith("/"):
+            if i.is_dir() or not parts or ".." in parts or is_drive(parts[0]) or name.startswith("/"):
                 continue
+            parts = [safe_part(x) for x in parts]
+            rel = "/".join(parts)
+            if rel.lower() in seen:  # two names that clean to the same one: keep both ("a?.pdf" and "a.pdf")
+                stem, ext = os.path.splitext(parts[-1])
+                k = 2
+                while "/".join(parts[:-1] + [f"{stem} ({k}){ext}"]).lower() in seen:
+                    k += 1
+                parts[-1] = f"{stem} ({k}){ext}"
+                rel = "/".join(parts)
             dest = os.path.realpath(os.path.join(out_real, *parts))
             if not dest.startswith(out_real + os.sep):
                 continue
+            seen.add(rel.lower())
             os.makedirs(os.path.dirname(dest), exist_ok=True)
             with z.open(i) as src, open(dest, "wb") as dst:
                 while True:
@@ -305,7 +341,7 @@ def safe_unzip(zip_path: str, out_dir: str) -> list:
                     if total > MAX_UNZIP_BYTES:  # the sizes in the zip lied
                         raise ValueError("too_big")
                     dst.write(b)
-            written.append("/".join(parts))
+            written.append(rel)
     return written
 
 
@@ -394,7 +430,8 @@ def open_export(path: str, out_dir: str, voice_dir: str | None = None) -> dict:
         if a.get("name") and not a["omitted"]:
             sub = os.path.relpath(folder, base).replace(os.sep, "/")
             rel = a["name"].replace("\\", "/") if sub == "." else f"{sub}/{a['name']}".replace("\\", "/")
-            real = by_lower.get(rel.lower()) or by_base.get(os.path.basename(a["name"].replace("\\", "/")).lower())
+            real = (by_lower.get(rel.lower()) or by_base.get(os.path.basename(a["name"].replace("\\", "/")).lower())
+                    or by_lower.get(safe_rel(rel).lower()) or by_base.get(safe_part(os.path.basename(a["name"].replace("\\", "/"))).lower()))
             voices[m["n"]] = {"n": m["n"], "path": os.path.join(base, real) if real else None, "how": "exact" if real else "none"}
         elif a["kind"] == "voice" or a["omitted"]:
             voices[m["n"]] = {"n": m["n"], "path": None, "how": "none"}

@@ -5276,3 +5276,238 @@ And `ink.ts`: `inkRetryMs("busy", 0)` → 5000 ms; `"no_model"`, `"cant_read"`, 
 - field (one named value in a record) / خانة
 - retry with back-off (wait longer each time) / تعيد المحاولة وتستنى أكتر كل مرة
 - allow-list (only known values pass) / قايمة المسموح بس
+
+## Lesson 111 — Skills that open only when needed (سكيلز بتتفتح بس وقت ما تلزم)
+
+*From the helper (Skills screen, SK-U1…U6); copied from `docs/HELPER_NOTES.md` and numbered at the merge, 2026-12-10.*
+
+1. **What and why.** Think of a cookbook shelf: you read the spines (titles) and only take down the book you
+   need. The AI gets only each skill's name and one-line description (the spines); when one fits, it calls the
+   tool `read_skill` (أداة / tool) to open it. Fewer words for the model = faster answers, and it can open two
+   books for one question.
+2. **Key code** (`app/engine/src/skills.rs`):
+   ```rust
+   pub fn read_args(args: &Value, on: &[String]) -> Result<(String, Option<String>), String> {
+       let said = /* the name, invisible marks dropped, quotes/spaces/case forgiven */;
+       let Some(name) = on.iter().find(|n| **n == said).cloned() else {   // only an exact, switched-on name
+           return Err(format!("\"{said}\" is not one of Ali's switched-on skills ..."));
+       };
+       let file = /* "./a.md" → "a.md"; SKILL.md = the instructions */;
+       Ok((name, file))                                                  // the store then reads only listed files
+   }
+   ```
+3. **Safety.** A made-up or switched-off name loads nothing; a path like `../../secret` is refused (only files the
+   skill folder lists); programs run only in the locked code box and only after Ali presses Allow once; drops,
+   zips and folders are size- and count-limited and links are never followed; removing moves to the skills trash.
+4. **How it looks:** `docs/img/skills_list_light_1280.png`, `skills_check_dark_390.png`, `skills_chip_light_1280.png`.
+5. **Practice for Ali:** make a skill with a description containing `: ` (e.g. "Use when: a client asks for a quote"),
+   add it, then open its File tab: see the quotes the app added so Claude can read it too.
+6. **Terms:** progressive disclosure / الكشف خطوة بخطوة · tool / أداة · front matter (header) / رأس الملف ·
+   check card / كارت الفحص · path traversal / مسار بيهرب برّه الفولدر · sandbox (code box) / صندوق مقفول.
+
+## Lesson 112 — The teller who must call the manager: support mail that always goes to Ali (إيميلات الدعم اللي لازم تروح لعلي)
+
+*From the helper (helper Task 36); copied from `docs/HELPER_NOTES.md` and numbered at the merge, 2026-12-10.*
+
+1. *What and why:* like a bank teller who must call the manager for any refund, whatever the customer says, this code
+   reads each support email first and sends money, privacy, account and angry ones straight to Ali. The AI can't skip it.
+2. *Key code:* `v = check(subject, body)` → `if v.to_ali: put it in "Needs you"` with `v.evidence` shown; `new_text()` cuts
+   quotes and signatures but keeps lines that still ask; `one_slip()` allows one wrong letter in long key words.
+3. *Safety:* a missed money email is the worst mistake, so every doubt goes to Ali (0.1–0.3 % extras is the price);
+   nothing is sent; no email leaves the laptop.
+4. *How it looks:* the "Always you" card on `mockups/support_agent_options.html` (IN3).
+5. *Practice:* write 5 emails of your own (one Arabizi, one with a P.S.) and run `python3 app/sidecar/support/test_rules.py`
+   after adding them to `hand_cases.py`.
+6. *Terms:* checker / مُراجِع (كود بيراجع), false negative = miss / إيميل فلت, false positive = extra / إيميل زيادة,
+   normalise / توحيد الحروف, held-out set / اختبار جديد ماشافهوش الكود قبل كده.
+
+## Lesson 113 — A driving examiner with a checklist: the Attune auto-tester (فاحص بيمشي على ليستة)
+
+*From the helper (helper Task 34); copied from `docs/HELPER_NOTES.md` and numbered at the merge, 2026-12-10.*
+
+1. *What and why:* like a driving examiner with a checklist ("turn left, stop at the sign, check the mirror"), the probe reads
+   Ali's test in plain words, presses the phone's buttons itself, takes a photo after every step, and writes down where the
+   app did something different. Ali brings that report to Claude instead of describing the bug from memory.
+2. *Key code:* `parse("open Budgets, tap Add, type 250")` → steps; `run(script, AdbDevice(...), out_dir)` → for each step it
+   reads the screen (`uiautomator dump`), finds the button by its words, taps its centre (`input tap x y`), saves `screencap`;
+   `Report.markdown()` → the table + "Where it differed".
+3. *Safety:* it only taps the app under test; it never installs anything by itself (adb is downloaded on Ali's OK, pinned by
+   SHA-256); a step it doesn't understand fails instead of guessing; the repo holds no Attune code or data.
+4. *How it looks:* `app/attune-test-probe/example_report.md` (11 steps, step 5 failed: expected 1,250, the screen said 1,025).
+5. *Practice:* write a 5-line script for the sample app that adds a task and checks it, run the tests, then break the app on
+   purpose (`SampleApp(bug="task_lost")`) and read the report.
+6. *Terms:* driver / السواق (البرنامج اللي بيتحكم في الموبايل), emulator / محاكي, screenshot / صورة الشاشة,
+   test script / سكريبت الاختبار, USB debugging / تصحيح الأخطاء عبر USB.
+
+## Lesson 114 — The small tag under your handwriting (التاج الصغير تحت خط إيدك)
+
+*From the helper (HS2 + HS5); copied from `docs/HELPER_NOTES.md` and numbered at the merge, 2026-12-10.*
+
+**1. What we built and why.** Think of a waiter who takes your order: he nods ("got it, I'm on it"), and if the kitchen is closed he tells you, instead of just walking away. Before, the app was silent while the AI read Ali's handwriting, when it couldn't read it, and when the Photos model was off. Now a small tag under the ink says what is happening, and a right-click menu lets Ali ask "turn this into text" on purpose.
+The real explanation: every ink has a state (being read, couldn't read, waiting for the model, a drawing, has its card). **One function, `inkView`, decides what to show from that state**, so the tag, the card and the menu can never disagree, on any screen size.
+
+**2. Key code** (`app/desktop/src/inkState.ts`):
+```ts
+export function inkView(m: Mark, notes: Note[], l?: Live): InkView {
+  if (m.kind !== "ink") return { tag: null, card: false, canTurn: false };       // only ink gets a tag
+  if (notes.some((n) => n.ink === m.id))                                          // the card is there…
+    return { tag: null, card: true, canTurn: false };                             // …so the tag goes (HS-U1)
+  if (l?.s === "queued" || l?.s === "reading")
+    return { tag: "reading", card: false, canTurn: false };                       // "Reading…"
+  if (l?.s === "model_off") return { tag: "model_off", card: false, canTurn: true }; // "Waiting for the Photos model"
+  if (l?.s === "failed" || m.read === "cant_read")
+    return { tag: "cant_read", card: false, canTurn: true };                      // "Couldn't read · Type it · Try again"
+  return { tag: null, card: false, canTurn: true };                               // a drawing: nothing (HS-U4)
+}
+```
+- `m.read` is saved with the PDF (what the model said last time); `l` (live) is only what is happening now.
+- The order of the `if`s is the rule: the card wins over everything, then "reading", then the problems.
+
+**3. Safety.**
+- *Data:* nothing here changes or deletes ink. Only Erase removes ink (and its card). The generator checks after every step that each ink's strokes are unchanged.
+- *Privacy:* the picture of the ink goes only to the AI on the laptop (the Photos model); nothing is sent out.
+- *Change colour:* `recolour()` accepts only the Draw tool's 4 colours and only touches that ink's `color`; it keeps `read` and the card link, so a colour change never starts a new reading or makes a second card (the generator checks this after every colour change).
+- *Not looping:* ink waiting for the model is not asked again and again; it waits until the Models desk shows a Photos model that wasn't ready before. Busy AI → it waits 5 s, 10 s, 20 s… (at most 6 tries), then says "Couldn't read" with Try again.
+- *No wrong claim:* a card Ali typed himself (Type it) does not say "Read from your handwriting by the AI".
+
+**4. How it looks:** `docs/img/hs_colour_light_1280.png` (the menu), `docs/img/hs_reading_light_1280.png`, `hs_cant_light_1280.png`, `hs_waiting_dark_390.png`, `hs_menu_dark_390.png`. Diagram:
+```
+ write ─► (pause) ─► Reading… ─┬─ text ─────────► Handwritten card (tag goes)
+                               ├─ not writing ──► nothing (a drawing)   ◄─ right-click: Turn into text
+                               ├─ can't read ───► Couldn't read · Type it · Try again
+                               └─ no model ─────► Waiting for the Photos model · Turn it on ─► (model on) ─► Reading…
+```
+
+**5. Practice task.** In `tests/inkState.test.ts`, add one more broken version to the `broken` list: an `ask` that does nothing on a drawing (`m.read === "not_writing" ? l : S.ask(l, m, n)`), so Turn into text would not work on an arrow Ali drew as writing. Run `npx vitest run tests/inkState.test.ts` and see the generator catch it. Then undo.
+
+**6. New terms.**
+| English | Egyptian Arabic | Meaning |
+|---|---|---|
+| state | الحالة | where something is now: reading, couldn't read, waiting… |
+| single source of truth | مصدر واحد للحقيقة | one place decides; every screen asks it |
+| context menu | القايمة اللي بتطلع بالكليك اليمين | the small menu on right-click / long-press |
+| long-press | ضغطة طويلة | holding a finger on the screen |
+| polling | السؤال كل شوية | asking again every few seconds (here: is the model on?) |
+| broken version (mutation) | نسخة مكسورة عن قصد | a wrong copy of the code, to prove the test catches it |
+
+## Lesson 115 — A door that only opens inward: Share › Super App on the phone (باب بيفتح لجوه بس)
+
+*From the helper (helper Task 26); copied from `docs/HELPER_NOTES.md` and numbered at the merge, 2026-12-10.*
+
+1. *Analogy:* a post box. Anyone can drop a letter in, but nobody outside can reach in and take one out.
+   *Real:* other apps hand us a `content://` item. We copy it into our own folder; we never take a path we're given.
+2. *Key code:*
+   ```kotlin
+   val all = uris(i).filter { it.scheme == "content" }   // never file:// (our private files stay private)
+   all.take(MAX_ITEMS).forEachIndexed { k, uri -> copy(uri, dir, "$stamp-$k") }
+   if (n > MAX_BYTES) { tooBig = true; break }           // counted while copying, never trusting the size given
+   ```
+3. *Safety:* ids are digits only, so there is no `../`; everything is checked before anything is added; Ali's
+   originals are never changed.
+4. *Looks like:* WhatsApp → Share → Super App → "Add 3 photos to Port Said?" → the waiting list.
+5. *Practice:* add `"audio/*"` to the manifest and say where a voice note should then go (`add_voice`).
+6. *Terms:* share sheet / قائمة المشاركة · intent / طلب من تطبيق لتطبيق · inbox / صندوق الوارد.
+
+## Lesson 116 — A test whose answers are built backwards (اختبار إجاباته متعملة بالعكس)
+
+*From the helper (helper Task 27); copied from `docs/HELPER_NOTES.md` and numbered at the merge, 2026-12-10.*
+
+1. *Analogy:* to test a scale, put a 5 kg weight on it you already know. *Real:* choose the roots, then build the
+   equation, so the right answer is known before the solver sees it.
+2. *Key code:*
+   ```python
+   roots = [Fr(rng.randint(-9, 9)) for _ in range(deg)]       # the answer first
+   coeffs = poly_from_roots(roots)                             # then the question
+   expr = f"{poly_text(coeffs, x)} = 0"
+   # key check (not SymPy): put each root back with mpmath
+   ```
+3. *Safety:* each problem runs with a 10 s limit, so a runaway limit can't freeze the app.
+4. *Looks like:* `level 4: 1953/2000 (97.7%) · lim_e 0/47 · too_slow`.
+5. *Practice:* run `python3 -I run.py 5 200` and find the one failing kind.
+6. *Terms:* held-out set / مجموعة اختبار جديدة · timeout / مهلة · exact fraction / كسر دقيق.
+
+## Lesson 117 — Try the ways in order, keep the first that fits (جرّب الطرق بالترتيب وخد أول واحدة تنفع)
+
+*From the helper (helper Task 30); copied from `docs/HELPER_NOTES.md` and numbered at the merge, 2026-12-10.*
+
+1. *Analogy:* moving furniture into a flat: try the big lift; if it is too small, take the sofa apart (split) and
+   carry the pieces up the stairs; leave a little room so the door still closes (margin).
+2. *Key code:*
+   ```rust
+   for t in teams {                    // strongest team first
+       for w in order {                // ROCm → Vulkan → split → one engine per model
+           if let Some(m) = measured.iter().find(|m| m.way == *w) {   // only ways really measured
+               if let Ok(p) = fits(machine, t, m, rules) { return Decision::Pick(p); }
+           }
+       }
+   }
+   ```
+3. *Safety:* never picks a way that wasn't measured; keeps 16 GB for Windows plus a margin; refuses wrong catalog
+   numbers; the advice to change the GPU setting is a guided step, never automatic.
+4. *Looks like:* "Team B (absolute max): 55.2 GB on the graphics chip and 41.3 GB in normal memory (split…)."
+5. *Practice:* change `MIN_MARGIN_MB` to 0 and run `cargo test --test memory_probe`: see the broken version caught.
+6. *Terms:* safety margin / هامش أمان · cap / سقف · split / تقسيم · expert layer / طبقة خبراء · fallback / بديل.
+
+## Lesson 118 — A calculator that never guesses (آلة حاسبة عمرها ما بتخمّن)
+
+*From the helper (helper Task 28); copied from `docs/HELPER_NOTES.md` and numbered at the merge, 2026-12-10.*
+
+1. *Analogy:* a shop scale. The seller may chat, but the price comes from the scale. The AI talks; `calc.py` weighs.
+   *Real:* floats can't hold 0.1 exactly, so money is `Decimal` and units are `Fraction` (a/b, exact).
+2. *Key code:*
+   ```python
+   def vat(net, rate=Decimal("0.14")):
+       n = piasters(money(net))          # "12,500" / "١٢٬٥٠٠" -> Decimal, rounded to the piaster
+       v = piasters(n * rate)            # half-up, like an invoice
+       return {"net": n, "vat": v, "gross": n + v}   # gross is a sum, never re-rounded
+   ```
+3. *Safety:* a float is refused (TypeError); an unclear question returns "unknown"; dates outside the holiday list say so.
+4. *Looks like:* `"VAT on 12,500 EGP" → Net 12,500.00 EGP + VAT 14 % 1,750.00 EGP = 14,250.00 EGP`.
+5. *Practice:* ask `calc.ask("50 t to kN", date.today())` and check 50 × 9.80665 = 490.3325 by hand.
+6. *Terms:* exact / دقيق بالظبط · rounding half-up / التقريب لفوق من النص · working day / يوم عمل · unit / وحدة.
+
+## Lesson 119 — One bad file name must not lose the whole chat (اسم ملف واحد غلط مايضيّعش الشات كله)
+
+**1. What we built and why.** *Analogy:* a post office that refuses a whole sack of letters because one envelope has a
+smudged address. Better: rewrite that one address neatly, keep a note of the old one, and deliver everything.
+*Real:* a WhatsApp export (zip) can hold a file whose name Windows refuses: `Quote? v2.pdf`, `a|b.jpg`, `report.`
+(ends in a dot), `aux.opus` (AUX is a reserved device name on Windows). The app unpacked names exactly as they were, so
+on Windows `open()` failed and **the whole export would not open**: Ali got no chat at all. The helper found it (Task 32)
+and wrote a test that failed on purpose. Now every piece of every name is cleaned with the same rule the phone uses, and
+the chat text's file names are cleaned the same way, so a voice note is still matched to its message.
+The generator found a **second real bug**: any name with a `:` in its first part (e.g. `Quote 10:30.pdf`) was silently
+skipped, because the guard against drive paths (`C:\...`) was too wide. Now only a real drive letter is skipped.
+
+**2. The key code** (`app/sidecar/transcribe/chat_export.py`):
+```python
+def safe_part(part):
+    n = "".join(c for c in part if ord(c) >= 32 and c not in '\\/:*?"<>|')  # drop what Windows refuses
+    n = n.strip(" .")                                  # Windows drops dots/spaces at the end: do it ourselves
+    if not n: return "_"                               # a name made only of bad letters still gets a name
+    stem = n.split(".")[0].strip().upper()
+    return ... + "_" if stem in _WIN_RESERVED else n   # "aux.opus" -> "aux_.opus"
+def is_drive(first):                                   # only "C:" style is a drive; "Quote 10:30.pdf" is not
+    return len(first) >= 2 and first[1] == ":" and first[0].isascii() and first[0].isalpha()
+```
+Two names that clean to the same name (`a?.pdf` and `a.pdf`) both survive: the second becomes `a (2).pdf`.
+
+**3. Safety.** Nothing leaves the export folder: `..`, `/abs` and drive paths are still skipped, and every file is still
+checked to land inside the folder after cleaning. Sizes and file counts stay capped. No file is lost and none overwrites
+another. Ali's own chat text is not changed: only the names on disk are cleaned.
+
+**4. How it looks** (no screen change; what happens to the files):
+```
+zip:  "Quote? v2.pdf"  "aux.opus"   "report."  "Quote 10:30.pdf"  "C:/win.txt"
+ ->   "Quote v2.pdf"   "aux_.opus"  "report"   "Quote 1030.pdf"   (skipped: a drive path)
+chat: "Quote? v2.pdf (file attached)"  -> cleaned the same way -> found: "Quote v2.pdf" ✓
+```
+
+**5. Practice task.** In Python: `import chat_export as C; C.safe_part("COM1.txt")`. What comes out, and why? Then try
+`C.safe_part("...")`. (Hint: a name with no letters left still needs a name.)
+
+**6. New terms.**
+- reserved name (a name Windows keeps for devices) / اسم محجوز لويندوز
+- file name cleaning (sanitising) / تنضيف اسم الملف
+- drive letter (C:, D:) / حرف الدرايف
+- generator test / اختبار بيولّد حالات كتير لوحده
+- collision (two names become one) / تصادم: اسمين بقوا اسم واحد

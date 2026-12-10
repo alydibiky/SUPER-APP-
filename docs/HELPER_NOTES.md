@@ -42,7 +42,7 @@ Ali's picks SL3 · SP2 · SA4 · SC3 ("exactly like Claude in everything"); buil
   fails here only because a shared `CARGO_TARGET_DIR` moves `fake_llama` out of `engine/target/debug` (not this change).
 - **Lesson below.**
 
-### Lesson: skills that open only when needed (progressive disclosure)
+### Lesson: skills that open only when needed (progressive disclosure) — numbered **Lesson 111** in LESSONS.md
 
 1. **What and why.** Think of a cookbook shelf: you read the spines (titles) and only take down the book you
    need. The AI gets only each skill's name and one-line description (the spines); when one fits, it calls the
@@ -135,7 +135,7 @@ catches it directly).
   spelling variants (ة/ه, ى/ي, أ/ا) were missing, so the letter-unifying step was not really tested; shapes now count the
   per-sentence kind and language (the first count, 53 %, was below the 60 % aim).
 
-**Lesson (LESSONS format, for the main session to number):**
+**Lesson (LESSONS format, for the main session to number):** — numbered **Lesson 112** in LESSONS.md
 1. *What and why:* like a bank teller who must call the manager for any refund, whatever the customer says, this code
    reads each support email first and sends money, privacy, account and angry ones straight to Ali. The AI can't skip it.
 2. *Key code:* `v = check(subject, body)` → `if v.to_ali: put it in "Needs you"` with `v.evidence` shown; `new_text()` cuts
@@ -213,7 +213,7 @@ and "Where it differed: Step 5 “check the total says 1,250”: expected 1,250,
 4. Arabic typing: `adb input text` can't type Arabic; needs a keyboard helper on the phone (check its licence first; not added).
 5. Attune itself: a debug build of Attune with stable button labels or ids; then Ali writes the first real script.
 
-**Lesson (LESSONS format, for the main session to number):**
+**Lesson (LESSONS format, for the main session to number):** — numbered **Lesson 113** in LESSONS.md
 1. *What and why:* like a driving examiner with a checklist ("turn left, stop at the sign, check the mirror"), the probe reads
    Ali's test in plain words, presses the phone's buttons itself, takes a photo after every step, and writes down where the
    app did something different. Ali brings that report to Claude instead of describing the bug from memory.
@@ -289,7 +289,7 @@ Branch `helper/hs2-hs5` (from `helper/pdf-handwriting` 4cde3df). Ali's picks HS2
 
 **Next:** the main session merges `helper/hs2-hs5` after the full test run and Ali's OK, numbers the lesson, and tests it on the PX13 with the Photos model on and off.
 
-### Lesson — "The small tag under your handwriting" (HS2 + HS5)
+### Lesson — "The small tag under your handwriting" (HS2 + HS5) — numbered **Lesson 114** in LESSONS.md
 
 **1. What we built and why.** Think of a waiter who takes your order: he nods ("got it, I'm on it"), and if the kitchen is closed he tells you, instead of just walking away. Before, the app was silent while the AI read Ali's handwriting, when it couldn't read it, and when the Photos model was off. Now a small tag under the ink says what is happening, and a right-click menu lets Ali ask "turn this into text" on purpose.
 The real explanation: every ink has a state (being read, couldn't read, waiting for the model, a drawing, has its card). **One function, `inkView`, decides what to show from that state**, so the tag, the card and the menu can never disagree, on any screen size.
@@ -421,7 +421,7 @@ single-person crate, so it was used as an idea only. We wrote a small plugin of 
 that calls `mobile_shared` when the app comes to the front, shows the photo sheet (site + choice) for photos or one
 "Add" for PDFs, then `mobile_shared_take` / `mobile_shared_drop`. Build it after Ali sees the screen (mock-up first).
 
-**Lesson — "A door that only opens inward"**
+**Lesson — "A door that only opens inward"** — numbered **Lesson 115** in LESSONS.md
 1. *Analogy:* a post box. Anyone can drop a letter in, but nobody outside can reach in and take one out.
    *Real:* other apps hand us a `content://` item. We copy it into our own folder; we never take a path we're given.
 2. *Key code:*
@@ -484,7 +484,7 @@ that calls `mobile_shared` when the app comes to the front, shows the photo shee
 kept for that run on the PX13 (PLAN's strength test, "with and without tools").
 `run.py` uses `fork` + `SIGALRM`, so it is a Linux measuring tool; the unit test is portable.
 
-**Lesson — "A test whose answers are built backwards"**
+**Lesson — "A test whose answers are built backwards"** — numbered **Lesson 116** in LESSONS.md
 1. *Analogy:* to test a scale, put a 5 kg weight on it you already know. *Real:* choose the roots, then build the
    equation, so the right answer is known before the solver sees it.
 2. *Key code:*
@@ -630,7 +630,7 @@ Sample skills from Ali's work (the counts are **Example**):
 **Not done:** the desktop does not call `decide` yet; the probe that measures the caps on the PX13 is the main
 session's step (Phase 1, on the real laptop).
 
-**Lesson — "Try the ways in order, keep the first that fits"**
+**Lesson — "Try the ways in order, keep the first that fits"** — numbered **Lesson 117** in LESSONS.md
 1. *Analogy:* moving furniture into a flat: try the big lift; if it is too small, take the sofa apart (split) and
    carry the pieces up the stairs; leave a little room so the door still closes (margin).
 2. *Key code:*
@@ -691,7 +691,7 @@ slot in the middle of a sentence; now the text really ends where the cut is.
 **Not done:** the desktop does not call `calc` yet (the main session wires it as a tool); the Windows build runs only
 `maths` tests on the packed Python — add `& $py -I -m unittest discover -s calc -p "test_*.py"` there.
 
-**Lesson (LESSONS format) — "A calculator that never guesses"**
+**Lesson (LESSONS format) — "A calculator that never guesses"** — numbered **Lesson 118** in LESSONS.md
 1. *Analogy:* a shop scale. The seller may chat, but the price comes from the scale. The AI talks; `calc.py` weighs.
    *Real:* floats can't hold 0.1 exactly, so money is `Decimal` and units are `Fraction` (a/b, exact).
 2. *Key code:*

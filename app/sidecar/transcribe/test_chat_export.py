@@ -412,6 +412,106 @@ class WindowsNames(unittest.TestCase):
             self.assertIn("PTT-20261207-WA0001.opus", written)
 
 
+# Windows-safe names (HANDOFF 56): a generator of exports whose file names mix what Windows refuses with normal ones
+_BAD = list('<>:"|?*') + ["\x01", " ", ".", "..."]
+_STEMS = ["Quote", "عرض سعر", "PTT-20261207-WA0001", "IMG-20261207-WA0003", "aux", "CON", "com3", "Lpt9", "nul",
+          "report", "صورة الونش", "AC100 site", "😀 photo", "ok", "a"]
+_EXTS = [".pdf", ".opus", ".jpg", ".mp4", ".txt", "", ".tar.gz"]
+
+
+def _name(r: random.Random) -> tuple[str, set]:
+    stem, ext = r.choice(_STEMS), r.choice(_EXTS)
+    shapes = {"reserved" if stem.upper() in C._WIN_RESERVED else "plain", ext or "noext"}
+    if r.random() < 0.6:
+        b = r.choice(_BAD)
+        at = r.randint(0, len(stem))
+        stem = stem[:at] + b + stem[at:]
+        shapes.add("bad" + str(_BAD.index(b)))
+    if r.random() < 0.2:
+        ext += r.choice([".", " ", ". ", ".."])
+        shapes.add("trail")
+    if r.random() < 0.15:
+        stem = r.choice(["Media/", "WhatsApp Voice Notes/", "مرفقات/"]) + stem
+        shapes.add("sub")
+    return stem + ext, shapes
+
+
+def run_names(start: int, n: int) -> dict:
+    import re
+    import shutil
+    import tempfile
+    import zipfile
+    root = tempfile.mkdtemp()
+    wrong, shapes, ex = 0, set(), []
+    try:
+        for seed in range(start, start + n):
+            r = random.Random(seed)
+            d = os.path.join(root, str(seed))
+            os.makedirs(os.path.join(d, "out"))
+            names, sh = [], set()
+            for _ in range(r.randint(1, 6)):
+                nm, x = _name(r)
+                if nm in names:  # a real export never holds the exact same name twice (a zip would keep both)
+                    continue
+                names.append(nm)
+                sh |= x
+            voice = r.choice(names) if r.random() < 0.7 else None
+            if voice and voice.endswith("/"):
+                voice = None
+            text = "07/12/2026, 09:05 - Hany: " + (f"{voice.split('/')[-1]} (file attached)" if voice else "hi") + "\n"
+            z = os.path.join(d, "WhatsApp Chat with Hany.zip")
+            with zipfile.ZipFile(z, "w") as w:
+                w.writestr("WhatsApp Chat with Hany.txt", text)
+                for nm in names:
+                    w.writestr(nm, nm.encode())
+            bad = []
+            try:
+                written = C.safe_unzip(z, os.path.join(d, "out"))
+            except Exception as e:  # noqa: BLE001
+                written, bad = [], [f"crash {e!r}"]
+            real = [nm for nm in names if any(p not in ("", ".") for p in nm.split("/")) and not C.is_drive(nm.split("/")[0])]
+            if len(real) < len(names):
+                sh.add("drive_skipped")
+            if voice and C.is_drive(voice.split("/")[0]):
+                voice = None
+            for wn in written:
+                for part in wn.split("/"):
+                    if (re.search(r'[<>:"|?*\x00-\x1f]', part) or part.endswith((".", " ")) or not part
+                            or part.split(".")[0].strip().upper() in C._WIN_RESERVED):
+                        bad.append(f"unsafe {wn!r}")
+            if len(written) != len(real) + 1:
+                bad.append(f"lost files {len(written)} vs {len(real) + 1}")
+            if len({x.lower() for x in written}) != len(written):
+                bad.append("two files on one name")
+            if voice and not bad:
+                got = C.open_export(z, os.path.join(d, "out2"))
+                kind = next((v for v in got.get("voices", [])), None)
+                want_ext = os.path.splitext(voice.split("/")[-1])[1].lower()  # "a.opus." is no voice note to the chat parser
+                if want_ext in (".opus",) and (not kind or kind["how"] != "exact" or not kind["path"]
+                                               or not os.path.exists(kind["path"])):
+                    bad.append(f"voice note not found {voice!r} -> {kind}")
+            shapes.add(frozenset(sh))
+            if bad:
+                wrong += 1
+                ex.append((seed, names, bad[:2]))
+            shutil.rmtree(d, ignore_errors=True)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+    return {"exports": n, "wrong": wrong, "shapes": len(shapes), "shape_pct": round(100 * len(shapes) / n, 1), "bad": ex[:5]}
+
+
+class WindowsNamesSample(unittest.TestCase):
+    def test_2500_exports_with_windows_unsafe_names(self):
+        r = run_names(1, 2500)
+        self.assertEqual(r["wrong"], 0, r)
+
+    def test_safe_part_examples(self):
+        self.assertEqual([C.safe_part(x) for x in ["Quote? v2.pdf", "a|b.jpg", "report.", "aux.opus", 'say "hi".pdf',
+                                                    "COM1", "...", "عرض سعر.pdf", "nul.tar.gz"]],
+                         ["Quote v2.pdf", "ab.jpg", "report", "aux_.opus", "say hi.pdf", "COM1_", "_", "عرض سعر.pdf",
+                          "nul_.tar.gz"])
+
+
 if __name__ == "__main__":
     kind, a, n = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
-    print(json.dumps({"parse": run_parse, "match": run_match, "open": run_open}[kind](a, n), ensure_ascii=False, default=str))
+    print(json.dumps({"parse": run_parse, "match": run_match, "open": run_open, "names": run_names}[kind](a, n), ensure_ascii=False, default=str))
