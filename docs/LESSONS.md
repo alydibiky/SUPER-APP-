@@ -5511,3 +5511,123 @@ chat: "Quote? v2.pdf (file attached)"  -> cleaned the same way -> found: "Quote 
 - drive letter (C:, D:) / حرف الدرايف
 - generator test / اختبار بيولّد حالات كتير لوحده
 - collision (two names become one) / تصادم: اسمين بقوا اسم واحد
+
+## Lesson 120 — Fold the work, never the result (اطوي الشغل، بس ماتطويش النتيجة)
+
+**1. What we built and why.** *Analogy:* a mechanic gives you back your car with one folded paper: "✓ 6 steps done".
+You can unfold it to read each step. But the bill and the "your brake pads are worn" note are stapled on top, not
+folded inside. *Real:* every chat answer now folds its tool steps into one line "✓ N steps" once it is done (like
+Claude; open while it works). What stays outside the fold: results (maths card, a made file, copies of your files,
+Excel sources), anything with an Undo (remembered, forgot, saved assistant), anything that failed, and "↷ Answered
+without the skill …" (the answer to your own "Not this skill" press). Ali chose "do what's best"; this keeps Claude's
+tidiness without hiding a result one click away.
+
+**2. The key code** (`app/desktop/src/skillsText.ts`, the one shared place):
+```ts
+export const stepShown = (n: ToolNote, done: boolean) =>
+  done && (!n.ok                    // a failure is never hidden
+    || hasCard(n) || canUndo(n)     // a made file; a change to your data with Undo
+    || (n.tool === "maths" && !!n.maths) || (n.tool === "own_file" && !!n.own)
+    || (n.tool === "excel_folder" && (n.excel?.sources.length ?? 0) > 0));
+// foldSteps(): while working nothing is outside (the box is open); n counts only the folded ones
+```
+
+**3. Safety.** Nothing that changed your data or went wrong can be folded away, so you always see the Undo button
+and every failure. The rule lives in one function the screen calls; a test runs 22,500 random answers through it and
+fails a version that hides failures. Looking at the screenshots found my own first mistake: "Answered without the
+skill" was folded away; fixed and tested.
+
+**4. How it looks** (`docs/img/tools_maths_en_light.png`, `skills_steps_light_1280.png`):
+```
+▸ ✓ 3 steps                      ← web search, reading a file… (press to open)
+┌ 🧮 x = 10 , x = 15 ✓ checked ┐ ← the result, always visible
+└──────────────────────────────┘
+```
+
+**5. Practice task.** In `foldSteps`, an answer has 1 web search (ok) and 1 maths result. What is `n`? Is there a box?
+Now make the web search fail: what changes? (Answer: n = 1 with a box; then n = 0, no box, both shown.)
+
+**6. New terms.**
+- fold / collapse (hide inside one line) / تطوي
+- result card / كارت النتيجة
+- undo / تراجع
+- single source of truth (one place decides) / مكان واحد بيقرر
+
+## Lesson 121 — The phone's front door: Share › Super App (باب الموبايل: Share › Super App)
+
+**1. What we built and why.** *Analogy:* a reception desk. A courier (WhatsApp, Gallery, Files) drops parcels; the
+receptionist doesn't open them or send them on by herself. She shows you the pile and asks once: "Which site, and
+what should I do with the photos?" *Real:* the helper built the door (Task 26: Android hands items over, they are
+copied into the app's own inbox). This adds the screen: when the app comes to the front it looks at the inbox and
+shows "📥 Shared with Super App" with each item, its size, and the same question as the photo sheet Ali picked (S5:
+site typed once, one choice per batch). PDFs and files need no question: one "Add". Too-big or unreadable items are
+told and cleared, never added.
+
+**2. The key code** (`app/desktop/src/mobile.ts`):
+```ts
+export function sharedPlan(l: MSharedList) {
+  const ok = l.items.filter((x) => !x.problem);       // a broken item would make "take" refuse the whole batch
+  const photos = ok.filter((x) => x.kind === "photo");
+  return { take: ok.map((x) => x.id), photos: photos.length, files: ok.length - photos.length,
+    bad: l.items.filter((x) => !!x.problem).map((x) => x.id),   // told on the card, then cleared
+    needsSite: photos.length > 0, all: l.items.map((x) => x.id), more: Math.max(0, l.skipped) };
+}
+```
+
+**3. Safety.** Nothing is added by itself: only your "Add". "Don't add" deletes only the app's own copies; your
+originals in WhatsApp or the Gallery are never touched. The Rust side (Task 26) still checks every id and size again,
+and only copies from `content://` items, so another app can't make us read our own private files.
+
+**4. How it looks:** `docs/img/mobile_shared_light_390.png` (3 photos + a PDF + one too-big video, "Add 4").
+Looking at the first screenshot found two mistakes the checks missed (sizes shown as "240000.0 MB", Add not gold);
+both fixed, and the check now tests the sizes and the gold colour.
+
+**5. Practice task.** Share 2 photos and 1 PDF where one photo is "too_big". What does the card say for "Photos: ·
+Files:", and what does "Add" say? (Answer: Photos: 1 · Files: 1, "Add 2".)
+
+**6. New terms.**
+- share target (an app that shows in the Share menu) / تطبيق بيظهر في قايمة المشاركة
+- inbox (the waiting folder) / صندوق الوارد
+- batch (one group sent together) / دفعة واحدة
+
+## Lesson 122 — Pick the shelf before the furniture arrives (اختار الرف قبل ما العفش يوصل)
+
+**1. What we built and why.** *Analogy:* tell the movers which room to use before they unload 114 GB of furniture.
+Once it is in, moving it again is slow and risky. *Real:* the wizard's models screen now says which drive the AI
+models go on, with its free space and what is needed (models + 10 % room). "Change drive" lists the laptop's own
+fixed drives (no USB sticks): a drive without room can't be picked. Picking one saves it in the app's folder and the
+app restarts, then the wizard reopens on the same screen. Once any model has a byte on disk, the choice is closed.
+And "Next: …" under the step bar says what is left (WZ3). Ali said "do what's best": these were the Recommended IN3 + WZ3.
+
+**2. The key code** (`app/desktop/src-tauri/src/models_place.rs`):
+```rust
+pub fn choose(data: &Path, root: &str, need_mb: u64, roots: &[(PathBuf, Option<u64>)], has_bytes: bool) -> Result<PathBuf, &'static str> {
+    if has_bytes { return Err("has_models"); }                    // never move models already there
+    let (r, free) = roots.iter().find(|(r, _)| r.display().to_string() == root).ok_or("bad_drive")?; // only listed drives
+    if !free.is_some_and(|f| f >= need_mb) { return Err("no_room"); }  // unknown free space is not "room"
+    let dir = dir_on(r);                                          // <drive>\SuperApp\models, the app's own folder
+    /* written to a .part file, then renamed: a crash never leaves half a setting */
+}
+```
+
+**3. Safety.** Every rule is checked before anything is written; a refusal writes nothing (tested). A hand-edited
+settings file pointing elsewhere (`/etc`, `..`) is not trusted at start. Downloads still check free space before each
+byte. Your files are never moved: the folder is the app's own.
+
+**4. How it looks:** `docs/img/wizard_3drives_light_1280.png`:
+```
+💾 The models go on C:\ (612 GB free, 109.5 GB needed with room)
+C:\ · 612 GB free · now
+D:\ · 900 GB free                [ Use D:\ (the app restarts) ]
+E:\ · 40 GB free: not enough
+```
+
+**5. Practice task.** The models total 99.6 GB. Work out "needed with room" yourself (add 10 %) and check it matches
+the screen. Why does a drive with "free space not known" not get a button? (Answer: 109.5 GB; we don't promise room
+we can't see.)
+
+**6. New terms.**
+- fixed drive (inside the laptop, not USB) / درايف ثابت جوه اللابتوب
+- free space / المساحة الفاضية
+- restart (close and open again by itself) / يقفل ويفتح تاني لوحده
+- atomic write (.part then rename) / كتابة يا كلها يا مفيش
