@@ -2,6 +2,14 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+
+## Attune link + support helper progress (live)
+Branch `helper/attune-support` (from `main` 0616208). Updated 2026-12-10.
+- Part 1 — support helper (SU-U1…U5, Ali's IN2 + AS2 + DS1): ⏳ started. Plan: sorting pipeline (rules first → approved
+  answer exact match → draft; hard → Needs you + "Ask Claude"), AS2 trust counter, board screen + phone view, DS1 morning card.
+- Part 2 — Attune link (AT-U1…U6, Ali's W3 + H1 + P1 + A3): not started.
+- Tests before: vitest 394 passed (1 skipped); pytest support + probe 11 passed.
+
 ## Progress — Tasks 33–36 (live)
 Branch `helper/tasks-33-36` (from `main` 74df098). Updated 2026-12-09.
 - Task 33 (Attune link options page): ✅ done. `mockups/attune_link_options.html`, 13 options, 0 page errors at 1280/390 light/dark; not published.
