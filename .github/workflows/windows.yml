@@ -134,7 +134,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: third_party/jais-engine
-          key: jais-${{ env.JAIS_FORK_COMMIT }}-${{ env.JAIS_PATCH_SHA256 }}-vulkan-${{ env.VULKAN_VERSION }}
+          key: jais-${{ env.JAIS_FORK_COMMIT }}-${{ env.JAIS_PATCH_SHA256 }}-vulkan-${{ env.VULKAN_VERSION }}-avx2
 
       - name: Build the Jais-ASR engine (patched llama.cpp fork, Vulkan)
         if: steps.jaiscache.outputs.cache-hit != 'true'
@@ -153,7 +153,7 @@ jobs:
           if ($hash -ne $env:JAIS_PATCH_SHA256) { throw "Jais patch checksum mismatch: $hash" }
           git -C third_party/jais-src apply ../jais.patch
           if ($LASTEXITCODE -ne 0) { throw "the Jais patch did not apply" }
-          cmake -S third_party/jais-src -B third_party/jais-build -DGGML_VULKAN=ON -DLLAMA_CURL=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF
+          cmake -S third_party/jais-src -B third_party/jais-build -DGGML_VULKAN=ON -DGGML_NATIVE=OFF -DLLAMA_CURL=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF
           cmake --build third_party/jais-build --config Release -j 4 --target llama-server
           if ($LASTEXITCODE -ne 0) { throw "the Jais engine did not build" }
           $exe = Get-ChildItem -Recurse third_party/jais-build -Filter llama-server.exe | Select-Object -First 1
