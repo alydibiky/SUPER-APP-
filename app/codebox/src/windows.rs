@@ -108,7 +108,9 @@ fn pipe(sa: &SECURITY_ATTRIBUTES, parent_reads: bool) -> Result<(H, H), BoxError
 
 pub fn spawn(b: &CodeBox, dir: &Path, l: &Limits) -> Result<Outcome, BoxError> {
     let python = crate::resolve_python(&b.python)?;
-    let sid = container_sid()?;
+    // one box at a time makes or finds the box's identity: on a fresh computer the first box is still making it
+    // while others started inside it and Windows said "file not found" (2) (Windows build 48585932556, 3 of 8 boxes)
+    let sid = { let _one = SETUP.lock().unwrap_or_else(|e| e.into_inner()); container_sid()? };
     let result = run_in(sid, b, &python, dir, l);
     unsafe { FreeSid(sid) };
     result
