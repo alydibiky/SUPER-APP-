@@ -139,7 +139,12 @@ export function App() {
   const [wiz, setWiz] = useState<number | null>(null);
   useEffect(() => {
     if (!inTauri() && !(window as unknown as { __previewWizard?: boolean }).__previewWizard) return;
-    wizardView().then((v) => { if (!v.done) setWiz(0); }).catch(() => {});
+    wizardView().then((v) => {
+      // IN3: after the app restarted for a new models drive, the wizard opens again on the models screen
+      let at = 0;
+      try { at = Number(localStorage.getItem("sa_wiz_step")) || 0; localStorage.removeItem("sa_wiz_step"); } catch { /* private mode */ }
+      if (!v.done) setWiz(Math.min(2, Math.max(0, at)));
+    }).catch(() => {});
   }, []);
   // U10–U11: the Organizer chat (pinned at the top of Chat) and orders typed in any box.
   const [org, setOrg] = useState(false);

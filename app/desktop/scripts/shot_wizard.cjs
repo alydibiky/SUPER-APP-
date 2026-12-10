@@ -63,8 +63,26 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   if (!ms.includes("Licence: Apache-2.0") && !ms.includes("Apache-2.0")) fail(`${tag}: licence ${ms}`);
   if (!ms.includes("Qwen Community 1.0")) fail(`${tag}: brain licence`);
   if (await page.getByTestId("wiz-pause").count()) fail(`${tag}: downloading before the tap`);
+  // WZ3 + IN3 (Ali 2026-12-10): what is left, and which drive (99.6 GB + 10 % room = 109.5 GB)
+  if ((await page.getByTestId("wiz-left").innerText()) !== "Last step") fail(`${tag}: left line`);
+  const place = clean(await page.getByTestId("wiz-place").innerText());
+  if (!place.startsWith("💾 The models go on C:\\ (612 GB free, 109.5 GB needed with room)")) fail(`${tag}: place ${place}`);
   await sideways(page, tag);
   await shot(page, "3models", tag);
+  await page.getByTestId("wiz-place-change").click();
+  const dr = clean(await page.getByTestId("wiz-drives").innerText());
+  for (const w of ["C:\\ · 612 GB free · now", "D:\\ · 900 GB free", "E:\\ · 40 GB free: not enough", "Keep C:\\"]) if (!dr.includes(w)) fail(`${tag}: drives miss ${w}: ${dr}`);
+  if (await page.getByTestId("wiz-drive-E").count() || await page.getByTestId("wiz-drive-C").count()) fail(`${tag}: a drive without room (or the current one) offered`);
+  if (!(await page.getByTestId("wiz-drive-D").count())) fail(`${tag}: D: not offered`);
+  await sideways(page, tag);
+  await shot(page, "3drives", tag);
+  await page.getByText("Keep C:\\").click();
+  await page.getByTestId("wiz-download").click();
+  await page.waitForTimeout(2300);
+  if (await page.getByTestId("wiz-place-change").count()) fail(`${tag}: drive change offered while models download`);
+  if (!clean(await page.getByTestId("wiz-place").innerText()).includes("Models are already on this drive, so they stay here.")) fail(`${tag}: has-models line`);
+  await page.getByTestId("wiz-pause").click();
+  await page.waitForTimeout(300);
   await page.getByTestId("wiz-download").click();
   await page.waitForTimeout(4300);
   if (!(await page.getByTestId("wiz-pause").count())) fail(`${tag}: no Pause while downloading`);

@@ -248,3 +248,24 @@ pub fn free_space(path: &Path) -> Option<u64> {
 pub fn free_space(_path: &Path) -> Option<u64> {
     None
 }
+
+/// IN3 (wizard: "which drive holds the models?"): the laptop's own fixed drives (C:\, D:\ …) with their free bytes.
+/// USB sticks, network and CD drives are left out: 114 GB of models must not sit on a drive that can be pulled out.
+#[cfg(windows)]
+pub fn fixed_drives() -> Vec<(std::path::PathBuf, Option<u64>)> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
+    const DRIVE_FIXED: u32 = 3;
+    (b'C'..=b'Z').filter_map(|c| {
+        let root = std::path::PathBuf::from(format!("{}:\\", c as char));
+        let wide: Vec<u16> = root.as_os_str().encode_wide().chain(Some(0)).collect();
+        // SAFETY: `wide` is a NUL-terminated UTF-16 path that lives for the call.
+        (unsafe { GetDriveTypeW(wide.as_ptr()) } == DRIVE_FIXED).then(|| { let f = free_space(&root); (root, f) })
+    }).collect()
+}
+
+/// Elsewhere (Linux / tests): only the drive the app's folder is on, as one choice.
+#[cfg(not(windows))]
+pub fn fixed_drives() -> Vec<(std::path::PathBuf, Option<u64>)> {
+    vec![(std::path::PathBuf::from("/"), None)]
+}

@@ -85,3 +85,27 @@ if (!inTauri() && typeof window !== "undefined") {
   if (w.__previewWizardInit) previewWizard(w.__previewWizardInit);
   w.__previewWizardSet = previewWizard;
 }
+
+// IN3 (Ali 2026-12-10 "do what's best"): which drive holds the models. Rust lists the fixed drives and decides
+// (src-tauri/src/models_place.rs); the change is allowed only before any model has a byte on disk.
+export interface Drive { root: string; free_mb: number | null; room: boolean; current: boolean }
+export interface Places { current: string; need_mb: number; drives: Drive[]; can_change: boolean; why: "" | "has_models" | "no_other" }
+let previewRoot = "C:\\";
+export async function wizardPlaces(): Promise<Places> {
+  if (inTauri()) return invoke<Places>("wizard_places");
+  const total = preview.models.reduce((s, m) => s + m.size_mb, 0);
+  const need = total + Math.floor(total / 10);
+  const drives = [{ root: "C:\\", free_mb: 612 * 1024 }, { root: "D:\\", free_mb: 900 * 1024 }, { root: "E:\\", free_mb: 40 * 1024 }]
+    .map((d) => ({ ...d, room: d.free_mb >= need, current: d.root === previewRoot }));
+  const has = preview.models.some((m) => m.state !== "missing" || m.have_mb > 0);
+  const other = drives.some((d) => !d.current && d.room);
+  return { current: previewRoot + "Users\\Ali\\AppData\\Roaming\\Super App\\models", need_mb: need, drives,
+    can_change: !has && other, why: has ? "has_models" : other ? "" : "no_other" };
+}
+/** Saves the drive and restarts the app (the wizard reopens on the models screen). */
+export async function wizardSetPlace(root: string): Promise<string> {
+  try { localStorage.setItem("sa_wiz_step", "2"); } catch { /* private mode */ }
+  if (inTauri()) return invoke<string>("wizard_set_place", { root });
+  previewRoot = root;
+  return root + "SuperApp\\models";
+}

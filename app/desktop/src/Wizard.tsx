@@ -7,8 +7,8 @@ import { gb } from "./format";
 import { t, type Lang } from "./i18n";
 import { licenceLine, stateChip } from "./modelsText";
 import { inTauri } from "./engine";
-import { previewWizardTick, wizardDownload, wizardPause, wizardSave, wizardView, type WizardView } from "./wizardData";
-import { canChat, firstLine, guideSteps, modelsButton, roleOf, rowLabel, rowNeed, rowValue, shortName, totalBar, totalLine } from "./wizardText";
+import { previewWizardTick, wizardDownload, wizardPause, wizardPlaces, wizardSave, wizardSetPlace, wizardView, type Places, type WizardView } from "./wizardData";
+import { canChat, driveChoices, firstLine, leftLine, guideSteps, modelsButton, roleOf, rowLabel, rowNeed, rowValue, shortName, totalBar, totalLine } from "./wizardText";
 
 export function Wizard({ lang, setLang, start = 0, onClose }: { lang: Lang; setLang: (l: Lang) => void; start?: number; onClose: (chat: boolean) => void }) {
   const [step, setStep] = useState(start);
@@ -17,8 +17,14 @@ export function Wizard({ lang, setLang, start = 0, onClose }: { lang: Lang; setL
   const [guide, setGuide] = useState(-1);
   const [checking, setChecking] = useState(false);
   const [err, setErr] = useState("");
+  const [places, setPlaces] = useState<Places | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [restarting, setRestarting] = useState("");
 
-  const load = () => wizardView().then((x) => { setV(x); setName((n) => n ?? x.name); }).catch(() => {});
+  const load = () => {
+    wizardPlaces().then(setPlaces).catch(() => {});
+    return wizardView().then((x) => { setV(x); setName((n) => n ?? x.name); }).catch(() => {});
+  };
   useEffect(() => {
     load();
     // the download moves (every 2 s), like the Models screen
@@ -44,6 +50,7 @@ export function Wizard({ lang, setLang, start = 0, onClose }: { lang: Lang; setL
             <li key={k} className={i === step ? "on" : i < step ? "done" : ""} aria-current={i === step ? "step" : undefined}><i>{i + 1}</i>{t(lang, k)}</li>
           ))}
         </ol>
+        <p className="mute small wizleft" data-testid="wiz-left">{leftLine(lang, step)}</p>
 
         {step === 0 && (<>
           <h1 id="wiz-h">{t(lang, "wiz.s1")}</h1>
@@ -120,6 +127,32 @@ export function Wizard({ lang, setLang, start = 0, onClose }: { lang: Lang; setL
               );
             })}
           </ul>
+          {places && (() => {
+            const cur = places.drives.find((d) => d.current);
+            const drive = cur?.root ?? places.current;
+            return (
+              <div className="wizplace" data-testid="wiz-place">
+                <p>💾 {t(lang, "wiz.place", { drive, free: cur?.free_mb != null ? gb(cur.free_mb) : "?", need: gb(places.need_mb) })}</p>
+                {restarting ? <p className="mute small" role="status">{t(lang, "wiz.placeUse", { drive: restarting })}…</p>
+                  : !picking ? (
+                    places.can_change ? <button className="ghost" onClick={() => setPicking(true)} data-testid="wiz-place-change">{t(lang, "wiz.placeChange")}</button>
+                      : places.why && <p className="mute small" data-testid="wiz-place-why">{t(lang, places.why === "has_models" ? "wiz.placeHas" : "wiz.placeNoOther")}</p>
+                  ) : (
+                    <ul className="wizdrives" data-testid="wiz-drives">
+                      {driveChoices(lang, places).map((d) => (
+                        <li key={d.root} className={d.pickable ? "" : "mute"}>
+                          <span>{d.text}</span>
+                          {d.pickable && <button className="gold" data-testid={"wiz-drive-" + d.root[0]}
+                            onClick={() => { setRestarting(d.root); void wizardSetPlace(d.root).catch((e) => { setRestarting(""); setErr(String(e)); }); }}>
+                            {t(lang, "wiz.placeUse", { drive: d.root })}</button>}
+                        </li>
+                      ))}
+                      <li><button className="ghost" onClick={() => setPicking(false)}>{t(lang, "wiz.placeCancel", { drive })}</button></li>
+                    </ul>
+                  )}
+              </div>
+            );
+          })()}
           <div className="row wiztotal"><span>{t(lang, "wiz.safe")}</span><span className="grow" /><b data-testid="wiz-total">{totalLine(lang, v.total_mb)}</b></div>
           <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={totalBar(v.models)}><i style={{ inlineSize: totalBar(v.models) + "%" }} /></div>
           <p className="wizfirst" data-testid="wiz-first">{firstLine(lang, v.models)}</p>

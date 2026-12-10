@@ -912,3 +912,10 @@ span.wd { cursor: default; }
   .sup-board .sup-col[data-on="false"] { display: none; }
   .sup-am-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* IN3 + WZ3 (Ali 2026-12-10): what is left under the step bar; which drive the models go on */
+.wizleft { margin: -6px 0 6px; }
+.wizplace { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.wizplace p { margin: 0; overflow-wrap: anywhere; }
+.wizdrives { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.wizdrives li { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; }

@@ -74,3 +74,20 @@ export function modelsButton(models: WizModel[], queue: boolean): "download" | "
   if (models.every((m) => m.state === "installed")) return "none";
   return models.some((m) => m.have_mb > 0 || m.state === "failed") ? "continue" : "download";
 }
+
+/** WZ3 (Ali 2026-12-10): under the step bar, what is still to come. */
+export function leftLine(lang: Lang, step: number): string {
+  const names = (["wiz.s1", "wiz.s2", "wiz.s3"] as const).slice(step + 1).map((k) => t(lang, k));
+  return names.length ? t(lang, "wiz.left", { list: names.join(" · ") }) : t(lang, "wiz.lastStep");
+}
+
+/** IN3: one line per drive. A drive without room (or with unknown free space) can't be picked; the current one
+ * is marked "now" and isn't offered again. */
+export function driveChoices(lang: Lang, p: { drives: { root: string; free_mb: number | null; room: boolean; current: boolean }[] }) {
+  return p.drives.map((d) => ({
+    root: d.root,
+    pickable: d.room && !d.current,
+    text: d.root + " · " + (d.free_mb === null ? t(lang, "wiz.placeUnknown") : t(lang, d.room ? "wiz.placeRoom" : "wiz.placeNoRoom", { free: gb(d.free_mb) }))
+      + (d.current ? " · " + t(lang, "wiz.placeHere") : ""),
+  }));
+}

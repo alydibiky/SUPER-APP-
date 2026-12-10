@@ -6,6 +6,7 @@ pub mod chats;
 pub mod corrections_store;
 pub mod strength_store;
 pub mod wizard;
+pub mod models_place;
 pub mod date_turn;
 pub mod host;
 pub mod models;
@@ -829,6 +830,36 @@ fn wizard_save(app: tauri::AppHandle, name: String, done: bool) -> Result<wizard
     app.try_state::<WizardDesk>().ok_or("disk")?.store.save(&name, done, chats::now_ms())
 }
 
+/// IN3: the drives the models may go on, and whether a change is allowed now (nothing downloaded yet).
+fn place_inputs(app: &tauri::AppHandle) -> (u64, bool) {
+    let models = wizard_models(app);
+    let total: u64 = models.iter().map(|m| m.size_mb).sum();
+    let has_bytes = models.iter().any(|m| m.state != "missing" || m.have_mb > 0);
+    (superapp_engine::hardware::need_for(total).disk_mb, has_bytes)
+}
+
+#[tauri::command]
+async fn wizard_places(app: tauri::AppHandle) -> Result<models_place::Places, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (need, has) = place_inputs(&app);
+        let roots = superapp_engine::download::fixed_drives();
+        Ok(models_place::places(&app.state::<ModelsDesk>().models_dir, need, &roots, has))
+    }).await.map_err(|_| "disk".to_string())?
+}
+
+/// IN3: Ali picked a drive. Checked, saved in the app's folder, then the app restarts to use it (the wizard reopens
+/// on the models screen). Refused if any model already has bytes on disk.
+#[tauri::command]
+fn wizard_set_place(app: tauri::AppHandle, root: String) -> Result<String, String> {
+    let data = app.path().app_data_dir().map_err(|_| "disk".to_string())?;
+    let (need, has) = place_inputs(&app);
+    let roots = superapp_engine::download::fixed_drives();
+    let dir = models_place::choose(&data, &root, need, &roots, has).map_err(String::from)?;
+    let a = app.clone();
+    std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_millis(400)); a.restart(); });
+    Ok(dir.display().to_string())
+}
+
 /// W-U3/W-U4: Ali tapped "Download". The Arabic model first, then the big brain, one after the other.
 #[tauri::command]
 fn wizard_download(app: tauri::AppHandle) -> Result<(), String> {
@@ -1266,6 +1297,8 @@ pub fn run() {
                 .ok()
                 .filter(|v| !v.trim().is_empty())
                 .map(std::path::PathBuf::from)
+                // IN3: the drive Ali picked in the wizard (saved in the app's folder), else the app's own folder
+                .or_else(|| data.as_ref().and_then(|d| models_place::load(d)))
                 .or_else(|| data.as_ref().map(|d| d.join("models")));
             host.pinned = std::env::var("SUPERAPP_PINNED")
                 .unwrap_or_default()
@@ -1740,7 +1773,7 @@ pub fn run() {
             skills_export_folder,
             skills_drop_here,
             skills_import_dropped,
-            memory_undo, maths_run, file_open, memory_list, memory_add, memory_edit, memory_delete, memory_restore, memory_empty_trash, corrections_list, correction_add, correction_edit, correction_on, correction_delete, correction_restore, corrections_recheck, strength_view, strength_run, strength_stop, wizard_view, wizard_save, wizard_download, wizard_pause, activity_list, backups_list, backup_now, backup_restore,
+            memory_undo, maths_run, file_open, memory_list, memory_add, memory_edit, memory_delete, memory_restore, memory_empty_trash, corrections_list, correction_add, correction_edit, correction_on, correction_delete, correction_restore, corrections_recheck, strength_view, strength_run, strength_stop, wizard_view, wizard_save, wizard_download, wizard_pause, wizard_places, wizard_set_place, activity_list, backups_list, backup_now, backup_restore,
             code_answer,
             assistants_list, assistant_add, assistant_update, assistant_set_on, assistant_delete, assistant_restore,
             brand_get, brand_set, brand_logo_set, brand_logo_get, brand_logo_remove, assistant_choose, assistant_answer, assistant_card_edit, looks_answer, office_status, office_offer, office_get, office_cancel

@@ -7,7 +7,7 @@ import { gb } from "../src/format";
 import { localDigits } from "../src/i18n";
 import type { ItemState } from "../src/models";
 import type { Row, WizModel } from "../src/wizardData";
-import { canChat, firstLine, gpuName, totalLine, guideSteps, minutesLeft, modelsButton, rowNeed, rowValue, shortName, totalBar } from "../src/wizardText";
+import { canChat, driveChoices, firstLine, leftLine, gpuName, totalLine, guideSteps, minutesLeft, modelsButton, rowNeed, rowValue, shortName, totalBar } from "../src/wizardText";
 
 function rng(seed: number) {
   let a = seed >>> 0;
@@ -129,5 +129,36 @@ describe("W: wizard lines", () => {
     expect(gpuName("AMD Radeon(TM) 8060S Graphics")).toBe("AMD Radeon 8060S Graphics");
     for (const [full, short] of NAMES) expect(shortName(full)).toBe(short);
     expect(modelsButton([jais, brain], false)).toBe("download");
+  });
+});
+
+// IN3 + WZ3 (Ali 2026-12-10 "do what's best")
+describe("IN3 drive choices and WZ3 what is left", () => {
+  it("what is left after each screen", () => {
+    expect(leftLine("en", 0)).toBe("Next: Laptop check · Your AI models");
+    expect(leftLine("en", 1)).toBe("Next: Your AI models");
+    expect(leftLine("en", 2)).toBe("Last step");
+  });
+  it("10,000 drive lists: only a drive with room that isn't the current one can be picked; the GB shown is the drive's", () => {
+    let s = 7;
+    const r = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 2 ** 32; };
+    for (let k = 0; k < 10_000; k++) {
+      const need = 112_136;
+      const drives = Array.from({ length: 1 + Math.floor(r() * 5) }, (_, i) => {
+        const free_mb = r() < 0.15 ? null : Math.floor(r() * 1_000_000);
+        return { root: String.fromCharCode(67 + i) + ":\\", free_mb, room: free_mb !== null && free_mb >= need, current: false };
+      });
+      drives[Math.floor(r() * drives.length)].current = r() < 0.9;
+      const got = driveChoices("en", { drives });
+      got.forEach((c, i) => {
+        const d = drives[i];
+        expect(c.pickable).toBe(d.room && !d.current);
+        expect(c.text.startsWith(d.root)).toBe(true);
+        if (d.free_mb === null) expect(c.text).toContain("free space not known");
+        else expect(c.text).toContain(`${gb(d.free_mb)} GB free`);
+        expect(c.text.includes("not enough")).toBe(d.free_mb !== null && !d.room);
+        expect(c.text.endsWith(" · now")).toBe(d.current);
+      });
+    }
   });
 });
