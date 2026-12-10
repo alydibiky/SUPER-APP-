@@ -15,7 +15,10 @@ import {
 import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "./engine";
 import { PdfOfficeOffer } from "./PdfOffice";
-import { addStroke, dropInk, inkSvg, sentenceNear, waitingInk } from "./ink";
+import { addStroke, dropInk, inkSvg, sentenceNear } from "./ink";
+import { ask, inkAt, inkOutcome, inkView, modelCameOn, modelOn, nextToRead, photosKey, setLive, tagPlace, type LiveMap } from "./inkState";
+import { InkMenu, InkTag } from "./InkTag";
+import { getView } from "./models";
 import { libraryList, type LibView } from "./library";
 import { HAND_FONTS, alphaBox, drop, fitIn, inkOnly, inside, isPicture, keep, moveRect, onCorner, readSigns, sizeRect, used, verdict, SIGNS_KEY, type KeptSign, type SignedState } from "./sign";
 
@@ -39,7 +42,7 @@ interface Done { text: string; id?: string; bad?: boolean; notes?: boolean }
 const COLORS: Record<string, string[]> = { highlight: ["#facc15", "#4ade80", "#f472b6", "#60a5fa"], draw: ["#1d4ed8", "#111827", "#dc2626", "#15803d"] };
 const PT = 4 / 3; // Edge's 100 %: one point is 4/3 of a screen pixel
 
-export function PdfScreen({ lang, onAsk }: { lang: Lang; onAsk?: () => void }) {
+export function PdfScreen({ lang, onAsk, onOpenModels }: { lang: Lang; onAsk?: () => void; onOpenModels?: () => void }) {
   // the open tabs live on while Ali is in the chat or another screen (like Edge keeps its tabs)
   const [tabs, setTabs] = useState<Tab[]>(() => openTabs.tabs);
   const [on, setOn] = useState(() => openTabs.on);
@@ -336,7 +339,7 @@ export function PdfScreen({ lang, onAsk }: { lang: Lang; onAsk?: () => void }) {
             place={(kind, payload) => { setTool(kind); signRef.current = payload; }} setDone={setDone} onHits={(h) => setHits((m) => ({ ...m, [tab.file.id]: h }))} />}
           <Pages lang={lang} tab={tab} tool={tool} color={color} narrow={narrow} sign={signRef} readPages={(ps) => pageLayouts(tab.file.id, ps)}
             onPage={setPage} onZoom={(z) => patch(on, { zoom: z, fit: false })} onFill={(n, v) => patch(on, { fills: { ...tab.fills, [n]: v } })}
-            onChange={changed} afterPlace={() => setTool("")} hits={hits[tab.file.id] ?? []} />
+            onChange={changed} afterPlace={() => setTool("")} hits={hits[tab.file.id] ?? []} onOpenModels={onOpenModels} />
         </div>
       )}
       {tab?.doc && <div className="pdfstatus small mute" data-testid="pdf-status">{tr("pdf.status", { p: page + 1, n: tab.doc.pages.length })}</div>}
@@ -369,11 +372,11 @@ function More({ lang, tab, onPick }: { lang: Lang; tab: Tab; onPick: (k: string)
 }
 
 /** The pages: pictures from PDFium, Ali's marks drawn over them in the same points they are saved in. */
-function Pages({ lang, tab, tool, color, narrow, sign, readPages, onPage, onZoom, onFill, onChange, afterPlace, hits }: {
+function Pages({ lang, tab, tool, color, narrow, sign, readPages, onPage, onZoom, onFill, onChange, afterPlace, hits, onOpenModels }: {
   lang: Lang; tab: Tab; tool: Tool; color: Record<string, string>; narrow: boolean; sign: { current: string };
   readPages: (ps: number[]) => Promise<Record<number, PageLayout>>;
   onPage: (p: number) => void; onZoom: (z: number) => void; onFill: (n: string, v: string) => void;
-  onChange: (notes: Note[], marks: Mark[]) => void; afterPlace: () => void; hits: Hit[];
+  onChange: (notes: Note[], marks: Mark[]) => void; afterPlace: () => void; hits: Hit[]; onOpenModels?: () => void;
 }) {
   const doc = tab.doc!;
   const k = (tab.zoom / 100) * PT;
@@ -394,28 +397,90 @@ function Pages({ lang, tab, tool, color, narrow, sign, readPages, onPage, onZoom
   const latest = useRef(tab); latest.current = tab;
   const inkReading = useRef(false);
   const [inkTry, setInkTry] = useState(0);
+  // HS2 + HS5: what each ink shows now (Reading… / Couldn't read / Waiting for the Photos model), decided in inkState.ts
+  const [live, setLiveMap] = useState<LiveMap>({});
+  const liveNow = useRef(live); liveNow.current = live;
+  const putLive = (id: string, l: Parameters<typeof setLive>[2]) => setLiveMap((v) => (liveNow.current = setLive(v, id, l)));
+  // a reading that did not happen (AI busy, engine starting) is tried again by itself (ink.ts inkRetryMs)
+  const inkFails = useRef(0);
+  const inkAgain = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (inkAgain.current) clearTimeout(inkAgain.current); }, []);
   useEffect(() => {
     if (inkReading.current || drag) return;
-    const m = waitingInk(tab.marks, tab.notes)[0];
+    const pick = nextToRead(tab.marks, tab.notes, live, Date.now());
     // Task 12 reads sentences page by page: wait until this page's are in, so the note finds its sentence
-    if (!m || !doc.layout[m.page]) return;
+    if (!pick || !doc.layout[pick.m.page]) return;
+    const { m, asked } = pick;
     const wait = setTimeout(async () => {
       inkReading.current = true;
-      let read: Mark["read"] | null = null, text = "";
-      try { text = await pdfReadInk(await inkPng(m)); read = "note"; }
-      catch (e) { const c = String(e); if (c.includes("not_writing")) read = "not_writing"; else if (c.includes("cant_read")) read = "cant_read"; }
+      putLive(m.id, { s: "reading", asked }); // HS-U1: the grey "Reading…" tag
+      let text = "", err: string | null = null;
+      try { text = await pdfReadInk(await inkPng(m)); } catch (e) { err = String(e); }
       inkReading.current = false;
+      const o = inkOutcome(err, asked, inkFails.current, Date.now());
+      inkFails.current = o.retryMs !== null ? inkFails.current + 1 : 0;
       const now = latest.current;
-      if (!read || !now.marks.some((x) => x.id === m.id && x.strokes?.length === m.strokes?.length)) { if (read) setInkTry((n) => n + 1); return; } // engine not ready: try again on the next change; strokes added meanwhile: read again
-      const marks = now.marks.map((x) => (x.id === m.id ? { ...x, read } : x));
-      const s = read === "note" ? sentenceNear(doc.layout[m.page] ?? undefined, markBox(m)) : null;
+      if (!now.marks.some((x) => x.id === m.id)) { putLive(m.id, null); return; } // erased while it was read
+      if (!now.marks.some((x) => x.id === m.id && x.strokes?.length === m.strokes?.length)) { putLive(m.id, { s: "queued", asked }); return; } // strokes added meanwhile: read again
+      putLive(m.id, o.live);
+      if (o.retryMs !== null) { if (inkAgain.current) clearTimeout(inkAgain.current); inkAgain.current = setTimeout(() => setInkTry((n) => n + 1), o.retryMs); return; }
+      if (o.live?.s === "model_off") { getView().then((v) => { offKey.current = photosKey(v); }).catch(() => {}); return; }
+      if (!o.read) return;
+      const marks = now.marks.map((x) => (x.id === m.id ? { ...x, read: o.read } : x));
+      const s = o.card ? sentenceNear(doc.layout[m.page] ?? undefined, markBox(m)) : null;
       if (!s) { onChange(now.notes, marks); return; }
       const anchor = await makeAnchor(doc.layout, m.page, s.start, s.end);
       const n: Note = { id: newId("n"), text, ink: m.id, label: t(lang, "pdf.handwritten", { d: today() }), anchor, where: { page: m.page, start: s.start, end: s.end, how: "same" } };
       onChange([...now.notes, n], marks);
     }, Date.now() - (lastStroke.current?.at ?? 0) < JOIN_WAIT ? JOIN_WAIT : 300);
     return () => clearTimeout(wait);
-  }, [tab.marks, tab.notes, drag, inkTry, doc.layout]);
+  }, [tab.marks, tab.notes, drag, inkTry, doc.layout, live]);
+  // HS-U3: while ink waits for the Photos model, look at the Models desk now and then (it loads nothing); when a
+  // Photos model has come on since, the waiting ink is read by itself
+  const offKey = useRef<string | null>(null);
+  const anyOff = Object.values(live).some((l) => l.s === "model_off");
+  useEffect(() => {
+    if (!anyOff) { offKey.current = null; return; }
+    const look = () => getView().then((v) => {
+      const key = photosKey(v);
+      if (offKey.current === null) offKey.current = key;
+      else if (modelCameOn(offKey.current, key)) { offKey.current = null; setLiveMap((l) => (liveNow.current = modelOn(l))); }
+    }).catch(() => {});
+    const iv = setInterval(look, 8000);
+    return () => clearInterval(iv);
+  }, [anyOff]);
+  // HS-U2 Type it: an empty card beside the same sentence, linked to the ink (marked "typed": Ali typed it, not the AI)
+  async function typeIt(m: Mark) {
+    const L = await layoutOf(m.page);
+    const s = sentenceNear(L, markBox(m));
+    putLive(m.id, null);
+    const marks = latest.current.marks.map((x) => (x.id === m.id ? { ...x, read: "typed" as const } : x));
+    if (!s) { onChange(latest.current.notes, marks); return; }
+    const anchor = await makeAnchor(doc.layout.map((x, i) => (i === m.page ? L! : x)), m.page, s.start, s.end);
+    const n: Note = { id: newId("n"), text: "", ink: m.id, label: t(lang, "pdf.handwritten", { d: today() }), anchor, where: { page: m.page, start: s.start, end: s.end, how: "same" } };
+    onChange([...latest.current.notes, n], marks);
+    setEditing(n.id);
+  }
+  const askRead = (m: Mark) => { inkFails.current = 0; setLiveMap((l) => (liveNow.current = ask(l, m, latest.current.notes))); };
+  // HS-U5: the ink's menu (right-click; long-press on a phone)
+  const [menu, setMenu] = useState<{ id: string; page: number; at: number[] } | null>(null);
+  const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
+  const endPress = () => { if (press.current) { clearTimeout(press.current.timer); press.current = null; } };
+  useEffect(() => {
+    if (!menu) return;
+    const away = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest?.(".inkmenu")) setMenu(null); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(null); };
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", esc); };
+  }, [menu]);
+  function openMenu(e: React.MouseEvent, p: number) {
+    const q = at(e as unknown as React.PointerEvent, p);
+    const m = inkAt(tab.marks, p, q[0], q[1], Math.max(6, 10 / k));
+    if (!m) return; // not on ink: the usual menu
+    e.preventDefault();
+    setMenu({ id: m.id, page: p, at: q });
+  }
 
   useEffect(() => {
     const el = wrap.current;
@@ -478,6 +543,11 @@ function Pages({ lang, tab, tool, color, narrow, sign, readPages, onPage, onZoom
   }
 
   async function down(e: React.PointerEvent, p: number) {
+    endPress();
+    if (e.pointerType === "touch") { // HS-U5 on a phone: hold a finger on ink → its menu
+      const q = at(e, p), m = inkAt(tab.marks, p, q[0], q[1], Math.max(8, 14 / k));
+      if (m) press.current = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { press.current = null; setDrag(null); setMenu({ id: m.id, page: p, at: q }); }, 550) };
+    }
     if ((tool === "" || tool === "sign") && !typing) { // SD2: drag a signature to move it, its corner to resize it
       const q = at(e, p), tol = Math.max(6, 12 / k);
       const m = [...tab.marks].reverse().find((x) => x.page === p && x.kind === "sign" && x.rect && (inside(x.rect, q[0], q[1]) || onCorner(x.rect, q[0], q[1], tol)));
@@ -520,6 +590,7 @@ function Pages({ lang, tab, tool, color, narrow, sign, readPages, onPage, onZoom
     setDrag({ page: p, a: pt, b: pt, pts: [pt] });
   }
   function move(e: React.PointerEvent, p: number) {
+    if (press.current && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > 8) endPress();
     if (grab && grab.page === p) {
       const q = at(e, p), { w, h } = doc.pages[p];
       const dx = q[0] - grab.from[0], dy = q[1] - grab.from[1];
@@ -531,6 +602,7 @@ function Pages({ lang, tab, tool, color, narrow, sign, readPages, onPage, onZoom
     setDrag({ ...drag, b: pt, pts: tool === "draw" ? [...drag.pts, pt] : drag.pts });
   }
   async function up() {
+    endPress();
     if (grab) {
       const g = grab;
       setGrab(null);
@@ -584,7 +656,7 @@ function Pages({ lang, tab, tool, color, narrow, sign, readPages, onPage, onZoom
             <div className="pdfpagerow" style={{ minHeight: (turned ? W : H) + Math.max(0, (placed?.extra ?? 0) * k) }}>
               <div className="pdfpagebox" style={{ width: turned ? H : W, height: turned ? W : H }}>
                 <div className="pdfpage" style={{ width: W, height: H, transform: `translate(-50%, -50%) rotate(${tab.turn}deg)` }}
-                  onPointerDown={(e) => down(e, p)} onPointerMove={(e) => move(e, p)} onPointerUp={up}>
+                  onPointerDown={(e) => down(e, p)} onPointerMove={(e) => move(e, p)} onPointerUp={up} onPointerCancel={endPress} onContextMenu={(e) => openMenu(e, p)}>
                   {img ? <img src={img} alt={t(lang, "pdf.page_alt", { p: p + 1 })} draggable={false} /> : <div className="pdfloading mute small">{t(lang, "pdf.drawing_page")}</div>}
                   <svg className="pdfmarks" viewBox={`0 0 ${pg.w} ${pg.h}`} aria-hidden="true">
                     {hl.flatMap((h, i) => h.rects.map((r, j) => <rect key={`q${i}-${j}`} className="hit" x={r[0]} y={r[1]} width={r[2] - r[0]} height={r[3] - r[1]} />))}
@@ -601,6 +673,21 @@ function Pages({ lang, tab, tool, color, narrow, sign, readPages, onPage, onZoom
                     <input key={f.name} className="pdffield" data-field={f.name} aria-label={f.name} value={tab.fills[f.name] ?? ""} onChange={(e) => onFill(f.name, e.target.value)}
                       style={{ left: f.rect[0] * k, top: f.rect[1] * k, width: (f.rect[2] - f.rect[0]) * k, height: (f.rect[3] - f.rect[1]) * k, fontSize: Math.max(9, (f.rect[3] - f.rect[1]) * k * 0.6) }} />
                   ))}
+                  {tab.marks.filter((m) => m.page === p && m.kind === "ink").map((m) => {
+                    const v = inkView(m, tab.notes, live[m.id]);
+                    if (!v.tag) return null;
+                    const pl = tagPlace(m, pg.w);
+                    return <InkTag key={"tag" + m.id} lang={lang} tag={v.tag} style={{ top: pl.top * k, left: pl.left !== undefined ? pl.left * k : undefined, right: pl.right !== undefined ? pl.right * k : undefined }}
+                      onType={() => void typeIt(m)} onAgain={() => askRead(m)} onModels={() => onOpenModels?.()} />;
+                  })}
+                  {menu?.page === p && (() => {
+                    const m = tab.marks.find((x) => x.id === menu.id);
+                    if (!m) return null;
+                    const v = inkView(m, tab.notes, live[m.id]);
+                    return <InkMenu lang={lang} canTurn={v.canTurn} style={{ left: Math.max(4, Math.min(menu.at[0] * k, W - 172)), top: Math.max(4, Math.min(menu.at[1] * k + 6, H - 96)) }}
+                      onTurn={() => { askRead(m); setMenu(null); }} onClose={() => setMenu(null)}
+                      onErase={() => { const d = dropInk(tab.notes, tab.marks, m.id); onChange(d.notes, d.marks); putLive(m.id, null); setMenu(null); }} />;
+                  })()}
                   {typing?.page === p && (
                     <TypeBox lang={lang} k={k} at={typing.at} cover={typing.kind === "cover"} onDone={typed} />
                   )}
@@ -679,7 +766,7 @@ function NoteCard({ lang, n, ink, top, lineTo, editing, onEdit, onText, onDone, 
             <div className="row"><button className="gold mini" onClick={onDone}>{t(lang, "pdf.done")}</button><button className="ghost mini coralbtn" onClick={onDrop}>{t(lang, "pdf.delete_note")}</button></div></>
         : <button className="notetext" dir="auto" onClick={onEdit}>{n.text || <span className="mute">{t(lang, "pdf.note_hint")}</span>}</button>}
       {n.ink && <>
-        <div className="small mute">{t(lang, "pdf.hand_check")}</div>
+        {ink?.read !== "typed" && <div className="small mute">{t(lang, "pdf.hand_check")}</div>}
         {ink && <button className="link small" onClick={() => setSee(!see)} data-testid="pdf-see-ink">{t(lang, see ? "pdf.hide_hand" : "pdf.see_hand")}</button>}
         {see && ink && <img className="inkpic" alt={t(lang, "pdf.my_hand")} src={"data:image/svg+xml;utf8," + encodeURIComponent(inkSvg(ink, 40).svg)} />}
       </>}

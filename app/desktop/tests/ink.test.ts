@@ -4,7 +4,7 @@
 // margins left/right for Arabic and English, tiny and huge writing, sideways scribbles, strokes far apart or late):
 // 2,500 per run; INK_N=10000 for the full run, INK_SEED for a held-out set.
 import { describe, expect, it } from "vitest";
-import { addStroke, dropInk, inkSvg, JOIN_MS, JOIN_PT, sentenceNear, waitingInk } from "../src/ink";
+import { addStroke, dropInk, INK_TRIES, inkRetryMs, inkSvg, JOIN_MS, JOIN_PT, sentenceNear, waitingInk } from "../src/ink";
 import type { Mark, Note, PageLayout } from "../src/pdf";
 
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
@@ -102,5 +102,39 @@ describe("generator", () => {
     console.log(`ink: ${N - g.bad}/${N} right, ${g.shapes} shapes`, g.fails);
     expect(g.bad).toBe(0);
     expect(g.shapes).toBeGreaterThanOrEqual(30);
+  });
+});
+
+// A reading that did not happen is tried again by itself (bug 2026-12-09: with the AI busy at that moment, one note
+// written alone was never read until Ali drew something else). Answers and "no Photos model" are never retried.
+describe("trying a reading again", () => {
+  it("examples", () => {
+    expect(inkRetryMs("busy", 0)).toBe(5000);
+    expect(inkRetryMs("busy", 1)).toBe(10000);
+    expect(inkRetryMs("not_ready", 0)).toBe(15000);
+    expect(inkRetryMs("engine_Timeout", 5)).toBe(120000);
+    expect(inkRetryMs("busy", INK_TRIES)).toBeNull();
+    for (const e of ["not_writing", "cant_read", "no_model", "Error: no_model"]) expect(inkRetryMs(e, 0)).toBeNull();
+  });
+  it(`${N} error sequences (seed ${SEED})`, () => {
+    const r = rng(SEED + 1);
+    const wrap = [(c: string) => c, (c: string) => `Error: ${c}`, (c: string) => ` ${c}\n`, (c: string) => `"${c}"`, (c: string) => `invoke failed: ${c}`];
+    const again = ["busy", "not_ready", "engine_Timeout", "engine_Http(500)", "disk"], final = ["not_writing", "cant_read", "no_model"];
+    let bad = 0;
+    for (let c = 0; c < N; c++) {
+      const fails = Math.floor(r() * (INK_TRIES + 3));
+      let prev = 0, waited = 0;
+      for (let k = 0; k < fails; k++) {
+        const code = r() < 0.15 ? final[Math.floor(r() * final.length)] : again[Math.floor(r() * again.length)];
+        const ms = inkRetryMs(wrap[Math.floor(r() * wrap.length)](code), k);
+        const want = final.includes(code) || k >= INK_TRIES ? null : "ms";
+        if ((ms === null) !== (want === null)) { bad++; break; }
+        if (ms === null) break;
+        if (ms < 5000 || ms > 120000 || (k > 0 && ms < prev && code !== "busy")) { bad++; break; }
+        prev = ms; waited += ms;
+      }
+      if (waited > 6 * 120000) bad++;
+    }
+    expect(bad).toBe(0);
   });
 });

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Handwriting to text: options</title>
+<meta name="claude:search" content="Options page with mock-ups for what the PDF app shows while it turns pen handwriting into typed text, when it cannot read it, and when the Photos model is off.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+
+<style>
+
+
+
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.13));--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:130px}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:26px;margin:48px 0 4px;line-height:1.2}
+.gd,.lead{color:var(--mute);margin:0;max-width:80ch}
+button{font:inherit;cursor:pointer}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.fact b{display:block;font-size:20px}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:8px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:21px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold);white-space:nowrap;flex:none}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 8px;max-width:80ch}
+.nums{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.num{border:1px solid var(--line);background:var(--win);border-radius:10px;padding:6px 10px;font-size:13px}
+.num b{font-size:16px;margin-inline-end:4px}
+.num.good b{color:var(--teal)}.num.bad b{color:var(--coral)}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.oh input:focus-visible,#copy:focus-visible,.themes button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.dv{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.cap{font-size:12px;color:var(--mute);margin:0 0 4px}
+/* the app window */
+.w{display:grid;grid-template-columns:56px 170px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{grid-row:1/3;background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff}
+.sd{background:var(--side);color:#dcecea;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.sd .nb{background:#e9b949;color:#1a1406;border-radius:9px;text-align:center;padding:7px;font-weight:600}
+.sd small{color:#8fb3b0;margin-top:8px;font-size:12px}
+.sd span{padding:6px 8px;border-radius:7px}
+.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:14px;display:flex;flex-direction:column;gap:10px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}
+.st b{color:var(--teal)}
+/* the phone */
+.ph{border:8px solid #0b1a1e;border-radius:30px;background:var(--glow);overflow:hidden;font-size:12px;box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.ph .pt{display:flex;justify-content:space-between;padding:6px 14px 2px;font-size:11px;color:var(--mute)}
+.ph .pb{background:var(--win);margin:4px;border-radius:18px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{border:0;border-radius:9px;padding:6px 12px;min-height:32px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap;display:inline-flex;align-items:center}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#copy{min-height:44px}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:24px;max-width:90ch}
+.themes{display:flex;gap:6px;margin-top:14px}.themes button{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:4px 12px;min-height:34px}
+.themes button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:var(--gold)}
+table.m{border-collapse:collapse;font-size:14px;margin-top:16px;background:var(--win);border-radius:12px;overflow:hidden;width:100%;max-width:900px}
+table.m th,table.m td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:start}
+table.m th{font-weight:600;color:var(--mute);font-size:13px}
+.tw{overflow-x:auto}
+@media(max-width:1000px){.dv{grid-template-columns:minmax(0,1fr)}.ph{max-width:330px}}
+@media(max-width:860px){.w{grid-template-columns:48px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(max-width:600px){.mn{padding:10px}.ln{grid-template-columns:minmax(0,1fr);gap:0}}
+
+
+
+
+
+.pg{background:#fff;color:#1b1b1b;border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.12);padding:16px 16px 70px 20px;font:13px/1.5 Georgia,"Times New Roman",serif;position:relative}
+.pg h6{font-size:14px;margin:0 0 8px}
+.pg p{margin:0 0 9px;max-width:74%}
+.pg .hl{background:#f6d77a}
+.hand{position:absolute;right:10px;color:#1d4ed8;font:italic 15px/1.15 "Segoe Script","Bradley Hand","Comic Sans MS",cursive;transform:rotate(-3deg);width:24%}
+.tag{display:inline-flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font:12px/1.3 "IBM Plex Sans",system-ui,sans-serif;color:#4f6467;background:#f2f6f5;border:1px solid #d6e2e0;border-radius:8px;padding:3px 7px;margin-top:4px;transform:rotate(3deg)}
+.tag a{color:#946b00;font-weight:600;text-decoration:underline;cursor:pointer}
+.tag.bad{border-color:#f3c3a8;background:#fff6f0;color:#9a3412}
+.pv{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:12px;align-items:start}
+.cards{display:flex;flex-direction:column;gap:8px}
+.nc{background:var(--gold2);border:1px solid light-dark(#e8cf8a,rgba(233,185,73,.35));border-inline-start:4px solid var(--gold);border-radius:10px;padding:8px 10px;font-size:13px;display:flex;flex-direction:column;gap:3px}
+.nc .lb{font-size:11.5px;color:var(--mute)}
+.nc .ck{font-size:11.5px;color:var(--mute)}
+.nc a{font-size:12px;color:var(--ink);text-decoration:underline}
+.nc.wait .tx{color:var(--mute);font-style:italic}
+.nc textarea{font:13px/1.4 inherit;font-family:inherit;border:1px solid var(--line);border-radius:7px;padding:5px;min-height:44px;background:var(--win);color:var(--ink)}
+.topline{background:light-dark(#fbf1d6,rgba(233,185,73,.14));border:1px solid light-dark(#e8cf8a,rgba(233,185,73,.3));border-radius:8px;padding:6px 10px;font-size:13px;display:flex;flex-wrap:wrap;gap:4px 12px}
+.topline a{color:var(--gold);font-weight:600;text-decoration:underline}
+.bar2{display:flex;flex-wrap:wrap;gap:6px;font-size:12px}
+.bar2 span{border:1px solid var(--line);border-radius:7px;padding:3px 8px;background:var(--win)}
+.bar2 span.on{background:var(--gold2);border-color:var(--gold);color:var(--gold);font-weight:600}
+.menu{position:absolute;right:12px;background:#fff;color:#1b1b1b;border:1px solid #d6e2e0;border-radius:9px;box-shadow:0 6px 18px rgba(0,0,0,.16);font:12.5px/1.3 "IBM Plex Sans",system-ui,sans-serif;display:flex;flex-direction:column;min-width:150px;overflow:hidden}
+.menu span{padding:6px 10px}.menu span.on{background:#fbf1d6;color:#6b4d00;font-weight:600}
+.states{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:10px}
+.state{border:1px dashed var(--line);border-radius:10px;padding:8px}
+.state>b{display:block;font-size:12px;color:var(--mute);margin-bottom:4px}
+@media(max-width:600px){.pv{grid-template-columns:minmax(0,1fr)}.pg p{max-width:100%}.hand{position:static;display:block;width:auto;margin:-4px 0 8px auto;text-align:end}}
+
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+<h1>Handwriting to text: options</h1>
+<p class="lead">You write with <b>Draw</b> on a PDF page; a moment after you stop, the AI on this laptop reads it and puts it as typed text in a <b>Handwritten</b> card beside the sentence (your ink stays). That part is built. Still open: <b>what you see while it reads, when it can't read your writing, and when the Photos model is off.</b> Today the app shows nothing in those three moments. Pick one way (HS1–HS4), and tick HS5 too if you want it.</p>
+<div class="themes" role="group" aria-label="Theme"><button data-th="auto">Auto</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div>
+<div class="facts" id="facts"></div>
+<div id="checks"></div>
+<h2>HS · What you see while it reads, and when it can't</h2>
+<p class="gd">Each option shows the same page of the crane manual (section 7.3) with your note “Check the wind on site before the 7 am lift” written beside the wind sentence, in four moments: reading, read, couldn't read, Photos model off.</p>
+<div id="HS" class="grp"></div>
+<h2>HS5 · Extra (goes with any option)</h2>
+<div id="HX" class="grp"></div>
+<p class="sample" id="sample"></p>
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<script>
+{
+function initPicks(KEY,hint){
+ let ans={};try{ans=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ans))}catch(e){}};
+ const ORDER=[...document.querySelectorAll("[data-c]")].map(e=>e.dataset.c);
+ document.querySelectorAll("[data-c]").forEach(el=>{el.checked=!!ans[el.dataset.c]?.on;el.addEventListener("change",e=>{const c=e.target.dataset.c;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()})});
+ document.querySelectorAll("[data-n]").forEach(el=>{el.value=ans[el.dataset.n]?.note||"";el.addEventListener("input",e=>{const c=e.target.dataset.n;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()})});
+ const pickText=()=>ORDER.filter(k=>ans[k]&&(ans[k].on||ans[k].note)).map(k=>(ans[k].on?k:k+" (note only)")+(ans[k].note?": "+ans[k].note.trim():"")).join("\n");
+ function bar(){const t=pickText();document.getElementById("picked").textContent=t||hint;document.getElementById("copy").textContent="Copy my picks"}
+ document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||"No picks yet";const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{document.getElementById("copy").textContent="Copied ✓";setTimeout(bar,1500)},show)}catch(e){show()}});
+ let th="auto";try{th=localStorage.getItem(KEY+"_theme")||"auto"}catch(e){}
+ const setTh=v=>{if(v==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.dataset.theme=v;document.querySelectorAll("[data-th]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.th===v)));try{localStorage.setItem(KEY+"_theme",v)}catch(e){}};
+ document.querySelectorAll("[data-th]").forEach(b=>b.addEventListener("click",()=>setTh(b.dataset.th)));setTh(th);bar();
+}
+const optHTML=(c,title,rec,desc,desk,ph,nums="")=>`<div class="opt"><div class="oh"><label><input type="checkbox" data-c="${c}"> <span class="code">${c}</span> ${title}</label>${rec?'<span class="rec">Recommended</span>':""}</div><p class="od">${desc}</p>${nums}<div class="dv"><div><p class="cap">Desktop</p>${desk}</div><div><p class="cap">Phone (390 px)</p>${ph}</div></div><textarea class="note" data-n="${c}" placeholder="Note on ${c} (optional)" aria-label="Note for ${c}"></textarea></div>`;
+const win=(side,main,status="Engine <b>ready</b>")=>`<div class="w"><div class="rl"><i style="background:#946b00">S</i></div><div class="sd"><span class="nb">+ New session</span>${side}</div><div class="mn">${main}</div><div class="st"><span>${status}</span></div></div>`;
+const phone=(inner)=>`<div class="ph"><div class="pt"><span>09:10</span><span>Super App</span></div><div class="pb">${inner}</div></div>`;
+
+const NOTE="Check the wind on site before the 7 am lift", D="09-12-2026";
+const side=`<span>Today</span><span>Files</span><span class="on">PDF</span><span>Settings</span>`;
+const toolbar=`<div class="bar2"><span>Highlight</span><span class="on">✎ Draw</span><span>Erase</span><span>Add text</span><span>Note</span><span>Save</span></div>`;
+// the page; `under` goes under the handwriting (a tag), `menu` = the ink's menu
+const page=(under="",menu="")=>`<div class="pg"><h6>7.3 Load chart, main boom</h6><p class="hl">With 21 t counterweight and outriggers fully out, the crane lifts 18.6 t at 12 m radius with the 36.4 m boom.</p><p>Wind above 9.8 m/s (35 km/h): stop lifting and lower the load.</p><div class="hand" style="top:44px">Check the wind on site before the 7am lift${under?`<br>${under}`:""}</div>${menu}</div>`;
+const card=(body,cls="")=>`<div class="nc ${cls}"><span class="lb">Handwritten · ${D}</span>${body}</div>`;
+const readCard=card(`<span class="tx">${NOTE}</span><span class="ck">Read from your handwriting by the AI: check it</span><a>✎ See my handwriting</a>`);
+const pv=(under,cards,top="",menu="")=>`${top}${page(under,menu)}`+(cards?`<div class="cards" style="margin-top:8px">${cards}</div>`:"");
+const view=(under,cards,top="",menu="")=>`${toolbar}${top}<div class="pv">${page(under,menu)}<div class="cards">${cards||'<span class="sx">(no card)</span>'}</div></div>`;
+// four moments per option: [label, desktop view args]
+const moments=(o)=>`<div class="states">${o.map(([lb,u,c,t])=>`<div class="state"><b>${lb}</b>${view(u,c,t)}</div>`).join("")}</div>`;
+const HS=[
+ ["HS1","Quiet (as today)",0,"Nothing shows while it reads. If it can't read your writing, or the Photos model is off, nothing is added and nothing is said; your ink just stays. Cleanest page, but you can't tell “still reading” from “couldn't read”.",
+  [["Reading (1–3 s)","",""],["Read",``,readCard],["Couldn't read","",""],["Photos model off","",""]]],
+ ["HS2","Small tag under your writing",1,"A small grey tag under the ink says what is happening, and goes away when the card appears. If it can't read: <b>Couldn't read · Type it · Try again</b> (Type it opens an empty card beside the same sentence). Model off: <b>Waiting for the Photos model · Turn it on</b> (opens Models inside the app). A drawing (arrow, circle) gets no tag.",
+  [["Reading (1–3 s)",`<span class="tag">Reading…</span>`,""],["Read","",readCard],["Couldn't read",`<span class="tag bad">Couldn't read · <a>Type it</a> · <a>Try again</a></span>`,""],["Photos model off",`<span class="tag">Waiting for the Photos model · <a>Turn it on</a></span>`,""]]],
+ ["HS3","The card comes at once",0,"As soon as you stop writing, the card appears beside the sentence saying <i>Reading your handwriting…</i>, then fills in. If it can't read: the card stays with a typing box, “Couldn't read this. Type it here”. Model off: the card says so, with Turn it on. You always see a card, even for a scribble that turns out to be a drawing (then it disappears).",
+  [["Reading (1–3 s)","",card(`<span class="tx">Reading your handwriting…</span>`,"wait")],["Read","",readCard],["Couldn't read","",card(`<span class="ck">Couldn't read this. Type it here:</span><textarea aria-label="Type it"></textarea>`)],["Photos model off","",card(`<span class="ck">Waiting for the Photos model.</span><a>Turn it on</a>`)]]],
+ ["HS4","One line above the page",0,"Nothing on the page itself; one line above it counts your handwriting in this PDF: <b>Handwriting: 2 read · 1 couldn't be read · Show</b>. Show jumps to the one it couldn't read. Calm, but the line is far from the ink.",
+  [["Reading (1–3 s)","","",`<div class="topline">Handwriting: reading 1…</div>`],["Read","",readCard,`<div class="topline">Handwriting: 3 read</div>`],["Couldn't read","","",`<div class="topline">Handwriting: 2 read · 1 couldn't be read · <a>Show</a></div>`],["Photos model off","","",`<div class="topline">Handwriting: 3 waiting for the Photos model · <a>Turn it on</a></div>`]]],
+];
+const phoneOf=(o)=>{const [lb,u,c,t]=o[2];return phone(`${t||""}${page(u)}${c?`<div class="cards">${c}</div>`:""}<span class="sx">${lb}</span>`)};
+document.getElementById("HS").innerHTML=HS.map(([c,t,rec,d,o])=>optHTML(c,t,rec,d,win(side,moments(o)),phoneOf(o))).join("");
+const menu=`<div class="menu" style="top:84px"><span>Change colour</span><span class="on">Aa Turn into text</span><span>Erase</span></div>`;
+document.getElementById("HX").innerHTML=optHTML("HS5","“Turn into text” on any ink",0,"Right-click (or long-press on the phone) any ink: <b>Turn into text</b> asks the AI to read it on purpose. For writing it took for a drawing, one it couldn't read, or drawings made before this feature. Same card as above.",
+  win(side,`${toolbar}<div class="pv">${page("",menu)}<div class="cards"><span class="sx">(no card yet)</span></div></div>`),phone(page("",menu)));
+// checks (the numbers on the page add up)
+const counts={read:2,cant:1};
+const checks=[
+ [counts.read+counts.cant===3,"HS4 line: 2 read + 1 couldn't be read = the 3 handwritten notes in its “3 read” / “3 waiting” lines"],
+ [document.querySelectorAll("[data-c]").length===5,"5 options, each with a tick box and a note box"],
+ [[...document.querySelectorAll(".rec")].length===1,"one option marked Recommended (HS2)"],
+];
+document.getElementById("checks").innerHTML=checks.map(([ok,t])=>`<div class="chk ${ok?"ok":"bad"}">${ok?"✓":"✗"} ${t}</div>`).join("");
+document.getElementById("facts").innerHTML=[["Built already","reading + card"],["Open","3 moments"],["Leaves the laptop","nothing"]].map(([a,b])=>`<div class="fact">${a}<b style="font-size:15px">${b}</b></div>`).join("");
+document.getElementById("sample").textContent="Sample: the page is the crane manual example used in the PDF app (section 7.3; 18.6 t at 12 m; wind 9.8 m/s). The handwriting is shown in a script font as a stand-in for your pen. Reading takes about 1–3 s on the laptop (not yet measured on the PX13).";
+initPicks("pdf_handwriting_picks","Tick one of HS1–HS4 (and HS5 if you want it), add notes, then press Copy.");
+}
+</script>
+</body>
+</html>

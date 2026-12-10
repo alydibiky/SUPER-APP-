@@ -5249,3 +5249,30 @@ Take 3 photos on the phone (once the APK is on it). Type the site "Test yard" an
    writes the note? Is that what you want? (Hint: the first piece decides.)
 6. **Terms:** speech recognition (ASR) / تحويل الكلام لكتابة · dialect / لهجة · WER (word error rate) / نسبة الكلمات
    الغلط · idle / فاضي مش شغال · fallback / خطة بديلة.
+
+## Lesson 110 — Handwriting that is read once, and not forgotten (الكتابة بخط إيدك تتقري مرة واحدة ومتتنسيش)
+
+**1. What we built and why.** *Analogy:* a secretary types your scribbled margin note on a sticky note and staples it to the scribble. If someone pulls out the staple every night, the next morning she sees an "untyped" scribble and types it again, so you get two sticky notes, then three. The fix: keep the staple.
+*Real:* the typed "Handwritten" card remembers which ink it came from (`ink`), and the ink remembers it was already read (`read`). The PDF helper's safety check (`clean_note` / `clean_mark` in `app/sidecar/pdf/pdf_app.py`) only kept fields it knew, so both were thrown away when your work was kept. After closing and opening the PDF, the screen read the same handwriting again and added a second card, every time. Now the check keeps both, safely. A second fix: if the AI was busy answering a chat (or the engine was starting) at the moment you stopped writing, the note was only tried again when you drew something else. Now it tries again by itself after 5 s, 10 s, 20 s… (at most 6 times).
+
+**2. The key code** (`pdf_app.py`):
+```python
+INK_READ = {"note", "not_writing", "cant_read"}        # the only three answers the screen ever saves
+if isinstance(m.get("read"), str) and m["read"] in INK_READ:
+    out["read"] = m["read"]                            # this ink was already read: never read it twice
+if isinstance(n.get("ink"), str) and n["ink"]:
+    out["ink"] = n["ink"][:40]                         # the staple: which ink this card came from
+```
+And `ink.ts`: `inkRetryMs("busy", 0)` → 5000 ms; `"no_model"`, `"cant_read"`, `"not_writing"` → `null` (no retry).
+
+**3. Safety.** Only known values are kept (a strange `read` value is dropped, the mark itself stays; a link that isn't plain text is dropped). Nothing new leaves the laptop. "No Photos model" is never retried by itself, so the app doesn't keep trying to load a model that isn't there. Tests: a test that failed before the fix; a generator of 10,000 kept-work cases + a held-out 10,000 (0 wrong, 72 % different shapes) that the old code fails.
+
+**4. How it looks.** No change on screen: you simply get one card per handwriting, after any number of closes and opens. What the app should show while reading / when it can't read is Ali's choice: `mockups/pdf_handwriting_options.html` (shots `docs/img/pdf_hw_options_hs2_*`).
+
+**5. Practice task.** In `ink.ts`, `INK_TRIES = 6`. Add up the waits for "busy": 5 + 10 + 20 + 40 + 80 + 120 s. How long until the app stops trying by itself? (Answer: 275 s, about 4.6 minutes.)
+
+**6. New terms.**
+- round trip (save, then open again) / رايح جاي: تحفظ وترجع تفتح
+- field (one named value in a record) / خانة
+- retry with back-off (wait longer each time) / تعيد المحاولة وتستنى أكتر كل مرة
+- allow-list (only known values pass) / قايمة المسموح بس

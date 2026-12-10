@@ -40,6 +40,7 @@ import signing  # noqa: E402
 
 MAX_SCALE = 4.0
 KINDS = {"highlight", "ink", "text", "sign", "stamp", "cover", "rect"}
+INK_READ = {"note", "not_writing", "cant_read", "typed"}  # U7: what the Photos model said about an ink mark (pdf.ts Mark.read); "typed" = Ali typed its card (HS-U2)
 COLOR_OK = set("0123456789abcdefABCDEF#")
 LAYER = "/SAEdits"
 
@@ -330,8 +331,11 @@ def clean_note(n) -> dict | None:
                   "page_sha": str(a.get("page_sha", ""))[:16]}
     except (KeyError, TypeError, ValueError):
         return None
-    return {"id": str(n.get("id", ""))[:40], "text": str(n.get("text", ""))[:4000], "label": str(n.get("label", ""))[:80],
-            "anchor": anchor}
+    out = {"id": str(n.get("id", ""))[:40], "text": str(n.get("text", ""))[:4000], "label": str(n.get("label", ""))[:80],
+           "anchor": anchor}
+    if isinstance(n.get("ink"), str) and n["ink"]:  # U7: the ink mark this typed card was read from
+        out["ink"] = n["ink"][:40]
+    return out
 
 
 def op_keep(spec: dict) -> dict:
@@ -360,6 +364,8 @@ def clean_mark(m) -> dict | None:
         if m["kind"] == "ink":
             out["strokes"] = [[[round(float(p[0]), 2), round(float(p[1]), 2)] for p in s][:5000] for s in m.get("strokes", [])][:200]
             out["width"] = max(0.3, min(20.0, float(m.get("width", 1.5))))
+            if isinstance(m.get("read"), str) and m["read"] in INK_READ:  # U7: already tried by the Photos model; kept so it is never read twice
+                out["read"] = m["read"]
         if m["kind"] in ("text", "stamp", "cover"):
             out["text"] = str(m.get("text", ""))[:4000]
             out["size"] = max(4.0, min(72.0, float(m.get("size", 11))))

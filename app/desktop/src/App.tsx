@@ -287,7 +287,7 @@ export function App() {
           ) : place === "all" && feature === "transcriber" ? (
             <TranscriberScreen lang={lang} open={trOpen} />
           ) : place === "all" && feature === "pdf" ? (
-            <PdfScreen lang={lang} onAsk={() => { setOrg(false); setPlace("chat"); }} />
+            <PdfScreen lang={lang} onAsk={() => { setOrg(false); setPlace("chat"); }} onOpenModels={() => { setFeature("models"); setPlace("all"); }} />
           ) : place === "all" && feature === "memory" ? (
             <MemoryScreen lang={lang} />
           ) : place === "all" && feature === "corrections" ? (

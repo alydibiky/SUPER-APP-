@@ -52,6 +52,19 @@ export function waitingInk(marks: Mark[], notes: Note[]): Mark[] {
   return marks.filter((m) => m.kind === "ink" && !m.read && !notes.some((n) => n.ink === m.id) && (m.strokes?.length ?? 0) > 0);
 }
 
+/** A reading that did not happen (the AI was answering a chat, or the engine is starting): try again after this many
+ * ms, even if Ali writes nothing more. `tries` = how many times it already failed: 5 s, 10 s, 20 s… up to 2 minutes,
+ * at most INK_TRIES times (then the next pen change starts again).
+ * null = do not try again by itself: an answer ("not_writing" / "cant_read" are final), or no Photos model is set up
+ * (trying again would only start loading the same missing model over and over). */
+export const INK_TRIES = 6;
+export function inkRetryMs(error: string, tries: number): number | null {
+  const e = String(error);
+  if (/not_writing|cant_read|no_model/.test(e) || tries >= INK_TRIES) return null;
+  const base = /busy/.test(e) ? 5000 : 15000; // busy clears in seconds; an engine start or a failed call takes longer
+  return Math.min(120_000, base * 2 ** Math.max(0, Math.min(10, tries)));
+}
+
 /** Erasing an ink mark also takes away the typed note read from it (it was only ever a copy of the ink). */
 export function dropInk(notes: Note[], marks: Mark[], id: string): { notes: Note[]; marks: Mark[] } {
   return { notes: notes.filter((n) => n.ink !== id), marks: marks.filter((m) => m.id !== id) };
