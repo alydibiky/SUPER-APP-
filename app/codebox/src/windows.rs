@@ -90,7 +90,9 @@ fn grant(path: &Path, sid: PSID, mask: u32, inherit: bool) -> Result<(), BoxErro
 }
 
 fn python_dirs(python: &Path) -> Result<Vec<PathBuf>, BoxError> {
-    let out = std::process::Command::new(python).args(["-I", "-c", "import sys;print(sys.base_prefix)"]).output().map_err(|e| BoxError::NoPython(e.to_string()))?;
+    use std::os::windows::process::CommandExt;
+    // CREATE_NO_WINDOW: no black window flashes up (Ali's PX13, 2026-12-10)
+    let out = std::process::Command::new(python).creation_flags(0x0800_0000).args(["-I", "-c", "import sys;print(sys.base_prefix)"]).output().map_err(|e| BoxError::NoPython(e.to_string()))?;
     if !out.status.success() { return Err(BoxError::NoPython(String::from_utf8_lossy(&out.stderr).into())); }
     let mut v = vec![PathBuf::from(String::from_utf8_lossy(&out.stdout).trim())];
     if let Some(d) = python.parent() { if !v.iter().any(|x| d.starts_with(x)) { v.push(d.to_path_buf()); } }

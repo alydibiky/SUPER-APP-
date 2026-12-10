@@ -588,6 +588,14 @@ def handle(req: dict) -> dict:
         op = req.get("op")
         if op not in OPS:
             raise Refused("unknown_op", str(op))
+        # Ali's PX13 (2026-12-10): the AI sent {"op": "evaluate", "exprs": ["1280*288/18"]} (a list of one) and every op
+        # but solve read only "expr": KeyError, "couldn't read", then the AI turned the sum into an equation x = ...
+        ex = req.get("exprs")
+        if op != "solve" and not str(req.get("expr") or "").strip() and isinstance(ex, list):
+            items = [x for x in ex if isinstance(x, str) and x.strip()]
+            if len(items) != 1:
+                raise Refused("one_expr", f"{op} takes one expression, got {len(items)}")
+            req = {**req, "expr": items[0]}
         out = OPS[op](req)
         try:
             out["steps"] = _steps(op, req, out)

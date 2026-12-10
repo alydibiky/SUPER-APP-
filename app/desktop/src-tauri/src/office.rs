@@ -159,8 +159,9 @@ pub fn get(
 pub fn windows_signed(msi: &Path) -> Result<(), String> {
     if !cfg!(windows) { return Err("not_windows".into()); }
     let script = "$s = Get-AuthenticodeSignature -LiteralPath $env:SA_MSI; \"$($s.Status)|$($s.SignerCertificate.Subject)\"";
-    let out = std::process::Command::new("powershell.exe")
-        .args(["-NoProfile", "-NonInteractive", "-Command", script])
+    let mut c = std::process::Command::new("powershell.exe");
+    crate::code_tool::quiet(&mut c);
+    let out = c.args(["-NoProfile", "-NonInteractive", "-Command", script])
         .env("SA_MSI", msi)
         .output().map_err(|e| format!("signature: {e}"))?;
     signature_ok(&String::from_utf8_lossy(&out.stdout))
@@ -179,7 +180,9 @@ pub fn signature_ok(line: &str) -> Result<(), String> {
 pub fn windows_unpack(msi: &Path, into: &Path) -> Result<(), String> {
     if !cfg!(windows) { return Err("not_windows".into()); }
     std::fs::create_dir_all(into).map_err(|e| format!("disk: {e}"))?;
-    let status = std::process::Command::new("msiexec.exe")
+    let mut c = std::process::Command::new("msiexec.exe");
+    crate::code_tool::quiet(&mut c);
+    let status = c
         .arg("/a").arg(msi).arg("/qn").arg(format!("TARGETDIR={}", into.display()))
         .status().map_err(|e| format!("unpack: {e}"))?;
     if status.success() { Ok(()) } else { Err(format!("unpack: msiexec {status}")) }

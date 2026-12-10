@@ -60,8 +60,11 @@ describe("same rules as board.py", () => {
         reasons: [], evidence: [], answer: null, draft: "", sent_by: column === "answered" ? pick(["ali", "rule", null]) : null, sent_text: "", ask_claude: false, trust: null });
     }
     const state = { emails: Object.fromEntries(cards.map((c) => [c.id, c])), order: cards.map((c) => c.id), answers: {} };
-    const py = env.SUPERAPP_PYTHON ?? "python3";
-    const board = new URL("../../sidecar/support/board.py", import.meta.url).pathname;
+    // Windows (CI run 48596744136): there is no "python3" there, and a URL path reads "/D:/a/…" (that leading "/" breaks it)
+    const win = (globalThis as unknown as { process: { platform: string } }).process.platform === "win32";
+    const py = env.SUPERAPP_PYTHON ?? (win ? "python" : "python3");
+    const raw = decodeURIComponent(new URL("../../sidecar/support/board.py", import.meta.url).pathname);
+    const board = win ? raw.replace(/^\/([A-Za-z]:)/, "$1") : raw;
     const call = (req: object) => JSON.parse(execFileSync(py, [board], { input: JSON.stringify({ ...req, state }), encoding: "utf8" }));
     expect(call({ cmd: "summary", day: "2026-12-09" }).out.counts).toEqual(summarize(cards, "2026-12-09").counts);
     let checked = 0;

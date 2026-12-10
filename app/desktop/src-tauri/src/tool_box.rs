@@ -482,7 +482,71 @@ pub fn unknown_numbers(answer: &str, results: &[String], own: &[&str]) -> (usize
     let src: Vec<(usize, String)> = results.iter().enumerate().map(|(i, r)| (i + 1, r.clone())).collect();
     let all = superapp_engine::research::check_numbers(answer, &src, own);
     let n = superapp_engine::research::numbers(answer).len();
-    (n, all.into_iter().filter(|c| c.sources.is_empty()).map(|c| c.shown).collect())
+    let unknown: Vec<String> = all.into_iter().filter(|c| c.sources.is_empty()).map(|c| c.shown).collect();
+    let ok = worked_out(answer, &unknown);
+    (n, unknown.into_iter().filter(|u| !ok.contains(u)).collect())
+}
+
+/// AI1: code checks the AI's own arithmetic. In "288 ÷ 18 = 16", when 288 and 18 are known (from Ali, a tool or a
+/// sum already checked), code works out 288 ÷ 18 itself, and 16 counts as known only if it is exactly that (to the
+/// decimals written). Ali's PX13 (2026-12-10): "Easiest way: 288 ÷ 18 = 16, then 1,280 × 16 = 20,480" was flagged
+/// "16 isn't in the tools' results" although it is right. A wrong sum stays flagged. Returns the numbers it confirmed.
+pub fn worked_out(answer: &str, unknown: &[String]) -> Vec<String> {
+    use superapp_engine::research::plain;
+    #[derive(Clone, PartialEq)]
+    enum T { N(String), Op(char), Eq, Br }
+    let text = answer.replace("**", "").replace('−', "-").replace('×', "*").replace('÷', "/").replace(" x ", " * ");
+    let ch: Vec<char> = text.chars().collect();
+    let mut toks: Vec<T> = Vec::new();
+    let mut i = 0;
+    while i < ch.len() {
+        let c = ch[i];
+        if c.is_ascii_digit() {
+            let s = i;
+            while i < ch.len() && (ch[i].is_ascii_digit() || matches!(ch[i], ',' | '.') && ch.get(i + 1).is_some_and(|d| d.is_ascii_digit())) { i += 1; }
+            // a number glued to a letter (5x, LTM1100) is not a plain number
+            let glued = (s > 0 && ch[s - 1].is_alphabetic()) || ch.get(i).is_some_and(|d| d.is_alphabetic());
+            toks.push(if glued { T::Br } else { T::N(ch[s..i].iter().collect()) });
+            continue;
+        }
+        // "- " or "* " at a line's start is a bullet, not a sign
+        let line_start = ch[..i].iter().rev().take_while(|d| **d != '\n').all(|d| *d == ' ');
+        match c {
+            '-' | '*' if line_start && ch.get(i + 1) == Some(&' ') => toks.push(T::Br),
+            '+' | '-' | '*' | '/' => toks.push(T::Op(c)),
+            '=' => toks.push(T::Eq),
+            ' ' | '\u{00A0}' | '\u{202F}' => {}
+            _ => toks.push(T::Br),
+        }
+        i += 1;
+    }
+    let val = |n: &str| plain(n).parse::<f64>().ok();
+    // the decimals as WRITTEN ("55.00" = 2): plain() drops trailing zeros, which allowed ±0.5 (found by the held-out run)
+    let decimals = |n: &str| n.rsplit_once('.').map_or(0, |(_, d)| d.chars().take_while(|c| c.is_ascii_digit()).count()) as i32;
+    let mut unk: Vec<String> = unknown.iter().map(|u| plain(u)).collect();
+    let mut confirmed: Vec<String> = Vec::new();
+    loop {
+        let mut changed = false;
+        for k in 0..toks.len().saturating_sub(4) {
+            let w = &toks[k..k + 5];
+            let (T::N(a), T::Op(op), T::N(b), T::Eq, T::N(c)) = (&w[0], &w[1], &w[2], &w[3], &w[4]) else { continue };
+            // only a sum standing alone: "1 + 2 × 3 = 6" or "−288 ÷ 18 = 16" or "= 16 + 2" are not checked this way
+            // (they stay flagged, the safe side)
+            if k > 0 && !matches!(toks[k - 1], T::Br | T::Eq) { continue; }
+            if matches!(toks.get(k + 5), Some(T::Op(_) | T::N(_))) { continue; }
+            if !unk.contains(&plain(c)) || unk.contains(&plain(a)) || unk.contains(&plain(b)) { continue; }
+            let (Some(x), Some(y), Some(z)) = (val(a), val(b), val(c)) else { continue };
+            let r = match op { '+' => x + y, '-' => x - y, '*' => x * y, '/' if y != 0.0 => x / y, _ => continue };
+            if (r - z).abs() <= 0.5 * 10f64.powi(-decimals(c)) + 1e-9 * r.abs().max(1.0) {
+                let p = plain(c);
+                unk.retain(|u| u != &p);
+                confirmed.extend(unknown.iter().filter(|u| plain(u) == p).cloned());
+                changed = true;
+            }
+        }
+        if !changed { break; }
+    }
+    confirmed
 }
 
 pub const TOOLS_NOTE: &str = "You have tools. Use `maths` for any calculation that isn't trivial (equations, calculus, matrices, percentages of big numbers) instead of working it out yourself, then explain the steps simply. Use `recall` before saying you don't know something about Ali's work. When Ali tells you a lasting fact (a price, a client, a company, a person, a preference), save it with `remember`, one fact per call, and say in one short line that you remembered it. When Ali asks you to forget something, call `forget` (he is shown the list and asked). Every number in your answer must come from Ali's message or a tool's result: the app checks.";

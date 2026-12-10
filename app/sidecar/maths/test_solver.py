@@ -251,6 +251,25 @@ DANGER = ["__import__('os').system('echo pwned')", "open('pwned.txt','w')", "x._
           "\\x00", "x\nimport os", "S('x')", "sympify('x')", "x if 1 else 2", "a@b", "x$", "#x", "x'y", "`x`"]
 
 
+def check_list_of_one(seed):
+    """Ali's PX13 (2026-12-10): {"op": "evaluate", "exprs": ["1280*288/18"]} crashed. Any op but solve, asked with a list
+    of one, must give exactly what the same op gives with "expr"; two or more is a clear refusal."""
+    r = random.Random(seed)
+    a, b, c = r.randint(1, 9999), r.randint(1, 999), r.randint(1, 99)
+    op, e = r.choice([("evaluate", f"{a}*{b}/{c}"), ("evaluate", f"{a} + {b} - {c}"), ("simplify", f"(x+{c})^2 - x^2"),
+                      ("expand", f"(x+{b})*(x-{c})"), ("factor", f"x^2 - {c * c}"), ("diff", f"x^{c % 7 + 2}"),
+                      ("integrate", f"{b}*x"), ("limit", f"(x^2-{c * c})/(x-{c})")])
+    base = {"op": op, **({"at": str(c)} if op == "limit" else {})}
+    want = solver.handle({**base, "expr": e})
+    got = solver.handle({**base, "exprs": [r.choice(["", " "]) + e]})
+    if want != got:
+        return f"{op} {e}: list {got} != expr {want}"
+    two = solver.handle({**base, "exprs": [e, e]})
+    if two.get("ok") or two.get("refused") != "one_expr":
+        return f"{op} two items: {two}"
+    return None
+
+
 class Solver(unittest.TestCase):
     def test_examples(self):
         self.assertEqual(handle({"op": "solve", "expr": "x² − 5x + 6 = 0"})["answer"], ["x = 2", "x = 3"])
@@ -320,6 +339,7 @@ class Solver(unittest.TestCase):
         self.assertFalse({s["say"]: s["ok"] for s in solver._steps("det", r, bad)}["two_by_two"])
 
     def test_equations(self): self.run_gen(check_equation, N)
+    def test_list_of_one(self): self.run_gen(check_list_of_one, 2500)
     def test_systems(self): self.run_gen(check_system, N)
     def test_inverses(self): self.run_gen(check_inverse, N // 2)
     def test_integrals(self): self.run_gen(check_integral, N)

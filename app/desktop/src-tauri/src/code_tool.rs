@@ -140,7 +140,20 @@ pub fn python_for_tests() -> PathBuf {
 pub fn py_cmd(python: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
     let mut c = std::process::Command::new(python);
     c.args(["-X", "utf8", "-I"]);
+    quiet(&mut c);
     c
+}
+
+/// Windows: start a program with no black window. Ali's PX13 (2026-12-10): every chat answer opened an empty
+/// "C:\Users\…\Super App\python…" console window, because the Python helpers were started without this flag
+/// (the engine and Jais already had it). Every program the app starts goes through here (test: no_black_windows).
+pub fn quiet(c: &mut std::process::Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    let _ = c;
 }
 
 /// runner.py next to the app (or in the source folder while developing).
