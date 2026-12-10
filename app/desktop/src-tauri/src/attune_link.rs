@@ -99,7 +99,9 @@ pub fn budget_of(body: &Value) -> Option<Budget> {
     Some(Budget {
         name: body.get("name")?.as_str()?.to_string(), total: p("total")?, spent_before: p("spent_before")?,
         receipts: body.get("receipts")?.as_array()?.iter().map(|r| Some((r.get("label")?.as_str()?.to_string(), piastres(r.get("amount")?.as_str()?).ok()?))).collect::<Option<Vec<_>>>()?,
-        spent_now: p("spent_now")?, left: p("left")?,
+        spent_now: p("spent_now")?,
+        // over budget: "left" is below zero ("-300.00"), found by the generator
+        left: body.get("left").and_then(|v| v.as_str()).and_then(|s| match s.trim().strip_prefix('-') { Some(x) => piastres(x).ok().map(|v| -v), None => piastres(s).ok() })?,
     })
 }
 
