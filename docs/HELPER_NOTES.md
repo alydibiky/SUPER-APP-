@@ -22,7 +22,71 @@ the coordinator was refused by the permission check, so it's written here.)
 | 29 Wizard options page | ✅ done | mockups/wizard_options.html: IN×4 + WZ×5, real sizes 114.6 GB, 6/6 checks, 0 errors (not published) |
 | 30 Memory probe | ✅ done | memory_probe.rs: 40,000 machines incl. held-out 0 wrong, 45/46 shapes, 3 broken versions caught |
 | 31 Skills options page | ✅ done | mockups/skills_options.html: 16 options, 7/7 checks, 0 errors at 1280/390 light+dark (not published) |
-| 32 Windows sweep | ⏳ working | Python under cp1252 + -X utf8: all pass except the known bug test; test_library started its child without -X utf8 (test rule, fixed); office_pages re-run pending |
+| 32 Windows sweep | ✅ done | engine/tools/desktop tests compile for Windows (0 errors); Python 31/32 under cp1252 + -X utf8; 1 real bug (WhatsApp zip names, failing test); 3 test rules fixed |
+
+## Task 32 — Windows-only failures, found before the build (`helper/tasks-25-32`, 2026-12-09) — ✅ done
+
+**How it was proven here** (no GitHub run started):
+- **Compiling every test for Windows:** `rustup target add x86_64-pc-windows-gnu`, then
+  `cargo check --target x86_64-pc-windows-gnu --tests` per crate. A MinGW C compiler had to be installed **in this
+  container** (`ring` needs one). For the desktop crate, empty ignored placeholders were made for the folders the
+  Windows build adds (`engine*/`, `python/`, `sidecar/`, `../dist`) and removed after.
+  - **engine: 0 errors · tools: 0 errors · desktop (src-tauri, all 44 test files): 0 errors.** There are 2 harmless
+    Windows-only warnings: an unused `inside` import in `tests/old_copies.rs`, and an unused `site` in
+    `tests/speaker_pack.rs`, because their symlink parts are `#[cfg(unix)]`.
+- **Python:** every `app/sidecar/**/test_*.py` was run from `app/sidecar` the way CI does (`-I -m unittest discover`),
+  under a cp1252 locale made with `localedef -f CP1252 -i en_US`, in the app's own mode (`-X utf8`, which `code_tool::py_cmd` always uses).
+  Results are below the table.
+
+**Python sweep** (cp1252 locale + `-X utf8`, 32 test files): **31 pass** after the fixes below.
+- `test_chat_export`: only the new Windows-names test fails, on purpose (the bug below).
+- `test_library`: failed until its test rule was fixed (below); now OK.
+- `test_cards`: an `ImportError` only because `fsrs` was not installed in this box. With the pinned `fsrs 6.3.0`, OK.
+- `test_office_pages`: hit the 900 s limit while the machine was shared. Re-run on a quiet machine: **3 tests OK (566 s)**.
+- **Said openly:** an earlier sweep **without** `-X utf8` failed `test_files` on Arabic file names. That is an
+  emulation artifact: on Linux a cp1252 locale also changes the file-name encoding, but Windows always uses Unicode
+  for file names (PEP 529). So only the `-X utf8` sweep counts.
+- **Reading:** every desktop / engine test that starts a program, builds a path, sets file rights, makes links, uses
+  local time or embeds a file, plus the code it drives. Most Linux-only spots were already handled; see the bottom.
+
+| Place | What happens on Windows | Bug or test rule | Fixed where |
+|---|---|---|---|
+| `app/sidecar/transcribe/chat_export.py` `safe_unzip` | A WhatsApp export with a document named `Quote? v2.pdf`, `a\|b.jpg`, `say "hi".pdf`, `report.` or `aux.opus`: `open()` refuses the name ("Errno 22"), so the **whole export fails to open** and Ali gets no chat. On Linux the name is written as is. Also, a name with `:` (e.g. `Meeting 10:30.pdf`) is skipped silently on every OS, because the `":" in parts[0]` drive check sees it. | **Real app bug** | **Not fixed (main session).** Failing test added: `test_chat_export.py` `WindowsNames.test_windows_unsafe_names_in_an_export`. It fails here too, on purpose, until fixed. Fix: clean each part with the phone's `safe_file` rule (drop `\/:*?"<>\|` and control characters, trim dots and spaces, add `_` to CON/PRN/AUX/NUL/COM1-9/LPT1-9), apply the drive-letter check only to `X:`-shaped first parts, and keep a map from the original name to the written name, so the chat text still matches its file. |
+| `app/sidecar/organizer/test_organizer.py` (10 % of cases) | `os.symlink` needs admin rights or Developer Mode (WinError 1314), so the test crashes. | Test rule (the organizer itself skips links) | **Fixed on this branch:** try/except; that sub-case is skipped where Windows refuses. |
+| `app/sidecar/files/test_own_files.py` locked/link check | The same `os.symlink`. | Test rule | **Fixed on this branch:** the link check runs only where a link can be made. |
+| `app/sidecar/library/test_library.py` `test_screen_parts` (2 places) | The test starts `library.py` as a child with `sys.executable -I`, **without `-X utf8`**. On Windows (cp1252) the child prints Arabic as cp1252, the parent reads UTF-8, and the test fails with `UnicodeDecodeError: 0xa7`. Reproduced here under cp1252. The app itself is fine: it always starts helpers through `py_cmd`, with `-X utf8`. | Test rule | **Fixed on this branch:** `[sys.executable, "-X", "utf8", "-I", …]`. Passes under cp1252. |
+| `app/desktop/src-tauri/tests/chat_exports.rs` `touch -d` | Works on GitHub runners only because Git's `usr\bin` is on PATH. On a plain Windows PC, `touch` doesn't exist. | Test rule (not hit in CI) | Not changed. If it is ever run elsewhere, use `File::set_modified` (std, Rust ≥ 1.75) with the same local time. |
+| `app/desktop/src-tauri/tests/speaker_pack.rs` `a_real_recording_gets_its_speakers` | Only runs with `SPK_*` set. On Windows the `site` link is `#[cfg(unix)]`, so the pack has no Python libraries and the run would fail. | Test rule (env-gated, not in CI) | Not changed. On Windows, copy the folder (or point the helper at it) instead of linking. |
+| CI step "Put Python and the helpers inside the app" (`windows.yml`) | It runs `& $py -I -m unittest discover -s maths` **without `-X utf8`**, while the app always uses `-X utf8`. Maths passes today. Any other sidecar test added there the same way would read and write pipes and files as cp1252, unlike the app. | Test rule (a trap) | Not changed (workflow = main session). Use `& $py -X utf8 -I -m unittest …`, and add `calc` and `maths/strength` (both pass in this mode). |
+| No `.gitattributes` | A Windows checkout with `core.autocrlf=true` turns embedded files (`include_str!` SKILL.md, catalog JSON, `tester_public_key.txt`) into CRLF. `skills::parse` normalises `\r\n`, and JSON doesn't care, so nothing breaks today. | Risk, no bug | Suggest `* text=auto eol=lf` for `*.md *.json *.txt` under `app/`. |
+| `app/sidecar/pdf/signing.py` `os.chmod(tmp, 0o600)` | On Windows `chmod` can only set read-only; the key file is protected by the user's AppData folder permissions instead. | Note (same result on a single-user PC) | — |
+| `app/sidecar/maths/strength/run.py` (Task 27) | Uses `fork` + `SIGALRM`, so it is a Linux measuring tool. | By design (not in the app or CI) | Said in its docstring. |
+
+**Already handled (checked, no change needed):**
+- Python is started as `python` vs `python3` through `code_tool`.
+- `-X utf8` is used for every helper (`python_utf8.rs` checks it).
+- Preset paths are written with `/` (`catalog.rs` `replace('\\', "/")`).
+- The organizer renames on Windows refuse to overwrite, and long paths use `_long()`.
+- `codebox/runner.py` doesn't need `resource` on Windows (the Job Object does that job).
+- zip slip: `\` is treated as a separator, and `C:` and `/abs` are refused.
+- Symlink tests in Rust are `#[cfg(unix)]`.
+- `/tmp` appears only in measuring helpers, never in tests or app code; local time is used the same way on both OSes.
+
+**Lesson — "Try Windows before Windows tries you"**
+1. *Analogy:* testing the new crane on the yard before sending it to the site. *Real:* we build the tests for Windows
+   here (`cargo check --target x86_64-pc-windows-gnu --tests`) and run Python with a Windows code page, so a 40-minute
+   CI run isn't the first time we see a Windows problem.
+2. *Key code:*
+   ```bash
+   rustup target add x86_64-pc-windows-gnu
+   cargo check --target x86_64-pc-windows-gnu --tests        # every test file must compile for Windows
+   LC_ALL=en_US.CP1252 python3 -X utf8 -I -m unittest discover -s library   # Windows-like code page
+   ```
+3. *Safety:* a Windows-unsafe file name must never stop a whole WhatsApp export from opening; names are cleaned,
+   never trusted.
+4. *Looks like:* `engine 0 errors · tools 0 errors · desktop 0 errors · Python 31/32 (1 = the known bug)`.
+5. *Practice:* add `"Meeting 10:30.pdf"` to the Windows-names test and say what should happen to it.
+6. *Terms:* code page / ترميز ويندوز القديم · cross-compile / نبني لنظام تاني · reserved name / اسم محجوز.
 
 ## Task 25 — The picture model for "Ask about it" (`helper/tasks-25-32`, 2026-12-10) — ✅ done (research + measure; nothing in the app)
 
