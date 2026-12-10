@@ -23,7 +23,7 @@ import sys
 import mpmath
 import sympy as sp
 from sympy.parsing.sympy_parser import (convert_xor, implicit_multiplication_application,
-                                        parse_expr, standard_transformations)
+                                        parse_expr, rationalize, standard_transformations)
 
 MAX_LEN = 400          # characters in one expression
 MAX_POWER = 200        # largest exponent written as a number
@@ -101,7 +101,8 @@ def check_tokens(t: str) -> None:
 
 
 def read(text: str) -> sp.Expr:
-    """One expression (no "=")."""
+    """One expression (no "="). Decimals are read exactly as written (3.5 = 7/2, Ali 2026-12-10: "777*276/3.5" was
+    worked out as the float 61272.0000000000 and called approximate)."""
     t = tidy(text).strip()
     if not t:
         raise Refused("empty")
@@ -116,8 +117,9 @@ def read(text: str) -> sp.Expr:
     # multi-letter words like "xy" go letter by letter (implicit multiplication splits them)
     try:
         e = parse_expr(t.lower() if not any(c.isupper() for c in t) else t, local_dict=names,
-                       global_dict={"Integer": sp.Integer, "Float": sp.Float, "Rational": sp.Rational, "Symbol": sp.Symbol, "Function": sp.Function},
-                       transformations=standard_transformations + (implicit_multiplication_application, convert_xor),
+                       global_dict={"Integer": sp.Integer, "Float": sp.Float, "Rational": sp.Rational, "Symbol": sp.Symbol, "Function": sp.Function}
+                       ,
+                       transformations=standard_transformations + (implicit_multiplication_application, convert_xor) + (rationalize,),
                        evaluate=True)
     except Refused:
         raise
@@ -357,14 +359,36 @@ def op_simplify(req: dict) -> dict:
     return {"kind": "exact", "understood": [show(f)], "answer": [show(g)], "checked": ok}
 
 
+def _decimal(r) -> str | None:
+    """An exact fraction as an exact decimal, if it ends (denominator only 2s and 5s): 25/4 → "6.25"; 1/3 → None."""
+    q = int(r.q)
+    n2 = n5 = 0
+    while q % 2 == 0: q //= 2; n2 += 1
+    while q % 5 == 0: q //= 5; n5 += 1
+    if q != 1 or max(n2, n5) > 30:
+        return None
+    k = max(n2, n5)
+    v = abs(int(r.p)) * 10**k // int(r.q)
+    sign = "-" if r.p < 0 else ""
+    whole, frac = divmod(v, 10**k)
+    return f"{sign}{whole}.{str(frac).rjust(k, '0')}"
+
+
 def op_evaluate(req: dict) -> dict:
     f = read(req["expr"])
     if f.free_symbols:
         raise Refused("has_unknown", ",".join(sorted(s.name for s in f.free_symbols)))
-    v = sp.nsimplify(f) if f.is_Rational else f
+    v = f  # an exact fraction stays as it is (nsimplify turned 498380/9333 into a product of roots)
     exact = sp.simplify(v)
-    return {"kind": "exact" if exact.is_Rational or exact.is_Integer else "approximate", "understood": [show(f)],
-            "answer": [show(exact)] + ([f"≈ {sp.N(exact, 15)}"] if not exact.is_Rational else []), "checked": True}
+    # "I understood" shows Ali's sum as typed (777 × 276 ÷ 3.5), never its result
+    # (not SymPy's print: it reorders "66.4 + 837.7 - 663.5" and drops the 0 of "6.490"); only spaces and × ÷ change
+    typed = re.sub(r"(?<=[\w).])(?<![0-9][eE])\s*([*/+\-])\s*", r" \1 ", tidy(req["expr"]).strip())
+    typed = re.sub(r"\s{2,}", " ", typed).replace(" * ", " × ").replace(" / ", " ÷ ")
+    shown = show(exact)
+    if exact.is_Rational and not exact.is_Integer and "." in tidy(req["expr"]):
+        shown = _decimal(exact) or shown  # Ali typed decimals: 0.1 + 0.2 → 0.3, not 3/10 (when it ends)
+    return {"kind": "exact" if exact.is_Rational or exact.is_Integer else "approximate", "understood": [typed],
+            "answer": [shown] + ([f"≈ {sp.N(exact, 15)}"] if not exact.is_Rational else []), "checked": True}
 
 
 def _one_var(f) -> str:

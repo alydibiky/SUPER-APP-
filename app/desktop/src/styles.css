@@ -11,6 +11,7 @@
   --winbg: light-dark(radial-gradient(120% 90% at 0% 0%, #9fd6cf 0%, #eef5f2 45%, #f6e7c3 100%),
                       radial-gradient(120% 90% at 0% 0%, #0f4a4f 0%, #0b1d22 55%, #2b230f 100%));
   --mainbg: light-dark(rgba(255,255,255,.72), rgba(13,32,38,.62));
+  --composebg: light-dark(rgba(251,250,246,.97), rgba(16,33,38,.97)); /* the strip behind the typing box (near-solid) */
   --card: light-dark(rgba(255,255,255,.78), rgba(255,255,255,.05));
   --statusbg: light-dark(rgba(255,255,255,.5), rgba(7,21,26,.6));
   --soft: light-dark(rgba(15,94,99,.06), rgba(255,255,255,.05));
@@ -109,7 +110,7 @@ header h1 { font-size: 22px; }
 .tag { background: var(--acc2); color: var(--acc); border-radius: 6px; padding: 0 6px; }
 
 /* Narrow windows: the sidebar folds away so nothing overflows. */
-@media (max-width: 760px) { .win { grid-template-columns: 76px minmax(0, 1fr); } .main, .status { min-width: 0; } .side { display: none; } .status { grid-column: 2; gap: 12px; } .status .sb-wide { display: none; } .page { padding: 20px 16px; } .box { padding: 10px 16px 14px; } }
+@media (max-width: 760px) { .win { grid-template-columns: 76px minmax(0, 1fr); } .main, .status { min-width: 0; } .side { display: none; } .status { grid-column: 2; gap: 12px; } .status .sb-wide { display: none; } .page { padding: 20px 16px; --padb: 20px; } .box { padding: 10px 16px 14px; } }
 
 /* Models screen (docs/MODELS_SCREEN.md) */
 .models { display: flex; flex-direction: column; gap: 12px; }
@@ -205,7 +206,16 @@ code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
 .ok { color: var(--run); margin: 0; }
 
 /* R7 (Ali's OK 2026-12-05): depth row over the type box, saved tag under web answers */
-.composewrap { position: sticky; inset-block-end: 0; display: flex; flex-direction: column; gap: 6px; }
+/* Ali 2026-12-10 (PX13 screenshot): the messages scrolled UNDER the search bar and the typing box and showed through
+   (the strip had no background, the box only 5 %). Like Claude: a near-solid strip in the window's colour, a short fade
+   at its top, reaching down over the page's bottom padding so nothing peeks out below the box either. */
+.page { --padb: 28px; }
+@media (max-width: 760px) { .page { --padb: 20px; } } /* the page padding on the phone (line ~112) */
+.composewrap { position: sticky; inset-block-end: calc(-1 * var(--padb)); display: flex; flex-direction: column; gap: 6px;
+  padding-block: 14px var(--padb); margin-block-end: calc(-1 * var(--padb));
+  background: linear-gradient(to bottom, transparent, var(--composebg) 14px); backdrop-filter: blur(6px);
+  /* the strip runs the whole width of the chat area (not just the 820 px column), like Claude */
+  border-image: linear-gradient(to bottom, transparent, var(--composebg) 14px) fill 0 // 0 100vmax; }
 .composewrap .composer { position: static; }
 .depthrow { gap: 6px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 4px 8px; backdrop-filter: var(--blur); }
 .depthrow .chip { border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; cursor: pointer; padding: 3px 10px; min-block-size: 28px; }

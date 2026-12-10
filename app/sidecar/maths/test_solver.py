@@ -270,6 +270,55 @@ def check_list_of_one(seed):
     return None
 
 
+def _dec(r):
+    """A random number as Ali types it: whole (777), or 1-3 decimals (3.5, 0.25, 12.125); HARD: Arabic digits."""
+    k = r.choice([0, 0, 1, 1, 2, 3])
+    v = r.randint(1, 99999) if k == 0 else r.randint(1, 9999) * 10 ** -k
+    return (f"{v:.{k}f}" if k else str(v))
+
+
+def check_decimals(seed):
+    """Ali's PX13 (2026-12-10): "777*276/3.5" showed "61272.0000000000 , ≈ 61272.0000000000", "approximate", and
+    "I understood" showed the result. Decimals are exact as typed; the answer is the exact value (a decimal when it
+    ends, else a fraction); "understood" is the sum as typed. Oracle: Python's Fraction, never SymPy."""
+    r = random.Random(seed)
+    n = r.randint(2, 4)
+    nums = [_dec(r) for _ in range(n)]
+    ops = [r.choice(["*", "/", "+", "-"]) for _ in range(n - 1)]
+    sp_ = r.choice(["", " ", "  "])
+    text = nums[0] + "".join(f"{sp_}{o}{sp_}{x}" for o, x in zip(ops, nums[1:]))
+    # the truth, by Python's own exact fractions (× and ÷ before + and −)
+    terms, cur, sign = [], Fraction(nums[0]), 1
+    for o, x in zip(ops, nums[1:]):
+        if o == "*": cur *= Fraction(x)
+        elif o == "/": cur /= Fraction(x)
+        else: terms.append(sign * cur); sign, cur = (1 if o == "+" else -1), Fraction(x)
+    want = sum(terms, Fraction(0)) + sign * cur
+    shown = text
+    if r.random() < 0.3:  # HARD: as typed on an Arabic keyboard or copied from a calculator: ٣٫٥ × ٢٧٦ ÷ ...
+        shown = text.translate(str.maketrans("0123456789.", "٠١٢٣٤٥٦٧٨٩٫")) if r.random() < 0.5 else text
+        shown = shown.replace("*", r.choice(["*", "×"])).replace("/", r.choice(["/", "÷"])).replace("-", r.choice(["-", "−"]))
+    out = solver.handle({"op": "evaluate", "expr": shown})
+    if not out.get("ok") or out["kind"] != "exact":
+        return f"{text}: not exact: {out}"
+    a = out["answer"][0]
+    try:
+        got = Fraction(a)
+    except ValueError:
+        return f"{text}: answer {a!r} isn't a number"
+    if got != want:
+        return f"{text}: {a} != {want}"
+    if "." in text and want.denominator != 1:
+        q = want.denominator
+        for p_ in (2, 5):
+            while q % p_ == 0: q //= p_
+        if q == 1 and "/" in a: return f"{text}: {a} should be a decimal"
+    typed = text.replace("*", "×").replace("/", "÷")
+    if re.sub(r"\s+", "", out["understood"][0]) != re.sub(r"\s+", "", typed):  # the same numbers in the same order
+        return f"{text}: understood {out['understood']} isn't the sum as typed"
+    return None
+
+
 class Solver(unittest.TestCase):
     def test_examples(self):
         self.assertEqual(handle({"op": "solve", "expr": "x² − 5x + 6 = 0"})["answer"], ["x = 2", "x = 3"])
@@ -340,6 +389,7 @@ class Solver(unittest.TestCase):
 
     def test_equations(self): self.run_gen(check_equation, N)
     def test_list_of_one(self): self.run_gen(check_list_of_one, 2500)
+    def test_decimals(self): self.run_gen(check_decimals, 2500)
     def test_systems(self): self.run_gen(check_system, N)
     def test_inverses(self): self.run_gen(check_inverse, N // 2)
     def test_integrals(self): self.run_gen(check_integral, N)
