@@ -15,7 +15,7 @@ the coordinator was refused by the permission check, so it's written here.)
 
 | Task | Status | What is happening / latest numbers |
 |---|---|---|
-| 25 Picture model | ⏳ working |  qwen3vl-4b 18 / 30 median 21.2 s, peak 8937 MB; more running |
+| 25 Picture model | ⏳ working |  qwen3vl-4b 18 / 30 median 21.2 s, peak 8937 MB; smolvlm2-2.2b 15 / 30 median 31.6 s, peak 6802 MB; InternVL3 + 2B re-time running |
 | 26 Android share | ⚠ partly | code + tests done: 30,000 inboxes 0 wrong, 3/3 broken versions caught; the Kotlin share sheet only testable on the real phone; phone screen not built (needs mock-up) |
 | 27 Maths strength | ✅ done | solver 99.53 % / held-out 99.42 % / all-HARD 99.35 %; only (1+a/x)^x at ∞ fails (its own check hangs): fix proposed |
 | 28 Calc tools | ✅ done | calc.py + test: 10,000 held-out 0 wrong, shapes 97 %, 5 broken versions caught |
