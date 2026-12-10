@@ -1,0 +1,16 @@
+[package]
+name = "tauri-plugin-share-in"
+version = "0.1.0"
+edition = "2021"
+description = "Android 'Share › Super App': receives photos and PDFs from other apps into the phone app's inbox folder."
+license = "MIT"
+publish = false
+# tauri_plugin needs the "links" name to pass the Android folder to the app's Gradle build.
+links = "tauri-plugin-share-in"
+
+[dependencies]
+tauri = { version = "=2.13.0", features = [] }
+serde = { version = "=1.0.229", features = ["derive"] }
+
+[build-dependencies]
+tauri-plugin = { version = "=2.8.0", features = ["build"] }

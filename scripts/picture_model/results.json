@@ -1,0 +1,1332 @@
+{
+ "qwen3vl-2b": {
+  "repo": "Qwen/Qwen3-VL-2B-Instruct-GGUF",
+  "commit": "52d6c8ffea26",
+  "files": [
+   "Qwen3VL-2B-Instruct-Q4_K_M.gguf",
+   "mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf"
+  ],
+  "bytes": [
+   1107409952,
+   445053216
+  ],
+  "licence": "Apache-2.0",
+  "download_s": 21,
+  "right": 20,
+  "of": 30,
+  "median_s": 8.7,
+  "peak_rss_mb": 5476,
+  "by_kind": {
+   "en": "7/8",
+   "ar": "4/10",
+   "mix": "6/6",
+   "scene": "3/6"
+  },
+  "rows": [
+   {
+    "file": "01.png",
+    "kind": "en",
+    "q": "In which year was this crane made? Answer with the year only.",
+    "answer": "2008",
+    "ok": true,
+    "s": 9.7
+   },
+   {
+    "file": "02.png",
+    "kind": "en",
+    "q": "What is the serial number on this plate?",
+    "answer": "559321",
+    "ok": true,
+    "s": 9.9
+   },
+   {
+    "file": "03.png",
+    "kind": "en",
+    "q": "From this load chart: what load in tonnes at 12 m radius with the 30.4 m boom?",
+    "answer": "18.5",
+    "ok": true,
+    "s": 9.4
+   },
+   {
+    "file": "04.png",
+    "kind": "en",
+    "q": "الحمولة الآمنة (SWL) كام طن؟",
+    "answer": "50",
+    "ok": true,
+    "s": 8.7
+   },
+   {
+    "file": "05.png",
+    "kind": "en",
+    "q": "What pressure does this gauge show, in bar? The needle is between two numbers; give your best reading as one number.",
+    "answer": "200",
+    "ok": false,
+    "s": 8.9
+   },
+   {
+    "file": "06.png",
+    "kind": "en",
+    "q": "What is the WLL on this shackle tag?",
+    "answer": "8.5 t",
+    "ok": true,
+    "s": 8.7
+   },
+   {
+    "file": "07.png",
+    "kind": "en",
+    "q": "What is the maximum REAR axle load in kg?",
+    "answer": "12,000",
+    "ok": true,
+    "s": 9.1
+   },
+   {
+    "file": "08.png",
+    "kind": "en",
+    "q": "قطر السلك كام مللي؟",
+    "answer": "22",
+    "ok": true,
+    "s": 8.3
+   },
+   {
+    "file": "09.png",
+    "kind": "ar",
+    "q": "What is the final total (الإجمالي) on this invoice? Write the number.",
+    "answer": "100",
+    "ok": false,
+    "s": 8.5
+   },
+   {
+    "file": "10.png",
+    "kind": "ar",
+    "q": "اكتب أول كلمة مكتوبة في اللافتة.",
+    "answer": "ممنوع",
+    "ok": true,
+    "s": 8.4
+   },
+   {
+    "file": "11.png",
+    "kind": "ar",
+    "q": "What is the date of this letter? Give day, month and year.",
+    "answer": "02.02.2022",
+    "ok": false,
+    "s": 9.1
+   },
+   {
+    "file": "12.png",
+    "kind": "ar",
+    "q": "What is the name of the company the offer is FROM?",
+    "answer": " GURU",
+    "ok": false,
+    "s": 8.7
+   },
+   {
+    "file": "13.png",
+    "kind": "ar",
+    "q": "كام قطعة في إذن التسليم؟",
+    "answer": "24",
+    "ok": true,
+    "s": 9.1
+   },
+   {
+    "file": "14.png",
+    "kind": "ar",
+    "q": "What is the mobile number on this card? Write it in Western digits.",
+    "answer": "785072002345678",
+    "ok": false,
+    "s": 9.7
+   },
+   {
+    "file": "15.png",
+    "kind": "ar",
+    "q": "رقم التصريح كام؟",
+    "answer": "0091",
+    "ok": false,
+    "s": 9.1
+   },
+   {
+    "file": "16.png",
+    "kind": "ar",
+    "q": "From the table: how many tonnes is the SECOND crane?",
+    "answer": "220",
+    "ok": true,
+    "s": 9.7
+   },
+   {
+    "file": "17.png",
+    "kind": "ar",
+    "q": "كام قيمة الضريبة بالجنيه؟",
+    "answer": "12000",
+    "ok": false,
+    "s": 9.0
+   },
+   {
+    "file": "18.png",
+    "kind": "ar",
+    "q": "Which governorate (محافظة) is written in the address?",
+    "answer": "السويس",
+    "ok": true,
+    "s": 10.8
+   },
+   {
+    "file": "19.png",
+    "kind": "mix",
+    "q": "What is the total in EGP?",
+    "answer": "14,250.00",
+    "ok": true,
+    "s": 8.6
+   },
+   {
+    "file": "20.png",
+    "kind": "mix",
+    "q": "What is the amount received?",
+    "answer": "2,000 EGP",
+    "ok": true,
+    "s": 8.3
+   },
+   {
+    "file": "21.png",
+    "kind": "mix",
+    "q": "What is the person's first name?",
+    "answer": " Samir",
+    "ok": true,
+    "s": 8.2
+   },
+   {
+    "file": "22.png",
+    "kind": "mix",
+    "q": "How many items in total (add the quantities)?",
+    "answer": "10",
+    "ok": true,
+    "s": 8.5
+   },
+   {
+    "file": "23.png",
+    "kind": "mix",
+    "q": "How far is Port Said according to the sign, in km?",
+    "answer": "42 km",
+    "ok": true,
+    "s": 8.4
+   },
+   {
+    "file": "24.png",
+    "kind": "mix",
+    "q": "قوة الموتور كام كيلووات؟",
+    "answer": "400 kW",
+    "ok": true,
+    "s": 8.7
+   },
+   {
+    "file": "25.png",
+    "kind": "scene",
+    "q": "How many trucks are in this picture? Answer with a number.",
+    "answer": "5",
+    "ok": false,
+    "s": 8.1
+   },
+   {
+    "file": "26.png",
+    "kind": "scene",
+    "q": "What colour is the crane? One word.",
+    "answer": " yellow",
+    "ok": true,
+    "s": 8.3
+   },
+   {
+    "file": "27.png",
+    "kind": "scene",
+    "q": "What shape is this warning sign? One word.",
+    "answer": " triangle",
+    "ok": true,
+    "s": 8.1
+   },
+   {
+    "file": "28.png",
+    "kind": "scene",
+    "q": "كام خوذة في الصورة؟",
+    "answer": "لا",
+    "ok": false,
+    "s": 8.0
+   },
+   {
+    "file": "29.png",
+    "kind": "scene",
+    "q": "What time does this clock show? Answer like 3:00.",
+    "answer": "3:00",
+    "ok": true,
+    "s": 8.4
+   },
+   {
+    "file": "30.png",
+    "kind": "scene",
+    "q": "How many traffic cones are there? Answer with a number.",
+    "answer": "4",
+    "ok": false,
+    "s": 8.0
+   }
+  ]
+ },
+ "qwen3vl-4b": {
+  "repo": "Qwen/Qwen3-VL-4B-Instruct-GGUF",
+  "commit": "1cd86afb9a95",
+  "files": [
+   "Qwen3VL-4B-Instruct-Q4_K_M.gguf",
+   "mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf"
+  ],
+  "bytes": [
+   2497281664,
+   453974304
+  ],
+  "licence": "Apache-2.0",
+  "download_s": 111,
+  "right": 18,
+  "of": 30,
+  "median_s": 21.2,
+  "peak_rss_mb": 8937,
+  "by_kind": {
+   "en": "7/8",
+   "ar": "1/10",
+   "mix": "6/6",
+   "scene": "4/6"
+  },
+  "rows": [
+   {
+    "file": "01.png",
+    "kind": "en",
+    "q": "In which year was this crane made? Answer with the year only.",
+    "answer": "2008",
+    "ok": true,
+    "s": 20.0
+   },
+   {
+    "file": "02.png",
+    "kind": "en",
+    "q": "What is the serial number on this plate?",
+    "answer": "559321",
+    "ok": true,
+    "s": 16.8
+   },
+   {
+    "file": "03.png",
+    "kind": "en",
+    "q": "From this load chart: what load in tonnes at 12 m radius with the 30.4 m boom?",
+    "answer": "18.5 t",
+    "ok": true,
+    "s": 17.7
+   },
+   {
+    "file": "04.png",
+    "kind": "en",
+    "q": "الحمولة الآمنة (SWL) كام طن؟",
+    "answer": "50 t",
+    "ok": true,
+    "s": 15.0
+   },
+   {
+    "file": "05.png",
+    "kind": "en",
+    "q": "What pressure does this gauge show, in bar? The needle is between two numbers; give your best reading as one number.",
+    "answer": "150",
+    "ok": false,
+    "s": 16.7
+   },
+   {
+    "file": "06.png",
+    "kind": "en",
+    "q": "What is the WLL on this shackle tag?",
+    "answer": "8.5 t",
+    "ok": true,
+    "s": 12.6
+   },
+   {
+    "file": "07.png",
+    "kind": "en",
+    "q": "What is the maximum REAR axle load in kg?",
+    "answer": "12,000 kg",
+    "ok": true,
+    "s": 13.7
+   },
+   {
+    "file": "08.png",
+    "kind": "en",
+    "q": "قطر السلك كام مللي؟",
+    "answer": "22 mm",
+    "ok": true,
+    "s": 14.7
+   },
+   {
+    "file": "09.png",
+    "kind": "ar",
+    "q": "What is the final total (الإجمالي) on this invoice? Write the number.",
+    "answer": "313,750.10",
+    "ok": false,
+    "s": 18.3
+   },
+   {
+    "file": "10.png",
+    "kind": "ar",
+    "q": "اكتب أول كلمة مكتوبة في اللافتة.",
+    "answer": "ممنوع",
+    "ok": true,
+    "s": 19.8
+   },
+   {
+    "file": "11.png",
+    "kind": "ar",
+    "q": "What is the date of this letter? Give day, month and year.",
+    "answer": "10 ديسمبر 2027",
+    "ok": false,
+    "s": 32.4
+   },
+   {
+    "file": "12.png",
+    "kind": "ar",
+    "q": "What is the name of the company the offer is FROM?",
+    "answer": " عرض سعر",
+    "ok": false,
+    "s": 14.0
+   },
+   {
+    "file": "13.png",
+    "kind": "ar",
+    "q": "كام قطعة في إذن التسليم؟",
+    "answer": "32",
+    "ok": false,
+    "s": 30.6
+   },
+   {
+    "file": "14.png",
+    "kind": "ar",
+    "q": "What is the mobile number on this card? Write it in Western digits.",
+    "answer": "07302230789",
+    "ok": false,
+    "s": 53.5
+   },
+   {
+    "file": "15.png",
+    "kind": "ar",
+    "q": "رقم التصريح كام؟",
+    "answer": "0091",
+    "ok": false,
+    "s": 33.0
+   },
+   {
+    "file": "16.png",
+    "kind": "ar",
+    "q": "From the table: how many tonnes is the SECOND crane?",
+    "answer": "22",
+    "ok": false,
+    "s": 20.5
+   },
+   {
+    "file": "17.png",
+    "kind": "ar",
+    "q": "كام قيمة الضريبة بالجنيه؟",
+    "answer": "1,700 جنيه",
+    "ok": false,
+    "s": 30.8
+   },
+   {
+    "file": "18.png",
+    "kind": "ar",
+    "q": "Which governorate (محافظة) is written in the address?",
+    "answer": "السعودية",
+    "ok": false,
+    "s": 27.3
+   },
+   {
+    "file": "19.png",
+    "kind": "mix",
+    "q": "What is the total in EGP?",
+    "answer": "14,250.00",
+    "ok": true,
+    "s": 54.0
+   },
+   {
+    "file": "20.png",
+    "kind": "mix",
+    "q": "What is the amount received?",
+    "answer": "2,000 EGP",
+    "ok": true,
+    "s": 26.7
+   },
+   {
+    "file": "21.png",
+    "kind": "mix",
+    "q": "What is the person's first name?",
+    "answer": " Samir",
+    "ok": true,
+    "s": 11.7
+   },
+   {
+    "file": "22.png",
+    "kind": "mix",
+    "q": "How many items in total (add the quantities)?",
+    "answer": "10",
+    "ok": true,
+    "s": 23.4
+   },
+   {
+    "file": "23.png",
+    "kind": "mix",
+    "q": "How far is Port Said according to the sign, in km?",
+    "answer": "42 km",
+    "ok": true,
+    "s": 35.0
+   },
+   {
+    "file": "24.png",
+    "kind": "mix",
+    "q": "قوة الموتور كام كيلووات؟",
+    "answer": "400 kW",
+    "ok": true,
+    "s": 21.2
+   },
+   {
+    "file": "25.png",
+    "kind": "scene",
+    "q": "How many trucks are in this picture? Answer with a number.",
+    "answer": "0",
+    "ok": false,
+    "s": 17.5
+   },
+   {
+    "file": "26.png",
+    "kind": "scene",
+    "q": "What colour is the crane? One word.",
+    "answer": "yellow",
+    "ok": true,
+    "s": 20.7
+   },
+   {
+    "file": "27.png",
+    "kind": "scene",
+    "q": "What shape is this warning sign? One word.",
+    "answer": "Triangle",
+    "ok": true,
+    "s": 30.4
+   },
+   {
+    "file": "28.png",
+    "kind": "scene",
+    "q": "كام خوذة في الصورة؟",
+    "answer": "لا",
+    "ok": false,
+    "s": 34.1
+   },
+   {
+    "file": "29.png",
+    "kind": "scene",
+    "q": "What time does this clock show? Answer like 3:00.",
+    "answer": "3:00",
+    "ok": true,
+    "s": 45.3
+   },
+   {
+    "file": "30.png",
+    "kind": "scene",
+    "q": "How many traffic cones are there? Answer with a number.",
+    "answer": "5",
+    "ok": true,
+    "s": 30.2
+   }
+  ]
+ },
+ "smolvlm2-2.2b": {
+  "repo": "ggml-org/SmolVLM2-2.2B-Instruct-GGUF",
+  "commit": "1bc3c9f74cea",
+  "files": [
+   "SmolVLM2-2.2B-Instruct-Q4_K_M.gguf",
+   "mmproj-SmolVLM2-2.2B-Instruct-Q8_0.gguf"
+  ],
+  "bytes": [
+   1112602656,
+   592523200
+  ],
+  "licence": "Apache-2.0",
+  "download_s": 22,
+  "right": 15,
+  "of": 30,
+  "median_s": 31.6,
+  "peak_rss_mb": 6802,
+  "by_kind": {
+   "en": "6/8",
+   "ar": "0/10",
+   "mix": "6/6",
+   "scene": "3/6"
+  },
+  "rows": [
+   {
+    "file": "01.png",
+    "kind": "en",
+    "q": "In which year was this crane made? Answer with the year only.",
+    "answer": " 2008",
+    "ok": true,
+    "s": 68.3
+   },
+   {
+    "file": "02.png",
+    "kind": "en",
+    "q": "What is the serial number on this plate?",
+    "answer": " 559321.",
+    "ok": true,
+    "s": 77.4
+   },
+   {
+    "file": "03.png",
+    "kind": "en",
+    "q": "From this load chart: what load in tonnes at 12 m radius with the 30.4 m boom?",
+    "answer": " 18.5.",
+    "ok": true,
+    "s": 62.2
+   },
+   {
+    "file": "04.png",
+    "kind": "en",
+    "q": "الحمولة الآمنة (SWL) كام طن؟",
+    "answer": " 50 t.",
+    "ok": true,
+    "s": 31.6
+   },
+   {
+    "file": "05.png",
+    "kind": "en",
+    "q": "What pressure does this gauge show, in bar? The needle is between two numbers; give your best reading as one number.",
+    "answer": " 150.",
+    "ok": false,
+    "s": 71.3
+   },
+   {
+    "file": "06.png",
+    "kind": "en",
+    "q": "What is the WLL on this shackle tag?",
+    "answer": " 8.5.",
+    "ok": true,
+    "s": 73.7
+   },
+   {
+    "file": "07.png",
+    "kind": "en",
+    "q": "What is the maximum REAR axle load in kg?",
+    "answer": " 12,000.",
+    "ok": true,
+    "s": 65.3
+   },
+   {
+    "file": "08.png",
+    "kind": "en",
+    "q": "قطر السلك كام مللي؟",
+    "answer": " ملا.",
+    "ok": false,
+    "s": 41.6
+   },
+   {
+    "file": "09.png",
+    "kind": "ar",
+    "q": "What is the final total (الإجمالي) on this invoice? Write the number.",
+    "answer": " 110.00.",
+    "ok": false,
+    "s": 59.7
+   },
+   {
+    "file": "10.png",
+    "kind": "ar",
+    "q": "اكتب أول كلمة مكتوبة في اللافتة.",
+    "answer": " مكتوبة في اللافتة.",
+    "ok": false,
+    "s": 17.6
+   },
+   {
+    "file": "11.png",
+    "kind": "ar",
+    "q": "What is the date of this letter? Give day, month and year.",
+    "answer": " 14 سبت، 14 سبت، 14 سبت.",
+    "ok": false,
+    "s": 16.6
+   },
+   {
+    "file": "12.png",
+    "kind": "ar",
+    "q": "What is the name of the company the offer is FROM?",
+    "answer": " محمد الخطي.",
+    "ok": false,
+    "s": 16.3
+   },
+   {
+    "file": "13.png",
+    "kind": "ar",
+    "q": "كام قطعة في إذن التسليم؟",
+    "answer": " لا.",
+    "ok": false,
+    "s": 15.5
+   },
+   {
+    "file": "14.png",
+    "kind": "ar",
+    "q": "What is the mobile number on this card? Write it in Western digits.",
+    "answer": " 05678901234",
+    "ok": false,
+    "s": 30.2
+   },
+   {
+    "file": "15.png",
+    "kind": "ar",
+    "q": "رقم التصريح كام؟",
+    "answer": " 0099.",
+    "ok": false,
+    "s": 29.5
+   },
+   {
+    "file": "16.png",
+    "kind": "ar",
+    "q": "From the table: how many tonnes is the SECOND crane?",
+    "answer": " 11.",
+    "ok": false,
+    "s": 33.4
+   },
+   {
+    "file": "17.png",
+    "kind": "ar",
+    "q": "كام قيمة الضريبة بالجنيه؟",
+    "answer": " 1.40.",
+    "ok": false,
+    "s": 30.2
+   },
+   {
+    "file": "18.png",
+    "kind": "ar",
+    "q": "Which governorate (محافظة) is written in the address?",
+    "answer": " محافظة الجوية.",
+    "ok": false,
+    "s": 57.1
+   },
+   {
+    "file": "19.png",
+    "kind": "mix",
+    "q": "What is the total in EGP?",
+    "answer": " 14,250.00.",
+    "ok": true,
+    "s": 58.8
+   },
+   {
+    "file": "20.png",
+    "kind": "mix",
+    "q": "What is the amount received?",
+    "answer": " 2,000 EGP.",
+    "ok": true,
+    "s": 63.5
+   },
+   {
+    "file": "21.png",
+    "kind": "mix",
+    "q": "What is the person's first name?",
+    "answer": " Samir.",
+    "ok": true,
+    "s": 31.3
+   },
+   {
+    "file": "22.png",
+    "kind": "mix",
+    "q": "How many items in total (add the quantities)?",
+    "answer": " 10.",
+    "ok": true,
+    "s": 21.8
+   },
+   {
+    "file": "23.png",
+    "kind": "mix",
+    "q": "How far is Port Said according to the sign, in km?",
+    "answer": " 42.",
+    "ok": true,
+    "s": 22.7
+   },
+   {
+    "file": "24.png",
+    "kind": "mix",
+    "q": "قوة الموتور كام كيلووات؟",
+    "answer": " 400 kWh.",
+    "ok": true,
+    "s": 57.1
+   },
+   {
+    "file": "25.png",
+    "kind": "scene",
+    "q": "How many trucks are in this picture? Answer with a number.",
+    "answer": " 4",
+    "ok": true,
+    "s": 29.1
+   },
+   {
+    "file": "26.png",
+    "kind": "scene",
+    "q": "What colour is the crane? One word.",
+    "answer": " Yellow.",
+    "ok": true,
+    "s": 29.1
+   },
+   {
+    "file": "27.png",
+    "kind": "scene",
+    "q": "What shape is this warning sign? One word.",
+    "answer": " Triangle.",
+    "ok": true,
+    "s": 16.2
+   },
+   {
+    "file": "28.png",
+    "kind": "scene",
+    "q": "كام خوذة في الصورة؟",
+    "answer": " No.",
+    "ok": false,
+    "s": 21.1
+   },
+   {
+    "file": "29.png",
+    "kind": "scene",
+    "q": "What time does this clock show? Answer like 3:00.",
+    "answer": " 3:30",
+    "ok": false,
+    "s": 21.2
+   },
+   {
+    "file": "30.png",
+    "kind": "scene",
+    "q": "How many traffic cones are there? Answer with a number.",
+    "answer": " 6",
+    "ok": false,
+    "s": 32.8
+   }
+  ]
+ },
+ "internvl3-2b": {
+  "repo": "ggml-org/InternVL3-2B-Instruct-GGUF",
+  "commit": "f763aa88f2ad",
+  "files": [
+   "InternVL3-2B-Instruct-Q4_K_M.gguf",
+   "mmproj-InternVL3-2B-Instruct-Q8_0.gguf"
+  ],
+  "bytes": [
+   1116758816,
+   337012000
+  ],
+  "licence": "Apache-2.0 (tag)",
+  "download_s": 20,
+  "right": 16,
+  "of": 30,
+  "median_s": 21.4,
+  "peak_rss_mb": 3936,
+  "by_kind": {
+   "en": "7/8",
+   "ar": "0/10",
+   "mix": "5/6",
+   "scene": "4/6"
+  },
+  "rows": [
+   {
+    "file": "01.png",
+    "kind": "en",
+    "q": "In which year was this crane made? Answer with the year only.",
+    "answer": "2008",
+    "ok": true,
+    "s": 64.3
+   },
+   {
+    "file": "02.png",
+    "kind": "en",
+    "q": "What is the serial number on this plate?",
+    "answer": "The serial number on this plate is 559321.",
+    "ok": true,
+    "s": 50.9
+   },
+   {
+    "file": "03.png",
+    "kind": "en",
+    "q": "From this load chart: what load in tonnes at 12 m radius with the 30.4 m boom?",
+    "answer": "The load at 12 m radius with the 30.4 m boom is 18.5 tonnes.",
+    "ok": true,
+    "s": 36.1
+   },
+   {
+    "file": "04.png",
+    "kind": "en",
+    "q": "الحمولة الآمنة (SWL) كام طن؟",
+    "answer": "الحمولة الآمنة (SWL) هي 50 طن.",
+    "ok": true,
+    "s": 51.7
+   },
+   {
+    "file": "05.png",
+    "kind": "en",
+    "q": "What pressure does this gauge show, in bar? The needle is between two numbers; give your best reading as one number.",
+    "answer": "The gauge shows 150 bar.",
+    "ok": false,
+    "s": 62.6
+   },
+   {
+    "file": "06.png",
+    "kind": "en",
+    "q": "What is the WLL on this shackle tag?",
+    "answer": "The WLL on this shackle tag is 8.5 t.",
+    "ok": true,
+    "s": 57.4
+   },
+   {
+    "file": "07.png",
+    "kind": "en",
+    "q": "What is the maximum REAR axle load in kg?",
+    "answer": "The maximum REAR axle load is 12,000 kg.",
+    "ok": true,
+    "s": 29.3
+   },
+   {
+    "file": "08.png",
+    "kind": "en",
+    "q": "قطر السلك كام مللي؟",
+    "answer": "The diameter of the wire rope is 22 millimeters.",
+    "ok": true,
+    "s": 31.0
+   },
+   {
+    "file": "09.png",
+    "kind": "ar",
+    "q": "What is the final total (الإجمالي) on this invoice? Write the number.",
+    "answer": "The final total on this invoice is 110.00.",
+    "ok": false,
+    "s": 33.3
+   },
+   {
+    "file": "10.png",
+    "kind": "ar",
+    "q": "اكتب أول كلمة مكتوبة في اللافتة.",
+    "answer": "الإغلاق",
+    "ok": false,
+    "s": 30.1
+   },
+   {
+    "file": "11.png",
+    "kind": "ar",
+    "q": "What is the date of this letter? Give day, month and year.",
+    "answer": "The date of the letter is 10th of Ramadan, 1442.",
+    "ok": false,
+    "s": 43.4
+   },
+   {
+    "file": "12.png",
+    "kind": "ar",
+    "q": "What is the name of the company the offer is FROM?",
+    "answer": "The company name is \"الشركة العامة للصناعات الغذائية\".",
+    "ok": false,
+    "s": 32.3
+   },
+   {
+    "file": "13.png",
+    "kind": "ar",
+    "q": "كام قطعة في إذن التسليم؟",
+    "answer": "The answer is not provided in the given text.",
+    "ok": false,
+    "s": 21.1
+   },
+   {
+    "file": "14.png",
+    "kind": "ar",
+    "q": "What is the mobile number on this card? Write it in Western digits.",
+    "answer": "The mobile number on the card is 0100000000.",
+    "ok": false,
+    "s": 21.3
+   },
+   {
+    "file": "15.png",
+    "kind": "ar",
+    "q": "رقم التصريح كام؟",
+    "answer": "رقم التصريح كام: 0091.",
+    "ok": false,
+    "s": 21.4
+   },
+   {
+    "file": "16.png",
+    "kind": "ar",
+    "q": "From the table: how many tonnes is the SECOND crane?",
+    "answer": "The second crane is 11.5 tonnes.",
+    "ok": false,
+    "s": 21.0
+   },
+   {
+    "file": "17.png",
+    "kind": "ar",
+    "q": "كام قيمة الضريبة بالجنيه؟",
+    "answer": "The value of the tax in Egyptian Pounds (EGP) is 1,000.",
+    "ok": false,
+    "s": 21.4
+   },
+   {
+    "file": "18.png",
+    "kind": "ar",
+    "q": "Which governorate (محافظة) is written in the address?",
+    "answer": "The governorate written in the address is \"الإسكندرية\" (Al Qāhirah).",
+    "ok": false,
+    "s": 21.7
+   },
+   {
+    "file": "19.png",
+    "kind": "mix",
+    "q": "What is the total in EGP?",
+    "answer": "The total in EGP is 14,250.00.",
+    "ok": true,
+    "s": 21.3
+   },
+   {
+    "file": "20.png",
+    "kind": "mix",
+    "q": "What is the amount received?",
+    "answer": "The amount received is 2,000 EGP.",
+    "ok": true,
+    "s": 21.4
+   },
+   {
+    "file": "21.png",
+    "kind": "mix",
+    "q": "What is the person's first name?",
+    "answer": "Samir",
+    "ok": true,
+    "s": 20.2
+   },
+   {
+    "file": "22.png",
+    "kind": "mix",
+    "q": "How many items in total (add the quantities)?",
+    "answer": "There are 8 items in total.",
+    "ok": false,
+    "s": 21.1
+   },
+   {
+    "file": "23.png",
+    "kind": "mix",
+    "q": "How far is Port Said according to the sign, in km?",
+    "answer": "According to the sign, Port Said is 42 km away.",
+    "ok": true,
+    "s": 21.4
+   },
+   {
+    "file": "24.png",
+    "kind": "mix",
+    "q": "قوة الموتور كام كيلووات؟",
+    "answer": "400 كيلو واط",
+    "ok": true,
+    "s": 20.8
+   },
+   {
+    "file": "25.png",
+    "kind": "scene",
+    "q": "How many trucks are in this picture? Answer with a number.",
+    "answer": "There are 5 trucks in the picture.",
+    "ok": false,
+    "s": 20.9
+   },
+   {
+    "file": "26.png",
+    "kind": "scene",
+    "q": "What colour is the crane? One word.",
+    "answer": "Yellow",
+    "ok": true,
+    "s": 20.2
+   },
+   {
+    "file": "27.png",
+    "kind": "scene",
+    "q": "What shape is this warning sign? One word.",
+    "answer": "Triangle",
+    "ok": true,
+    "s": 20.2
+   },
+   {
+    "file": "28.png",
+    "kind": "scene",
+    "q": "كام خوذة في الصورة؟",
+    "answer": "The image shows three yellow hats.",
+    "ok": true,
+    "s": 21.0
+   },
+   {
+    "file": "29.png",
+    "kind": "scene",
+    "q": "What time does this clock show? Answer like 3:00.",
+    "answer": "The clock shows 12:00.",
+    "ok": false,
+    "s": 20.6
+   },
+   {
+    "file": "30.png",
+    "kind": "scene",
+    "q": "How many traffic cones are there? Answer with a number.",
+    "answer": "There are five traffic cones.",
+    "ok": true,
+    "s": 19.9
+   }
+  ]
+ },
+ "qwen3vl-8b": {
+  "repo": "Qwen/Qwen3-VL-8B-Instruct-GGUF",
+  "commit": "f982a07559d4",
+  "files": [
+   "Qwen3VL-8B-Instruct-Q4_K_M.gguf",
+   "mmproj-Qwen3VL-8B-Instruct-Q8_0.gguf"
+  ],
+  "bytes": [
+   5027784800,
+   752289728
+  ],
+  "licence": "Apache-2.0",
+  "download_s": 134,
+  "right": 28,
+  "of": 30,
+  "median_s": 36.8,
+  "peak_rss_mb": 11238,
+  "by_kind": {
+   "en": "8/8",
+   "ar": "8/10",
+   "mix": "6/6",
+   "scene": "6/6"
+  },
+  "rows": [
+   {
+    "file": "01.png",
+    "kind": "en",
+    "q": "In which year was this crane made? Answer with the year only.",
+    "answer": "2008",
+    "ok": true,
+    "s": 42.8
+   },
+   {
+    "file": "02.png",
+    "kind": "en",
+    "q": "What is the serial number on this plate?",
+    "answer": "559321",
+    "ok": true,
+    "s": 40.8
+   },
+   {
+    "file": "03.png",
+    "kind": "en",
+    "q": "From this load chart: what load in tonnes at 12 m radius with the 30.4 m boom?",
+    "answer": "18.5",
+    "ok": true,
+    "s": 38.6
+   },
+   {
+    "file": "04.png",
+    "kind": "en",
+    "q": "الحمولة الآمنة (SWL) كام طن؟",
+    "answer": "50 t",
+    "ok": true,
+    "s": 42.7
+   },
+   {
+    "file": "05.png",
+    "kind": "en",
+    "q": "What pressure does this gauge show, in bar? The needle is between two numbers; give your best reading as one number.",
+    "answer": "180",
+    "ok": true,
+    "s": 72.9
+   },
+   {
+    "file": "06.png",
+    "kind": "en",
+    "q": "What is the WLL on this shackle tag?",
+    "answer": "8.5 t",
+    "ok": true,
+    "s": 46.2
+   },
+   {
+    "file": "07.png",
+    "kind": "en",
+    "q": "What is the maximum REAR axle load in kg?",
+    "answer": "12,000",
+    "ok": true,
+    "s": 26.7
+   },
+   {
+    "file": "08.png",
+    "kind": "en",
+    "q": "قطر السلك كام مللي؟",
+    "answer": "22",
+    "ok": true,
+    "s": 19.8
+   },
+   {
+    "file": "09.png",
+    "kind": "ar",
+    "q": "What is the final total (الإجمالي) on this invoice? Write the number.",
+    "answer": "٣١٣,٧٤٥.١٠",
+    "ok": true,
+    "s": 31.8
+   },
+   {
+    "file": "10.png",
+    "kind": "ar",
+    "q": "اكتب أول كلمة مكتوبة في اللافتة.",
+    "answer": "فوقا",
+    "ok": false,
+    "s": 26.8
+   },
+   {
+    "file": "11.png",
+    "kind": "ar",
+    "q": "What is the date of this letter? Give day, month and year.",
+    "answer": "15 December 2026",
+    "ok": true,
+    "s": 22.2
+   },
+   {
+    "file": "12.png",
+    "kind": "ar",
+    "q": "What is the name of the company the offer is FROM?",
+    "answer": " شركة النيل للرافعات",
+    "ok": true,
+    "s": 30.4
+   },
+   {
+    "file": "13.png",
+    "kind": "ar",
+    "q": "كام قطعة في إذن التسليم؟",
+    "answer": "٢٤",
+    "ok": true,
+    "s": 22.3
+   },
+   {
+    "file": "14.png",
+    "kind": "ar",
+    "q": "What is the mobile number on this card? Write it in Western digits.",
+    "answer": "0102345678",
+    "ok": false,
+    "s": 69.0
+   },
+   {
+    "file": "15.png",
+    "kind": "ar",
+    "q": "رقم التصريح كام؟",
+    "answer": "٥٥٩١",
+    "ok": true,
+    "s": 54.8
+   },
+   {
+    "file": "16.png",
+    "kind": "ar",
+    "q": "From the table: how many tonnes is the SECOND crane?",
+    "answer": "220",
+    "ok": true,
+    "s": 25.3
+   },
+   {
+    "file": "17.png",
+    "kind": "ar",
+    "q": "كام قيمة الضريبة بالجنيه؟",
+    "answer": "١,٧٥٠ جنيه",
+    "ok": true,
+    "s": 41.8
+   },
+   {
+    "file": "18.png",
+    "kind": "ar",
+    "q": "Which governorate (محافظة) is written in the address?",
+    "answer": "السويس",
+    "ok": true,
+    "s": 51.8
+   },
+   {
+    "file": "19.png",
+    "kind": "mix",
+    "q": "What is the total in EGP?",
+    "answer": "14,250.00",
+    "ok": true,
+    "s": 68.8
+   },
+   {
+    "file": "20.png",
+    "kind": "mix",
+    "q": "What is the amount received?",
+    "answer": "2,000 EGP",
+    "ok": true,
+    "s": 60.9
+   },
+   {
+    "file": "21.png",
+    "kind": "mix",
+    "q": "What is the person's first name?",
+    "answer": " Samir",
+    "ok": true,
+    "s": 26.9
+   },
+   {
+    "file": "22.png",
+    "kind": "mix",
+    "q": "How many items in total (add the quantities)?",
+    "answer": "10",
+    "ok": true,
+    "s": 36.8
+   },
+   {
+    "file": "23.png",
+    "kind": "mix",
+    "q": "How far is Port Said according to the sign, in km?",
+    "answer": "42 km",
+    "ok": true,
+    "s": 46.2
+   },
+   {
+    "file": "24.png",
+    "kind": "mix",
+    "q": "قوة الموتور كام كيلووات؟",
+    "answer": "400 kW",
+    "ok": true,
+    "s": 31.5
+   },
+   {
+    "file": "25.png",
+    "kind": "scene",
+    "q": "How many trucks are in this picture? Answer with a number.",
+    "answer": "4",
+    "ok": true,
+    "s": 20.8
+   },
+   {
+    "file": "26.png",
+    "kind": "scene",
+    "q": "What colour is the crane? One word.",
+    "answer": " yellow",
+    "ok": true,
+    "s": 20.5
+   },
+   {
+    "file": "27.png",
+    "kind": "scene",
+    "q": "What shape is this warning sign? One word.",
+    "answer": " Triangle",
+    "ok": true,
+    "s": 20.3
+   },
+   {
+    "file": "28.png",
+    "kind": "scene",
+    "q": "كام خوذة في الصورة؟",
+    "answer": "3",
+    "ok": true,
+    "s": 19.4
+   },
+   {
+    "file": "29.png",
+    "kind": "scene",
+    "q": "What time does this clock show? Answer like 3:00.",
+    "answer": "3:00",
+    "ok": true,
+    "s": 39.1
+   },
+   {
+    "file": "30.png",
+    "kind": "scene",
+    "q": "How many traffic cones are there? Answer with a number.",
+    "answer": "5",
+    "ok": true,
+    "s": 36.4
+   }
+  ]
+ }
+}

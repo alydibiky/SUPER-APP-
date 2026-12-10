@@ -275,6 +275,19 @@ MAX_UNZIP_FILES = 50_000
 _SOUND = (".opus", ".ogg", ".oga", ".m4a", ".aac", ".mp3", ".amr", ".wav", ".caf")
 
 
+_WIN_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+
+
+def windows_part(part: str) -> str:
+    """One name in a path, made one Windows can use (the same rule as the phone's safe_file): \\/:*?"<>| and control
+    characters dropped, dots and spaces trimmed from the end, "_" added to CON/PRN/AUX/NUL/COM1-9/LPT1-9.
+    Task 32: a WhatsApp export with "Quote? v2.pdf" or "aux.opus" made the whole export fail to open on Windows."""
+    p = "".join(c for c in part if c not in '\\/:*?"<>|' and ord(c) >= 32).rstrip(". ")
+    if p.split(".")[0].upper() in _WIN_RESERVED:
+        p = "_" + p
+    return p or "_"
+
+
 def safe_unzip(zip_path: str, out_dir: str) -> list:
     """Unpacks into out_dir only: names that climb out (../, C:\\, /abs) are skipped, sizes are capped.
     Returns the relative names written."""
@@ -292,7 +305,17 @@ def safe_unzip(zip_path: str, out_dir: str) -> list:
             parts = [x for x in name.split("/") if x not in ("", ".")]
             if i.is_dir() or not parts or ".." in parts or ":" in parts[0] or name.startswith("/"):
                 continue
+            parts = [windows_part(x) for x in parts]  # names every system can write (and match the chat the same way)
             dest = os.path.realpath(os.path.join(out_real, *parts))
+            if "/".join(parts) in written:  # two names became one after cleaning: keep both
+                stem, dot, ext = parts[-1].rpartition(".")
+                k = 2
+                while True:
+                    parts[-1] = f"{stem} ({k}).{ext}" if dot else f"{parts[-1].split(' (')[0]} ({k})"
+                    if "/".join(parts) not in written:
+                        break
+                    k += 1
+                dest = os.path.realpath(os.path.join(out_real, *parts))
             if not dest.startswith(out_real + os.sep):
                 continue
             os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -394,7 +417,9 @@ def open_export(path: str, out_dir: str, voice_dir: str | None = None) -> dict:
         if a.get("name") and not a["omitted"]:
             sub = os.path.relpath(folder, base).replace(os.sep, "/")
             rel = a["name"].replace("\\", "/") if sub == "." else f"{sub}/{a['name']}".replace("\\", "/")
-            real = by_lower.get(rel.lower()) or by_base.get(os.path.basename(a["name"].replace("\\", "/")).lower())
+            if path.lower().endswith(".zip"):  # the unzip cleaned the names; match the chat's name the same way
+                rel = "/".join(windows_part(x) for x in rel.split("/") if x not in ("", "."))
+            real = by_lower.get(rel.lower()) or by_base.get(os.path.basename(rel).lower()) or by_base.get(os.path.basename(a["name"].replace("\\", "/")).lower())
             voices[m["n"]] = {"n": m["n"], "path": os.path.join(base, real) if real else None, "how": "exact" if real else "none"}
         elif a["kind"] == "voice" or a["omitted"]:
             voices[m["n"]] = {"n": m["n"], "path": None, "how": "none"}

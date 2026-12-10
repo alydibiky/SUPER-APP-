@@ -15,6 +15,20 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-10 (57) — Support helper + Attune link on main; Tasks 25–32 merged; Jais engine portable; Windows Python fixed
+- **Done:** support helper (SU-U1..U5) + Attune link (AT-U1..U6) merged (main 27b4a64): engine 198/0, phonelink 29/0,
+  desktop 320/0, vitest 425 passed / 1 skipped, pytest support + probe + pack 27 passed. Tasks 25–32 merged with two
+  fixes by the main session: WhatsApp export names Windows refuses are cleaned on unzip and matched the same way
+  (Task 32's real bug), and lim (1+a/x)^x at ∞ is solved + checked (Task 27). Windows: Jais engine built with
+  GGML_NATIVE=OFF (run 48581529678 died with 0xC000001D illegal instruction; the cached copy was tuned to the build
+  machine's CPU) + test; fsrs + tzdata Windows wheels added to the lock (flashcards would have broken); calc tests and
+  -X utf8 in the Windows Python step. Lessons 112–119.
+- **Not done:** support AI drafts (button only), Attune ask_model answers, Gmail real sign-in (Connections U9), phone
+  screens for share-in and the Attune ask card (need a mock-up), Task 25 speed on the PX13 GPU, Jais U5/U7.
+- **Next step:** watch the Windows build for e5d5011+; installer link to Ali; then the items above.
+- **Lesson:** Lessons 112–119 (support board, money to Attune, Windows names, picture model, share-in, maths test,
+  memory probe, calculator).
+
 ### 2026-12-10 (56) — Claude-like Skills on main; every answer folds its steps; Change colour on main
 - **Done:** merged helper/skills-screen (SK-U1..U6: same SKILL.md as Claude, AI sees only names + descriptions and opens
   a skill with read_skill, programs only after Ali's OK in the code box, grouped cards + skill page + "+ Add skill" menu,

@@ -5306,3 +5306,166 @@ And `ink.ts`: `inkRetryMs("busy", 0)` → 5000 ms; `"no_model"`, `"cant_read"`, 
    `npx vitest run tests/stepsFold.test.ts` to see if you were right.
 6. **Terms:** skill / مهارة (كارت وصفة) · progressive disclosure / بنوري الحاجة بس لما تلزم · fold / نطوي ·
    in sight / قدام عينك · trash / سلة المهملات.
+
+## Lesson 112 — the support board that knows when it may answer alone
+
+(Support helper, SU-U1–U5.)
+
+1. *What and why:* like a new shop assistant: for the first 20 customers with the same question, the owner checks each
+   answer; after 20 with no correction the assistant may answer that exact question alone — but anything about money or
+   an angry customer always goes to the owner. One correction and the 20 start again.
+2. *Key code (board.py):*
+   ```python
+   v = rules.check(subject, body)             # 1. code first: money/privacy/account/angry
+   if v.to_ali: column = "needs_you"           #    nothing after this can change it
+   a = answer whose key == key(subject, body)  # 2. exact same question after cleaning
+   if may_go_alone(a, card, sending_on):       # ok >= 20, not stopped, sending allowed,
+       sent_by = "rule"                        #    and rules.check again (belt and braces)
+   if act == "send": a["ok"] += 1              # Ali's OK counts …
+   else: a["ok"] = 0                           # … one edit or Don't send resets to 0
+   ```
+3. *Safety:* money emails can't be answered alone (checked twice); sending still goes through Connections' one
+   approval for one exact email; a failed send isn't counted; emails stay in `support.json` on the laptop.
+4. *How it looks:* `docs/img/support_board_light_1280.png`, `support_board_dark_390.png`, `support_morning_dark_1280.png`.
+5. *Practice:* in `test_board.py`, change `TRUST = 20` to 19 in a copy of board.py and run the mutant test: watch it
+   catch the change. Then add one question of your own to `QS` in four forms.
+6. *Terms:* trust counter / عدّاد الثقة, exact match / تطابق حرفي, drag and drop / اسحب وافلت, mutation test / اختبار
+   نسخة مكسورة, held-out seed / بذرة جديدة ماشافهاش الكود.
+
+## Lesson 113 — sending money numbers to another app safely
+
+(Attune link, AT-U1–U6.)
+
+1. *What and why:* like a cashier who adds the receipts before handing the envelope over, and the manager who adds
+   them again before signing: the Super App adds every budget's numbers in code, shows them to Ali, and adds them again
+   before anything goes to Attune, over the same locked phone line he already paired.
+2. *Key code (attune_link.rs):*
+   ```rust
+   let now = b.receipts.iter().try_fold(b.spent_before, |s, r| s.checked_add(r.1)); // whole piastres
+   let left = b.total - now;                         // total − spent now
+   if now != b.spent_now || left != b.left { Err(Mismatch { spent_now: now, left }) } // the model fixes it
+   // money is never approved by a rule:
+   if matches!(m.kind, Kind::Budget | Kind::Receipt) && m.approved_by != Some(ApprovedBy::Ali) { Err("money_needs_ali") }
+   ```
+3. *Safety:* amounts are integers (no 0.1 + 0.2 mistakes); "1.250" (unclear) is never guessed; the photo stays unless
+   ticked; one switch stops everything; only a paired phone gets an answer; each item is delivered once.
+4. *How it looks:* `docs/img/attune_link_light_1280.png`, `attune_budget_dark_390.png`, `attune_stopped_dark.png`.
+5. *Practice:* write three receipt amounts the way a shop would (one with Arabic digits, one with "ج.م"), call
+   `piastres()` on them in a small test, and check the sum by hand.
+6. *Terms:* piastre / قرش, integer / رقم صحيح, channel / قناة, idempotent (done once) / بيتعمل مرة واحدة بس, queue /
+   طابور, stop switch / مفتاح إيقاف.
+
+## Lesson 114 — Try Windows before Windows tries you
+
+(Helper Tasks 25–32.)
+
+1. *Analogy:* testing the new crane on the yard before sending it to the site. *Real:* we build the tests for Windows
+   here (`cargo check --target x86_64-pc-windows-gnu --tests`) and run Python with a Windows code page, so a 40-minute
+   CI run isn't the first time we see a Windows problem.
+2. *Key code:*
+   ```bash
+   rustup target add x86_64-pc-windows-gnu
+   cargo check --target x86_64-pc-windows-gnu --tests        # every test file must compile for Windows
+   LC_ALL=en_US.CP1252 python3 -X utf8 -I -m unittest discover -s library   # Windows-like code page
+   ```
+3. *Safety:* a Windows-unsafe file name must never stop a whole WhatsApp export from opening; names are cleaned,
+   never trusted.
+4. *Looks like:* `engine 0 errors · tools 0 errors · desktop 0 errors · Python 31/32 (1 = the known bug)`.
+5. *Practice:* add `"Meeting 10:30.pdf"` to the Windows-names test and say what should happen to it.
+6. *Terms:* code page / ترميز ويندوز القديم · cross-compile / نبني لنظام تاني · reserved name / اسم محجوز.
+
+## Lesson 115 — Test the model on your own kind of pictures
+
+(Helper Tasks 25–32.)
+
+1. *Analogy:* hiring a driver: you test him on your own crane, on your own site, not on a brochure.
+   *Real:* scores on public tests don't say how a model reads an Egyptian invoice with Eastern digits, so we made 30 of
+   Ali's kinds of pictures with known answers.
+2. *Key code:*
+   ```python
+   def ok(answer, need):
+       a = norm(answer)                       # ٣١٣٬٧٤٥٫١٠ → 313745.10, أ/ا folded
+       nums = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", a)]
+       return all(float(t) in nums if t.replace(".", "").isdigit() else t in a for t in need)
+   ```
+3. *Safety:* nothing was downloaded to Ali's devices; every model was deleted after its test; numbers read from a
+   picture are always shown as "check it".
+4. *Looks like:* 8B → "شركة النيل للرافعات" ✓ · "15 December 2026" ✓ · "0102345678" ✗ (a digit dropped).
+5. *Practice:* add a picture of a real crane plate to `make_pictures.cjs` with its question and answer.
+6. *Terms:* vision model / موديل بيشوف الصور · mmproj / الجزء اللي بيقرا الصورة · ground truth / الإجابة الصح المعروفة.
+
+## Lesson 116 — A door that only opens inward
+
+(Helper Tasks 25–32.)
+
+1. *Analogy:* a post box. Anyone can drop a letter in, but nobody outside can reach in and take one out.
+   *Real:* other apps hand us a `content://` item. We copy it into our own folder; we never take a path we're given.
+2. *Key code:*
+   ```kotlin
+   val all = uris(i).filter { it.scheme == "content" }   // never file:// (our private files stay private)
+   all.take(MAX_ITEMS).forEachIndexed { k, uri -> copy(uri, dir, "$stamp-$k") }
+   if (n > MAX_BYTES) { tooBig = true; break }           // counted while copying, never trusting the size given
+   ```
+3. *Safety:* ids are digits only, so there is no `../`; everything is checked before anything is added; Ali's
+   originals are never changed.
+4. *Looks like:* WhatsApp → Share → Super App → "Add 3 photos to Port Said?" → the waiting list.
+5. *Practice:* add `"audio/*"` to the manifest and say where a voice note should then go (`add_voice`).
+6. *Terms:* share sheet / قائمة المشاركة · intent / طلب من تطبيق لتطبيق · inbox / صندوق الوارد.
+
+## Lesson 117 — A test whose answers are built backwards
+
+(Helper Tasks 25–32.)
+
+1. *Analogy:* to test a scale, put a 5 kg weight on it you already know. *Real:* choose the roots, then build the
+   equation, so the right answer is known before the solver sees it.
+2. *Key code:*
+   ```python
+   roots = [Fr(rng.randint(-9, 9)) for _ in range(deg)]       # the answer first
+   coeffs = poly_from_roots(roots)                             # then the question
+   expr = f"{poly_text(coeffs, x)} = 0"
+   # key check (not SymPy): put each root back with mpmath
+   ```
+3. *Safety:* each problem runs with a 10 s limit, so a runaway limit can't freeze the app.
+4. *Looks like:* `level 4: 1953/2000 (97.7%) · lim_e 0/47 · too_slow`.
+5. *Practice:* run `python3 -I run.py 5 200` and find the one failing kind.
+6. *Terms:* held-out set / مجموعة اختبار جديدة · timeout / مهلة · exact fraction / كسر دقيق.
+
+## Lesson 118 — Try the ways in order, keep the first that fits
+
+(Helper Tasks 25–32.)
+
+1. *Analogy:* moving furniture into a flat: try the big lift; if it is too small, take the sofa apart (split) and
+   carry the pieces up the stairs; leave a little room so the door still closes (margin).
+2. *Key code:*
+   ```rust
+   for t in teams {                    // strongest team first
+       for w in order {                // ROCm → Vulkan → split → one engine per model
+           if let Some(m) = measured.iter().find(|m| m.way == *w) {   // only ways really measured
+               if let Ok(p) = fits(machine, t, m, rules) { return Decision::Pick(p); }
+           }
+       }
+   }
+   ```
+3. *Safety:* never picks a way that wasn't measured; keeps 16 GB for Windows plus a margin; refuses wrong catalog
+   numbers; the advice to change the GPU setting is a guided step, never automatic.
+4. *Looks like:* "Team B (absolute max): 55.2 GB on the graphics chip and 41.3 GB in normal memory (split…)."
+5. *Practice:* change `MIN_MARGIN_MB` to 0 and run `cargo test --test memory_probe`: see the broken version caught.
+6. *Terms:* safety margin / هامش أمان · cap / سقف · split / تقسيم · expert layer / طبقة خبراء · fallback / بديل.
+
+## Lesson 119 — A calculator that never guesses
+
+(Helper Tasks 25–32.)
+
+1. *Analogy:* a shop scale. The seller may chat, but the price comes from the scale. The AI talks; `calc.py` weighs.
+   *Real:* floats can't hold 0.1 exactly, so money is `Decimal` and units are `Fraction` (a/b, exact).
+2. *Key code:*
+   ```python
+   def vat(net, rate=Decimal("0.14")):
+       n = piasters(money(net))          # "12,500" / "١٢٬٥٠٠" -> Decimal, rounded to the piaster
+       v = piasters(n * rate)            # half-up, like an invoice
+       return {"net": n, "vat": v, "gross": n + v}   # gross is a sum, never re-rounded
+   ```
+3. *Safety:* a float is refused (TypeError); an unclear question returns "unknown"; dates outside the holiday list say so.
+4. *Looks like:* `"VAT on 12,500 EGP" → Net 12,500.00 EGP + VAT 14 % 1,750.00 EGP = 14,250.00 EGP`.
+5. *Practice:* ask `calc.ask("50 t to kN", date.today())` and check 50 × 9.80665 = 490.3325 by hand.
+6. *Terms:* exact / دقيق بالظبط · rounding half-up / التقريب لفوق من النص · working day / يوم عمل · unit / وحدة.

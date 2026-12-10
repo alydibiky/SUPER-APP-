@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>First-run wizard: options</title>
+<meta name="claude:search" content="Options page with mock-ups for the Super App Windows installer and the 3-screen first-run wizard on the ASUS ProArt PX13: laptop check, recommended models with sizes and download time, phone link and where files live; desktop and phone; copy bar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+
+
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.13));--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:130px}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:26px;margin:48px 0 4px;line-height:1.2}
+.gd,.lead{color:var(--mute);margin:0;max-width:80ch}
+button{font:inherit;cursor:pointer}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.fact b{display:block;font-size:20px}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:8px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:21px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold);white-space:nowrap;flex:none}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 8px;max-width:80ch}
+.nums{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.num{border:1px solid var(--line);background:var(--win);border-radius:10px;padding:6px 10px;font-size:13px}
+.num b{font-size:16px;margin-inline-end:4px}
+.num.good b{color:var(--teal)}.num.bad b{color:var(--coral)}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.oh input:focus-visible,#copy:focus-visible,.themes button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.dv{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.cap{font-size:12px;color:var(--mute);margin:0 0 4px}
+/* the app window */
+.w{display:grid;grid-template-columns:56px 170px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{grid-row:1/3;background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff}
+.sd{background:var(--side);color:#dcecea;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.sd .nb{background:#e9b949;color:#1a1406;border-radius:9px;text-align:center;padding:7px;font-weight:600}
+.sd small{color:#8fb3b0;margin-top:8px;font-size:12px}
+.sd span{padding:6px 8px;border-radius:7px}
+.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:14px;display:flex;flex-direction:column;gap:10px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}
+.st b{color:var(--teal)}
+/* the phone */
+.ph{border:8px solid #0b1a1e;border-radius:30px;background:var(--glow);overflow:hidden;font-size:12px;box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.ph .pt{display:flex;justify-content:space-between;padding:6px 14px 2px;font-size:11px;color:var(--mute)}
+.ph .pb{background:var(--win);margin:4px;border-radius:18px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{border:0;border-radius:9px;padding:6px 12px;min-height:32px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap;display:inline-flex;align-items:center}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#copy{min-height:44px}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:24px;max-width:90ch}
+.themes{display:flex;gap:6px;margin-top:14px}.themes button{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:4px 12px;min-height:34px}
+.themes button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:var(--gold)}
+table.m{border-collapse:collapse;font-size:14px;margin-top:16px;background:var(--win);border-radius:12px;overflow:hidden;width:100%;max-width:900px}
+table.m th,table.m td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:start}
+table.m th{font-weight:600;color:var(--mute);font-size:13px}
+.tw{overflow-x:auto}
+@media(max-width:1000px){.dv{grid-template-columns:minmax(0,1fr)}.ph{max-width:330px}}
+@media(max-width:860px){.w{grid-template-columns:48px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(max-width:600px){.mn{padding:10px}.ln{grid-template-columns:minmax(0,1fr);gap:0}}
+
+
+
+.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.ac{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:9px;font-size:12.5px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.ac h5{margin:0;font-size:13.5px;display:flex;align-items:center;gap:6px;justify-content:space-between}
+.lg{display:inline-flex;width:22px;height:22px;border-radius:6px;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700;flex:none}
+.pill{display:inline-block;border-radius:999px;padding:0 8px;font-size:11px;border:1px solid var(--line);white-space:nowrap}
+.pill.on{border-color:var(--teal);color:var(--teal)}.pill.ask{border-color:var(--gold);color:var(--gold)}.pill.off{color:var(--mute)}
+.r{display:flex;gap:6px;align-items:baseline}.r>b{min-width:44px;font-size:11.5px;color:var(--mute);font-weight:600}
+.priv{font-size:11.5px;color:var(--mute);border-top:1px dashed var(--line);padding-top:4px}
+.askc{border:2px solid var(--gold);border-radius:14px;background:var(--win);padding:12px;display:flex;flex-direction:column;gap:7px;font-size:13px;max-width:520px}
+.askc h4{margin:0;font-size:15px}
+.mail{background:var(--soft);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:3px;font-size:12.5px}
+.mail .k{color:var(--mute);display:inline-block;min-width:58px}
+.att{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:12px;background:var(--win);width:fit-content}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl th,.tbl td{padding:6px 7px;border-bottom:1px solid var(--line);text-align:start;white-space:nowrap}
+.tbl th{color:var(--mute);font-weight:600;font-size:11.5px}
+.tw2{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--win)}
+.tl{display:flex;flex-direction:column;gap:5px;font-size:12.5px}
+.tl div{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:4px 0}
+.chat{display:flex;flex-direction:column;gap:8px;font-size:13px}
+.me{align-self:flex-end;background:var(--gold2);border-radius:12px 12px 2px 12px;padding:7px 10px;max-width:80%}
+.bot{background:var(--soft);border-radius:12px 12px 12px 2px;padding:7px 10px;max-width:90%}
+.sx{font-size:11px;color:var(--mute)}
+.chk{font-size:13px;margin-top:8px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win)}
+.chk.ok{border-color:var(--teal)}.chk.bad{border-color:var(--coral);color:var(--coral)}
+.grp{display:flex;flex-direction:column;gap:8px}
+
+
+/* skills page */
+.sk{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.skc{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:9px;font-size:12.5px;display:flex;flex-direction:column;gap:4px}
+.skc h5{margin:0;font-size:13.5px;display:flex;justify-content:space-between;gap:6px;align-items:center}
+.ic{display:inline-flex;width:24px;height:24px;border-radius:7px;align-items:center;justify-content:center;font-size:13px;flex:none;background:var(--teal2)}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:11.5px}
+.sw{display:inline-block;width:30px;height:17px;border-radius:999px;background:var(--teal);position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:2px;inset-inline-end:2px;width:13px;height:13px;border-radius:50%;background:#fff}
+.sw.off{background:light-dark(#b9c4c5,#3b4d50)}.sw.off::after{inset-inline-end:auto;inset-inline-start:2px}
+.bar2{height:6px;border-radius:9px;background:var(--soft);overflow:hidden}.bar2 i{display:block;height:100%;background:var(--gold)}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:5px 0;font-size:12.5px}
+.tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11.5px;background:var(--teal2);color:var(--teal);white-space:nowrap}
+.tag.g{background:var(--gold2);color:var(--gold)}.tag.c{background:var(--coral2);color:var(--coral)}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:14px;text-align:center;color:var(--mute);font-size:13px}
+.md{background:var(--soft);border-radius:10px;padding:8px 10px;font-size:11.5px;white-space:pre-wrap;font-family:ui-monospace,Consolas,monospace;overflow-x:auto}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+@media(max-width:600px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+<h1>Installer and first-run wizard: options</h1>
+<p class="lead">What you see the first time you open the Super App on the PX13. One installer, then <b>3 screens</b>: <b>1 · Laptop check</b> (memory, graphics, GPU memory, free disk), <b>2 · Your AI models</b> (which ones, sizes, download time), <b>3 · Phone and files</b> (link your phone, where your files live). Model sizes are the real files from the app's model list; your laptop's numbers are the PX13's. Anything marked <b>sample</b> is a guess until the app reads your laptop (free disk, internet speed, folder names). Two questions: <b>the installer</b> (IN) and <b>the 3 screens</b> (WZ). Your earlier pick W4 (2026-12-06) is kept in every WZ option: the Arabic model first, a guided MyASUS step, nothing downloads before you tap.</p>
+<div class="themes" role="group" aria-label="Theme"><button data-th="auto">Auto</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div>
+<div class="facts" id="facts"></div>
+<div id="checks"></div>
+<h2>IN · The installer</h2>
+<p class="gd">The Windows installer from the build (about 65 MB: the app, its Python, the engines). The AI models are not inside it; they come in screen 2.</p>
+<div id="IN" class="grp"></div>
+<h2>WZ · The 3 first-run screens</h2>
+<p class="gd">Each option shows all 3 screens. The phone column shows how the same step looks on the phone app, which joins in screen 3.</p>
+<div id="WZ" class="grp"></div>
+<h2>The numbers used on this page</h2>
+<div class="tw2" id="numbers"></div>
+<p class="sample" id="sample"></p>
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<script>
+{
+function initPicks(KEY,hint){
+ let ans={};try{ans=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ans))}catch(e){}};
+ const ORDER=[...document.querySelectorAll("[data-c]")].map(e=>e.dataset.c);
+ document.querySelectorAll("[data-c]").forEach(el=>{el.checked=!!ans[el.dataset.c]?.on;el.addEventListener("change",e=>{const c=e.target.dataset.c;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()})});
+ document.querySelectorAll("[data-n]").forEach(el=>{el.value=ans[el.dataset.n]?.note||"";el.addEventListener("input",e=>{const c=e.target.dataset.n;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()})});
+ const pickText=()=>ORDER.filter(k=>ans[k]&&(ans[k].on||ans[k].note)).map(k=>(ans[k].on?k:k+" (note only)")+(ans[k].note?": "+ans[k].note.trim():"")).join("\n");
+ function bar(){const t=pickText();document.getElementById("picked").textContent=t||hint;document.getElementById("copy").textContent="Copy my picks"}
+ document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||"No picks yet";const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{document.getElementById("copy").textContent="Copied ✓";setTimeout(bar,1500)},show)}catch(e){show()}});
+ let th="auto";try{th=localStorage.getItem(KEY+"_theme")||"auto"}catch(e){}
+ const setTh=v=>{if(v==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.dataset.theme=v;document.querySelectorAll("[data-th]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.th===v)));try{localStorage.setItem(KEY+"_theme",v)}catch(e){}};
+ document.querySelectorAll("[data-th]").forEach(b=>b.addEventListener("click",()=>setTh(b.dataset.th)));setTh(th);bar();
+}
+const optHTML=(c,title,rec,desc,desk,ph,nums="")=>`<div class="opt"><div class="oh"><label><input type="checkbox" data-c="${c}"> <span class="code">${c}</span> ${title}</label>${rec?'<span class="rec">Recommended</span>':""}</div><p class="od">${desc}</p>${nums}<div class="dv"><div><p class="cap">Desktop</p>${desk}</div><div><p class="cap">Phone (390 px)</p>${ph}</div></div><textarea class="note" data-n="${c}" placeholder="Note on ${c} (optional)" aria-label="Note for ${c}"></textarea></div>`;
+const win=(side,main,status="Engine <b>ready</b>")=>`<div class="w"><div class="rl"><i style="background:#946b00">S</i></div><div class="sd"><span class="nb">+ New session</span>${side}</div><div class="mn">${main}</div><div class="st"><span>${status}</span></div></div>`;
+const phone=(inner)=>`<div class="ph"><div class="pt"><span>09:10</span><span>Super App</span></div><div class="pb">${inner}</div></div>`;
+
+
+// ---- real numbers: model files from app/engine/catalog (bytes); PX13 from the laptop check; "sample" = a guess
+const M=[ // id, name, job, bytes, first (Arabic first, W-U4), recommended
+ ["jais","Jais-3-MoVA 36B (Egyptian Arabic)","Arabic chat",22368019936,true,true],
+ ["speech","Qwen3-ASR 1.7B (voice notes)","Speech",2520744608,true,true],
+ ["meaning","multilingual-e5-small (meaning search)","Search",132439008,true,true],
+ ["ocr","Scanned-page reader (OCR pack)","Scans",122575012,true,true],
+ ["brain","Qwen3.8-Flash-Next IQ3_S + vision (big brain)","Thinking, photos",84525205664,false,true],
+ ["search","Qwen3-Embedding-4B (book search)","Libraries",4279660224,false,true],
+ ["rerank","Qwen3-Reranker-0.6B (book search)","Libraries",639153184,false,true],
+ ["coder","Qwen3.8-27B (coding, later)","Coding",21980441504,false,false],
+ ["gemma","Gemma 4 31B (second opinion, later)","Second opinion",19522690464,false,false],
+].map(r=>({id:r[0],n:r[1],j:r[2],b:r[3],first:r[4],rec:r[5]}));
+const MBIT=100; // sample internet speed
+const PX={ram:128,gpu:"AMD Radeon 8060S",gpuMem:4,gpuTarget:64,ramNeed:96,disk:612}; // gpuMem + disk: sample readings
+const gb=b=>(b/1e9).toLocaleString("en-US",{maximumFractionDigits:1,minimumFractionDigits:1})+" GB";
+const secs=b=>b*8/(MBIT*1e6);
+const hm=s=>{const m=Math.round(s/60);return m<1?"< 1 min":m<60?`${m} min`:`${Math.floor(m/60)} h ${String(m%60).padStart(2,"0")} min`};
+const REC=M.filter(m=>m.rec), FIRST=REC.filter(m=>m.first), LATER=REC.filter(m=>!m.first);
+const sum=a=>a.reduce((x,m)=>x+m.b,0);
+const TOT=sum(REC), T1=sum(FIRST), NEED=TOT*1.1;
+const ok=t=>`<span class="tag">✓ ${t}</span>`, low=t=>`<span class="tag c">${t}</span>`;
+const step=(n,t)=>`<div class="row" style="border:0;padding:0"><b>${t}</b><span class="sx">Step ${n} of 3</span></div>`;
+const hwRows=`<div class="row"><span>Memory</span><span>${PX.ram} GB ${ok("needs "+PX.ramNeed+" GB")}</span></div><div class="row"><span>Graphics</span><span>${PX.gpu} ${ok("")}</span></div><div class="row"><span>GPU memory <span class="sx">(sample reading)</span></span><span>${PX.gpuMem} GB ${low("needs "+PX.gpuTarget+" GB")}</span></div><div class="row"><span>Free disk <span class="sx">(sample)</span></span><span>${PX.disk} GB ${ok("needs "+gb(NEED))}</span></div>`;
+const guide=`<div class="askc" style="border-width:1px;max-width:none"><b>GPU memory is a Windows setting the app can't change</b><span>1. Open MyASUS → Customization → GPU Settings · 2. Memory allocated to GPU → <b>64 GB</b> · 3. Restart. The app checks again by itself.</span><span class="btns"><span class="btn">Open MyASUS</span><span class="btn g">Show me step by step</span></span></div>`;
+const mRows=(list,showTime=true)=>list.map(m=>`<div class="row"><span>${m.first?"① ":"② "}${m.n}</span><span class="sx">${gb(m.b)}${showTime?" · "+hm(secs(m.b)):""}</span></div>`).join("");
+const mSum=`<div class="row"><b>Total ${gb(TOT)}</b><span class="sx">≈ ${hm(secs(TOT))} at ${MBIT} Mbit/s (sample)</span></div><span class="sx">① first (${gb(T1)}, ≈ ${hm(secs(T1))}): you can chat in Arabic and send voice notes while ② downloads. Licences shown on tap. Downloads resume and every file is checked (SHA-256).</span>`;
+const qr=`<div style="width:86px;height:86px;flex:none;background:repeating-conic-gradient(var(--ink) 0 25%,transparent 0 50%) 0 0/14px 14px;border:6px solid var(--win);outline:1px solid var(--line);border-radius:6px"></div>`;
+const phoneLink=`<div style="display:flex;gap:10px;align-items:center">${qr}<span><b>Link your phone</b><br><span class="sx">Open Super App on the phone → Scan. Encrypted; works at home and away.</span></span></div>`;
+const files=`<div class="row"><span>Your files</span><span class="mono">C:\\Users\\Ali\\Documents\\Super App</span></div><div class="row"><span>AI models (${gb(TOT)})</span><span class="mono">D:\\Super App\\models</span></div><span class="sx">Folder names are samples: you choose. Nothing leaves this laptop by itself.</span>`;
+const side=`<span>Setup</span><small>Steps</small>`;
+const mini=(inner)=>`<div class="mn" style="border:1px solid var(--line);border-radius:12px;font-size:12.5px">${inner}</div>`;
+const three=(a,b,c)=>`<div class="three">${mini(a)}${mini(b)}${mini(c)}</div>`;
+const rail=(n,short)=>`<div style="display:flex;gap:6px;flex-wrap:wrap">${(short?["Laptop","Models","Phone"]:["Laptop check","Your AI models","Phone and files"]).map((t,i)=>`<span class="tag ${i+1===n?"g":i+1<n?"":"c"}" style="${i+1>n?"background:var(--soft);color:var(--mute)":""}">${i+1<n?"✓":i+1+"."} ${t}</span>`).join("")}</div>`;
+const phPair=`<b>Link to your PC</b><span class="sx">Point the camera at the code on the PC.</span><div style="height:120px;border-radius:12px;background:var(--soft);display:grid;place-items:center">📷 camera</div><span class="sx">After linking: your chats, files and voice notes on both.</span>`;
+
+const IN=[
+ ["IN1","One click",false,"Double-click the installer: it installs for you only (no admin question) and opens the app. Nothing to choose.",
+  mini(`<b>Super App setup</b><div class="bar2"><i style="width:64%"></i></div><span class="sx">Installing… 64 %</span>`),phone(`<span class="sx">The phone app comes from the PC in step 3.</span>`)],
+ ["IN2","Classic steps (Next, Next, Install)",false,"The usual Windows installer: licence, folder, shortcuts, Install.",
+  mini(`<b>Super App setup · Step 2 of 4</b><div class="row"><span>Install to</span><span class="mono">C:\\Program Files\\Super App</span></div><div class="row"><span>Desktop shortcut</span><span>✓</span></div><div class="btns"><span class="btn g">Back</span><span class="btn">Next</span></div>`),phone(`<span class="sx">—</span>`)],
+ ["IN3","One click + “where should the big models go?”",true,`One click, then one question: which drive holds the AI models (${gb(TOT)}, plus 10 % room). <b>Why recommended:</b> the models are far bigger than the app, so the drive is the only choice that really matters; everything else is set for you.`,
+  mini(`<b>Where should the AI models go?</b><div class="row"><span>C: (system)</span><span class="sx">212 GB free (sample)</span></div><div class="row"><span><b>D: Data</b> ✓</span><span class="sx">${PX.disk} GB free (sample)</span></div><span class="sx">Needs ${gb(NEED)}. You can move them later in Settings.</span><div class="btns"><span class="btn">Install</span></div>`),phone(`<span class="sx">The phone app comes from the PC in step 3.</span>`)],
+ ["IN4","No install: run from a folder",false,"Unzip anywhere and run (a “portable” app). No Start-menu entry; updates are by hand.",
+  mini(`<b>SuperApp-portable</b><span class="mono">D:\\Tools\\SuperApp\\SuperApp.exe</span><span class="sx">No Start menu, no uninstaller, no auto-update.</span>`),phone(`<span class="sx">—</span>`)],
+];
+const WZ=[
+ ["WZ1","Classic 3 screens",false,"Three screens one after another with Back / Next; each screen does one thing.",
+  three(step(1,"Laptop check")+hwRows+guide,step(2,"Your AI models")+mRows(REC)+mSum+`<div class="btns"><span class="btn">Download ${gb(TOT)}</span></div>`,step(3,"Phone and files")+phoneLink+files+`<div class="btns"><span class="btn">Finish</span><span class="btn g">Skip the phone</span></div>`),
+  phone(phPair)],
+ ["WZ2","One checklist page",false,"All three steps on one page, ticked as they finish; open any step to see its details.",
+  mini(`<b>Get ready</b><div class="row"><span>✓ 1. Laptop check</span><span class="sx">${low("GPU memory: 1 step for you")}</span></div>${guide}<div class="row"><span>◔ 2. AI models · ${gb(TOT)}</span><span class="sx">≈ ${hm(secs(TOT))} (sample speed)</span></div><div class="bar2"><i style="width:21%"></i></div><div class="row"><span>○ 3. Phone and files</span><span class="btn g">Open</span></div>`),
+  phone(`<b>Get ready</b><div class="row"><span>✓ Laptop</span></div><div class="row"><span>◔ Models</span></div><div class="row"><span>○ Phone</span></div>`+phPair)],
+ ["WZ3","3 screens with a step bar on top",true,`Your W4 pick with a step bar, so you always see where you are and what is left; every number on the screen. <b>Why recommended:</b> one job per screen like W1, plus the Arabic-first download and the guided MyASUS step you already picked, and the bar shows what is left.`,
+  three(rail(1)+hwRows+guide,rail(2)+mRows(REC)+mSum+`<div class="btns"><span class="btn">Download</span><span class="btn g">Choose models…</span></div>`,rail(3)+phoneLink+files+`<div class="btns"><span class="btn">Start chatting</span></div>`),
+  phone(rail(3,true)+phPair)],
+ ["WZ4","The app talks you through it",false,"Setup as a short chat with cards for each step (W3 idea).",
+  mini(`<div class="chat"><div class="bot">Hi! First I checked your laptop: ${PX.ram} GB memory ✓, ${PX.gpu} ✓. GPU memory is ${PX.gpuMem} GB (sample) — it needs ${PX.gpuTarget} GB. I'll guide you:</div>${guide}<div class="bot">Next I'll download ${gb(TOT)} of AI models (≈ ${hm(secs(TOT))} at ${MBIT} Mbit/s, sample). The Arabic one first, so we can talk in ≈ ${hm(secs(T1))}.</div><div class="me">OK</div><div class="bot">Last: scan this with your phone.</div>${phoneLink}</div>`),
+  phone(`<div class="chat"><div class="bot">Scan the code on the PC to link me.</div></div>`+phPair)],
+ ["WZ5","Express: one “Set up everything” screen",false,"One summary with the recommended choices and a “Change…” on each line; one press starts all of it.",
+  mini(`<b>Ready to set up</b><div class="row"><span>Laptop</span><span>${low("1 step for you: GPU memory → 64 GB")}</span></div><div class="row"><span>Models</span><span>${REC.length} models · ${gb(TOT)} <span class="btn g">Change…</span></span></div><div class="row"><span>Phone</span><span>link now <span class="btn g">Change…</span></span></div><div class="row"><span>Files</span><span class="mono">Documents\\Super App</span></div><div class="btns"><span class="btn">Set up everything</span></div>`),
+  phone(phPair)],
+];
+document.head.insertAdjacentHTML("beforeend",`<style>.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}@media(max-width:1000px){.three{grid-template-columns:minmax(0,1fr)}}</style>`);
+for(const [id,L] of [["IN",IN],["WZ",WZ]]) document.getElementById(id).innerHTML=L.map(o=>optHTML(...o)).join("");
+document.getElementById("numbers").innerHTML=`<table class="tbl"><tr><th>Model (from the app's model list)</th><th>Job</th><th>Bytes</th><th>Size</th><th>At ${MBIT} Mbit/s (sample)</th><th>In the set</th></tr>${M.map(m=>`<tr><td>${m.n}</td><td>${m.j}</td><td class="mono">${m.b.toLocaleString("en-US")}</td><td>${gb(m.b)}</td><td>${hm(secs(m.b))}</td><td>${m.rec?(m.first?"① first":"② then"):"later, by choice"}</td></tr>`).join("")}<tr><td><b>Recommended set</b></td><td></td><td class="mono">${TOT.toLocaleString("en-US")}</td><td><b>${gb(TOT)}</b></td><td><b>${hm(secs(TOT))}</b></td><td>disk needed with 10 %: ${gb(NEED)}</td></tr></table>`;
+const checks=[
+ [REC.reduce((a,m)=>a+m.b,0)===TOT&&TOT===114587797636,`Recommended set adds up: ${REC.map(m=>gb(m.b)).join(" + ")} = ${gb(TOT)}`],
+ [T1+sum(LATER)===TOT,`Arabic-first part ${gb(T1)} + the rest ${gb(sum(LATER))} = ${gb(TOT)}`],
+ [Math.abs(secs(TOT)-TOT*8/1e8)<1e-6,`Download time = bytes × 8 ÷ ${MBIT},000,000 bit/s → ${hm(secs(TOT))}`],
+ [Math.abs(NEED-TOT*1.1)<1&&PX.disk*1e9>=NEED,`Disk needed = models + 10 % = ${gb(NEED)} (the laptop check rule, hardware.rs need_for)`],
+ [["IN","WZ"].every(g=>document.querySelectorAll(`#${g} .rec`).length===1),"Each question has exactly one Recommended"],
+ [document.querySelectorAll("[data-c]").length===document.querySelectorAll("[data-n]").length,"Every option has a checkbox and a note box"],
+];
+document.getElementById("checks").innerHTML=checks.map(([ok,t])=>`<div class="chk ${ok?"ok":"bad"}">${ok?"✓":"✗"} ${t}</div>`).join("");
+document.getElementById("facts").innerHTML=[["Laptop","ASUS ProArt PX13 · 128 GB"],["AI models to download",gb(TOT)],["Arabic chat ready after",`≈ ${hm(secs(T1))} (sample speed)`],["Downloads before you tap","none"]].map(([a,b])=>`<div class="fact">${a}<b style="font-size:15px">${b}</b></div>`).join("");
+document.getElementById("sample").innerHTML=`Real: the model files and sizes (app/engine/catalog, team_p / speech / meaning / ocr), the PX13's 128 GB memory and Radeon 8060S graphics, the 64 GB GPU target and 96 GB memory need (hardware.rs). Sample: GPU memory reading (${PX.gpuMem} GB), free disk, internet speed (${MBIT} Mbit/s), drive letters and folder names, the installer's progress. Earlier picks kept: W4 / W-U1–W-U5 (2026-12-06). Updated since then: the big brain is now B3 (84.5 GB), and Libraries, voice notes and scans add their models.`;
+initPicks("wizard_picks","Tick one installer (IN) and one set of screens (WZ), add notes, then press Copy.");
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skills screen: options</title>
+<meta name="claude:search" content="Options page with mock-ups for the Super App Skills screen: list of skills, one skill's page, Add skill from a file, and how the chat shows which skill it used; Claude-format SKILL.md; desktop and phone; copy bar.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<style>
+
+
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.13));--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:130px}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:26px;margin:48px 0 4px;line-height:1.2}
+.gd,.lead{color:var(--mute);margin:0;max-width:80ch}
+button{font:inherit;cursor:pointer}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+.fact b{display:block;font-size:20px}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:8px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:21px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold);white-space:nowrap;flex:none}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 8px;max-width:80ch}
+.nums{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.num{border:1px solid var(--line);background:var(--win);border-radius:10px;padding:6px 10px;font-size:13px}
+.num b{font-size:16px;margin-inline-end:4px}
+.num.good b{color:var(--teal)}.num.bad b{color:var(--coral)}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.oh input:focus-visible,#copy:focus-visible,.themes button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.dv{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.cap{font-size:12px;color:var(--mute);margin:0 0 4px}
+/* the app window */
+.w{display:grid;grid-template-columns:56px 170px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px}
+.rl{grid-row:1/3;background:var(--rail);display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px 0}
+.rl i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:12px;color:#fff}
+.sd{background:var(--side);color:#dcecea;padding:14px 12px;display:flex;flex-direction:column;gap:6px}
+.sd .nb{background:#e9b949;color:#1a1406;border-radius:9px;text-align:center;padding:7px;font-weight:600}
+.sd small{color:#8fb3b0;margin-top:8px;font-size:12px}
+.sd span{padding:6px 8px;border-radius:7px}
+.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:14px;display:flex;flex-direction:column;gap:10px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}
+.st b{color:var(--teal)}
+/* the phone */
+.ph{border:8px solid #0b1a1e;border-radius:30px;background:var(--glow);overflow:hidden;font-size:12px;box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.ph .pt{display:flex;justify-content:space-between;padding:6px 14px 2px;font-size:11px;color:var(--mute)}
+.ph .pb{background:var(--win);margin:4px;border-radius:18px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{border:0;border-radius:9px;padding:6px 12px;min-height:32px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap;display:inline-flex;align-items:center}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#copy{min-height:44px}
+#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:24px;max-width:90ch}
+.themes{display:flex;gap:6px;margin-top:14px}.themes button{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:4px 12px;min-height:34px}
+.themes button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:var(--gold)}
+table.m{border-collapse:collapse;font-size:14px;margin-top:16px;background:var(--win);border-radius:12px;overflow:hidden;width:100%;max-width:900px}
+table.m th,table.m td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:start}
+table.m th{font-weight:600;color:var(--mute);font-size:13px}
+.tw{overflow-x:auto}
+@media(max-width:1000px){.dv{grid-template-columns:minmax(0,1fr)}.ph{max-width:330px}}
+@media(max-width:860px){.w{grid-template-columns:48px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(max-width:600px){.mn{padding:10px}.ln{grid-template-columns:minmax(0,1fr);gap:0}}
+
+
+
+.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.ac{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:9px;font-size:12.5px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.ac h5{margin:0;font-size:13.5px;display:flex;align-items:center;gap:6px;justify-content:space-between}
+.lg{display:inline-flex;width:22px;height:22px;border-radius:6px;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:700;flex:none}
+.pill{display:inline-block;border-radius:999px;padding:0 8px;font-size:11px;border:1px solid var(--line);white-space:nowrap}
+.pill.on{border-color:var(--teal);color:var(--teal)}.pill.ask{border-color:var(--gold);color:var(--gold)}.pill.off{color:var(--mute)}
+.r{display:flex;gap:6px;align-items:baseline}.r>b{min-width:44px;font-size:11.5px;color:var(--mute);font-weight:600}
+.priv{font-size:11.5px;color:var(--mute);border-top:1px dashed var(--line);padding-top:4px}
+.askc{border:2px solid var(--gold);border-radius:14px;background:var(--win);padding:12px;display:flex;flex-direction:column;gap:7px;font-size:13px;max-width:520px}
+.askc h4{margin:0;font-size:15px}
+.mail{background:var(--soft);border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;gap:3px;font-size:12.5px}
+.mail .k{color:var(--mute);display:inline-block;min-width:58px}
+.att{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:12px;background:var(--win);width:fit-content}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+.tbl th,.tbl td{padding:6px 7px;border-bottom:1px solid var(--line);text-align:start;white-space:nowrap}
+.tbl th{color:var(--mute);font-weight:600;font-size:11.5px}
+.tw2{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--win)}
+.tl{display:flex;flex-direction:column;gap:5px;font-size:12.5px}
+.tl div{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:4px 0}
+.chat{display:flex;flex-direction:column;gap:8px;font-size:13px}
+.me{align-self:flex-end;background:var(--gold2);border-radius:12px 12px 2px 12px;padding:7px 10px;max-width:80%}
+.bot{background:var(--soft);border-radius:12px 12px 12px 2px;padding:7px 10px;max-width:90%}
+.sx{font-size:11px;color:var(--mute)}
+.chk{font-size:13px;margin-top:8px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win)}
+.chk.ok{border-color:var(--teal)}.chk.bad{border-color:var(--coral);color:var(--coral)}
+.grp{display:flex;flex-direction:column;gap:8px}
+
+
+/* skills page */
+.sk{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
+.skc{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:9px;font-size:12.5px;display:flex;flex-direction:column;gap:4px}
+.skc h5{margin:0;font-size:13.5px;display:flex;justify-content:space-between;gap:6px;align-items:center}
+.ic{display:inline-flex;width:24px;height:24px;border-radius:7px;align-items:center;justify-content:center;font-size:13px;flex:none;background:var(--teal2)}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:11.5px}
+.sw{display:inline-block;width:30px;height:17px;border-radius:999px;background:var(--teal);position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:2px;inset-inline-end:2px;width:13px;height:13px;border-radius:50%;background:#fff}
+.sw.off{background:light-dark(#b9c4c5,#3b4d50)}.sw.off::after{inset-inline-end:auto;inset-inline-start:2px}
+.bar2{height:6px;border-radius:9px;background:var(--soft);overflow:hidden}.bar2 i{display:block;height:100%;background:var(--gold)}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:5px 0;font-size:12.5px}
+.tag{display:inline-block;border-radius:999px;padding:1px 9px;font-size:11.5px;background:var(--teal2);color:var(--teal);white-space:nowrap}
+.tag.g{background:var(--gold2);color:var(--gold)}.tag.c{background:var(--coral2);color:var(--coral)}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:14px;text-align:center;color:var(--mute);font-size:13px}
+.md{background:var(--soft);border-radius:10px;padding:8px 10px;font-size:11.5px;white-space:pre-wrap;font-family:ui-monospace,Consolas,monospace;overflow-x:auto}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+@media(max-width:600px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+<h1>Skills screen: options</h1>
+<p class="lead">A <b>skill</b> is a short instruction file for one kind of job (a <span class="mono">SKILL.md</span> in the same format as Claude's skills, so one file works in both places). The app picks the right skill <b>by itself</b> for each question; this screen lets you see them, switch one off, and add new ones. Four questions: <b>the list</b> (SL), <b>one skill's page</b> (SP), <b>Add skill</b> (SA) and <b>how the chat shows the skill it used</b> (SC). The sample skills come from your real work (cranes, quotes, PDFs, Turkish practice); the counts are <b>Example</b> numbers. Tick what you like, add notes, then Copy my picks.</p>
+<div class="themes" role="group" aria-label="Theme"><button data-th="auto">Auto</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div>
+<div class="facts" id="facts"></div>
+<div id="checks"></div>
+<h2>SL · The list of skills</h2>
+<p class="gd">Where you see all skills at once: what each does, whether it is on, and how often the app used it.</p>
+<div id="SL" class="grp"></div>
+<h2>SP · One skill's page</h2>
+<p class="gd">What you see when you open a skill: what it does, when it was used, on/off, and its file.</p>
+<div id="SP" class="grp"></div>
+<h2>SA · Add skill from a file</h2>
+<p class="gd">A skill can come from Claude, from a friend, or be written by the AI for you. The app checks the file first (name, description, size) and <b>never runs a skill's scripts without asking you</b>.</p>
+<div id="SA" class="grp"></div>
+<h2>SC · How the chat shows which skill it used</h2>
+<p class="gd">So you always know why the answer looks the way it does, and can say "don't use this skill here".</p>
+<div id="SC" class="grp"></div>
+<p class="sample" id="sample"></p>
+</div></div>
+<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Picks"></textarea></div>
+<script>
+{
+function initPicks(KEY,hint){
+ let ans={};try{ans=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ans))}catch(e){}};
+ const ORDER=[...document.querySelectorAll("[data-c]")].map(e=>e.dataset.c);
+ document.querySelectorAll("[data-c]").forEach(el=>{el.checked=!!ans[el.dataset.c]?.on;el.addEventListener("change",e=>{const c=e.target.dataset.c;ans[c]={...(ans[c]||{}),on:e.target.checked};save();bar()})});
+ document.querySelectorAll("[data-n]").forEach(el=>{el.value=ans[el.dataset.n]?.note||"";el.addEventListener("input",e=>{const c=e.target.dataset.n;ans[c]={...(ans[c]||{}),note:e.target.value};save();bar()})});
+ const pickText=()=>ORDER.filter(k=>ans[k]&&(ans[k].on||ans[k].note)).map(k=>(ans[k].on?k:k+" (note only)")+(ans[k].note?": "+ans[k].note.trim():"")).join("\n");
+ function bar(){const t=pickText();document.getElementById("picked").textContent=t||hint;document.getElementById("copy").textContent="Copy my picks"}
+ document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||"No picks yet";const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{document.getElementById("copy").textContent="Copied ✓";setTimeout(bar,1500)},show)}catch(e){show()}});
+ let th="auto";try{th=localStorage.getItem(KEY+"_theme")||"auto"}catch(e){}
+ const setTh=v=>{if(v==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.dataset.theme=v;document.querySelectorAll("[data-th]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.th===v)));try{localStorage.setItem(KEY+"_theme",v)}catch(e){}};
+ document.querySelectorAll("[data-th]").forEach(b=>b.addEventListener("click",()=>setTh(b.dataset.th)));setTh(th);bar();
+}
+const optHTML=(c,title,rec,desc,desk,ph,nums="")=>`<div class="opt"><div class="oh"><label><input type="checkbox" data-c="${c}"> <span class="code">${c}</span> ${title}</label>${rec?'<span class="rec">Recommended</span>':""}</div><p class="od">${desc}</p>${nums}<div class="dv"><div><p class="cap">Desktop</p>${desk}</div><div><p class="cap">Phone (390 px)</p>${ph}</div></div><textarea class="note" data-n="${c}" placeholder="Note on ${c} (optional)" aria-label="Note for ${c}"></textarea></div>`;
+const win=(side,main,status="Engine <b>ready</b>")=>`<div class="w"><div class="rl"><i style="background:#946b00">S</i></div><div class="sd"><span class="nb">+ New session</span>${side}</div><div class="mn">${main}</div><div class="st"><span>${status}</span></div></div>`;
+const phone=(inner)=>`<div class="ph"><div class="pt"><span>09:10</span><span>Super App</span></div><div class="pb">${inner}</div></div>`;
+
+
+// sample skills from Ali's work (Example numbers): name, icon, group, description, uses in 30 days, last used, on, source, files, scripts
+const S=[
+ ["crane-quotation","🏗️","Work","Write a crane rental quotation in EGP with VAT 14 % on the company template; code checks every sum.",38,"Today 10:42",true,"Made by the AI from your corrections",["SKILL.md","template.docx"],false],
+ ["load-chart-check","📈","Work","Read a crane's load chart (PDF) and check a lift: radius, boom length, load with rigging, and the margin left.",27,"Yesterday 16:05",true,"Copied from Claude",["SKILL.md","charts/README.md"],false],
+ ["rfq-reply","✉️","Work","Answer an RFQ email: pull out the crane, tons, site and dates, then draft the reply for you to check.",19,"Mon 7 Dec",true,"Made by the AI from your corrections",["SKILL.md"],false],
+ ["pdf-fill-forms","📄","Papers","Fill a PDF form (customs, site permits) from your data, then show it to you before saving.",14,"Thu 3 Dec",true,"From a file (Downloads)",["SKILL.md","fill.py"],true],
+ ["site-photo-report","📷","Papers","Turn site photos into a short report with captions, the date and the crane in each photo.",9,"Sat 28 Nov",true,"Made by the AI from your corrections",["SKILL.md"],false],
+ ["turkish-practice","🇹🇷","Learning","Turkish practice: 10 phrases a day, a short quiz, explained in Egyptian Arabic.",5,"Wed 2 Dec",false,"Written by you",["SKILL.md","phrases.md"],false]
+].map(r=>({n:r[0],i:r[1],g:r[2],d:r[3],u:r[4],last:r[5],on:r[6],src:r[7],files:r[8],scripts:r[9]}));
+const TOTAL=112, DAYS=30;
+const validName=n=>n.length>=1&&n.length<=64&&/^[a-z0-9-]+$/.test(n)&&!n.startsWith("-")&&!n.endsWith("-")&&!n.includes("--");
+const sw=on=>`<span class="sw${on?"":" off"}" role="img" aria-label="${on?"On":"Off"}"></span>`;
+const side=`<span>Chats</span><span>Libraries</span><span class="on">Skills</span><span>Models</span><small>Recent</small><span>Quote Q-2026-0147</span>`;
+const Q=S[0];
+const card=s=>`<div class="skc"><h5><span><span class="ic">${s.i}</span> ${s.n}</span>${sw(s.on)}</h5><span>${s.d}</span><span class="sx">Used ${s.u}× in ${DAYS} days · ${s.last}</span></div>`;
+const head=(t,btn=true)=>`<div class="row" style="border:0"><b style="font-size:16px">${t}</b>${btn?'<span class="btns"><span class="btn">+ Add skill</span></span>':""}</div>`;
+const groups=[...new Set(S.map(s=>s.g))];
+const max=Math.max(...S.map(s=>s.u));
+const uses=[["Today 10:42","Quote for Delta Steel Co. — 50 t crane, 6 days"],["Today 09:15","Quote for Nile Build — 100 t crawler"],["Tue 8 Dec","Re-do quote Q-2026-0143 with transport"],["Mon 7 Dec","Quote in EGP for Port Said site"],["Sun 6 Dec","Two cranes, one quote"]];
+const md=`---\nname: crane-quotation\ndescription: Write a crane rental quotation in EGP with VAT 14 %…\n---\n1. Ask for the client, crane, days, site and transport.\n2. Fill template.docx. Prices from Price list.xlsx.\n3. Money by the calc tool (VAT 14 %), never by hand.\n4. Show the quote before saving or sending.`;
+
+const SL=[
+ ["SL1","Cards",false,"Every skill as a card: icon, name, what it does, how often it was used, and its on/off switch.",
+  win(side,head("Skills · 6")+`<div class="sk">${S.map(card).join("")}</div>`),
+  phone(head("Skills",false)+S.slice(0,4).map(card).join("")+`<span class="btn" style="justify-content:center">+ Add skill</span>`)],
+ ["SL2","Table",false,"One line per skill, like a spreadsheet: sort by name, use or last used.",
+  win(side,head("Skills · 6")+`<div class="tw2"><table class="tbl"><tr><th>Skill</th><th>What it does</th><th>Used (${DAYS} d)</th><th>Last used</th><th>On</th></tr>${S.map(s=>`<tr><td>${s.i} ${s.n}</td><td style="white-space:normal">${s.d.split(":")[0].split(";")[0]}</td><td>${s.u}</td><td>${s.last}</td><td>${sw(s.on)}</td></tr>`).join("")}<tr><td><b>Total</b></td><td></td><td><b>${TOTAL}</b></td><td></td><td></td></tr></table></div>`),
+  phone(head("Skills",false)+S.map(s=>`<div class="row"><span>${s.i} ${s.n}</span><span class="sx">${s.u}×</span>${sw(s.on)}</div>`).join(""))],
+ ["SL3","Grouped cards (Work · Papers · Learning)",true,"Cards in groups, so the list stays easy to read as skills are added. <b>Why recommended:</b> you find a skill by the kind of job, and the switch is right there.",
+  win(side,head("Skills · 6")+groups.map(g=>`<b class="sx" style="font-size:12px">${g.toUpperCase()}</b><div class="sk">${S.filter(s=>s.g===g).map(card).join("")}</div>`).join("")),
+  phone(head("Skills",false)+groups.map(g=>`<b class="sx">${g.toUpperCase()}</b>`+S.filter(s=>s.g===g).map(s=>`<div class="row"><span>${s.i} ${s.n}</span>${sw(s.on)}</div>`).join("")).join("")+`<span class="btn" style="justify-content:center">+ Add skill</span>`)],
+ ["SL4","Most used first, with bars",false,"A short list sorted by use, with a bar for each, so you see what the app leans on.",
+  win(side,head("Skills · used "+TOTAL+"× in "+DAYS+" days")+S.map(s=>`<div class="row"><span style="min-width:180px">${s.i} ${s.n}</span><span style="flex:1;min-width:120px" class="bar2"><i style="width:${Math.round(100*s.u/max)}%"></i></span><span class="sx" style="min-width:40px">${s.u}×</span>${sw(s.on)}</div>`).join("")),
+  phone(head("Skills",false)+S.map(s=>`<div class="row"><span>${s.i} ${s.n}</span><span class="sx">${s.u}×</span></div><div class="bar2"><i style="width:${Math.round(100*s.u/max)}%"></i></div>`).join(""))],
+];
+const spTop=`<div class="row" style="border:0"><span style="font-size:17px"><span class="ic">${Q.i}</span> <b>${Q.n}</b></span><span class="row" style="border:0;padding:0">On ${sw(true)}</span></div>`;
+const usesList=uses.map(u=>`<div class="row"><span>${u[1]}</span><span class="sx">${u[0]}</span></div>`).join("");
+const SP=[
+ ["SP1","Simple page",false,"What it does, on/off, how often, and the last 5 chats it was used in (press one to open it).",
+  win(side,spTop+`<p style="margin:0">${Q.d}</p><span class="sx">Used ${Q.u}× in ${DAYS} days · last ${Q.last} · ${Q.src}</span><b>Last used in</b>${usesList}`),
+  phone(spTop+`<span>${Q.d}</span><span class="sx">Used ${Q.u}× · ${Q.last}</span>`+uses.slice(0,3).map(u=>`<div class="row"><span>${u[1]}</span></div>`).join(""))],
+ ["SP2","Tabs: About · Used in · File",true,"Everything one press away; the file itself stays in its own tab, so the page is plain words first. <b>Why recommended:</b> clean for you, and the file is there when you want to see exactly what the AI follows.",
+  win(side,spTop+`<div class="btns"><span class="btn">About</span><span class="btn g">Used in (${Q.u})</span><span class="btn g">File</span></div><p style="margin:0">${Q.d}</p><div class="row"><span>Where it came from</span><span>${Q.src}</span></div><div class="row"><span>Files</span><span class="mono">${Q.files.join(" · ")}</span></div><div class="row"><span>Runs programs?</span><span class="tag">No</span></div><div class="btns"><span class="btn g">Edit with the AI</span><span class="btn g">Export for Claude</span><span class="btn g">Remove…</span></div>`),
+  phone(spTop+`<div class="btns"><span class="btn">About</span><span class="btn g">Used in</span><span class="btn g">File</span></div><span>${Q.d}</span><div class="row"><span>Runs programs?</span><span class="tag">No</span></div>`)],
+ ["SP3","Plain words beside the file",false,"Left: what it does and its uses. Right: the SKILL.md itself, read-only.",
+  win(side,spTop+`<div class="two"><div><p style="margin:0 0 6px">${Q.d}</p><span class="sx">Used ${Q.u}× · last ${Q.last}</span>${usesList}</div><div class="md">${md}</div></div>`),
+  phone(spTop+`<span>${Q.d}</span><div class="md">${md.split("\n").slice(0,6).join("\n")}…</div>`)],
+ ["SP4","Use over time first",false,"A 30-day chart of when it was used, then the list. Good to see if a skill is still needed.",
+  win(side,spTop+`<div style="display:flex;align-items:flex-end;gap:3px;height:70px">${Array.from({length:DAYS},(_,k)=>[0,2,1,0,3,1,0,0,2,1,1,0,2,3,1,0,1,2,0,1,3,2,0,1,1,2,0,3,2,3][k]).map(v=>`<i style="flex:1;height:${8+v*20}px;background:var(--gold);opacity:${v?1:.25};border-radius:3px"></i>`).join("")}</div><span class="sx">Last ${DAYS} days · ${Q.u} uses (Example)</span>${usesList}`),
+  phone(spTop+`<div style="display:flex;align-items:flex-end;gap:2px;height:44px">${Array.from({length:15},(_,k)=>[1,0,2,3,1,0,1,2,0,1,3,2,0,3,2][k]).map(v=>`<i style="flex:1;height:${6+v*12}px;background:var(--gold);border-radius:2px"></i>`).join("")}</div><span class="sx">${Q.u} uses in ${DAYS} days</span>`)],
+];
+// the check card shown after picking a file (pdf-fill-forms has a script → asks)
+const F=S[3];
+const checkCard=`<div class="askc"><h4>Add “${F.n}”?</h4><span>${F.d}</span><div class="row"><span>Name</span><span class="tag">✓ ${F.n}</span></div><div class="row"><span>Description</span><span class="tag">✓ ${F.d.length} characters (max 1,024)</span></div><div class="row"><span>Size</span><span class="tag">✓ 3.1 KB (max 256 KB)</span></div><div class="row"><span>Programs inside</span><span class="tag c">fill.py — the app asks you before it ever runs</span></div><div class="btns"><span class="btn">Add skill</span><span class="btn g">Show the file</span><span class="btn g">Cancel</span></div></div>`;
+const SA=[
+ ["SA1","“Add skill…” button → choose a file",false,"Pick a SKILL.md, a folder or a .zip from Claude. The app checks it and shows this card before adding.",
+  win(side,head("Skills · 6")+`<span class="sx">Chose: Downloads › pdf-fill-forms.zip</span>`+checkCard),
+  phone(`<b>Add skill</b><span class="btn g">Choose a file…</span>`+checkCard)],
+ ["SA2","Drop a file on the Skills screen",false,"Drag the file from a folder onto the screen; same check card.",
+  win(side,head("Skills · 6")+`<div class="drop">⬇ Drop a SKILL.md, folder or .zip here</div>`+checkCard),
+  phone(`<div class="drop">On the phone: Share a file → Super App</div>`+checkCard)],
+ ["SA3","“Make this a skill” from a chat",false,"After a job went well, press “Make this a skill”: the AI writes the SKILL.md from the chat and your corrections; you read it, then save.",
+  win(side,`<div class="chat"><div class="me">Good, this is how I always want quotes.</div><div class="bot">Saved the quote. <span class="btn g" style="margin-top:4px">✦ Make this a skill</span></div></div><div class="md">${md}</div><div class="btns"><span class="btn">Save skill</span><span class="btn g">Change…</span></div>`),
+  phone(`<div class="chat"><div class="bot">Saved the quote.</div></div><span class="btn g">✦ Make this a skill</span><div class="md">${md.split("\n").slice(0,5).join("\n")}…</div><span class="btn">Save skill</span>`)],
+ ["SA4","All three in one “+ Add skill” menu",true,"One button with three choices: From a file…, Drop here, Make from a chat; every way ends in the same check card. <b>Why recommended:</b> one place to remember, and the same safety check every time.",
+  win(side,head("Skills · 6")+`<div class="askc" style="max-width:300px;border-width:1px"><b>+ Add skill</b><div class="row"><span>📁 From a file… (SKILL.md, folder, .zip)</span></div><div class="row"><span>⬇ Drop a file here</span></div><div class="row"><span>✦ Make one from a chat</span></div></div>`+checkCard),
+  phone(`<b>+ Add skill</b><div class="row"><span>📁 From a file…</span></div><div class="row"><span>✦ Make one from a chat</span></div>`+checkCard)],
+];
+const q=`<div class="me">Quote for Delta Steel Co.: 50 t crane, 6 days, Port Said site</div>`;
+const ans=`Quote Q-2026-0147 is ready: subtotal 275,215.00 EGP, VAT 14 % 38,530.10 EGP, <b>total 313,745.10 EGP</b> ✓ checked by code.`;
+const SC=[
+ ["SC1","A small chip under the answer",false,"“🏗️ crane-quotation” under the answer; press it to open the skill's page.",
+  win(side,`<div class="chat">${q}<div class="bot">${ans}<div style="margin-top:6px"><span class="tag g">🏗️ Skill: crane-quotation</span></div></div></div>`),
+  phone(`<div class="chat">${q}<div class="bot">${ans}<div><span class="tag g">🏗️ crane-quotation</span></div></div></div>`)],
+ ["SC2","“Using …” while it works, then the chip",false,"While the AI works you see which skill it follows; the chip stays after.",
+  win(side,`<div class="chat">${q}<div class="bot"><span class="sx">🏗️ Using the crane-quotation skill… reading Price list.xlsx</span></div><div class="bot">${ans}<div style="margin-top:6px"><span class="tag g">🏗️ Skill: crane-quotation</span></div></div></div>`),
+  phone(`<div class="chat">${q}<div class="bot"><span class="sx">🏗️ Using crane-quotation…</span></div></div>`)],
+ ["SC3","Chip + “Not this skill”",true,"The chip, plus a quick “Not this skill” that answers again without it (and remembers, if you say so). <b>Why recommended:</b> you see the skill and can correct the choice in one press; the app picks skills by itself, so you need an easy way to say no.",
+  win(side,`<div class="chat">${q}<div class="bot">${ans}<div class="btns" style="margin-top:6px"><span class="tag g">🏗️ Skill: crane-quotation</span><span class="btn g" style="min-height:24px;padding:2px 8px;font-size:12px">Not this skill</span></div></div></div>`),
+  phone(`<div class="chat">${q}<div class="bot">${ans}<div class="btns"><span class="tag g">🏗️ crane-quotation</span><span class="btn g" style="min-height:24px;padding:2px 8px;font-size:11px">Not this skill</span></div></div></div>`)],
+ ["SC4","Only inside “How this was made”",false,"No chip; the skill is listed with the tools and files in the answer's “How this was made” panel.",
+  win(side,`<div class="chat">${q}<div class="bot">${ans}<div class="md" style="margin-top:6px">How this was made\n· Skill: crane-quotation\n· Read: Price list.xlsx (sheet Cranes, row 14)\n· Money: calc tool (VAT 14 %)</div></div></div>`),
+  phone(`<div class="chat">${q}<div class="bot">${ans}<div class="sx">How this was made ▸</div></div></div>`)],
+];
+for(const [id,L] of [["SL",SL],["SP",SP],["SA",SA],["SC",SC]]) document.getElementById(id).innerHTML=L.map(o=>optHTML(...o)).join("");
+// checks: the page's own numbers and rules
+const sum=S.reduce((a,s)=>a+s.u,0);
+const checks=[
+ [S.every(s=>validName(s.n)),"Every sample skill name follows the SKILL.md rule (skills.rs valid_name: a–z, 0–9, single hyphens, ≤ 64)"],
+ [S.every(s=>s.d.length>=1&&s.d.length<=1024),"Every description is 1–1,024 characters"],
+ [sum===TOTAL,`Uses add up: ${S.map(s=>s.u).join(" + ")} = ${sum} (shown as ${TOTAL})`],
+ [uses.length===5&&Q.u>=uses.length,"The skill page lists 5 recent uses of its 38"],
+ [27521500*14/100===3853010&&27521500+3853010===31374510,"Quote sum: 275,215.00 + 14 % VAT 38,530.10 = 313,745.10 EGP"],
+ [["SL","SP","SA","SC"].every(g=>document.querySelectorAll(`#${g} .rec`).length===1),"Each question has exactly one Recommended"],
+ [document.querySelectorAll("[data-c]").length===document.querySelectorAll("[data-n]").length,"Every option has a checkbox and a note box"],
+];
+document.getElementById("checks").innerHTML=checks.map(([ok,t])=>`<div class="chk ${ok?"ok":"bad"}">${ok?"✓":"✗"} ${t}</div>`).join("");
+document.getElementById("facts").innerHTML=[["Sample skills",`${S.length} (Example)`],["Questions","4 · 16 options"],["Runs a skill's program by itself","never"]].map(([a,b])=>`<div class="fact">${a}<b style="font-size:15px">${b}</b></div>`).join("");
+document.getElementById("sample").innerHTML="Skill names, counts and dates are Example numbers made for this page. The format is the open Agent Skills format Claude uses (agentskills.io): a folder with SKILL.md (name + description header, then the instructions). The app reads and checks it with app/engine/src/skills.rs and picks a skill only when one clearly fits.";
+initPicks("skills_picks","Tick one list (SL), one page (SP), one way to add (SA) and one chat look (SC), add notes, then press Copy.");
+}
+</script>
+</body>
+</html>

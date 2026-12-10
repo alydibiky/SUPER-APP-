@@ -1,0 +1,273 @@
+[
+ {
+  "file": "01.png",
+  "question": "In which year was this crane made? Answer with the year only.",
+  "answer": [
+   "2008"
+  ],
+  "kind": "en",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "02.png",
+  "question": "What is the serial number on this plate?",
+  "answer": [
+   "559321"
+  ],
+  "kind": "en",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "03.png",
+  "question": "From this load chart: what load in tonnes at 12 m radius with the 30.4 m boom?",
+  "answer": [
+   "18.5"
+  ],
+  "kind": "en",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "04.png",
+  "question": "الحمولة الآمنة (SWL) كام طن؟",
+  "answer": [
+   "50"
+  ],
+  "kind": "en",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "05.png",
+  "question": "What pressure does this gauge show, in bar? The needle is between two numbers; give your best reading as one number.",
+  "answer": [
+   "180"
+  ],
+  "kind": "en",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "06.png",
+  "question": "What is the WLL on this shackle tag?",
+  "answer": [
+   "8.5"
+  ],
+  "kind": "en",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "07.png",
+  "question": "What is the maximum REAR axle load in kg?",
+  "answer": [
+   "12000"
+  ],
+  "kind": "en",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "08.png",
+  "question": "قطر السلك كام مللي؟",
+  "answer": [
+   "22"
+  ],
+  "kind": "en",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "09.png",
+  "question": "What is the final total (الإجمالي) on this invoice? Write the number.",
+  "answer": [
+   "313745.10"
+  ],
+  "kind": "ar",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "10.png",
+  "question": "اكتب أول كلمة مكتوبة في اللافتة.",
+  "answer": [
+   "ممنوع"
+  ],
+  "kind": "ar",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "11.png",
+  "question": "What is the date of this letter? Give day, month and year.",
+  "answer": [
+   "15",
+   "2026"
+  ],
+  "kind": "ar",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "12.png",
+  "question": "What is the name of the company the offer is FROM?",
+  "answer": [
+   "النيل"
+  ],
+  "kind": "ar",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "13.png",
+  "question": "كام قطعة في إذن التسليم؟",
+  "answer": [
+   "24"
+  ],
+  "kind": "ar",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "14.png",
+  "question": "What is the mobile number on this card? Write it in Western digits.",
+  "answer": [
+   "01002345678"
+  ],
+  "kind": "ar",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "15.png",
+  "question": "رقم التصريح كام؟",
+  "answer": [
+   "5591"
+  ],
+  "kind": "ar",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "16.png",
+  "question": "From the table: how many tonnes is the SECOND crane?",
+  "answer": [
+   "220"
+  ],
+  "kind": "ar",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "17.png",
+  "question": "كام قيمة الضريبة بالجنيه؟",
+  "answer": [
+   "1750"
+  ],
+  "kind": "ar",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "18.png",
+  "question": "Which governorate (محافظة) is written in the address?",
+  "answer": [
+   "السويس"
+  ],
+  "kind": "ar",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "19.png",
+  "question": "What is the total in EGP?",
+  "answer": [
+   "14250"
+  ],
+  "kind": "mix",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "20.png",
+  "question": "What is the amount received?",
+  "answer": [
+   "2000"
+  ],
+  "kind": "mix",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "21.png",
+  "question": "What is the person's first name?",
+  "answer": [
+   "samir"
+  ],
+  "kind": "mix",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "22.png",
+  "question": "How many items in total (add the quantities)?",
+  "answer": [
+   "10"
+  ],
+  "kind": "mix",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "23.png",
+  "question": "How far is Port Said according to the sign, in km?",
+  "answer": [
+   "42"
+  ],
+  "kind": "mix",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "24.png",
+  "question": "قوة الموتور كام كيلووات؟",
+  "answer": [
+   "400"
+  ],
+  "kind": "mix",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "25.png",
+  "question": "How many trucks are in this picture? Answer with a number.",
+  "answer": [
+   "4"
+  ],
+  "kind": "scene",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "26.png",
+  "question": "What colour is the crane? One word.",
+  "answer": [
+   "yellow"
+  ],
+  "kind": "scene",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "27.png",
+  "question": "What shape is this warning sign? One word.",
+  "answer": [
+   "triangle"
+  ],
+  "kind": "scene",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "28.png",
+  "question": "كام خوذة في الصورة؟",
+  "answer": [
+   "3"
+  ],
+  "kind": "scene",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "29.png",
+  "question": "What time does this clock show? Answer like 3:00.",
+  "answer": [
+   "3:00"
+  ],
+  "kind": "scene",
+  "licence": "made for this test (CC0)"
+ },
+ {
+  "file": "30.png",
+  "question": "How many traffic cones are there? Answer with a number.",
+  "answer": [
+   "5"
+  ],
+  "kind": "scene",
+  "licence": "made for this test (CC0)"
+ }
+]
