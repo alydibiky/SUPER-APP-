@@ -829,3 +829,39 @@ span.wd { cursor: default; }
 .cn-files { margin: 0; padding-inline-start: 18px; }
 .xl-src { margin: 4px 0 0; padding-inline-start: 18px; font-size: 12.5px; }
 .xl-src li { margin: 2px 0; }
+/* SK-U5 / SK-U6 Skills screen (SL3 grouped cards, SP2 page, SA4 add menu + check card) */
+.skills .skhead { position: relative; }
+.skaddwrap { position: relative; }
+.skaddmenu { inset-inline-start: auto; inset-inline-end: 0; min-inline-size: 280px; }
+.skgroup .sx { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); margin: 14px 0 6px; font-weight: 600; }
+.skgrid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.skcard { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-inline-size: 0; }
+.skcard.off { opacity: .72; }
+.skcard .row { gap: 8px; align-items: center; }
+.skname { font-weight: 600; text-decoration: none !important; text-align: start; overflow-wrap: anywhere; min-inline-size: 0; }
+.skdesc { color: var(--ink); margin: 0; overflow-wrap: anywhere; }
+.skcard .skdesc { color: var(--mute); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.skdrop { border: 2px dashed color-mix(in srgb, var(--acc) 60%, transparent); background: var(--acc2); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center; }
+.skills.dropping { outline: 2px dashed var(--acc); outline-offset: 6px; border-radius: 12px; }
+.skrows { margin: 0; display: flex; flex-direction: column; }
+.skrow { display: grid; grid-template-columns: minmax(110px, 30%) 1fr; gap: 10px; padding: 6px 0; border-block-end: 1px solid var(--line); }
+.skrow:last-child { border-block-end: 0; }
+.skrow dt { color: var(--mute); }
+.skrow dd { margin: 0; overflow-wrap: anywhere; }
+.skrow dd.ok { color: var(--run); }
+.skrow dd.warn { color: var(--amb); }
+.skpage { display: flex; flex-direction: column; gap: 10px; }
+.skpage h2 { margin: 0; }
+.skback { align-self: flex-start; color: var(--acc); text-decoration: none !important; }
+.sktabs button { min-block-size: 32px; }
+.skabout { display: flex; flex-direction: column; gap: 10px; }
+.skuses { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.skuses li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 8px 0; border-block-end: 1px solid var(--line); }
+.skuses li:last-child { border-block-end: 0; }
+.skuses .grow { flex: 1 1 220px; min-inline-size: 0; }
+/* SK-U3: one folded box of steps, and the skill chips + "Not this skill" under the answer */
+.stepsbox > summary { cursor: pointer; }
+.skchips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block-start: 6px; }
+.skchip { border: 1px solid color-mix(in srgb, var(--acc) 45%, transparent); background: var(--acc2); color: var(--ink); border-radius: 99px; padding: 2px 10px; font-size: 12px; }
+.skchips .ghost { min-block-size: 24px; padding: 2px 10px; font-size: 12px; }
+@media (max-width: 600px) { .skrow { grid-template-columns: 1fr; gap: 2px; } .skaddmenu { min-inline-size: 240px; } .skgrid { grid-template-columns: 1fr; } }

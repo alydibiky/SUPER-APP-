@@ -10,6 +10,7 @@ import { inTauri } from "./engine";
 import { previewCorrections } from "./corrections";
 import { previewTake, type AttachView, type OwnDetail } from "./attach";
 import type { Citations, LibUse } from "./library";
+import { previewTakeSkip } from "./skills";
 
 export type ChatEvent =
   | { kind: "plan"; job: string; sure: boolean; model: string; why: string; unload: string[] }
@@ -102,7 +103,7 @@ function previewMaths(req: MathsReq): MathsRun | null {
 /** C-U3: what "Show code + output" holds (src-tauri/src/code_tool.rs). */
 export interface CodeDetail { code: string; stdout: string; stderr: string; exit: number | null; timed_out: boolean; ms: number; tries: number; internet: boolean; saved: string[]; not_saved: string[] }
 /** C-U2: the code wants the internet or to save files: Allow once / No. files: [name, bytes]. */
-export interface CodeAsk { id: number; why: "internet" | "save" | "money" | "price" | "forget" | "assistant" | "use_files"; purpose: string; code: string; files: [string, number][]; money?: [string, string, string][]; /** M-U2/M-U4: [group, text, id] */ facts?: [string, string, string][] }
+export interface CodeAsk { id: number; why: "internet" | "save" | "money" | "price" | "forget" | "assistant" | "use_files" | "skill"; purpose: string; code: string; files: [string, number][]; money?: [string, string, string][]; /** M-U2/M-U4: [group, text, id] */ facts?: [string, string, string][] }
 /** F-U1–U4 (src-tauri/src/file_tool.rs FileDetail): the file card. failed: [where, formula, why]; money: [label, value, cell]. */
 export interface FileDetail {
   kind: string; name: string; path: string; size: number; formulas: number; formulas_ok: number; failed: [string, string, string][]; money: [string, string, string][]; rtl: boolean; template: string; tries: number;
@@ -705,9 +706,11 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {},
   previewLookFirst = usingChip?.theme ?? ""; // DS3b: the assistant's look is the first of the three
   // K-U2/K-U3 preview: the skill steps the real model + Rust would show (the real pick is the model's, checked by code)
   const makeSkill = !searched && /make a (new )?skill|save this way as a skill|اعمل مهارة|احفظ الطريقة/i.test(text);
-  const quote = !searched && !makeSkill && /عرض سعر|quot/i.test(text);
-  const skillSteps: { step: string; name: string; detail: string }[] = makeSkill ? [{ step: "read", name: "skill-creator", detail: "" }]
-    : quote ? [{ step: "read", name: "crane-quotation", detail: "" }, { step: "file", name: "crane-quotation", detail: "reference/rates.md" }] : [];
+  // SK-U3 preview: "Not this skill" leaves the skill out of this question only
+  const skip = previewTakeSkip();
+  const quote = !searched && !makeSkill && /عرض سعر|quot/i.test(text) && !skip.includes("crane-quotation");
+  const skillSteps: { step: string; name: string; detail: string }[] = [...skip.map((name) => ({ step: "skipped", name, detail: "" })), ...(makeSkill ? [{ step: "read", name: "skill-creator", detail: "" }]
+    : quote ? [{ step: "read", name: "crane-quotation", detail: "" }, { step: "file", name: "crane-quotation", detail: "Price list.xlsx" }] : [])];
   for (const st of skillSteps) { await new Promise((r) => setTimeout(r, 250)); emit({ kind: "skill", ...st }); }
   // X-AI / M-AI preview: the tools the real model calls itself (the real maths is SymPy, checked by code)
   const pc = !searched && !makeSkill && !quote ? previewCode(text) : null;

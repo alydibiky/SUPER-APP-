@@ -94,6 +94,8 @@ export function App() {
   // LIB-U7: "Open in 📚 Libraries" from a page in the chat (n changes each time)
   const [libOpen, setLibOpen] = useState<{ lib: string; book?: number; n: number } | null>(null);
   const [trOpen, setTrOpen] = useState<{ id: string; n: number } | null>(null);
+  // SK-U3: the skill chip under an answer opens that skill's page
+  const [skillOpen, setSkillOpen] = useState<{ name: string; n: number } | null>(null);
   // TR-U3: a long recording sent in the chat → when it is written out, Ali's question is asked again by itself
   useEffect(() => {
     let alive = true;
@@ -265,6 +267,7 @@ export function App() {
           <ChatScreen lang={lang} onOrder={tryOrder} first={toChat} open={chatOpen} fresh={chatFresh} onOpenModels={() => { setFeature("models"); setPlace("all"); }}
             onOpenSettings={() => { setFeature("settings"); setPlace("all"); }}
             onOpenCorrections={() => { setFeature("corrections"); setPlace("all"); }}
+            onOpenSkill={(name) => { setSkillOpen((o) => ({ name, n: (o?.n ?? 0) + 1 })); setFeature("skills"); setPlace("all"); }}
             onOpenTranscriber={(id) => { if (id) setTrOpen((o) => ({ id, n: (o?.n ?? 0) + 1 })); setFeature("transcriber"); setPlace("all"); }}
             onOpenLibrary={(lib, book) => { setLibOpen((o) => ({ lib, book, n: (o?.n ?? 0) + 1 })); setFeature("libraries"); setPlace("all"); }}
             onSaved={(id) => { setChatId(id); setChatTick((n) => n + 1); }} onWorking={setChatBusy} />
@@ -281,7 +284,9 @@ export function App() {
           ) : place === "all" && feature === "models" ? (
             <ModelsScreen lang={lang} status={status} onManual={setManual} />
           ) : place === "all" && feature === "skills" ? (
-            <SkillsScreen lang={lang} onCreate={() => { setToChat({ text: t(lang, "skills.createMsg"), n: (toChat?.n ?? 0) + 1 }); setPlace("chat"); }} />
+            <SkillsScreen lang={lang} open={skillOpen} onCreate={() => { setToChat({ text: t(lang, "skills.createMsg"), n: (toChat?.n ?? 0) + 1 }); setPlace("chat"); }}
+              onEdit={(name) => { setToChat({ text: t(lang, "skills.editMsg", { name }), n: (toChat?.n ?? 0) + 1 }); setPlace("chat"); }}
+              onOpenChat={(id) => { setOrg(false); setChatOpen((o) => ({ id, n: (o?.n ?? 0) + 1 })); setPlace("chat"); }} />
           ) : place === "all" && feature === "libraries" ? (
             <LibrariesScreen lang={lang} open={libOpen} chatBusy={chatBusy} onAsk={(text, library) => setToChat((c) => ({ text, library, n: (c?.n ?? 0) + 1 }))} />
           ) : place === "all" && feature === "transcriber" ? (

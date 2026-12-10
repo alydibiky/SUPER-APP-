@@ -83,3 +83,106 @@ describe("skills lines, generator", () => {
   it("2,500 sample every run", () => { const x = run(41, 2500); expect(x.fails).toEqual([]); expect(x.shapes).toBe(12); });
   it("10,000 + held-out", () => { for (const s of [7, 90031]) expect(run(s, 10000).fails).toEqual([]); });
 });
+
+// ---------- SK-U3 / SK-U5 / SK-U6 (Ali's picks 2026-12-09) ----------
+import { checkRows, groupSkills, sizeText, skippedSkills, sourceLine, stepsSummary, usedSkills } from "../src/skillsText";
+
+describe("skills screen (SL3 · SP2 · SA4 · SC3), exact", () => {
+  it("SL3: grouped Work · Papers · Learning · Other, by name, empty groups left out, unknown → Other", () => {
+    const rows = [
+      { name: "turkish-practice", group: "learning" }, { name: "rfq-reply", group: "work" }, { name: "crane-quotation", group: "work" },
+      { name: "skill-creator", group: "other" }, { name: "pdf-fill-forms", group: "papers" }, { name: "odd", group: "money" },
+    ];
+    expect(groupSkills(rows).map((g) => [g.group, g.rows.map((r) => r.name)])).toEqual([
+      ["work", ["crane-quotation", "rfq-reply"]], ["papers", ["pdf-fill-forms"]], ["learning", ["turkish-practice"]], ["other", ["odd", "skill-creator"]],
+    ]);
+    expect(groupSkills([{ name: "a", group: "work" }]).map((g) => g.group)).toEqual(["work"]);
+    expect(groupSkills([])).toEqual([]);
+  });
+  it("SA4: the check card rows (the mock-up's pdf-fill-forms example)", () => {
+    const c = { name: "pdf-fill-forms", desc_chars: 87, md_bytes: 3174, total_bytes: 5222, files: ["fill.py"], programs: ["fill.py"], claude_fix: false };
+    expect(checkRows("en", c)).toEqual([
+      { label: "Name", value: ISO("pdf-fill-forms"), ok: true },
+      { label: "Description", value: "87 characters (max 1,024)", ok: true },
+      { label: "Size", value: "3.1 KB (max 256 KB) · 5.1 KB with 1 more file(s)", ok: true },
+      { label: "Programs inside", value: `${ISO("fill.py")}: the app asks you before it ever runs`, ok: true, ask: true },
+      { label: "Works in Claude", value: "Yes, the same file", ok: true },
+    ]);
+    const plain = checkRows("en", { ...c, files: [], programs: [], md_bytes: 812, total_bytes: 812, claude_fix: true });
+    expect(plain[2].value).toBe("812 B (max 256 KB)");
+    expect(plain[3]).toEqual({ label: "Programs inside", value: "None", ok: true });
+    expect(plain[4].value).toBe("Yes, after the app adds quotes to its header");
+    expect(checkRows("en", { ...c, desc_chars: 1025 })[1].ok).toBe(false);
+    expect(checkRows("en", { ...c, md_bytes: 256 * 1024 + 1 })[2].ok).toBe(false);
+  });
+  it("sizes", () => {
+    expect(sizeText("en", 0)).toBe("0 B");
+    expect(sizeText("en", 1023)).toBe("1023 B");
+    expect(sizeText("en", 1024)).toBe("1.0 KB");
+    expect(sizeText("en", 256 * 1024)).toBe("256.0 KB");
+    expect(sizeText("en", 20 * 1024 * 1024)).toBe("20.0 MB");
+  });
+  it("SC3: chips are the skills read, each once, in order; skipped ones apart", () => {
+    const steps = [{ step: "skipped", name: "rfq-reply", detail: "" }, { step: "read", name: "crane-quotation", detail: "" }, { step: "file", name: "crane-quotation", detail: "Price list.xlsx" },
+      { step: "read", name: "load-chart-check", detail: "" }, { step: "read", name: "crane-quotation", detail: "" }, { step: "scripts_wait", name: "x", detail: "" }];
+    expect(usedSkills(steps)).toEqual(["crane-quotation", "load-chart-check"]);
+    expect(skippedSkills(steps)).toEqual(["rfq-reply"]);
+    expect(usedSkills(undefined)).toEqual([]);
+    expect(skillStepLine("en", steps[0])).toBe(`↷ Answered without the skill ${ISO("rfq-reply")}`);
+    expect(stepsSummary("en", 3, true)).toBe("✓ 3 steps");
+    expect(stepsSummary("en", 2, false)).toBe("Working: 2 steps so far");
+  });
+  it("SP2: where it came from", () => {
+    expect(sourceLine("en", "zip")).toBe("From a .zip (e.g. made in Claude)");
+    expect(sourceLine("en", "chat")).toBe("Made by the AI from a chat");
+    expect(sourceLine("en", "built_in")).toBe("Comes with the app");
+    expect(sourceLine("en", "")).toBe("Added before this was kept");
+    expect(sourceLine("en", "weird")).toBe("Added before this was kept");
+  });
+});
+
+// check-card generator: random uploads; every row keeps the exact name/numbers, no placeholder left,
+// ok/ask exactly as the limits say (1–1,024 characters, ≤ 256 KB, programs → ask)
+function runCheck(seed: number, n: number) {
+  const r = rng(seed);
+  const pick = <T,>(a: T[]) => a[r() % a.length];
+  let bad = 0; const shapes = new Set<string>(); const fails: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const lang = r() % 2 ? "ar" : "en";
+    const name = Array.from({ length: 1 + (r() % 3) }, () => pick(PARTS)).join("-") + (r() % 4 ? "" : String(r() % 1000));
+    const desc = r() % 10 === 0 ? 1025 + (r() % 50) : 1 + (r() % 1024);
+    const md = r() % 12 === 0 ? 256 * 1024 + 1 + (r() % 5000) : r() % 300_000 % (256 * 1024);
+    const files = Array.from({ length: r() % 5 }, (_, k) => pick(["fill", "rates", "ملف", "a b"]) + k + pick([".py", ".md", ".PS1", ".xlsx", ".js"]));
+    const programs = files.filter((f) => /\.(py|js|ps1)$/i.test(f));
+    const c = { name, desc_chars: desc, md_bytes: md, total_bytes: md + (r() % 100_000), files, programs, claude_fix: r() % 3 === 0 };
+    const rows = checkRows(lang, c);
+    shapes.add(JSON.stringify([lang, desc > 1024, md > 256 * 1024, files.length, programs.length > 0, c.claude_fix, name]));
+    const all = rows.map((x) => x.value).join(" | ");
+    const why = rows.length !== 5 ? "rows"
+      : /\{\w+\}|undefined|null|NaN/.test(all) ? "placeholder"
+      : !rows[0].value.includes(ISO(name)) ? "name changed"
+      : rows[1].ok !== (desc <= 1024) ? "description limit"
+      : rows[2].ok !== (md <= 256 * 1024) ? "size limit"
+      : !!rows[3].ask !== (programs.length > 0) ? "programs not asked"
+      : programs.some((p) => !rows[3].value.includes(ISO(p))) ? "program name changed"
+      : !rows[1].value.includes(desc.toLocaleString("en-US")) && lang === "en" ? "count wrong" : "";
+    if (why) { bad++; if (fails.length < 5) fails.push(`${seed}#${i} ${why}: ${all}`); }
+  }
+  return { bad, shapes: shapes.size, fails };
+}
+
+describe("check card generator", () => {
+  it("2,500 every run", () => {
+    const g = runCheck(31337, 2500);
+    console.log(`skills check card: 2500 cases, ${g.bad} wrong, ${g.shapes} shapes (${Math.round(100 * g.shapes / 2500)} %)`);
+    expect(g.fails).toEqual([]);
+    expect(g.shapes / 2500).toBeGreaterThan(0.6);
+  });
+  it("10,000 + held-out", () => {
+    for (const seed of [4040, 8080808]) {
+      const g = runCheck(seed, 10_000);
+      console.log(`skills check card seed ${seed}: 10000 cases, ${g.bad} wrong, ${g.shapes} shapes (${Math.round(g.shapes / 100)} %)`);
+      expect(g.fails).toEqual([]);
+    }
+  });
+});

@@ -8,12 +8,12 @@ Ali's picks SL3 · SP2 · SA4 · SC3 ("exactly like Claude in everything"); buil
 
 | Part | Status |
 |---|---|
-| SK-U1 Claude format (parse, zip, export) | already on main; checking + generator HARD mode extended |
-| SK-U2 name + description only, `read_skill` on demand, more than one skill | in progress |
-| SK-U5 grouped cards + skill page (About · Used in · File) | to do |
-| SK-U3 steps folded when done, chip + "Not this skill" | to do |
-| SK-U6 + Add skill menu + check card | to do |
-| SK-U4 programs only in the code box, after Ali allows | to do |
+| SK-U1 Claude format (parse, zip, export) | ✅ + header made Claude-safe on save (quotes only where Claude's YAML needs them); generator HARD +6 shapes |
+| SK-U2 name + description only, `read_skill` on demand, more than one skill | ✅ built + tested (generator 2,500 / 10,000 + held-out: 0 wrong) |
+| SK-U5 grouped cards + skill page (About · Used in · File) | ✅ built; screenshots to do |
+| SK-U3 steps folded when done, chip + "Not this skill" | ✅ built; screenshots to do |
+| SK-U6 + Add skill menu + check card | ✅ file · folder · drop · made in chat, same check card |
+| SK-U4 programs only in the code box, after Ali allows | ✅ asks (why: skill), No → not run; tested |
 
 ## Tasks 37–47 (Phases 5 and 6) — done by the main session, 2026-12-09 (branch `ccr-21df769a-tg6aii`)
 
