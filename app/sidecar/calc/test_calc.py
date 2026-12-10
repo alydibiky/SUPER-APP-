@@ -375,6 +375,11 @@ def run(seed, n, hard_share=0.4):
     return bad, shapes
 
 
+def door_cases(n, seed=777):
+    rng = random.Random(seed)
+    return [(make(rng, 0.4)[0], TODAY) for _ in range(n)]
+
+
 def known():
     """Hand-checked answers -> list of mismatches (also used to catch the broken versions)."""
     out = []
@@ -407,6 +412,36 @@ class CalcTest(unittest.TestCase):
         self.assertEqual(C.show(C.convert(1, "psi", "kPa")), "6.8948")
         with self.assertRaises(ValueError):
             C.crane_age(2027, TODAY)
+
+    def test_the_app_door(self):
+        """The program the app starts (one JSON line in, one out), run as the app runs it (-X utf8 -I)."""
+        import json
+        import subprocess
+        import sys
+        lines = [{"text": "5 t in kg"}, {"text": "VAT on 12,500 EGP"}, {"text": "١٠ أيام عمل بعد 2026-12-09", "today": "2026-12-10"},
+                 {"text": "hello"}, {"text": ""}, {"text": "5 t in kg", "today": "not a date"}, "not json", {"text": "x" * 3000}]
+        inp = "\n".join(x if isinstance(x, str) else json.dumps(x, ensure_ascii=False) for x in lines) + "\n"
+        p = subprocess.run([sys.executable, "-X", "utf8", "-I", os.path.join(os.path.dirname(os.path.abspath(__file__)), "calc.py")],
+                           input=inp, capture_output=True, text=True, encoding="utf-8", timeout=60)
+        out = [json.loads(x) for x in p.stdout.strip().split("\n")]
+        self.assertEqual(len(out), len(lines))
+        self.assertEqual((out[0]["ok"], out[0]["value"]), (True, "5000"))
+        self.assertEqual(out[1]["value"], {"net": "12500.00", "vat": "1750.00", "gross": "14250.00"})
+        self.assertEqual((out[2]["ok"], out[2]["value"]), (True, "2026-12-23"))
+        self.assertEqual([o.get("refused") for o in out[3:]], ["unknown", "bad_request", "bad_request", "bad_request", "bad_request"])
+
+    def test_door_answers_match_ask_2500(self):
+        """Every generated question gives through the door exactly what ask() gives (nothing lost or changed)."""
+        import json
+        for text, today in door_cases(2500):
+            r, d = C.ask(text, today), C.run({"text": text, "today": today.isoformat()})
+            json.dumps(d)  # always plain JSON
+            if not text.strip():  # the door refuses empty text before asking (said openly: both refuse)
+                self.assertEqual(d["refused"], "bad_request", text)
+            elif r["kind"] == "unknown":
+                self.assertEqual(d["refused"], "unknown", text)
+            else:
+                self.assertEqual((d["ok"], d["answer"], d["kind"]), (True, r["answer"], r["kind"]), text)
 
     def test_broken_versions_are_caught(self):
         def piasters_even(d):

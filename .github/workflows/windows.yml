@@ -106,11 +106,13 @@ jobs:
         run: |
           python scripts/pack_python_windows.py --out app/desktop/src-tauri
           $py = (Resolve-Path app/desktop/src-tauri/python/python.exe).Path
-          & $py -I -c "import sympy, mpmath, openpyxl, docx, pptx, xlsxwriter, lxml.etree, PIL.Image, reportlab, pypdfium2, pypdf; print('packed Python OK')"
+          & $py -I -c "import sympy, mpmath, openpyxl, docx, pptx, xlsxwriter, lxml.etree, PIL.Image, reportlab, pypdfium2, pypdf, fsrs, tzdata; print('packed Python OK')"
           if ($LASTEXITCODE -ne 0) { throw "the packed Python can't load its libraries" }
           Push-Location app/sidecar
           & $py -I -m unittest discover -s maths -p "test_*.py"
           if ($LASTEXITCODE -ne 0) { throw "maths tests failed on the packed Python" }
+          & $py -X utf8 -I -m unittest discover -s calc -p "test_*.py"
+          if ($LASTEXITCODE -ne 0) { throw "calc tests failed on the packed Python" }
           Pop-Location
 
       - name: Put the Vulkan engine inside the app

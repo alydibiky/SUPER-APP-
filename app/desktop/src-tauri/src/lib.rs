@@ -1416,6 +1416,8 @@ pub fn run() {
                     .with_tools(tool_box::ToolBox {
                         // X-AI: the maths helper next to the app (or the source folder while developing)
                         maths: tool_box::MathsHelper::find(std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf()))),
+                        // Task 28: units, Egypt working days, EGP money, exact (next to the app or the source folder)
+                        calc: tool_box::MathsHelper::find_calc(std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf()))),
                         // M-AI: what the AI remembers, on this laptop only
                         memory: Some(memory_store::MemoryStore::new(memory_file.clone())),
                         code: code.clone(),

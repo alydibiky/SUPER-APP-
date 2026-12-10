@@ -135,3 +135,14 @@ describe("tool lines, generator", () => {
   it("2,500 sample every run", () => { const x = run(43, 2500); expect(x.fails).toEqual([]); expect(x.shapes).toBeGreaterThanOrEqual(30); });
   it("10,000 + held-out", () => { for (const s of [8, 77003]) { const x = run(s, 10000); expect(x.fails).toEqual([]); } });
 });
+
+describe("calc tool lines (Task 28 wired in, 2026-12-10)", () => {
+  it("the exact answer, checked; unknown said plainly; failures not hidden", async () => {
+    const { toolDoneLine, toolWorkingLine } = await import("../src/toolsText");
+    const base = { input: "50 t to kN", output: "50 t = 490.3325 kN", kind: "units" };
+    expect(toolDoneLine("en", { tool: "calc", ok: true, ...base }).replace(/[⁨⁩]/g, "")).toBe("🧮 50 t = 490.3325 kN · ✓ checked");
+    expect(toolDoneLine("en", { tool: "calc", ok: false, input: "weather?", output: "unknown" }).replace(/[⁨⁩]/g, "")).toBe("🧮 The calculator didn't understand: weather?");
+    expect(toolDoneLine("en", { tool: "calc", ok: false, input: "x", output: "helper" }).replace(/[⁨⁩]/g, "")).toBe("🧮 The calculator couldn't answer: x");
+    expect(toolWorkingLine("en", { tool: "calc", ok: true, input: "VAT on 12,500 EGP", output: "" }).replace(/[⁨⁩]/g, "")).toBe("🧮 Calculating: VAT on 12,500 EGP…");
+  });
+});

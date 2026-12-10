@@ -94,6 +94,18 @@
    "url": "https://files.pythonhosted.org/packages/3a/0c/3662f4a66880196a590b202f0db82d919dd2f89e99a27fadef91c4a33d41/xlsxwriter-3.2.9-py3-none-any.whl",
    "sha256": "9a5db42bc5dff014806c58a20b9eae7322a134abb6fce3c92c181bfb275ec5b3",
    "size": 175315
+  },
+  {
+   "file": "fsrs-6.3.0-py3-none-any.whl",
+   "url": "https://files.pythonhosted.org/packages/f9/98/463f1f89532627acd958f065f4af3054e614de4cd11e1e88a21594a2039f/fsrs-6.3.0-py3-none-any.whl",
+   "sha256": "deb2b613c917651a48ec90dfde3b1c8808d136f8ae78ffdcc00a5ddb216db78e",
+   "size": 22593
+  },
+  {
+   "file": "tzdata-2025.3-py2.py3-none-any.whl",
+   "url": "https://files.pythonhosted.org/packages/c7/b0/003792df09decd6849a5e39c28b513c06e84436a54440380862b5aeff25d/tzdata-2025.3-py2.py3-none-any.whl",
+   "sha256": "06a47e5700f3081aab02b2e513160914ff0694bce9947d6b76ebd6bf57cfc5d1",
+   "size": 348521
   }
  ]
 }

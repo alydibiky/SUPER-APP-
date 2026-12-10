@@ -4,7 +4,7 @@ import type { ToolNote } from "../src/chat";
 import { foldSteps, stepShown } from "../src/skillsText";
 
 function rng(seed: number) { let s = (seed * 2654435761) >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 2 ** 32; }; }
-const TOOLS = ["remember", "forget", "save_assistant", "maths", "make_file", "own_file", "excel_folder", "web_search", "memory", "run_code", "library", "calendar"];
+const TOOLS = ["calc", "remember", "forget", "save_assistant", "maths", "make_file", "own_file", "excel_folder", "web_search", "memory", "run_code", "library", "calendar"];
 
 function note(r: () => number): { note: ToolNote; done: boolean; result: boolean } {
   const tool = TOOLS[Math.floor(r() * TOOLS.length)];
@@ -17,7 +17,7 @@ function note(r: () => number): { note: ToolNote; done: boolean; result: boolean
   if (tool === "forget" && withRes) { n.output = "forgot"; n.forgot = r() < 0.8 ? [3] : []; }
   if (tool === "save_assistant" && withRes) { n.output = "saved"; if (r() < 0.9) n.group = "Quotes"; }
   if (tool === "excel_folder" && withRes) n.excel = { sources: r() < 0.7 ? [{ file: "a.xlsx", sheet: "S" }] : [] } as never;
-  const result = (tool === "maths" && !!n.maths) || (tool === "make_file" && ok && !!n.file?.path) || (tool === "own_file" && !!n.own)
+  const result = tool === "calc" || (tool === "maths" && !!n.maths) || (tool === "make_file" && ok && !!n.file?.path) || (tool === "own_file" && !!n.own)
     || (tool === "excel_folder" && (n.excel?.sources.length ?? 0) > 0)
     || (tool === "remember" && n.output === "saved" && n.memory_id === 7) || (tool === "forget" && (n.forgot?.length ?? 0) > 0)
     || (tool === "save_assistant" && n.output === "saved" && !!n.group);

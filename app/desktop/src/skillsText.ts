@@ -96,7 +96,7 @@ export const skippedSkills = (steps: SkillStep[] | undefined) => (steps ?? []).f
  * a change to his data with an Undo (remembered, forgot, saved assistant), or one that went wrong: these stay outside
  * the folded steps box. */
 export const stepShown = (n: ToolNote, done: boolean) =>
-  done && (!n.ok || hasCard(n) || canUndo(n) || (n.tool === "maths" && !!n.maths) || (n.tool === "own_file" && !!n.own)
+  done && (!n.ok || hasCard(n) || canUndo(n) || (n.tool === "maths" && !!n.maths) || n.tool === "calc" || (n.tool === "own_file" && !!n.own)
     || (n.tool === "excel_folder" && (n.excel?.sources.length ?? 0) > 0));
 
 /** Ali's pick (2026-12-10, "do what's best"): like Claude, every answer's steps fold into one "✓ N steps" line once the

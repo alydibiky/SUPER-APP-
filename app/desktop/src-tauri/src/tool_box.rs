@@ -51,6 +51,18 @@ impl MathsHelper {
         candidates.into_iter().flatten().find(|p| p.is_file()).map(|s| Self::new(python, s))
     }
 
+    /// Task 28 calc helper (units, Egypt working days, EGP money): SUPERAPP_CALC, next to the app, or the source folder.
+    /// The same one-line-in, one-line-out runner as the maths helper.
+    pub fn find_calc(exe_dir: Option<PathBuf>) -> Option<Self> {
+        let python = crate::code_tool::python().to_string_lossy().into_owned();
+        let candidates = [
+            std::env::var("SUPERAPP_CALC").ok().map(PathBuf::from),
+            exe_dir.map(|d| d.join("sidecar").join("calc").join("calc.py")),
+            Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("sidecar").join("calc").join("calc.py")),
+        ];
+        candidates.into_iter().flatten().find(|p| p.is_file()).map(|s| Self::new(python, s))
+    }
+
     /// One request → one result (JSON). A helper that fails or is too slow is stopped and started again next time.
     pub fn ask(&self, req: &Value) -> Result<Value, String> {
         let mut g = self.proc.lock().unwrap();
@@ -173,6 +185,8 @@ pub fn maths_detail(req: &Value, r: &Value) -> MathsDetail {
 #[derive(Default)]
 pub struct ToolBox {
     pub maths: Option<MathsHelper>,
+    /// Task 28: exact units, Egypt working days and EGP money/VAT (calc.py; no float anywhere).
+    pub calc: Option<MathsHelper>,
     pub memory: Option<MemoryStore>,
     /// C-AI: the locked code box (missing on a computer where it can't be locked: then not offered).
     pub code: Option<crate::code_tool::CodeTool>,
@@ -210,6 +224,13 @@ impl ToolBox {
                     "matrix": { "type": "array", "items": { "type": "array", "items": { "type": "string" } } }
                 },
                 "required": ["op"]
+            }) });
+        }
+        if self.calc.is_some() {
+            v.push(ToolSpec { name: "calc".into(), description: "Exact everyday numbers, checked by code: unit conversions (t, kg, kN, m, ft, bar, psi, kW, hp, L, gal), Egypt working days and dates (weekend Friday + Saturday, official holidays), how old a crane is from its model year, and EGP money (VAT 14 %, net from gross, sums like 3 × 1,250.50 + 400). Pass Ali's question as one short sentence; never work these out in your head. If it says unknown, ask Ali to say it another way.".into(), parameters: json!({
+                "type": "object",
+                "properties": { "question": { "type": "string", "description": "e.g. \"50 t to kN\", \"10 working days after 2026-12-09\", \"VAT on 12,500 EGP\"" } },
+                "required": ["question"]
             }) });
         }
         if self.assistants.is_some() {
@@ -367,6 +388,25 @@ impl ToolBox {
                     }
                 }
             }
+            "calc" => {
+                let Some(h) = &self.calc else { return ToolOut::err("the calc helper isn't on this laptop") };
+                let q = s("question");
+                if q.is_empty() { return ToolOut::err("question is empty"); }
+                match h.ask(&json!({ "text": q })) {
+                    Ok(r) if r["ok"] == true => {
+                        *note = Some(ToolNote { tool: "calc".into(), ok: true, input: q, output: r["answer"].as_str().unwrap_or("").into(), kind: r["kind"].as_str().unwrap_or("").into(), checked: true, ..Default::default() });
+                        ToolOut::ok(r)
+                    }
+                    Ok(r) => {
+                        *note = Some(ToolNote { tool: "calc".into(), ok: false, input: q, output: r["refused"].as_str().unwrap_or("failed").into(), ..Default::default() });
+                        ToolOut { content: r.to_string(), ok: false }
+                    }
+                    Err(e) => {
+                        *note = Some(ToolNote { tool: "calc".into(), ok: false, input: q, output: "helper".into(), ..Default::default() });
+                        ToolOut::err(&e)
+                    }
+                }
+            }
             "remember" => {
                 let Some(m) = &self.memory else { return ToolOut::err("memory isn't available") };
                 let (group, text) = (s("group"), s("text"));
@@ -425,6 +465,7 @@ pub fn call_input(c: &ToolCall) -> String {
     let s = |k: &str| a.get(k).and_then(|v| v.as_str()).unwrap_or("").to_string();
     match c.name.as_str() {
         "maths" => { let op = s("op"); let e = if let Some(m) = a.get("matrix") { m.to_string() } else if let Some(e) = a.get("exprs").and_then(|e| e.as_array()) { e.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(" ; ") } else { s("expr") }; format!("{op}: {e}") }
+        "calc" => s("question"),
         "remember" => s("text"),
         "recall" | "forget" => s("query"),
         // own_file: the job and the names the AI used (names only, never paths)

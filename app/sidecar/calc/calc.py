@@ -632,3 +632,58 @@ def ask(text: str, today: date) -> dict:
         if r:
             return r
     return {"kind": "unknown", "value": None, "answer": "", "note": "No exact helper matched; ask Ali to say it again."}
+
+
+# ---------------------------------------------------------------- the app's door (main session, 2026-12-10)
+def run(req: dict) -> dict:
+    """One request from the app: {"text": Ali's words, "today": "YYYY-MM-DD" (optional, else the laptop's date)}.
+    The exact value is sent as text (a Fraction or Decimal never turns into a float on the way)."""
+    text = req.get("text")
+    if not isinstance(text, str) or not text.strip() or len(text) > 2000:
+        return {"ok": False, "refused": "bad_request"}
+    try:
+        today = date.fromisoformat(req["today"]) if isinstance(req.get("today"), str) else date.today()
+    except ValueError:
+        return {"ok": False, "refused": "bad_request"}
+    try:
+        r = ask(text, today)
+    except Exception:  # noqa: BLE001 - a helper bug is said plainly, never a guess
+        return {"ok": False, "refused": "failed"}
+    if r.get("kind") == "unknown":
+        return {"ok": False, "refused": "unknown", "note": r.get("note", "")}
+    return {"ok": True, "kind": r.get("kind", ""), "answer": r.get("answer", ""), "note": r.get("note", ""),
+            "value": _plain(r.get("value"))}
+
+
+def _plain(v):
+    """Exact values as JSON: a date as YYYY-MM-DD, a Fraction as "a/b" (or a whole number), a Decimal as text."""
+    if v is None or isinstance(v, (bool, int, str)):
+        return v
+    if isinstance(v, date):
+        return v.isoformat()
+    if isinstance(v, dict):
+        return {str(k): _plain(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_plain(x) for x in v]
+    return str(v)
+
+
+def main() -> None:
+    """One JSON request per line on stdin -> one JSON result per line on stdout (like maths/solver.py)."""
+    import sys
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            req = json.loads(line)
+            if not isinstance(req, dict):
+                raise ValueError
+        except ValueError:
+            print(json.dumps({"ok": False, "refused": "bad_request"}), flush=True)
+            continue
+        print(json.dumps(run(req), ensure_ascii=False), flush=True)
+
+
+if __name__ == "__main__":
+    main()

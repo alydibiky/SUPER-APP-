@@ -16,6 +16,7 @@ const keepTogether = (out: string) => out.split(" ; ").map((a) => a.replace(/ /g
 /** "Working" line while the tool runs (phase "call"). */
 export function toolWorkingLine(lang: Lang, n: ToolNote): string {
   if (n.tool === "maths") return t(lang, "tools.maths.working", { input: LTR(short(n.input)) });
+  if (n.tool === "calc") return t(lang, "tools.calc.working", { input: AUTO(short(n.input, 80)) });
   if (n.tool === "remember") return t(lang, "tools.remember.working");
   if (n.tool === "forget") return t(lang, "tools.forget.working", { what: AUTO(short(n.input, 60)) });
   if (n.tool === "recall") return t(lang, "tools.recall.working", { query: AUTO(short(n.input, 60)) });
@@ -32,6 +33,11 @@ export function toolDoneLine(lang: Lang, n: ToolNote): string {
     const line = t(lang, "tools.maths.done", { input: LTR(short(n.input)), output: LTR(keepTogether(short(n.output, 200))) });
     const tags = [n.checked ? t(lang, "tools.maths.checked") : "", n.kind === "approximate" ? t(lang, "tools.maths.approx") : ""].filter(Boolean);
     return tags.length ? line + " · " + tags.join(" · ") : line;
+  }
+  if (n.tool === "calc") {
+    // Task 28: the exact answer from calc.py (units, Egypt working days, EGP money); an unknown one is said plainly
+    if (!n.ok) return t(lang, n.output === "unknown" ? "tools.calc.unknown" : "tools.calc.failed", { input: AUTO(short(n.input, 80)) });
+    return t(lang, "tools.calc.done", { output: AUTO(short(n.output, 200)) }) + " · " + t(lang, "tools.maths.checked");
   }
   if (n.tool === "remember") {
     const group = t(lang, ("tools.group." + (GROUPS.includes(n.group ?? "") ? n.group : "other")) as Key);
