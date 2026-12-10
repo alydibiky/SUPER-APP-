@@ -15,7 +15,7 @@ the coordinator was refused by the permission check, so it's written here.)
 
 | Task | Status | What is happening / latest numbers |
 |---|---|---|
-| 25 Picture model | ⏳ working | measuring: Qwen3-VL-2B on picture 16/30 (slow: the CPU is shared with the Windows Python sweep) |
+| 25 Picture model | ⏳ working | Qwen3-VL-2B: 20/30 right; now Qwen3-VL-4B on the quiet machine (22/30) |
 | 26 Android share | ⚠ partly | code + tests done: 30,000 inboxes 0 wrong, 3/3 broken versions caught; the Kotlin share sheet only testable on the real phone; phone screen not built (needs mock-up) |
 | 27 Maths strength | ✅ done | solver 99.53 % / held-out 99.42 % / all-HARD 99.35 %; only (1+a/x)^x at ∞ fails (its own check hangs): fix proposed |
 | 28 Calc tools | ✅ done | calc.py + test: 10,000 held-out 0 wrong, shapes 97 %, 5 broken versions caught |
