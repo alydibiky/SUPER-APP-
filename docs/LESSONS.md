@@ -6025,3 +6025,33 @@ skipping Fridays and Saturdays. (Answers: 14,250.00 EGP; Wednesday 2026-12-23.)
    copies no longer agree? Put it back.
 6. **Terms:** destination / المكان اللي رايحله · notification / إشعار · biometric unlock / فتح ببصمة الصباع ·
    lock screen / شاشة القفل · generator / مولّد حالات عشوائية.
+
+## Lesson 137 — 3.5 means three and a half, exactly (٣٫٥ يعني تلاتة ونص بالظبط)
+1. **What and why.** Ali's PX13 (2026-12-10): "whats 777 times 276 divided by 3.5" showed
+   "61272.0000000000 , ≈ 61272.0000000000 · Approximate", and "I understood" showed the result, not the question.
+   Everyday picture: a cashier who rounds 3.50 EGP to "about 3.4999999" and then tells you the bill is "roughly" right.
+   A computer decimal (a *float*) is a close guess, not the exact number. Now every decimal Ali types is read as the exact
+   fraction it is (3.5 = 7/2), so 777 × 276 ÷ 3.5 is **exactly 61,272**; "I understood" shows his sum as he typed it; and
+   a result that ends comes back as a decimal (0.1 + 0.2 = 0.3, not 3/10). In the screen the number is grouped: 61,272.
+   The same test found a second real bug: an exact fraction was "simplified" by `nsimplify` into a string of roots.
+2. **Key code (solver.py):**
+   ```python
+   transformations=standard_transformations + (..., rationalize)   # "3.5" is read as 7/2, never 3.4999…
+   v = f        # an exact fraction stays as it is (nsimplify turned 498380/9333 into roots)
+   typed = ... tidy(req["expr"]) ...       # "I understood" = Ali's own sum, only × ÷ and spaces tidied
+   shown = _decimal(exact) or show(exact)  # 25/4 → "6.25" when Ali typed decimals; 1/3 stays 1/3
+   ```
+3. **Safety.** Money and measurements must be exact: a float can be off in the 15th digit and then show "≈" on a sum
+   that is exact. Python's own `Fraction` (not SymPy) is the test's oracle, so the checker and the checked can't share a
+   mistake. Nothing else changes: unknown letters, dangerous words and too-big powers are still refused first.
+4. **How it looks.** Before: "61272.0000000000 , ≈ 61272.0000000000 / Approximate: shown as a decimal ≈". After:
+   "I understood: 777 × 276 ÷ 3.5" / **61,272** / "Exact · ✓ checked".
+5. **Practice.** Ask the maths tool "12.5 * 8 / 0.25". Work it out first by hand. (400.)
+6. **Terms.** float / رقم عشري تقريبي في الكمبيوتر · fraction / كسر · exact / مظبوط بالظبط · terminating decimal /
+   كسر عشري بيخلص (زي 6.25) · oracle / الحَكَم اللي بنقارن بيه.
+- **Also in this change — the typing box like Claude:** the messages scrolled *under* the search bar and the typing box
+  and showed through (the strip behind them had no background). Now `.composewrap` is a near-solid strip across the whole
+  chat width with a 14 px fade at its top, and it reaches the bottom edge. `shot_scroll.cjs` checks that no message shows
+  through at 3 points and that the strip reaches the bottom (it caught an 8 px gap on the phone, fixed).
+- **Tests:** `test_solver.py::test_decimals` (2,500 every run; 10,000 + 10,000 held-out + 10,000 fresh: 0 wrong; the
+  old code fails 2,500 of 2,500), `tests/mathsText.test.ts` (61,272; grouping never after the point or inside algebra).
