@@ -93,6 +93,12 @@ export function codeAskLine(lang: Lang, a: CodeAsk): string {
 export const codeAskFiles = (a: CodeAsk) => a.files.map(([name, size]) => `${LTR(name)} · ${size < 1024 ? size + " B" : Math.round(size / 1024) + " KB"}`);
 
 /** "Undo" is offered only for a fact that was newly saved in this answer and not undone yet. */
+/** Folding like Claude (Ali 2026-12-10): when the answer is done its step lines fold into "✓ N steps", but a step whose
+ *  result Ali reads or presses stays in sight: a made file, a maths card, his own file, Excel places with Open, code and
+ *  its output, an Undo, and any step that went wrong. */
+export const keepsInSight = (n: ToolNote) =>
+  !n.ok || (n.tool === "make_file" && !!n.file && !!n.file.path) || (n.tool === "maths" && !!n.maths) || (n.tool === "own_file" && !!n.own)
+  || n.tool === "excel_folder" || !!n.code || canUndo(n);
 export const canUndo = (n: ToolNote) => (n.tool === "save_assistant" && n.output === "saved" && !!n.group) || (n.tool === "remember" && n.output === "saved" && typeof n.memory_id === "number") || (n.tool === "forget" && n.output === "forgot" && (n.forgot?.length ?? 0) > 0);
 
 /** Code's check of the answer's numbers against the tools' results (AI1). "" = nothing to show

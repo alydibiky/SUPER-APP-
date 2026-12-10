@@ -89,6 +89,8 @@ export function usedSkills(steps: SkillStep[] | undefined): string[] {
 export const skippedSkills = (steps: SkillStep[] | undefined) => (steps ?? []).filter((s) => s.step === "skipped").map((s) => s.name);
 
 /** SK-U3: the folded steps line: "✓ 3 steps" when done, "Working: 2 steps so far" while it works. */
+/** How many steps fold under "✓ N steps": every skill and tool step of the answer (0 = no box). */
+export const stepCount = (skills?: unknown[] | null, tools?: unknown[] | null) => (skills?.length ?? 0) + (tools?.length ?? 0);
 export const stepsSummary = (lang: Lang, n: number, done: boolean) => t(lang, done ? "skills.steps.done" : "skills.steps.working", { n: localDigits(lang, String(n)) });
 
 /** SP2 About: where it came from. */

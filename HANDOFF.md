@@ -15,6 +15,19 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-10 (56) — Claude-like Skills on main; every answer folds its steps; Change colour on main
+- **Done:** merged helper/skills-screen (SK-U1..U6: same SKILL.md as Claude, AI sees only names + descriptions and opens
+  a skill with read_skill, programs only after Ali's OK in the code box, grouped cards + skill page + "+ Add skill" menu,
+  chip + Not this skill). Ali: "fold every answer like claude" → any finished answer folds its steps into "✓ N steps";
+  results he reads or presses stay in sight (`keepsInSight`, toolsText.ts). First try hid them and broke 6 screen
+  checks; fixed; all 10 chat screen checks pass. Fixed tests/host.rs: it builds fake_llama with --target-dir where it
+  looks for it. Merged helper/hs2-hs5 Change colour (Windows run 48524824579 green).
+  Tests: engine 198/0, desktop 313/0, vitest 408 passed / 1 skipped, tsc clean. Lesson 111.
+- **Not done:** support helper + Attune link (helper branch helper/attune-support, stopped by the usage limit,
+  resumes after reset). Tasks 25, 29, 32 (helper/tasks-25-32, same). Not tried on the PX13 with real models.
+- **Next step:** resume both helpers; merge after full tests; watch the Windows build; installer link to Ali.
+- **Lesson:** Lesson 111 — Skills like Claude, and answers that fold their steps.
+
 ### 2026-12-10 (55) — Helper's finished work merged into main (Ali: "Take the things that the helper finished and merge it to main")
 - **Merged:** `helper/tasks-33-36` (Phase 3: Attune link options page, Attune auto-tester probe, Gmail support-agent options
   page, the "always goes to Ali" checker `app/sidecar/support/`) and `helper/hs2-hs5` (includes `helper/pdf-handwriting`:

@@ -5276,3 +5276,33 @@ And `ink.ts`: `inkRetryMs("busy", 0)` → 5000 ms; `"no_model"`, `"cant_read"`, 
 - field (one named value in a record) / خانة
 - retry with back-off (wait longer each time) / تعيد المحاولة وتستنى أكتر كل مرة
 - allow-list (only known values pass) / قايمة المسموح بس
+
+## Lesson 111 — Skills like Claude, and answers that fold their steps (مهارات زي Claude، وإجابات بتطوي خطواتها)
+
+1. **What we built and why.** Analogy: a kitchen with recipe cards in a drawer. The cook reads only the card titles
+   until a dish needs one, then pulls out that card. A skill is such a card: a folder with `SKILL.md` (name, one-line
+   description, then the steps), in the same format Claude uses, so the same card works in both. The AI now sees only
+   the names and descriptions; when a skill fits, it opens it with the `read_skill` tool. The Skills screen shows the
+   cards in groups (Work · Papers · Learning · Other) with on/off switches, a page per skill (About · Used in · File),
+   and one "+ Add skill" menu. Under an answer: the skill chip and "Not this skill". Ali also asked (2026-12-10)
+   "fold every answer like claude": when any answer is done, its steps fold into one "✓ N steps" line.
+2. **Key code** (`src/toolsText.ts`, the one place that decides what stays in sight):
+   ```ts
+   export const keepsInSight = (n: ToolNote) =>
+     !n.ok                                              // something went wrong: never hidden
+     || (n.tool === "make_file" && !!n.file?.path)       // a made file card (open it)
+     || (n.tool === "maths" && !!n.maths)                // the maths card (checked answer)
+     || (n.tool === "own_file" && !!n.own)               // a copy of Ali's own file
+     || n.tool === "excel_folder" || !!n.code             // Excel places with Open; code and its output
+     || canUndo(n);                                      // an Undo button
+   ```
+   Everything else (plain step lines) goes inside `<details>` with the summary "✓ N steps".
+3. **Safety:** a skill's program never runs by itself: Ali is asked first and it runs only in the code box. A made-up
+   or switched-off skill name, or a path outside the skill's folder, is refused by code. Removing a skill moves it to a
+   trash, never deletes it. Folding never hides a mistake, a file, a checked number or a button Ali must press: the
+   first try hid them and 6 screen checks failed, so the rule above was added and all 10 checks pass again.
+4. **How it looks:** `docs/img/skills_list_light_1280.png`, `skills_page_*`, `skills_chip_*`, `skills_steps_*` (+ dark, 390).
+5. **Practice task:** in `tests/stepsFold.test.ts`, add a case: a `calc` step that worked. Should it fold? Run
+   `npx vitest run tests/stepsFold.test.ts` to see if you were right.
+6. **Terms:** skill / مهارة (كارت وصفة) · progressive disclosure / بنوري الحاجة بس لما تلزم · fold / نطوي ·
+   in sight / قدام عينك · trash / سلة المهملات.
