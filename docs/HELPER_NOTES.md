@@ -15,7 +15,7 @@ the coordinator was refused by the permission check, so it's written here.)
 
 | Task | Status | What is happening / latest numbers |
 |---|---|---|
-| 25 Picture model | ⏳ working | 2B 20/30 (8.7 s), 4B 18, SmolVLM2 15, InternVL3 14 (before re-grade of number words); 8B running 12/30 |
+| 25 Picture model | ✅ done | Recommended Qwen3-VL-8B (f982a07…): 28/30, Arabic 8/10; 2B 20, 4B 18, InternVL3 16, SmolVLM2 15 |
 | 26 Android share | ⚠ partly | code + tests done: 30,000 inboxes 0 wrong, 3/3 broken versions caught; the Kotlin share sheet only testable on the real phone; phone screen not built (needs mock-up) |
 | 27 Maths strength | ✅ done | solver 99.53 % / held-out 99.42 % / all-HARD 99.35 %; only (1+a/x)^x at ∞ fails (its own check hangs): fix proposed |
 | 28 Calc tools | ✅ done | calc.py + test: 10,000 held-out 0 wrong, shapes 97 %, 5 broken versions caught |
@@ -23,6 +23,76 @@ the coordinator was refused by the permission check, so it's written here.)
 | 30 Memory probe | ✅ done | memory_probe.rs: 40,000 machines incl. held-out 0 wrong, 45/46 shapes, 3 broken versions caught |
 | 31 Skills options page | ✅ done | mockups/skills_options.html: 16 options, 7/7 checks, 0 errors at 1280/390 light+dark (not published) |
 | 32 Windows sweep | ⏳ working | Python under cp1252 + -X utf8: all pass except the known bug test; test_library started its child without -X utf8 (test rule, fixed); office_pages re-run pending |
+
+## Task 25 — The picture model for "Ask about it" (`helper/tasks-25-32`, 2026-12-10) — ✅ done (research + measure; nothing in the app)
+
+**How it was measured:**
+- llama.cpp `3a4d30417d94d6856b60ea3fcf9d4817dd512c58` (9 Dec 2026), built for CPU here.
+- `llama-server` with `--mmproj`, 4 threads, `-c 8192`, temperature 0.
+- **30 test pictures made for this test (CC0, no outside images)**, by `scripts/picture_model/make_pictures.cjs`
+  (Playwright + the app's own IBM Plex fonts):
+  - 8 English plates and tags: Liebherr/Tadano plates, a load chart, SWL, WLL, axle load, wire rope, a gauge;
+  - 10 Arabic papers: invoice, sign, letter date, quote, delivery note, card, permit, table, VAT, address;
+  - 6 mixed: bilingual invoice, receipt, card, quantities to add, road sign, spec sheet;
+  - 6 scenes: count trucks / hard hats / cones, crane colour, sign shape, clock.
+- Half the questions are in Egyptian Arabic.
+- Runner + grader: `scripts/picture_model/run_models.py`. Numbers are compared as numbers (12,000 = ١٢٬٠٠٠), with
+  Arabic letter forms folded. Answers and timings: `scripts/picture_model/results.json`; the questions:
+  `scripts/picture_model/qa.json`.
+- Each model was downloaded pinned to its commit, measured, then **deleted** (nothing on Ali's devices).
+
+| Model (Q4_K_M + mmproj Q8_0) | Licence | Download Q4 / Q8 (+ mmproj) | Peak memory at Q4 (CPU) | Right /30 | EN /8 | **AR /10** | Mixed /6 | Scenes /6 | s / picture (median, CPU) |
+|---|---|---|---|---|---|---|---|---|---|
+| **Qwen3-VL-8B-Instruct** ⭐ | Apache-2.0 | 5.03 / 8.71 GB (+0.75) | 11.0 GB | **28** | 8 | **8** | 6 | 6 | 36.8 |
+| Qwen3-VL-2B-Instruct | Apache-2.0 | 1.11 / 1.83 GB (+0.45) | 5.3 GB | 20 | 7 | 4 | 6 | 3 | 8.7 |
+| Qwen3-VL-4B-Instruct | Apache-2.0 | 2.50 / 4.28 GB (+0.45) | 8.7 GB | 18 | 7 | 1 | 6 | 4 | 21.2 |
+| InternVL3-2B-Instruct | Apache-2.0 (ggml-org tag; its language part is Qwen2.5, Apache) | 1.12 / 1.89 GB (+0.34) | 3.8 GB | 16 | 7 | 0 | 5 | 4 | 21.4 |
+| SmolVLM2-2.2B-Instruct | Apache-2.0 | 1.11 / 1.93 GB (+0.59) | 6.6 GB | 15 | 6 | 0 | 6 | 3 | 31.6 |
+
+**About these numbers:**
+- **Memory at Q8** was not measured. Estimate: Q8 file + mmproj + ~2 GB (about 11.5 GB for the 8B).
+- **Speeds are CPU-only on this 4-core box.** They were partly shared with other work: 2B, 4B and 8B ran on a quiet
+  machine; SmolVLM2 and InternVL3 did not. On the PX13's GPU they will be several times faster; measure there.
+
+**Recommended: Qwen3-VL-8B-Instruct.** It is the only one that reads Arabic papers well (8/10, against 4/10 for the
+next best), and it got every English plate, every mixed paper and every scene right.
+- **Repo** `Qwen/Qwen3-VL-8B-Instruct-GGUF`, **commit `f982a07559d4a2f6c8744d840bf6fccab30eea96`**.
+- **Files:** `Qwen3VL-8B-Instruct-Q4_K_M.gguf` (5,027,784,800 bytes) + `mmproj-Qwen3VL-8B-Instruct-Q8_0.gguf` (752,289,728 bytes).
+- About 5.8 GB on disk and 11 GB in memory: small beside the 96 GB plan, so it can stay loaded next to the brain.
+- **Its 2 misses:** the sign "ممنوع الوقوف" (answered "فوقا"), and the phone ٠١٠٠٢٣٤٥٦٧٨ (one digit dropped).
+  - **Rule for the app:** a phone number, an amount or a permit number read from a picture is shown to Ali as
+    "read from the picture, check it", and amounts go through the calc checker (CLAUDE.md AI1).
+
+**Not measured, said openly:**
+- The app's own brain (B3 Qwen3.8-Flash-Next + vision, 84.5 GB) and Qwen4-35B-A3B + vision already read pictures, but
+  they are too big for this box. On the PX13, run the same 30 pictures through them (`run_models.py` with their files).
+  If the brain matches the 8B, "Ask about it" needs no extra model.
+- Gemma 3 4B was left out: custom "Gemma" licence. Qwen2.5-VL-3B was left out: its original licence is Qwen Research,
+  even though the ggml-org copy is tagged Apache.
+
+**Fixed in the measuring tools (said openly):**
+- The grader first wanted digits only, so InternVL3's right answers "three yellow hats" and "five traffic cones" were
+  marked wrong. Number words (English and Arabic, up to 10) now count, and all saved answers were re-graded
+  (InternVL3 14 → 16; no other model changed).
+- The first timings were taken while the machine was shared (66 s/picture for 2B); the 2B was re-timed on the quiet
+  machine (8.7 s).
+
+**Lesson — "Test the model on your own kind of pictures"**
+1. *Analogy:* hiring a driver: you test him on your own crane, on your own site, not on a brochure.
+   *Real:* scores on public tests don't say how a model reads an Egyptian invoice with Eastern digits, so we made 30 of
+   Ali's kinds of pictures with known answers.
+2. *Key code:*
+   ```python
+   def ok(answer, need):
+       a = norm(answer)                       # ٣١٣٬٧٤٥٫١٠ → 313745.10, أ/ا folded
+       nums = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", a)]
+       return all(float(t) in nums if t.replace(".", "").isdigit() else t in a for t in need)
+   ```
+3. *Safety:* nothing was downloaded to Ali's devices; every model was deleted after its test; numbers read from a
+   picture are always shown as "check it".
+4. *Looks like:* 8B → "شركة النيل للرافعات" ✓ · "15 December 2026" ✓ · "0102345678" ✗ (a digit dropped).
+5. *Practice:* add a picture of a real crane plate to `make_pictures.cjs` with its question and answer.
+6. *Terms:* vision model / موديل بيشوف الصور · mmproj / الجزء اللي بيقرا الصورة · ground truth / الإجابة الصح المعروفة.
 
 ## Task 26 — Phone: Android "Share › Super App" (`helper/tasks-25-32`, 2026-12-09) — ⚠ code + tests done; the phone part is untried
 
