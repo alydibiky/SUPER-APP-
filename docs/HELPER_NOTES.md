@@ -4,14 +4,98 @@ Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSO
 
 
 ## Attune link + support helper progress (live)
-Branch `helper/attune-support` (from `main` 0616208). Updated 2026-12-10.
-- Part 1 — support helper (SU-U1…U5): ✅ built (Rust cargo test still waiting for the shared build lock).
-  `app/sidecar/support/board.py` (rules first → no-reply → approved answer exact match → draft / hard), AS2 counter,
-  DS1 counts; `support_desk.rs` reads/sends Gmail only through Connections (`approve_by_rule` + `take_approval`);
-  board screen + phone chips + 08:00 card. 10,000 days + 4 held-out seeds: 0 failures, shapes 60–61 %; 10 broken
-  versions all caught. 2 real checker misses found by the board generator and fixed in rules.py ("الامييل", "a2fel el …").
-- Part 2 — Attune link (AT-U1…U6): ⏳ starting.
-- Tests before: vitest 394 passed (1 skipped); pytest support + probe 11 passed.
+Branch `helper/attune-support` (from `main` 0616208, main be33604 merged in). Updated 2026-12-10.
+- Part 1 — support helper (SU-U1…U5): ✅ built and tested.
+- Part 2 — Attune link (AT-U1…U6): ✅ built and tested (Super App side; Attune not changed).
+- Tests before → after: vitest 394 → 423 passed (1 skipped); pytest support + probe 11 → 21 passed;
+  phonelink 29 passed (incl. the new Attune channel + waiting list); desktop cargo: see the entry below.
+
+### Support helper + Attune link — entry for the main session to number (2026-12-10, branch `helper/attune-support`)
+**Done**
+- Support helper (Ali's IN2 + AS2 + DS1): `app/sidecar/support/board.py` is the one place that sorts: `rules.check`
+  first (always you → Needs you), no reply needed, an approved answer whose question is exactly the same after cleaning
+  (asks Send · Edit · Don't send until 20 OKs with no edit; then by itself only while Gmail sending is allowed and its
+  stop switch is off), otherwise a draft (hard → Needs you + Ask Claude). Drag rules: always you never to Answered /
+  No reply. DS1 counts raise if they don't add up. `support_desk.rs`: Gmail read only if Connections says reading is
+  allowed; every send = Connections' one approval for one exact email (`press_send`, or the new `approve_by_rule` for
+  the 20-OK answers) taken once; a failed send goes back to Drafts uncounted (`unsend`). Screen: Features → Support
+  helper (3 columns + folded No reply, drag, Move to… for keyboard/phone, chips on a phone-width window, approved answers
+  with stop switches); the 08:00 card on the main screen. Shipped in the Windows Python (`pack_python_windows.py`).
+- Attune link (W3 + H1 + P1 + A3): `app/phonelink/src/attune.rs` (v1 format, channel `superapp/attune/1` on the same
+  paired encrypted link; pairing only on the phone channel; phone waiting list + laptop seen ids), `attune_link.rs`
+  (rules: tasks by themselves/ask/off, money ask/off never by itself; receipts read from the OCR amount; sums checked
+  when the card is made, when Ali presses Send and before it goes; photo only with the tick; stop switch), wired into
+  the app's phone host. Settings → Attune link. Spec: `docs/ATTUNE_LINK.md`.
+
+**Numbers**
+| Generator | Days | Failures | Held-out | Shapes | Broken versions caught |
+|---|---|---|---|---|---|
+| support board (`test_board.py`) | 10,000 (32,414 emails) | 0 | 4 seeds × 10,000: 0 | 60–61 % | 10 of 10 |
+| Attune waiting list (`phonelink/tests/attune.rs`) | 10,000 | 0 | 1 seed × 10,000: 0 | 97 % | 2 of 2 |
+| Attune laptop side (`tests/attune_link.rs`) | 10,000 | 0 | 1 seed × 10,000: 0 | 100 % | 4 of 4 |
+| always-you checker, re-run after 2 fixes | 10,000 + 3 held-out | 0 misses | fresh seed 1110041: 0 misses, 0.3 % extras | 82 % | — |
+Unit runs keep 2,500 of each. Checker extras inside the board run: ~1.4 % of safe emails go to Ali (safe direction).
+
+**Found by the generators and fixed (in the shared place)**
+- rules.py missed "ازاي اغير الامييل" (letters swapped after Arabic variants) and "3ayez a2fel el aaawnt" (Arabizi
+  "close the …"): both now go to Ali; unit tests added. "a2fel el notification" is now an extra (safe direction).
+- board.py's greeting rule ate a question's first word ("مساء الخير كيف …" lost "كيف"): removed; greetings are now cut
+  only as a leading phrase.
+- attune_link.rs refused an over-budget card (left below zero, "-300.00") at Send: `budget_of` now reads a minus on
+  `left`; test added.
+- Generator fixes said openly: the checker's own generator sometimes asks one of our approved questions word for word
+  (not "new"); "827,41" is unclear to the shared money reader (827.41 or 82,741?) so it asks — the reader is right.
+
+**Not done / waiting**
+- Gmail's real sign-in (Connections U9) is still not built, so `NoMail` is used: the board shows the example only in
+  the preview; in the app it says "Connect Gmail (reading only)". The model drafter is not wired: new questions wait in
+  Drafts with "Write a draft with the AI" (opens the Chat). Attune `ask_model` questions are stored, not yet answered.
+- The phone app's own copy of the ask card (the phone screen on the agreed page) is not built; the desktop section works
+  at 390 px. Attune's side is for the Attune team (`docs/ATTUNE_LINK.md`).
+- `scripts/test_pack_python_windows.py::test_real_lock_is_well_formed` fails on main already (fsrs + tzdata pinned in
+  requirements.txt with no Windows file in the lock, from 074bd65) — not from this branch.
+
+**Lesson A (LESSONS format) — the support board that knows when it may answer alone**
+1. *What and why:* like a new shop assistant: for the first 20 customers with the same question, the owner checks each
+   answer; after 20 with no correction the assistant may answer that exact question alone — but anything about money or
+   an angry customer always goes to the owner. One correction and the 20 start again.
+2. *Key code (board.py):*
+   ```python
+   v = rules.check(subject, body)             # 1. code first: money/privacy/account/angry
+   if v.to_ali: column = "needs_you"           #    nothing after this can change it
+   a = answer whose key == key(subject, body)  # 2. exact same question after cleaning
+   if may_go_alone(a, card, sending_on):       # ok >= 20, not stopped, sending allowed,
+       sent_by = "rule"                        #    and rules.check again (belt and braces)
+   if act == "send": a["ok"] += 1              # Ali's OK counts …
+   else: a["ok"] = 0                           # … one edit or Don't send resets to 0
+   ```
+3. *Safety:* money emails can't be answered alone (checked twice); sending still goes through Connections' one
+   approval for one exact email; a failed send isn't counted; emails stay in `support.json` on the laptop.
+4. *How it looks:* `docs/img/support_board_light_1280.png`, `support_board_dark_390.png`, `support_morning_dark_1280.png`.
+5. *Practice:* in `test_board.py`, change `TRUST = 20` to 19 in a copy of board.py and run the mutant test: watch it
+   catch the change. Then add one question of your own to `QS` in four forms.
+6. *Terms:* trust counter / عدّاد الثقة, exact match / تطابق حرفي, drag and drop / اسحب وافلت, mutation test / اختبار
+   نسخة مكسورة, held-out seed / بذرة جديدة ماشافهاش الكود.
+
+**Lesson B (LESSONS format) — sending money numbers to another app safely**
+1. *What and why:* like a cashier who adds the receipts before handing the envelope over, and the manager who adds
+   them again before signing: the Super App adds every budget's numbers in code, shows them to Ali, and adds them again
+   before anything goes to Attune, over the same locked phone line he already paired.
+2. *Key code (attune_link.rs):*
+   ```rust
+   let now = b.receipts.iter().try_fold(b.spent_before, |s, r| s.checked_add(r.1)); // whole piastres
+   let left = b.total - now;                         // total − spent now
+   if now != b.spent_now || left != b.left { Err(Mismatch { spent_now: now, left }) } // the model fixes it
+   // money is never approved by a rule:
+   if matches!(m.kind, Kind::Budget | Kind::Receipt) && m.approved_by != Some(ApprovedBy::Ali) { Err("money_needs_ali") }
+   ```
+3. *Safety:* amounts are integers (no 0.1 + 0.2 mistakes); "1.250" (unclear) is never guessed; the photo stays unless
+   ticked; one switch stops everything; only a paired phone gets an answer; each item is delivered once.
+4. *How it looks:* `docs/img/attune_link_light_1280.png`, `attune_budget_dark_390.png`, `attune_stopped_dark.png`.
+5. *Practice:* write three receipt amounts the way a shop would (one with Arabic digits, one with "ج.م"), call
+   `piastres()` on them in a small test, and check the sum by hand.
+6. *Terms:* piastre / قرش, integer / رقم صحيح, channel / قناة, idempotent (done once) / بيتعمل مرة واحدة بس, queue /
+   طابور, stop switch / مفتاح إيقاف.
 
 ## Progress — Tasks 33–36 (live)
 Branch `helper/tasks-33-36` (from `main` 74df098). Updated 2026-12-09.
