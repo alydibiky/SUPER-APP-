@@ -68,6 +68,8 @@ pub trait Host: Send + Sync + 'static {
     fn handle(&self, phone_id: &str, body: Value, parts: mpsc::UnboundedSender<Value>);
     /// Milliseconds since 1970 (tests pass a fixed clock).
     fn now_ms(&self) -> u64;
+    /// The Attune channel (AT-U2): one request from Attune on a paired phone, one answer. Off unless the app says so.
+    fn handle_attune(&self, _phone_id: &str, _body: Value) -> Value { serde_json::json!({ "refused": "attune_off" }) }
 }
 
 /// Shared between the listener and the app's screens.
@@ -80,11 +82,13 @@ pub struct State {
 struct Handler<H: Host> {
     state: Arc<State>,
     host: Arc<H>,
+    /// true on the Attune channel (`attune::ATTUNE_ALPN`): no pairing there, only requests from a paired phone
+    attune: bool,
 }
 
 // by hand: `derive` would ask the host itself to be copyable; only the shared pointers are copied
 impl<H: Host> Clone for Handler<H> {
-    fn clone(&self) -> Self { Handler { state: self.state.clone(), host: self.host.clone() } }
+    fn clone(&self) -> Self { Handler { state: self.state.clone(), host: self.host.clone(), attune: self.attune } }
 }
 
 impl<H: Host> std::fmt::Debug for Handler<H> {
@@ -113,7 +117,20 @@ impl<H: Host> ProtocolHandler for Handler<H> {
 impl<H: Host> Handler<H> {
     async fn one(&self, peer: [u8; 32], send: &mut SendStream, recv: &mut RecvStream) -> Result<(), String> {
         match read_msg(recv).await? {
-            Msg::Pair { name, qr, code, seal } => self.pair(peer, name, qr, code, seal, send, recv).await,
+            Msg::Pair { name, qr, code, seal } if !self.attune => self.pair(peer, name, qr, code, seal, send, recv).await,
+            Msg::Req { body } if self.attune => {
+                // AT-U2: only a phone Ali paired; Attune has no address of its own on the Wi-Fi
+                if !self.state.devices.lock().unwrap().is_paired(&peer) {
+                    return write_msg(send, &Msg::NotPaired).await;
+                }
+                let now = self.host.now_ms();
+                self.state.devices.lock().unwrap().seen(&peer, now);
+                let host = self.host.clone();
+                let id = pairing::hex(&peer);
+                let out = tokio::task::spawn_blocking(move || host.handle_attune(&id, body)).await.map_err(|e| e.to_string())?;
+                write_msg(send, &Msg::Part { body: out }).await?;
+                write_msg(send, &Msg::Done).await
+            }
             Msg::Req { body } => {
                 if !self.state.devices.lock().unwrap().is_paired(&peer) {
                     return write_msg(send, &Msg::NotPaired).await;
@@ -208,7 +225,10 @@ pub struct Laptop {
 impl Laptop {
     /// `ep` is a bound endpoint with `ALPN` in its list (see `laptop_endpoint`).
     pub fn start<H: Host>(ep: Endpoint, state: Arc<State>, host: Arc<H>) -> Laptop {
-        let router = Router::builder(ep).accept(ALPN, Handler { state: state.clone(), host }).spawn();
+        let router = Router::builder(ep)
+            .accept(ALPN, Handler { state: state.clone(), host: host.clone(), attune: false })
+            .accept(crate::attune::ATTUNE_ALPN, Handler { state: state.clone(), host, attune: true })
+            .spawn();
         Laptop { router, state }
     }
     pub fn addr(&self) -> EndpointAddr { self.router.endpoint().addr() }
@@ -228,7 +248,7 @@ impl Laptop {
 pub async fn laptop_endpoint(key: [u8; 32]) -> Result<Endpoint, String> {
     Endpoint::builder(iroh::endpoint::presets::N0)
         .secret_key(SecretKey::from_bytes(&key))
-        .alpns(vec![ALPN.to_vec()])
+        .alpns(vec![ALPN.to_vec(), crate::attune::ATTUNE_ALPN.to_vec()])
         .bind()
         .await
         .map_err(|e| e.to_string())
@@ -283,7 +303,16 @@ impl Phone {
     /// The same, and which way it went (U4): "wifi" = straight to the laptop on the home network,
     /// "tunnel" = away from home (through the relay, or straight over the internet).
     pub async fn request_on(&self, laptop: EndpointAddr, body: Value) -> Result<(Vec<Value>, &'static str), String> {
-        let conn = self.ep.connect(laptop, ALPN).await.map_err(|e| e.to_string())?;
+        self.request_alpn(laptop, ALPN, body).await
+    }
+
+    /// One request on the Attune channel (AT-U2), from Attune on this paired phone.
+    pub async fn attune(&self, laptop: EndpointAddr, body: Value) -> Result<Vec<Value>, String> {
+        self.request_alpn(laptop, crate::attune::ATTUNE_ALPN, body).await.map(|(out, _)| out)
+    }
+
+    async fn request_alpn(&self, laptop: EndpointAddr, alpn: &[u8], body: Value) -> Result<(Vec<Value>, &'static str), String> {
+        let conn = self.ep.connect(laptop, alpn).await.map_err(|e| e.to_string())?;
         let (mut s, mut r) = conn.open_bi().await.map_err(|e| e.to_string())?;
         write_msg(&mut s, &Msg::Req { body }).await?;
         let _ = s.finish();

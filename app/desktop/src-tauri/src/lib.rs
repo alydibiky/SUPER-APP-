@@ -37,6 +37,8 @@ pub mod phone_app;
 pub mod phone_inbox;
 pub mod shortcut;
 pub mod connections;
+pub mod support_desk;
+pub mod attune_link;
 pub mod action_gate;
 pub mod excel_folder;
 pub mod winname;
@@ -1425,6 +1427,12 @@ pub fn run() {
             shortcut_app::setup(app, recipe.clone(), data.clone());
             // Connections (Ali's OK U1–U9): which apps are connected, reading only or sending (always asks)
             app.manage(connections::ConnDesk::start(data.as_ref().map(|d| d.join("connections.json"))));
+            // the Attune link (Ali's AT-U1…U6): rules, ask cards, what waits for the phone to pull
+            app.manage(attune_link::AttuneDesk::open(data.as_ref().map(|d| d.join("attune.json"))));
+            // the support helper (Ali's SU-U1…U5): the board's state stays in the app's folder; Gmail only through Connections
+            if let Some(script) = support_desk::find_board(exe_dir.clone()) {
+                app.manage(support_desk::SupportDesk(support_desk::Support::new(code_tool::python(), script, data.as_ref().map(|d| d.join("support.json")))));
+            }
             {
                 // the phone's chats, voice notes (→ the Transcriber) and offline copy (chats + chosen libraries)
                 let pc = phone_app::PhoneChat::new(recipe.clone(), data.as_ref().map(|d| d.join("phone").join("asked.json")));
@@ -1602,6 +1610,15 @@ pub fn run() {
             excel_folder::excel_open,
             connections::connections_sending,
             connections::connections_disconnect,
+            support_desk::support_view,
+            support_desk::support_fetch,
+            support_desk::support_decide,
+            support_desk::support_move,
+            support_desk::support_stop,
+            support_desk::support_approve,
+            attune_link::attune_view,
+            attune_link::attune_rules,
+            attune_link::attune_answer,
             shortcut_app::shortcut_set,
             shortcut_app::shortcut_on,
             shortcut_app::shortcut_retry,

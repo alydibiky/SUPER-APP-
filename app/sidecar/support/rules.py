@@ -106,7 +106,7 @@ PHRASES = {
                 r"(someone|somebody|stranger).{0,30}(my|into) (account|phone|data)", r"two.?factor", r"third.?part(y|ies)", r"\blog(ged|ging)? ?(in|into|out)\b", r"\bsigned ?in\b", r"\bwho\b.{0,20}\b(see|access|read)\b", r"\b(stored|uploaded|upload|kept)\b.{0,30}\b(where|somewhere|server|servers|cloud|online)\b", r"\bwhere\b.{0,30}\b(stored|uploaded|kept|saved)\b", r"حد\s+(دخل|فتح|بيدخل|بيفتح)", r"\b(delete|erase|remove|wipe)\b.{0,25}\b(data|info)\b"],
     "account": [r"(delete|close|remove|cancel|deactivate|disable|terminate|merge|transfer|recover|restore|unlock) (my |the |our )?(whole )?(attune )?(account|profile)",
                 r"(change|update|edit) (my |the )?(email|e-mail|phone number|mobile number|username|name on)", r"(two|2|second|another) accounts?",
-                r"locked out", r"new (phone|device).{0,40}(lost|gone|missing|empty|disappear)", r"(changed|new|switched|replaced) (my )?(phone|phones|mobile|device)", r"(tasks|data|budgets|everything|lists?|notes|reminders|history)\s+(are |is |have |has |got |were )?(all )?(gone|disappeared|vanished|lost|deleted|missing)", r"(اغير|تغيير|غير|ابدل|اعدل|تعديل)\s+\S{0,6}(ايميل|ميل|ايمل)", r"(غيرت|جديد)\s+\S{0,3}(موبايل|تليفون)", r"\bsign ?up\b", r"(lost|lose) (all )?(my )?(data|tasks|budgets|everything)"],
+                r"locked out", r"new (phone|device).{0,40}(lost|gone|missing|empty|disappear)", r"(changed|new|switched|replaced) (my )?(phone|phones|mobile|device)", r"(tasks|data|budgets|everything|lists?|notes|reminders|history)\s+(are |is |have |has |got |were )?(all )?(gone|disappeared|vanished|lost|deleted|missing)", r"(اغير|تغيير|غير|ابدل|اعدل|تعديل)\s+\S{0,6}(ايميل|ميل|ايمل|مييل|اميل)", r"(غيرت|جديد)\s+\S{0,3}(موبايل|تليفون)", r"\bsign ?up\b", r"(lost|lose) (all )?(my )?(data|tasks|budgets|everything)"],
     "angry": [r"!{3,}", r"\?!|!\?", r"never (again|ever)", r"1 star", r"one star", r"(report|reporting) you", r"what the (hell|heck|f)",
               r"fed up", r"sick of", r"had enough", r"(fix|answer) (it|this|me) now", r"shame on", r"how dare", r"(not|n't) (happy|ok|acceptable|fair|satisfied)",
               r"consumer protection", r"give me my", r"(so|very|really) (bad|slow|annoying)", r"still (not|no|broken|waiting)", r"(third|3rd|fourth|4th|fifth|5th|10th) time",
@@ -132,7 +132,8 @@ ARABIZI = {
               r"\bel ?visa\b", r"\bkart\b", r"\bmagan(i|y|an)\b", r"\bbalash\b", r"\bgeneh\b|\bgneh\b|\bginey\w*"],
     "privacy": [r"\bba?ya?na?t\w*", r"\bdata (bta3t|bta3)\w*", r"\bm(e|a)?sa?7\w* (el )?data\b", r"\bpass\b", r"\bbas+word\w*",
                 r"\b(et|at)?ha?ke?r\w*", r"\b(et|at|it)?ha2+a?r\w*", r"\b7ad (d5al|dakhal|da5al|fata7)", r"\ba?dk?hol\b|\ba?d5ol\b", r"\bel ?code\b", r"\bm(e|a)?sh? 3a?r(e|a)?f a?d", r"\bdata\b.{0,12}(bta3t|beta3t|bta3ty|بتاعت)"],
-    "account": [r"\b7e?sa?b\w*", r"\bak+[aeiouw]{0,4}n?t\w*", r"\bel ?profile\b"],
+    # "a2fel el ..." (close the …) asks to close something of the account, whatever follows it (board generator, seed 9090039)
+    "account": [r"\b7e?sa?b\w*", r"\bak+[aeiouw]{0,4}n?t\w*", r"\bel ?profile\b", r"\ba?2fel (el ?)?\w+"],
     "angry": [r"\bzba?la\b", r"\bnas+a?b\w*", r"\bna?seb\b", r"\b7arame?y+a\b", r"\b7aram 3aleko\w*", r"\b(mo2?ref|araf|2araf)\b",
               r"\bfashal\w*|\bfa?shle?en\b", r"\b7asb(i|y)a? ?allah\b", r"\bmostafez\w*", r"\bza3la?n\w*", r"\bmed?ay2\w*",
               r"\bhashteki\b|\bhasht?ky\b", r"\bta?hreeg\b|\btahreg\b"],

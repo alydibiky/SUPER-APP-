@@ -538,6 +538,13 @@ impl Host for AppHost {
         }
     }
     fn now_ms(&self) -> u64 { now_ms() }
+    /// AT-U2: Attune's own channel on this paired phone → the Attune link's rules (attune_link.rs)
+    fn handle_attune(&self, _phone_id: &str, body: serde_json::Value) -> serde_json::Value {
+        match self.app.as_ref().and_then(|a| a.try_state::<crate::attune_link::AttuneDesk>()) {
+            Some(d) => d.with(|l| l.handle(&body)),
+            None => serde_json::json!({ "refused": "attune_off" }),
+        }
+    }
 }
 
 fn laptop_name() -> String {
