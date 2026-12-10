@@ -1,7 +1,7 @@
 // Settings → Attune link (AT-U1…AT-U6): the paired devices (remove with one tap), the stop switch, each rule, and the
 // ask cards ("Send to Attune? 1 of 4") with their numbers. Rust decides and checks; this screen shows and passes presses.
 import { useEffect, useState } from "react";
-import { addsUp, atAnswer, atRules, atView, money, piastres, type Ask, type AtView, type BudgetBody, type MoneyRule, type Rules, type TaskRule } from "./attune";
+import { addsUp, atAnswer, atRules, atView, money, onAtChanged, piastres, qState, type Ask, type AtQuestion, type AtView, type BudgetBody, type MoneyRule, type Rules, type TaskRule } from "./attune";
 import { phoneRemove, phoneView, type PhoneView } from "./phone";
 import { t, type Key, type Lang } from "./i18n";
 
@@ -36,11 +36,35 @@ export function AskCard({ lang, a, i, n, onAnswer }: { lang: Lang; a: Ask; i: nu
   );
 }
 
+/** The questions Attune asked the laptop's model, newest first, with a count. */
+export function AttuneQuestions({ lang, qs, answered, waiting }: { lang: Lang; qs: AtQuestion[]; answered: number; waiting: number }) {
+  return (
+    <div className="at-qs" data-testid="at-questions">
+      <h3>{t(lang, "at.q.title", { n: answered })}{waiting > 0 && <span className="chip work" style={{ marginInlineStart: 8 }}>{t(lang, "at.q.count", { n: waiting })}</span>}</h3>
+      <p className="mute small">{t(lang, "at.q.how")}</p>
+      {qs.length === 0 && <p className="mute small">{t(lang, "at.q.none")}</p>}
+      {qs.map((q) => {
+        const k = qState(q);
+        return (
+          <div className="at-q" key={q.id} data-testid={`at-q-${q.id}`} data-state={q.state}>
+            <div className="row"><b dir="auto">{q.question}</b><span className="grow" /><span className={"chip " + (k === "at.q.answered" ? "ok" : k === "at.q.failed" ? "warn" : "work")}>{t(lang, k)}</span></div>
+            {q.answer && <p dir="auto" className="mute small">{q.answer}</p>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function AttuneSection({ lang }: { lang: Lang }) {
   const [v, setV] = useState<AtView | null>(null);
   const [ph, setPh] = useState<PhoneView | null>(null);
   const [note, setNote] = useState("");
-  useEffect(() => { atView().then(setV).catch(() => {}); phoneView().then(setPh).catch(() => {}); }, []);
+  useEffect(() => {
+    atView().then(setV).catch(() => {}); phoneView().then(setPh).catch(() => {});
+    const off = onAtChanged(() => { atView().then(setV).catch(() => {}); });
+    return () => { off.then((f) => f()); };
+  }, []);
   if (!v) return null;
   const act = (p: Promise<AtView>) => p.then((x) => { setV(x); setNote(""); }).catch((e) => setNote(String(e) === "link_off" ? t(lang, "at.err.link_off") : String(e)));
   const set = (r: Partial<Rules>) => act(atRules({ ...v.rules, ...r }));
@@ -75,6 +99,7 @@ export function AttuneSection({ lang }: { lang: Lang }) {
       {note && <p className="warn small" role="status">{note}</p>}
       {a ? <AskCard key={a.msg.id} lang={lang} a={a} i={1} n={v.asks.length} onAnswer={(yes, photo) => act(atAnswer(a.msg.id, yes, photo))} /> : <p className="mute small" data-testid="at-none">{t(lang, "at.noAsks")}</p>}
       <p className="mute small" data-testid="at-waiting">{t(lang, "at.waiting", { n: v.ready, d: v.delivered })}</p>
+      <AttuneQuestions lang={lang} qs={v.questions ?? []} answered={v.answered ?? 0} waiting={v.waiting ?? 0} />
     </section>
   );
 }

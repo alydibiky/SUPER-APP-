@@ -3,13 +3,13 @@
 // board.py (through Rust); this screen only shows it and passes Ali's presses on.
 import { useEffect, useState } from "react";
 import { t, type Key, type Lang } from "./i18n";
-import { COLUMNS, TRUST, canMove, dayOf, morningDue, supApprove, supDecide, supFetch, supMove, supStop, supView, type Column, type SupAnswer, type SupCard, type SupView } from "./support";
+import { COLUMNS, TRUST, aiBusy, aiLine, canMove, dayOf, morningDue, onSupChanged, supApprove, supDecide, supDraft, supFetch, supMove, supOpen, supStop, supView, type Column, type SupAnswer, type SupCard, type SupView } from "./support";
 
 const errLine = (lang: Lang, e: unknown): string => {
   const why = String(e);
   const k = `sup.err.${why}` as Key;
   return k in { "sup.err.sending_off": 1, "sup.err.always_you": 1, "sup.err.already_sent": 1, "sup.err.already_answered": 1, "sup.err.empty": 1,
-    "sup.err.gmail_not_connected": 1, "sup.err.gmail_sign_in_not_built": 1, "sup.err.send_it_first": 1 } ? t(lang, k) : t(lang, "sup.err.other", { why });
+    "sup.err.gmail_not_connected": 1, "sup.err.gmail_sign_in_not_built": 1, "sup.err.send_it_first": 1, "sup.err.not_a_draft": 1 } ? t(lang, k) : t(lang, "sup.err.other", { why });
 };
 
 export function kindLine(lang: Lang, c: SupCard, answers: SupAnswer[]): string {
@@ -21,17 +21,24 @@ export function kindLine(lang: Lang, c: SupCard, answers: SupAnswer[]): string {
   return t(lang, `sup.kind.${c.kind}` as Key);
 }
 
-export function BoardCard({ lang, c, answers, onMove, onDecide, onAsk, onApprove }: {
+export function BoardCard({ lang, c, answers, onMove, onDecide, onAsk, onApprove, onOpen = () => {}, onDraft = () => {} }: {
   lang: Lang; c: SupCard; answers: SupAnswer[]; onMove: (to: Column) => void; onDecide: (act: "send" | "edit" | "dont", text: string | null) => void;
-  onAsk: () => void; onApprove: () => void;
+  onAsk: () => void; onApprove: () => void; onOpen?: () => void; onDraft?: () => void;
 }) {
   const [edit, setEdit] = useState<string | null>(null);
+  const [shown, setShown] = useState(false);
   const warn = c.kind === "always" || c.kind === "hard";
+  const ai = aiLine(c);
+  // opening the card (reading the email, or writing yourself) stops the AI on it
+  const open = () => { if (aiBusy(c)) onOpen(); };
   return (
     <article className={"sup-card" + (warn ? " warn" : "")} draggable onDragStart={(e) => { e.dataTransfer.setData("text/plain", c.id); e.dataTransfer.effectAllowed = "move"; }}
       data-testid={`sup-card-${c.id}`} data-kind={c.kind}>
       <div className="sup-top"><b dir="auto">{c.from}</b><span className={"chip " + (warn ? "warn" : c.column === "answered" ? "ok" : "calm")}>{kindLine(lang, c, answers)}</span></div>
-      <p dir="auto" className="sup-subj">{c.subject}</p>
+      <button className="sup-subj linkish" dir="auto" aria-expanded={shown} onClick={() => { setShown(!shown); if (!shown) open(); }} data-testid={`sup-open-${c.id}`}>{c.subject}</button>
+      {shown && <p dir="auto" className="small sup-body" data-testid={`sup-body-${c.id}`}>{c.body}</p>}
+      {ai && <p className={"small sup-ai " + (ai.key === "sup.ai.needs_you" ? "warn" : ai.key === "sup.ai.done" ? "mute" : "work")} role="status" data-testid={`sup-ai-${c.id}`} data-state={c.ai?.state}>
+        {ai.key === "sup.ai.writing" && <span className="sup-dot" aria-hidden="true" />}{t(lang, ai.key, { why: ai.why ?? "" })}</p>}
       {c.column === "drafts" && c.draft && edit === null && <p dir="auto" className="mute small sup-draft">{c.draft}</p>}
       {edit !== null && (
         <div className="sup-edit">
@@ -49,7 +56,8 @@ export function BoardCard({ lang, c, answers, onMove, onDecide, onAsk, onApprove
             <button className="ghost" onClick={() => setEdit(c.draft)} data-testid={`sup-edit-${c.id}`}>{t(lang, "sup.edit")}</button>
             <button className="ghost" onClick={() => onDecide("dont", null)} data-testid={`sup-dont-${c.id}`}>{t(lang, "sup.dont")}</button>
           </>}
-          {c.column === "drafts" && !c.draft && c.kind !== "always" && <button className="ghost" onClick={onAsk}>{t(lang, "sup.writeDraft")}</button>}
+          {c.column === "drafts" && !c.draft && c.kind !== "always" && !aiBusy(c) && <button className="ghost" onClick={onDraft} data-testid={`sup-draft-${c.id}`}>{t(lang, "sup.writeDraft")}</button>}
+          {c.column === "drafts" && !c.draft && c.kind !== "always" && <button className="ghost" onClick={() => { open(); setEdit(""); }} data-testid={`sup-myself-${c.id}`}>{t(lang, "sup.myself")}</button>}
           {c.column === "needs_you" && c.ask_claude && <button className="ghost" onClick={onAsk} data-testid={`sup-ask-${c.id}`}>{t(lang, "sup.askClaude")}</button>}
           {(c.column === "needs_you" || (c.column === "drafts" && c.kind === "always")) && <button className="ghost" onClick={() => setEdit("")} data-testid={`sup-write-${c.id}`}>{t(lang, "sup.write")}</button>}
           {c.column === "answered" && c.sent_by === "ali" && !c.answer && c.kind !== "always" && <button className="ghost" onClick={onApprove}>{t(lang, "sup.approve")}</button>}
@@ -70,7 +78,12 @@ export function SupportScreen({ lang, onAsk }: { lang: Lang; onAsk: (text: strin
   const [over, setOver] = useState<Column | null>(null);
   const today = dayOf(new Date());
   const load = () => supView(today).then(setV).catch((e) => setNote(errLine(lang, e)));
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    // the laptop's model finished a draft: show it
+    const off = onSupChanged(() => { load(); });
+    return () => { off.then((f) => f()); };
+  }, []);
   const act = (p: Promise<unknown>, ok = "") => p.then(() => { setNote(ok); return load(); }).catch((e) => setNote(errLine(lang, e)));
   if (!v) return <p className="mute">…</p>;
   const by = (c: Column) => v.cards.filter((x) => x.column === c);
@@ -89,7 +102,8 @@ export function SupportScreen({ lang, onAsk }: { lang: Lang; onAsk: (text: strin
       {by(c).length === 0 && <p className="mute small">{t(lang, "sup.empty")}</p>}
       {by(c).map((x) => (
         <BoardCard key={x.id} lang={lang} c={x} answers={v.answers} onMove={(to) => drop(to, x.id)} onDecide={(a, text) => act(supDecide(x.id, a, text, today))}
-          onAsk={() => onAsk(`${x.from}: ${x.subject}\n\n${x.body}`)} onApprove={() => act(supApprove(x.id, x.subject))} />
+          onAsk={() => onAsk(`${x.from}: ${x.subject}\n\n${x.body}`)} onApprove={() => act(supApprove(x.id, x.subject))}
+          onOpen={() => act(supOpen(x.id))} onDraft={() => act(supDraft(x.id), t(lang, "sup.queuedNote"))} />
       ))}
     </section>
   );

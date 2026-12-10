@@ -3,6 +3,7 @@
 // sends Gmail only through Connections. This file only talks to them. Outside the app (preview, tests) it shows the
 // agreed page's example: 40 emails yesterday = 14 answered + 11 drafts + 9 always you + 2 hard + 4 no reply.
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { inTauri } from "./engine";
 
 export type Column = "needs_you" | "drafts" | "answered" | "no_reply";
@@ -12,7 +13,23 @@ export interface SupCard {
   id: string; from: string; subject: string; body: string; at: string; column: Column; kind: Kind;
   reasons: string[]; evidence: string[]; answer: string | null; draft: string; sent_by: "ali" | "rule" | null;
   sent_text: string; ask_claude: boolean; trust: number | null;
+  /** drafts by the laptop's model (board.py draft_next … draft_done); null: not for the AI */
+  ai?: AiDraft | null;
 }
+export type AiState = "queued" | "writing" | "done" | "needs_you" | "hard" | "stopped";
+export interface AiDraft { state: AiState; tries: number; reason: string }
+
+/** What the card says about the AI's draft (null: nothing to say). The AI never sends: Send stays Ali's press. */
+export function aiLine(c: SupCard): { key: "sup.ai.queued" | "sup.ai.writing" | "sup.ai.done" | "sup.ai.needs_you"; why?: string } | null {
+  if (c.column !== "drafts" || !c.ai || c.sent_by) return null;
+  if (c.ai.state === "queued") return { key: "sup.ai.queued" };
+  if (c.ai.state === "writing") return { key: "sup.ai.writing" };
+  if (c.ai.state === "done" && c.draft) return { key: "sup.ai.done" };
+  if (c.ai.state === "needs_you") return { key: "sup.ai.needs_you", why: c.ai.reason };
+  return null;
+}
+/** The AI is on this card now (queued or writing): opening it stops the AI. */
+export const aiBusy = (c: SupCard) => !!c.ai && (c.ai.state === "queued" || c.ai.state === "writing");
 export interface SupAnswer { id: string; name: string; text: string; keys: string[]; ok: number; alone: number; stopped: boolean }
 export interface Counts { answered: number; drafts: number; always: number; hard: number; no_reply: number; emails: number }
 export interface Summary { day: string; counts: Counts; waiting: { id: string; from: string; subject: string; column: Column }[]; auto: number }
@@ -70,11 +87,26 @@ function previewCards(): SupCard[] {
   c.push(mk(i++, nm(), "The widget shows yesterday's tasks after midnight", "needs_you", "hard", { ask_claude: true }));
   c.push(mk(i++, nm(), "Sync between my two phones skips some reminders", "needs_you", "hard", { ask_claude: true }));
   // Drafts: 11
-  c.push(mk(i++, "Omar H.", "The budget screen is empty after the update", "drafts", "draft", { draft: "Sorry about that, Omar. Please pull down on the budget screen to refresh it; your budgets are safe." }));
+  c.push(mk(i++, "Omar H.", "The budget screen is empty after the update", "drafts", "draft", { draft: "Sorry about that, Omar. Please pull down on the budget screen to refresh it; your budgets are safe.", ai: { state: "done", tries: 1, reason: "" } }));
   c.push(mk(i++, nm(), "How do I turn on dark mode?", "drafts", "approved", { answer: "a2", trust: 12, draft: "Settings → Look → Dark. It follows your phone if you choose Automatic." }));
   const drafts = ["Can I share a list with my wife?", "Where is the weekly habits chart?", "ازاي اضيف ليستة جديدة؟", "Does the widget work on Android 14?",
     "Can I set a reminder 2 days before a task?", "Is there a Turkish version?", "How do I change the first day of the week?", "ممكن اغير لون التطبيق؟", "Can I export my tasks to Excel?"];
-  for (const s of drafts) c.push(mk(i++, nm(), s, "drafts", "draft", { draft: "Thanks for asking! " }));
+  // the AI's drafts (checked by code before Ali sees them): one being written, one waiting for a free laptop, one
+  // that failed the check twice, the rest written and checked
+  const ai = (state: AiState, reason = ""): AiDraft => ({ state, tries: state === "needs_you" ? 2 : 1, reason });
+  const aiDrafts: [string, AiDraft, string][] = [
+    ["Can I share a list with my wife?", ai("writing"), ""],
+    ["Where is the weekly habits chart?", ai("done"), "The weekly chart is under Habits, then Week. 🙂"],
+    ["ازاي اضيف ليستة جديدة؟", ai("done"), "دوس على + تحت، وبعدين ليستة جديدة."],
+    ["Does the widget work on Android 14?", ai("needs_you", "it wrote numbers that are not in the email (15)"), ""],
+    ["Can I set a reminder 2 days before a task?", ai("queued"), ""],
+    ["Is there a Turkish version?", ai("done"), "Not yet. Attune is in English and Arabic for now; we'll tell you when Turkish comes."],
+    ["How do I change the first day of the week?", ai("done"), "Open Settings, then Calendar, then First day of the week."],
+    ["ممكن اغير لون التطبيق؟", ai("done"), "أيوه، من الإعدادات ← المظهر تقدر تختار اللون."],
+    ["Can I export my tasks to Excel?", ai("queued"), ""],
+  ];
+  if (aiDrafts.length !== drafts.length) throw new Error("preview drafts");
+  for (const [s, a, d] of aiDrafts) c.push(mk(i++, nm(), s, "drafts", "draft", { draft: d, ai: a }));
   // Answered: 14 (1 approved by Ali, 13 more)
   c.push(mk(i++, "Sara M.", "How do I move a task to tomorrow?", "answered", "approved", { answer: "a1", trust: 7, sent_by: "ali", sent_text: "Press and hold the task, then choose Tomorrow." }));
   // 5 answered with the approved "Add a list" (same question), 8 answered by Ali from a draft
@@ -121,6 +153,25 @@ export async function supDecide(id: string, act: "send" | "edit" | "dont", text:
   const a = preview().answers.find((x) => x.id === c.answer);
   if (act === "dont") { if (a) a.ok = 0; c.column = "needs_you"; c.draft = ""; if (c.kind !== "always" && c.kind !== "hard") c.kind = "ali"; return; }
   throw "sending_off"; // the example's Gmail is reading only (as on the agreed page)
+}
+/** The laptop's model finished a draft (Rust says so): the board loads again. */
+export async function onSupChanged(cb: () => void): Promise<() => void> {
+  if (inTauri()) return listen("support_changed", () => cb());
+  return () => {};
+}
+/** Ali opened a card: the AI stops writing it (he writes it, or asks again with "Write a draft with the AI"). */
+export async function supOpen(id: string): Promise<void> {
+  if (inTauri()) { await invoke("support_open", { id }); return; }
+  const c = preview().cards.find((x) => x.id === id);
+  if (c && aiBusy(c)) c.ai = { ...c.ai!, state: "stopped" };
+}
+/** "Write a draft with the AI": queued; the laptop's model writes it when the engine is free. */
+export async function supDraft(id: string): Promise<void> {
+  if (inTauri()) { await invoke("support_draft", { id }); return; }
+  const c = preview().cards.find((x) => x.id === id);
+  if (!c || c.column !== "drafts" || c.kind !== "draft") throw "not_a_draft";
+  c.ai = { state: "queued", tries: 0, reason: "" };
+  c.draft = "";
 }
 export async function supStop(id: string, on: boolean): Promise<void> {
   if (inTauri()) { await invoke("support_stop", { id, on }); return; }
