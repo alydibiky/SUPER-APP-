@@ -22,7 +22,7 @@ the coordinator was refused by the permission check, so it's written here.)
 | 29 Wizard options page | ✅ done | mockups/wizard_options.html: IN×4 + WZ×5, real sizes 114.6 GB, 6/6 checks, 0 errors (not published) |
 | 30 Memory probe | ✅ done | memory_probe.rs: 40,000 machines incl. held-out 0 wrong, 45/46 shapes, 3 broken versions caught |
 | 31 Skills options page | ✅ done | mockups/skills_options.html: 16 options, 7/7 checks, 0 errors at 1280/390 light+dark (not published) |
-| 32 Windows sweep | ⏳ working | engine + tools tests compile for Windows (0 errors); desktop check running; 1 real bug (WhatsApp zip names) with a failing test; 2 symlink test rules fixed |
+| 32 Windows sweep | ⏳ working | Python under cp1252 + -X utf8: all pass except the known bug test; test_library started its child without -X utf8 (test rule, fixed); office_pages re-run pending |
 
 ## Task 26 — Phone: Android "Share › Super App" (`helper/tasks-25-32`, 2026-12-09) — ⚠ code + tests done; the phone part is untried
 

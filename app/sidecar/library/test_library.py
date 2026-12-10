@@ -547,7 +547,7 @@ class LibraryTests(unittest.TestCase):
             open(os.path.join(watch, "notes.xlsx"), "w").write("not a book")
             lib = os.path.join(d, "lib")
             # LIB-U8: progress lines, then the answer on the last line (the real program, as the app runs it)
-            p = subprocess.run([sys.executable, "-I", os.path.join(HERE, "library.py"), lib],
+            p = subprocess.run([sys.executable, "-X", "utf8", "-I", os.path.join(HERE, "library.py"), lib],  # as the app starts it (code_tool::py_cmd)
                                input=json.dumps({"op": "add", "files": [a], "progress": True}),
                                capture_output=True, text=True, timeout=120)
             lines = [json.loads(x) for x in p.stdout.strip().split("\n")]
@@ -577,7 +577,7 @@ class LibraryTests(unittest.TestCase):
             self.assertEqual(cs[0]["mark"], "Firm and level ground .")
             # bug found 2026-12-07 by the chat test: check's own "ok" overwrote the program's "ok" (= it ran), so a
             # check that found wrong citations looked like a failed run and the chat showed no problem at all
-            p = subprocess.run([sys.executable, "-I", os.path.join(HERE, "library.py"), lib],
+            p = subprocess.run([sys.executable, "-X", "utf8", "-I", os.path.join(HERE, "library.py"), lib],  # as the app starts it (code_tool::py_cmd)
                                input=json.dumps({"op": "check", "answer": ans}), capture_output=True, text=True, timeout=120)
             out = json.loads(p.stdout)
             self.assertEqual((out["ok"], out["all_right"], len(out["cites"])), (True, False, 5))
