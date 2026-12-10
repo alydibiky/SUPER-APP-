@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "attune",
+  "description": "PQ2: 'Attune: N money items waiting' as a notification, and Send asks the phone's unlock. Phone builds only.",
+  "platforms": ["android", "iOS"],
+  "windows": ["main"],
+  "permissions": ["notification:default", "biometric:default"]
+}

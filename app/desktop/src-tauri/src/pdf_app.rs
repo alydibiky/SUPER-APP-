@@ -330,7 +330,7 @@ pub fn manage(app: &tauri::App, exe_dir: Option<PathBuf>, data: Option<&Path>, d
 }
 
 /// The type box's view of a given file: names and counts only, never paths.
-fn screen_view(v: &crate::attach::AttachView) -> crate::attach::AttachView {
+pub(crate) fn screen_view(v: &crate::attach::AttachView) -> crate::attach::AttachView {
     crate::attach::AttachView { paths: vec![], root: String::new(), ..v.clone() }
 }
 

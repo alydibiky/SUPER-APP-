@@ -5957,3 +5957,71 @@ skipping Fridays and Saturdays. (Answers: 14,250.00 EGP; Wednesday 2026-12-23.)
 - **Tests:** `app/engine/tests/cite_labels.rs`: Ali's exact case, label and claim examples, a generator (5 heading
   styles × 4 bodies × bold/plain; 10,000 + 10,000 HARD + held-out + fresh held-out: 0 wrong, 40/40 shapes). The old
   code fails 2 tests. Generator bug said openly: `Rng::range` includes its top end; fixed in the generator.
+
+## Lesson 135 — Signing in to Gmail without giving the app your password (تدخل على Gmail من غير ما تدّي البرنامج الباسورد)
+
+1. **What we built and why.** Analogy: a hotel key card. You show your ID at the front desk (Google's own page), and
+   the desk gives the app a card that opens only one door ("read email"), not your whole house. The app never sees
+   your password. Google needs to know the app first, so a one-time guide in Settings → Connections → Gmail walks Ali
+   through 6 steps in his Google Cloud (project, Gmail API, sign-in screen, publish, Desktop key, paste the Client ID
+   and secret), with a drawing of each Google page and the button circled. Then **Connect** opens Google's sign-in in
+   the browser; Google sends the answer back to the app on `127.0.0.1` (this computer only).
+2. **Key code** (`src-tauri/src/google.rs`, the exact parts; tested):
+   ```rust
+   let p = pkce(&random32()?);                         // secret word kept here, its fingerprint sent to Google
+   open(&auth_url(&id, &redirect, &["gmail.readonly"], &p.challenge, &state))?; // asks reading only
+   match parse_back(&request_line, &state) {           // only the answer to OUR question (same `state`)
+       Back::Code(c) => …,                             // swap it, proving it's us with p.verifier
+       Back::Refused(e) => return Err(…),              // Ali pressed Cancel: nothing kept
+       Back::NotOurs => continue,                      // another page or someone else's answer: ignored
+   }
+   let k = parse_keys(&answer, &asked)?;               // Google must give EXACTLY what was asked — more = refused
+   secrets.set("SuperApp/google/gmail", &refresh)?;    // the long key → Windows Credential Manager
+   ```
+3. **Safety:** the password is typed only on Google's page; the app asks reading only (sending is a separate switch
+   that asks Google again, and every email still asks Ali); the keys live in Windows Credential Manager, never in a
+   file; the app opens only the 6 guide pages and Google's sign-in (anything else is refused); an email being sent
+   can't grow extra lines (a hidden "Bcc:" in the subject is removed); Disconnect deletes the key.
+4. **How it looks:** `docs/img/gmail_guide_step1_*.png`, `gmail_guide_step6_*.png`, `gmail_connected_*.png` (light, dark, 1280, 390).
+5. **Practice task:** in `tests/google.rs`, `back_broken_rules_are_caught` turns off one rule at a time. Add a third
+   broken rule: "accept an answer with no state at all". Run `cargo test --test google` and watch the generator catch it.
+6. **Terms:** OAuth / تسجيل الدخول بتصريح محدود · scope (permission) / صلاحية · loopback 127.0.0.1 / الجهاز نفسه ·
+   PKCE / كلمة سر مؤقتة تثبت إن ده نفس البرنامج · refresh token / المفتاح الطويل · Credential Manager / خزنة ويندوز.
+
+## Lesson 136 — The phone says where it goes, and money waits for your finger (الموبايل بيقول الحاجة رايحة فين، والفلوس مستنية صباعك)
+
+1. **What we built and why.** Analogy: a courier who asks "where should I drop this?" at the door instead of leaving
+   everything in the hall, and a bank that asks for your fingerprint before money leaves. **SH2:** when Ali shares a
+   file to the Super App on the phone, the sheet asks where it goes — Open in PDF, Library, Transcriber, Ask about it
+   or Just save — only the places that fit that kind of file, the last choice first. The laptop does it when the file
+   arrives. **PQ2:** the Attune money cards (budgets, receipts) also show on the phone: a notification says only
+   "Attune: 4 money items waiting" (no amounts on the lock screen); tapping opens the card with its sums; Send asks the
+   phone's own unlock (fingerprint or PIN).
+2. **Key code** (one rule, two copies checked against each other: `phone_inbox.rs` and `mobile.ts`):
+   ```rust
+   pub fn file_dests(name: &str) -> &'static [&'static str] {
+       match file_kind(name) {                     // by the name's ending
+           "pdf" => &["pdf", "library", "ask", "save"],
+           "audio" => &["transcriber", "ask", "save"],
+           "doc" => &["library", "ask", "save"],
+           _ => &["ask", "save"],
+       }
+   }
+   pub fn file_dest(name: &str, asked: &str) -> &'static str {
+       file_dests(name).iter().find(|d| **d == asked).copied().unwrap_or("save") // never refused: just saved
+   }
+   ```
+   ```ts
+   if (yes && isMoney(card) && !(await phoneUnlock(reason))) return; // no finger, no send
+   ```
+3. **Safety:** a place that doesn't fit (Transcriber for a zip) just saves the file; the file is always kept byte for
+   byte; the laptop decides and checks the sums again before anything goes to Attune; the receipt photo's place on the
+   laptop never goes to the phone; a card that doesn't add up can't be sent from the phone; one notification per new
+   card, never an amount on it.
+4. **How it looks:** `docs/img/mobile_shared_*.png` (the "Where do the files go?" row), `attune_phone_receipt_*.png`,
+   `attune_phone_budget_*.png` (light, dark, 390, 1280).
+5. **Practice task:** add ".heic" (iPhone photos) to the "doc" list in `phone_inbox.rs` only, then run
+   `cargo test --test phone_file_dest` and `npx vitest run tests/fileDests.test.ts`. Which test tells you the two
+   copies no longer agree? Put it back.
+6. **Terms:** destination / المكان اللي رايحله · notification / إشعار · biometric unlock / فتح ببصمة الصباع ·
+   lock screen / شاشة القفل · generator / مولّد حالات عشوائية.

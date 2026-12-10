@@ -203,10 +203,10 @@ fn inbox(app: &tauri::AppHandle, s: &App) -> PathBuf {
     share_in::to_json(&items, skipped)
 }
 /// Add the shared items to the waiting list, through the same core calls as `mobile_photos` / `mobile_file`.
-#[tauri::command] fn mobile_shared_take(app: tauri::AppHandle, s: St, ids: Vec<String>, site: String, choice: String) -> Result<Vec<String>, String> {
+#[tauri::command] fn mobile_shared_take(app: tauri::AppHandle, s: St, ids: Vec<String>, site: String, choice: String, dest: Option<String>) -> Result<Vec<String>, String> {
     let dir = inbox(&app, &s);
     let mut c = s.core.lock().unwrap();
-    share_in::take(&dir, &mut c, &ids, &site, &choice, now_ms()).map_err(str::to_string)
+    share_in::take_to(&dir, &mut c, &ids, &site, &choice, dest.as_deref().unwrap_or(""), now_ms()).map_err(str::to_string)
 }
 /// "Don't add": the app's copies are removed (Ali's originals in the other app are not touched).
 #[tauri::command] fn mobile_shared_drop(app: tauri::AppHandle, s: St, ids: Vec<String>) { share_in::remove(&inbox(&app, &s), &ids) }
@@ -223,13 +223,19 @@ fn outs(c: &superapp_phonelink::phone_side::PhoneCore) -> Value {
     }).collect::<Vec<_>>() })
 }
 
+/// PQ2: the Attune money cards waiting for Ali (from the laptop, every round), Send / Not now, and how many are new
+/// since the last notification (0 = none to tell). The phone's unlock is asked by the screen before Send.
+#[tauri::command] fn mobile_attune(s: St) -> Value { json!(s.core.lock().unwrap().attune_asks()) }
+#[tauri::command] fn mobile_attune_answer(s: St, id: String, yes: bool) -> Result<(), String> { s.core.lock().unwrap().attune_answer(&id, yes).map_err(str::to_string) }
+#[tauri::command] fn mobile_attune_tell(s: St) -> usize { s.core.lock().unwrap().attune_tell() }
+
 #[tauri::command] async fn mobile_pair(s: St<'_>, proof: String) -> Result<Value, String> { Ok(s.pair(&proof, "Phone").await) }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let b = tauri::Builder::default().plugin(tauri_plugin_share_in::init());
     #[cfg(mobile)]
-    let b = b.plugin(tauri_plugin_barcode_scanner::init());
+    let b = b.plugin(tauri_plugin_barcode_scanner::init()).plugin(tauri_plugin_notification::init()).plugin(tauri_plugin_biometric::init());
     b.setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
@@ -245,7 +251,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![mobile_state, mobile_chats, mobile_chat, mobile_ask, mobile_voices, mobile_voice, mobile_libs, mobile_queue, mobile_keep, mobile_search, mobile_pair,
             mobile_photos, mobile_last_choice, mobile_file, mobile_outs, mobile_send_all, mobile_backs, mobile_back,
-            mobile_shared, mobile_shared_take, mobile_shared_drop])
+            mobile_shared, mobile_shared_take, mobile_shared_drop, mobile_attune, mobile_attune_answer, mobile_attune_tell])
         .run(tauri::generate_context!())
         .expect("the phone app could not start");
 }

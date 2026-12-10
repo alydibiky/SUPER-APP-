@@ -33,6 +33,10 @@ tempfile = "=3.27.0"
 # Pairing by QR (Ali's U1): the camera reads the laptop's QR. Phone builds only (Android/iOS); Apache-2.0 OR MIT.
 [target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
 tauri-plugin-barcode-scanner = "=2.5.3"
+# PQ2 (Ali's OK 2026-12-10): "Attune: 4 money items waiting" (no amounts on the lock screen), and Send asks the phone's
+# own unlock (fingerprint or PIN) because it is money. Official Tauri plugins, Apache-2.0 OR MIT, exact versions.
+tauri-plugin-notification = "=2.8.1"
+tauri-plugin-biometric = "=2.5.0"
 
 [profile.dev]
 debug = 0

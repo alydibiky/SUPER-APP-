@@ -31,6 +31,8 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) fail(`${tag}: scrolls sideways`);
   await sec.screenshot({ path: `${out}/connections_cards_${tag}.png` });
   await page.getByTestId("cn-send-gmail").click();
+  // GG-U5: Gmail asks Google once more (for send permission) before the switch turns on, so wait for it
+  await page.getByTestId("cn-card-gmail").getByText("sending allowed · always asks").waitFor({ timeout: 5000 }).catch(() => {});
   if (!clean(await page.getByTestId("cn-card-gmail").innerText()).includes("sending allowed · always asks")) fail(`${tag}: allow sending`);
   await page.getByTestId("cn-connect-outlook").click();
   if (!clean(await page.getByTestId("cn-note-outlook").innerText()).startsWith("This sign-in isn't built yet")) fail(`${tag}: connect note`);

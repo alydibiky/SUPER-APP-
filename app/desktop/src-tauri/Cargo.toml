@@ -30,6 +30,9 @@ sha2 = "=0.11.3"
 jiff = { version = "=1.1.0", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
 # The same HTTP client as the engine's downloader (MIT OR Apache-2.0), exact version.
 ureq = "=3.5.2"
+# GG2 (Gmail sign-in): fresh random bytes from the operating system for PKCE and the sign-in check (MIT OR Apache-2.0;
+# this exact version is already in the lock through other parts).
+getrandom = "=0.3.4"
 # Phone link (Ali's U1, U3–U7, OK 2026-12-08): pairing + the encrypted link (iroh inside, see app/phonelink).
 superapp_phonelink = { path = "../../phonelink" }
 # base64 MIT OR Apache-2.0 (already in the build through Tauri): a voice note from the phone arrives as base64 text

@@ -337,3 +337,8 @@ function preview(op: string, ids: string[], args: Record<string, unknown>): Answ
     default: return { ok: false, refused: "op" };
   }
 }
+
+/** SH2: a PDF to open when the PDF screen shows next ("Open in PDF" from Settings → Phone link). */
+let waitingOpen: FileView[] = [];
+export function queuePdfOpen(f: FileView) { waitingOpen.push(f); }
+export function takePdfOpen(): FileView[] { const w = waitingOpen; waitingOpen = []; return w; }

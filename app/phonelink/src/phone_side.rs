@@ -139,7 +139,20 @@ pub struct Mine {
     /// B4: files made in phone chats
     #[serde(default)]
     pub backs: Vec<Back>,
+    /// PQ2: Attune money cards waiting for Ali on the laptop (as the laptop last said), oldest first
+    #[serde(default)]
+    pub attune_asks: Vec<Value>,
+    /// PQ2: Ali's answers on the phone (id, Send?) not yet taken by the laptop
+    #[serde(default)]
+    pub attune_answers: Vec<(String, bool)>,
+    /// PQ2: the cards the phone already told Ali about (one notification per new card, never again)
+    #[serde(default)]
+    pub attune_told: Vec<String>,
 }
+
+/// PQ2 poll names (a voice note's id is digits and a dash, so these can't clash).
+const ATTUNE_ASKS: &str = "attune:asks";
+const ATTUNE_ANSWER: &str = "attune:answer:";
 
 /// The phone's state, kept in one folder: `saved.json`, `queue.json`, `mine.json`, `voice/`.
 pub struct PhoneCore {
@@ -326,7 +339,11 @@ impl PhoneCore {
     }
 
     /// PF6: a file picked or shared on the phone.
-    pub fn add_file(&mut self, name: &str, bytes: &[u8], now: u64) -> Result<String, &'static str> {
+    pub fn add_file(&mut self, name: &str, bytes: &[u8], now: u64) -> Result<String, &'static str> { self.add_file_to(name, bytes, "", now) }
+    /// SH2: a file with where Ali sent it ("pdf" | "library" | "transcriber" | "ask" | "save"; "" = not asked). The
+    /// laptop checks the place fits the kind of file (phone_inbox::file_dest) and saves it either way.
+    pub fn add_file_to(&mut self, name: &str, bytes: &[u8], dest: &str, now: u64) -> Result<String, &'static str> {
+        if !dest.is_empty() && !["pdf", "library", "transcriber", "ask", "save"].contains(&dest) { return Err("bad_choice"); }
         if bytes.is_empty() { return Err("empty"); }
         if bytes.len() > MAX_FILE { return Err("too_big"); }
         let id = new_id(now);
@@ -335,7 +352,7 @@ impl PhoneCore {
         let file = self.dir.join("out").join(format!("{id}.{ext}"));
         write_atomic(&file, bytes).map_err(|_| "not_saved")?;
         self.queue.add(&id, Kind::File, &name, bytes.len() as u64, now);
-        self.mine.outs.push(Out { id: id.clone(), kind: "file".into(), name, file: file.to_string_lossy().into(), bytes: bytes.len() as u64, made_ms: now, state: "waiting".into(), ..Default::default() });
+        self.mine.outs.push(Out { id: id.clone(), kind: "file".into(), name, file: file.to_string_lossy().into(), bytes: bytes.len() as u64, made_ms: now, state: "waiting".into(), choice: dest.into(), ..Default::default() });
         self.keep();
         Ok(id)
     }
@@ -411,7 +428,9 @@ impl PhoneCore {
                 let data = std::fs::read(path).ok()?;
                 let b64 = |d: &[u8]| base64::engine::general_purpose::STANDARD.encode(d);
                 if o.kind == "file" {
-                    json!({ "t": "file", "id": o.id, "name": o.name, "data": b64(&data) })
+                    let mut b = json!({ "t": "file", "id": o.id, "name": o.name, "data": b64(&data) });
+                    if !o.choice.is_empty() { b["dest"] = json!(o.choice); }
+                    b
                 } else {
                     let mut b = json!({ "t": "photo", "id": o.id, "name": o.name, "data": b64(&data), "small": small,
                         "batch": o.batch, "site": o.site, "choice": o.choice, "n": o.n, "i": o.i, "made_ms": o.made_ms });
@@ -521,17 +540,58 @@ impl PhoneCore {
         }
     }
 
-    /// Voice notes the laptop has and is writing: ask how far each one is.
+    /// Voice notes the laptop has and is writing: ask how far each one is. PQ2: Ali's Attune answers go first,
+    /// then the waiting Attune cards are asked for (every round: one small request).
     pub fn polls(&self) -> Vec<(String, Value)> {
-        self.mine.voices.iter()
+        let mut v: Vec<(String, Value)> = self.mine.attune_answers.iter()
+            .map(|(id, yes)| (format!("{ATTUNE_ANSWER}{id}"), json!({ "t": "attune_answer", "id": id, "yes": yes }))).collect();
+        v.push((ATTUNE_ASKS.into(), json!({ "t": "attune_asks" })));
+        v.extend(self.mine.voices.iter()
             .filter(|v| matches!(v.state.as_str(), "sent" | "reading"))
-            .filter_map(|v| Some((v.id.clone(), json!({ "t": "result", "voice": v.rec.clone()? }))))
-            .collect()
+            .filter_map(|v| Some((v.id.clone(), json!({ "t": "result", "voice": v.rec.clone()? })))));
+        v
+    }
+
+    /// PQ2: the Attune cards to show (Ali's answers not yet taken by the laptop are already left out).
+    pub fn attune_asks(&self) -> Vec<Value> {
+        self.mine.attune_asks.iter().filter(|a| !self.mine.attune_answers.iter().any(|(id, _)| a["id"].as_str() == Some(id))).cloned().collect()
+    }
+    /// PQ2: Ali pressed Send (after the phone's unlock) or Not now; it goes to the laptop on the next round.
+    pub fn attune_answer(&mut self, id: &str, yes: bool) -> Result<(), &'static str> {
+        if !self.mine.attune_asks.iter().any(|a| a["id"].as_str() == Some(id)) { return Err("no_item"); }
+        if self.mine.attune_answers.iter().any(|(i, _)| i == id) { return Err("already_answered"); }
+        self.mine.attune_answers.push((id.into(), yes));
+        self.keep();
+        Ok(())
+    }
+    /// PQ2: how many cards to tell Ali about now (new since the last time; 0 = no notification). Tells once per card.
+    pub fn attune_tell(&mut self) -> usize {
+        let new: Vec<String> = self.attune_asks().iter().filter_map(|a| a["id"].as_str()).filter(|id| !self.mine.attune_told.iter().any(|t| t == id)).map(String::from).collect();
+        if new.is_empty() { return 0; }
+        self.mine.attune_told.extend(new);
+        let waiting: Vec<String> = self.mine.attune_asks.iter().filter_map(|a| a["id"].as_str().map(String::from)).collect();
+        self.mine.attune_told.retain(|t| waiting.contains(t)); // forget cards no longer waiting
+        self.keep();
+        self.attune_asks().len()
     }
 
     pub fn on_poll(&mut self, id: &str, reply: Result<Vec<Value>, String>, now: u64) {
         let Ok(parts) = reply else { return };
         let Some(last) = parts.last() else { return };
+        if id == ATTUNE_ASKS {
+            // {"on", "asks": [...]}: the laptop's list replaces ours (answered on the laptop = gone here too)
+            if let Some(a) = last.get("asks").and_then(|a| a.as_array()) { self.mine.attune_asks = a.clone(); self.keep(); }
+            return;
+        }
+        if let Some(aid) = id.strip_prefix(ATTUNE_ANSWER) {
+            // taken ({"done"}), or refused for good (no such card any more): either way it's not sent again
+            if last.get("done").is_some() || matches!(last.get("error").and_then(|e| e.as_str()), Some("no_item")) {
+                self.mine.attune_answers.retain(|(i, _)| i != aid);
+                self.mine.attune_asks.retain(|a| a["id"].as_str() != Some(aid));
+                self.keep();
+            }
+            return;
+        }
         // {"result": {state, error, lines}} or {"error": …}
         let p = last.get("result").unwrap_or(last);
         let Some(v) = self.mine.voices.iter_mut().find(|v| v.id == id) else { return };

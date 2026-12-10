@@ -161,7 +161,7 @@ export function outStep(o: MOut): OutKey {
 }
 
 /** What the laptop did with a batch (its note) as a line on the phone. */
-export type NoteKey = "mb.nReport" | "mb.nLibrary" | "mb.nLibraryFailed" | "mb.nSaved" | "mb.nNoModel" | "mb.nReportFailed";
+export type NoteKey = "mb.nReport" | "mb.nLibrary" | "mb.nLibraryFailed" | "mb.nSaved" | "mb.nNoModel" | "mb.nReportFailed" | "mb.nPdf" | "mb.nAsk" | "mb.nTranscriber" | "mb.nSavedFailed";
 export function noteLine(note: string): { key: NoteKey; f: string } | null {
   const n = (note ?? "").trim();
   if (!n) return null;
@@ -171,7 +171,11 @@ export function noteLine(note: string): { key: NoteKey; f: string } | null {
   if (kind === "report" && f.endsWith("|library_failed")) return { key: "mb.nLibraryFailed", f: f.slice(0, -"|library_failed".length) };
   if (kind === "report") return { key: "mb.nReport", f };
   if (kind === "library") return { key: "mb.nLibrary", f };
+  if (kind === "saved" && /\|(library|transcriber)_failed$/.test(f)) return { key: "mb.nSavedFailed", f: f.replace(/\|(library|transcriber)_failed$/, "") };
   if (kind === "saved") return { key: "mb.nSaved", f };
+  if (kind === "pdf") return { key: "mb.nPdf", f };
+  if (kind === "ask") return { key: "mb.nAsk", f };
+  if (kind === "transcriber") return { key: "mb.nTranscriber", f };
   return { key: "mb.nReportFailed", f: "" };
 }
 
@@ -273,8 +277,38 @@ let pvShared: MSharedList = (() => {
   return { skipped: 0, items: [] };
 })();
 export async function mShared(): Promise<MSharedList> { return inTauri() ? invoke("mobile_shared") : { ...pvShared, items: [...pvShared.items] }; }
-export async function mSharedTake(ids: string[], site: string, choice: string): Promise<string[]> {
-  if (inTauri()) return invoke("mobile_shared_take", { ids, site, choice });
+/** SH2 (Ali's OK 2026-12-10): the kind of a file by its name's ending — the same rule as phone_inbox.rs `file_kind`. */
+export type FileDest = "pdf" | "library" | "transcriber" | "ask" | "save";
+export function fileKind(name: string): "pdf" | "audio" | "doc" | "other" {
+  const e = (name.includes(".") ? name.slice(name.lastIndexOf(".") + 1) : "").toLowerCase();
+  if (e === "pdf") return "pdf";
+  if (["opus", "ogg", "m4a", "mp3", "wav", "aac", "amr", "flac", "3gp"].includes(e)) return "audio";
+  if (["doc", "docx", "txt", "md", "rtf", "odt", "xls", "xlsx", "csv", "ppt", "pptx"].includes(e)) return "doc";
+  return "other";
+}
+/** Where a file of this kind may go (first = offered first) — the same lists as phone_inbox.rs `file_dests`. */
+export function fileDests(name: string): FileDest[] {
+  switch (fileKind(name)) {
+    case "pdf": return ["pdf", "library", "ask", "save"];
+    case "audio": return ["transcriber", "ask", "save"];
+    case "doc": return ["library", "ask", "save"];
+    default: return ["ask", "save"];
+  }
+}
+/** The places every one of these files may go (in the first file's order); "save" always. */
+export function sharedDests(names: string[]): FileDest[] {
+  if (!names.length) return [];
+  return fileDests(names[0]).filter((d) => names.every((n) => fileDests(n).includes(d)));
+}
+const DEST_KEY = (names: string[]) => "sa_file_dest_" + [...new Set(names.map(fileKind))].sort().join("+");
+/** The last place used for files of these kinds (SH-U2: offered first next time). */
+export function lastDest(names: string[]): FileDest | null {
+  try { const d = localStorage.getItem(DEST_KEY(names)) as FileDest | null; return d && sharedDests(names).includes(d) ? d : null; } catch { return null; }
+}
+export function keepDest(names: string[], d: FileDest) { try { localStorage.setItem(DEST_KEY(names), d); } catch { /* private mode */ } }
+
+export async function mSharedTake(ids: string[], site: string, choice: string, dest = ""): Promise<string[]> {
+  if (inTauri()) return invoke("mobile_shared_take", { ids, site, choice, dest });
   const got = pvShared.items.filter((x) => ids.includes(x.id));
   if (!got.length || got.some((x) => x.problem)) throw new Error("bad_id");
   const ph = got.filter((x) => x.kind === "photo");
@@ -287,4 +321,62 @@ export async function mSharedTake(ids: string[], site: string, choice: string): 
 export async function mSharedDrop(ids: string[]): Promise<void> {
   if (inTauri()) return invoke("mobile_shared_drop", { ids });
   pvShared = { skipped: 0, items: pvShared.items.filter((x) => !ids.includes(x.id)) };
+}
+
+// ---------- PQ2 (Ali's OK 2026-12-10): Attune's money cards on the phone ----------
+/** One card waiting for Ali (the laptop's Attune link decides; the phone only shows and answers). */
+export interface MAttune { id: string; kind: "budget" | "receipt" | "task" | string; made: number; body: Record<string, unknown> }
+let pvAttune: MAttune[] = [
+  { id: "r-0001", kind: "receipt", made: 1765360000000, body: { label: "Diesel, Sokhna site", amount: "1,250", currency: "EGP", budget: "Site materials (Dec)" } },
+  { id: "r-0002", kind: "receipt", made: 1765360060000, body: { label: "Safety shoes ×4", amount: "2,370", currency: "EGP", budget: "Site materials (Dec)" } },
+  { id: "r-0003", kind: "receipt", made: 1765360120000, body: { label: "Lunch for the crew", amount: "480", currency: "EGP", budget: "Site materials (Dec)" } },
+  { id: "b-0001", kind: "budget", made: 1765360180000, body: { name: "Site materials (Dec)", currency: "EGP", total: "12,000", spent_before: "6,200",
+    receipts: [{ label: "Diesel, Sokhna site", amount: "1,250" }, { label: "Safety shoes ×4", amount: "2,370" }, { label: "Lunch for the crew", amount: "480" }], spent_now: "10,300", left: "1,700" } },
+];
+let pvTold: string[] = [];
+export function resetAttunePreview(list?: MAttune[]) { if (list) pvAttune = list; pvTold = []; }
+export async function mAttune(): Promise<MAttune[]> { return inTauri() ? invoke<MAttune[]>("mobile_attune") : [...pvAttune]; }
+export async function mAttuneAnswer(id: string, yes: boolean): Promise<void> {
+  if (inTauri()) return invoke("mobile_attune_answer", { id, yes });
+  if (!pvAttune.some((a) => a.id === id)) throw "no_item";
+  pvAttune = pvAttune.filter((a) => a.id !== id);
+}
+/** How many cards are new since the last notification (0 = tell nothing). The same rule as phone_side `attune_tell`. */
+export async function mAttuneTell(): Promise<number> {
+  if (inTauri()) return invoke<number>("mobile_attune_tell");
+  const fresh = pvAttune.filter((a) => !pvTold.includes(a.id));
+  if (!fresh.length) return 0;
+  pvTold = [...pvTold, ...fresh.map((a) => a.id)].filter((id) => pvAttune.some((a) => a.id === id));
+  return pvAttune.length;
+}
+/** A money card? (budgets and receipts: Send asks the phone's unlock) */
+export const isMoney = (a: MAttune) => a.kind === "budget" || a.kind === "receipt";
+/** The amounts on a budget card add up (code checks; a card that doesn't is shown "Check on the laptop", never sent). */
+export function budgetAddsUp(b: Record<string, unknown>): boolean {
+  const n = (v: unknown) => Number(String(v ?? "").replace(/,/g, ""));
+  const rs = Array.isArray(b.receipts) ? (b.receipts as { amount: unknown }[]).map((r) => n(r.amount)) : [];
+  const before = n(b.spent_before), now = n(b.spent_now), total = n(b.total), left = n(b.left);
+  if (![before, now, total, left, ...rs].every(Number.isFinite)) return false;
+  const cents = (x: number) => Math.round(x * 100);
+  return cents(before) + rs.reduce((a, x) => a + cents(x), 0) === cents(now) && cents(total) - cents(now) === cents(left);
+}
+/** The phone's own unlock (fingerprint, face or PIN) before money goes. Outside the phone (preview) it passes. */
+export async function phoneUnlock(reason: string): Promise<boolean> {
+  if (!inTauri()) return true;
+  try {
+    const b = await import("@tauri-apps/plugin-biometric");
+    await b.authenticate(reason, { allowDeviceCredential: true, cancelTitle: "Cancel" });
+    return true;
+  } catch { return false; }
+}
+/** "Attune: 4 money items waiting" — never an amount on the lock screen (PQ-U1). */
+export async function notifyAttune(title: string, body: string): Promise<boolean> {
+  if (!inTauri()) return false;
+  try {
+    const nt = await import("@tauri-apps/plugin-notification");
+    let ok = await nt.isPermissionGranted();
+    if (!ok) ok = (await nt.requestPermission()) === "granted";
+    if (ok) nt.sendNotification({ title, body });
+    return ok;
+  } catch { return false; }
 }

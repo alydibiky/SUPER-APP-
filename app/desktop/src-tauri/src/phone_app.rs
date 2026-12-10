@@ -112,6 +112,8 @@ pub trait PhoneExtras: Send + Sync {
     fn to_library(&self, _lib: &str, _pdf: &std::path::Path, _old: Option<i64>) -> Result<i64, String> { Err("not_yet".into()) }
     /// PF2: a picture model is installed
     fn picture_model(&self) -> bool { false }
+    /// PQ2: the Attune cards for the phone (`attune_asks`) and Ali's answer (`attune_answer`); none in tests by default
+    fn attune(&self, _body: &serde_json::Value) -> serde_json::Value { serde_json::json!({ "error": "not_yet" }) }
 }
 
 /// The photo arm's makers, from the extras.
@@ -120,6 +122,7 @@ impl crate::phone_inbox::Makers for ExtrasMakers<'_> {
     fn photo_report(&self, spec: &serde_json::Value) -> Result<serde_json::Value, String> { self.0.photo_report(spec) }
     fn to_library(&self, lib: &str, pdf: &std::path::Path, old: Option<i64>) -> Result<i64, String> { self.0.to_library(lib, pdf, old) }
     fn picture_model(&self) -> bool { self.0.picture_model() }
+    fn to_transcriber(&self, path: &std::path::Path) -> Result<(), String> { self.0.add_voice(path).map(|_| ()) }
 }
 
 /// The biggest offline copy sent in one go: 1 MB under the link's frame limit (the rest is the message around it).
@@ -155,6 +158,24 @@ pub fn is_book(name: &str) -> bool {
 pub struct AppExtras { pub app: tauri::AppHandle }
 
 impl PhoneExtras for AppExtras {
+    /// PQ2 (Ali's OK 2026-12-10): the Attune money cards on Ali's own Super App phone app (this paired link). The
+    /// phone shows them and answers Send / Not now; the rules stay on the laptop (attune_link.rs `answer` checks the
+    /// sums again). Only the card's words and numbers go: never the receipt photo's place on the laptop.
+    fn attune(&self, body: &serde_json::Value) -> serde_json::Value {
+        use serde_json::json;
+        let Some(desk) = self.app.try_state::<crate::attune_link::AttuneDesk>() else { return json!({ "error": "not_yet" }) };
+        match body.get("t").and_then(|v| v.as_str()) {
+            Some("attune_asks") => desk.with(|l| json!({ "on": l.rules.on, "asks": l.asks().into_iter()
+                .map(|o| json!({ "id": o.msg.id, "kind": o.msg.kind, "made": o.msg.made, "body": o.msg.body })).collect::<Vec<_>>() })),
+            _ => {
+                let (Some(id), Some(yes)) = (body.get("id").and_then(|v| v.as_str()), body.get("yes").and_then(|v| v.as_bool())) else { return json!({ "error": "bad" }) };
+                match desk.with(|l| l.answer(id, yes, false)) {
+                    Ok(()) | Err("already_answered") => json!({ "done": id }),
+                    Err(e) => json!({ "error": e }),
+                }
+            }
+        }
+    }
     fn add_voice(&self, path: &std::path::Path) -> Result<String, String> {
         crate::transcriber_app::add_paths(&self.app, &[path.to_path_buf()], "phone").into_iter().next().map(|v| v.id).ok_or_else(|| "not_added".into())
     }
@@ -365,7 +386,7 @@ impl PhoneChat {
         let r = if t == "photo" {
             ib.photo(body, &bytes, &ExtrasMakers(extras.as_ref()), now_ms())
         } else {
-            ib.file(qid, s("name").unwrap_or(""), &bytes, now_ms())
+            ib.file(qid, s("name").unwrap_or(""), &bytes, s("dest").unwrap_or("save"), &ExtrasMakers(extras.as_ref()), now_ms())
         };
         match r {
             Ok(r) => { self.finish(&key, &r); out(r) }
@@ -496,6 +517,7 @@ impl PhoneChat {
             Some("result") => { self.result(body, out); None }
             Some("sync") => { self.sync(body, out); None }
             Some("photo") | Some("file") => { self.photo_or_file(body, out); None }
+            Some("attune_asks") | Some("attune_answer") => { out(self.extras.as_ref().map(|x| x.attune(body)).unwrap_or_else(|| json!({ "error": "not_yet" }))); None }
             _ => { out(json!({ "error": "not_yet" })); None }
         }
     }
@@ -784,6 +806,26 @@ pub async fn phone_arrived_open(app: tauri::AppHandle, id: String, folder: bool)
     let name = path.file_name().and_then(|x| x.to_str()).unwrap_or("");
     if !folder && !may_open(name) { return Err("show_only".into()); }
     crate::file_tool::open_saved(std::path::Path::new(&phone), &path.to_string_lossy(), folder)
+}
+
+/// SH2 "Open in PDF": a PDF sent from the phone opens on the PDF screen (only a .pdf inside the Phone folder).
+#[tauri::command]
+pub async fn phone_arrived_pdf(app: tauri::AppHandle, id: String) -> Result<serde_json::Value, String> {
+    let (path, _) = arrived_path(&app, &id)?;
+    if !path.to_string_lossy().to_lowercase().ends_with(".pdf") { return Err("not_a_pdf".into()); }
+    let desk = app.try_state::<crate::pdf_app::PdfDesk>().ok_or("no_helper")?;
+    Ok(desk.view(&path))
+}
+/// SH2 "Ask about it": the file goes to the chat's given files (like 📎); the type box shows it at once.
+#[tauri::command]
+pub async fn phone_arrived_ask(app: tauri::AppHandle, id: String) -> Result<(), String> {
+    use tauri::Emitter;
+    let (path, _) = arrived_path(&app, &id)?;
+    let desk = app.state::<crate::attach::AttachDesk>();
+    let (added, skipped) = desk.add(&[path]);
+    let view = |v: Vec<crate::attach::AttachView>| v.iter().map(crate::pdf_app::screen_view).collect::<Vec<_>>(); // names only, never paths
+    let _ = app.emit("attach", serde_json::json!({ "added": view(added), "skipped": skipped, "pending": view(desk.pending()) }));
+    Ok(())
 }
 
 /// PF6 Add to library: the file (or the site report) into the library Ali picks.

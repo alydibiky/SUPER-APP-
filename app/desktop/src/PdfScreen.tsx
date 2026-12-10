@@ -10,8 +10,7 @@ import { t, type Key, type Lang } from "./i18n";
 import {
   box, highlightRects, lane, layoutToRead, makeAnchor, mergeLayout, markAt, markBox, movePage, newId, parseParts, turnsByPage, pdfCall, pdfNotesToLibrary, pdfOpenMade, pdfPick, pdfReadInk, restoredParts, sentenceAt, zoomStep,
   type Answer, type FileView, type PageLayout, type Hit, type Mark, type Note, type Opened, type Rendered,
-  coverSize, textRect,
-} from "./pdf";
+  coverSize, textRect, takePdfOpen } from "./pdf";
 import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "./engine";
 import { PdfOfficeOffer } from "./PdfOffice";
@@ -86,6 +85,8 @@ export function PdfScreen({ lang, onAsk, onOpenModels }: { lang: Lang; onAsk?: (
     setPage(0);
   }
   const pick = async () => open(await pdfPick(false));
+  // SH2: a PDF sent from the phone with "Open in PDF" opens here
+  useEffect(() => { const w = takePdfOpen(); if (w.length) void open(w); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const close = (i: number) => { setTabs((ts) => ts.filter((_, k) => k !== i)); setOn((o) => Math.max(0, o > i ? o - 1 : Math.min(o, tabs.length - 2))); };
 
   // keep every change by the PDF's fingerprint (a short wait so a stroke is one save)
