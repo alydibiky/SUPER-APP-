@@ -68,6 +68,16 @@ Ali's picks SL3 · SP2 · SA4 · SC3 ("exactly like Claude in everything"); buil
 6. **Terms:** progressive disclosure / الكشف خطوة بخطوة · tool / أداة · front matter (header) / رأس الملف ·
    check card / كارت الفحص · path traversal / مسار بيهرب برّه الفولدر · sandbox (code box) / صندوق مقفول.
 
+## Attune link + support helper progress (live)
+Branch `helper/attune-support` (from `main` 0616208). Updated 2026-12-10.
+- Part 1 — support helper (SU-U1…U5): ✅ built (Rust cargo test still waiting for the shared build lock).
+  `app/sidecar/support/board.py` (rules first → no-reply → approved answer exact match → draft / hard), AS2 counter,
+  DS1 counts; `support_desk.rs` reads/sends Gmail only through Connections (`approve_by_rule` + `take_approval`);
+  board screen + phone chips + 08:00 card. 10,000 days + 4 held-out seeds: 0 failures, shapes 60–61 %; 10 broken
+  versions all caught. 2 real checker misses found by the board generator and fixed in rules.py ("الامييل", "a2fel el …").
+- Part 2 — Attune link (AT-U1…U6): ⏳ starting.
+- Tests before: vitest 394 passed (1 skipped); pytest support + probe 11 passed.
+
 ## Progress — Tasks 33–36 (live)
 Branch `helper/tasks-33-36` (from `main` 74df098). Updated 2026-12-09.
 - Task 33 (Attune link options page): ✅ done. `mockups/attune_link_options.html`, 13 options, 0 page errors at 1280/390 light/dark; not published.
