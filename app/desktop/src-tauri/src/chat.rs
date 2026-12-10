@@ -325,8 +325,12 @@ pub struct ChatDesk {
     /// C-U2: the code box's question waiting for Ali's tap (id, where the answer goes).
     code_ask: Mutex<Option<(u64, std::sync::mpsc::Sender<bool>)>>,
     code_ask_n: std::sync::atomic::AtomicU64,
-    /// K-U5: the skill in use this answer, whose files run_code may copy into the box.
-    turn_skill: Mutex<Option<String>>,
+    /// K-U5 / SK-U2: the skills the model read this answer (more than one may be used), whose files
+    /// run_code may copy into the box (after Ali allows it).
+    turn_skills: Mutex<Vec<String>>,
+    /// SK-U3 "Not this skill": skills left out of the next question only (then of this answer).
+    skip_next: Mutex<Vec<String>>,
+    turn_skip: Mutex<Vec<String>>,
     /// A-U1: "What happened" (None in tests that don't use it).
     pub activity: Option<crate::activity_store::ActivityStore>,
     /// DS2c: Ali's choice for this chat (Change, or his answer when two fitted): None = the app picks,
@@ -719,6 +723,16 @@ impl ChatDesk {
         use crate::tool_box::{self, ToolCheck};
         use superapp_engine::agent::{self, Step};
         let mut specs = self.tools.specs();
+        // SK-U2 (like Claude): the switched-on skills, minus "Not this skill", by name + description only;
+        // the model opens one with read_skill when it fits (more than one may be used)
+        let skip = self.turn_skip.lock().unwrap().clone();
+        for n in &skip { emit(ChatEvent::Skill { step: "skipped".into(), name: n.clone(), detail: String::new() }); }
+        let skill_menu: Vec<(String, String)> = self.skills.as_ref().map(|s| s.enabled()).unwrap_or_default().into_iter()
+            .filter(|r| !skip.contains(&r.name)).map(|r| (r.name, r.description)).collect();
+        let skill_names: Vec<String> = skill_menu.iter().map(|m| m.0.clone()).collect();
+        if !skill_names.is_empty() { specs.push(superapp_engine::skills::read_skill_spec(&skill_names)); }
+        let skills_note = superapp_engine::skills::available_note(&skill_menu);
+        let skill_ev: std::cell::RefCell<Vec<ChatEvent>> = Default::default();
         // LIB-U1: the library tool, when Ali has a library with books (only his 📚 pick when he made one)
         let lib_pick = self.library_choice();
         let lib_views: Vec<crate::library_desk::LibView> = self.library.as_ref().map(|d| d.views()).unwrap_or_default().into_iter()
@@ -738,7 +752,8 @@ impl ChatDesk {
                 (Some(_), Some(l)) => format!("\n\nAli chose his library \"{}\" for this chat: use library_search for anything these books may answer, and cite every fact.", l.name),
                 _ => String::new(),
             };
-            sys["content"] = format!("{}\n\n{}{}{lib_note}", sys["content"].as_str().unwrap_or(""), tool_box::TOOLS_NOTE, if files.is_empty() { String::new() } else { format!("\n\n{files}") }).into();
+            let skills_note = if skills_note.is_empty() { String::new() } else { format!("\n\n{skills_note}") };
+            sys["content"] = format!("{}\n\n{}{}{lib_note}{skills_note}", sys["content"].as_str().unwrap_or(""), tool_box::TOOLS_NOTE, if files.is_empty() { String::new() } else { format!("\n\n{files}") }).into();
         }
         let now = now_ms();
         let last_note: std::cell::RefCell<Option<tool_box::ToolNote>> = Default::default();
@@ -762,8 +777,7 @@ impl ChatDesk {
                     (Some(ct), "run_code") => {
                         let ali: Vec<&str> = msgs.iter().filter(|m| m.role == "user").map(|m| m.content.as_str()).chain(Some(text)).collect();
                         let mut ask = |q: crate::code_tool::CodeAsk| self.wait_code_answer(q, cancel, &mut |e| (emit_cell.borrow_mut())(e));
-                        let skill = self.turn_skill.lock().unwrap().clone();
-                        let skill_file = |rel: &str| skill.as_deref().and_then(|s| self.skills.as_ref()?.script_path(s, rel));
+                        let skill_file = |rel: &str| self.turn_skill_file(rel);
                         ct.run(c, &ali, &skill_file, &mut code_failed.borrow_mut(), &mut ask, &mut n)
                     }
                     _ if c.name == "make_file" && self.tools.files.is_some() => {
@@ -797,6 +811,11 @@ impl ChatDesk {
                         let mut ask = |q: crate::code_tool::CodeAsk| self.wait_code_answer(q, cancel, &mut |e| (emit_cell.borrow_mut())(e));
                         self.tools.exec_asking(c, now, &mut ask, &mut n)
                     }
+                    _ if c.name == superapp_engine::skills::READ_SKILL && !skill_names.is_empty() => {
+                        let (o, ev) = self.read_skill(c, &skill_names);
+                        *skill_ev.borrow_mut() = ev;
+                        o
+                    }
                     _ => self.tools.exec(c, now, &mut n),
                 };
                 *last_note.borrow_mut() = n;
@@ -808,6 +827,9 @@ impl ChatDesk {
                     Step::Text(t) if called.get() => held.borrow_mut().push_str(&t),
                     Step::Text(t) => e(ChatEvent::Token { text: t }),
                     Step::Thinking(t) => e(ChatEvent::Thinking { text: t }),
+                    // SK-U3: reading a skill shows as a skill step ("Read skill …"), not as a tool line
+                    Step::Call(c) if c.name == superapp_engine::skills::READ_SKILL => { if !called.replace(true) { e(ChatEvent::Checking {}) } }
+                    Step::Result(c, _) if c.name == superapp_engine::skills::READ_SKILL => { last_note.borrow_mut().take(); for ev in skill_ev.borrow_mut().drain(..) { e(ev) } }
                     Step::Call(c) => { if !called.replace(true) { e(ChatEvent::Checking {}) } e(ChatEvent::Tool { phase: "call".into(), note: tool_box::ToolNote { tool: c.name.clone(), input: tool_box::call_input(&c), ..Default::default() } }) }
                     Step::Result(c, o) => {
                         let note = last_note.borrow_mut().take().unwrap_or(tool_box::ToolNote { tool: c.name.clone(), ok: o.ok, input: tool_box::call_input(&c), output: if o.ok { "ok".into() } else { "refused".into() }, ..Default::default() });
@@ -926,8 +948,63 @@ impl ChatDesk {
     /// DS3: Ali's tap on the looks question `id` ("use:…", "mix:…+…", "more"; None = stop).
     pub fn looks_answer(&self, id: u64, answer: Option<String>) -> bool { self.assistant_answer(id, answer) }
 
-    /// K-U5: the skill whose files run_code may use this answer (set by `skill_step`; tests set it directly).
-    pub fn set_turn_skill(&self, name: Option<String>) { *self.turn_skill.lock().unwrap() = name; }
+    /// K-U5: the skill whose files run_code may use this answer (set when the model reads a skill; tests set it directly).
+    pub fn set_turn_skill(&self, name: Option<String>) { *self.turn_skills.lock().unwrap() = name.into_iter().collect(); }
+
+    /// The start of a question: a fresh list of skills read; "Not this skill" applies to this question only (SK-U2/U3).
+    pub fn start_turn(&self) {
+        self.turn_skills.lock().unwrap().clear();
+        *self.turn_skip.lock().unwrap() = std::mem::take(&mut *self.skip_next.lock().unwrap());
+    }
+
+    /// SK-U3 "Not this skill": answer the next question without these skills (that question only).
+    pub fn skip_skills_once(&self, names: Vec<String>) { *self.skip_next.lock().unwrap() = names; }
+
+    /// A file of a skill read this answer, for run_code: "name/rel" or just "rel" (the first skill read that holds it).
+    pub fn turn_skill_file(&self, rel: &str) -> Option<std::path::PathBuf> {
+        let store = self.skills.as_ref()?;
+        let used = self.turn_skills.lock().unwrap().clone();
+        let rel = rel.trim().replace('\\', "/");
+        if let Some((n, r)) = rel.split_once('/') {
+            if used.iter().any(|u| u == n) { if let Some(p) = store.script_path(n, r) { return Some(p); } }
+        }
+        used.iter().find_map(|n| store.script_path(n, &rel))
+    }
+
+    /// SK-U2: one `read_skill` call, checked by code. Returns what the model reads and the steps to show.
+    fn read_skill(&self, c: &superapp_engine::stream::ToolCall, on: &[String]) -> (superapp_engine::agent::ToolOut, Vec<ChatEvent>) {
+        use superapp_engine::{agent::ToolOut, skills};
+        let Some(store) = self.skills.as_ref() else { return (ToolOut::err("skills aren't available"), vec![]) };
+        let args: serde_json::Value = serde_json::from_str(&c.arguments).unwrap_or_default();
+        let (name, file) = match skills::read_args(&args, on) { Ok(x) => x, Err(e) => return (ToolOut::err(&e), vec![]) };
+        let Some(row) = store.row(&name) else { return (ToolOut::err("that skill can't be read now"), vec![]) };
+        let first = !self.turn_skills.lock().unwrap().contains(&name);
+        let mut ev = vec![];
+        if first {
+            self.turn_skills.lock().unwrap().push(name.clone());
+            ev.push(ChatEvent::Skill { step: "read".into(), name: name.clone(), detail: String::new() });
+        }
+        if let Some(f) = file {
+            if !row.files.contains(&f) {
+                return (ToolOut::err(&format!("\"{f}\" is not a file of {name}; its files: {}", row.files.join(", "))), ev);
+            }
+            return match store.read_file(&name, &f) {
+                Ok(text) => {
+                    ev.push(ChatEvent::Skill { step: "file".into(), name: name.clone(), detail: f.clone() });
+                    (ToolOut::ok(serde_json::json!({ "skill": name, "file": f, "text": text })), ev)
+                }
+                Err(crate::skills_store::StoreError::TooBig) => (ToolOut::err(&format!("{f} is too big to read here (over 64 KB); open it with run_code and skill_files [\"{name}/{f}\"]")), ev),
+                Err(_) => (ToolOut::err(&format!("{f} isn't a text file; open it with run_code and skill_files [\"{name}/{f}\"]")), ev),
+            };
+        }
+        let Ok(skill) = store.read(&name) else { return (ToolOut::err("that skill can't be read now"), ev) };
+        let can_run = self.tools.code.is_some();
+        if row.has_scripts && first {
+            let py = row.files.iter().any(|f| f.to_ascii_lowercase().ends_with(".py"));
+            ev.push(ChatEvent::Skill { step: if can_run && py { "scripts_ready".into() } else { "scripts_wait".into() }, name: name.clone(), detail: String::new() });
+        }
+        (ToolOut::ok(skills::read_result(&name, &skill.body, &row.files, can_run)), ev)
+    }
 
     /// DS2c "Change": Ali's assistant for this chat from the next message (None = no assistant, the brief).
     pub fn choose_assistant(&self, id: Option<String>) { *self.asst_choice.lock().unwrap() = Some(id); }
@@ -1048,81 +1125,6 @@ impl ChatDesk {
     pub fn with_skills(mut self, skills: crate::skills_store::SkillStore) -> Self {
         self.skills = Some(skills);
         self
-    }
-
-    /// 3c: skills, like Claude (K-AI). The model sees only names and descriptions and picks one or
-    /// none; code checks the pick is a real, switched-on skill. Only then are its instructions read,
-    /// and extra files only if the model asks for them. Returns the note the answering model reads.
-    pub fn skill_step(
-        &self,
-        port: u16,
-        model: &str,
-        cancel: &AtomicBool,
-        desk: &ModelsDesk,
-        text: &str,
-        emit: &mut dyn FnMut(ChatEvent),
-    ) -> Option<String> {
-        use superapp_engine::skills;
-        self.set_turn_skill(None);
-        let store = self.skills.as_ref()?;
-        let on = store.enabled();
-        if on.is_empty() {
-            return None;
-        }
-        let t = std::time::Instant::now();
-        let menu: Vec<(String, String)> = on.iter().map(|r| (r.name.clone(), r.description.clone())).collect();
-        let names: Vec<String> = on.iter().map(|r| r.name.clone()).collect();
-        let bags: Vec<skills::Skill> = on
-            .iter()
-            .map(|r| skills::Skill { name: r.name.clone(), description: r.description.clone(), body: String::new(), extra: vec![] })
-            .collect();
-        // the word match is only a hint for the model
-        let hint: Vec<String> = match skills::pick(&bags, text) {
-            skills::Pick::Sure(i) => vec![names[i].clone()],
-            skills::Pick::Unsure(v) => v.into_iter().take(3).map(|i| names[i].clone()).collect(),
-            skills::Pick::None => vec![],
-        };
-        let ask = |msgs: Vec<Msg>, max: u32| stream::chat(port, model, &msgs, Some(max), cancel, &mut |_| {}).ok().map(|a| a.text);
-        let raw = ask(skills::pick_messages(&menu, &hint, &self.history(), text), 80)?;
-        let Some(name) = skills::parse_pick(&raw, &names) else {
-            desk.log("skill", "none", format!("pick_ms:{} hint:{}", t.elapsed().as_millis(), hint.join(",")));
-            return None;
-        };
-        let skill = store.read(&name).ok()?;
-        emit(ChatEvent::Skill { step: "read".into(), name: name.clone(), detail: String::new() });
-        let row = store.row(&name)?;
-        const TEXT: &[&str] = &["md", "txt", "csv", "json", "yaml", "yml", "tsv", "xml", "html"];
-        let readable: Vec<String> = row
-            .files
-            .iter()
-            .filter(|f| f.rsplit_once('.').is_some_and(|(_, x)| TEXT.contains(&x.to_ascii_lowercase().as_str())))
-            .cloned()
-            .collect();
-        let mut files = vec![];
-        if !readable.is_empty() && !cancel.load(Ordering::SeqCst) {
-            if let Some(r) = ask(skills::files_messages(&name, &skill.body, &readable, text), 120) {
-                for f in skills::parse_files(&r, &readable) {
-                    if let Ok(body) = store.read_file(&name, &f) {
-                        emit(ChatEvent::Skill { step: "file".into(), name: name.clone(), detail: f.clone() });
-                        files.push((f, body));
-                    }
-                }
-            }
-        }
-        let mut note = skills::skill_note(&name, &skill.body, &files);
-        if row.has_scripts {
-            let scripts: Vec<&String> = row.files.iter().filter(|f| f.ends_with(".py")).collect();
-            if self.tools.code.is_some() && !scripts.is_empty() {
-                // K-U5: the skill's Python scripts run only inside the locked code box
-                self.set_turn_skill(Some(name.clone()));
-                emit(ChatEvent::Skill { step: "scripts_ready".into(), name: name.clone(), detail: String::new() });
-                note.push_str(&format!("\nThis skill has Python scripts: {}. To use one, call run_code with skill_files set to it (copied read-only into in/<file name>) and run it from your code, e.g. runpy.run_path('in/<file name>', run_name='__main__'). Other kinds of scripts can't run here.", scripts.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ")));
-            } else {
-                emit(ChatEvent::Skill { step: "scripts_wait".into(), name: name.clone(), detail: String::new() });
-            }
-        }
-        desk.log("skill", &name, format!("pick_ms:{} files:{} hint:{}", t.elapsed().as_millis(), files.len(), hint.join(",")));
-        Some(note)
     }
 
     pub fn with_dates(mut self, dates: crate::date_turn::DateStore) -> Self {
@@ -1454,6 +1456,7 @@ impl ChatDesk {
                 detail: String::new(),
             });
         }
+        self.start_turn();
         // the chat may have been continued on the other device: the model sees every turn
         self.refresh();
         let mut saved = SavedTurn {
@@ -2261,10 +2264,10 @@ impl ChatDesk {
         }
         self.last_web.store(used_web, Ordering::SeqCst);
         // 4: stream
-        // 3c: skills (K-AI): the model picks, code checks
+        // 3c: skills (SK-U2): the answering model sees names + descriptions and opens one with read_skill
+        // (in answer_with_tools); the old separate pick request is archived in archive/skill-prepick/
         // DS2c: the assistant for this kind of work (code picks from Ali's words; two equal → he picks)
         let asst_note = self.assistant_step(text, &cancel, emit);
-        let skill_note = if cancel.load(Ordering::SeqCst) { None } else { self.skill_step(port, &model, &cancel, desk, text, emit) };
         if cancel.load(Ordering::SeqCst) {
             return emit(ChatEvent::Error {
                 code: "stopped".into(),
@@ -2277,7 +2280,7 @@ impl ChatDesk {
         let two_note = writer.as_ref().map(|_| superapp_engine::two_step::brain_note());
         // TR-U2: the recordings' text (code wrote it out; the AI answers from it)
         let heard_note = Some(crate::transcriber_desk::heard_note(&self.turn_heard.lock().unwrap())).filter(|n| !n.is_empty());
-        let note = [heard_note, asst_note, corr_note, web_note, skill_note, two_note].into_iter().flatten().collect::<Vec<_>>();
+        let note = [heard_note, asst_note, corr_note, web_note, two_note].into_iter().flatten().collect::<Vec<_>>();
         let note = (!note.is_empty()).then(|| note.join("\n\n"));
         let today = self.today.lock().unwrap().clone();
         let msgs = messages(today.as_deref(), note.as_deref(), &self.history(), text);

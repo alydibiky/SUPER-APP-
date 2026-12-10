@@ -271,6 +271,71 @@ Branch `helper/pdf-handwriting` (from main 74df098). Updated after every step.
 - ✅ 2b. Bug fixed: if the AI was busy (a chat answering) or the engine was starting when a note was written, the note was only tried again at the next pen change, so a single note was never read. Now `inkRetryMs` (ink.ts) tries again by itself after 5 s / 15 s, doubling, up to 2 min, 6 times; never for "drawing", "can't read" or "no Photos model". vitest ink 2,500 + 10,000 + held-out seed 90210: 0 wrong; full vitest 375 passed / 1 skipped; tsc clean.
 - ✅ 3. Options page made, NOT published: `mockups/pdf_handwriting_options.html` (HS1 quiet as today, **HS2 small tag under the writing (Recommended)**, HS3 card at once, HS4 one line above the page; HS5 extra "Turn into text" on any ink). Checked in a browser: 0 errors, no sideways scroll at 390 and 1280, light + dark, picks kept after reload, Copy my picks works. Shots `docs/img/pdf_hw_options_hs2_*`. Logged in `MOCKUPS.md`. Waiting for Ali's pick; nothing visible built.
 - ✅ 4. Lesson 110 written (was 109; renumbered at the merge, main had 109). All 3 commits pushed to `helper/pdf-handwriting`.
+## Skills screen progress (`helper/skills-screen`, started 2026-12-09)
+
+Ali's picks SL3 · SP2 · SA4 · SC3 ("exactly like Claude in everything"); building SK-U1…SK-U6.
+
+| Part | Status |
+|---|---|
+| SK-U1 Claude format (parse, zip, export) | ✅ + header made Claude-safe on save (quotes only where Claude's YAML needs them); generator HARD +6 shapes |
+| SK-U2 name + description only, `read_skill` on demand, more than one skill | ✅ built + tested (generator 2,500 / 10,000 + held-out: 0 wrong) |
+| SK-U5 grouped cards + skill page (About · Used in · File) | ✅ built; screenshots to do |
+| SK-U3 steps folded when done, chip + "Not this skill" | ✅ built; screenshots to do |
+| SK-U6 + Add skill menu + check card | ✅ file · folder · drop · made in chat, same check card |
+| SK-U4 programs only in the code box, after Ali allows | ✅ asks (why: skill), No → not run; tested |
+
+### HANDOFF-style entry (Skills screen, `helper/skills-screen`, 2026-12-10) — the main session numbers it
+
+- **Done:** SK-U1…SK-U6 as Ali OK'd them (picks SL3 · SP2 · SA4 · SC3, "exactly like Claude in everything").
+  - SK-U2: the old separate "which skill?" request is gone (archived in `archive/skill-prepick/`). The answering
+    model's system prompt lists only each switched-on skill's name + description (`<available_skills>`); it calls
+    `read_skill` (name, optional file) when one fits, can read several in one answer; code checks every name and path.
+  - SK-U4: `run_code` with a skill's program asks Ali first ("Run the skill's program in the locked box?"); No → not run.
+  - SK-U1: a SKILL.md the app saves gets quotes round its name/description only where Claude's strict YAML reader
+    needs them (e.g. `description: Answer an RFQ: draft…`), so it loads in Claude; a file already fine stays byte for byte.
+  - SK-U5 screen, SK-U6 add menu + one check card (file, folder, drop, made in a chat), SK-U3 chips + "Not this skill".
+  - Drops: while the Skills screen is open, a dropped file/folder is checked as a skill (Rust), not attached to the chat.
+- **Tests (before → after):** engine skills 6 → 7 (+ HARD shapes 12→18 kinds; 10,000 + held-out 0 wrong, 92–99 %
+  different files); skills_ai 7 → 10; desktop skills_chat 4 (old) → 8 (generator 2,500 + 10,000 + held-out 7,076–7,172
+  shapes = 71–76 %, 0 wrong; a broken `read_args` was caught); skills_store 5 → 11; code_chat skill test extended;
+  vitest 366 → 380 (+ check-card generator 2,500 / 10,000 + held-out); tsc clean. Screenshots light + dark at 1280
+  and 390: `docs/img/skills_{list,addmenu,check,page,used,file,made,chip,steps,notthis}_{light,dark}_{1280,390}.png`
+  (`scripts/shot_skills.cjs`, all checks OK).
+- **Generator fixed openly:** a name made only of digits ("2027") has no letter to make capital, so the "capital
+  name" case was valid; the generator now adds a letter first.
+- **Not done / for Ali:** (1) steps fold into "✓ N steps" only when the answer used a skill; folding *every* tool
+  answer like Claude would hide the maths/file cards one click away, so I left it (Ali's call). (2) "Not this skill"
+  remembers only through "Don't use … again", which switches the skill off (no per-question memory). (3) Not tested
+  on the real PX13 with a real model: whether the local models call `read_skill` reliably needs a real run
+  (`chat_real.rs` style). (4) No phone app yet (Phase 3); 390 px checked in the desktop window. (5) `tests/host.rs`
+  fails here only because a shared `CARGO_TARGET_DIR` moves `fake_llama` out of `engine/target/debug` (not this change).
+- **Lesson below.**
+
+### Lesson: skills that open only when needed (progressive disclosure)
+
+1. **What and why.** Think of a cookbook shelf: you read the spines (titles) and only take down the book you
+   need. The AI gets only each skill's name and one-line description (the spines); when one fits, it calls the
+   tool `read_skill` (أداة / tool) to open it. Fewer words for the model = faster answers, and it can open two
+   books for one question.
+2. **Key code** (`app/engine/src/skills.rs`):
+   ```rust
+   pub fn read_args(args: &Value, on: &[String]) -> Result<(String, Option<String>), String> {
+       let said = /* the name, invisible marks dropped, quotes/spaces/case forgiven */;
+       let Some(name) = on.iter().find(|n| **n == said).cloned() else {   // only an exact, switched-on name
+           return Err(format!("\"{said}\" is not one of Ali's switched-on skills ..."));
+       };
+       let file = /* "./a.md" → "a.md"; SKILL.md = the instructions */;
+       Ok((name, file))                                                  // the store then reads only listed files
+   }
+   ```
+3. **Safety.** A made-up or switched-off name loads nothing; a path like `../../secret` is refused (only files the
+   skill folder lists); programs run only in the locked code box and only after Ali presses Allow once; drops,
+   zips and folders are size- and count-limited and links are never followed; removing moves to the skills trash.
+4. **How it looks:** `docs/img/skills_list_light_1280.png`, `skills_check_dark_390.png`, `skills_chip_light_1280.png`.
+5. **Practice for Ali:** make a skill with a description containing `: ` (e.g. "Use when: a client asks for a quote"),
+   add it, then open its File tab: see the quotes the app added so Claude can read it too.
+6. **Terms:** progressive disclosure / الكشف خطوة بخطوة · tool / أداة · front matter (header) / رأس الملف ·
+   check card / كارت الفحص · path traversal / مسار بيهرب برّه الفولدر · sandbox (code box) / صندوق مقفول.
 
 ## Tasks 37–47 (Phases 5 and 6) — done by the main session, 2026-12-09 (branch `ccr-21df769a-tg6aii`)
 

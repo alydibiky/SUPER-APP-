@@ -177,6 +177,17 @@ fn skill_scripts_run_only_in_the_box() {
     let run = code(json!({"purpose": "Fuel cost", "skill_files": ["scripts/cost.py"], "code": "import runpy\nrunpy.run_path('in/cost.py', run_name='__main__')"}));
     let (_, ev, _) = turn(&d, vec![ans("", vec![run]), ans("Fuel: 1350.", vec![])], "fuel cost", true);
     assert_eq!(notes(&ev)[0].code.as_ref().unwrap().stdout, "fuel 1350\n");
+    // SK-U4: Ali was asked first, with the program's name on the card
+    assert_eq!(asks(&ev), vec!["skill"]);
+    assert!(ev.iter().any(|e| matches!(e, ChatEvent::CodeAsk { ask } if ask.files.iter().any(|f| f.0 == "cost.py"))));
+    // "name/file" works too (the model may have read more than one skill)
+    let run2 = code(json!({"purpose": "Fuel cost", "skill_files": ["fleet-costs/scripts/cost.py"], "code": "import runpy\nrunpy.run_path('in/cost.py', run_name='__main__')"}));
+    let (_, ev, _) = turn(&d, vec![ans("", vec![run2.clone()]), ans("Fuel: 1350.", vec![])], "fuel cost", true);
+    assert_eq!(notes(&ev)[0].code.as_ref().unwrap().stdout, "fuel 1350\n");
+    // Ali says No → nothing runs
+    let (_, ev, _) = turn(&d, vec![ans("", vec![run2]), ans("I didn't run it.", vec![])], "fuel cost", false);
+    assert_eq!(notes(&ev)[0].output, "refused:skill");
+    assert!(notes(&ev)[0].code.as_ref().unwrap().stdout.is_empty());
     for bad in ["../outside.py", "scripts/../../outside.py", "/etc/passwd", "SKILL.md.bak"] {
         let (_, ev, _) = turn(&d, vec![ans("", vec![code(json!({"purpose": "p", "skill_files": [bad], "code": "print(1)"}))]), ans("ok", vec![])], "x", true);
         assert_eq!(notes(&ev)[0].output, "refused:file", "{bad}");
@@ -185,6 +196,16 @@ fn skill_scripts_run_only_in_the_box() {
     d.set_turn_skill(None);
     let (_, ev, _) = turn(&d, vec![ans("", vec![code(json!({"purpose": "p", "skill_files": ["scripts/cost.py"], "code": "print(1)"}))]), ans("ok", vec![])], "x", true);
     assert_eq!(notes(&ev)[0].output, "refused:file");
+    // SK-U2 + U4: the model reads the skill (told its program runs only here, after Ali allows), then runs it
+    d.start_turn();
+    let rs = ToolCall { id: String::new(), name: "read_skill".into(), arguments: json!({"name": "fleet-costs"}).to_string() };
+    let run = code(json!({"purpose": "Fuel cost", "skill_files": ["fleet-costs/scripts/cost.py"], "code": "import runpy\nrunpy.run_path('in/cost.py', run_name='__main__')"}));
+    let (_, ev, bodies) = turn(&d, vec![ans("", vec![rs]), ans("", vec![run]), ans("Fuel: 1350.", vec![])], "fuel cost", true);
+    let told: String = bodies[1]["messages"].as_array().unwrap().iter().filter(|m| m["role"] == "tool").map(|m| m["content"].as_str().unwrap().to_string()).collect();
+    assert!(told.contains("Ali is asked before it runs") && told.contains("scripts/cost.py"), "{told}");
+    assert!(ev.iter().any(|e| matches!(e, ChatEvent::Skill { step, .. } if step == "scripts_ready")));
+    assert_eq!(asks(&ev), vec!["skill"]);
+    assert_eq!(notes(&ev)[0].code.as_ref().unwrap().stdout, "fuel 1350\n");
 }
 
 /// Which Python the app uses (one place): the setting, else the one shipped with the app, else the system's.
