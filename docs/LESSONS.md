@@ -5824,3 +5824,110 @@ skipping Fridays and Saturdays. (Answers: 14,250.00 EGP; Wednesday 2026-12-23.)
 - **Tests:** `app/engine/tests/gpu_size.rs`: the real list (Brain 53,144 MB on the GPU), Ali's exact case (64 GB,
   Brain + search downloaded → the Brain answers; the old count refused it), parse rules, and a generator with 10,000 +
   10,000 held-out cases (0 wrong, 5 shapes). The broken version (counting the whole download) fails 3 tests.
+
+## Lesson 130 — Knock quietly (اخبط بالراحة)
+1. **What and why.** Ali's PX13 (2026-12-10): an empty black window titled "C:\Users\alydi\Super App\pyt…" popped up
+   while the app worked. Everyday picture: a helper who slams the door every time he goes to the storeroom. The work is
+   fine, but everyone jumps. On Windows, starting a small program (Python, PowerShell) opens a black **console window**
+   unless you ask for "no window". Four places in the app forgot to ask.
+2. **Key code (code_tool.rs, used by every place that starts a program):**
+   ```rust
+   pub fn quiet(c: &mut std::process::Command) {
+       #[cfg(windows)]                                  // only on Windows: other systems have no such window
+       {
+           use std::os::windows::process::CommandExt;
+           c.creation_flags(0x0800_0000);               // CREATE_NO_WINDOW: start it with no black window
+       }
+   }
+   // py_cmd(), PowerShell and msiexec now all call quiet(&mut cmd) before they start
+   ```
+3. **Safety.** Hiding the window hides nothing from Ali: the program's output still comes back to the app and is shown
+   in the chat steps; only the empty console goes. Opening Explorer on purpose (Show in folder) is the one allowed
+   exception, listed by name in the test.
+4. **How it looks.** Before: a black box flashes up over the app. After: nothing appears; the answer just arrives.
+5. **Practice.** Open `app/desktop/src-tauri/tests/no_black_windows.rs` and find the list of allowed exceptions. Why is
+   `explorer.exe` allowed to open a window?
+6. **Terms.** console window / شباك الأوامر الأسود · process / برنامج شغال · flag / علامة (إعداد صغير) · exception / استثناء.
+- **Tests:** `no_black_windows.rs` reads every `Command::new(` in the desktop, engine, codebox and phone-link code and
+  fails if one has no `quiet(`/`creation_flags(` nearby. The old code fails at 4 places; the new code passes.
+
+## Lesson 131 — Show your working (وريني الحل)
+1. **What and why.** Ali asked "1280*288/18". Two mistakes showed up: (a) the maths tool got the sum as a *list* of one
+   expression and turned it into an equation "x − 20480 = 0"; (b) the number checker flagged **16** as made up, though
+   the answer had written "1280 × 288 = 368,640, ÷ 18 = 20,480 … 288 ÷ 18 = 16". Everyday picture: a teacher who marks a
+   number wrong without looking at the working written right next to it. Now (a) a list with exactly one item is read
+   as that one item, and (b) the checker accepts a number when the answer itself shows the sum that makes it, from
+   numbers that are already known.
+2. **Key code:**
+   ```python
+   # solver.py: "evaluate" with exprs=["1280*288/18"] → the one item is the expression
+   if op != "solve" and not str(req.get("expr") or "").strip() and isinstance(ex, list):
+       items = [x for x in ex if isinstance(x, str) and x.strip()]
+       if len(items) != 1: raise Refused("one_expr", ...)   # two or more: refuse, never guess
+       req = {**req, "expr": items[0]}
+   ```
+   ```rust
+   // tool_box.rs: "288 ÷ 18 = 16" → 16 is confirmed only if 288 and 18 are already known
+   //  and 288/18 really is 16 (to the decimals written: 55.00 must be exact to 2 places)
+   let confirmed = worked_out(answer, &unknown);
+   ```
+3. **Safety.** The checker is still strict: "1 + 2 × 3 = 6" is *not* accepted (the sum is really 7), a sum from an
+   unknown number is not accepted, and "55.00" must be right to two decimals. So a made-up number cannot sneak in by
+   writing a fake sum next to it.
+4. **How it looks.** Before: "The maths tool couldn't read: evaluate" + "x − 20480 = 0" + "⚠ 16 isn't in the tools'
+   results". After: **20,480**, one maths card, no warning.
+5. **Practice.** Would the checker accept "43,820 ÷ 804 = 55.00"? Work out 43,820 ÷ 804 to 2 decimals first. (No: it is 54.50.)
+6. **Terms.** expression / تعبير رياضي · equation / معادلة · working / خطوات الحل · tolerance / السماحية (أد إيه مسموح الفرق).
+- **Tests:** `test_solver.py::test_list_of_one` (2,500 cases; the old code fails) and `tests/worked_out.rs` (Ali's
+  example, the strict examples above, 10,000 + held-out + a fresh held-out: 0 wrong). The held-out run found a real
+  bug (decimals were read from the cleaned number, so "55.00" counted as "55"); fixed.
+
+## Lesson 132 — Print it, don't show the typesetting codes (اطبعها، متورّيش أكواد الطباعة)
+1. **What and why.** Ali (2026-12-10): "look how it writes, i want it like claude". The model writes its answer in
+   **Markdown**: `**bold**`, `## heading`, `| table |`. The app showed those marks as they are. Everyday picture: you
+   ask for a printed letter and get the typesetter's codes. Now `markdown.tsx` reads the marks and draws real headings,
+   bold, lists, tables and code boxes, like Claude.
+2. **Key code (markdown.tsx):**
+   ```tsx
+   export function Markdown({ text, caret, className }) {
+     const bs = blocks(text);                        // 1. split into blocks: heading, list, table, code, paragraph…
+     return <div className={"md " + (className ?? "")}>
+       {bs.map((b, i) => draw(b, i))}                 // 2. each block becomes a real React element
+     </div>;                                          //    never innerHTML: text stays text
+   }
+   // links are shown as text with the address on hover, never clickable (nothing is opened by itself)
+   ```
+3. **Safety.** The answer is turned into elements one by one, never pasted in as HTML, so a model (or a web page it
+   read) that writes `<script>` or `<img onerror=…>` shows those letters, and nothing runs. Links are never live.
+   Half-written marks while the answer streams ("**bol") stay plain until they are closed.
+4. **How it looks.** `docs/img/markdown_light.png`, `markdown_dark.png`, `markdown_light_390.png`,
+   `markdown_dark_390.png`: a heading, a bordered table with the number column on the right, a numbered list, bullets.
+5. **Practice.** In the preview, ask "Explain gold karats". Find in `src/chat.ts` the text that makes the table, and add
+   a row for 14 karat (14 ÷ 24 = 58.3 %).
+6. **Terms.** Markdown / ماركداون (علامات تنسيق بسيطة) · render / يرسم · element / عنصر في الصفحة · streaming / الرد بيتكتب حتة حتة.
+- **Tests:** `tests/markdown.test.ts` (Ali's gold example: 6 bold, 1 table, 6 rows, no `**` left; maths stays maths;
+  safety; 2,500 cases every run; with MD_FULL=1: 10,000 + 10,000 HARD + 10,000 held-out + 10,000 fresh held-out, all
+  0 wrong; shapes 42 %, below the 60 % aim). Real bugs found: direction marks before ``` and tables. Screenshot check
+  `scripts/shot_markdown.cjs` found "Kara / t" splitting on the phone; fixed.
+
+## Lesson 133 — The window stays, the paper moves (الشباك ثابت، والورقة هي اللي بتتحرك)
+1. **What and why.** Ali (2026-12-10): "i want the scrolling to be like claude, the sidebar and the things doesn't go
+   down while i scroll". In his build the *whole window* scrolled: with a long chat the sidebar moved up 1,559 px and
+   the box you type in slid away. Everyday picture: reading a long receipt through a shop window; the window frame
+   should stay still and only the paper should slide. The fix: the window's main row is told it may be **smaller**
+   than its content (`minmax(0, 1fr)`), so the chat area keeps its own scroll bar instead of stretching the page.
+2. **Key code (styles.css):**
+   ```css
+   .win  { grid-template-rows: minmax(0, 1fr) 30px; }  /* the main row never grows past the window */
+   .side { min-height: 0; overflow-y: auto; }          /* a long sidebar scrolls by itself */
+   .main { min-height: 0; }                            /* lets only the chat (.page) scroll */
+   ```
+3. **Safety.** Nothing is hidden or cut: every message is still reachable by scrolling the chat, and the sidebar
+   scrolls on its own if it is longer than the window.
+4. **How it looks.** `docs/img/scroll_top_light.png` / `scroll_top_dark.png`: scrolled to the top of a long chat, the
+   sidebar, the composer and the status bar are where they always are.
+5. **Practice.** In the browser's developer tools, change `minmax(0, 1fr)` back to `1fr` on `.win` and scroll a long
+   chat. What moves now?
+6. **Terms.** scroll / تمرير · grid / شبكة تقسيم الصفحة · row / صف · overflow / الزيادة اللي مش داخلة في المكان.
+- **Tests:** `scripts/shot_scroll.cjs` at 1280×800, 1440×900, 990×640 and 390×800, light and dark: the window never
+  scrolls, the sidebar, composer and status bar don't move, the messages do. The old styles fail it.

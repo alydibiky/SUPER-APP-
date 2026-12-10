@@ -24,6 +24,7 @@ import { excelOpen } from "./connections";
 import { canUndo, checkWarns, codeAskFiles, codeAskLine, toolCheckLine, toolDoneLine, toolWorkingLine } from "./toolsText";
 import { existsName, foldSteps, skillError, skillStepLine, skippedSkills, stepsSummary, usedSkills, withoutSkillBlock } from "./skillsText";
 import { HeardBits } from "./ChatHeard";
+import { Markdown } from "./markdown";
 import { apply, askLine, choiceLabel, moneyAskTitle, moneyBank, moneyCheck, moneyHidesAnswer, moneyMaths, moneyRate, moneyRead, moneyResult, moneySource, moneySteps, busy, checkedLines, citeWarnings, copyLines, copyTag, errorLine, fromSaved, isReport, levelTag, loadingLine, marksKey, metaLine, offerBrain, routeLine, newTurn, PLAN_MAX, planLines, privateLine, reportStats, resendOpts, savedLine, searchingTitle, shownAnswer, sourceLine, stepLines, twoStepLines, webFailedLine, workText, writerLine, webWhy, whyLines, type Turn } from "./chatText";
 import { localDigits, t, type Lang } from "./i18n";
 import { getView } from "./models";
@@ -1168,7 +1169,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
               {tn.moneyAsk && <MoneyAskBox lang={lang} a={tn.moneyAsk} live={i === turns.length - 1 && !working} onPick={(f) => pickMoney(i, f)} />}
               {tn.answer && !moneyHidesAnswer(tn) && (tn.library || tn.citations
                 ? <CitedAnswer lang={lang} text={shownAnswer(lang, tn)} citations={tn.citations} live={busy(tn)} onOpen={(c) => openCite(i, c)} />
-                : <p dir="auto" className={"pre" + (tn.why?.startsWith("tool") ? " result" : "")}>{tn.made ? withoutSkillBlock(shownAnswer(lang, tn)) : shownAnswer(lang, tn)}{busy(tn) && <span className="caret" />}</p>)}
+                : <Markdown className={tn.why?.startsWith("tool") ? "result" : undefined} text={tn.made ? withoutSkillBlock(shownAnswer(lang, tn)) : shownAnswer(lang, tn)} caret={busy(tn) ? <span className="caret" /> : null} />)}
               {tn.citations && tn.done && <LibNotes lang={lang} citations={tn.citations} onOpen={(c) => openCite(i, c)} />}
               {tn.citations && tn.done && !tn.citations.books && !tn.citations.error && i === turns.length - 1 && (
                 <div className="row wrap small noprint">

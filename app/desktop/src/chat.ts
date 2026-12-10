@@ -534,6 +534,9 @@ let previewStop = false;
 
 // Preview only (outside the app): a rough stand-in for the Rust detectors, so the web cards can be seen.
 // The real decision is made in Rust (engine/src/web.rs), tested on 10,000+ cases.
+/** Markdown preview (Ali 2026-12-10 "i want it like claude"): an answer with headings, bold, a list and a table,
+ *  drawn by markdown.tsx like the real model's answers. Public facts only (karat = parts of gold in 24). */
+const PREVIEW_MD_ANSWER = "## Gold karats\n\nA **karat** says how many parts of 24 are pure gold.\n\n| Karat | Pure gold | Used for |\n|---|---:|---|\n| **24** | 99.9% | Bars and coins |\n| **21** | 87.5% | Egyptian jewellery |\n| **18** | 75.0% | Fine jewellery |\n\n### How to read it\n\n1. **21 ÷ 24 = 0.875**, so 21 karat is 87.5% gold.\n2. The rest is *copper or silver*, which makes it harder.\n\n- Higher karat: softer, more yellow\n- Lower karat: stronger, cheaper\n\n> This is a preview answer. The real answer comes from the model on your laptop.";
 const PREVIEW_WEB = /دولار|يورو|dollar|euro|weather|الجو|النهارده|today|latest|أحدث/i;
 const PREVIEW_PRIVATE = /(?:\+?[0-9٠-٩][0-9٠-٩ ]{6,}[0-9٠-٩])|(?:(?:بـ ?)?[0-9٠-٩]{1,3}(?:[,٬][0-9٠-٩]{3})+(?: ?(?:جنيه|EGP))?)|حسن علام|Hassan Allam/g;
 
@@ -719,6 +722,7 @@ async function previewAnswer(text: string, web?: WebChoice, opts: SendOpts = {},
   const deep = !!searched && opts.depth === "deep";
   const words = (t2Reply ? t2Reply : pt ? pt.answer : makeSkill ? PREVIEW_CREATOR[ar ? "ar" : "en"] : quote ? (ar ? "ده رد تجريبي في المعاينة باستخدام مهارة عرض سعر الونش. الرد الحقيقي هييجي من الموديل على اللابتوب." : "This is a preview answer using the crane-quotation skill. The real answer comes from the model on your laptop.") : deep ? PREVIEW_DEEP_ANSWER[ar ? "ar" : "en"] : searched
     ? (ar ? "ده رد تجريبي في المعاينة: السعر 48.50 [1] و 12.27 [2]. الرد الحقيقي هييجي من الموديل على اللابتوب." : "This is a preview answer: the rate is 48.50 [1] and 12.27 [2]. The real answer comes from the model on your laptop.")
+    : /gold karat|عيارات الدهب/i.test(text) ? PREVIEW_MD_ANSWER
     : (ar ? "ده رد تجريبي في المعاينة. الرد الحقيقي هييجي من الموديل على اللابتوب." : "This is a preview answer. The real answer comes from the model on your laptop.")).split(/(?<= )/);
   const t0 = performance.now();
   let first: number | null = null;

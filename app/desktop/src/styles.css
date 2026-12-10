@@ -951,3 +951,27 @@ span.wd { cursor: default; }
 .at-budget td { text-align: end; white-space: nowrap; padding-inline-start: 12px; }
 .at-budget .sum th, .at-budget .sum td { border-top: 1px solid var(--line); font-weight: 600; padding-top: 4px; }
 @media (max-width: 640px) { .at-rules { grid-template-columns: minmax(0, 1fr); } }
+
+/* Answers drawn like Claude's (Ali 2026-12-10): Markdown → headings, bold, lists, tables, code. Light + dark via vars. */
+.md { overflow-wrap: anywhere; line-height: 1.7; display: flex; flex-direction: column; gap: 10px; max-inline-size: 760px; }
+.md > * { margin: 0; }
+.md h3 { font-size: 18px; font-weight: 650; margin-block-start: 6px; line-height: 1.35; }
+.md h4 { font-size: 16px; font-weight: 650; margin-block-start: 4px; }
+.md h5, .md h6 { font-size: 14.5px; font-weight: 650; }
+.md strong { font-weight: 650; }
+.md ul, .md ol { padding-inline-start: 1.4em; display: flex; flex-direction: column; gap: 4px; }
+.md li::marker { color: var(--mute); }
+.md li.d1 { margin-inline-start: 1.2em; } .md li.d2 { margin-inline-start: 2.4em; } .md li.d3 { margin-inline-start: 3.6em; }
+.md hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+.md blockquote { border-inline-start: 3px solid var(--line); padding-inline-start: 12px; color: var(--mute); }
+.md .md-code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: .88em; background: var(--soft, color-mix(in srgb, var(--ink) 8%, transparent)); border-radius: 5px; padding: 1px 5px; }
+.md .md-pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 13px; line-height: 1.55; background: color-mix(in srgb, var(--ink) 6%, transparent); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; overflow-x: auto; white-space: pre; }
+.md .md-link { color: var(--acc); text-decoration: underline; text-underline-offset: 2px; cursor: help; }
+.md-tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+.md-table { border-collapse: collapse; inline-size: 100%; font-variant-numeric: tabular-nums; font-size: 14px; }
+.md-table th { text-align: start; font-weight: 650; background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.md-table th, .md-table td { padding: 7px 12px; border-block-end: 1px solid var(--line); }
+.md-table th, .md-table td { overflow-wrap: normal; word-break: normal; } .md-table th { white-space: nowrap; } /* "Karat" never splits into "Kara / t"; a wide table scrolls inside its box */
+.md-table tr:last-child td { border-block-end: 0; }
+.md-table .al-r { text-align: end; } .md-table .al-c { text-align: center; }
+.md.result { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }

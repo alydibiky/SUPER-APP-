@@ -15,6 +15,33 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-10 (61) — Ali's PX13: black console window, maths "x − 20480 = 0", raw `**`/tables, whole window scrolling; merged main + helper drafts
+- **Done (Ali OK'd "merge to main … best"):**
+  - Merged origin/main (8 conflicts, see the merge commit) and `helper/drafts-answers` (clean).
+  - Black window: every `Command::new` now goes through `code_tool::quiet` / `creation_flags(CREATE_NO_WINDOW)`
+    (py_cmd, PowerShell, msiexec, codebox python_dirs). Test `tests/no_black_windows.rs` (old code fails at 4 places). Lesson 130.
+  - Maths: `evaluate` with `exprs:[one]` → that one expression (2+ → refused `one_expr`); checker accepts a number the
+    answer shows worked out from known numbers (`tool_box::worked_out`, strict: 1+2×3=6 refused, decimals as written).
+    Tests `test_solver.py::test_list_of_one`, `tests/worked_out.rs` (10k + held-out + fresh held-out, 0 wrong). Lesson 131.
+  - Answers drawn like Claude: `src/markdown.tsx` (React elements only, no innerHTML, links never live). Tests
+    `tests/markdown.test.ts` (Ali's gold example; 2,500 every run; MD_FULL=1: 4 × 10k, 0 wrong; shapes 42 % < 60 % aim)
+    and `scripts/shot_markdown.cjs` (found "Kara / t" header split on the phone, fixed). Preview: "Explain gold karats". Lesson 132.
+  - Scroll like Claude: was already fixed by (59)'s `minmax(0,1fr)`; Ali's build predates it (the whole window scrolled,
+    sidebar moved 1,559 px). New test `scripts/shot_scroll.cjs` (4 sizes × light/dark; the old styles fail 46 checks). Lesson 133.
+  - support.test.ts on Windows (python vs python3, "/D:/" path) — the cause of main's failed Screen tests run.
+- **Tests:** Rust engine/desktop/phonelink/codebox green; vitest 442 passed / 2 skipped; tsc clean; pytest transcribe 28,
+  support 14, calc 6, organizer 2, library 24, pdf 25, maths 17, automation 3 (+ files/design/learn/codebox: see the
+  final run in this entry's commit message); shot scripts all pass. `shot_wizard` failed once while cargo loaded the
+  machine ("Check again" button kept re-rendering), passed alone — watch it.
+- **Not done / open:** (a) the web citation checker treats a bold heading "**The context [3]**" as a claim (Ali's gold
+  screenshot) — fix in research.rs next; (b) CitedAnswer (library answers) still plain text, not markdown; (c) main's
+  e5d5011 Windows run: code_chat "starting Python in the box failed (2)" — the next Windows build will show whether
+  main's SETUP mutex fixed it; (d) the first Brain answer took ~1 min = first load from disk (78.7 GB) + thinking; later
+  answers are faster ("first word 14.5 s" was after loading).
+- **Helpers:** idle ~4 h. Done: Tasks 25, 32, 50, drafts-answers. Not started: 48, 49, 51, 52.
+- **Next step:** watch the Windows build; give Ali the installer; then (a) and (b).
+- **Lesson:** a layout fix can fix a second bug by accident — still add that bug's own test, or a later change brings it back unseen.
+
 ### 2026-12-10 (60) — Ali's PX13: Brain downloaded, chat said "No model fits in memory" → the chooser counted the whole download
 - **Done:** root cause: `catalog::installed` gave the chooser `size_mb()` (78.7 GB download) against the 64 GB GPU
   budget; the Brain's 26.8 GB `per_layer_token_embd` stays in normal memory (`override-tensor …=CPU`). New catalog field
