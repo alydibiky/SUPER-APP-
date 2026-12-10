@@ -411,6 +411,34 @@ class WindowsNames(unittest.TestCase):
             self.assertEqual(bad, [], "names Windows refuses (the whole export would fail to open there)")
             self.assertIn("PTT-20261207-WA0001.opus", written)
 
+    def test_a_cleaned_voice_note_still_matches_its_message(self):
+        import tempfile
+        import zipfile
+        with tempfile.TemporaryDirectory() as d:
+            z = os.path.join(d, "WhatsApp Chat with Hany.zip")
+            with zipfile.ZipFile(z, "w") as w:
+                w.writestr("WhatsApp Chat with Hany.txt", "07/12/2026, 09:05 - Hany: aux.opus (file attached)\n")
+                w.writestr("aux.opus", b"x")
+            out = os.path.join(d, "out")
+            os.makedirs(out)
+            r = C.open_export(z, out)
+            self.assertNotIn("error", r)
+            self.assertEqual([(v["how"], os.path.basename(v["path"])) for v in r["voices"]], [("exact", "_aux.opus")])
+
+    def test_two_names_that_clean_to_one_are_both_kept(self):
+        import tempfile
+        import zipfile
+        with tempfile.TemporaryDirectory() as d:
+            z = os.path.join(d, "x.zip")
+            with zipfile.ZipFile(z, "w") as w:
+                w.writestr("a?.pdf", b"1")
+                w.writestr("a*.pdf", b"2")
+            out = os.path.join(d, "out")
+            os.makedirs(out)
+            written = C.safe_unzip(z, out)
+            self.assertEqual(sorted(written), ["a (2).pdf", "a.pdf"])
+            self.assertEqual({open(os.path.join(out, n), "rb").read() for n in written}, {b"1", b"2"})
+
 
 if __name__ == "__main__":
     kind, a, n = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
