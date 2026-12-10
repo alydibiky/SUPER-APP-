@@ -40,7 +40,9 @@ Keep each entry short. A new session should know where to start within one minut
   main's SETUP mutex fixed it; (d) the first Brain answer took ~1 min = first load from disk (78.7 GB) + thinking; later
   answers are faster ("first word 14.5 s" was after loading).
 - **Helpers:** idle ~4 h. Done: Tasks 25, 32, 50, drafts-answers. Not started: 48, 49, 51, 52.
-- **Next step:** watch the Windows build; give Ali the installer; then (b).
+- **Windows build:** run 48654265937 on main (2c8fe32) ✅ all steps green, incl. App host tests (code box Python) and
+  Screen tests that failed before; installer artifact SuperApp-Windows-installer (68.8 MB).
+- **Next step:** Ali tries the installer on the PX13 (black window gone? Brain loads? answers drawn? scroll?); then (b).
 - **Lesson:** a layout fix can fix a second bug by accident — still add that bug's own test, or a later change brings it back unseen.
 
 ### 2026-12-10 (60) — Ali's PX13: Brain downloaded, chat said "No model fits in memory" → the chooser counted the whole download
