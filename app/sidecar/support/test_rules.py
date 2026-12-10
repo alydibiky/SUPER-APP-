@@ -246,6 +246,9 @@ class Parts(unittest.TestCase):
         self.assertIn("angry", rules.check("", "WHY IS THIS NOT WORKING").reasons)
         self.assertIn("money", rules.check("", "my subscribtion renewed").reasons)
         self.assertFalse(rules.check("", "change the theme please").to_ali)
+        # found by the board's generator (seed 20261210): swapped letters in "the email" after Arabic letter variants
+        self.assertIn("account", rules.check("Feature request", "اهلا\nأزأى أغىر ألأمىىل بتأعى؟ how do I change the theme to dark?").reasons)
+        self.assertIn("account", rules.check("Quick question", "3ayez a2fel el aaawnt").reasons)
         self.assertTrue(rules.one_slip("refnud", "refund") and rules.one_slip("refnd", "refund") and not rules.one_slip("refund", "refund"))
 
 

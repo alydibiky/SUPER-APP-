@@ -4,7 +4,7 @@
 Builds, from app/sidecar/python-windows.lock.json only (every file pinned and checked):
   <out>/python/   Python 3.13 for Windows (the Python Software Foundation's NuGet package, tools/ folder)
                   + every library the helpers need, unpacked into Lib/site-packages (pip left out)
-  <out>/sidecar/  the helpers: maths/, files/ (with fonts, art), codebox/, library/  (tests left out)
+  <out>/sidecar/  the helpers: maths/, files/ (with fonts, art), codebox/, library/, support/  (tests left out)
 The app finds <app>/python/python.exe by itself (code_tool::python_for).
 
 Files come from --cache, then app/sidecar/vendor/python (kept copies), then the internet; a file whose
@@ -26,7 +26,7 @@ import zipfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SIDECAR = ROOT / "app" / "sidecar"
 LOCK = SIDECAR / "python-windows.lock.json"
-HELPERS = ("maths", "files", "codebox", "library")
+HELPERS = ("maths", "files", "codebox", "library", "support")
 
 
 class PackError(Exception):
@@ -163,7 +163,7 @@ def check(out, lock):
                 continue
             if not (site / rel).is_file():
                 raise PackError(f"{w['file']}: {rel} missing")
-    for f in ("maths/solver.py", "files/maker.py", "files/own_files.py", "files/pages.py", "codebox/runner.py", "library/library.py"):
+    for f in ("maths/solver.py", "files/maker.py", "files/own_files.py", "files/pages.py", "codebox/runner.py", "library/library.py", "support/board.py", "support/rules.py"):
         if not (out / "sidecar" / f).is_file():
             raise PackError(f"missing helper: {f}")
     if list((out / "sidecar").rglob("test_*.py")):
