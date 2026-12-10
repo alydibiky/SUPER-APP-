@@ -400,23 +400,91 @@ fn skills_remove(chat: tauri::State<'_, chat::ChatDesk>, name: String) -> Result
     skill_store(&chat)?.remove(&name).map_err(|e| e.code())
 }
 
-/// Upload (K-U1): a `.zip` or a `SKILL.md` Ali picked. `replace`: only after he said yes to "Replace?".
+/// Upload (K-U1, SK-U6): a `.zip` or a `SKILL.md` Ali picked or dropped. `replace`: only after he said yes to "Replace?".
 #[tauri::command]
 fn skills_import(chat: tauri::State<'_, chat::ChatDesk>, file_name: String, bytes: Vec<u8>, replace: bool) -> Result<String, String> {
-    let s = skill_store(&chat)?;
-    if file_name.to_ascii_lowercase().ends_with(".zip") || bytes.starts_with(b"PK") {
-        s.import_zip(&bytes, replace)
-    } else {
-        let text = String::from_utf8(bytes).map_err(|_| "bad:no_header".to_string())?;
-        s.import_md(&text, replace)
-    }
-    .map_err(|e| e.code())
+    let u = skills_store::unpack_upload(&file_name, &bytes).map_err(|e| e.code())?;
+    let source = if file_name.to_ascii_lowercase().ends_with(".zip") || bytes.starts_with(b"PK") { "zip" } else { "file" };
+    skill_store(&chat)?.add(u, replace, source).map_err(|e| e.code())
 }
 
-/// "Save to my skills" under a skill-creator answer (K-U3): the text is checked again here.
+/// SK-U6: a folder Ali picked or dropped (each file's path inside it + bytes).
+#[tauri::command]
+fn skills_import_folder(chat: tauri::State<'_, chat::ChatDesk>, files: Vec<(String, Vec<u8>)>, replace: bool) -> Result<String, String> {
+    skill_store(&chat)?.import_files(files, replace).map_err(|e| e.code())
+}
+
+/// SK-U6 check card: what a file or folder holds, before anything is saved (`files` set = a folder).
+#[tauri::command]
+fn skills_check(chat: tauri::State<'_, chat::ChatDesk>, file_name: String, bytes: Vec<u8>, files: Option<Vec<(String, Vec<u8>)>>) -> Result<skills_store::SkillCheck, String> {
+    let u = match files { Some(f) => skills_store::unpack_files(f), None => skills_store::unpack_upload(&file_name, &bytes) }.map_err(|e| e.code())?;
+    Ok(skill_store(&chat)?.check(&u))
+}
+
+/// "Save to my skills" under a skill-creator answer (K-U3, SK-U6): the text is checked again here.
 #[tauri::command]
 fn skills_save_made(chat: tauri::State<'_, chat::ChatDesk>, text: String, replace: bool) -> Result<String, String> {
-    skill_store(&chat)?.import_md(&text, replace).map_err(|e| e.code())
+    skill_store(&chat)?.import_made(&text, replace).map_err(|e| e.code())
+}
+
+/// SK-U6: the check card for a skill written in the chat (nothing is saved).
+#[tauri::command]
+fn skills_check_made(chat: tauri::State<'_, chat::ChatDesk>, text: String) -> Result<skills_store::SkillCheck, String> {
+    let u = skills_store::unpack_md(&text).map_err(|e| e.code())?;
+    Ok(skill_store(&chat)?.check(&u))
+}
+
+/// SK-U5 File tab: the whole SKILL.md as written.
+#[tauri::command]
+fn skills_text(chat: tauri::State<'_, chat::ChatDesk>, name: String) -> Result<String, String> {
+    skill_store(&chat)?.text(&name).map_err(|e| e.code())
+}
+
+/// SK-U5: move a skill to another group.
+#[tauri::command]
+fn skills_set_group(chat: tauri::State<'_, chat::ChatDesk>, name: String, group: String) -> Result<(), String> {
+    skill_store(&chat)?.set_group(&name, &group).map_err(|e| e.code())
+}
+
+/// SK-U5 "Used in": the questions in which the AI read this skill (from the saved chats).
+#[tauri::command]
+fn skills_used_in(chat: tauri::State<'_, chat::ChatDesk>, name: String) -> Vec<chats::SkillUse> {
+    chat.store().map(|s| s.skill_uses(&name)).unwrap_or_default()
+}
+
+/// SK-U3 "Not this skill": the next question (the same words again) is answered without these skills.
+#[tauri::command]
+fn skills_skip_once(chat: tauri::State<'_, chat::ChatDesk>, names: Vec<String>) {
+    chat.skip_skills_once(names);
+}
+
+/// SK-U6 "Drop here": whether the Skills screen takes drops now, and the dropped file or folder waiting for Add.
+#[derive(Default)]
+pub struct SkillDrop { on: std::sync::atomic::AtomicBool, path: std::sync::Mutex<Option<std::path::PathBuf>> }
+
+/// The Skills screen opens (true) or closes (false): drops go to it, not to the chat, while it is open.
+#[tauri::command]
+fn skills_drop_here(drop: tauri::State<'_, SkillDrop>, on: bool) {
+    drop.on.store(on, std::sync::atomic::Ordering::SeqCst);
+    if !on { *drop.path.lock().unwrap() = None; }
+}
+
+/// Add the dropped skill after Ali read its check card (read again from disk and checked again).
+#[tauri::command]
+fn skills_import_dropped(chat: tauri::State<'_, chat::ChatDesk>, drop: tauri::State<'_, SkillDrop>, replace: bool) -> Result<String, String> {
+    let p = drop.path.lock().unwrap().clone().ok_or_else(|| "not_found".to_string())?;
+    let u = skills_store::unpack_path(&p).map_err(|e| e.code())?;
+    let source = if p.is_dir() { "folder" } else if p.extension().is_some_and(|x| x.eq_ignore_ascii_case("zip")) { "zip" } else { "file" };
+    let r = skill_store(&chat)?.add(u, replace, source).map_err(|e| e.code());
+    if r.is_ok() { *drop.path.lock().unwrap() = None; }
+    r
+}
+
+/// SK-U5 Export for Claude as a folder: Documents/Super App/Skills/<name>/ (never replacing one).
+#[tauri::command]
+fn skills_export_folder(app: tauri::AppHandle, chat: tauri::State<'_, chat::ChatDesk>, name: String) -> Result<String, String> {
+    let dir = app.path().document_dir().map_err(|_| "disk".to_string())?.join("Super App").join("Skills");
+    skill_store(&chat)?.export_folder(&name, &dir).map(|p| p.display().to_string()).map_err(|e| e.code())
 }
 
 /// Download for Claude (K-U4): Documents/Super App/Skills/<name>.zip, never replacing a file.
@@ -1135,6 +1203,16 @@ pub fn run() {
             if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = e {
                 let app = w.app_handle().clone();
                 let paths = paths.clone();
+                // SK-U6 "Drop here": while the Skills screen is open, a drop is a skill to check (not a chat file)
+                if app.state::<SkillDrop>().on.load(std::sync::atomic::Ordering::SeqCst) {
+                    tauri::async_runtime::spawn_blocking(move || {
+                        let Some(p) = paths.first().cloned() else { return };
+                        let r = skills_store::unpack_path(&p).map_err(|e| e.code()).and_then(|u| app.state::<chat::ChatDesk>().skills.as_ref().map(|s| s.check(&u)).ok_or_else(|| "disk".to_string()));
+                        *app.state::<SkillDrop>().path.lock().unwrap() = r.is_ok().then_some(p);
+                        let _ = app.emit("skills_drop", match r { Ok(c) => serde_json::json!({ "check": c }), Err(e) => serde_json::json!({ "err": e }) });
+                    });
+                    return;
+                }
                 tauri::async_runtime::spawn_blocking(move || {
                     let (added, skipped) = app.state::<attach::AttachDesk>().add(&paths);
                     let _ = app.emit("attach", AttachOut { added, skipped, pending: app.state::<attach::AttachDesk>().pending() }.clean());
@@ -1385,6 +1463,7 @@ pub fn run() {
                 }));
             }
             app.manage(attach);
+            app.manage(SkillDrop::default());
             // DOC-U4: LibreOffice for Word page pictures, unpacked into <data>/tools only after Ali's OK
             app.manage(office::OfficeDesk::new(
                 data.as_ref().map(|d| d.join("tools")).unwrap_or_else(|| std::env::temp_dir().join("superapp-tools")),
@@ -1640,6 +1719,16 @@ pub fn run() {
             skills_import,
             skills_save_made,
             skills_export,
+            skills_import_folder,
+            skills_check,
+            skills_check_made,
+            skills_text,
+            skills_set_group,
+            skills_used_in,
+            skills_skip_once,
+            skills_export_folder,
+            skills_drop_here,
+            skills_import_dropped,
             memory_undo, maths_run, file_open, memory_list, memory_add, memory_edit, memory_delete, memory_restore, memory_empty_trash, corrections_list, correction_add, correction_edit, correction_on, correction_delete, correction_restore, corrections_recheck, strength_view, strength_run, strength_stop, wizard_view, wizard_save, wizard_download, wizard_pause, activity_list, backups_list, backup_now, backup_restore,
             code_answer,
             assistants_list, assistant_add, assistant_update, assistant_set_on, assistant_delete, assistant_restore,

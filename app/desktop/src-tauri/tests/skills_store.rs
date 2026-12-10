@@ -256,3 +256,167 @@ fn generator_10000_and_held_out() {
         assert_eq!(ok, n, "{fails:#?}");
     }
 }
+
+// ---------- SK-U5 / SK-U6 (Ali's picks 2026-12-09) ----------
+
+#[test]
+fn check_card_says_exactly_what_is_inside_before_saving() {
+    use superapp_desktop_lib::skills_store::{unpack_files, unpack_upload};
+    let d = tmp("check");
+    let s = SkillStore::new(d.join("skills"));
+    let text = md("pdf-fill-forms", "Fill a PDF form (customs, site permits) from your data. ملء النماذج.", "1. Read the form.");
+    let files = vec![
+        ("pdf-fill-forms/SKILL.md".to_string(), text.clone().into_bytes()),
+        ("pdf-fill-forms/fill.py".to_string(), b"print('fill')".to_vec()),
+        ("pdf-fill-forms/forms/customs.md".to_string(), b"# Customs".to_vec()),
+        ("pdf-fill-forms/.DS_Store".to_string(), b"junk".to_vec()),
+    ];
+    let u = unpack_files(files.clone()).unwrap();
+    let c = s.check(&u);
+    assert_eq!(c.name, "pdf-fill-forms");
+    assert_eq!(c.desc_chars, "Fill a PDF form (customs, site permits) from your data. ملء النماذج.".chars().count());
+    assert_eq!(c.md_bytes, text.len() as u64);
+    assert_eq!(c.total_bytes, (text.len() + 13 + 9) as u64);
+    assert_eq!(c.files, vec!["fill.py", "forms/customs.md"]);
+    assert_eq!(c.programs, vec!["fill.py"]);
+    assert!(!c.exists && c.text == text);
+    assert!(s.list().iter().all(|r| r.name != "pdf-fill-forms"), "checking saves nothing");
+    // the same skill as a zip and as a folder give the same card
+    let z = zip_of(&files.iter().map(|(n, b)| Entry::File(n.clone(), b.clone())).collect::<Vec<_>>());
+    assert_eq!(s.check(&unpack_upload("pdf-fill-forms.zip", &z).unwrap()), c);
+    // saved from the folder: source, group guess, programs, size
+    assert_eq!(s.import_files(files.clone(), false), Ok("pdf-fill-forms".into()));
+    let r = s.row("pdf-fill-forms").unwrap();
+    assert_eq!((r.source.as_str(), r.group.as_str(), r.programs.clone(), r.size), ("folder", "papers", vec!["fill.py".to_string()], text.len() as u64));
+    assert!(s.check(&u).exists, "now the card says it is there (Add asks Replace?)");
+    assert_eq!(s.import_files(files, false), Err(StoreError::Exists("pdf-fill-forms".into())));
+    // folder traps: a path outside, the same path twice, SKILL.md over 256 KB
+    for (bad, want) in [
+        (vec![("a/SKILL.md".to_string(), md("a", "b", "c").into_bytes()), ("a/../../evil.md".to_string(), b"x".to_vec())], StoreError::UnsafePath("a/../../evil.md".into())),
+        (vec![("C:/a/SKILL.md".to_string(), md("a", "b", "c").into_bytes())], StoreError::UnsafePath("C:/a/SKILL.md".into())),
+        (vec![("a/SKILL.md".to_string(), md("a", "b", "c").into_bytes()), ("a\\SKILL.md".to_string(), md("a", "b", "d").into_bytes())], StoreError::UnsafePath("a\\SKILL.md".into())),
+    ] { assert_eq!(unpack_files(bad).err(), Some(want)); }
+    let big = md("big", "b", &"x".repeat(256 * 1024));
+    assert!(matches!(unpack_files(vec![("big/SKILL.md".into(), big.clone().into_bytes())]).err(), Some(StoreError::Bad(superapp_engine::skills::SkillError::TooBig(_)))));
+    assert!(matches!(unpack_upload("SKILL.md", big.as_bytes()).err(), Some(StoreError::Bad(superapp_engine::skills::SkillError::TooBig(_)))));
+    assert_eq!(all_files(&d.join("skills")).iter().filter(|f| f.contains("evil")).count(), 0);
+}
+
+#[test]
+fn export_is_byte_for_byte_and_comes_back_unchanged() {
+    let d = tmp("roundtrip");
+    let s = SkillStore::new(d.join("skills"));
+    // a Claude-made skill with CRLF, a BOM, extra header keys and a binary file: nothing may change
+    let text = "\u{feff}---\r\nname: load-chart-check\r\ndescription: \"Read a crane's load chart: radius, boom, margin.\"\r\nlicense: Apache-2.0\r\nmetadata:\r\n  author: Ali\r\n---\r\n# Steps\r\n1. Read charts/README.md\r\n";
+    let bin: Vec<u8> = (0..=255u8).collect();
+    let z = zip_of(&[Entry::File("load-chart-check/SKILL.md".into(), text.as_bytes().to_vec()), Entry::File("load-chart-check/charts/README.md".into(), b"rows".to_vec()), Entry::File("load-chart-check/charts/ltm.bin".into(), bin.clone())]);
+    s.import_zip(&z, false).unwrap();
+    assert_eq!(s.text("load-chart-check").unwrap(), text);
+    let folder = s.export_folder("load-chart-check", &d.join("out")).unwrap();
+    assert!(folder.ends_with("load-chart-check"));
+    assert_eq!(std::fs::read(folder.join("SKILL.md")).unwrap(), text.as_bytes());
+    assert_eq!(std::fs::read(folder.join("charts/ltm.bin")).unwrap(), bin);
+    assert!(s.export_folder("load-chart-check", &d.join("out")).unwrap().ends_with("load-chart-check (2)"), "never replaces a folder");
+    // the exported folder comes back into a fresh app unchanged
+    let s2 = SkillStore::new(d.join("other"));
+    let files: Vec<(String, Vec<u8>)> = all_files(&folder).into_iter().map(|f| (format!("load-chart-check/{f}"), std::fs::read(folder.join(&f)).unwrap())).collect();
+    s2.import_files(files, false).unwrap();
+    for f in ["SKILL.md", "charts/README.md", "charts/ltm.bin"] {
+        assert_eq!(std::fs::read(d.join("other/load-chart-check").join(f)).unwrap(), std::fs::read(d.join("skills/load-chart-check").join(f)).unwrap(), "{f}");
+    }
+    // and the .zip export holds the same bytes
+    let mut zz = zip::ZipArchive::new(std::io::Cursor::new(s.export_zip("load-chart-check").unwrap())).unwrap();
+    let mut got = vec![];
+    std::io::Read::read_to_end(&mut zz.by_name("load-chart-check/SKILL.md").unwrap(), &mut got).unwrap();
+    assert_eq!(got, text.as_bytes());
+}
+
+#[test]
+fn groups_guess_then_ali_decides() {
+    use superapp_desktop_lib::skills_store::guess_group;
+    assert_eq!(guess_group("crane-quotation", "Write a crane rental quotation in EGP."), "work");
+    assert_eq!(guess_group("site-photo-report", "Turn site photos into a short report."), "papers");
+    assert_eq!(guess_group("turkish-practice", "Turkish practice: 10 phrases a day."), "learning");
+    assert_eq!(guess_group("skill-creator", "Make a skill."), "other");
+    let d = tmp("groups");
+    let s = SkillStore::new(d.join("skills"));
+    s.import_md(&md("rfq-reply", "Answer an RFQ email.", "x"), false).unwrap();
+    assert_eq!(s.row("rfq-reply").unwrap().group, "work");
+    s.set_group("rfq-reply", "papers").unwrap();
+    assert_eq!(SkillStore::new(d.join("skills")).row("rfq-reply").unwrap().group, "papers", "kept on disk");
+    assert_eq!(s.set_group("rfq-reply", "money"), Err(StoreError::NotFound));
+    assert_eq!(s.set_group("nope", "work"), Err(StoreError::NotFound));
+    s.set_group("skill-creator", "work").unwrap();
+    assert_eq!(s.row("skill-creator").unwrap().group, "work");
+    assert_eq!(s.row("skill-creator").unwrap().source, "built_in");
+    s.import_made(&md("made-one", "From a chat.", "x"), false).unwrap();
+    assert_eq!(s.row("made-one").unwrap().source, "chat");
+}
+
+#[test]
+fn used_in_lists_the_questions_that_read_the_skill() {
+    use superapp_desktop_lib::chats::{ChatStore, SavedChat, SavedTurn, SkillStep};
+    let d = tmp("usedin");
+    let cs = ChatStore::new(d.join("chats"));
+    let turn = |q: &str, steps: &[(&str, &str)]| SavedTurn { user: q.into(), skills: steps.iter().map(|(s, n)| SkillStep { step: (*s).into(), name: (*n).into(), detail: String::new() }).collect(), ..Default::default() };
+    cs.save(&SavedChat { id: "c1".into(), title: "Delta Steel".into(), created_ms: 1, updated_ms: 10, project: String::new(), turns: vec![
+        turn("Quote for Delta Steel Co.: 50 t crane, 6 days", &[("read", "crane-quotation"), ("file", "crane-quotation")]),
+        turn("thanks", &[]),
+        turn("Again with transport", &[("read", "crane-quotation"), ("read", "rfq-reply")]),
+    ] }).unwrap();
+    cs.save(&SavedChat { id: "c2".into(), title: "Nile Build".into(), created_ms: 2, updated_ms: 20, project: String::new(), turns: vec![
+        turn("Quote for Nile Build", &[("skipped", "crane-quotation")]),
+        turn("100 t crawler quote", &[("read", "crane-quotation")]),
+    ] }).unwrap();
+    let u = cs.skill_uses("crane-quotation");
+    assert_eq!(u.iter().map(|x| (x.chat.as_str(), x.turn)).collect::<Vec<_>>(), vec![("c2", 1), ("c1", 2), ("c1", 0)]);
+    assert_eq!(u[2].question, "Quote for Delta Steel Co.: 50 t crane, 6 days");
+    assert_eq!(cs.skill_uses("rfq-reply").len(), 1);
+    assert!(cs.skill_uses("crane").is_empty(), "exact names only");
+}
+
+#[test]
+fn dropped_file_or_folder_is_read_with_the_same_limits() {
+    use superapp_desktop_lib::skills_store::unpack_path;
+    let d = tmp("drop");
+    let s = SkillStore::new(d.join("skills"));
+    let f = d.join("in/site-photo-report");
+    std::fs::create_dir_all(f.join("refs")).unwrap();
+    std::fs::write(f.join("SKILL.md"), md("site-photo-report", "Turn site photos into a short report.", "x")).unwrap();
+    std::fs::write(f.join("refs/captions.md"), "c").unwrap();
+    let c = s.check(&unpack_path(&f).unwrap());
+    assert_eq!((c.name.as_str(), c.files.clone()), ("site-photo-report", vec!["refs/captions.md".to_string()]));
+    #[cfg(unix)]
+    {
+        std::fs::write(d.join("secret.txt"), "SECRET").unwrap();
+        std::os::unix::fs::symlink(d.join("secret.txt"), f.join("refs/link.md")).unwrap();
+        let c = s.check(&unpack_path(&f).unwrap());
+        assert!(!c.files.iter().any(|x| x.contains("link")), "a link is never followed");
+        std::os::unix::fs::symlink(&f, d.join("in/linked")).unwrap();
+        assert!(matches!(unpack_path(&d.join("in/linked")), Err(StoreError::UnsafePath(_))));
+    }
+    // a single dropped SKILL.md and a dropped zip
+    std::fs::write(d.join("in/SKILL.md"), md("one-file", "One file.", "x")).unwrap();
+    assert_eq!(s.check(&unpack_path(&d.join("in/SKILL.md")).unwrap()).name, "one-file");
+    std::fs::write(d.join("in/z.zip"), zip_of(&[Entry::File("zz/SKILL.md".into(), md("zz", "Zip.", "x").into_bytes())])).unwrap();
+    assert_eq!(s.check(&unpack_path(&d.join("in/z.zip")).unwrap()).name, "zz");
+    // a folder with no SKILL.md, or too many files
+    std::fs::create_dir_all(d.join("in/empty")).unwrap();
+    assert!(matches!(unpack_path(&d.join("in/empty")), Err(StoreError::NoSkillFile)));
+    let many = d.join("in/many");
+    std::fs::create_dir_all(&many).unwrap();
+    for i in 0..=200 { std::fs::write(many.join(format!("{i}.md")), "x").unwrap(); }
+    assert!(matches!(unpack_path(&many), Err(StoreError::TooManyFiles)));
+}
+
+#[test]
+fn saved_header_is_one_claude_can_read() {
+    let d = tmp("claudefix");
+    let s = SkillStore::new(d.join("skills"));
+    let text = "---\nname: rfq-reply\ndescription: Answer an RFQ email: draft the reply for you to check.\n---\n1. x\n";
+    let c = s.check(&superapp_desktop_lib::skills_store::unpack_md(text).unwrap());
+    assert!(c.claude_fix);
+    s.import_made(text, false).unwrap();
+    assert_eq!(s.text("rfq-reply").unwrap(), "---\nname: rfq-reply\ndescription: 'Answer an RFQ email: draft the reply for you to check.'\n---\n1. x\n");
+    assert_eq!(s.row("rfq-reply").unwrap().description, "Answer an RFQ email: draft the reply for you to check.");
+}

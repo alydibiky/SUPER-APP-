@@ -82,11 +82,12 @@ function codeDoneLine(lang: Lang, n: ToolNote): string {
   if (n.output === "failed") return t(lang, "tools.code.failed", { purpose, n: localDigits(lang, String(tries)) });
   if (n.output === "stopped") return t(lang, "tools.code.stopped");
   const why = n.output.startsWith("refused:") ? n.output.slice(8) : "code";
-  return t(lang, (["internet", "file", "nobox", "empty"].includes(why) ? "tools.code.refused." + why : "tools.code.refused.code") as Key, { purpose });
+  return t(lang, (["internet", "file", "nobox", "empty", "skill"].includes(why) ? "tools.code.refused." + why : "tools.code.refused.code") as Key, { purpose });
 }
 
 /** C-U2: the question on the card, and its file lines. */
 export function codeAskLine(lang: Lang, a: CodeAsk): string {
+  if (a.why === "skill") return t(lang, "tools.code.ask.skill", { purpose: AUTO(short(a.purpose)) }); // SK-U4
   return a.why === "internet" ? t(lang, "tools.code.ask.internet", { purpose: AUTO(short(a.purpose)) }) : t(lang, "tools.code.ask.save", { n: localDigits(lang, String(a.files.length)) });
 }
 export const codeAskFiles = (a: CodeAsk) => a.files.map(([name, size]) => `${LTR(name)} · ${size < 1024 ? size + " B" : Math.round(size / 1024) + " KB"}`);

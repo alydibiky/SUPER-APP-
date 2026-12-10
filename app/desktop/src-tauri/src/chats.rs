@@ -245,6 +245,16 @@ pub struct ChatRow {
     pub project: String,
 }
 
+/// One question that used a skill (SK-U5 "Used in").
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct SkillUse {
+    pub chat: String,
+    pub title: String,
+    pub updated_ms: u64,
+    pub turn: usize,
+    pub question: String,
+}
+
 pub const TITLE_CHARS: usize = 60;
 
 /// The title: Ali's first message on one line, cut at 60 characters (with "…" if cut).
@@ -382,6 +392,18 @@ impl ChatStore {
             })
             .filter_map(|id| self.load(&id).ok())
             .collect()
+    }
+
+    /// SK-U5 "Used in": every question in which the AI read skill `name` (newest first): the chat, its
+    /// title and Ali's own words. Code reads the saved chats; nothing is guessed.
+    pub fn skill_uses(&self, name: &str) -> Vec<SkillUse> {
+        let mut out: Vec<SkillUse> = self.all().into_iter().flat_map(|c| {
+            let (id, title, ms) = (c.id.clone(), c.title.clone(), c.updated_ms);
+            c.turns.into_iter().enumerate().filter(|(_, t)| t.skills.iter().any(|k| k.step == "read" && k.name == name))
+                .map(move |(i, t)| SkillUse { chat: id.clone(), title: title.clone(), updated_ms: ms, turn: i, question: t.user.chars().take(120).collect() })
+        }).collect();
+        out.sort_by(|a, b| b.updated_ms.cmp(&a.updated_ms).then_with(|| b.chat.cmp(&a.chat)).then_with(|| b.turn.cmp(&a.turn)));
+        out
     }
 
     /// Search titles and every message. Arabic spelling variants match (أ/ا/إ, ة/ه, ى/ي, marks,
