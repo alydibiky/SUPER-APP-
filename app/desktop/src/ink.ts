@@ -5,6 +5,10 @@
 import type { Mark, Note, PageLayout, Sentence } from "./pdf";
 import { markBox } from "./pdf";
 
+/** The Draw tool's pen colours (blue, black, red, green): the toolbar and the ink's "Change colour" both use these. */
+export const DRAW_COLORS = ["#1d4ed8", "#111827", "#dc2626", "#15803d"] as const;
+export const DRAW_COLOR_NAMES = ["blue", "black", "red", "green"] as const;
+
 /** A new stroke joins the last ink mark when it is on the same page, the same colour, within this many ms… */
 export const JOIN_MS = 2500;
 /** …and starts within this many points of that mark's box. */

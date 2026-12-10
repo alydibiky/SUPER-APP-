@@ -5,7 +5,7 @@
 // record of what Ali should see. 2,500 per run; INKS_N=10000 for the full run, INKS_SEED for a held-out set.
 // Broken versions of the module must be caught (a generator that passes everything proves nothing).
 import { describe, expect, it } from "vitest";
-import { INK_TRIES } from "../src/ink";
+import { DRAW_COLORS, INK_TRIES } from "../src/ink";
 import * as S from "../src/inkState";
 import type { Live, LiveMap } from "../src/inkState";
 import type { Mark, Note } from "../src/pdf";
@@ -98,6 +98,19 @@ describe("examples", () => {
     expect(S.inkAt([hl], 0, 525, 102)).toBeNull();
     expect(S.inkAt([ink("i1")], 1, 525, 102)).toBeNull();
   });
+  it("HS5 Change colour: only the colour changes; strokes, reading and card stay (not read again)", () => {
+    const m = ink("i1", { read: "note" }), d = ink("i2", { read: "not_writing" });
+    const hl: Mark = { id: "h", kind: "highlight", page: 0, color: "#facc15", rects: [[1, 1, 2, 2]] };
+    const out = S.recolour([m, d, hl], "i1", "#dc2626");
+    expect(out[0]).toEqual({ ...m, color: "#dc2626" });
+    expect(out[0].strokes).toBe(m.strokes); // the very same strokes
+    expect(out[1]).toBe(d); expect(out[2]).toBe(hl);
+    expect(S.recolour([m], "i1", "#ff00ff")[0]).toBe(m); // only the Draw tool's colours
+    expect(S.recolour([hl], "h", "#dc2626")[0]).toBe(hl); // only ink
+    expect(S.recolour([m], "i1", m.color)[0]).toBe(m); // same colour: nothing changes
+    expect(S.nextToRead(S.recolour([d], "i2", "#111827"), [], {})).toBeNull(); // a drawing is not read again
+    expect(S.inkView(S.recolour([m], "i1", "#15803d")[0], [card("i1")], undefined)).toEqual({ tag: null, card: true, canTurn: false });
+  });
   it("not ink → nothing", () => {
     expect(S.inkView({ id: "h", kind: "highlight", page: 0, color: "#ff0" }, [], undefined)).toEqual({ tag: null, card: false, canTurn: false });
     expect(S.setLive({}, "x", null)).toEqual({});
@@ -105,11 +118,11 @@ describe("examples", () => {
 });
 
 // ---------- the generator ----------
-type Impl = Pick<typeof S, "inkView" | "nextToRead" | "inkOutcome" | "ask" | "modelOn">;
+type Impl = Pick<typeof S, "inkView" | "nextToRead" | "inkOutcome" | "ask" | "modelOn" | "recolour">;
 /** Plain record of what Ali should see per ink. */
 type Exp = "new" | "reading" | "cant" | "off" | "drawing" | "card" | "plain";
 const ANSWERS = ["text", "not_writing", "cant_read", "no_model", "busy", "not_ready", "engine_Timeout", "Error: busy"] as const;
-const EVENTS = ["write", "read", "ask", "again", "type", "model_on", "del_card", "erase", "reopen", "write_old"] as const;
+const EVENTS = ["write", "read", "ask", "again", "type", "model_on", "del_card", "erase", "reopen", "write_old", "colour"] as const;
 
 function scenario(seed: number, impl: Impl): { ok: true; shape: string } | { ok: false; why: string } {
   const r = rng(seed);
@@ -167,6 +180,14 @@ function scenario(seed: number, impl: Impl): { ok: true; shape: string } | { ok:
       marks = marks.map((x) => (x.id === some.id ? { ...x, read: "typed" } : x));
       notes = [...notes, { ...card(some.id, "n" + ++ids), text: "" }];
       exp[some.id] = "card"; askedExp[some.id] = false;
+    } else if (ev === "colour" && some) { // HS5 Change colour, at any moment (even while it is read)
+      const c = pick(DRAW_COLORS), before = some, links = JSON.stringify(notes), prev = marks;
+      marks = impl.recolour(marks, some.id, c);
+      if (marks.length !== prev.length || marks.some((m, i) => m.id !== some.id && m !== prev[i])) return { ok: false, why: "another mark changed" };
+      const after = marks.find((m) => m.id === some.id)!;
+      if (after.color !== c) return { ok: false, why: "the colour did not change" };
+      if (after.read !== before.read || after.page !== before.page || after.width !== before.width) return { ok: false, why: "Change colour changed what the model said" };
+      if (JSON.stringify(notes) !== links) return { ok: false, why: "Change colour touched a card" };
     } else if (ev === "model_on") {
       live = impl.modelOn(live);
       for (const id of Object.keys(exp)) if (exp[id] === "off") exp[id] = "reading";
@@ -230,6 +251,8 @@ describe(`generator: ${N} random ink-event sequences (seed ${SEED})`, () => {
       ["model off ink read again and again", { ...good, nextToRead: (m, n, l, now) => S.nextToRead(m, n, Object.fromEntries(Object.entries(l).map(([k, v]) => [k, v.s === "model_off" ? ({ ...v, s: "queued" } as Live) : v])), now) }],
       ["model on does nothing", { ...good, modelOn: (l) => l }],
       ["a drawing shows Couldn't read", { ...good, inkView: (m, n, l) => (m.read === "not_writing" && !l && !n.some((x) => x.ink === m.id) ? { tag: "cant_read", card: false, canTurn: true } : S.inkView(m, n, l)) }],
+      ["Change colour forgets the reading (read again, a second card)", { ...good, recolour: (ms, id, c) => S.recolour(ms, id, c).map((m) => (m.id === id ? { ...m, read: undefined } : m)) }],
+      ["Change colour redraws the strokes", { ...good, recolour: (ms, id, c) => S.recolour(ms, id, c).map((m) => (m.id === id ? { ...m, strokes: m.strokes!.map((s) => s.map(([x, y]) => [Math.round(x), Math.round(y) + 1])) } : m)) }],
       ["Turn into text on ink with a card", { ...good, ask: (l, m) => ({ ...l, [m.id]: { s: "queued", asked: true } }) }],
     ];
     for (const [name, impl] of broken) {
