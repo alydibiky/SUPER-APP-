@@ -250,3 +250,41 @@ if (typeof location !== "undefined") {
   const want = new URLSearchParams(location.search).get("line");
   if (want && ["connected", "wifi", "tunnel", "none", "unpaired"].includes(want)) setPreviewLine(want as LineState);
 }
+
+
+// Task 26 phone screen (Ali 2026-12-10 "do what's best": the S5 photo sheet he picked, plus one Add for files):
+// what other apps shared with Super App (WhatsApp, Gallery, Files → Share › Super App).
+export interface MShared { id: string; name: string; kind: string; bytes: number; problem: string | null }
+export interface MSharedList { skipped: number; items: MShared[] }
+
+/** One plan for the sheet, so the screen never decides it twice: items with a problem are never sent to "take"
+ * (that would refuse the whole batch); photos need the site + choice; the rest are added one by one. */
+export function sharedPlan(l: MSharedList) {
+  const ok = l.items.filter((x) => !x.problem);
+  const photos = ok.filter((x) => x.kind === "photo");
+  const files = ok.filter((x) => x.kind !== "photo");
+  const bad = l.items.filter((x) => !!x.problem);
+  return { take: ok.map((x) => x.id), photos: photos.length, files: files.length, bad: bad.map((x) => x.id),
+    needsSite: photos.length > 0, all: l.items.map((x) => x.id), more: Math.max(0, l.skipped) };
+}
+
+let pvShared: MSharedList = (() => {
+  try { const v = localStorage.getItem("sa_pv_shared"); if (v) return JSON.parse(v) as MSharedList; } catch { /* preview only */ }
+  return { skipped: 0, items: [] };
+})();
+export async function mShared(): Promise<MSharedList> { return inTauri() ? invoke("mobile_shared") : { ...pvShared, items: [...pvShared.items] }; }
+export async function mSharedTake(ids: string[], site: string, choice: string): Promise<string[]> {
+  if (inTauri()) return invoke("mobile_shared_take", { ids, site, choice });
+  const got = pvShared.items.filter((x) => ids.includes(x.id));
+  if (!got.length || got.some((x) => x.problem)) throw new Error("bad_id");
+  const ph = got.filter((x) => x.kind === "photo");
+  if (ph.length && !site.trim()) throw new Error("no_site");
+  const out: string[] = ph.length ? await mPhotos(ph.map((x) => ({ name: x.name, bytes: new Uint8Array(x.bytes) })), site, choice as Choice) : [];
+  for (const f of got.filter((x) => x.kind !== "photo")) out.push(await mFile(f.name, new Uint8Array(f.bytes)));
+  pvShared = { ...pvShared, items: pvShared.items.filter((x) => !ids.includes(x.id)) };
+  return out;
+}
+export async function mSharedDrop(ids: string[]): Promise<void> {
+  if (inTauri()) return invoke("mobile_shared_drop", { ids });
+  pvShared = { skipped: 0, items: pvShared.items.filter((x) => !ids.includes(x.id)) };
+}

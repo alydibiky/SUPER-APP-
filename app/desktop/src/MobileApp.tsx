@@ -10,6 +10,7 @@ import {
   batches, CHOICES, mb, mBacks, mFile, mLastChoice, mOpenBack, mOuts, mPhotos, mSendAll, noteLine, outStep, tenths, wifiTenths,
   type Choice, type MBack, type MOuts,
   keptMb, lineKey, mAddVoice, mAsk, mChat, mChats, mKeep, mLibs, mPair, mQueue, mScan, pairWhyKey, type PairWhy, mSearch, mState, mVoices, queueStep, voiceStep, PREVIEW_CHATS_MB,
+  mShared, mSharedDrop, mSharedTake, sharedPlan, type MSharedList,
   type MChat, type MHit, type MLib, type MobileState, type MQItem, type MTurn, type MVoice,
 } from "./mobile";
 
@@ -63,6 +64,60 @@ function Bubble({ turn, lang }: { turn: MTurn; lang: Lang }) {
   );
 }
 
+/** Share › Super App (Task 26): what WhatsApp, Gallery or Files handed over. Photos get the same question as the
+ *  photo sheet (site typed once + one choice for the batch); files are added as they are. Nothing is added by itself. */
+function SharedSheet({ list, lang, site, setSite, onDone }: {
+  list: MSharedList; lang: Lang; site: string; setSite: (s: string) => void; onDone: (added: number) => void;
+}) {
+  const p = sharedPlan(list);
+  const [choice, setChoice] = useState<Choice | null>(null);
+  const [oops, setOops] = useState("");
+  useEffect(() => { if (p.needsSite) void mLastChoice(site).then((c) => setChoice((x) => x ?? c)); }, [site, p.needsSite]);
+  const add = async () => {
+    setOops("");
+    try {
+      const got = p.take.length ? await mSharedTake(p.take, site, choice ?? "save") : [];
+      if (p.bad.length) await mSharedDrop(p.bad);         // the ones that can't be added: told above, then cleared
+      if (p.needsSite) { try { localStorage.setItem(SITE_KEY, site.trim()); } catch { /* private mode */ } }
+      onDone(got.length);
+    } catch (e) { setOops(String(e).replace(/^Error: /, "")); }
+  };
+  const drop = async () => { await mSharedDrop(p.all); onDone(0); };
+  return (
+    <div className="card mshared" data-testid="mb-shared">
+      <b>{t(lang, "mb.sh.title")}</b>
+      <span className="msub">{t(lang, "mb.sh.count", { p: p.photos, f: p.files })}</span>
+      <div className="mlist">
+        {list.items.map((x) => (
+          <div key={x.id} className={"mrow" + (x.problem ? " mwarn" : "")} data-testid="mb-shared-item">
+            <span>{x.kind === "photo" ? "🖼" : x.kind === "pdf" ? "📄" : "📁"}</span>
+            <span className="grow" dir="auto">{x.name || "—"}</span>
+            <span className="msub">{x.problem ? t(lang, x.problem === "too_big" ? "mb.sh.too_big" : "mb.sh.unreadable") : mb(tenths(x.bytes)) + " MB"}</span>
+          </div>
+        ))}
+      </div>
+      {p.more > 0 && <span className="msub mwarn" data-testid="mb-shared-more">{t(lang, "mb.sh.more", { n: p.more })}</span>}
+      {p.needsSite && (<>
+        <input className="minput" value={site} onChange={(e) => setSite(e.target.value)} placeholder={t(lang, "mb.siteHint")} aria-label={t(lang, "mb.siteHint")} dir="auto" data-testid="mb-shared-site" />
+        <div className="mmenu">
+          {CHOICES.map((c) => (
+            <button type="button" key={c} className={choice === c ? "on" : ""} onClick={() => setChoice(c)} data-testid={`mb-shared-choice-${c}`}>
+              {CHOICE_ICON[c]} {t(lang, `mb.c.${c}` as const)}{c === "ask" && <span className="msub"> · {t(lang, "mb.needsModel")}</span>}
+            </button>
+          ))}
+        </div>
+        <span className="msub">{t(lang, "mb.remembers")}</span>
+      </>)}
+      <div className="mshared-acts">
+        <button type="button" className="gold" onClick={() => void add()} disabled={!p.take.length || (p.needsSite && (!choice || !site.trim()))} data-testid="mb-shared-add">{t(lang, "mb.sh.add", { n: p.take.length })}</button>
+        <button type="button" onClick={() => void drop()} data-testid="mb-shared-drop">{t(lang, "mb.sh.drop")}</button>
+      </div>
+      <span className="msub">{t(lang, "mb.sh.dropSub")}</span>
+      {oops && <span className="mwarn" role="alert">{t(lang, "mb.notAdded", { e: oops })}</span>}
+    </div>
+  );
+}
+
 export function MobileApp({ lang = "en" }: { lang?: Lang }) {
   const [st, setSt] = useState<MobileState | null>(null);
   const [tab, setTab] = useState<Tab>("home");
@@ -86,6 +141,8 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
   const [choice, setChoice] = useState<Choice | null>(null);
   const [backs, setBacks] = useState<MBack[]>([]);
   const [oops, setOops] = useState("");
+  const [shared, setShared] = useState<MSharedList>({ skipped: 0, items: [] });
+  const [sharedAdded, setSharedAdded] = useState(0);
 
   const load = useCallback(async () => {
     setSt(await mState());
@@ -94,10 +151,17 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
     setLibs(await mLibs());
     setQueue(await mQueue());
     setOuts(await mOuts());
+    setShared(await mShared().catch(() => ({ skipped: 0, items: [] })));
   }, []);
   // light / dark: the same saved choice as the laptop app ("system" follows the phone)
   useEffect(() => { try { document.documentElement.dataset.theme = localStorage.getItem("sa_theme") ?? "system"; } catch { /* private mode */ } }, []);
   useEffect(() => { void load(); const i = setInterval(() => void load(), 5000); return () => clearInterval(i); }, [load]);
+  // Share › Super App while the app was in the back: look again the moment it comes to the front
+  useEffect(() => {
+    const f = () => { if (document.visibilityState === "visible") void load(); };
+    document.addEventListener("visibilitychange", f);
+    return () => document.removeEventListener("visibilitychange", f);
+  }, [load]);
   useEffect(() => { if (open) { void mChat(open).then(setTurns); void mBacks(open).then(setBacks); } else setBacks([]); }, [open, chats]);
   // S5: the last choice for this site is offered first
   useEffect(() => { void mLastChoice(site).then((c) => setChoice((x) => x ?? c)); }, [site, picked.length]);
@@ -176,6 +240,11 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
       </header>
       {st.waiting > 0 && <div className="msub" data-testid="mb-waiting">{t(lang, "mb.waitingN", { n: st.waiting })}</div>}
       {st.tell && <div className="card mtell" data-testid="mb-tell">🔔 {st.tell}</div>}
+      {shared.items.length > 0 && line !== "unpaired" && (
+        <SharedSheet key={shared.items.map((x) => x.id).join()} list={shared} lang={lang} site={site} setSite={setSite}
+          onDone={(n) => { setSharedAdded(n); void load(); }} />
+      )}
+      {sharedAdded > 0 && shared.items.length === 0 && <div className="msub" role="status" data-testid="mb-shared-added">✓ {t(lang, "mb.sh.added", { n: sharedAdded })}</div>}
       {line === "none" && <div className="card mwarn"><b>{t(lang, "mb.noLaptop")}</b><span className="msub">{t(lang, "mb.noLaptopSub")}</span></div>}
 
       {line === "unpaired" ? (

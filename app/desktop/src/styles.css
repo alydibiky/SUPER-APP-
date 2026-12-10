@@ -730,6 +730,12 @@ span.wd { cursor: default; }
 .mmenu button { min-height: 52px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; text-align: start; }
 .mmenu button.on { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 14%, transparent); font-weight: 600; }
 .mmenu button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+/* Share › Super App sheet (Task 26): long WhatsApp names wrap anywhere; Add (gold) and Don't add side by side */
+.mshared .mrow .grow { overflow-wrap: anywhere; min-width: 0; }
+.mshared .mrow .msub { white-space: nowrap; }
+.mshared .mrow.mwarn .msub { white-space: normal; }
+.mshared-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mshared-acts button { min-height: 48px; }
 .mpick { min-height: 44px; justify-content: center; background: var(--card); color: inherit; font: inherit; }
 .mpick.gold { background: var(--acc); color: var(--onacc); border-color: transparent; font-weight: 600; }
 .mall { inline-size: 100%; margin-top: 6px; }
