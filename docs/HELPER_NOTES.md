@@ -3,6 +3,14 @@
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
 
+## Drafts + Attune answers progress (live)
+Branch `helper/drafts-answers` (from `main` 27b4a64). Updated 2026-12-10.
+- Part 1 — support drafts by the laptop's model: engine + checks ✅ (drafts.py, board.py queue, support_desk drafter);
+  screen ⏳.
+- Part 2 — Attune `ask_model` answered by the laptop's model: engine ✅ (attune_link.rs questions, answerer); Settings list ⏳.
+- Tests so far: drafts generator 10,000 + 2 held-out: 0 misses, clean blocked 2.6–3.3 %; pipeline 0 failures; 12 mutants
+  caught. Attune answers 10,000 + 2 held-out: 0 failures, 5 of 5 broken versions caught. support_drafts.rs 6 passed.
+
 ## Attune link + support helper progress (live)
 Branch `helper/attune-support` (from `main` 0616208, main be33604 merged in). Updated 2026-12-10.
 - Part 1 — support helper (SU-U1…U5): ✅ built and tested.
