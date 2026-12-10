@@ -96,6 +96,25 @@ for (const scheme of ["light", "dark"]) {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.waitForTimeout(150);
   if (!(await page.getByTestId("status-mode").isVisible())) fail(`${scheme} 1280: details hidden on a wide window`);
+  // Ali's PX13 (2026-12-10): at ~1140×714 "Engine / ready" wrapped and the bar sat below the window. Every size, every
+  // item one line, the whole bar inside the window, and nothing pushes it down.
+  for (const [w, h] of [[1920, 1080], [1280, 800], [1143, 714], [990, 640], [800, 600], [761, 520], [600, 480], [390, 800]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(150);
+    const r = await page.getByTestId("status-bar").evaluate((bar) => ({
+      bottom: bar.getBoundingClientRect().bottom, right: bar.getBoundingClientRect().right,
+      kids: [...bar.children].filter((c) => c.offsetParent).map((c) => [c.textContent, c.getBoundingClientRect().height, c.getBoundingClientRect().right]),
+    }));
+    if (r.bottom > h + 0.5) fail(`${scheme} ${w}×${h}: status bar below the window (${r.bottom})`);
+    for (const [what, kh, right] of r.kids) {
+      if (kh > 24) fail(`${scheme} ${w}×${h}: "${what}" wraps (${kh}px)`);
+      if (right > w + 0.5) fail(`${scheme} ${w}×${h}: "${what}" cut off at the right`);
+    }
+    if (w >= 990 && !(await page.getByTestId("status-mode").isVisible())) fail(`${scheme} ${w}: details hidden with room for them`);
+  }
+  await page.setViewportSize({ width: 1143, height: 714 });
+  await page.waitForTimeout(150);
+  await page.getByTestId("status-bar").screenshot({ path: `${out}/status_bar_px13_${scheme}.png` });
   await page.close();
 }
 await browser.close();

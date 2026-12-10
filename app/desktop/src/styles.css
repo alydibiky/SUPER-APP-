@@ -38,7 +38,8 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 .small { font-size: 12.5px; }
 .grow { flex: 1; }
 
-.win { display: grid; grid-template-columns: 76px 240px 1fr; grid-template-rows: 1fr 30px; height: 100vh; }
+/* minmax(0, 1fr): a long sidebar or page scrolls inside its row instead of pushing the status bar below the window */
+.win { display: grid; grid-template-columns: 76px 240px 1fr; grid-template-rows: minmax(0, 1fr) 30px; height: 100vh; }
 
 /* Rail */
 .rail { grid-row: 1 / 3; background: var(--rail); color: var(--sideink); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px; }
@@ -53,7 +54,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 .proj { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: #fff; font-weight: 600; font-size: 12px; letter-spacing: -.02em; }
 
 /* Sidebar */
-.side { background: var(--side); color: var(--sideink); backdrop-filter: var(--blur); padding: 14px 12px; display: flex; flex-direction: column; gap: 6px; border-inline-end: 1px solid var(--sideline); }
+.side { background: var(--side); color: var(--sideink); backdrop-filter: var(--blur); padding: 14px 12px; display: flex; flex-direction: column; gap: 6px; border-inline-end: 1px solid var(--sideline); min-height: 0; overflow-y: auto; }
 .side h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--sidemute); margin: 12px 4px 2px; }
 .side .mute { color: var(--sidemute); padding: 0 4px; }
 .search { background: var(--sidefield); border: 1px solid var(--sideline); border-radius: 8px; padding: 7px 10px; color: var(--sideink); }
@@ -68,7 +69,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 .wide { width: 100%; }
 
 /* Main */
-.main { background: var(--mainbg); backdrop-filter: var(--blur); display: flex; flex-direction: column; min-width: 0; }
+.main { background: var(--mainbg); backdrop-filter: var(--blur); display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .page { flex: 1; overflow: auto; padding: 28px 32px; display: flex; flex-direction: column; gap: 16px; animation: in var(--ease); }
 @keyframes in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 header h1 { font-size: 22px; }
@@ -100,10 +101,15 @@ header h1 { font-size: 22px; }
 /* Status bar */
 .status { grid-column: 2 / 4; background: var(--statusbg); backdrop-filter: var(--blur); border-top: 1px solid var(--line); display: flex; align-items: center; gap: 18px; padding: 0 14px; font-size: 12px; color: var(--mute); }
 .status > span { display: flex; align-items: center; gap: 6px; }
+/* every item on one line at every width; only the engine line may shorten with "…" (Ali's PX13, 2026-12-10: "Engine / ready" wrapped and was cut) */
+.status { min-width: 0; overflow: hidden; }
+.status > * { white-space: nowrap; flex-shrink: 0; }
+.status .engine, .status .tag { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
+.status .engine .cut { overflow: hidden; text-overflow: ellipsis; }
 .tag { background: var(--acc2); color: var(--acc); border-radius: 6px; padding: 0 6px; }
 
 /* Narrow windows: the sidebar folds away so nothing overflows. */
-@media (max-width: 760px) { .win { grid-template-columns: 76px minmax(0, 1fr); } .main, .status { min-width: 0; } .side { display: none; } .status { grid-column: 2; overflow: hidden; gap: 12px; } .status > * { white-space: nowrap; flex-shrink: 0; } .status .wide { display: none; } .status .engine, .status .tag { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; } .status .engine .cut { overflow: hidden; text-overflow: ellipsis; } .page { padding: 20px 16px; } .box { padding: 10px 16px 14px; } }
+@media (max-width: 760px) { .win { grid-template-columns: 76px minmax(0, 1fr); } .main, .status { min-width: 0; } .side { display: none; } .status { grid-column: 2; gap: 12px; } .status .sb-wide { display: none; } .page { padding: 20px 16px; } .box { padding: 10px 16px 14px; } }
 
 /* Models screen (docs/MODELS_SCREEN.md) */
 .models { display: flex; flex-direction: column; gap: 12px; }

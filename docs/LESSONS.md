@@ -5676,3 +5676,30 @@ skipping Fridays and Saturdays. (Answers: 14,250.00 EGP; Wednesday 2026-12-23.)
 - exact (fraction / decimal, no rounding drift) / دقيق بالظبط
 - lock file (exact versions + checksums) / ملف بيثبّت النسخ
 - checksum (SHA-256, a file's fingerprint) / بصمة الملف
+
+## Lesson 124 — Two words with the same name (كلمتين ليهم نفس الاسم)
+1. **What and why.** Ali's PX13 screenshot (2026-12-10): the bottom bar said "Engine / ready" on two lines and was cut
+   off at the window's edge. Everyday picture: two employees both called "Ahmed". You tell "Ahmed" to stretch across
+   the whole desk, and *both* do it, so the small desk gets squeezed. In the code the bar's items had the class name
+   `wide` (meaning "show only when there is room"), but the gold buttons already used `wide` to mean "full width". So
+   each bar item tried to be 100 % wide, and they squeezed "Engine ready" onto two lines. The second cause: the page row
+   was allowed to grow taller than the window (`1fr` grows with its content), which pushed the bar below the edge.
+2. **Key code (styles.css):**
+   ```css
+   .win { grid-template-rows: minmax(0, 1fr) 30px; }  /* the top row never pushes the bar out */
+   .side { min-height: 0; overflow-y: auto; }          /* a long sidebar scrolls instead */
+   .status > * { white-space: nowrap; flex-shrink: 0; } /* every item on one line, at every width */
+   .status .engine { min-width: 0; flex-shrink: 1; text-overflow: ellipsis; } /* only this may shorten with "…" */
+   ```
+   And in App.tsx the bar's items are now `sb-wide` (status-bar wide), a name nobody else uses.
+3. **Safety.** No data is touched; this is only the layout. The risk was hiding the engine's state, which would hide a
+   problem from Ali. Now the engine line is the one item that is always shown (shortened with "…" if needed).
+4. **How it looks.** `docs/img/px13_main_fixed_dark.png`, `px13_main_fixed_light.png` (1143×714, the PX13's size);
+   `status_bar_px13_dark/light.png`.
+5. **Practice.** In DevTools (F12), add the class `wide` to any `<span>` in the bottom bar and watch it stretch. Then
+   remove it. That is the bug in one click.
+6. **Terms.** class name / اسم الكلاس · name clash / تعارض أسماء · grid row / صف الشبكة · overflow / المحتوى بيطلع
+   برّه · ellipsis "…" / تلات نقط.
+- **Test that keeps it fixed:** `scripts/shot_phone.cjs` now checks 8 window sizes (1920×1080 down to 390×800, including
+  1143×714) in light and dark: every bar item on one line, nothing cut at the right, the bar inside the window. The old
+  code fails it at 990×640 and 800×600; the new code passes.

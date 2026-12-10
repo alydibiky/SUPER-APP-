@@ -376,15 +376,15 @@ export function App() {
 
       <footer className="status" data-testid="status-bar">
         <span className="engine"><span className={"dot " + state} /><span className="cut">{engineLine(lang, status)}</span></span>
-        {/* "wide": only when the window has room (a narrow window keeps the engine, OCR, phone and demo) */}
-        <span className="wide">{t(lang, "mem.used", { used, budget })}</span>
-        <span className="wide">{plural(lang, "models", status?.models.length ?? 0)}</span>
-        <span className="wide" data-testid="status-mode">{manual ? t(lang, "mdl.manualStatus", { model: manual }) : t(lang, "mdl.auto")}</span>
+        {/* "sb-wide": only when the window has room (a narrow window keeps the engine, OCR, phone and demo) */}
+        <span className="sb-wide">{t(lang, "mem.used", { used, budget })}</span>
+        <span className="sb-wide">{plural(lang, "models", status?.models.length ?? 0)}</span>
+        <span className="sb-wide" data-testid="status-mode">{manual ? t(lang, "mdl.manualStatus", { model: manual }) : t(lang, "mdl.auto")}</span>
         <OcrBar lang={lang} />
         <PhoneBar lang={lang} />
         {status?.preview && <span className="tag">{t(lang, "ui.demo")}</span>}
         <span className="grow" />
-        <span className="wide">{n(0)}.{n(1)}.{n(0)}</span>
+        <span className="sb-wide">{n(0)}.{n(1)}.{n(0)}</span>
       </footer>
     </div>
   );

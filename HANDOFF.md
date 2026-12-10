@@ -15,6 +15,19 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-10 (57) — Ali's PX13 screenshot: bottom bar wrapped and was cut off; "Loading models comes in the next step" was stale
+- **Done:** cause 1, a class-name clash: the bar's items used `wide`, which the gold buttons already use for width 100 %,
+  so "Engine ready" was squeezed onto 2 lines → renamed to `sb-wide`, and every bar item stays on one line at every width.
+  Cause 2: the grid row `1fr` grew with its content and pushed the bar below the window → `minmax(0, 1fr)`, and the
+  sidebar scrolls. The memory card now says "Open Models (on the left) to download one." (EN + the existing AR line
+  corrected). The test is in `shot_phone.cjs` (8 sizes × light/dark; the old code fails it, the new code passes). Lesson 124.
+- **Not on main yet:** on branch ccr-ad7ecc60-0hbac6 with the rest (main has the helper's be33604 + e5d5011; merge needed).
+- **Waiting on Ali:** OK to merge main + both helper branches and push to main (one Windows build).
+- **Next step:** merge origin/main (keep one fold: mine has 22,500 generated cases; one WhatsApp fix), renumber
+  the clashing lessons, run all tests, then push with Ali's OK.
+- **Lesson:** a generic class name (`wide`) used with two meanings breaks layouts far from where it was written. Prefix
+  per-area names (`sb-`, `cn-`).
+
 ### 2026-12-10 (56) — Helper's finished work merged; Ali's waiting picks built ("do what's best"); calc tool; fsrs packed
 - **Merged (Ali: "Merge what was done"):** `helper/skills-screen` (SK-U1–U6), `helper/attune-support` (Part 1, the
   support helper board), `helper/tasks-25-32` (Tasks 26–31 done; 25 and 32 still running on the helper's side).
