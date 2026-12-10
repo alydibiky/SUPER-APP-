@@ -8,7 +8,7 @@ Branch `helper/attune-support` (from `main` 0616208, main be33604 merged in). Up
 - Part 1 — support helper (SU-U1…U5): ✅ built and tested.
 - Part 2 — Attune link (AT-U1…U6): ✅ built and tested (Super App side; Attune not changed).
 - Tests before → after: vitest 394 → 423 passed (1 skipped); pytest support + probe 11 → 21 passed;
-  phonelink 29 passed (incl. the new Attune channel + waiting list); desktop cargo: see the entry below.
+  phonelink 29 passed (incl. the new Attune channel + waiting list); desktop cargo 320 passed, 0 failed (incl. support_desk 4, attune_link 3, connections).
 
 ### Support helper + Attune link — entry for the main session to number (2026-12-10, branch `helper/attune-support`)
 **Done**
