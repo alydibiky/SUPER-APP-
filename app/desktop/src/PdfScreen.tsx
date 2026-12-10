@@ -15,8 +15,8 @@ import {
 import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "./engine";
 import { PdfOfficeOffer } from "./PdfOffice";
-import { addStroke, dropInk, inkSvg, sentenceNear } from "./ink";
-import { ask, inkAt, inkOutcome, inkView, modelCameOn, modelOn, nextToRead, photosKey, setLive, tagPlace, type LiveMap } from "./inkState";
+import { addStroke, DRAW_COLORS, dropInk, inkSvg, sentenceNear } from "./ink";
+import { ask, inkAt, inkOutcome, recolour, inkView, modelCameOn, modelOn, nextToRead, photosKey, setLive, tagPlace, type LiveMap } from "./inkState";
 import { InkMenu, InkTag } from "./InkTag";
 import { getView } from "./models";
 import { libraryList, type LibView } from "./library";
@@ -39,7 +39,7 @@ interface Tab {
 }
 interface Done { text: string; id?: string; bad?: boolean; notes?: boolean }
 
-const COLORS: Record<string, string[]> = { highlight: ["#facc15", "#4ade80", "#f472b6", "#60a5fa"], draw: ["#1d4ed8", "#111827", "#dc2626", "#15803d"] };
+const COLORS: Record<string, readonly string[]> = { highlight: ["#facc15", "#4ade80", "#f472b6", "#60a5fa"], draw: DRAW_COLORS };
 const PT = 4 / 3; // Edge's 100 %: one point is 4/3 of a screen pixel
 
 export function PdfScreen({ lang, onAsk, onOpenModels }: { lang: Lang; onAsk?: () => void; onOpenModels?: () => void }) {
@@ -684,7 +684,8 @@ function Pages({ lang, tab, tool, color, narrow, sign, readPages, onPage, onZoom
                     const m = tab.marks.find((x) => x.id === menu.id);
                     if (!m) return null;
                     const v = inkView(m, tab.notes, live[m.id]);
-                    return <InkMenu lang={lang} canTurn={v.canTurn} style={{ left: Math.max(4, Math.min(menu.at[0] * k, W - 172)), top: Math.max(4, Math.min(menu.at[1] * k + 6, H - 96)) }}
+                    return <InkMenu lang={lang} canTurn={v.canTurn} color={m.color} style={{ left: Math.max(4, Math.min(menu.at[0] * k, W - 214)), top: Math.max(4, Math.min(menu.at[1] * k + 6, H - 136)) }}
+                      onColour={(c) => { onChange(tab.notes, recolour(tab.marks, m.id, c)); setMenu(null); }}
                       onTurn={() => { askRead(m); setMenu(null); }} onClose={() => setMenu(null)}
                       onErase={() => { const d = dropInk(tab.notes, tab.marks, m.id); onChange(d.notes, d.marks); putLive(m.id, null); setMenu(null); }} />;
                   })()}

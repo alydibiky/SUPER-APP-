@@ -8,7 +8,7 @@
 //   HS-U6 the ink itself is never changed or removed here (only Erase removes it); nothing leaves the laptop.
 import type { Mark, Note } from "./pdf";
 import { markBox } from "./pdf";
-import { inkRetryMs, waitingInk } from "./ink";
+import { DRAW_COLORS, inkRetryMs, waitingInk } from "./ink";
 
 /** What the screen knows now about one ink (not saved with the PDF):
  *  queued = will be read next (Ali asked, or a reading that did not happen is tried again), reading = with the model,
@@ -86,6 +86,13 @@ export function photosKey(v: { plans: { job: string; model: string | null }[]; i
  *  a model that is there but would not load keeps the same key, so it is not loaded again every few seconds. */
 export function modelCameOn(offKey: string, nowKey: string): boolean {
   return nowKey !== "" && nowKey !== offKey;
+}
+
+/** HS5 "Change colour": only that ink's colour changes, to one of the Draw tool's colours. Its strokes, what the model
+ *  said (`read`) and its card's link stay exactly as they were, so it is not read again and keeps its card. */
+export function recolour(marks: Mark[], id: string, color: string): Mark[] {
+  if (!(DRAW_COLORS as readonly string[]).includes(color)) return marks;
+  return marks.map((m) => (m.id === id && m.kind === "ink" && m.color !== color ? { ...m, color } : m));
 }
 
 /** The ink under a press (right-click / long-press): the top one, with a little room for a finger. */

@@ -5,6 +5,7 @@
 //   cant     → "Couldn't read · Type it · Try again"; Type it → an empty card linked to the ink, the tag goes
 //   waiting  → "Waiting for the Photos model · Turn it on"; Turn it on → the Models screen
 //   drawing  → no tag, no card; right-click → menu; Turn into text → the Handwritten card; the ink stays
+//   colour   → Change colour (the Draw tool's 4 colours) → red: same strokes, same card, no new reading
 // Usage: npx vite --port 1437, then SHOT_URL=http://localhost:1437/ NODE_PATH=$(npm root -g) node scripts/shot_hs.cjs
 const { chromium } = require("playwright");
 (async () => {
@@ -109,7 +110,7 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   if ((await page.getByTestId("pdf-note").count()) !== notes0) fail(`${tg}: a drawing got a card`);
   await page.mouse.click(at.x, at.y, { button: "right" });
   await page.getByTestId("pdf-inkmenu").waitFor({ timeout: 3000 }).catch(() => fail(`${tg}: no ink menu`));
-  if (clean(await page.getByTestId("pdf-inkmenu").innerText()) !== "Aa Turn into text Erase") fail(`${tg}: menu: ${await page.getByTestId("pdf-inkmenu").innerText()}`);
+  if (clean(await page.getByTestId("pdf-inkmenu").innerText()) !== "Change colour Aa Turn into text Erase") fail(`${tg}: menu: ${await page.getByTestId("pdf-inkmenu").innerText()}`);
   const mb = await page.getByTestId("pdf-inkmenu").boundingBox();
   if (mb.x + mb.width > width + 1) fail(`${tg}: the menu leaves the screen`);
   await shot(page, `hs_menu_${tg}`, at);
@@ -120,9 +121,25 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   if (!clean(await card.innerText()).includes("Check the wind on site before the 7 am lift")) fail(`${tg}: card text`);
   if (await page.getByTestId("pdf-inkmenu").count()) fail(`${tg}: menu stayed open`);
   if ((await page.locator(".pdfpage .mk polyline").count()) < 3) fail(`${tg}: the ink went (HS-U6)`);
-  // the menu again on ink that has its card: Turn into text is off
+  // the menu again on ink that has its card: Turn into text is off; Change colour → red: same strokes, same card, no new reading
   await page.mouse.click(at.x, at.y, { button: "right" });
   if (!(await page.getByTestId("pdf-ink-turn").isDisabled())) fail(`${tg}: Turn into text offered on ink with a card`);
+  if ((await page.getByTestId("pdf-ink-colour").locator("button").count()) !== 4) fail(`${tg}: not the Draw tool's 4 colours`);
+  if ((await page.getByTestId("pdf-ink-col-blue").getAttribute("aria-checked")) !== "true") fail(`${tg}: the ink's own colour not marked`);
+  await shot(page, `hs_colour_${tg}`, at);
+  const inkLines = page.locator(".pdfpage .mk").last().locator("polyline");
+  const pts0 = await inkLines.evaluateAll((ls) => ls.map((l) => l.getAttribute("points")));
+  const cards0 = await page.getByTestId("pdf-note").count();
+  await page.getByTestId("pdf-ink-col-red").click();
+  if (await page.getByTestId("pdf-inkmenu").count()) fail(`${tg}: menu stayed open after a colour`);
+  const after = await inkLines.evaluateAll((ls) => ls.map((l) => [l.getAttribute("points"), l.getAttribute("stroke")]));
+  if (JSON.stringify(after.map((a) => a[0])) !== JSON.stringify(pts0)) fail(`${tg}: Change colour moved the strokes`);
+  if (!after.every((a) => a[1] === "#dc2626")) fail(`${tg}: the ink is not red: ${after.map((a) => a[1])}`);
+  await page.waitForTimeout(3500); // a new reading would show a tag or a second card by now
+  if (await page.getByTestId("pdf-inktag").count()) fail(`${tg}: Change colour started a new reading`);
+  if ((await page.getByTestId("pdf-note").count()) !== cards0) fail(`${tg}: Change colour changed the cards`);
+  await page.mouse.click(at.x, at.y, { button: "right" });
+  if ((await page.getByTestId("pdf-ink-col-red").getAttribute("aria-checked")) !== "true") fail(`${tg}: red not marked after the change`);
   await page.keyboard.press("Escape");
   if (await page.getByTestId("pdf-inkmenu").count()) fail(`${tg}: Escape did not close the menu`);
   await page.close();

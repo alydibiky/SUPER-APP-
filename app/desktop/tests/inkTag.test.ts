@@ -5,6 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { InkMenu, InkTag } from "../src/InkTag";
 import { STRINGS, arabicLater } from "../src/i18n";
+import { DRAW_COLORS } from "../src/ink";
 
 const noop = () => {};
 const tag = (t: "reading" | "cant_read" | "model_off" | null) => renderToStaticMarkup(createElement(InkTag, { lang: "en", tag: t, onType: noop, onAgain: noop, onModels: noop }));
@@ -46,14 +47,21 @@ describe("InkTag", () => {
 });
 
 describe("InkMenu (HS-U5)", () => {
-  const menu = (canTurn: boolean) => renderToStaticMarkup(createElement(InkMenu, { lang: "en", canTurn, onTurn: noop, onErase: noop, onClose: noop }));
-  it("Turn into text first (highlighted), then Erase", () => {
+  const menu = (canTurn: boolean, color = "#dc2626") => renderToStaticMarkup(createElement(InkMenu, { lang: "en", canTurn, color, onColour: noop, onTurn: noop, onErase: noop, onClose: noop }));
+  it("Change colour · Turn into text (highlighted) · Erase, as in the mock-up", () => {
     const h = menu(true);
-    expect(text(h)).toBe("Aa Turn into text Erase");
+    expect(text(h)).toBe("Change colour Aa Turn into text Erase");
     expect(h).toContain('role="menu"');
     expect(h).toContain('aria-label="Ink"');
     expect(h.match(/role="menuitem"/g)).toHaveLength(2);
     expect(h).not.toContain("disabled");
+  });
+  it("Change colour offers the Draw tool's four colours (the same list), the ink's own one marked", () => {
+    const h = menu(true, "#dc2626");
+    const sw = [...h.matchAll(/role="menuitemradio" aria-checked="(true|false)"[^>]*style="background:(#[0-9a-f]{6})"[^>]*aria-label="(\w+)"/g)].map((m) => [m[2], m[1], m[3]]);
+    expect(sw).toEqual(DRAW_COLORS.map((c, i) => [c, String(c === "#dc2626"), ["Blue", "Black", "Red", "Green"][i]]));
+    expect(h).toContain('aria-label="Change colour"');
+    for (const k of ["pdf.ink.colour", "pdf.col.blue", "pdf.col.black", "pdf.col.red", "pdf.col.green"]) expect(arabicLater()).toContain(k);
   });
   it("off while the ink is being read or already has its card", () => {
     expect(menu(false)).toMatch(/<button[^>]*disabled=""[^>]*data-testid="pdf-ink-turn"/);

@@ -191,6 +191,7 @@ Branch `helper/hs2-hs5` (from `helper/pdf-handwriting` 4cde3df). Ali's picks HS2
 - ✅ 3. Tests: vitest 375 passed / 1 skipped → **392 passed / 1 skipped** (+10 state, +7 UI); `tsc --noEmit` clean. Generator 10,000/10,000 (seed 4711) + held-out 10,000/10,000 (seed 8080123), 92 % different shapes; 2,500 per normal run. 7 broken versions all caught (30–153 of 2,500 each). PDF sidecar pytest 25 passed / 5 skipped (same as before; the 5 need the browser engine). No Rust changed, so cargo was not re-run (another session was using the one cargo slot).
 - ✅ 4. Screen check `app/desktop/scripts/shot_hs.cjs`: all checks pass, 0 page errors, no sideways scroll; 16 shots `docs/img/hs_{reading,cant,waiting,menu}_{light,dark}_{1280,390}.png`. Commit 9fb5c85.
 - ✅ 5. Lesson + handoff entry below.
+- ✅ 6. Ali said yes to **Change colour** in the ink menu (as in the mock-up: Change colour · Turn into text · Erase). The Draw tool's 4 colours now live in one place (`DRAW_COLORS` in `ink.ts`); the toolbar and the menu both use it. `recolour()` in `inkState.ts` changes only that ink's colour, and only to one of those 4. Its strokes, `read` and card link stay the same, so it is not read again and keeps its card. It is saved like other ink edits. Tests: vitest 392 → **394 passed** / 1 skipped (+1 state, +1 UI); tsc clean. Generator with a new "colour" event: 10,000/10,000 (seed 4711), held-out 10,000/10,000 (seeds 8080123 and new 9191917), 93 % shapes. 2 more broken versions caught: "colour forgets the reading" 110/2,500, "colour redraws strokes" 1,169/2,500. pytest 25 passed / 5 skipped (new check: red ink keeps strokes, reading and card over close/open). Screen check all pass; new shots `docs/img/hs_colour_{light,dark}_{1280,390}.png` (menu shots updated).
 
 ### HS2 + HS5 — handoff entry (for HANDOFF.md; the main session numbers it)
 
@@ -199,15 +200,14 @@ Branch `helper/hs2-hs5` (from `helper/pdf-handwriting` 4cde3df). Ali's picks HS2
 - HS-U2 **Couldn't read · Type it · Try again**. Type it opens an empty card beside the same sentence (the card does not say "read by the AI"; the ink is saved as `read: "typed"`, kept by the sidecar). Try again reads it once more.
 - HS-U3 **Waiting for the Photos model · Turn it on**. Turn it on opens Models in the app. While ink waits, the screen looks at the Models desk every 8 s (it loads nothing); when a Photos model has come on since (downloaded, or loaded), the waiting ink is read by itself. A model that is there but won't load is not tried again and again.
 - HS-U4 a drawing gets no tag and no card.
-- HS-U5 right-click any ink (hold a finger on it on the phone) → **Turn into text** / Erase. Works on drawings, ink it couldn't read, ink from before, and ink whose card was deleted; off while it is being read or has its card. When Ali asks, "not writing" counts as "couldn't read" (he said it is writing).
+- HS-U5 right-click any ink (hold a finger on it on the phone) → **Change colour** (the Draw tool's 4 colours) / **Turn into text** / Erase. Change colour changes only the colour: same strokes, same card, no new reading. Works on drawings, ink it couldn't read, ink from before, and ink whose card was deleted; off while it is being read or has its card. When Ali asks, "not writing" counts as "couldn't read" (he said it is writing).
 - HS-U6 the ink never changes (checked in every generator step and in the screen check); reading is the local Photos model only.
 
-**Numbers:** vitest 375 → 392 passed (1 skipped); generator 10,000/10,000 + held-out 10,000/10,000, 92 % shapes; 7/7 broken versions caught; pytest 25 passed / 5 skipped; screen check all pass at 1280/390 × light/dark.
+**Numbers:** vitest 375 → 394 passed (1 skipped); generator 10,000/10,000 + held-out 10,000/10,000 (two seeds), 93 % shapes; 9/9 broken versions caught; pytest 25 passed / 5 skipped; screen check all pass at 1280/390 × light/dark.
 
 **Not done / open:**
 - Not measured on the real PX13 with the real Photos model (no laptop here). The preview plays the answers (`sa_ink_preview` in localStorage, preview only).
 - A drawing shows **Reading…** for the 1–3 s it is read: the app can't know it is a drawing before the model says so. Then the tag goes (HS-U4).
-- The mock-up's menu also showed "Change colour"; it was not in HS-U1..U6, so the menu has Turn into text + Erase only. Ask Ali if he wants it.
 - Long-press is wired (550 ms, finger only) but the screen check uses right-click; a real phone test waits for the phone app (Phase 3). Phones also send right-click on a long press.
 - No Arabic for the 8 new lines (English first, listed by `arabicLater()`).
 
@@ -238,10 +238,11 @@ export function inkView(m: Mark, notes: Note[], l?: Live): InkView {
 **3. Safety.**
 - *Data:* nothing here changes or deletes ink. Only Erase removes ink (and its card). The generator checks after every step that each ink's strokes are unchanged.
 - *Privacy:* the picture of the ink goes only to the AI on the laptop (the Photos model); nothing is sent out.
+- *Change colour:* `recolour()` accepts only the Draw tool's 4 colours and only touches that ink's `color`; it keeps `read` and the card link, so a colour change never starts a new reading or makes a second card (the generator checks this after every colour change).
 - *Not looping:* ink waiting for the model is not asked again and again; it waits until the Models desk shows a Photos model that wasn't ready before. Busy AI → it waits 5 s, 10 s, 20 s… (at most 6 tries), then says "Couldn't read" with Try again.
 - *No wrong claim:* a card Ali typed himself (Type it) does not say "Read from your handwriting by the AI".
 
-**4. How it looks:** `docs/img/hs_reading_light_1280.png`, `hs_cant_light_1280.png`, `hs_waiting_dark_390.png`, `hs_menu_dark_390.png`. Diagram:
+**4. How it looks:** `docs/img/hs_colour_light_1280.png` (the menu), `docs/img/hs_reading_light_1280.png`, `hs_cant_light_1280.png`, `hs_waiting_dark_390.png`, `hs_menu_dark_390.png`. Diagram:
 ```
  write ─► (pause) ─► Reading… ─┬─ text ─────────► Handwritten card (tag goes)
                                ├─ not writing ──► nothing (a drawing)   ◄─ right-click: Turn into text

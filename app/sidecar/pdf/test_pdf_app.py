@@ -352,6 +352,12 @@ class TestMarks(unittest.TestCase):
             r = A.run({"op": "open", "path": pdf, "store": store})
             self.assertEqual([n.get("ink") for n in r["notes"]], ["i7"])
             self.assertEqual([m.get("read") for m in r["marks"]], ["note", "not_writing", "cant_read", "typed"])
+            # HS5 Change colour: a recoloured ink keeps its strokes, its reading and its card's link over close/open
+            red = {**ink, "color": "#dc2626"}
+            A.run({"op": "keep", "path": pdf, "store": store, "sha": sha, "data": {"notes": [note], "marks": [red]}})
+            r2 = A.run({"op": "open", "path": pdf, "store": store})
+            self.assertEqual([(m["color"], m["strokes"], m.get("read")) for m in r2["marks"]], [("#dc2626", ink["strokes"], "note")])
+            self.assertEqual([n.get("ink") for n in r2["notes"]], ["i7"])
             # only the three known answers, only on ink; a short plain id for the link
             self.assertNotIn("read", A.clean_mark({**ink, "read": "<b>x</b>"}))
             self.assertEqual(A.clean_mark({**ink, "read": ["note"]})["strokes"], ink["strokes"])  # odd value: mark kept
