@@ -77,7 +77,8 @@ function previewCards(): SupCard[] {
   for (const s of drafts) c.push(mk(i++, nm(), s, "drafts", "draft", { draft: "Thanks for asking! " }));
   // Answered: 14 (1 approved by Ali, 13 more)
   c.push(mk(i++, "Sara M.", "How do I move a task to tomorrow?", "answered", "approved", { answer: "a1", trust: 7, sent_by: "ali", sent_text: "Press and hold the task, then choose Tomorrow." }));
-  for (let k = 0; k < 13; k++) c.push(mk(i++, nm(), ["How do I add a new list?", "Where are the settings?", "ازاي امسح مهمة؟", "Can I use it offline?"][k % 4], "answered", k < 5 ? "approved" : "draft",
+  // 5 answered with the approved "Add a list" (same question), 8 answered by Ali from a draft
+  for (let k = 0; k < 13; k++) c.push(mk(i++, nm(), k < 5 ? "How do I add a new list?" : ["Where are the settings?", "ازاي امسح مهمة؟", "Can I use it offline?", "Is there a Turkish version?"][k % 4], "answered", k < 5 ? "approved" : "draft",
     { sent_by: "ali", sent_text: "…", answer: k < 5 ? "a3" : null }));
   // No reply needed: 4
   for (const [f, s] of [["noreply@play.google.com", "Your review was posted"], ["Laila S.", "Thanks!"], ["Karim T.", "Automatic reply: Help"], ["Dina F.", "شكرا جزيلا 🙏"]])

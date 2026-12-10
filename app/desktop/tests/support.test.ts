@@ -4,10 +4,8 @@
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { execFileSync } from "node:child_process";
-import { join } from "node:path";
 import { BoardCard, MorningCard, kindLine } from "../src/SupportScreen";
-import { COLUMNS, TRUST, canMove, resetPreview, summarize, supDecide, supMove, supView, yesterdayOf, type Column, type Kind, type SupCard } from "../src/support";
+import { COLUMNS, TRUST, canMove, resetPreview, summarize, supDecide, supMove, supView, yesterdayOf, type Kind, type SupCard } from "../src/support";
 import { STRINGS, arabicLater } from "../src/i18n";
 
 const text = (h: string) => h.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/<option[^>]*>[^<]*<\/option>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
@@ -42,11 +40,17 @@ describe("support example", () => {
   });
 });
 
+// node's own modules, without node's type package (the app's tsconfig is for the browser)
+type Node = { execFileSync: (f: string, a: string[], o: object) => string };
+const node = async (): Promise<Node> => (await import(/* @vite-ignore */ "node:" + "child_process")) as unknown as Node;
+const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
+
 // the same rules as board.py, checked against the real helper on 300 random cards
 const KINDS: Kind[] = ["always", "hard", "draft", "approved", "auto", "no_reply", "ali"];
 function rnd(seed: number) { let s = seed; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 1000) / 1000; }; }
 describe("same rules as board.py", () => {
-  it("move and the morning counts", () => {
+  it("move and the morning counts", async () => {
+    const { execFileSync } = await node();
     const r = rnd(20261210);
     const pick = <T,>(xs: T[]) => xs[Math.floor(r() * xs.length)];
     const cards: SupCard[] = [];
@@ -56,8 +60,8 @@ describe("same rules as board.py", () => {
         reasons: [], evidence: [], answer: null, draft: "", sent_by: column === "answered" ? pick(["ali", "rule", null]) : null, sent_text: "", ask_claude: false, trust: null });
     }
     const state = { emails: Object.fromEntries(cards.map((c) => [c.id, c])), order: cards.map((c) => c.id), answers: {} };
-    const py = process.env.SUPERAPP_PYTHON ?? "python3";
-    const board = join(__dirname, "../../sidecar/support/board.py");
+    const py = env.SUPERAPP_PYTHON ?? "python3";
+    const board = new URL("../../sidecar/support/board.py", import.meta.url).pathname;
     const call = (req: object) => JSON.parse(execFileSync(py, [board], { input: JSON.stringify({ ...req, state }), encoding: "utf8" }));
     expect(call({ cmd: "summary", day: "2026-12-09" }).out.counts).toEqual(summarize(cards, "2026-12-09").counts);
     let checked = 0;
