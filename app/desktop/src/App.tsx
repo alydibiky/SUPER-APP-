@@ -12,6 +12,7 @@ import { MemoryScreen } from "./MemoryScreen";
 import { CorrectionsScreen } from "./CorrectionsScreen";
 import { StrengthScreen } from "./StrengthScreen";
 import { ActivityScreen } from "./ActivityScreen";
+import { SupportMorning, SupportScreen } from "./SupportScreen";
 import { LibrariesScreen } from "./LibrariesScreen";
 import { OcrBar } from "./OcrParts";
 import { PhoneBar } from "./PhoneSection";
@@ -29,7 +30,7 @@ import { addEntry, realDeps, run, type Go } from "./organizer";
 import { localDigits, plural, t, times, type Key, type Lang } from "./i18n";
 
 type Theme = "system" | "light" | "dark";
-type Feature = "engine" | "models" | "skills" | "libraries" | "transcriber" | "pdf" | "memory" | "corrections" | "strength" | "activity" | "settings";
+type Feature = "engine" | "models" | "skills" | "libraries" | "transcriber" | "pdf" | "memory" | "corrections" | "strength" | "activity" | "support" | "settings";
 type Place = "all" | "chat" | "assistants" | "adrighem" | "attune" | "study" | "life" | "ai";
 
 const PROJECTS: { id: Place; key: Key; ini: Key; color: string }[] = [
@@ -53,6 +54,7 @@ const I = {
   engine: <path d="M5 12h3l2-5 4 10 2-5h3" />,
   models: <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5" />,
   activity: <path d="M5 6h14M5 12h14M5 18h9" />,
+  support: <path d="M4 6h16v12H4zM4 7l8 6 8-6" />,
   skills: <path d="M6 4h9l3 3v13H6zM9 10h6M9 14h6M9 18h3" />,
   libraries: <path d="M4 4h4v16H4zM10 4h4v16h-4zM16 5l3.5-1 2.5 15.5-3.5 1z" />,
   transcriber: <path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" />,
@@ -253,6 +255,7 @@ export function App() {
         <button className={"feat" + (place === "all" && feature === "corrections" ? " on" : "")} aria-current={place === "all" && feature === "corrections"} onClick={() => { setFeature("corrections"); setPlace("all"); }} data-testid="feat-corrections"><Icon d={I.corrections} />{t(lang, "feat.corrections")}</button>
         <button className={"feat" + (place === "all" && feature === "strength" ? " on" : "")} aria-current={place === "all" && feature === "strength"} onClick={() => { setFeature("strength"); setPlace("all"); }} data-testid="feat-strength"><Icon d={I.strength} />{t(lang, "feat.strength")}</button>
         <button className={"feat" + (place === "all" && feature === "activity" ? " on" : "")} aria-current={place === "all" && feature === "activity"} onClick={() => { setFeature("activity"); setPlace("all"); }} data-testid="feat-activity"><Icon d={I.activity} />{t(lang, "feat.activity")}</button>
+        <button className={"feat" + (place === "all" && feature === "support" ? " on" : "")} aria-current={place === "all" && feature === "support"} onClick={() => { setFeature("support"); setPlace("all"); }} data-testid="feat-support"><Icon d={I.support} />{t(lang, "feat.support")}</button>
         <button className={"feat" + (place === "all" && feature === "settings" ? " on" : "")} aria-current={place === "all" && feature === "settings"} onClick={() => { setFeature("settings"); setPlace("all"); }} data-testid="feat-settings"><Icon d={I.settings} />{t(lang, "feat.settings")}</button>
         <h3>{t(lang, "side.sessions")}</h3>
         <p className="mute small">{t(lang, "side.noSessions")}</p>
@@ -296,6 +299,8 @@ export function App() {
             <StrengthScreen lang={lang} />
           ) : place === "all" && feature === "activity" ? (
             <ActivityScreen lang={lang} />
+) : place === "all" && feature === "support" ? (
+            <SupportScreen lang={lang} onAsk={(text) => { setToChat((c) => ({ text, n: (c?.n ?? 0) + 1 })); setOrg(false); setPlace("chat"); }} />
 ) : place === "all" && feature === "settings" ? (
             <SettingsScreen lang={lang} onWizard={() => setWiz(0)} />
           ) : place === "all" ? (
@@ -317,6 +322,8 @@ export function App() {
                     : t(lang, "engine.detail.running", { times: times(lang, status?.restarts ?? 0) })}
                 </p>
               </section>
+
+              <SupportMorning lang={lang} onOpen={() => { setFeature("support"); setPlace("all"); }} />
 
               <div className="grid">
                 <section className="card">

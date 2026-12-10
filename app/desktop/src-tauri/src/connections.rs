@@ -182,6 +182,13 @@ impl Connections {
         self.approved = Some(format!("{}:{}", card.app, card.print()));
         Ok(())
     }
+    /// SU-U3 (Ali's AS2, OK 2026-12-09): an approved support answer that earned 20 OKs with no edit may go by itself.
+    /// It is still one approval for one exact email, only while sending is allowed for that app; the support board
+    /// (support/board.py `may_go_alone`) decided the 20 and checked the email is not an "always you" one.
+    pub fn approve_by_rule(&mut self, card: &Card, rule: &str) -> Result<(), &'static str> {
+        if rule.trim().is_empty() { return Err("no_rule"); }
+        self.press_send(card)
+    }
     /// The helper is about to send: allowed once, and only for the exact email Ali pressed Send on.
     pub fn take_approval(&mut self, card: &Card, today: &str) -> Result<(), &'static str> {
         if self.may(&card.app, Action::Send) != May::Ask { self.approved = None; return Err("sending_off"); }
