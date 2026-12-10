@@ -29,6 +29,7 @@ pub mod web;
 pub mod websearch;
 pub mod meaning;
 pub mod memory;
+pub mod memory_probe;
 pub mod probe;
 pub mod rng;
 pub mod router;

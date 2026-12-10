@@ -511,8 +511,12 @@ class OwnFiles(unittest.TestCase):
             w.encrypt("secret")
             w.write(os.path.join(d, "L.pdf"))
             self.assertEqual(own_files.run({"op": "read", "files": [os.path.join(d, "L.pdf")]}, d)["refused"], "locked")
-            os.symlink(p, os.path.join(d, "link.pdf"))
-            self.assertEqual(own_files.run({"op": "read", "files": [os.path.join(d, "link.pdf")]}, d)["refused"], "no_file")
+            try:  # Windows: a link needs admin rights or Developer Mode (WinError 1314); the check runs where it can
+                os.symlink(p, os.path.join(d, "link.pdf"))
+            except OSError:
+                pass
+            else:
+                self.assertEqual(own_files.run({"op": "read", "files": [os.path.join(d, "link.pdf")]}, d)["refused"], "no_file")
             self.assertEqual(own_files.run({"op": "replace", "files": [p], "pairs": [["PAGE", "x"]]}, d)["refused"], "pdf_text")
             self.assertEqual(own_files.run({"op": "delete", "files": [p]}, d)["refused"], "op")
         finally:

@@ -16,6 +16,9 @@ use superapp_phonelink::pairing::{self, Proof};
 use superapp_phonelink::phone_side::{pump, Line, PhoneCore};
 use tauri::Manager;
 
+/// "Share › Super App" (Task 26): the inbox the Android share activity fills.
+pub mod share_in;
+
 /// The laptop this phone is paired with (kept in `laptop.json`).
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Paired { pub id: String, pub name: String }
@@ -188,6 +191,26 @@ type St<'a> = tauri::State<'a, Arc<App>>;
     std::fs::read(&b.file).map(|d| base64::engine::general_purpose::STANDARD.encode(d)).map_err(|_| "not_found".into())
 }
 
+/// Task 26: the share inbox folder (the share activity's own, on Android; the app folder's `shared_in` elsewhere).
+fn inbox(app: &tauri::AppHandle, s: &App) -> PathBuf {
+    app.try_state::<tauri_plugin_share_in::Inbox>().and_then(|i| i.0.clone()).unwrap_or_else(|| s.dir.join("shared_in"))
+}
+/// What was shared into the app and waits for Ali's "Add" (photos: the site + choice sheet; PDFs/files: one tap).
+#[tauri::command] fn mobile_shared(app: tauri::AppHandle, s: St) -> Value {
+    let dir = inbox(&app, &s);
+    share_in::sweep(&dir, std::time::SystemTime::now());
+    let (items, skipped) = share_in::list(&dir);
+    share_in::to_json(&items, skipped)
+}
+/// Add the shared items to the waiting list, through the same core calls as `mobile_photos` / `mobile_file`.
+#[tauri::command] fn mobile_shared_take(app: tauri::AppHandle, s: St, ids: Vec<String>, site: String, choice: String) -> Result<Vec<String>, String> {
+    let dir = inbox(&app, &s);
+    let mut c = s.core.lock().unwrap();
+    share_in::take(&dir, &mut c, &ids, &site, &choice, now_ms()).map_err(str::to_string)
+}
+/// "Don't add": the app's copies are removed (Ali's originals in the other app are not touched).
+#[tauri::command] fn mobile_shared_drop(app: tauri::AppHandle, s: St, ids: Vec<String>) { share_in::remove(&inbox(&app, &s), &ids) }
+
 fn outs(c: &superapp_phonelink::phone_side::PhoneCore) -> Value {
     let wifi = c.mine.way == "wifi" || c.mine.all_now;
     json!({ "way": c.mine.way, "all_now": c.mine.all_now, "wifi_waiting": c.wifi_waiting(), "outs": c.mine.outs.iter().rev().take(80).map(|o| {
@@ -204,7 +227,7 @@ fn outs(c: &superapp_phonelink::phone_side::PhoneCore) -> Value {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let b = tauri::Builder::default();
+    let b = tauri::Builder::default().plugin(tauri_plugin_share_in::init());
     #[cfg(mobile)]
     let b = b.plugin(tauri_plugin_barcode_scanner::init());
     b.setup(|app| {
@@ -221,7 +244,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![mobile_state, mobile_chats, mobile_chat, mobile_ask, mobile_voices, mobile_voice, mobile_libs, mobile_queue, mobile_keep, mobile_search, mobile_pair,
-            mobile_photos, mobile_last_choice, mobile_file, mobile_outs, mobile_send_all, mobile_backs, mobile_back])
+            mobile_photos, mobile_last_choice, mobile_file, mobile_outs, mobile_send_all, mobile_backs, mobile_back,
+            mobile_shared, mobile_shared_take, mobile_shared_drop])
         .run(tauri::generate_context!())
         .expect("the phone app could not start");
 }

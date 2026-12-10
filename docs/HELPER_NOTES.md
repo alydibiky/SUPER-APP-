@@ -347,6 +347,364 @@ Branch `helper/pdf-handwriting` (from main 74df098). Updated after every step.
 - ✅ 2b. Bug fixed: if the AI was busy (a chat answering) or the engine was starting when a note was written, the note was only tried again at the next pen change, so a single note was never read. Now `inkRetryMs` (ink.ts) tries again by itself after 5 s / 15 s, doubling, up to 2 min, 6 times; never for "drawing", "can't read" or "no Photos model". vitest ink 2,500 + 10,000 + held-out seed 90210: 0 wrong; full vitest 375 passed / 1 skipped; tsc clean.
 - ✅ 3. Options page made, NOT published: `mockups/pdf_handwriting_options.html` (HS1 quiet as today, **HS2 small tag under the writing (Recommended)**, HS3 card at once, HS4 one line above the page; HS5 extra "Turn into text" on any ink). Checked in a browser: 0 errors, no sideways scroll at 390 and 1280, light + dark, picks kept after reload, Copy my picks works. Shots `docs/img/pdf_hw_options_hs2_*`. Logged in `MOCKUPS.md`. Waiting for Ali's pick; nothing visible built.
 - ✅ 4. Lesson 110 written (was 109; renumbered at the merge, main had 109). All 3 commits pushed to `helper/pdf-handwriting`.
+## Progress — Tasks 25–32 (live)
+
+Branch `helper/tasks-25-32` (from main 74df098). Updated after every step.
+
+**Moved (coordinator's request):** the helper now works only in the worktree `/home/user/h2532` (local branch
+`helper/tasks-25-32-wt`, pushing to `origin/helper/tasks-25-32`). Only helper files were ever committed. In
+`/home/user/SUPER-APP-` I removed my `memory_probe.rs` and my one `lib.rs` line. **That checkout is still on branch
+`helper/tasks-25-32`** (my first-step mistake), with the main session's uncommitted JS3 changes intact. The main session
+should run `git switch claude/main-work-2` there; the helper will not touch that checkout again. (A direct reply to
+the coordinator was refused by the permission check, so it's written here.)
+
+| Task | Status | What is happening / latest numbers |
+|---|---|---|
+| 25 Picture model | ⏳ working |  qwen3vl-4b 18 / 30 median 21.2 s, peak 8937 MB; smolvlm2-2.2b 15 / 30 median 31.6 s, peak 6802 MB; InternVL3 + 2B re-time running |
+| 26 Android share | ⚠ partly | code + tests done: 30,000 inboxes 0 wrong, 3/3 broken versions caught; the Kotlin share sheet only testable on the real phone; phone screen not built (needs mock-up) |
+| 27 Maths strength | ✅ done | solver 99.53 % / held-out 99.42 % / all-HARD 99.35 %; only (1+a/x)^x at ∞ fails (its own check hangs): fix proposed |
+| 28 Calc tools | ✅ done | calc.py + test: 10,000 held-out 0 wrong, shapes 97 %, 5 broken versions caught |
+| 29 Wizard options page | ✅ done | mockups/wizard_options.html: IN×4 + WZ×5, real sizes 114.6 GB, 6/6 checks, 0 errors (not published) |
+| 30 Memory probe | ✅ done | memory_probe.rs: 40,000 machines incl. held-out 0 wrong, 45/46 shapes, 3 broken versions caught |
+| 31 Skills options page | ✅ done | mockups/skills_options.html: 16 options, 7/7 checks, 0 errors at 1280/390 light+dark (not published) |
+| 32 Windows sweep | ⏳ working | Python under cp1252 + -X utf8: all pass except the known bug test; test_library started its child without -X utf8 (test rule, fixed); office_pages re-run pending |
+
+## Task 26 — Phone: Android "Share › Super App" (`helper/tasks-25-32`, 2026-12-09) — ⚠ code + tests done; the phone part is untried
+
+**What Ali gets:** in WhatsApp, Gallery or Files, Share → **Super App**, for one or many photos or PDFs. The app opens
+and the items land in the **same waiting list** as "+ Pick a file" and the photo sheet:
+- photos as one batch with the site + choice, through `PhoneCore::add_photos`;
+- PDFs and files one by one, through `PhoneCore::add_file`.
+These are the very calls `mobile_photos` / `mobile_file` make, with no copy of their rules.
+
+**No ready-made plugin allowed:** `tauri-plugin-sharetarget` 0.1.6 (the only Tauri share-target plugin) is
+**GPL-2.0-or-later**, so it was not used. `tauri-plugin-intent` 0.1.0 (MIT/Apache) is a 450-download
+single-person crate, so it was used as an idea only. We wrote a small plugin of our own, laid out exactly like
+`tauri-plugin-barcode-scanner` 2.5.3 (Apache/MIT), which the app already uses.
+
+**Files** (all in `app/mobile/src-tauri/`):
+- `share-in/`: the plugin crate (`tauri =2.13.0`, `tauri-plugin =2.8.0` build), with `android/`:
+  - `AndroidManifest.xml`: `ShareInActivity` with SEND and SEND_MULTIPLE filters for `image/*` and `application/pdf`;
+  - `ShareInActivity.kt`: copies each item into `files/shared_in/`. Only `content://` items are taken (never
+    `file://`, so another app can't make us copy our own private files). At most 60 items, counted while copying, and
+    each stops at 22 MB. `.part` → `.bin`, then the `.json` last;
+  - `ShareInPlugin.kt`: tells Rust the folder, so no path is guessed.
+- `src/share_in.rs`: `list`, `take`, `remove`, `sweep`, `valid_id`, `kind_of`.
+  - Ids must be digits-digits, so a screen can never reach outside the inbox.
+  - Everything is checked **before** anything is added: a refusal adds nothing and removes nothing.
+  - Added items leave the inbox. Ali's originals in WhatsApp / Gallery / Files are never touched.
+- `src/lib.rs`: the plugin is registered, plus 3 commands: `mobile_shared` (the list), `mobile_shared_take`
+  (ids, site, choice) and `mobile_shared_drop` ("Don't add").
+- `Cargo.toml`: the plugin path dependency, and `tempfile =3.27.0` (the same version as the desktop lock) for tests.
+  `Cargo.lock` and `gen/schemas` were regenerated by the build.
+- `tests/share_in.rs`: a generator of inboxes. Names are hostile: `../../`, `C:\…`, `CON.pdf`, a right-to-left trick,
+  300 characters, empty. Sizes include 0, exactly 22 MB and 22 MB + 1 (sparse files). It also adds missing `.bin`,
+  broken `.json`, "too_big", leftover `.part`, a "more than 60" note, bad ids (`../guard`, duplicates, unknown), and
+  61 photos at once.
+  - **Checked:** the list; the same waiting list (kinds, the core's clean names, exact bytes, one photo batch with
+    site + choice); a refusal changes nothing; no file outside the inbox or the app folder is ever touched.
+
+**Numbers:**
+- 2,500-inbox sample: **0 wrong** (first run).
+- **Broken versions caught, 3/3:** the 22 MB limit off by one byte; added items left in the inbox; ids with 4+ digits
+  after the dash allowed.
+- **10,000 normal: 0 wrong (19 shapes) · 10,000 HARD: 0 wrong (23 shapes) · held-out HARD 0xA11_2026: 0 wrong (23 shapes)**
+  (`cargo test --test share_in -- --ignored`, 442 s).
+
+**Only on the real phone (said plainly):**
+- the Kotlin side was not compiled or run here (no Android SDK in this box);
+- whether WhatsApp, Gallery and Files show "Super App" in their share sheet;
+- the content:// reading, and sharing while the app is already open;
+- Tauri's Android build picking up the plugin's manifest (the barcode plugin works the same way).
+
+**Not done (outside this task's files):** the phone screen. `MobileApp.tsx` needs a small "Shared with Super App" sheet
+that calls `mobile_shared` when the app comes to the front, shows the photo sheet (site + choice) for photos or one
+"Add" for PDFs, then `mobile_shared_take` / `mobile_shared_drop`. Build it after Ali sees the screen (mock-up first).
+
+**Lesson — "A door that only opens inward"**
+1. *Analogy:* a post box. Anyone can drop a letter in, but nobody outside can reach in and take one out.
+   *Real:* other apps hand us a `content://` item. We copy it into our own folder; we never take a path we're given.
+2. *Key code:*
+   ```kotlin
+   val all = uris(i).filter { it.scheme == "content" }   // never file:// (our private files stay private)
+   all.take(MAX_ITEMS).forEachIndexed { k, uri -> copy(uri, dir, "$stamp-$k") }
+   if (n > MAX_BYTES) { tooBig = true; break }           // counted while copying, never trusting the size given
+   ```
+3. *Safety:* ids are digits only, so there is no `../`; everything is checked before anything is added; Ali's
+   originals are never changed.
+4. *Looks like:* WhatsApp → Share → Super App → "Add 3 photos to Port Said?" → the waiting list.
+5. *Practice:* add `"audio/*"` to the manifest and say where a voice note should then go (`add_voice`).
+6. *Terms:* share sheet / قائمة المشاركة · intent / طلب من تطبيق لتطبيق · inbox / صندوق الوارد.
+
+## Task 27 — Maths strength test (`helper/tasks-25-32`, 2026-12-09) — ✅ done (measure only; `solver.py` unchanged)
+
+**Files** (all in `app/sidecar/maths/strength/`):
+- `gen.py`: the question maker;
+- `grade.py`: the grader;
+- `run.py`: the runner, `python3 -I run.py <seed> <n> [hard_share] [workers]`;
+- `test_strength.py`: the key check, run from `app/sidecar` with
+  `python3 -I -m unittest discover -s maths/strength -p "test_*.py"` (3 tests, 3.9 s).
+
+**The generator:** 10,000 problems, 2,000 per level: 1 easy, 2 school, 3 thanaweya, 4 first-year university,
+5 very hard.
+- **52 kinds:** linear, quadratic (also irrational/complex roots), cubic, quartic, quintic (no exact formula →
+  must say "approximate"), 2×2 / 3×3 systems (with fractions at level 4+), derivatives, n-th derivatives, integrals,
+  definite integrals, limits, det up to 4×4, inverse up to 3×3, evaluate.
+- **Word problems** in English and Egyptian Arabic from Ali's work, sometimes with Eastern digits: crane days + transport,
+  14 % VAT back-calculation, cranes + trailers per day (a system), a yard's width from its area.
+- **Answers built backwards** (roots first, then the equation). Each key is checked by a separate method (mpmath at
+  50 digits, exact fractions), never by SymPy: **2,500 keys checked, 0 wrong**.
+- **HARD dressing** of the request: ², `**`, −, ×, Eastern digits, extra spaces. A test proves the dressing never
+  changes the maths.
+
+**Results** (the solver as it is, 10 s limit per problem like the app):
+
+| Run | Right | L1 | L2 | L3 | L4 | L5 |
+|---|---|---|---|---|---|---|
+| seed 1, 30 % HARD | **9,953 / 10,000 (99.53 %)** | 100 % | 100 % | 100 % | 97.7 % | 100 % |
+| **held-out 9090909**, 30 % HARD | **9,942 / 10,000 (99.42 %)** | 100 % | 100 % | 100 % | 97.1 % | 100 % |
+| seed 31337, 100 % HARD | **9,935 / 10,000 (99.35 %)** | 100 % | 100 % | 100 % | 96.8 % | 100 % |
+
+**The only kind that fails** is `lim (1 + a/x)^x, x → ∞` (answer eᵃ). It fails every time and is stopped by the
+10 s limit ("too_slow"). That is 47 + 58 + 65 cases.
+
+- **The cause** (`solver.py` line 315): SymPy finds the limit in 0.01 s. The solver's own check then puts the exact
+  whole number 10⁸ into the expression, so SymPy tries to compute (1 + 1/10⁸)^(10⁸) as an exact fraction, which never
+  ends.
+- **Proposed fix** (for the main session): put in a decimal number instead,
+  `_num(f, {x: (1 if at == sp.oo else -1) * sp.Float(10**8, 30)})`. Measured: the check takes 0.00 s and gives
+  2.71828181… vs e = 2.71828183… (inside its 1e-5 tolerance).
+- **Add as a test:** `{"op":"limit","expr":"(1 + 1/x)^x","var":"x","at":"oo"}` → `E` in under 10 s.
+
+**Found and fixed in the measuring tools (said openly):**
+- The generator wrote an all-zero polynomial as "-" (2 cases).
+- The runner's 10 s alarm was caught inside the solver and reported as "failed", not "too slow"; the label is now honest.
+
+**Not measured here:** the local AI models reading the word problems into requests. The `text` of every problem is
+kept for that run on the PX13 (PLAN's strength test, "with and without tools").
+`run.py` uses `fork` + `SIGALRM`, so it is a Linux measuring tool; the unit test is portable.
+
+**Lesson — "A test whose answers are built backwards"**
+1. *Analogy:* to test a scale, put a 5 kg weight on it you already know. *Real:* choose the roots, then build the
+   equation, so the right answer is known before the solver sees it.
+2. *Key code:*
+   ```python
+   roots = [Fr(rng.randint(-9, 9)) for _ in range(deg)]       # the answer first
+   coeffs = poly_from_roots(roots)                             # then the question
+   expr = f"{poly_text(coeffs, x)} = 0"
+   # key check (not SymPy): put each root back with mpmath
+   ```
+3. *Safety:* each problem runs with a 10 s limit, so a runaway limit can't freeze the app.
+4. *Looks like:* `level 4: 1953/2000 (97.7%) · lim_e 0/47 · too_slow`.
+5. *Practice:* run `python3 -I run.py 5 200` and find the one failing kind.
+6. *Terms:* held-out set / مجموعة اختبار جديدة · timeout / مهلة · exact fraction / كسر دقيق.
+
+## Task 29 — Options page: installer + 3-screen first-run wizard (`helper/tasks-25-32`, 2026-12-09) — ✅ done (not published)
+
+**File:** `mockups/wizard_options.html`. Same page rules and look as the Skills page: English only, light + dark,
+1280 + 390, a checkbox and a note box per option, and a "Copy my picks" bar. **Not published.**
+
+**Note for the main session:** Ali already picked W4 on 2026-12-06 (W-U1–W-U5), and it was built (Lesson 58). This page
+keeps W4's rules in every option: the Arabic model first, the guided MyASUS step, and nothing downloads before a tap.
+It adds what Task 29 asks for: the phone link, where the files live, and today's sizes (brain B3 + the Libraries,
+voice-note and scan models). It is a fresh look, not a reversal; show it only if that is useful.
+
+| Question | Options | Recommended |
+|---|---|---|
+| IN · installer | IN1 one click · IN2 classic Next/Next · IN3 one click + "which drive for the models" · IN4 portable | **IN3**: the models (114.6 GB) are the only big choice |
+| WZ · the 3 screens | WZ1 classic · WZ2 one checklist page · WZ3 3 screens with a step bar · WZ4 talk-through chat · WZ5 express | **WZ3**: W4 + "where am I / what is left" |
+
+**Real numbers** (from `app/engine/catalog`, in bytes):
+- The recommended set totals **114,587,797,636 B = 114.6 GB**. The Arabic-first part is 25.1 GB
+  (Jais 22.4 + Qwen3-ASR 2.5 + e5 0.1 + OCR 0.1). Then the brain 84.5 + embedding 4.3 + reranker 0.6.
+- Disk needed with 10 % room = 126.0 GB (the `hardware.rs need_for` rule).
+- PX13: 128 GB memory (needs 96), Radeon 8060S, GPU target 64 GB.
+
+**Sample** (labelled on the page): the GPU memory reading (4 GB), free disk (612 GB), the internet speed (100 Mbit/s),
+drive letters and folders. At 100 Mbit/s: Arabic chat after ≈ 34 min, everything after ≈ 2 h 33 min. The earlier
+"≈ 15 min" (W-U4) holds only at ~200 Mbit/s, so this page shows the computed number.
+
+**Checks:**
+- **Self-checks 6/6 ✓:** the sums, Arabic-first + the rest = total, the download-time formula, disk = models + 10 %,
+  one Recommended per question, and a checkbox + note on every option.
+- **Playwright:** 0 errors, no sideways scroll, 9 checkboxes and 9 notes, and picks are kept after a reload, at 1280
+  and 390, light and dark.
+- **Fixed after looking at the screenshots:** "✓." became "✓"; "0 min" became "< 1 min"; the phone step bar got short
+  labels.
+
+## Task 31 — Options page: the "Skills" screen (`helper/tasks-25-32`, 2026-12-09) — ✅ done (not published)
+
+**File:** `mockups/skills_options.html`. It reuses the look, `initPicks`, `optHTML`, `win` and `phone` from
+`connect_options.html`. English only; light + dark; desktop 1280 + phone 390. Each option has a checkbox and a note
+box, and a sticky "Copy my picks" bar has a select-the-text fallback. Picks are kept in localStorage inside try/catch.
+**Not published: the main session publishes.**
+
+Read first: `app/engine/src/skills.rs`. Skills are Claude-format `SKILL.md` files (name + description header). The
+app picks one by itself only when one clearly fits, and never runs a skill's scripts without asking.
+
+Sample skills from Ali's work (the counts are **Example**):
+
+| Skill | Uses |
+|---|---|
+| crane-quotation | 38 |
+| load-chart-check | 27 |
+| rfq-reply | 19 |
+| pdf-fill-forms (has `fill.py` → asks first) | 14 |
+| site-photo-report | 9 |
+| turkish-practice (switched off) | 5 |
+| **Total** | **112** |
+
+| Question | Options | Recommended |
+|---|---|---|
+| SL · the list | SL1 cards · SL2 table · SL3 grouped cards (Work / Papers / Learning) · SL4 most used with bars | **SL3**: find a skill by the kind of job, with its switch right there |
+| SP · one skill's page | SP1 simple · SP2 tabs About / Used in / File · SP3 words beside the file · SP4 use over time | **SP2**: plain words first, the file one press away |
+| SA · Add skill | SA1 file button · SA2 drop · SA3 "Make this a skill" from a chat · SA4 all three in one menu | **SA4**: one place, the same check card every time |
+| SC · chat shows the skill | SC1 chip · SC2 "Using …" then chip · SC3 chip + "Not this skill" · SC4 only in "How this was made" | **SC3**: the app picks by itself, so Ali needs a one-press "no" |
+
+**The page checks itself (7/7 ✓):**
+- every name passes the `skills.rs valid_name` rule, and every description is 1–1,024 characters;
+- the uses add up (38 + 27 + 19 + 14 + 9 + 5 = 112);
+- the quote sum is right: 275,215.00 + VAT 38,530.10 = 313,745.10 EGP (the same quote as the connections page);
+- there is exactly one Recommended per question;
+- every option has a checkbox and a note.
+
+**Playwright (1280 and 390 px, light and dark):**
+- 0 page errors, no sideways scroll, 16 checkboxes and 16 notes;
+- the picks bar shows "SL3: note" and "SC3", and the ticks are kept after a reload.
+
+## Task 30 — Memory probe, the deciding part (`helper/tasks-25-32`, 2026-12-09) — ✅ done
+
+**Files:** `app/engine/src/memory_probe.rs` (+ `pub mod memory_probe;` in `app/engine/src/lib.rs`),
+`app/engine/tests/memory_probe.rs`. It reuses `hardware::Hw` (`Machine::from_hw`), `hardware::GPU_TARGET_GB` and
+`probe::ProbeResult`/`Strategy` (`Measured::from_probe`). Nothing was run on Ali's PC.
+
+**What it decides:**
+- **Inputs:** what the probe measured per way (loaded, stable, tok/s, the driver's single-process cap).
+- **Order:** teams in Ali's order of preference, then ways in the order ROCm whole → Vulkan whole → split
+  (`n-cpu-moe`) → one engine per model. It returns the first (team, way) that both worked and fits.
+- **Output:** the exact llama-server settings per model: `n-gpu-layers 999`, `ctx-size`, `n-cpu-moe N` on the
+  biggest MoE models first, and a process number for "one engine per model".
+- **"Fits?" rule, in whole MiB:**
+  - safety margin = max(2 GiB, 5 % of the team's need);
+  - Windows keeps 16 GiB of normal memory;
+  - a split moves whole expert layers (it rounds up), and moved + margin must fit in the normal memory left.
+- **When nothing fits,** one plain line for Ali:
+  - "pick a smaller team" when the RAM is too small;
+  - otherwise "MyASUS → Memory allocated to GPU → X GB", when another setting would let a team fit with the
+    measured ways (`better_setting`, 64 GB tried first);
+  - otherwise "the app tests again after the next driver update".
+- MODELS.md ways 2 (smaller dedicated) and 5 (Linux) need Ali's hands, so they are only ever advice.
+
+**A finding for Ali and the main session (from the code, real PX13 numbers still needed):**
+- If ROCm does not load and Vulkan's cap is ~60 GB, then **96 GB for the GPU is worse than 64 GB**: 128 − 96 − 16 leaves
+  only 16 GB of normal memory for the split, and no team fits.
+- At 64 GB, Team B (Flash-Next IQ4_XS + search, 96.5 GB) fits as a split: 55.2 GB on the GPU and ~41.3 GB of expert
+  layers in RAM. Team P (with Jais resident) does not.
+- The expert-layer sizes are **estimates** (≈ 90 % of an MoE file), marked in `teams_from_models_md()`. The probe should
+  read the real tensor sizes from the GGUF before this runs on the PX13.
+
+**Numbers:**
+
+| Run | Wrong | Shapes |
+|---|---|---|
+| 10,000 normal (seed 11) | 0 | 22 |
+| 10,000 HARD (seed 12) | 0 | 23 |
+| held-out normal 0xC0FFEE_2026 | 0 | 22 |
+| held-out HARD 0xBEEF_3030 | 0 | 22 |
+| all together | 0 / 40,000 | **45 of 46 (97 %)** |
+| every-run sample (2 × 2,500) | 0 | 40 of 46 |
+
+- **The reference rule** in the test is separate: it adds in u128 and moves layers one at a time.
+- **HARD mode:** teams exactly on the edge (need + margin = room, ±1 MiB); NaN, 0, −1 and ∞ speeds; cap 0; a GPU
+  share ≥ RAM; empty teams; wrong expert numbers.
+- **Broken versions caught** (of 2,500 cases): no safety margin → 110 wrong; Windows' 16 GB forgotten → 90; ways in the
+  wrong order → 136.
+- **Found and fixed:** a catalog with expert layers bigger than the file made the split plan subtract below zero
+  (a panic in a debug build). Now it refuses: "the catalog numbers are wrong".
+- **Said openly:**
+  - My first hand-written test expectations were wrong twice (Team C instead of Team B at 64 GB; ROCm "whole" when the
+    team-first order picks Team P split). The code was right; the tests were corrected.
+  - The first shape count (70) included impossible shapes and was corrected to 46.
+  - A generator bug (room 0 → subtract below zero) was fixed in the generator.
+
+**Not done:** the desktop does not call `decide` yet; the probe that measures the caps on the PX13 is the main
+session's step (Phase 1, on the real laptop).
+
+**Lesson — "Try the ways in order, keep the first that fits"**
+1. *Analogy:* moving furniture into a flat: try the big lift; if it is too small, take the sofa apart (split) and
+   carry the pieces up the stairs; leave a little room so the door still closes (margin).
+2. *Key code:*
+   ```rust
+   for t in teams {                    // strongest team first
+       for w in order {                // ROCm → Vulkan → split → one engine per model
+           if let Some(m) = measured.iter().find(|m| m.way == *w) {   // only ways really measured
+               if let Ok(p) = fits(machine, t, m, rules) { return Decision::Pick(p); }
+           }
+       }
+   }
+   ```
+3. *Safety:* never picks a way that wasn't measured; keeps 16 GB for Windows plus a margin; refuses wrong catalog
+   numbers; the advice to change the GPU setting is a guided step, never automatic.
+4. *Looks like:* "Team B (absolute max): 55.2 GB on the graphics chip and 41.3 GB in normal memory (split…)."
+5. *Practice:* change `MIN_MARGIN_MB` to 0 and run `cargo test --test memory_probe`: see the broken version caught.
+6. *Terms:* safety margin / هامش أمان · cap / سقف · split / تقسيم · expert layer / طبقة خبراء · fallback / بديل.
+
+## Task 28 — Calc tools: units, dates, money (`helper/tasks-25-32`, 2026-12-09) — ✅ done
+
+**Files:** `app/sidecar/calc/calc.py` (the helpers), `app/sidecar/calc/test_calc.py` (generator + unit tests). No new library
+(Python's own `fractions`, `decimal`, `datetime`; holidays = the app's one list).
+
+**What the model can call** (all exact: Fractions for units, Decimal for money; a float passed in is refused):
+- `convert(5, "t", "kg")`; units t, kg, kN, m, ft, bar, psi, kW, hp, L, gal (+ mm, cm, in, kPa, MPa, PS, m3, imp gal).
+  Each unit comes from its legal definition (ft = 0.3048 m, lbf = 4.4482216152605 N, US gal = 3.785411784 L).
+  t ↔ kN uses standard gravity 9.80665 and the answer says so. "hp"/"حصان" = mechanical hp; metric is "PS".
+- `add_working_days`, `working_days_between`, `add_period`, `crane_age`. Weekend Friday + Saturday; holidays from
+  `app/sidecar/automation/egypt_holidays_2026_2032.json`, which is the copy of `app/tools/src/hijri.rs egypt_holidays`
+  kept equal by `app/tools/tests/holidays_for_python.rs` (one shared place). Outside 2026–2032 the answer says
+  only the weekend was used.
+- `vat`, `from_gross`, `money_expr`, `egp`: EGP to the piaster, half-up, VAT 14 %.
+- `ask(text, today)`: one door for Ali's words (English, Egyptian/formal Arabic, mixed; Western/Eastern digits,
+  `٫` `٬`, number words like "twenty-five" / "خمسة وعشرين"). Unknown → `{"kind": "unknown"}`, never a guess.
+
+**Numbers (10,000 generated questions, 8 kinds × 51 phrasings × number/date/money forms):**
+
+| Run | Wrong | Shapes |
+|---|---|---|
+| first run, seed 1, easy | 357 / 3,000 | — |
+| after fixes, seed 1, easy | 0 / 10,000 | 791/792 easy shapes |
+| seed 2, 100 % HARD | 62 → 0 / 10,000 | — |
+| seed 424242, 40 % hard | 4 → 0 / 10,000 | 1,537/1,584 (97 %) |
+| **held-out 8080808** (run once after the fixes), 40 % hard | **0 / 10,000** | 1,538/1,584 (97 %) |
+| **held-out 8080809**, 100 % hard | **0 / 10,000** | — |
+| unit test (`python -I -m unittest discover -s calc`) | 2,500 sample: 0 wrong, shapes ≥ 60 % | 4 tests OK, 2.4 s |
+
+**Broken versions caught** (10,000 cases each): psi rounded to 6,895 Pa → 134 wrong; half-even VAT rounding → 4 wrong
+(+ the hand-checked 0.75 EGP case); Saturday + Sunday weekend → 1,260; start day counted → 333; US gallon = imperial → 90.
+
+**Real bugs the generator found (fixed in calc.py, not in the test):** "kilo newton" was read as "kilo" (kg);
+"100 psi in bar" read "in" as inches; "m3 in L" read "in" as inches because "m3" ends in a digit; "add 14% VAT to"
+(cut off) took the rate 14 as the amount; "working days from 2028-12-08 to" (cut off) was summed as 2028−12−08;
+"خصم 10%" and "أيام العمل" (with ال) were not understood.
+**Generator fixes (said openly):** a number word was glued to a unit ("fiftymetric hp"), and "cut-off text" emptied a
+slot in the middle of a sentence; now the text really ends where the cut is.
+
+**Not done:** the desktop does not call `calc` yet (the main session wires it as a tool); the Windows build runs only
+`maths` tests on the packed Python — add `& $py -I -m unittest discover -s calc -p "test_*.py"` there.
+
+**Lesson (LESSONS format) — "A calculator that never guesses"**
+1. *Analogy:* a shop scale. The seller may chat, but the price comes from the scale. The AI talks; `calc.py` weighs.
+   *Real:* floats can't hold 0.1 exactly, so money is `Decimal` and units are `Fraction` (a/b, exact).
+2. *Key code:*
+   ```python
+   def vat(net, rate=Decimal("0.14")):
+       n = piasters(money(net))          # "12,500" / "١٢٬٥٠٠" -> Decimal, rounded to the piaster
+       v = piasters(n * rate)            # half-up, like an invoice
+       return {"net": n, "vat": v, "gross": n + v}   # gross is a sum, never re-rounded
+   ```
+3. *Safety:* a float is refused (TypeError); an unclear question returns "unknown"; dates outside the holiday list say so.
+4. *Looks like:* `"VAT on 12,500 EGP" → Net 12,500.00 EGP + VAT 14 % 1,750.00 EGP = 14,250.00 EGP`.
+5. *Practice:* ask `calc.ask("50 t to kN", date.today())` and check 50 × 9.80665 = 490.3325 by hand.
+6. *Terms:* exact / دقيق بالظبط · rounding half-up / التقريب لفوق من النص · working day / يوم عمل · unit / وحدة.
 
 ## Tasks 37–47 (Phases 5 and 6) — done by the main session, 2026-12-09 (branch `ccr-21df769a-tg6aii`)
 
