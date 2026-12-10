@@ -29,6 +29,15 @@ Keep each entry short. A new session should know where to start within one minut
 - **Next step:** merge helper branches (pdf-handwriting + hs2-hs5, tasks-33-36, tasks-25-32, skills-screen) after
   tests; then AT and SU; watch the Windows build for the installer link.
 - **Lesson:** Lesson 109 — Two ears for one voice note.
+### 2026-12-09 (helper) — Tasks 33–36 (Phase 3, Attune) on branch `helper/tasks-33-36` (not on main)
+- **Done:** Task 33 `mockups/attune_link_options.html` (W/H/P/A, recommended W3/H1/P1/A3) and Task 35
+  `mockups/support_agent_options.html` (IN/AS/DS, recommended IN3/AS2/DS3), both built by `mockups/_phase3_build.py`, not
+  published. Task 34 `app/attune-test-probe/` (plain-words script → adb taps → report; 10,000 + held-out 0 wrong).
+  Task 36 `app/sidecar/support/rules.py` (always-to-Ali checker; 0 misses on 10,000 + held-out + 50 hand-written).
+- **Not done / blocked:** Task 34's real emulator / phone run needs the PX13 (no KVM / Android tools in the cloud).
+- **Waiting on Ali:** picks on the two options pages (after the main session publishes them).
+- **Next step:** main session: review and merge `helper/tasks-33-36`, publish the two pages, log them in `MOCKUPS.md`.
+- **Lesson:** two lessons in `docs/HELPER_NOTES.md` (Tasks 34 and 36), for the main session to number.
 
 ### 2026-12-09 (53) — Windows run 48376843459: the Jais engine check failed (cache hit, no Vulkan loader); narrow status bar
 - **Run 48376843459 (main 8e14f90) failed before the tests**, at "Put the Jais-ASR engine inside the app":

@@ -2,6 +2,186 @@
 
 Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSONS format sit under their task.
 
+## Progress — Tasks 33–36 (live)
+Branch `helper/tasks-33-36` (from `main` 74df098). Updated 2026-12-09.
+- Task 33 (Attune link options page): ✅ done. `mockups/attune_link_options.html`, 13 options, 0 page errors at 1280/390 light/dark; not published.
+- Task 34 (Attune auto-tester probe): ⚠ partly. Runner, script format and report built; 10,000 + held-out 10,000: 0 wrong (85 % shapes). The real emulator/phone run needs the PX13.
+- Task 35 (Gmail support agent options page): ✅ done. `mockups/support_agent_options.html`, 9 options, 40-email example adds up, 0 page errors; not published.
+- Task 36 ("always goes to Ali" checker): ✅ done. 10,000 + 2 held-out × 10,000: 0 misses, extras 0.1–0.3 %; 50 hand-written: 0 misses, 0 extras.
+- Attune repository: not in this session (only SUPER-APP- is reachable), so nothing here reads or changes Attune.
+
+### Task 36 — Support agent: the "always goes to Ali" checker (2026-12-09, branch `helper/tasks-33-36`)
+**Status:** ✅ engine built and tested. No sending, no Gmail, no model: plain code that runs **before** any model answer.
+**Files:** `app/sidecar/support/rules.py`, `app/sidecar/support/test_rules.py`, `app/sidecar/support/hand_cases.py` (the 50
+hand-written emails; an extra file so the test stays readable).
+
+**What it does:** `check(subject, body)` → `to_ali` (yes/no), `reasons` (money · privacy · account · angry) and `evidence`
+(the words that decided, so Ali sees why). Steps:
+1. Keep only the writer's new words: drop `>` lines and everything from "On … wrote:" / "في … كتب" / "-----Original Message-----";
+   cut the signature after a sign-off ("Best regards", "مع تحياتي", "Sent from my iPhone", "--"), **but keep any line in it that
+   still asks** (P.S., "also please refund me"). Forwarded mails are kept (they may be the bank's charge message).
+2. Clean: direction marks, tatweel, diacritics; أ/إ/آ→ا, ة→ه, ى→ي; Arabic/Persian digits → 0–9; small letters.
+3. Look for: English words and phrases, one-letter slips in long key words ("refnd", "subscribtion", "pasword"; real words
+   one slip away such as change/curious are never counted), Arabic stems inside words (فلوسي، والاشتراك، بالفيزا) with one slip
+   allowed in long ones (بيياناتي), Arabizi (flosy, et5asam, eshterak, 7esaby, akawnt, zbala, 7asbia allah), angry emoji,
+   ALL-CAPS shouting, "!!!".
+4. "Not angry, just asking", "no complaints", "مش زعلان" are removed before the anger check; "delete a task / reminder"
+   is the app working, not privacy.
+It leans to safety on purpose: "how much storage" or "the price of tomatoes in my budget" go to Ali (extras), never the reverse.
+
+**Numbers (misses = should go to Ali but didn't; extras = went to Ali but didn't need to):**
+| Run | Emails | Should go to Ali | Misses | Extras | Shapes |
+|---|---|---|---|---|---|
+| first run, 2,500 (before fixes) | 2,500 | 1,828 | 20 | 142 of 672 (21.1 %) | — |
+| 10,000, seed 20261209 | 10,000 | 7,487 | **0** | 5 of 2,513 (0.2 %) | 8,155 (82 %) |
+| held-out, seed 5150036 (first run found **1 miss**, fixed, re-run) | 10,000 | 7,381 | **0** | 7 of 2,619 (0.3 %) | 8,148 (81 %) |
+| fresh held-out, seed 6060036 (after that fix) | 10,000 | 7,364 | **0** | 2 of 2,636 (0.1 %) | 8,165 (82 %) |
+| 50 hand-written (first run) | 50 | 32 | 3 | 1 | — |
+| 50 hand-written (after fixes) | 50 | 32 | **0** | **0** | — |
+Unit test: 2,500 generated (0 misses, extras ≤ 5 %, shapes ≥ 60 %) + the 50 hand-written (0 misses, ≤ 2 extras) every run;
+`pytest app/sidecar/support app/attune-test-probe`: 11 passed.
+
+**Broken versions caught (1,500 generated + the 50):** Arabic letters not unified → 4 misses; no Arabizi → 40 misses;
+P.S. after the sign-off dropped → 44 misses; quoted older mails counted → 54 extras; "not angry" counted as angry → 73 extras;
+no spelling slips → 8 wrong reasons (no miss: those emails had other key words too; the unit test `subscribtion` / `refnd`
+catches it directly).
+
+**Fixed openly:**
+- Real checker bugs found by the tests: Arabic two-word stems ("حرام عليكم", "حسبي الله") were split into single words, so
+  "عليكم" and "ده" alone flagged anger (most of the 21 % extras); "lost my tasks after a new phone" was not "account"; Arabic
+  and Arabizi spelling slips ("بيياناتي", "fsahal", "akwant"); the Arabic reply header "في … كتب Attune Support:" was not
+  seen as a quote; "2FA" was not read (word started with a digit); "curious" counted as a slip of "furious"; the held-out
+  miss "ازاي اغير الايمميل بتاعي" (doubled letter).
+- Hand-written misses fixed: "where are my photos stored / uploaded" (privacy), "how do I turn on 2FA", "logged in … all my
+  tasks disappeared", "بقالي اسبوع ببعت ومحدش بيرد … مش احترام" (anger). These were fixed after seeing them, so the 50 are no
+  longer unseen; the fresh held-out seed above is the unseen check.
+- Generator fixes (unrealistic cases, said openly): a spelling slip put a Latin letter inside an Arabic word; Arabic
+  spelling variants (ة/ه, ى/ي, أ/ا) were missing, so the letter-unifying step was not really tested; shapes now count the
+  per-sentence kind and language (the first count, 53 %, was below the 60 % aim).
+
+**Lesson (LESSONS format, for the main session to number):**
+1. *What and why:* like a bank teller who must call the manager for any refund, whatever the customer says, this code
+   reads each support email first and sends money, privacy, account and angry ones straight to Ali. The AI can't skip it.
+2. *Key code:* `v = check(subject, body)` → `if v.to_ali: put it in "Needs you"` with `v.evidence` shown; `new_text()` cuts
+   quotes and signatures but keeps lines that still ask; `one_slip()` allows one wrong letter in long key words.
+3. *Safety:* a missed money email is the worst mistake, so every doubt goes to Ali (0.1–0.3 % extras is the price);
+   nothing is sent; no email leaves the laptop.
+4. *How it looks:* the "Always you" card on `mockups/support_agent_options.html` (IN3).
+5. *Practice:* write 5 emails of your own (one Arabizi, one with a P.S.) and run `python3 app/sidecar/support/test_rules.py`
+   after adding them to `hand_cases.py`.
+6. *Terms:* checker / مُراجِع (كود بيراجع), false negative = miss / إيميل فلت, false positive = extra / إيميل زيادة,
+   normalise / توحيد الحروف, held-out set / اختبار جديد ماشافهوش الكود قبل كده.
+
+### Task 35 — Options page: Gmail support agent for Attune (2026-12-09, branch `helper/tasks-33-36`)
+**Status:** ✅ built and checked; **not published**. File: `mockups/support_agent_options.html` (same builder as Task 33:
+`python3 mockups/_phase3_build.py`). English only, light + dark, desktop + phone mock-ups per option.
+
+| Group | Options | Recommended |
+|---|---|---|
+| IN · inbox look | IN1 one list · IN2 board by kind · IN3 "Needs you" first, the rest folded | **IN3** |
+| AS · approved answer before it goes | AS1 always ask · AS2 ask the first 20 times per answer (an edit or "Don't send" resets) · AS3 never ask for exact matches | **AS2** |
+| DS · daily summary | DS1 morning card · DS2 email to Ali (a send: one-time OK, only to him) · DS3 inside the morning brief | **DS3** |
+
+**Example day (made-up users, worked out by the builder with `assert`):** 14 answered (approved) + 11 drafts + 9 always-you
+(4 money + 2 privacy + 2 account + 1 angry) + 2 hard + 4 no reply = **40**; needs you = 9 + 2 = **11**. Arabic and English
+sample emails ("عايز امسح حسابي وكل البيانات" → privacy; "charged twice" → money; "😡 nothing works" → angry).
+The page's notes say the order: code check (Task 36) → approved exact match → draft → hard (Ali, then "Ask Claude"); Gmail
+read-only first, `gmail.send` only as a separate OK (same as Connections CN4).
+
+**Checks:** Playwright light/dark × 1280/390: 0 page errors, no sideways scroll, 0 clipped labels, 9 checkboxes = 9 note boxes,
+a tick + note shows in the bar. **Nothing can be sent from the page:** 0 forms, 0 links, 0 network calls (all buttons are drawings).
+
+### Task 34 — Attune auto-tester: probe (2026-12-09, branch `helper/tasks-33-36`)
+**Status:** ⚠ partly. Everything that can be proved without a phone is built and tested; the real run on an emulator or
+Ali's phone needs the PX13 (this cloud machine has no KVM and no Android tools). No Attune code read or changed.
+
+**Files:** `app/attune-test-probe/` — `probe.py` (script reader + runner + report + `AdbDevice`), `sample_app.py` (a tiny
+made-up Budgets + Tasks app that answers in the real `uiautomator dump` XML format, with planted bugs), `test_probe.py`,
+`example_script.txt`, `example_report.md`, `README.md`.
+
+**Driver picked:** Android's own `adb` (AOSP source, Apache-2.0), driven by our own Python (no extra library).
+Pinned download: `platform-tools_r37.0.3-win.zip` (Google's repository list, 2026-12-09), 8,188,601 bytes,
+SHA-256 `89d108360a3bf2924d3bea837239edaccc22fd6ff5befd3787c4348a9fe4f09d`. **Licence flag:** the ready-made zip is under
+Google's *Android SDK licence*, not MIT/Apache, so the app must **download it from Google on Ali's OK** (install = ask first)
+and must not ship it. Looked at and not picked: `adbutils` 2.8.9 (MIT; not needed), Maestro and Appium (Apache-2.0; need Java/Node
+and a lot more on the laptop).
+
+**Script format (plain words):** one step per line, or `,` / `then` / `.` / `،` between steps; numbered or bulleted lines OK.
+`open X` · `tap X` · `type X [in FIELD]` · `go back` · `wait N seconds` · `screenshot` · `check THING says/is/shows VALUE` ·
+`THING should be VALUE` · `check the screen shows TEXT`; Egyptian verbs too (افتح · اضغط / دوس · اكتب · ارجع · اتأكد إن الـ … بيقول).
+Numbers compare as numbers (1,250 = 1250 = ١٬٢٥٠ = 1,250 EGP). A step it doesn't understand is a failed step, never a guess;
+a button it can't find stops the run and the rest is "not run".
+
+**Report:** `report.md` + `report.json` with every step, pass / fail / not run, the screenshot name (`step05_check_the_total…png`),
+and "Where it differed: Step 5 “check the total says 1,250”: expected 1,250, the screen said Total: 1,025 EGP".
+
+**Tests (`python3 app/attune-test-probe/test_probe.py`, 7 tests OK):**
+- generator: random scripts (1–4 flows of budgets/tasks, 5–7 phrasings per step kind, English + Arabic, 8 separators),
+  HARD (extra spaces, capitals, tatweel, emoji, direction marks, Arabic digits, cut-off last line, list marks); 5 app versions
+  (works + 4 planted bugs). It works out every step's pass / fail / not run, the expected and the shown number on its own.
+- **10,000 (seed 20261209): 0 wrong, 8,472 shapes (85 %). Held-out 10,000 (seed 4242034): 0 wrong, 8,512 shapes (85 %).**
+  Unit test keeps 2,500 cases at 0 wrong on every run.
+- broken versions caught (400 cases each): numbers compared as words 93 wrong, Arabic digits not read 104, keeps going after a
+  missing button 53, guesses unclear steps 17.
+- `adb` commands checked with a stand-in (tap, typing with `%s` for spaces and `\&`, back = key 4, `uiautomator dump`); screenshot
+  files written; Arabic typing refused with a plain message (adb can't type Arabic).
+- **Fixed openly:** 2 real probe bugs found by the generator (the Arabic "الـ screen فيها" check was not understood; a missing
+  module name broke the broken-version loader). 1 generator mistake fixed: with the "adds a tenth" bug the true total had 3 decimals
+  but the screen shows 2; the probe read the screen correctly, so the generator now compares with what the screen shows.
+
+**Needs the PX13:**
+1. Download platform-tools r37.0.3 (asks first; check the SHA-256 above).
+2. Emulator speed: Android Studio's emulator needs Windows Hypervisor Platform on and AMD virtualisation (SVM) on in the BIOS;
+   measure "script of 11 steps → report" time there.
+3. USB phone: Developer options → USB debugging on the Honor phone, then "Allow USB debugging" on the phone; `adb devices` shows it.
+4. Arabic typing: `adb input text` can't type Arabic; needs a keyboard helper on the phone (check its licence first; not added).
+5. Attune itself: a debug build of Attune with stable button labels or ids; then Ali writes the first real script.
+
+**Lesson (LESSONS format, for the main session to number):**
+1. *What and why:* like a driving examiner with a checklist ("turn left, stop at the sign, check the mirror"), the probe reads
+   Ali's test in plain words, presses the phone's buttons itself, takes a photo after every step, and writes down where the
+   app did something different. Ali brings that report to Claude instead of describing the bug from memory.
+2. *Key code:* `parse("open Budgets, tap Add, type 250")` → steps; `run(script, AdbDevice(...), out_dir)` → for each step it
+   reads the screen (`uiautomator dump`), finds the button by its words, taps its centre (`input tap x y`), saves `screencap`;
+   `Report.markdown()` → the table + "Where it differed".
+3. *Safety:* it only taps the app under test; it never installs anything by itself (adb is downloaded on Ali's OK, pinned by
+   SHA-256); a step it doesn't understand fails instead of guessing; the repo holds no Attune code or data.
+4. *How it looks:* `app/attune-test-probe/example_report.md` (11 steps, step 5 failed: expected 1,250, the screen said 1,025).
+5. *Practice:* write a 5-line script for the sample app that adds a task and checks it, run the tests, then break the app on
+   purpose (`SampleApp(bug="task_lost")`) and read the report.
+6. *Terms:* driver / السواق (البرنامج اللي بيتحكم في الموبايل), emulator / محاكي, screenshot / صورة الشاشة,
+   test script / سكريبت الاختبار, USB debugging / تصحيح الأخطاء عبر USB.
+
+### Task 33 — Options page: the Attune link (2026-12-09, branch `helper/tasks-33-36`)
+**Status:** ✅ built and checked; **not published** (the main session publishes). File: `mockups/attune_link_options.html`,
+made by `python3 mockups/_phase3_build.py` from `mockups/_phase3_pages.py` (reuses the page maker of `_phase56_build.py`:
+same N5 look, checkbox + code + mock-ups + own note per option, sticky "Copy my picks" bar with select-the-text fallback,
+localStorage in try/catch, Auto/Light/Dark buttons). English only.
+
+| Group | Options | Recommended |
+|---|---|---|
+| W · what goes to Attune | W1 tasks only · W2 + budgets · W3 + receipts from the phone photos · W4 everything, asked each time | **W3** (photo stays on the laptop unless ticked) |
+| H · how Attune's agents reach the laptop | H1 the same paired, encrypted link (iroh) · H2 a local Wi-Fi address with a key · H3 both | **H1** (one door, home + away) |
+| P · public Attune users | P1 not now · P2 their own laptop with the same pairing · P3 later, paid | **P1** |
+| A · who approves | A1 each item asks · A2 a daily batch at 20:00 · A3 rules set once | **A3** (tasks go by the rule, money always asks) |
+
+**Example (made-up, numbers worked out by the builder with `assert`):** 5 tasks; receipts 1,250 + 2,370 + 480 = 4,100 EGP;
+budget 12,000, spent 6,200 + 4,100 = 10,300, left 1,700; 5 + 1 + 3 = 9 items (A1 = 9 questions, A3 = 4 money questions).
+
+**Research (in the page's notes):**
+- *Without changing Attune now:* a small versioned request format kept in the Super App, one JSON object per item
+  `{"v":1,"kind":"task|budget|receipt|ask_model","id","made","body","approved_by":"rule|ali"}`; answers carry the same `id`
+  so nothing runs twice. On H1 it rides the paired link as its own channel name (`superapp/attune/1`, next to the phone's
+  `superapp/phone/1`), so only paired devices can use it. The Attune team adds it later.
+- *Privacy per item:* task (title, date; the source mail/voice stays), budget (name, month, total, spent), receipt (what,
+  amount, date; the photo stays, it may show card numbers), agent question (question + answer; models and libraries stay).
+- *Laptop off:* items wait in the phone's waiting list (same as U7) and go oldest first, each once; an agent question that
+  can't wait gets "your laptop is off; I'll answer when it's back" (or the phone's small model if Ali allows).
+- *Public users:* each pairs their own computer by QR; no shared server; nothing reaches Ali's laptop.
+
+**Checks:** Playwright (Chrome) light/dark × 1280/390: 0 page errors, no sideways scroll, 0 clipped labels, 13 checkboxes =
+13 note boxes, a tick + note shows in the bar. Attune repository: not reachable in this session; nothing in Attune read or changed.
+
 ## Tasks 37–47 (Phases 5 and 6) — done by the main session, 2026-12-09 (branch `ccr-21df769a-tg6aii`)
 
 **Status:** Ali asked the main session to finish these, so the helper should **not** redo them. Engines built and tested;
