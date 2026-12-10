@@ -15,6 +15,36 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-10 (56) — Helper's finished work merged; Ali's waiting picks built ("do what's best"); calc tool; fsrs packed
+- **Merged (Ali: "Merge what was done"):** `helper/skills-screen` (SK-U1–U6), `helper/attune-support` (Part 1, the
+  support helper board), `helper/tasks-25-32` (Tasks 26–31 done; 25 and 32 still running on the helper's side).
+  Conflicts (HELPER_NOTES, styles.css) kept both sides. Helper lessons copied in as **Lessons 111–118**.
+- **Helper Task 32 bug fixed:** a WhatsApp zip holding a name Windows refuses ("Quote? v2.pdf", "aux.opus") stopped the
+  whole export opening on Windows. `chat_export.safe_part`/`safe_rel` (the phone's rule). The new generator found a
+  2nd real bug: any ":" in a name's first part silently dropped the file ("Quote 10:30.pdf"); only real drive letters
+  are skipped now. run_names 10,000 + 3 held-out × 10,000: 0 wrong (81 % shapes); old code: 2,247 / 2,500 wrong. Lesson 119.
+- **Ali: "For the waiting on me, do what's best"** (chosen for him, logged in MOCKUPS.md):
+  - every answer's steps fold like Claude's; results, Undo lines, failures and "Answered without the skill" stay shown
+    (`foldSteps`, 22,500 generated answers 0 wrong). Lesson 120. My own first version folded "Answered without the
+    skill" away: caught by shot_skills, fixed.
+  - phone "📥 Shared with Super App" (Task 26 screen) = the S5 photo sheet + one Add for files (`sharedPlan`, 22,500
+    inboxes 0 wrong; shot_shared.cjs). Looking at the screenshot caught sizes shown ×100,000 and a non-gold Add: fixed + checked. Lesson 121.
+  - wizard IN3 + WZ3: choose the models' drive before any download (`models_place.rs`, app restarts, wizard reopens
+    on the models screen), "Next: …" under the step bar. 20,000 cases 0 wrong; a version that moves downloaded models
+    is caught. Lesson 122.
+- **Calc tool (Task 28 wired in):** the model's `calc` (units, Egypt working days, EGP VAT) through the real calc.py;
+  never folded; packed for Windows (calc + automation holiday list) and its tests run on the packed Python. Lesson 123.
+- **fsrs + tzdata** (flashcards) had no Windows file in the lock: added with PyPI sha256 = our kept copies;
+  test_pack_python_windows 5/6 → 6/6; the build's import check loads them.
+- **Tests before the push (Linux):** desktop Rust **321 passed** (was 317), engine 204, vitest **418** / 1 skipped
+  (was 392), tsc clean; pytest transcribe 26, support 14, calc 6, files 39, organizer 2, library 24, pdf 30, probe 7;
+  shot_skills, shot_support, shot_tools, shot_mobile, shot_shared, shot_wizard all pass; file names + workflows OK.
+- **Helper:** next round written as Tasks 48–52 in HELPER_TASKS.md (it starts again ~2 h after 14:00).
+- **Not done / open:** Task 30 memory probe is not called by the desktop yet (needs PX13 numbers); IN3 + the share
+  sheet not tried on the real PX13 / phone; Windows run of this push to read.
+- **Next step:** read the Windows run; merge the helper's Tasks 48–52 branches when it reports them done.
+- **Lesson:** look at every screenshot yourself: twice today the checks passed and my eyes found the mistake.
+
 ### 2026-12-10 (55) — Helper's finished work merged into main (Ali: "Take the things that the helper finished and merge it to main")
 - **Merged:** `helper/tasks-33-36` (Phase 3: Attune link options page, Attune auto-tester probe, Gmail support-agent options
   page, the "always goes to Ali" checker `app/sidecar/support/`) and `helper/hs2-hs5` (includes `helper/pdf-handwriting`:
