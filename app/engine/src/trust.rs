@@ -525,7 +525,7 @@ pub fn check_cites(answer: &str, sources: &[(usize, String)], own: &[&str]) -> V
     let mut out = Vec::new();
     for s in sentences(answer) {
         let cited = cites(&s);
-        if cited.is_empty() { continue; }
+        if cited.is_empty() || is_label(&s) { continue; }
         if cited.iter().any(|n| !sources.iter().any(|x| x.0 == *n)) { out.push(CiteCheck { sentence: s, cited, state: CiteState::UnknownSource }); continue; }
         let texts: Vec<&str> = cited.iter().filter_map(|n| sources.iter().find(|x| x.0 == *n).map(|x| x.1.as_str())).collect();
         let src_nums: Vec<String> = texts.iter().flat_map(|t| numbers(t)).map(|n| n.plain).collect();
@@ -557,6 +557,24 @@ pub fn check_cites(answer: &str, sources: &[(usize, String)], own: &[&str]) -> V
         out.push(CiteCheck { sentence: s, cited, state });
     }
     out
+}
+
+/// A heading line ("## Prices [2]", "**The context [3]**", "**Sources [1]:**") is a label, not a fact, so its words
+/// are not checked against the page (Ali's gold answer 2026-12-10 was warned "[3] doesn't say this" for "The context").
+/// Only short lines (≤ 6 words) with no numbers count; a bold line with a number or a long one is still a claim.
+pub fn is_label(sentence: &str) -> bool {
+    let mut t: String = sentence.trim().trim_start_matches(|c: char| c == '\u{200F}' || c == '\u{200E}' || c == '\u{061C}').to_string();
+    // drop the [n] marks
+    while let Some(a) = t.find('[') { match t[a..].find(']') { Some(b) if t[a + 1..a + b].chars().all(|c| digit(c).is_some() || matches!(c, ',' | '،' | ' ')) => t.replace_range(a..a + b + 1, ""), _ => break } }
+    let t = t.trim().trim_end_matches([':', '：']).trim();
+    let heading = t.starts_with('#');
+    let bold = (t.starts_with("**") && t.ends_with("**") && t.len() > 4) || (t.starts_with("__") && t.ends_with("__") && t.len() > 4);
+    let bold_colon = t.starts_with("**") && t.ends_with(":**");
+    if !(heading || bold || bold_colon) { return false; }
+    let inner = t.trim_start_matches('#').trim_matches(|c: char| c == '*' || c == '_' || c == ':' || c.is_whitespace());
+    // inside, no other bold run may close and reopen ("**A** is **B**" is a sentence, not a heading)
+    if inner.contains("**") { return false; }
+    numbers(inner).is_empty() && !inner.chars().any(|c| digit(c).is_some()) && words_of(inner).len() <= 6 && !inner.is_empty()
 }
 
 /// The plain form of a number (re-exported for callers that compare claims).

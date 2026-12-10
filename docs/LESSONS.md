@@ -5931,3 +5931,29 @@ skipping Fridays and Saturdays. (Answers: 14,250.00 EGP; Wednesday 2026-12-23.)
 6. **Terms.** scroll / تمرير · grid / شبكة تقسيم الصفحة · row / صف · overflow / الزيادة اللي مش داخلة في المكان.
 - **Tests:** `scripts/shot_scroll.cjs` at 1280×800, 1440×900, 990×640 and 390×800, light and dark: the window never
   scrolls, the sidebar, composer and status bar don't move, the messages do. The old styles fail it.
+
+## Lesson 134 — A chapter title isn't a promise (عنوان الفصل مش وعد)
+1. **What and why.** Ali's gold answer (2026-12-10) showed "⚠ “**The context [3]**”: [3] doesn't say this". The
+   checker reads every line that cites a page and checks that the page really says it. But "The context" is a
+   **heading**, a label for what comes next, not a fact. Everyday picture: a teacher marking the title "Chapter 3:
+   The Nile" as a false claim because page 3 never says "Chapter". Now a short heading line (starts with `#`, or is all
+   bold, at most 6 words, no numbers) is skipped; every real sentence under it is still checked.
+2. **Key code (trust.rs):**
+   ```rust
+   for s in sentences(answer) {
+       let cited = cites(&s);
+       if cited.is_empty() || is_label(&s) { continue; }   // a heading is not a claim
+       ...                                                  // everything else: numbers + words checked as before
+   }
+   // is_label: "## …" or "**…**" (or "**…:**"), ≤ 6 words, no digits, no second bold run inside
+   ```
+3. **Safety.** A model could try to hide a made-up fact by writing it in bold. That doesn't work: a bold line with a
+   number ("**4,999 EGP [3]**"), a long bold line, or a sentence with bold words inside is still checked, and the test
+   proves a wrong bold number is still caught.
+4. **How it looks.** Before: the warning line under Ali's gold answer. After: no warning for the heading; the answer
+   shows its heading as a heading (Lesson 132).
+5. **Practice.** Is "**Gold rose 2% [3]**" a label or a claim? (A claim: it has a number.)
+6. **Terms.** heading / عنوان · claim / ادعاء (معلومة لازم تتأكد) · citation / إشارة للمصدر [3] · false alarm / إنذار كداب.
+- **Tests:** `app/engine/tests/cite_labels.rs`: Ali's exact case, label and claim examples, a generator (5 heading
+  styles × 4 bodies × bold/plain; 10,000 + 10,000 HARD + held-out + fresh held-out: 0 wrong, 40/40 shapes). The old
+  code fails 2 tests. Generator bug said openly: `Rng::range` includes its top end; fixed in the generator.

@@ -33,13 +33,14 @@ Keep each entry short. A new session should know where to start within one minut
   support 14, calc 6, organizer 2, library 24, pdf 25, maths 17, automation 3 (+ files/design/learn/codebox: see the
   final run in this entry's commit message); shot scripts all pass. `shot_wizard` failed once while cargo loaded the
   machine ("Check again" button kept re-rendering), passed alone — watch it.
-- **Not done / open:** (a) the web citation checker treats a bold heading "**The context [3]**" as a claim (Ali's gold
-  screenshot) — fix in research.rs next; (b) CitedAnswer (library answers) still plain text, not markdown; (c) main's
+  - Web citation check: a heading ("**The context [3]**", Ali's gold screenshot) is a label, not a claim →
+    `trust::is_label`; test `app/engine/tests/cite_labels.rs` (4 × 10k, 0 wrong; old code fails 2). Lesson 134.
+- **Not done / open:** (b) CitedAnswer (library answers) still plain text, not markdown; (c) main's
   e5d5011 Windows run: code_chat "starting Python in the box failed (2)" — the next Windows build will show whether
   main's SETUP mutex fixed it; (d) the first Brain answer took ~1 min = first load from disk (78.7 GB) + thinking; later
   answers are faster ("first word 14.5 s" was after loading).
 - **Helpers:** idle ~4 h. Done: Tasks 25, 32, 50, drafts-answers. Not started: 48, 49, 51, 52.
-- **Next step:** watch the Windows build; give Ali the installer; then (a) and (b).
+- **Next step:** watch the Windows build; give Ali the installer; then (b).
 - **Lesson:** a layout fix can fix a second bug by accident — still add that bug's own test, or a later change brings it back unseen.
 
 ### 2026-12-10 (60) — Ali's PX13: Brain downloaded, chat said "No model fits in memory" → the chooser counted the whole download
