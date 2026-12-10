@@ -2,7 +2,7 @@
   "note": "Team P (docs/MODELS.md). Read from the Hugging Face API on 2026-12-03 (the brain switched to IQ3_S on 2026-12-06, Ali's pick B3; Qwen4-35B-A3B added 2026-12-07 as the second General/Photos model, Apache-2.0, for Ali to compare on the PX13 before it can lead): every file pinned to a commit, with its exact size and SHA-256. Re-read with app/engine/catalog/README.md before changing.",
   "models": [
     {
-      "id": "brain", "name": "Qwen3.8-Flash-Next GSQ-RCO IQ3_S + vision",
+      "id": "brain", "name": "Qwen3.8-Flash-Next GSQ-RCO IQ3_S + vision", "cpu_bytes": 28800138240,
       "jobs": ["General", "Photos"], "pinned": false,
       "repo": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF", "commit": "ed59f92082b1e93c0e96d60a8b11aab089b52f09",
       "licence": "Qwen Community 1.0 (base model; the quant repo says Apache-2.0)",
@@ -15,7 +15,7 @@
       ]
     },
     {
-      "id": "qwen4", "name": "Qwen4-35B-A3B Q4_K_M + vision",
+      "id": "qwen4", "name": "Qwen4-35B-A3B Q4_K_M + vision", "cpu_bytes": 11520258048,
       "jobs": ["General", "Photos"], "pinned": false,
       "repo": "ggml-org/Qwen4-35B-A3B-GGUF", "commit": "a13293c9b6e09d4a3d767b3f5cad8e0b8491eb11",
       "licence": "Apache-2.0",

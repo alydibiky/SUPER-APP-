@@ -15,6 +15,21 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-10 (58) — Ali's PX13: Brain downloaded, chat said "No model fits in memory" → the chooser counted the whole download
+- **Done:** root cause: `catalog::installed` gave the chooser `size_mb()` (78.7 GB download) against the 64 GB GPU
+  budget; the Brain's 26.8 GB `per_layer_token_embd` stays in normal memory (`override-tensor …=CPU`). New catalog field
+  `cpu_bytes` (measured from the GGUF tensor table with `scripts/gguf_cpu_bytes.py`: brain 28,800,138,240 = all of
+  part 2; qwen4 11,520,258,048) and `Model::gpu_mb()`; the chooser and models.rs use it, the disk still uses size_mb.
+  Parse refuses cpu_bytes without a "=CPU" rule or ≥ the model. Tests `app/engine/tests/gpu_size.rs` (Ali's exact case;
+  10k + 10k held-out 0 wrong, 5 shapes; broken version fails 3 tests). Lesson 125, catalog README.
+- **Not done:** not on main, not tried on the PX13. The first chat message "No model is downloaded yet" was probably sent before
+  the Brain finished (Models showed it installed later) — check on the PX13 that it doesn't come back.
+- **Also seen:** main's last 2 Windows builds failed (e5d5011: App host tests with real llama-server; dbefb36: Screen
+  tests). Main has moved (helper merges done there by another session) — merge before pushing.
+- **Waiting on Ali:** OK to merge main into this branch, run all tests and push to main (one Windows build).
+- **Lesson:** two sizes for one model (disk vs GPU) must have two names; a single "size" let the wrong one leak into
+  the memory planner.
+
 ### 2026-12-10 (57) — Ali's PX13 screenshot: bottom bar wrapped and was cut off; "Loading models comes in the next step" was stale
 - **Done:** cause 1, a class-name clash: the bar's items used `wide`, which the gold buttons already use for width 100 %,
   so "Engine ready" was squeezed onto 2 lines → renamed to `sb-wide`, and every bar item stays on one line at every width.

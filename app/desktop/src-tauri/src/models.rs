@@ -199,7 +199,7 @@ impl ModelsDesk {
         let pick = once.map(str::to_string).or_else(|| manual.clone());
         let in_mem: Vec<Loaded> = loaded.iter().filter(|(_, s, _)| *s == "loaded" || *s == "loading").map(|(id, _, size)| Loaded {
             id: id.clone(),
-            size_mb: size.or_else(|| self.catalog.iter().find(|m| &m.id == id).map(|m| m.size_mb())).unwrap_or(0),
+            size_mb: size.or_else(|| self.catalog.iter().find(|m| &m.id == id).map(|m| m.gpu_mb())).unwrap_or(0),
             pinned: self.catalog.iter().any(|m| &m.id == id && m.pinned),
             last_used: 0,
         }).collect();

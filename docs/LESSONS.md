@@ -5703,3 +5703,35 @@ skipping Fridays and Saturdays. (Answers: 14,250.00 EGP; Wednesday 2026-12-23.)
 - **Test that keeps it fixed:** `scripts/shot_phone.cjs` now checks 8 window sizes (1920×1080 down to 390×800, including
   1143×714) in light and dark: every bar item on one line, nothing cut at the right, the bar inside the window. The old
   code fails it at 990×640 and 800×600; the new code passes.
+
+## Lesson 125 — The suitcase and the hand luggage (الشنطة والهاند باج)
+1. **What and why.** Ali's PX13 (2026-12-10): the Brain finished downloading, yet every chat said "No model fits in
+   memory right now". Everyday picture: an airline lets you check in 64 kg. Your luggage weighs 78.7 kg, but 26.8 kg
+   of it is hand luggage that goes in the cabin with you. The desk clerk weighed *everything* and refused you. The
+   Brain is 78.7 GB on disk, but its big lookup table (26.8 GB) is kept in normal memory by the engine rule
+   `per_layer_token_embd=CPU`, so only **51.9 GB** goes on the graphics memory (64 GB). The chooser counted the whole
+   download, so it never let the Brain load.
+2. **Key code (catalog.rs):**
+   ```rust
+   pub fn size_mb(&self) -> u64 { self.total_bytes().div_ceil(MIB) }          // the disk: the whole download
+   pub fn gpu_mb(&self) -> u64 {                                               // the GPU: minus the hand luggage
+       self.total_bytes().saturating_sub(self.cpu_bytes).div_ceil(MIB)
+   }
+   // cpu_bytes is refused unless an override-tensor "=CPU" rule really keeps those bytes off the GPU,
+   // and it can never be all of the model
+   models.iter().filter(|m| is_installed(m, dir)).map(|m| (m.id.clone(), m.gpu_mb()))   // what the chooser sees
+   ```
+   `cpu_bytes` was **measured**, not guessed: the app's helper script reads the file's tensor table from Hugging Face
+   (only the first 4 MB): part 2 holds exactly one tensor, 28,800,138,240 bytes.
+3. **Safety.** If `cpu_bytes` were too big, the chooser would say "fits" and the load would fail halfway. So it is
+   refused without the engine rule, refused if it is the whole model, and the real loader still measures again
+   (router.rs uses the engine's own number). Nothing about Ali's data changes.
+4. **How it looks.** Before: "No model fits in memory right now. Open Models to unload one." After: the chooser lets the
+   Brain load (to be confirmed on the PX13 with the next build: the bar should show about 52 GB of 64 GB).
+5. **Practice.** In `team_p.json` the second-choice model `qwen4` has `cpu_bytes` 11,520,258,048. Its download is
+   33,512,032,704 bytes. Work out its GPU size in GB (÷ 1024³), then check your answer: 20.48 GB.
+6. **Terms.** GPU memory / ذاكرة كارت الشاشة · normal memory (RAM) / الرامات العادية · tensor / تنسور (جدول أرقام جوه
+   الموديل) · header / الراس (أول جزء في الملف) · planner / اللي بيخطط للذاكرة.
+- **Tests:** `app/engine/tests/gpu_size.rs`: the real list (Brain 53,144 MB on the GPU), Ali's exact case (64 GB,
+  Brain + search downloaded → the Brain answers; the old count refused it), parse rules, and a generator with 10,000 +
+  10,000 held-out cases (0 wrong, 5 shapes). The broken version (counting the whole download) fails 3 tests.

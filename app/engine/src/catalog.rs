@@ -41,14 +41,24 @@ pub struct Model {
     /// Extra engine settings for this model only (llama.cpp argument → value), written into the
     /// engine's preset file. B3-U2: the brain keeps its big lookup table in normal memory.
     pub engine: Vec<(String, String)>,
+    /// Bytes the engine keeps in normal memory, not on the graphics chip ("cpu_bytes" in the list; 0 = none).
+    /// Measured from the GGUF file's own tensor table, never guessed (Ali's PX13, 2026-12-10: the brain's
+    /// 78.7 GB download was counted against 64 GB of GPU memory, though 26.8 GB of it stays in normal memory).
+    pub cpu_bytes: u64,
 }
 
 impl Model {
     pub fn total_bytes(&self) -> u64 {
         self.files.iter().map(|f| f.size).sum()
     }
+    /// The download size (disk).
     pub fn size_mb(&self) -> u64 {
         self.total_bytes().div_ceil(1024 * 1024)
+    }
+    /// What the model takes in GPU memory: the download minus what stays in normal memory. The one number
+    /// the memory planner uses for a model that is not loaded yet.
+    pub fn gpu_mb(&self) -> u64 {
+        self.total_bytes().saturating_sub(self.cpu_bytes).div_ceil(1024 * 1024)
     }
     /// Pinned to the commit, so the bytes can never change under us.
     pub fn url(&self, f: &FileEntry) -> String {
@@ -140,6 +150,19 @@ pub fn parse(text: &str) -> Result<Vec<Model>, String> {
                 engine.push((k.clone(), v.to_string()));
             }
         }
+        // cpu_bytes: only with an engine rule that really keeps tensors in normal memory, and never all of it
+        let cpu_bytes = match m.get("cpu_bytes") {
+            None => 0,
+            Some(x) => x.as_u64().ok_or_else(|| e("cpu_bytes must be a whole number of bytes"))?,
+        };
+        if cpu_bytes > 0 {
+            if !engine.iter().any(|(k, v)| k == "override-tensor" && v.contains("=CPU")) {
+                return Err(e("cpu_bytes needs an engine override-tensor rule that keeps tensors on the CPU"));
+            }
+            let total: u64 = files.iter().map(|f| f.size).sum();
+            let vision: u64 = files.iter().filter(|f| local_name(&f.path).starts_with("mmproj")).map(|f| f.size).sum();
+            if cpu_bytes >= total - vision { return Err(e("cpu_bytes must be less than the model's own files")); }
+        }
         out.push(Model {
             id: id.clone(),
             name: s("name").ok_or_else(|| e("no name"))?,
@@ -152,6 +175,7 @@ pub fn parse(text: &str) -> Result<Vec<Model>, String> {
             licence_note: [note[0].clone(), note[1].clone()],
             files,
             engine,
+            cpu_bytes,
         });
     }
     for m in &out {
@@ -176,7 +200,7 @@ pub fn is_installed(model: &Model, models_dir: &Path) -> bool {
 }
 
 pub fn installed(models: &[Model], models_dir: &Path) -> Vec<(String, u64)> {
-    models.iter().filter(|m| is_installed(m, models_dir)).map(|m| (m.id.clone(), m.size_mb())).collect()
+    models.iter().filter(|m| is_installed(m, models_dir)).map(|m| (m.id.clone(), m.gpu_mb())).collect()
 }
 
 /// The download jobs for one model (into `<downloads>/<id>/`).
