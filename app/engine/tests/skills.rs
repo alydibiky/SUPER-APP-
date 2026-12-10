@@ -63,7 +63,7 @@ fn case(r: &mut R, hard: bool) -> (String, Want) {
     let name: String = (0..1 + r.below(3)).map(|_| r.pick(NAME_PARTS)).collect::<Vec<_>>().join("-");
     let mut desc: String = (0..3 + r.below(14)).map(|_| r.pick(DESC_WORDS)).collect::<Vec<_>>().join(" ");
     let body = match r.below(4) { 0 => String::new(), 1 => "# Steps\n1. Ask first.\n".into(), 2 => "Text\n---\nA line of dashes above is part of the body.\n".into(), _ => "سطر عربي\nname: not-a-header\n".into() };
-    let kind = if hard { r.below(12) } else { r.below(9) };
+    let kind = if hard { r.below(18) } else { r.below(9) };
     let mut head = vec![];
     let mut want_desc = desc.clone();
     let mut want = None;
@@ -89,7 +89,17 @@ fn case(r: &mut R, hard: bool) -> (String, Want) {
         8 => { head.push(format!("name: {name}")); head.push(format!("description: {desc}")); head.push(format!("name: {name}")); want = Some(Want::Err(SkillError::Repeated("name".into()))); }
         9 => { head.push(format!("name: {name}")); head.push(format!("description: {desc}")); head.push("allowed-tools:".into()); head.push("  - Read".into()); }
         10 => { head.push(format!("name:    {name}   ")); head.push(format!("description:\t{desc}  ")); }
-        _ => { head.push(format!("name: {name}")); head.push(format!("description: {desc}")); want = Some(Want::Err(SkillError::NoHeader)); }
+        11 => { head.push(format!("name: {name}")); head.push(format!("description: {desc}")); want = Some(Want::Err(SkillError::NoHeader)); }
+        // SK-U1 HARD (2026-12-09): an Arabic or capital name is refused, exactly 1,024 characters is fine,
+        // odd YAML (a nested metadata map) is kept, a colon or # inside the description stays, and
+        // invisible direction marks inside the description are kept exactly
+        12 => { let bad = format!("{}-{name}", r.pick(&["مهارة", "ونش", "Crane", "QUOTE"])); head.push(format!("name: {bad}")); head.push(format!("description: {desc}")); want = Some(Want::Err(SkillError::BadName(bad))); }
+        13 => { let base: Vec<char> = format!("{desc} ").chars().collect(); desc = (0..1024).map(|k| base[k % base.len()]).collect::<String>(); if desc.ends_with(' ') { desc.pop(); desc.push('.'); } want_desc = desc.clone(); head.push(format!("name: {name}")); head.push(format!("description: {desc}")); }
+        14 => { head.push(format!("name: {name}")); head.push(format!("description: {desc}")); head.push("metadata:".into()); head.push("  author: Ali".into()); head.push(format!("  version: \"{}.{}\"", r.below(9), r.below(9))); head.push("license: Apache-2.0".into()); }
+        15 => { desc = format!("Use when: {desc} #{}", r.below(99)); want_desc = desc.clone(); head.push(format!("name: {name}")); head.push(format!("description: {desc}")); }
+        16 => { desc = format!("{}\u{200f}{}\u{2068}KWD\u{2069}", r.pick(&["عرض سعر", "Quote"]), desc); want_desc = desc.clone(); head.push(format!("name: {name}")); head.push(format!("description: {desc}")); }
+        // fixed openly (2026-12-09): a name of digits only ("2027") has no letter to make capital, so it was valid
+        _ => { let bad = if name.chars().any(|c| c.is_ascii_alphabetic()) { name.to_uppercase() } else { format!("V{name}") }; head.push(format!("name: {bad}")); head.push(format!("description: {desc}")); want = Some(Want::Err(SkillError::BadName(bad))); }
     }
     let mut text = if kind == 11 { format!("---\n{}\n{body}", head.join("\n")) } else { format!("---\n{}\n---\n{body}", head.join("\n")) };
     if hard && r.chance(30) { text = text.replace('\n', "\r\n"); }
@@ -103,9 +113,11 @@ fn case(r: &mut R, hard: bool) -> (String, Want) {
 
 fn run(from: u64, n: u64, hard: bool) -> (u64, Vec<String>) {
     let (mut pass, mut bad) = (0, vec![]);
+    let mut shapes = std::collections::HashSet::new();
     for s in from..from + n {
         let mut r = seed(s);
         let (text, want) = case(&mut r, hard);
+        shapes.insert(text.clone());
         let got = parse(&text);
         let ok = match (&got, &want) {
             (Ok(sk), Want::Ok(nm, d, b)) => &sk.name == nm && &sk.description == d && sk.body.replace("\r\n", "\n") == *b,
@@ -114,6 +126,7 @@ fn run(from: u64, n: u64, hard: bool) -> (u64, Vec<String>) {
         };
         if ok { pass += 1 } else if bad.len() < 4 { bad.push(format!("seed {s}: {text:?}\n got {got:?}\n want {want:?}")); }
     }
+    println!("  {} different files of {n} ({:.0} %)", shapes.len(), 100.0 * shapes.len() as f64 / n as f64);
     (pass, bad)
 }
 
@@ -210,4 +223,30 @@ fn picking_measured() {
     assert!(pc(sure_wrong, total) <= 0.5, "too many sure-and-wrong picks");
     assert_eq!(off_sure, 0);
     assert!(pc(sure_right, total) >= 50.0, "the word pick should settle at least half on its own");
+}
+
+#[test]
+fn header_made_safe_for_claude_only_when_needed() {
+    use superapp_engine::skills::claude_safe;
+    // already fine (as Claude writes them): untouched
+    for ok in ["---\nname: a\ndescription: Write a quote in KWD.\n---\nx", "---\nname: a\ndescription: \"Use when: x\"\n---\n", "---\nname: a\ndescription: >\n  Use when: x\n---\n"] {
+        assert_eq!(claude_safe(ok), None, "{ok}");
+    }
+    assert_eq!(claude_safe("---\nname: rfq-reply\ndescription: Answer an RFQ email: pull out the crane, don't guess #1\n---\n1. x\n").unwrap(),
+        "---\nname: rfq-reply\ndescription: 'Answer an RFQ email: pull out the crane, don''t guess #1'\n---\n1. x\n");
+    // CRLF, BOM, Arabic and the body all kept; only the one line changes
+    let t = "\u{feff}---\r\nname: a-b\r\ndescription: - عرض سعر: ونش\r\nlicense: MIT\r\n---\r\nbody: stays\r\n";
+    assert_eq!(claude_safe(t).unwrap(), "\u{feff}---\r\nname: a-b\r\ndescription: '- عرض سعر: ونش'\r\nlicense: MIT\r\n---\r\nbody: stays\r\n");
+    assert_eq!(claude_safe("not a skill"), None);
+    // the generator: every valid file keeps its exact name, description and body after the fix
+    for hard in [false, true] {
+        for s in 1..2_500u64 {
+            let mut r = seed(s);
+            let (text, _) = case(&mut r, hard);
+            if let (Ok(a), Some(f)) = (parse(&text), claude_safe(&text)) {
+                assert_eq!(parse(&f).unwrap(), a, "seed {s}");
+                assert_eq!(claude_safe(&f), None, "seed {s}: fixed once is enough");
+            }
+        }
+    }
 }

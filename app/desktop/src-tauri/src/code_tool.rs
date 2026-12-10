@@ -32,7 +32,7 @@ pub struct CodeTool {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CodeAsk {
     pub id: u64,
-    /// internet | save | money | price | forget
+    /// internet | save | money | price | forget | skill (SK-U4: a skill's program, `files` = its files)
     pub why: String,
     pub purpose: String,
     pub code: String,
@@ -186,6 +186,13 @@ impl CodeTool {
                 Some(p) => files.push(p),
                 None => { finish(&mut n, d, "refused:file", false, note); return ToolOut::err(&format!("\"{f}\" isn't a file of the skill in use")); }
             }
+        }
+        // SK-U4 (like Claude): a skill's own programs run only here, in the locked box, and only after Ali allows it
+        let from_skill: Vec<(String, u64)> = files[files.len() - a["skill_files"].as_array().map_or(0, |v| v.iter().filter(|x| x.is_string()).count())..]
+            .iter().map(|p| (p.file_name().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default(), std::fs::metadata(p).map(|m| m.len()).unwrap_or(0))).collect();
+        if !from_skill.is_empty() && !ask(CodeAsk { id: 0, why: "skill".into(), purpose: purpose.clone(), code: code.clone(), files: from_skill, money: vec![], facts: vec![] }) {
+            finish(&mut n, d, "refused:skill", false, note);
+            return ToolOut::err("Ali said No to running the skill's program: do the job without it, or tell Ali what it would do");
         }
         if internet && !ask(CodeAsk { id: 0, why: "internet".into(), purpose: purpose.clone(), code: code.clone(), files: vec![], money: vec![], facts: vec![] }) {
             finish(&mut n, d, "refused:internet", false, note);

@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { datesUseEgypt, HIJRI_QUERY, type DateCard } from "./chat";
 import { alsoMoves, dateBig, dateCopy, dateSub, differsLine, fixError, holFoot, holidayLines, hijriText, kindTag, sitesLine, whyLaptop, workingMinus, workingRange } from "./dateText";
 import { clearChat, currentChat, onChat, onChatsChanged, openChat, sendChat, stopChat, type Depth, type MoneyAsk, type MoneyCard, type MoneyFix, type SendOpts, type Source, type WebChoice } from "./chat";
-import { saveMadeSkill } from "./skills";
+import { checkSkill, saveMadeSkill, setSkillOn, skipSkillsOnce, type SkillCheck } from "./skills";
+import { CheckCard } from "./SkillsScreen";
 import { codeAnswer, fileOpen, looksAnswer, mathsRun, memoryUndo, setPreviewCardEdit, type CodeAsk, type FileDetail, type LooksAsk, type MathsDetail, type MathsReq, type ToolNote, type UsingChip } from "./chat";
 import { assistantAnswer, chooseAssistant, deleteAssistant, editCard, listAssistants, THEME_COLORS, THEMES, type Assistant } from "./assistants";
 import { asstError, cardDraft, cardRows, lookLine, splitWords, themeName } from "./assistantsText";
@@ -20,8 +21,8 @@ import { corrError, usedLines } from "./corrText";
 import { checkSums, claudePrompt, clientNames, mask, promptParts, suggestClaude, sumsLine, unmask, type Strength } from "./claudeText";
 import { memoryList } from "./memory";
 import { excelOpen } from "./connections";
-import { canUndo, checkWarns, codeAskFiles, codeAskLine, toolCheckLine, toolDoneLine, toolWorkingLine } from "./toolsText";
-import { existsName, skillError, skillStepLine, withoutSkillBlock } from "./skillsText";
+import { canUndo, checkWarns, codeAskFiles, codeAskLine, toolCheckLine, toolDoneLine, toolWorkingLine, keepsInSight } from "./toolsText";
+import { existsName, skillError, skillStepLine, skippedSkills, stepCount, stepsSummary, usedSkills, withoutSkillBlock } from "./skillsText";
 import { HeardBits } from "./ChatHeard";
 import { apply, askLine, choiceLabel, moneyAskTitle, moneyBank, moneyCheck, moneyHidesAnswer, moneyMaths, moneyRate, moneyRead, moneyResult, moneySource, moneySteps, busy, checkedLines, citeWarnings, copyLines, copyTag, errorLine, fromSaved, isReport, levelTag, loadingLine, marksKey, metaLine, offerBrain, routeLine, newTurn, PLAN_MAX, planLines, privateLine, reportStats, resendOpts, savedLine, searchingTitle, shownAnswer, sourceLine, stepLines, twoStepLines, webFailedLine, workText, writerLine, webWhy, whyLines, type Turn } from "./chatText";
 import { localDigits, t, type Lang } from "./i18n";
@@ -220,26 +221,46 @@ function printReport(el: HTMLElement | null) {
   } catch { done(); }
 }
 
+/** SK-U3 (SC3): under the answer, a chip for each skill the AI read (press → its page) and "Not this skill"
+ *  (answers again without it, this question only). After that answer: "Don't use … again" switches it off,
+ *  only if Ali presses it (it can be switched on again in Skills). */
+function SkillChips({ lang, turn, live, onOpen, onNotThis }: { lang: Lang; turn: Turn; live: boolean; onOpen?: (name: string) => void; onNotThis: (names: string[]) => void }) {
+  const used = usedSkills(turn.skills);
+  const skipped = skippedSkills(turn.skills);
+  const [off, setOff] = useState<string[]>([]);
+  return (
+    <div className="skchips noprint" data-testid="skill-chips">
+      {used.map((n) => (
+        <button key={n} className="skchip" dir="ltr" onClick={() => onOpen?.(n)} title={t(lang, "skills.chip.open", { name: n })} data-testid={"skill-chip-" + n}>🧩 {n}</button>
+      ))}
+      {used.length > 0 && <button className="ghost" disabled={!live} onClick={() => onNotThis(used)} data-testid="skill-not-this">{t(lang, "skills.chip.not")}</button>}
+      {skipped.filter((n) => !off.includes(n)).map((n) => (
+        <button key={n} className="ghost" onClick={() => setSkillOn(n, false).then(() => setOff((o) => [...o, n]), () => {})} data-testid={"skill-off-" + n}>{t(lang, "skills.notThis.off", { name: "\u2068" + n + "\u2069" })}</button>
+      ))}
+      {off.map((n) => <span key={n} className="mute small" data-testid={"skill-off-done-" + n}>{t(lang, "skills.notThis.offDone", { name: "\u2068" + n + "\u2069" })}</span>)}
+    </div>
+  );
+}
+
 /** K-U3: the skill the skill creator wrote, checked by code in Rust. Only Ali's tap saves it; a skill
  * with the same name is replaced only after he says so (the old one goes to the skills trash). */
 function MadeSkill({ lang, made }: { lang: Lang; made: { name: string; description: string; text: string } }) {
-  const [state, setState] = useState<{ done?: boolean; ask?: string; err?: string }>({});
+  // SK-U6: the same check card as every other way in; Ali reads it, then saves (or not)
+  const [check, setCheck] = useState<SkillCheck | null>(null);
+  const [state, setState] = useState<{ done?: boolean; err?: string; gone?: boolean }>({});
+  useEffect(() => { checkSkill({ kind: "made", text: made.text }).then((r) => ("check" in r ? setCheck(r.check) : setState({ err: r.err }))); }, [made.text]);
   const save = (replace: boolean) => saveMadeSkill(made.text, replace).then((r) => {
     if ("ok" in r) return setState({ done: true });
     const n = existsName(r.err);
-    setState(n ? { ask: n } : { err: r.err });
+    if (n && check) return setCheck({ ...check, exists: true });
+    setState({ err: r.err });
   });
   return (
     <div className="webcard" data-testid="skill-made">
       <b dir="auto">{t(lang, "skills.made", { name: "\u2068" + made.name + "\u2069" })}</b>
-      <div className="small" dir="auto">{made.description}</div>
-      <details className="small"><summary className="mute">{t(lang, "skills.showMade")}</summary><pre className="skillbody" dir="ltr" data-testid="skill-made-text">{made.text}</pre></details>
       {state.done ? <p className="ok small" data-testid="skill-made-saved">{t(lang, "skills.madeSaved")}</p>
-        : state.ask ? (<div className="confirm small" role="alertdialog">
-            <span>{skillError(lang, "exists:" + state.ask)}</span>
-            <div className="row wrap"><button className="gold" onClick={() => save(true)}>{t(lang, "skills.replace")}</button><button className="ghost" onClick={() => setState({})}>{t(lang, "skills.cancel")}</button></div>
-          </div>)
-        : <div className="row wrap"><button className="gold" onClick={() => save(false)} data-testid="skill-made-save">{t(lang, "skills.saveMade")}</button></div>}
+        : state.gone ? null
+        : check && <CheckCard lang={lang} check={check} onAdd={save} onCancel={() => setState({ gone: true })} />}
       {state.err && <p className="warn small">{skillError(lang, state.err)}</p>}
     </div>
   );
@@ -810,8 +831,10 @@ function Chip({ lang, c, onRemove }: { lang: Lang; c: AttachView; onRemove?: () 
   );
 }
 
-export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorrections, onSaved, onWorking, onOrder, onOpenLibrary, onOpenTranscriber }: {
+export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorrections, onSaved, onWorking, onOrder, onOpenLibrary, onOpenTranscriber, onOpenSkill }: {
   lang: Lang;
+  /** SK-U3: the skill chip under an answer opens that skill's page. */
+  onOpenSkill?: (name: string) => void;
   /** A message from another screen. LIB-U7: with `library`, a new chat that reads that library (asked from 📚 Libraries). */
   first?: { text: string; n: number; library?: string; hear?: string[] } | null;
   /** TR-U3: "Open in Transcriber" on a long recording. */
@@ -981,6 +1004,13 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
     setTurns((ts) => [...ts.slice(0, i), newTurn(text, undefined, files)]);
     sendChat(text, undefined, { money: fix }).catch(() => setTurns((ts) => [...ts.slice(0, -1), apply(ts[ts.length - 1], { kind: "error", code: "engine", detail: "" })]));
   };
+  // SK-U3 "Not this skill": the same words again as a new turn, answered without these skills (that question only)
+  const notThisSkill = (i: number, names: string[]) => {
+    if (working || i !== turns.length - 1) return;
+    const { user: text, files } = turns[i];
+    setTurns((ts) => [...ts, newTurn(text, undefined, files)]);
+    skipSkillsOnce(names).catch(() => {}).then(() => sendChat(text, undefined, {})).catch(() => setTurns((ts) => [...ts.slice(0, -1), apply(ts[ts.length - 1], { kind: "error", code: "engine", detail: "" })]));
+  };
   // R-U3: the same question again, as a new turn, with the big brain for this one question only
   const brainAgain = (i: number) => {
     const model = offerBrain(turns[i]);
@@ -1060,12 +1090,25 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
               {tn.asstAsk && busy(tn) && !tn.using && <WhichAssistant key={tn.asstAsk.id} lang={lang} ask={tn.asstAsk} />}
               {tn.using && <UsingLine lang={lang} chip={tn.using} live={i === turns.length - 1 && !working} />}
               {tn.library && <LibUsingLine lang={lang} name={tn.library.name} live={i === turns.length - 1 && !working} current={libPick} onPick={pickLibrary} />}
-              {tn.skills && tn.skills.length > 0 && (
-                <ul className="steps small skillsteps" data-testid="skill-steps">{tn.skills.map((k, j) => <li key={j} dir={lang === "ar" ? "rtl" : "ltr"}>{skillStepLine(lang, k)}</li>)}</ul>
-              )}
-              {tn.tools && tn.tools.length > 0 && (
-                <ul className="steps small toolsteps" data-testid="tool-steps">{tn.tools.map((x, j) => <ToolLine key={j} lang={lang} note={x.note} done={x.done} onMaths={openPanel} />)}</ul>
-              )}
+              {(() => {
+                // SK-U3 (like Claude, Ali 2026-12-10 "fold every answer like claude"): the skill and tool steps as they
+                // happen; once ANY answer is done they fold into one "✓ N steps" line (press to open)
+                // "Answered without the skill" is the result of Not this skill, so it stays in sight; the rest folds
+                const skipped = (tn.skills ?? []).filter((k) => k.step === "skipped"), steps = (tn.skills ?? []).filter((k) => k.step !== "skipped");
+                const skipLines = skipped.length > 0 ? <ul className="steps small skillsteps" data-testid="skill-skipped">{skipped.map((k, j) => <li key={j} dir={lang === "ar" ? "rtl" : "ltr"}>{skillStepLine(lang, k)}</li>)}</ul> : null;
+                const skillLines = steps.length > 0 ? <ul className="steps small skillsteps" data-testid="skill-steps">{steps.map((k, j) => <li key={j} dir={lang === "ar" ? "rtl" : "ltr"}>{skillStepLine(lang, k)}</li>)}</ul> : null;
+                const allTools = tn.tools ?? [], kept = allTools.filter((x) => x.done && keepsInSight(x.note)), folded = allTools.filter((x) => !(x.done && keepsInSight(x.note)));
+                const toolList = (list: typeof allTools, id: string) => list.length > 0 ? <ul className="steps small toolsteps" data-testid={id}>{list.map((x, j) => <ToolLine key={j} lang={lang} note={x.note} done={x.done} onMaths={openPanel} />)}</ul> : null;
+                const toolLines = toolList(folded, "tool-steps"), keptLines = toolList(kept, "tool-results");
+                const n = stepCount(steps, folded);
+                if (!n) return <>{skipLines}{keptLines}</>;
+                return (<>{skipLines}
+                  <details className="small stepsbox" open={busy(tn)} data-testid="steps-box">
+                    <summary className="mute">{stepsSummary(lang, n, !busy(tn))}</summary>
+                    {skillLines}{toolLines}
+                  </details>{keptLines}</>
+                );
+              })()}
               {tn.codeAsk && busy(tn) && <CodeAskCard key={tn.codeAsk.id} lang={lang} ask={tn.codeAsk} onOtherFiles={() => pick(false)} />}
               {tn.looksAsk && busy(tn) && <LooksCard key={tn.looksAsk.id} lang={lang} ask={tn.looksAsk} />}
               {tn.checking && !tn.toolCheck && !tn.codeAsk && busy(tn) && <p className="mute small" data-testid="tool-checking">{t(lang, "tools.checking")}</p>}
@@ -1133,6 +1176,9 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
               )}
               {writerLine(lang, tn) && <p className={"small " + (tn.writer === "fixed" ? "mute" : "warn")} data-testid="chat-writer">{tn.writer === "fixed" ? "✓ " : "⚠ "}{writerLine(lang, tn)}</p>}
               {tn.made && tn.done && <MadeSkill lang={lang} made={tn.made} />}
+              {tn.done && (usedSkills(tn.skills).length > 0 || skippedSkills(tn.skills).length > 0) && (
+                <SkillChips lang={lang} turn={tn} live={i === turns.length - 1 && !working} onOpen={onOpenSkill} onNotThis={(names) => notThisSkill(i, names)} />
+              )}
               {tn.toolCheck && tn.done && toolCheckLine(lang, tn.toolCheck) && <p className={"small " + (checkWarns(tn.toolCheck) ? "warn" : "ok")} dir={lang === "ar" ? "rtl" : "ltr"} data-testid="tool-check">{toolCheckLine(lang, tn.toolCheck)}</p>}
               {tn.web?.checked && tn.web.checked.length > 0 && tn.done && (() => {
                 const c = checkedLines(lang, tn.web.checked);

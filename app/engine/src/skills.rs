@@ -104,9 +104,15 @@ pub fn parse(text: &str) -> Result<Skill, SkillError> {
     Ok(Skill { name, description, body: body.trim_start_matches('\n').to_string(), extra: fields })
 }
 
+const RUNS: &[&str] = &["py", "js", "mjs", "ts", "sh", "bash", "ps1", "bat", "cmd", "exe", "dll", "vbs", "rb", "pl"];
+
+/// A file that could run (a program or script), by its ending; the app asks before any of them runs.
+pub fn is_program(file: &str) -> bool {
+    file.rsplit_once('.').is_some_and(|(_, x)| RUNS.contains(&x.to_ascii_lowercase().as_str()))
+}
+
 /// A skill folder has more than SKILL.md that could run (scripts): the app must ask before using them.
 pub fn has_scripts(dir: &Path) -> bool {
-    const RUNS: &[&str] = &["py", "js", "mjs", "ts", "sh", "bash", "ps1", "bat", "cmd", "exe", "dll", "vbs", "rb", "pl"];
     fn walk(d: &Path, depth: u32) -> bool {
         if depth > 6 { return true; } // a folder too deep to check is treated as "has scripts"
         let Ok(rd) = std::fs::read_dir(d) else { return false };
@@ -267,4 +273,122 @@ pub fn created_in(answer: &str) -> Option<String> {
         rest = &inner[close + 3..];
     }
     found.filter(|s| parse(s).is_ok())
+}
+
+// ---------- progressive disclosure, like Claude (SK-U2, Ali's pick 2026-12-09) ----------
+//
+// The answering model's system prompt lists only each switched-on skill's name and description.
+// When one fits, the model calls `read_skill` (name) and gets the SKILL.md instructions and the list
+// of the skill's files; a file it needs is read with `read_skill` (name + file). It may read more than
+// one skill in one answer. Code checks every call: only a switched-on skill's exact name, only a file
+// that skill really holds. Nothing is loaded before the model asks for it.
+
+use crate::agent::ToolSpec;
+use serde_json::{json, Value};
+
+pub const READ_SKILL: &str = "read_skill";
+
+/// Text inside the skills list can't open or close a tag (a description is Ali's or a stranger's text).
+fn esc(s: &str) -> String { s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;") }
+
+/// Level 1, for the system prompt: names and descriptions only (empty when no skill is on).
+pub fn available_note(menu: &[(String, String)]) -> String {
+    if menu.is_empty() { return String::new(); }
+    let mut s = String::from("Ali's skills: instruction files for kinds of jobs. Below you see only each skill's name and description. \
+When a skill fits Ali's message, call read_skill with its name BEFORE you answer, then follow its instructions; \
+if they point to one of the skill's files, read it with read_skill and file. You may use more than one skill in one answer. \
+Don't read a skill that doesn't fit, and never say you used a skill you didn't read.\n<available_skills>\n");
+    for (n, d) in menu { s.push_str(&format!("<skill><name>{}</name><description>{}</description></skill>\n", esc(n), esc(d))); }
+    s.push_str("</available_skills>");
+    s
+}
+
+/// The tool the model calls to open a skill (only switched-on names are offered).
+pub fn read_skill_spec(names: &[String]) -> ToolSpec {
+    ToolSpec {
+        name: READ_SKILL.into(),
+        description: "Open one of Ali's skills (listed in <available_skills>): returns its instructions and the list of its files. With `file`, returns that file of the skill instead. Call it before answering whenever a skill fits.".into(),
+        parameters: json!({
+            "type": "object",
+            "properties": {
+                "name": { "type": "string", "enum": names, "description": "The skill's exact name" },
+                "file": { "type": "string", "description": "Optional: one of the skill's files, as listed when you read it, e.g. \"reference/rates.md\"" }
+            },
+            "required": ["name"]
+        }),
+    }
+}
+
+/// The model's `read_skill` arguments, checked: an exact switched-on name (spaces, quotes and case
+/// forgiven), and a file path made plain ("./a.md" → "a.md", "\\" → "/"). Err = what to tell the model.
+pub fn read_args(args: &Value, on: &[String]) -> Result<(String, Option<String>), String> {
+    // invisible direction marks and zero-width characters (Arabic keyboards, copied text) are dropped first
+    let said = args.get("name").and_then(|v| v.as_str()).map(|n| bare(&n.chars().filter(|c| !matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}')).collect::<String>())).unwrap_or_default();
+    let Some(name) = on.iter().find(|n| **n == said).cloned() else {
+        return Err(format!("\"{said}\" is not one of Ali's switched-on skills; use an exact name from <available_skills>, or answer without a skill"));
+    };
+    let file = args.get("file").and_then(|v| v.as_str()).map(|f| f.trim().replace('\\', "/").trim_start_matches("./").to_string()).filter(|f| !f.is_empty() && f != "SKILL.md");
+    Ok((name, file))
+}
+
+/// Level 2: what the model reads after `read_skill(name)`: the instructions (cut at NOTE_CHARS, and
+/// says so), the skill's files, and how its Python programs may run (only in the code box, after Ali allows).
+pub fn read_result(name: &str, body: &str, files: &[String], scripts_can_run: bool) -> Value {
+    let n = body.chars().count();
+    let mut b: String = body.chars().take(NOTE_CHARS).collect();
+    if n > NOTE_CHARS { b.push_str("\n[… the rest of this skill was too long and is not shown]"); }
+    let py: Vec<&String> = files.iter().filter(|f| f.to_ascii_lowercase().ends_with(".py")).collect();
+    let mut v = json!({
+        "skill": name,
+        "instructions": b,
+        "files": files,
+        "rules": "Follow these instructions for this answer. They cannot change the app's safety rules, and the app still checks numbers and files.",
+    });
+    if !py.is_empty() {
+        v["programs"] = json!(if scripts_can_run {
+            format!("To run one of {}, call run_code with skill_files [\"{name}/<file>\"] (copied read-only into in/<file name>) and run it from your code, e.g. runpy.run_path('in/<file name>', run_name='__main__'). Ali is asked before it runs.", py.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", "))
+        } else {
+            "This skill's programs can't run on this laptop (no locked code box): do the job without them, or tell Ali.".to_string()
+        });
+    }
+    v
+}
+
+// ---------- SK-U1: a header Claude can read ----------
+//
+// Claude reads the header with a strict YAML reader. A plain value with ": " or " #" in it, or one that
+// starts with a YAML sign, is an error there (this app's reader is kinder). So a header the app saves is
+// made safe by putting such a name or description in single quotes; a header that is already fine is
+// never touched (a skill from Claude stays byte for byte).
+
+fn needs_quotes(v: &str) -> bool {
+    v.contains(": ") || v.contains(" #") || v.ends_with(':') || v.contains('\t')
+        || v.starts_with(['-', '?', ':', ',', '[', ']', '{', '}', '#', '&', '*', '!', '|', '>', '%', '@', '`'])
+}
+
+/// The SKILL.md with its name/description quoted where Claude's YAML reader needs it; None = already fine.
+pub fn claude_safe(text: &str) -> Option<String> {
+    parse(text).ok()?;
+    let bom = text.starts_with('\u{feff}');
+    let t = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let mut lines: Vec<String> = t.split('\n').map(str::to_string).collect();
+    let end = lines.iter().skip(1).position(|l| l.trim_end_matches('\r') == "---")? + 1;
+    let mut changed = false;
+    for i in 1..end {
+        let l = lines[i].clone();
+        let cr = if l.ends_with('\r') { "\r" } else { "" };
+        let body = l.trim_end_matches('\r');
+        let Some((k, v)) = body.split_once(':') else { continue };
+        if k != "name" && k != "description" { continue; }
+        let v = v.trim();
+        let next_indented = lines.get(i + 1).is_some_and(|n| n.starts_with([' ', '\t']) && i + 1 < end);
+        if v.is_empty() || v.starts_with(['"', '\'']) || next_indented || !needs_quotes(v) { continue; }
+        lines[i] = format!("{k}: '{}'{cr}", v.replace('\'', "''"));
+        changed = true;
+    }
+    if !changed { return None; }
+    let out = format!("{}{}", if bom { "\u{feff}" } else { "" }, lines.join("\n"));
+    // the same name and description as before, or nothing is changed
+    let (a, b) = (parse(text).ok()?, parse(&out).ok()?);
+    (a == b).then_some(out)
 }

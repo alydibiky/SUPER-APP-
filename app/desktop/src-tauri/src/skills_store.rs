@@ -35,7 +35,50 @@ pub struct SkillRow {
     /// Extra files besides SKILL.md (relative paths, "/" separated).
     pub files: Vec<String>,
     pub has_scripts: bool,
+    /// SK-U5: the group on the Skills screen: work | papers | learning | other (Ali can change it).
+    pub group: String,
+    /// Where it came from: built_in | file | zip | folder | chat | "" (before this was kept).
+    pub source: String,
+    /// SKILL.md size in bytes (at most 256 KB).
+    pub size: u64,
+    /// Files that could run (programs and scripts): they run only in the code box, after Ali allows.
+    pub programs: Vec<String>,
 }
+
+/// SK-U5 groups (the screen shows them in this order).
+pub const GROUPS: &[&str] = &["work", "papers", "learning", "other"];
+
+/// A first group from the skill's own words, until Ali picks one (SL3).
+pub fn guess_group(name: &str, description: &str) -> &'static str {
+    if name == "skill-creator" { return "other"; }
+    let w = skills::words(&format!("{} {description}", name.replace('-', " ")));
+    let has = |list: &[&str]| w.iter().any(|x| list.contains(&x.as_str()));
+    if has(&["learn", "learning", "practice", "quiz", "lesson", "study", "language", "turkish", "english", "vocabulary", "phrase", "تعلم", "درس", "مذاكره", "كلمات"]) { "learning" }
+    else if has(&["pdf", "form", "paper", "letter", "report", "document", "invoice", "photo", "word", "excel", "scan", "ورق", "خطاب", "فاتوره", "تقرير", "مستند"]) { "papers" }
+    else { "work" }
+}
+
+/// SK-U6: what the check card shows before a skill is added (nothing is saved yet).
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct SkillCheck {
+    pub name: String,
+    pub description: String,
+    pub desc_chars: usize,
+    /// SKILL.md size (max 256 KB) and all files together (max 20 MB).
+    pub md_bytes: u64,
+    pub total_bytes: u64,
+    pub files: Vec<String>,
+    pub programs: Vec<String>,
+    /// A skill with this name is already there (Add then asks "Replace?").
+    pub exists: bool,
+    /// The SKILL.md text, for "Show the file".
+    pub text: String,
+    /// SK-U1: Claude's stricter reader needs quotes around the name or description; the app adds them when saving.
+    pub claude_fix: bool,
+}
+
+/// A skill read from an upload and checked, not yet saved: the skill, its SKILL.md text and its files.
+pub struct Unpacked { skill: Skill, text: String, files: Vec<(Vec<String>, Vec<u8>)> }
 
 #[derive(Debug, PartialEq)]
 pub enum StoreError {
@@ -78,7 +121,11 @@ impl StoreError {
 fn disk(e: std::io::Error) -> StoreError { StoreError::Disk(e.to_string()) }
 
 #[derive(Serialize, Deserialize, Default)]
-struct State { #[serde(default)] off: Vec<String> }
+struct State {
+    #[serde(default)] off: Vec<String>,
+    #[serde(default)] groups: std::collections::BTreeMap<String, String>,
+    #[serde(default)] source: std::collections::BTreeMap<String, String>,
+}
 
 pub struct SkillStore { root: PathBuf }
 
@@ -95,6 +142,109 @@ fn safe_rel(name: &str) -> Option<Vec<String>> {
         }
     }
     (!parts.is_empty()).then_some(parts)
+}
+
+/// The files of an upload (already safe relative paths), wherever SKILL.md sits: at the top, or at the
+/// top of one folder. Only that folder's files are kept; limits checked; SKILL.md read and checked.
+fn from_entries(entries: Vec<(Vec<String>, Vec<u8>)>) -> Result<Unpacked, StoreError> {
+    let tops: Vec<usize> = entries.iter().enumerate().filter(|(_, (p, _))| p.last().is_some_and(|l| l == "SKILL.md") && p.len() <= 2).map(|(i, _)| i).collect();
+    let at = match tops.as_slice() { [] => return Err(StoreError::NoSkillFile), [i] => *i, _ => return Err(StoreError::TwoSkills) };
+    let prefix: Vec<String> = entries[at].0[..entries[at].0.len() - 1].to_vec();
+    if entries[at].1.len() > skills::MAX_BYTES { return Err(StoreError::Bad(SkillError::TooBig(entries[at].1.len()))); }
+    let text = String::from_utf8(entries[at].1.clone()).map_err(|_| StoreError::Bad(SkillError::NoHeader))?;
+    let skill = skills::parse(&text).map_err(StoreError::Bad)?;
+    let files: Vec<(Vec<String>, Vec<u8>)> = entries.into_iter().filter(|(p, _)| p.starts_with(&prefix)).map(|(p, b)| (p[prefix.len()..].to_vec(), b)).collect();
+    if files.len() > MAX_FILES { return Err(StoreError::TooManyFiles); }
+    Ok(Unpacked { skill, text, files })
+}
+
+/// A single SKILL.md text.
+pub fn unpack_md(text: &str) -> Result<Unpacked, StoreError> {
+    let skill = skills::parse(text).map_err(StoreError::Bad)?;
+    Ok(Unpacked { skill, text: text.to_string(), files: vec![(vec!["SKILL.md".into()], text.as_bytes().to_vec())] })
+}
+
+/// A `.zip` (as Claude makes it), with its limits: size, number of files, no paths outside, no links, no zip bombs.
+pub fn unpack_zip(bytes: &[u8]) -> Result<Unpacked, StoreError> {
+    if bytes.len() > MAX_ZIP { return Err(StoreError::TooBig); }
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|_| StoreError::NotZip)?;
+    if z.len() > MAX_FILES { return Err(StoreError::TooManyFiles); }
+    let mut entries: Vec<(Vec<String>, Vec<u8>)> = vec![];
+    let mut total: u64 = 0;
+    for i in 0..z.len() {
+        let mut f = z.by_index(i).map_err(|_| StoreError::NotZip)?;
+        if f.is_dir() { continue; }
+        let fname = f.name().map_err(|_| StoreError::NotZip)?.to_string();
+        if f.is_symlink() { return Err(StoreError::UnsafePath(fname)); }
+        let parts = safe_rel(&fname).ok_or_else(|| StoreError::UnsafePath(fname.clone()))?;
+        // Mac zips carry junk folders; skip them
+        if parts[0] == "__MACOSX" || parts.last().is_some_and(|p| p == ".DS_Store") { continue; }
+        // refuse at once if the zip says it is too big; then count the real bytes too (a "zip bomb" can lie)
+        let room = MAX_UNPACKED.saturating_sub(total);
+        if f.size() > room { return Err(StoreError::TooBig); }
+        let mut buf = vec![];
+        (&mut f).take(room + 1).read_to_end(&mut buf).map_err(|_| StoreError::NotZip)?;
+        total += buf.len() as u64;
+        if total > MAX_UNPACKED { return Err(StoreError::TooBig); }
+        entries.push((parts, buf));
+    }
+    from_entries(entries)
+}
+
+/// A folder's files (from the screen's folder picker or a drop): the same checks as a zip.
+pub fn unpack_files(files: Vec<(String, Vec<u8>)>) -> Result<Unpacked, StoreError> {
+    if files.len() > MAX_FILES { return Err(StoreError::TooManyFiles); }
+    let mut total: u64 = 0;
+    let mut entries: Vec<(Vec<String>, Vec<u8>)> = vec![];
+    for (name, b) in files {
+        let parts = safe_rel(&name).ok_or_else(|| StoreError::UnsafePath(name.clone()))?;
+        if parts[0] == "__MACOSX" || parts.last().is_some_and(|p| p == ".DS_Store") { continue; }
+        total += b.len() as u64;
+        if total > MAX_UNPACKED { return Err(StoreError::TooBig); }
+        if entries.iter().any(|(p, _)| *p == parts) { return Err(StoreError::UnsafePath(name)); }
+        entries.push((parts, b));
+    }
+    from_entries(entries)
+}
+
+/// SK-U6 "Drop here": a dropped file (.zip / SKILL.md) or folder, read with the same limits (links skipped).
+pub fn unpack_path(p: &Path) -> Result<Unpacked, StoreError> {
+    let meta = std::fs::symlink_metadata(p).map_err(disk)?;
+    if meta.file_type().is_symlink() { return Err(StoreError::UnsafePath(p.display().to_string())); }
+    if meta.is_file() {
+        if meta.len() > MAX_ZIP as u64 { return Err(StoreError::TooBig); }
+        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        return unpack_upload(name, &std::fs::read(p).map_err(disk)?);
+    }
+    let top = p.file_name().and_then(|n| n.to_str()).unwrap_or("skill").to_string();
+    let mut files: Vec<(String, Vec<u8>)> = vec![];
+    let mut total = 0u64;
+    fn walk(d: &Path, rel: &str, depth: u32, files: &mut Vec<(String, Vec<u8>)>, total: &mut u64) -> Result<(), StoreError> {
+        if depth > 8 { return Err(StoreError::TooManyFiles); }
+        let mut es: Vec<_> = std::fs::read_dir(d).map_err(disk)?.flatten().collect();
+        es.sort_by_key(|e| e.file_name());
+        for e in es {
+            let Ok(ft) = e.file_type() else { continue };
+            if ft.is_symlink() { continue; } // a link could point anywhere: never followed
+            let n = e.file_name().to_string_lossy().into_owned();
+            let r = format!("{rel}/{n}");
+            if ft.is_dir() { walk(&e.path(), &r, depth + 1, files, total)?; continue; }
+            if files.len() >= MAX_FILES { return Err(StoreError::TooManyFiles); }
+            *total += e.metadata().map(|m| m.len()).unwrap_or(0);
+            if *total > MAX_UNPACKED { return Err(StoreError::TooBig); }
+            files.push((r, std::fs::read(e.path()).map_err(disk)?));
+        }
+        Ok(())
+    }
+    walk(p, &top, 0, &mut files, &mut total)?;
+    unpack_files(files)
+}
+
+/// What Ali picked or dropped (a `.zip`, or a SKILL.md / .md text), told apart by its name and first bytes.
+pub fn unpack_upload(file_name: &str, bytes: &[u8]) -> Result<Unpacked, StoreError> {
+    if file_name.to_ascii_lowercase().ends_with(".zip") || bytes.starts_with(b"PK") { return unpack_zip(bytes); }
+    if bytes.len() > skills::MAX_BYTES { return Err(StoreError::Bad(SkillError::TooBig(bytes.len()))); }
+    unpack_md(std::str::from_utf8(bytes).map_err(|_| StoreError::Bad(SkillError::NoHeader))?)
 }
 
 fn now_ms() -> u128 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis()) }
@@ -151,16 +301,14 @@ impl SkillStore {
 
     /// Every skill: built-in first, then Ali's own by name. A folder whose SKILL.md is broken is left out.
     pub fn list(&self) -> Vec<SkillRow> {
-        let off = self.state().off;
-        let mut out: Vec<SkillRow> = BUILT_IN.iter().filter_map(|(n, t)| skills::parse(t).ok().map(|s| SkillRow {
-            on: !off.contains(&s.name), name: n.to_string(), description: s.description, built_in: true, files: vec![], has_scripts: false,
-        })).collect();
+        let st = self.state();
+        let mut out: Vec<SkillRow> = BUILT_IN.iter().filter_map(|(n, _)| self.built_in_row(n, &st)).collect();
         let mut mine = vec![];
         if let Ok(rd) = std::fs::read_dir(&self.root) {
             for e in rd.flatten() {
                 let Some(name) = e.file_name().to_str().map(str::to_string) else { continue };
                 if BUILT_IN.iter().any(|b| b.0 == name) { continue; }
-                if let Some(r) = self.user_row(&name, &off) { mine.push(r); }
+                if let Some(r) = self.user_row(&name, &st) { mine.push(r); }
             }
         }
         mine.sort_by(|a, b| a.name.cmp(&b.name));
@@ -169,19 +317,49 @@ impl SkillStore {
     }
 
     /// One of Ali's own skills, if its folder holds a valid SKILL.md with the same name.
-    fn user_row(&self, name: &str, off: &[String]) -> Option<SkillRow> {
+    fn user_row(&self, name: &str, st: &State) -> Option<SkillRow> {
         let d = self.user_dir(name)?;
-        let s = skills::parse(&std::fs::read_to_string(d.join("SKILL.md")).ok()?).ok()?;
-        (s.name == name).then(|| SkillRow { on: !off.iter().any(|o| o == name), name: name.into(), description: s.description, built_in: false, files: list_files(&d), has_scripts: skills::has_scripts(&d) })
+        let text = std::fs::read_to_string(d.join("SKILL.md")).ok()?;
+        let s = skills::parse(&text).ok()?;
+        if s.name != name { return None; }
+        let files = list_files(&d);
+        Some(SkillRow {
+            on: !st.off.iter().any(|o| o == name), name: name.into(), built_in: false, has_scripts: skills::has_scripts(&d),
+            group: st.groups.get(name).cloned().unwrap_or_else(|| guess_group(name, &s.description).into()),
+            source: st.source.get(name).cloned().unwrap_or_default(), size: text.len() as u64,
+            programs: files.iter().filter(|f| skills::is_program(f)).cloned().collect(), files, description: s.description,
+        })
+    }
+
+    fn built_in_row(&self, name: &str, st: &State) -> Option<SkillRow> {
+        let (n, t) = BUILT_IN.iter().find(|b| b.0 == name)?;
+        let s = skills::parse(t).ok()?;
+        Some(SkillRow {
+            on: !st.off.contains(&s.name), name: n.to_string(), built_in: true, files: vec![], has_scripts: false, programs: vec![],
+            group: st.groups.get(*n).cloned().unwrap_or_else(|| guess_group(n, &s.description).into()), source: "built_in".into(), size: t.len() as u64, description: s.description,
+        })
     }
 
     /// One skill's row (built-in or Ali's own).
     pub fn row(&self, name: &str) -> Option<SkillRow> {
-        let off = self.state().off;
-        if let Some((n, t)) = BUILT_IN.iter().find(|b| b.0 == name) {
-            return skills::parse(t).ok().map(|s| SkillRow { on: !off.contains(&s.name), name: n.to_string(), description: s.description, built_in: true, files: vec![], has_scripts: false });
-        }
-        self.user_row(name, &off)
+        let st = self.state();
+        if BUILT_IN.iter().any(|b| b.0 == name) { return self.built_in_row(name, &st); }
+        self.user_row(name, &st)
+    }
+
+    /// The whole SKILL.md as written (header too), for the skill page's File tab.
+    pub fn text(&self, name: &str) -> Result<String, StoreError> {
+        if let Some((_, t)) = BUILT_IN.iter().find(|b| b.0 == name) { return Ok(t.to_string()); }
+        let d = self.user_dir(name).ok_or(StoreError::NotFound)?;
+        std::fs::read_to_string(d.join("SKILL.md")).map_err(disk)
+    }
+
+    /// SK-U5: put a skill in a group (one of GROUPS).
+    pub fn set_group(&self, name: &str, group: &str) -> Result<(), StoreError> {
+        if self.row(name).is_none() || !GROUPS.contains(&group) { return Err(StoreError::NotFound); }
+        let mut s = self.state();
+        s.groups.insert(name.into(), group.into());
+        self.save_state(&s)
     }
 
     /// Skills switched on (what the AI may pick from).
@@ -227,8 +405,14 @@ impl SkillStore {
 
     /// Save a new skill from files already checked: (relative path parts, bytes). Written to a temp
     /// folder, then moved into place; `replace` sends the old one to the trash first.
-    fn install(&self, skill: &Skill, files: Vec<(Vec<String>, Vec<u8>)>, replace: bool) -> Result<String, StoreError> {
+    fn install(&self, skill: &Skill, mut files: Vec<(Vec<String>, Vec<u8>)>, replace: bool, source: &str) -> Result<String, StoreError> {
         let name = skill.name.clone();
+        // SK-U1: saved so Claude can read it too (quotes only where its YAML reader needs them)
+        for (p, b) in files.iter_mut() {
+            if p.len() == 1 && p[0] == "SKILL.md" {
+                if let Some(fixed) = std::str::from_utf8(b).ok().and_then(skills::claude_safe) { *b = fixed.into_bytes(); }
+            }
+        }
         if BUILT_IN.iter().any(|b| b.0 == name) { return Err(StoreError::BuiltIn(name)); }
         if self.user_dir(&name).is_some() || self.root.join(&name).exists() {
             if !replace { return Err(StoreError::Exists(name)); }
@@ -245,51 +429,49 @@ impl SkillStore {
         };
         std::fs::create_dir_all(&tmp).map_err(disk)?;
         write().inspect_err(|_| { let _ = std::fs::remove_dir_all(&tmp); })?;
-        // a new skill starts on
+        // a new skill starts on; where it came from is kept for its page
         let mut s = self.state();
-        if s.off.contains(&name) { s.off.retain(|n| n != &name); self.save_state(&s)?; }
+        s.off.retain(|n| n != &name);
+        s.source.insert(name.clone(), source.into());
+        self.save_state(&s)?;
         Ok(name)
     }
 
     /// A single SKILL.md (uploaded, or written by the skill creator in the chat and saved by Ali's tap).
     pub fn import_md(&self, text: &str, replace: bool) -> Result<String, StoreError> {
-        let s = skills::parse(text).map_err(StoreError::Bad)?;
-        self.install(&s, vec![(vec!["SKILL.md".into()], text.as_bytes().to_vec())], replace)
+        self.add(unpack_md(text)?, replace, "file")
+    }
+
+    /// SK-U6 "Make one from a chat": the skill the skill creator wrote, after Ali read it and tapped Save.
+    pub fn import_made(&self, text: &str, replace: bool) -> Result<String, StoreError> {
+        self.add(unpack_md(text)?, replace, "chat")
     }
 
     /// A `.zip` as Claude makes it: one folder with SKILL.md at its top (or SKILL.md at the zip's top).
     pub fn import_zip(&self, bytes: &[u8], replace: bool) -> Result<String, StoreError> {
-        if bytes.len() > MAX_ZIP { return Err(StoreError::TooBig); }
-        let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|_| StoreError::NotZip)?;
-        if z.len() > MAX_FILES { return Err(StoreError::TooManyFiles); }
-        let mut entries: Vec<(Vec<String>, Vec<u8>)> = vec![];
-        let mut total: u64 = 0;
-        for i in 0..z.len() {
-            let mut f = z.by_index(i).map_err(|_| StoreError::NotZip)?;
-            if f.is_dir() { continue; }
-            let fname = f.name().map_err(|_| StoreError::NotZip)?.to_string();
-            if f.is_symlink() { return Err(StoreError::UnsafePath(fname)); }
-            let parts = safe_rel(&fname).ok_or_else(|| StoreError::UnsafePath(fname.clone()))?;
-            // Mac zips carry junk folders; skip them
-            if parts[0] == "__MACOSX" || parts.last().is_some_and(|p| p == ".DS_Store") { continue; }
-            // refuse at once if the zip says it is too big; then count the real bytes too (a "zip bomb" can lie)
-            let room = MAX_UNPACKED.saturating_sub(total);
-            if f.size() > room { return Err(StoreError::TooBig); }
-            let mut buf = vec![];
-            (&mut f).take(room + 1).read_to_end(&mut buf).map_err(|_| StoreError::NotZip)?;
-            total += buf.len() as u64;
-            if total > MAX_UNPACKED { return Err(StoreError::TooBig); }
-            entries.push((parts, buf));
+        self.add(unpack_zip(bytes)?, replace, "zip")
+    }
+
+    /// A folder Ali picked or dropped: (path inside it, bytes) for each file, checked like a zip.
+    pub fn import_files(&self, files: Vec<(String, Vec<u8>)>, replace: bool) -> Result<String, StoreError> {
+        self.add(unpack_files(files)?, replace, "folder")
+    }
+
+    /// Save a checked upload (the one way in for every kind: SK-U6's "same check every time").
+    pub fn add(&self, u: Unpacked, replace: bool, source: &str) -> Result<String, StoreError> {
+        self.install(&u.skill, u.files, replace, source)
+    }
+
+    /// SK-U6 check card: what the upload holds, before anything is saved.
+    pub fn check(&self, u: &Unpacked) -> SkillCheck {
+        let files: Vec<String> = u.files.iter().map(|(p, _)| p.join("/")).filter(|f| f != "SKILL.md").collect();
+        SkillCheck {
+            name: u.skill.name.clone(), description: u.skill.description.clone(), desc_chars: u.skill.description.chars().count(),
+            md_bytes: u.text.len() as u64, total_bytes: u.files.iter().map(|(_, b)| b.len() as u64).sum(),
+            programs: files.iter().filter(|f| skills::is_program(f)).cloned().collect(), files,
+            exists: self.row(&u.skill.name).is_some() || self.root.join(&u.skill.name).exists(), text: u.text.clone(),
+            claude_fix: skills::claude_safe(&u.text).is_some(),
         }
-        // where is SKILL.md? at the top, or at the top of one folder
-        let tops: Vec<usize> = entries.iter().enumerate().filter(|(_, (p, _))| p.last().is_some_and(|l| l == "SKILL.md") && p.len() <= 2).map(|(i, _)| i).collect();
-        let at = match tops.as_slice() { [] => return Err(StoreError::NoSkillFile), [i] => *i, _ => return Err(StoreError::TwoSkills) };
-        let prefix: Vec<String> = entries[at].0[..entries[at].0.len() - 1].to_vec();
-        let text = String::from_utf8(entries[at].1.clone()).map_err(|_| StoreError::Bad(SkillError::NoHeader))?;
-        let skill = skills::parse(&text).map_err(StoreError::Bad)?;
-        let files: Vec<(Vec<String>, Vec<u8>)> = entries.into_iter().filter(|(p, _)| p.starts_with(&prefix)).map(|(p, b)| (p[prefix.len()..].to_vec(), b)).collect();
-        if files.len() > MAX_FILES { return Err(StoreError::TooManyFiles); }
-        self.install(&skill, files, replace)
     }
 
     /// The skill as a `.zip` Claude can upload: `<name>/SKILL.md` and its files.
@@ -316,6 +498,26 @@ impl SkillStore {
             w.finish().map_err(|e| StoreError::Disk(e.to_string()))?;
         }
         Ok(out.into_inner())
+    }
+
+    /// Export as a folder Claude Code can use (`~/.claude/skills/<name>/`): `dir/<name>` or `<name> (2)` …,
+    /// every file byte for byte (never replaces anything).
+    pub fn export_folder(&self, name: &str, dir: &Path) -> Result<PathBuf, StoreError> {
+        let bytes = self.export_zip(name)?;
+        let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|_| StoreError::NotZip)?;
+        std::fs::create_dir_all(dir).map_err(disk)?;
+        let to = (1..1000).map(|n| dir.join(if n == 1 { name.to_string() } else { format!("{name} ({n})") })).find(|p| !p.exists()).ok_or_else(|| StoreError::Exists(name.into()))?;
+        std::fs::create_dir(&to).map_err(disk)?;
+        for i in 0..z.len() {
+            let mut f = z.by_index(i).map_err(|_| StoreError::NotZip)?;
+            let parts = safe_rel(&f.name().map_err(|_| StoreError::NotZip)?).ok_or(StoreError::NotZip)?;
+            let p = parts[1..].iter().fold(to.clone(), |p, s| p.join(s));
+            if let Some(d) = p.parent() { std::fs::create_dir_all(d).map_err(disk)?; }
+            let mut buf = vec![];
+            f.read_to_end(&mut buf).map_err(disk)?;
+            std::fs::write(&p, buf).map_err(disk)?;
+        }
+        Ok(to)
     }
 
     /// Save the export in `dir` as `<name>.zip`, or `<name> (2).zip` … if that exists (never replaces).
