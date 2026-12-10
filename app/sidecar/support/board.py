@@ -9,8 +9,9 @@ The one place that decides where each support email goes and when an approved an
         3. an approved answer whose question is exactly the same (after cleaning) -> Drafts with that answer, asking
            Send · Edit · Don't send, until it has 20 OKs with no edit; then it goes by itself (SU-U3), only while
            Gmail sending is allowed and the answer's stop switch is off.
-        4. otherwise the model writes a draft (`drafter`); if it can't ("hard") -> Needs you with "Ask Claude". With no
-           drafter yet, the card waits in Drafts with an empty draft ("Write a draft with the AI").
+        4. otherwise the model writes a draft (`drafter`); if it can't ("hard") -> Needs you with "Ask Claude". In the
+           app the card waits in Drafts, queued, and the laptop's model writes it when the engine is idle
+           (draft_next -> draft_done: code checks it with drafts.check; see "drafts by the AI" below).
     decide(state, id, "send" | "edit" | "dont", text)  -> Ali's press on a draft; one edit or Don't send resets to 0.
     move(state, id, column)                            -> drag; an "always you" card never goes to Answered/No reply.
     summary(state, day)                                -> DS1 counts; they must add up or it raises.
@@ -27,6 +28,7 @@ import sys
 import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import drafts  # noqa: E402
 import rules  # noqa: E402
 
 TRUST = 20  # SU-U3: OKs with no edit before an approved answer may go by itself
@@ -75,7 +77,7 @@ def no_reply(frm: str, subject: str, body: str) -> bool:
 def _card(e: dict) -> dict:
     return {"id": e["id"], "from": e.get("from", ""), "subject": e.get("subject", ""), "body": e.get("body", ""),
             "at": e.get("at", ""), "column": "drafts", "kind": "draft", "reasons": [], "evidence": [], "answer": None,
-            "draft": "", "sent_by": None, "sent_text": "", "ask_claude": False, "trust": None}
+            "draft": "", "sent_by": None, "sent_text": "", "ask_claude": False, "trust": None, "ai": None}
 
 
 def sort_email(state: dict, e: dict, drafter=None, sending_on: bool = False) -> dict:
@@ -100,8 +102,8 @@ def sort_email(state: dict, e: dict, drafter=None, sending_on: bool = False) -> 
                 c.update(column="drafts", kind="approved")
         else:
             d = drafter(e) if drafter else None
-            if d is None:  # no draft asked yet: Drafts, empty, with "Write a draft with the AI" (opens the Chat)
-                c.update(column="drafts", kind="draft")
+            if d is None:  # the laptop's model writes it when the engine is free (draft_next … draft_done)
+                c.update(column="drafts", kind="draft", ai={"state": "queued", "tries": 0, "reason": ""})
             elif d.get("hard") or not (d.get("draft") or "").strip():
                 c.update(column="needs_you", kind="hard", ask_claude=True)
             else:
@@ -117,6 +119,84 @@ def may_go_alone(a: dict, c: dict, sending_on: bool) -> bool:
     so no other path can skip it)."""
     return (sending_on and not a["stopped"] and a["ok"] >= TRUST
             and not rules.check(c["subject"], c["body"]).to_ali)
+
+
+# ------------------------------------------------------------------------------------------------ drafts by the AI
+# A card's "ai": None (not for the AI) or {"state": queued | writing | done | needs_you | hard | stopped, "tries", "reason"}.
+# queued -> writing (draft_next) -> done (checked draft on the card) | needs_you (2 tries failed the check: reason shown)
+#                                 | hard (the model said HARD: Needs you + Ask Claude) | queued (engine busy: draft_wait)
+# queued/writing -> stopped (Ali opened the card: draft_cancel; "Write a draft with the AI" queues it again).
+# Nothing here sends: a draft is text on a card; Send is Ali's press (decide), through Connections' one approval.
+
+def _drafting(c: dict) -> bool:
+    return c["column"] == "drafts" and c["kind"] == "draft" and not c["sent_by"]
+
+
+def draft_next(state: dict):
+    """The oldest card waiting for a draft, now 'writing', with the model's messages; None when there is none."""
+    for cid in state["order"]:
+        c = state["emails"][cid]
+        if (c.get("ai") or {}).get("state") == "queued" and _drafting(c):
+            c["ai"] = {"state": "writing", "tries": 0, "reason": ""}
+            return {"id": cid, "messages": drafts.prompt(c["subject"], c["body"], list(state["answers"].values()))}
+    return None
+
+
+def _answer_texts(state: dict) -> list:
+    return [t for a in state["answers"].values() for t in [a["text"], *a["keys"]]]
+
+
+def draft_done(state: dict, cid: str, text: str) -> dict:
+    """The model's draft: code checks it. ok -> on the card; first failure -> the model is told exactly what is wrong
+    (fix messages back); second failure -> 'Draft needs you' with the reason; HARD -> Needs you + Ask Claude.
+    A card Ali opened, moved or answered meanwhile is left as it is ('cancelled')."""
+    c = state["emails"].get(cid) or _refuse("no_card")
+    ai = c.get("ai") or {}
+    if ai.get("state") != "writing" or not _drafting(c):
+        return {"state": "cancelled"}
+    ai["tries"] = ai.get("tries", 0) + 1
+    chk = drafts.check(c["subject"], c["body"], text, _answer_texts(state))
+    if chk.hard:
+        ai.update(state="hard", reason="the AI could not answer it")
+        c.update(column="needs_you", kind="hard", ask_claude=True, draft="")
+        return {"state": "hard"}
+    if chk.ok():
+        ai.update(state="done", reason="")
+        c["draft"] = text.strip()
+        return {"state": "done"}
+    if ai["tries"] < 2:
+        msgs = drafts.prompt(c["subject"], c["body"], list(state["answers"].values()))
+        msgs += [{"role": "assistant", "content": text}, {"role": "user", "content": drafts.fix_message(chk)}]
+        return {"state": "fix", "messages": msgs, "problem": drafts.reason(chk)}
+    ai.update(state="needs_you", reason=drafts.reason(chk))
+    c["draft"] = ""
+    return {"state": "needs_you", "reason": ai["reason"]}
+
+
+def draft_wait(state: dict, cid: str) -> dict:
+    """The engine is busy or off: back in the queue (tried again when it is idle)."""
+    c = state["emails"].get(cid) or _refuse("no_card")
+    if (c.get("ai") or {}).get("state") == "writing":
+        c["ai"]["state"] = "queued"
+    return c
+
+
+def draft_cancel(state: dict, cid: str) -> dict:
+    """Ali opened the card: the AI stops (he writes it, or presses 'Write a draft with the AI' to ask again)."""
+    c = state["emails"].get(cid) or _refuse("no_card")
+    if (c.get("ai") or {}).get("state") in ("queued", "writing"):
+        c["ai"]["state"] = "stopped"
+    return c
+
+
+def draft_again(state: dict, cid: str) -> dict:
+    """'Write a draft with the AI' on a card in Drafts with no draft: queued again."""
+    c = state["emails"].get(cid) or _refuse("no_card")
+    if not _drafting(c):
+        _refuse("not_a_draft")
+    c["ai"] = {"state": "queued", "tries": 0, "reason": ""}
+    c["draft"] = ""
+    return c
 
 
 # ------------------------------------------------------------------------------------------------ Ali's presses
@@ -256,6 +336,16 @@ def run(req: dict) -> dict:
             out = stop(st, req["id"], req["on"])
         elif cmd == "move":
             out = move(st, req["id"], req["to"])
+        elif cmd == "draft_next":
+            out = draft_next(st)
+        elif cmd == "draft_done":
+            out = draft_done(st, req["id"], req.get("text") or "")
+        elif cmd == "draft_wait":
+            out = draft_wait(st, req["id"])
+        elif cmd == "draft_cancel":
+            out = draft_cancel(st, req["id"])
+        elif cmd == "draft_again":
+            out = draft_again(st, req["id"])
         elif cmd == "summary":
             out = summary(st, req["day"])
         elif cmd == "check":
