@@ -37,8 +37,15 @@ def norm(s: str) -> str:
     return re.sub(r"(?<=\d)[,\s](?=\d{3}\b)", "", s)
 
 
+_WORDS = {"zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+          "ten": 10, "واحد": 1, "اتنين": 2, "اثنين": 2, "ثلاث": 3, "ثلاثه": 3, "تلاته": 3, "اربع": 4, "اربعه": 4,
+          "خمس": 5, "خمسه": 5, "سته": 6, "ست": 6}
+
+
 def ok(answer: str, need: list[str]) -> bool:
     a = norm(answer)
+    # small numbers written as words count too ("three yellow hats" = 3), found when re-reading the answers
+    a = re.sub(r"(?<![\w])(" + "|".join(sorted(_WORDS, key=len, reverse=True)) + r")(?![\w])", lambda m: f"{m.group(1)} {_WORDS[m.group(1)]}", a)
     nums = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", a)]
     for tok in need:
         if tok.startswith("range:"):
@@ -129,5 +136,22 @@ def main():
         print("==", mid, results[mid]["right"], "/", len(rows), "median", results[mid]["median_s"], "s, peak", results[mid]["peak_rss_mb"], "MB", flush=True)
 
 
+def regrade(out):
+    """Grade the saved answers again with the current rules (no model run)."""
+    res = json.load(open(out))
+    qa = {q["file"]: q for q in json.load(open(os.path.join(os.path.dirname(os.path.abspath(out)), "pics", "qa.json")))}
+    for v in res.values():
+        for r in v["rows"]:
+            r["ok"] = ok(r["answer"], FIX.get(r["file"], qa[r["file"]]["answer"]))
+        v["right"] = sum(r["ok"] for r in v["rows"])
+        v["by_kind"] = {k: f"{sum(r['ok'] for r in v['rows'] if r['kind'] == k)}/{sum(1 for r in v['rows'] if r['kind'] == k)}" for k in ("en", "ar", "mix", "scene")}
+    json.dump(res, open(out, "w"), ensure_ascii=False, indent=1)
+    return res
+
+
 if __name__ == "__main__":
-    main()
+    if sys.argv[1:2] == ["--regrade"]:
+        for k, v in regrade(sys.argv[2]).items():
+            print(k, v["right"], v["by_kind"])
+    else:
+        main()
