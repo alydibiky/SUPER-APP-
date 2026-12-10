@@ -5,9 +5,12 @@ Newest first. Each entry: status, branch, numbers, open points. Lessons in LESSO
 
 ## Attune link + support helper progress (live)
 Branch `helper/attune-support` (from `main` 0616208). Updated 2026-12-10.
-- Part 1 — support helper (SU-U1…U5, Ali's IN2 + AS2 + DS1): ⏳ started. Plan: sorting pipeline (rules first → approved
-  answer exact match → draft; hard → Needs you + "Ask Claude"), AS2 trust counter, board screen + phone view, DS1 morning card.
-- Part 2 — Attune link (AT-U1…U6, Ali's W3 + H1 + P1 + A3): not started.
+- Part 1 — support helper (SU-U1…U5): ✅ built (Rust cargo test still waiting for the shared build lock).
+  `app/sidecar/support/board.py` (rules first → no-reply → approved answer exact match → draft / hard), AS2 counter,
+  DS1 counts; `support_desk.rs` reads/sends Gmail only through Connections (`approve_by_rule` + `take_approval`);
+  board screen + phone chips + 08:00 card. 10,000 days + 4 held-out seeds: 0 failures, shapes 60–61 %; 10 broken
+  versions all caught. 2 real checker misses found by the board generator and fixed in rules.py ("الامييل", "a2fel el …").
+- Part 2 — Attune link (AT-U1…U6): ⏳ starting.
 - Tests before: vitest 394 passed (1 skipped); pytest support + probe 11 passed.
 
 ## Progress — Tasks 33–36 (live)
