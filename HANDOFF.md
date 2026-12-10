@@ -28,7 +28,8 @@ Keep each entry short. A new session should know where to start within one minut
   still measuring, Task 32 still running and it holds a test that fails on purpose for a real bug, the WhatsApp zip names,
   not fixed yet: merging it now would turn main red). Tasks 26–31 on that branch are done; they come with the branch.
 - **Not published yet:** the helper's options pages (Attune link, support agent) are in `mockups/`; MOCKUPS.md has Ali's picks.
-- **Next step:** read the Windows run of this push; merge the two other helper branches when the helper says they are done.
+- **Windows build of this push: GREEN**, run 48441570441, installer artifact 16355851847 (69 MB, kept until 2027-03-10).
+- **Next step:** merge the two other helper branches when the helper says they are done.
 - **Lesson:** none new here (the helper's Lesson 110 came with it).
 
 ### 2026-12-09 (54) — JS3 in the app: Jais-ASR writes Arabic voice notes; picks for 4 new features OK'd
