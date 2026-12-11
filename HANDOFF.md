@@ -22,9 +22,11 @@ Keep each entry short. A new session should know where to start within one minut
   phone `--padb`). Tests: `test_solver.py::test_decimals` (Fraction oracle, HARD Arabic digits/× ÷; 0 of 42,500 wrong;
   old code 2,500/2,500 wrong), `mathsText.test.ts`, `shot_scroll.cjs` (nothing shows through; old 8 px phone gap
   caught). Lesson 137. Merged main (Gmail GG2/SH2/PQ2 from the other session, clean).
-- **Tests on the merged code:** see the commit that pushes to main.
+- **Tests on the merged code:** Rust engine 34, phonelink 13, desktop 59 groups; vitest 454; tsc clean (after `npm ci` for the
+  other session's 2 phone plugins); pytest maths 18, support 21, transcribe 28. Windows build 48680633137 (4dd0636) ✅,
+  installer 68.8 MB.
 - **Waiting on Ali:** picks on the Kitchen, Learn and Automations options pages (in MOCKUPS.md); try the installer.
-- **Next step:** after build 48671971445 (the other session's) ends, push this to main (one Windows build); then library answers as markdown.
+- **Next step:** Ali tests the installer + the Brain (checklist given in chat); then library answers (CitedAnswer) as markdown.
 - **Lesson:** a "simplify" step on a number that is already exact can only make it worse — skip it.
 
 ### 2026-12-10 (62) — Gmail sign-in (GG2), phone share destinations (SH2), Attune cards on the phone (PQ2)
