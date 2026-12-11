@@ -9,6 +9,7 @@ import { LearnScreen } from "./LearnScreen";
 import { AutomationsScreen } from "./AutomationsScreen";
 import { IdeasScreen } from "./IdeasScreen";
 import { FoodScreen } from "./FoodScreen";
+import { ScreenHelperPage } from "./ScreenHelper";
 import { AutoReminders } from "./AutoReminders";
 import { StudioScreen } from "./StudioScreen";
 import { Wizard } from "./Wizard";
@@ -36,7 +37,7 @@ import { addEntry, realDeps, run, type Go } from "./organizer";
 import { localDigits, plural, t, times, type Key, type Lang } from "./i18n";
 
 type Theme = "system" | "light" | "dark";
-type Feature = "engine" | "models" | "skills" | "libraries" | "transcriber" | "pdf" | "design" | "learn" | "autos" | "ideas" | "food" | "memory" | "corrections" | "strength" | "activity" | "support" | "settings";
+type Feature = "engine" | "models" | "skills" | "libraries" | "transcriber" | "pdf" | "design" | "learn" | "autos" | "ideas" | "food" | "screen" | "memory" | "corrections" | "strength" | "activity" | "support" | "settings";
 type Place = "all" | "chat" | "assistants" | "adrighem" | "attune" | "study" | "life" | "ai";
 
 const PROJECTS: { id: Place; key: Key; ini: Key; color: string }[] = [
@@ -66,6 +67,7 @@ const I = {
   transcriber: <path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" />,
   pdf: <path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 15h6M9 18h4" />,
   design: <path d="M3 21h18M5 21V10h14v11M5 14h14M12 10v11M8 6l4-3 4 3" />,
+  screen: <path d="M3 4h18v12H3zM8 20h8M12 16v4M9 8h6v4H9z" />,
   food: <path d="M7 2v8a3 3 0 0 0 3 3v9M4 2v6M10 2v6M17 2c-2 2-3 5-3 8h3v12" />,
   ideas: <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z" />,
   autos: <path d="M13 2L4 14h7l-1 8 9-12h-7z" />,
@@ -281,6 +283,7 @@ export function App() {
         <button className={"feat" + (place === "all" && feature === "autos" ? " on" : "")} aria-current={place === "all" && feature === "autos"} onClick={() => { setFeature("autos"); setPlace("all"); }} data-testid="feat-autos"><Icon d={I.autos} />{t(lang, "feat.autos")}</button>
         <button className={"feat" + (place === "all" && feature === "ideas" ? " on" : "")} aria-current={place === "all" && feature === "ideas"} onClick={() => { setFeature("ideas"); setPlace("all"); }} data-testid="feat-ideas"><Icon d={I.ideas} />{t(lang, "feat.ideas")}</button>
         <button className={"feat" + (place === "all" && feature === "food" ? " on" : "")} aria-current={place === "all" && feature === "food"} onClick={() => { setFeature("food"); setPlace("all"); }} data-testid="feat-food"><Icon d={I.food} />{t(lang, "feat.food")}</button>
+        <button className={"feat" + (place === "all" && feature === "screen" ? " on" : "")} aria-current={place === "all" && feature === "screen"} onClick={() => { setFeature("screen"); setPlace("all"); }} data-testid="feat-screen"><Icon d={I.screen} />{t(lang, "feat.screen")}</button>
         <button className={"feat" + (place === "all" && feature === "memory" ? " on" : "")} aria-current={place === "all" && feature === "memory"} onClick={() => { setFeature("memory"); setPlace("all"); }} data-testid="feat-memory"><Icon d={I.memory} />{t(lang, "feat.memory")}</button>
         <button className={"feat" + (place === "all" && feature === "corrections" ? " on" : "")} aria-current={place === "all" && feature === "corrections"} onClick={() => { setFeature("corrections"); setPlace("all"); }} data-testid="feat-corrections"><Icon d={I.corrections} />{t(lang, "feat.corrections")}</button>
         <button className={"feat" + (place === "all" && feature === "strength" ? " on" : "")} aria-current={place === "all" && feature === "strength"} onClick={() => { setFeature("strength"); setPlace("all"); }} data-testid="feat-strength"><Icon d={I.strength} />{t(lang, "feat.strength")}</button>
@@ -334,7 +337,9 @@ export function App() {
             <ActivityScreen lang={lang} />
 ) : place === "all" && feature === "support" ? (
             <SupportScreen lang={lang} onAsk={(text) => { setToChat((c) => ({ text, n: (c?.n ?? 0) + 1 })); setOrg(false); setPlace("chat"); }} />
-) : place === "all" && feature === "food" ? (
+) : place === "all" && feature === "screen" ? (
+        <ScreenHelperPage lang={lang} />
+      ) : place === "all" && feature === "food" ? (
         <FoodScreen lang={lang} />
       ) : place === "all" && feature === "ideas" ? (
         <IdeasScreen lang={lang} />

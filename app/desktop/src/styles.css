@@ -1213,3 +1213,18 @@ tr.on td { background: light-dark(#fbf1d6, rgba(233,185,73,.14)); }
 .fo-goal { display: flex; flex-direction: column; gap: 6px; }
 .fo-goal input, .food details input { width: 6em; }
 .fo-dishes { white-space: pre-wrap; }
+
+/* Screen helper (SC1, SC2) */
+.sc { position: fixed; inset: 0; background: #111; display: flex; flex-direction: column; }
+.sc-pic { position: relative; flex: 1; overflow: auto; cursor: crosshair; touch-action: none; }
+.sc-pic img { width: 100%; display: block; user-select: none; }
+.sc-box { position: absolute; border: 3px solid #e9b949; background: rgba(233,185,73,.15); pointer-events: none; }
+.sc-target { position: absolute; border: 4px solid #e9b949; border-radius: 8px; box-shadow: 0 0 0 9999px rgba(0,0,0,.35); pointer-events: none; animation: sc-pulse 1.2s ease-in-out infinite; }
+.sc-arrow { position: absolute; font-size: 40px; color: #e9b949; pointer-events: none; }
+@keyframes sc-pulse { 50% { border-color: #fff; } }
+@media (prefers-reduced-motion: reduce) { .sc-target { animation: none; } }
+.sc-bar.card { position: sticky; bottom: 0; display: flex; flex-direction: row; flex-wrap: wrap; gap: 8px; align-items: center; border-radius: 0; flex: none; }
+.sc-bar input { flex: 1 1 220px; min-width: 0; height: auto; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); }
+.sc-ans { flex: 1 1 100%; margin: 0; font-size: 16px; }
+.sc-page { display: flex; flex-direction: column; gap: 10px; max-width: 640px; }
+kbd { border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6px; padding: 2px 8px; font-family: inherit; background: var(--card); }

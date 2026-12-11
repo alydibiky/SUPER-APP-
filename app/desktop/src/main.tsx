@@ -9,14 +9,17 @@ import { App } from "./App";
 import { MobileApp } from "./MobileApp";
 import { AskBox } from "./AskBox";
 import { isAskWindow } from "./shortcut";
+import { ScreenHelper } from "./ScreenHelper";
+import { isScreenWindow } from "./screen";
 
 // The phone build (`--mode phone`) and the ?phone preview show the phone app (U5–U7); the small ask box
 // (Ctrl+Alt+Space, Ali's K1 + Q1) is its own window; everything else is the laptop app.
 const phone = import.meta.env.MODE === "phone" || new URLSearchParams(location.search).has("phone");
 const ask = isAskWindow();
+const screen = isScreenWindow(); // SC1/SC2: the screen helper's own full-screen window
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    {ask ? <AskBox /> : phone ? <MobileApp /> : <App />}
+    {screen ? <ScreenHelper /> : ask ? <AskBox /> : phone ? <MobileApp /> : <App />}
   </StrictMode>,
 );

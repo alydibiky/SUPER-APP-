@@ -12,6 +12,8 @@ use crate::ask_box::AskBox;
 use crate::shortcut::{Keys, Registrar, ShortcutDesk, ShortcutView};
 
 pub const ASK: &str = "ask";
+/// The screen helper's keys (SC1).
+pub const SCREEN_KEYS: &str = "ctrl+shift+space";
 
 /// The real Registrar: Windows' global shortcut. Err = another program already holds the keys.
 struct Plugin(AppHandle);
@@ -27,9 +29,10 @@ impl Registrar for Plugin {
 /// The plugin, with one handler: any press of the app's keys opens or hides the ask box.
 pub fn plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
     tauri_plugin_global_shortcut::Builder::new()
-        .with_handler(|app, _sc, ev| {
+        .with_handler(|app, sc, ev| {
             if ev.state == ShortcutState::Pressed {
-                toggle(app);
+                // SC1: Ctrl+Shift+Space = the screen helper; any other of the app's keys = the ask box
+                if SCREEN_KEYS.parse::<tauri_plugin_global_shortcut::Shortcut>().ok().as_ref() == Some(sc) { crate::screen_desk::start(app); } else { toggle(app); }
             }
         })
         .build()
@@ -51,6 +54,11 @@ pub fn setup(app: &tauri::App, recipe: Arc<dyn Fn() -> crate::chat::ChatDesk + S
         .center()
         .visible(false)
         .build();
+    // SC1/SC2: the screen helper's window (hidden; full screen when Ctrl+Shift+Space is pressed) and its keys
+    app.manage(crate::screen_desk::Shot::default());
+    let _ = WebviewWindowBuilder::new(app, crate::screen_desk::WINDOW, WebviewUrl::App("index.html".into()))
+        .title("Super App · Screen helper").decorations(false).always_on_top(true).skip_taskbar(true).maximized(true).visible(false).build();
+    let _ = app.global_shortcut().register(SCREEN_KEYS);
     let desk = ShortcutDesk::start(data.map(|d| d.join("shortcut.json")), Box::new(Plugin(app.handle().clone())));
     app.manage(desk);
     app.manage(TrayLine(Mutex::new(None)));

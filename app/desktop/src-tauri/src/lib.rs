@@ -39,6 +39,7 @@ pub mod learn_desk;
 pub mod auto_desk;
 pub mod ideas_desk;
 pub mod food_desk;
+pub mod screen_desk;
 pub mod chat_exports;
 pub mod speaker_pack;
 pub mod ocr_pack;
@@ -1680,7 +1681,7 @@ pub fn run() {
             excel_folder::excel_view,
             excel_folder::excel_choose,
             excel_folder::excel_open,
-            studio::studio_list, studio::studio_save, studio::studio_load, studio::studio_export, studio::studio_ask, studio::studio_materials, studio::studio_materials_save, studio::studio_export_image, learn_desk::learn, learn_desk::learn_ask, learn_desk::learn_read_photo, auto_desk::automations, auto_desk::auto_ask, ideas_desk::ideas_list, ideas_desk::ideas_add, ideas_desk::ideas_tags, ideas_desk::ideas_delete, ideas_desk::ideas_photo, ideas_desk::ideas_task, ideas_desk::ideas_suggest, food_desk::food, food_desk::food_ask, food_desk::food_look,
+            studio::studio_list, studio::studio_save, studio::studio_load, studio::studio_export, studio::studio_ask, studio::studio_materials, studio::studio_materials_save, studio::studio_export_image, learn_desk::learn, learn_desk::learn_ask, learn_desk::learn_read_photo, auto_desk::automations, auto_desk::auto_ask, ideas_desk::ideas_list, ideas_desk::ideas_add, ideas_desk::ideas_tags, ideas_desk::ideas_delete, ideas_desk::ideas_photo, ideas_desk::ideas_task, ideas_desk::ideas_suggest, food_desk::food, food_desk::food_ask, food_desk::food_look, screen_desk::screen_picture, screen_desk::screen_ask, screen_desk::screen_find, screen_desk::screen_again, screen_desk::screen_close, screen_desk::screen_start,
             gmail_desk::gmail_view, gmail_desk::gmail_tick, gmail_desk::gmail_open, gmail_desk::gmail_save_client, gmail_desk::gmail_connect,
             connections::connections_sending,
             connections::connections_disconnect,

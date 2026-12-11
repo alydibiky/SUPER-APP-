@@ -15,6 +15,8 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "=2.8.0", features = [] }
 
 [dependencies]
+# PNG of the screen helper's picture (SC1/SC2; MIT OR Apache-2.0, the same locked version the tests use)
+image = { version = "=0.25.10", default-features = false, features = ["png"] }
 tauri = { version = "=2.13.0", features = ["tray-icon"] }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
@@ -55,7 +57,7 @@ trash = "=5.4.0"
 
 # Windows' own safe store for the tester's GitHub key (Microsoft's bindings, MIT OR Apache-2.0).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Credentials"] }
+windows-sys = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Credentials", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 # tests only: writes real .xlsx files for the Excel-folder tests (the tools crate's same locked version; MIT OR Apache-2.0)

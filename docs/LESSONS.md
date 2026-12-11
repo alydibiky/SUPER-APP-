@@ -6324,3 +6324,29 @@ tomato (a bug the test found).
 - protein / بروتين
 - shopping list / قايمة المشتريات
 - food table / جدول الأكل (القيم الغذائية)
+
+## Lesson 144 — A helper that points, never clicks (مساعد بيشاور، عمره ما يدوس)
+
+**1. What we built and why.** Like a friend looking over your shoulder: press Ctrl+Shift+Space in any program, the
+app takes a picture of the screen and shows it full screen. Draw a box around an error and ask "what does this mean?"
+(SC1), or ask "where do I click to free space on C:" and it marks the place with an arrow; click it yourself, then
+"Next step" takes a new picture (SC2). The laptop's own Photos model reads the picture; it never clicks for you.
+
+**2. The key code** — the model's box is drawn only if it is a real box inside the picture (`screen_desk.rs`):
+```rust
+let (x, y, bw, bh) = (n("x")?, n("y")?, n("w")?, n("h")?);          // numbers ≥ 0, not NaN
+if bw < 2.0 || bh < 2.0 || x + bw > w as f64 + 1.0 || y + bh > h as f64 + 1.0 { return None; }
+if bw * bh > 0.8 * (w as f64) * (h as f64) { return None; }         // "the whole screen" isn't an answer
+```
+
+**3. Safety.** The picture stays in memory and is dropped when the helper closes; it goes only to the engine on this
+laptop. The helper has no way to click or type. Windows' own capture (GDI) is used, so no new program is installed.
+
+**4. How it looks.** `docs/img/screen_where_light_1280.png`, `screen_ask_dark_390.png`.
+
+**5. Practice.** Open Settings, press Ctrl+Shift+Space, choose "Where do I click?" and ask "turn on night light".
+
+**6. New terms.**
+- screenshot / صورة الشاشة
+- vision model / موديل بيشوف الصور
+- overlay / طبقة فوق الشاشة
