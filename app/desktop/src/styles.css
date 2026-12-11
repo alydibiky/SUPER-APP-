@@ -1191,3 +1191,15 @@ span.wd { cursor: default; }
 .hm-props input { padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; }
 .st-modes { margin-inline-start: 8px; }
 tr.on td { background: light-dark(#fbf1d6, rgba(233,185,73,.14)); }
+
+/* Idea inbox (IB1, IB2) */
+.ideas { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ideas h1 { margin: 0; }
+.ib-box { display: flex; flex-direction: column; gap: 8px; }
+.ib-box textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); resize: vertical; }
+.ib-photo { width: 100%; border-radius: 10px; display: block; }
+.ib-taskform { display: flex; flex-direction: column; gap: 6px; }
+.ib-taskform label { display: flex; flex-direction: column; gap: 3px; }
+.ib-taskform input { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); }
+.ghostchip { opacity: .7; }
+.okline { color: var(--okg); border: 1px solid var(--okg); border-radius: 999px; padding: 1px 8px; align-self: flex-start; }

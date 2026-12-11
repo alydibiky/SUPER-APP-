@@ -265,6 +265,12 @@ def handle(req: dict) -> dict:
             else:
                 e["state"] = "not connected"
         out = {"step": e["state"]}
+    elif cmd == "remind":  # IB2: an idea made into a task: one reminder at Ali's local time (shown by the ticker)
+        at = datetime.fromisoformat(req["at"])
+        at = at if at.tzinfo else utc(at)
+        key = uuid.uuid4().hex[:12]
+        st["reminders"].append({"key": key, "at": at.astimezone(timezone.utc).isoformat(), "text": str(req.get("text", ""))[:300], "from": "idea", "shown": False})
+        out = {"key": key}
     elif cmd == "sent":  # Rust sent (or couldn't send) the email of a step
         a = find(st, req["id"])
         r = next(x for x in a["runs"] if x["id"] == req["run"])

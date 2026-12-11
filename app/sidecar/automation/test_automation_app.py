@@ -203,6 +203,12 @@ class Due(unittest.TestCase):
             self._many(range(base, base + 20), 500)
             print(f"due {name}: 10,000 checks, every run once")
 
+    def test_an_idea_task_reminds_at_cairo_time(self):
+        f = os.path.join(tempfile.mkdtemp(), "a.json")
+        call(f, cmd="remind", at="2026-12-13T10:00:00", text="Visit 6th October plots")  # Cairo local, no zone
+        self.assertEqual(call(f, cmd="due", now=cairo(2026, 12, 13, 9, 59))["reminders"], [])
+        self.assertEqual([r["text"] for r in call(f, cmd="due", now=cairo(2026, 12, 13, 10, 0))["reminders"]], ["Visit 6th October plots"])
+
     def test_reminders_show_once(self):
         f = os.path.join(tempfile.mkdtemp(), "a.json")
         aid = call(f, cmd="save", rule={**RFQ, "do": RFQ["do"][:2]})["id"]
