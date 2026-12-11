@@ -1480,7 +1480,7 @@ pub fn run() {
             }
             // Automations (AU-U1–U5): rules in the app's folder; time rules and reminders checked every minute
             if let Some(script) = auto_desk::find_script(exe_dir.clone()) {
-                app.manage(auto_desk::AutoDesk { python: code_tool::python(), script, file: data.clone().unwrap_or_default().join("automations.json"), lock: std::sync::Mutex::new(()) });
+                app.manage(auto_desk::AutoDesk { python: code_tool::python(), script, file: data.clone().unwrap_or_default().join("automations.json"), lock: std::sync::Mutex::new(()), docs: docs_dir.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| docs_dir.clone()) });
                 auto_desk::start_ticker(app.handle().clone());
             }
             // the Attune link (Ali's AT-U1…U6): rules, ask cards, what waits for the phone to pull

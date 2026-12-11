@@ -6,10 +6,10 @@ import { inTauri } from "./engine";
 
 export interface Step { step: string; [k: string]: unknown }
 export interface Rule { name: string; when: { on: "email" | "file" | "time"; [k: string]: unknown }; do: Step[] }
-export interface RunStep { n: number; step: string; state: "done" | "asks" | "not connected" | "not done (you said no)" | "undone"; line: string }
+export interface RunStep { n: number; step: string; state: string; line: string }
 export interface Run { id: string; at: string; event: string; steps: RunStep[] }
 export interface Automation { id: string; rule: Rule; on: boolean; auto: boolean; runs: Run[]; next?: string }
-export interface State { auto_all: boolean; automations: Automation[]; board: { board: string; title: string }[]; reminders: { at: string; text: string }[]; notes: { text: string }[] }
+export interface State { folders?: string[]; auto_all: boolean; automations: Automation[]; board: { board: string; title: string }[]; reminders: { at: string; text: string }[]; notes: { text: string }[] }
 export interface Dry { problems: string[]; event?: string; lines: string[] }
 export const RISKY = ["send_email", "send_whatsapp", "pay", "delete", "install", "post"];
 
@@ -27,6 +27,7 @@ export const autoAll = (on: boolean) => call<{ state: State }>({ cmd: "auto_all"
 export const autoDelete = (id: string) => call<{ state: State }>({ cmd: "delete", id });
 export const autoRun = (id: string) => call<Run & { state: State }>({ cmd: "run", id });
 export const autoAnswer = (id: string, run: string, n: number, yes: boolean) => call<{ step: string; state: State }>({ cmd: "answer", id, run, n, yes });
+export const autoFolders = (path: string, add: boolean) => call<{ state: State }>({ cmd: "folders", path, add });
 export const autoUndo = (id: string, run: string) => call<{ lines: string[]; state: State }>({ cmd: "undo", id, run });
 export async function autoAsk(msgs: { role: string; content: string }[]): Promise<string> {
   if (inTauri()) return invoke<string>("auto_ask", { msgs });
@@ -41,7 +42,7 @@ export function ruleMessages(text: string, last?: { answer: string; problems: st
  "do":[steps in order, each one of:
   {"step":"add_to_board","board":"<name>"}, {"step":"extract","fields":[..]}, {"step":"remind","in":"2 days"|"3 working days"|"4 hours"|"30 minutes","text":"..."},
   {"step":"note","text":"..."}, {"step":"summarize"}, {"step":"save_file","folder":"..."},
-  {"step":"send_email","to":"...","asks_ali":true}, {"step":"send_whatsapp","to":"...","asks_ali":true}, {"step":"pay","amount":"...","asks_ali":true},
+  {"step":"send_email","to":"...","subject":"<optional>","text":"<the whole email>","asks_ali":true}, {"step":"send_whatsapp","to":"...","asks_ali":true}, {"step":"pay","amount":"...","asks_ali":true},
   {"step":"delete","what":"...","asks_ali":true}, {"step":"install","what":"...","asks_ali":true}, {"step":"post","where":"...","asks_ali":true}]}
 Sending, paying, deleting, installing and posting always have "asks_ali": true. Egypt's weekend is Friday and Saturday.`;
   const m = [{ role: "system", content: sys }, { role: "user", content: text.trim() }];
@@ -77,6 +78,7 @@ function preview(req: Record<string, unknown>): unknown {
       return { ...r, ...st() };
     }
     case "answer": { const r = find().runs.find((x) => x.id === req.run)!; const s = r.steps.find((x) => x.n === req.n)!; s.state = req.yes ? "not connected" : "not done (you said no)"; return { step: s.state, ...st() }; }
+    case "folders": { const f = (pv.folders ??= []); const p = String(req.path); if (req.add) { if (!f.includes(p)) f.push(p); } else pv.folders = f.filter((x) => x !== p); return st(); }
     case "undo": { const r = find().runs.find((x) => x.id === req.run)!; const lines: string[] = []; for (const s of [...r.steps].reverse()) if (s.state === "done") { s.state = "undone"; lines.push(`Undid step ${s.n}: ${s.line}`); } pv.board.pop(); pv.reminders.pop(); return { lines, ...st() }; }
     default: return null;
   }

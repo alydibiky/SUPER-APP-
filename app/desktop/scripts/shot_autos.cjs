@@ -39,11 +39,15 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   const runs = clean(await page.getByTestId("au-runs-" + id).innerText());
   if (!runs.includes("✓ Add") || !runs.includes("? Ask you first")) fail(`${tag}: run ${runs}`);
   await page.getByTestId("au-yesstep-3").click();
-  await page.waitForFunction(() => /isn't connected yet/.test(document.querySelector('[data-testid="au-msg"]')?.textContent ?? ""));
+  await page.waitForFunction(() => /isn't switched on yet/.test(document.querySelector('[data-testid="au-msg"]')?.textContent ?? ""));
   if (await sideways(page)) fail(`${tag}: card scrolls sideways`);
   await card.screenshot({ path: `${out}/autos_card_${tag}.png` });
   await page.locator('[data-testid^="au-undo-"]').first().click();
   await page.waitForFunction(() => /Undid step 2/.test(document.querySelector('[data-testid="au-msg"]')?.textContent ?? ""));
+  // AE2: watch a folder
+  await page.getByTestId("au-folder").fill("C:\\Users\\Ali\\Downloads");
+  await page.getByTestId("au-folder-add").click();
+  if (!(await page.getByTestId("au-folders").innerText()).includes("Downloads")) fail(`${tag}: folder not watched`);
   // this automation does everything: asks twice
   await page.getByTestId("au-self-" + id).click(); // it asks first, so it is not ticked yet
   await page.getByTestId("au-twice").waitFor();

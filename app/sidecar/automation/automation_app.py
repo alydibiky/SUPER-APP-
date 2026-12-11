@@ -27,8 +27,10 @@ import automation as A  # noqa: E402
 
 TZ = ZoneInfo("Africa/Cairo")
 MAX_RUNS = 50  # runs kept per automation (newest)
-# the risky steps the app can really do today (others are logged "not connected yet", never pretended)
+# the risky steps the app can really do now (Rust says, e.g. "send_email" while Gmail sending is allowed); others are
+# logged "not connected yet", never pretended. An email goes out only from Rust, after the approval, for that exact text.
 CONNECTED: set[str] = set()
+SEND_STATE = "to_send"
 
 
 def clock() -> A.Clock:
@@ -106,6 +108,29 @@ def decides(st: dict, a: dict) -> str:
     return "auto" if st["auto_all"] or a.get("auto") else "ali"
 
 
+def mail_of(s: dict, ev: dict) -> dict:
+    """The exact email a send step sends (shown to Ali before his yes)."""
+    subj = s.get("subject") or (f"Re: {ev['subject']}" if ev.get("on") == "email" and ev.get("subject") else A.title(ev))
+    return {"to": [s["to"]], "subject": subj, "text": s.get("text", "")}
+
+
+def copy_in(src: str, docs: str, folder: str) -> str:
+    """AE2 save_file: a copy of the new file into Documents/Super App/<folder> (never over a file); returns its path."""
+    import shutil
+    safe = "".join(ch for ch in folder if ch not in '<>:"|?*').replace("..", "").strip(" ./\\") or "From automations"
+    dest_dir = os.path.join(docs, "Super App", safe)
+    os.makedirs(dest_dir, exist_ok=True)
+    base, ext = os.path.splitext(os.path.basename(src))
+    dest, k = os.path.join(dest_dir, base + ext), 2
+    while os.path.exists(dest):
+        dest, k = os.path.join(dest_dir, f"{base} ({k}){ext}"), k + 1
+    shutil.copy2(src, dest)
+    return dest
+
+
+DOCS = ""
+
+
 def do_step(st: dict, a: dict, s: dict, ev: dict, when: datetime | None) -> dict:
     """Do one safe step inside the app; returns what Undo needs."""
     n = s["step"]
@@ -114,6 +139,10 @@ def do_step(st: dict, a: dict, s: dict, ev: dict, when: datetime | None) -> dict
         st["board"].append({"key": key, "board": s["board"], "title": A.title(ev), "from": a["id"]})
     elif n == "remind":
         st["reminders"].append({"key": key, "at": utc(when).isoformat(), "text": s["text"], "from": a["id"], "shown": False})
+    elif n == "save_file" and ev.get("on") == "file" and ev.get("path") and DOCS and os.path.isfile(ev["path"]):
+        dest = copy_in(ev["path"], DOCS, s.get("folder", ""))
+        st["notes"].append({"key": key, "text": f"Saved “{ev['name']}” in {dest}", "from": a["id"]})
+        return {"key": key, "where": "notes", "file": dest}
     elif n in ("note", "extract", "summarize", "save_file"):
         text = {"note": s.get("text", ""), "extract": f"Read {', '.join(s.get('fields', []))} from “{A.title(ev)}”",
                 "summarize": f"Summarize “{A.title(ev)}”", "save_file": f"Save “{A.title(ev)}” in {s.get('folder')}"}[n]
@@ -123,6 +152,8 @@ def do_step(st: dict, a: dict, s: dict, ev: dict, when: datetime | None) -> dict
 
 def undo_step(st: dict, e: dict) -> None:
     u = e.get("undo") or {}
+    if u.get("file") and os.path.isfile(u["file"]):
+        os.remove(u["file"])  # the app's own copy (the file it copied from is never touched)
     lst = st.get(u.get("where", ""), [])
     st[u.get("where", "notes")] = [x for x in lst if x.get("key") != u.get("key")]
 
@@ -140,6 +171,9 @@ def run_one(st: dict, a: dict, ev: dict, now_utc: datetime, c: A.Clock, yes: set
         return {"at": now_utc.isoformat(), "event": event_line(ev), "steps": [], "skipped": A.applies(a["rule"], ev)}
     for i, s in enumerate(a["rule"]["do"], 1):
         line = A.describe(s, ev, c)
+        if s["step"] == "send_email":
+            m = mail_of(s, ev)
+            line += f" — “{m['subject']}”: {m['text'][:140]}" if m["text"] else " (no text written yet)"
         if s["step"] in A.ASKS:
             allowed = who == "auto" or (yes is not None and i in yes)
             if not allowed:
@@ -147,6 +181,13 @@ def run_one(st: dict, a: dict, ev: dict, now_utc: datetime, c: A.Clock, yes: set
                 continue
             if s["step"] not in CONNECTED:
                 log.append({"n": i, "step": s["step"], "state": "not connected", "line": line})
+                continue
+            if s["step"] == "send_email":
+                m = mail_of(s, ev)
+                if not m["text"].strip():
+                    log.append({"n": i, "step": s["step"], "state": "needs text", "line": line})
+                    continue
+                log.append({"n": i, "step": s["step"], "state": SEND_STATE, "line": line, "mail": m, "by": who})
                 continue
         when = c.later(ev["at"], s["in"]) if s["step"] == "remind" else None
         log.append({"n": i, "step": s["step"], "state": "done", "line": line, "undo": do_step(st, a, s, ev, when)})
@@ -156,6 +197,10 @@ def run_one(st: dict, a: dict, ev: dict, now_utc: datetime, c: A.Clock, yes: set
 
 
 def handle(req: dict) -> dict:
+    global DOCS
+    CONNECTED.clear()
+    CONNECTED.update(x for x in req.get("connected", []) if x in A.ASKS)
+    DOCS = req.get("docs") or ""
     now = datetime.fromisoformat(req["now"]) if req.get("now") else datetime.now(timezone.utc)
     nl = local(now)
     cmd = req.get("cmd")
@@ -208,8 +253,49 @@ def handle(req: dict) -> dict:
         r = next(x for x in a["runs"] if x["id"] == req["run"])
         e = next(x for x in r["steps"] if x["n"] == req["n"])
         if e["state"] == "asks":
-            e["state"] = ("not connected" if e["step"] not in CONNECTED else "done") if req.get("yes") else "not done (you said no)"
+            s_ = a["rule"]["do"][e["n"] - 1]
+            if not req.get("yes"):
+                e["state"] = "not done (you said no)"
+            elif e["step"] not in CONNECTED:
+                e["state"] = "not connected"
+            elif e["step"] == "send_email":
+                ev_ = {"on": "email", "subject": r["event"]}
+                m = mail_of(s_, ev_)
+                e.update({"state": SEND_STATE, "mail": m, "by": "ali"} if m["text"].strip() else {"state": "needs text"})
+            else:
+                e["state"] = "not connected"
         out = {"step": e["state"]}
+    elif cmd == "sent":  # Rust sent (or couldn't send) the email of a step
+        a = find(st, req["id"])
+        r = next(x for x in a["runs"] if x["id"] == req["run"])
+        e = next(x for x in r["steps"] if x["n"] == req["n"])
+        if e["state"] == SEND_STATE:
+            e["state"] = "done" if req.get("ok") else f"not sent: {req.get('why') or 'error'}"
+        out = {"step": e["state"]}
+    elif cmd == "events":  # AE1: new emails (read once, for the support board and here)
+        ran = []
+        seen = st.setdefault("seen_mail", [])
+        for ev in req.get("events") or []:
+            if ev.get("id"):  # Gmail gives the newest emails each time: each one starts automations once
+                if ev["id"] in seen:
+                    continue
+                seen.append(ev["id"])
+                del seen[:-2000]
+            e2 = {"on": "email", "from": ev.get("from", ""), "subject": ev.get("subject", ""), "at": local(datetime.fromisoformat(ev["at"])) if ev.get("at") else nl}
+            for a in st["automations"]:
+                if a.get("on") and a["rule"]["when"]["on"] == "email" and not A.applies(a["rule"], e2):
+                    ran.append({"id": a["id"], "run": run_one(st, a, e2, now, c)})
+        out = {"ran": ran}
+    elif cmd == "folders":  # AE2: the folders watched for new files (a new folder's files today are not "new")
+        folder = os.path.abspath(req.get("path") or "")
+        if req.get("add"):
+            if not os.path.isdir(folder):
+                return {"refused": "not_a_folder"}
+            if folder not in [f["path"] for f in st.setdefault("folders", [])]:
+                st["folders"].append({"path": folder, "seen": sorted(os.listdir(folder))[:5000]})
+        else:
+            st["folders"] = [f for f in st.get("folders", []) if f["path"] != folder]
+        out = {}
     elif cmd == "undo":
         a = find(st, req["id"])
         r = next(x for x in a["runs"] if x["id"] == req["run"])
@@ -221,6 +307,18 @@ def handle(req: dict) -> dict:
                 ev = {"on": "time", "at": local(datetime.fromisoformat(a["next"]))}
                 ran.append({"id": a["id"], "run": run_one(st, a, ev, now, c)})
                 a["next"] = utc(c.next_time(a["rule"]["when"], max(ev["at"], nl))).isoformat()
+        for f in st.get("folders", []):  # AE2: files that appeared since the last look
+            try:
+                names = sorted(n for n in os.listdir(f["path"]) if os.path.isfile(os.path.join(f["path"], n)))
+            except OSError:
+                continue
+            new = [n for n in names if n not in set(f["seen"]) and not n.endswith((".tmp", ".crdownload", ".part"))]
+            f["seen"] = names[:5000]
+            for n in new:
+                ev = {"on": "file", "name": n, "path": os.path.join(f["path"], n), "at": nl}
+                for a in st["automations"]:
+                    if a.get("on") and a["rule"]["when"]["on"] == "file" and not A.applies(a["rule"], ev):
+                        ran.append({"id": a["id"], "run": run_one(st, a, ev, now, c)})
         show = [r for r in st["reminders"] if not r["shown"] and datetime.fromisoformat(r["at"]) <= now]
         for r in show:
             r["shown"] = True
@@ -228,7 +326,8 @@ def handle(req: dict) -> dict:
     else:
         return {"refused": "bad_cmd"}
     save(path, st)
-    out["state"] = {"auto_all": st["auto_all"], "automations": st["automations"], "board": st["board"][-50:],
+    out["today"] = nl.date().isoformat()  # Ali's day (Cairo), for the sending record
+    out["state"] = {"folders": [f["path"] for f in st.get("folders", [])], "auto_all": st["auto_all"], "automations": st["automations"], "board": st["board"][-50:],
                     "reminders": [r for r in st["reminders"] if not r["shown"]][-50:], "notes": st["notes"][-50:]}
     return out
 

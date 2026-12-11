@@ -83,17 +83,64 @@ class Lifecycle(unittest.TestCase):
         r3 = call(self.f, cmd="run", id=aid, event={**ev, "subject": "lunch?"})
         self.assertEqual(r3["steps"], [])
 
-    def test_a_sent_step_cant_be_undone(self):
-        P.CONNECTED.add("send_email")
-        try:
-            aid = call(self.f, cmd="save", rule=RFQ)["id"]
-            call(self.f, cmd="auto", id=aid, on=True)
-            ev = {"on": "email", "from": "a@deltasteel.com", "subject": "RFQ", "at": cairo(2026, 12, 10, 9, 0)}
-            r = call(self.f, cmd="run", id=aid, event=ev)
-            self.assertEqual(r["steps"][2]["state"], "done")
-            self.assertIn("Can't undo step 3 (send_email): it already left the laptop", call(self.f, cmd="undo", id=aid, run=r["id"])["lines"])
-        finally:
-            P.CONNECTED.discard("send_email")
+    def test_sending_needs_the_yes_the_text_and_the_connection(self):
+        rule = {**RFQ, "do": RFQ["do"][:2] + [{"step": "send_email", "to": "samir@deltasteel.com", "asks_ali": True,
+                                              "text": "Thank you, we will send the quote today."}]}
+        aid = call(self.f, cmd="save", rule=rule)["id"]
+        ev = {"on": "email", "from": "s@deltasteel.com", "subject": "RFQ 350 t", "at": cairo(2026, 12, 10, 9, 0)}
+        # connected, but nobody said yes yet → it asks, showing the exact email
+        r = call(self.f, cmd="run", id=aid, event=ev, connected=["send_email"])
+        self.assertEqual(r["steps"][2]["state"], "asks")
+        self.assertIn("“Re: RFQ 350 t”: Thank you, we will send the quote today.", r["steps"][2]["line"])
+        # yes → handed to the laptop to send (Rust), with that exact email; sent → done; Undo says it can't unsend
+        self.assertEqual(call(self.f, cmd="answer", id=aid, run=r["id"], n=3, yes=True, connected=["send_email"])["step"], "to_send")
+        st = call(self.f, cmd="view")["state"]
+        e = st["automations"][0]["runs"][0]["steps"][2]
+        self.assertEqual(e["mail"], {"to": ["samir@deltasteel.com"], "subject": "Re: (sample)" if False else e["mail"]["subject"], "text": "Thank you, we will send the quote today."})
+        self.assertEqual(call(self.f, cmd="sent", id=aid, run=r["id"], n=3, ok=True)["step"], "done")
+        self.assertIn("Can't undo step 3 (send_email): it already left the laptop", call(self.f, cmd="undo", id=aid, run=r["id"])["lines"])
+        # "Do everything" for this automation: straight to sending, never without the connection
+        call(self.f, cmd="auto", id=aid, on=True)
+        self.assertEqual(call(self.f, cmd="run", id=aid, event=ev, connected=["send_email"])["steps"][2]["state"], "to_send")
+        self.assertEqual(call(self.f, cmd="run", id=aid, event=ev)["steps"][2]["state"], "not connected")
+        # an email step with no text is never sent
+        bare = call(self.f, cmd="save", rule=RFQ)["id"]
+        call(self.f, cmd="auto", id=bare, on=True)
+        self.assertEqual(call(self.f, cmd="run", id=bare, event=ev, connected=["send_email"])["steps"][2]["state"], "needs text")
+
+    def test_new_emails_start_matching_automations(self):
+        aid = call(self.f, cmd="save", rule={**RFQ, "do": RFQ["do"][:1]})["id"]
+        evs = [{"from": "s@deltasteel.com", "subject": "RFQ 120 t", "at": cairo(2026, 12, 10, 9, 0)}, {"from": "x@y.com", "subject": "lunch"}]
+        self.assertEqual(call(self.f, cmd="events", events=evs)["ran"], [])  # switched off: nothing
+        call(self.f, cmd="switch", id=aid, on=True)
+        ran = call(self.f, cmd="events", events=evs)["ran"]
+        self.assertEqual([x["id"] for x in ran], [aid])
+        self.assertEqual(call(self.f, cmd="view")["state"]["board"][-1]["title"], "RFQ 120 t")
+        # Gmail gives the newest emails every time: an email with an id starts automations once only
+        evs2 = [{**evs[0], "id": "m1"}]
+        self.assertEqual(len(call(self.f, cmd="events", events=evs2)["ran"]), 1)
+        self.assertEqual(call(self.f, cmd="events", events=evs2)["ran"], [])
+
+    def test_watched_folder_copies_new_files_only(self):
+        d = tempfile.mkdtemp(); docs = tempfile.mkdtemp()
+        open(os.path.join(d, "old invoice.pdf"), "w").write("old")
+        rule = {"name": "Invoices", "when": {"on": "file", "name_has": ["invoice", "فاتورة"]}, "do": [{"step": "save_file", "folder": "Invoices"}]}
+        aid = call(self.f, cmd="save", rule=rule)["id"]
+        call(self.f, cmd="switch", id=aid, on=True)
+        self.assertFalse(P.run({"file": self.f, "cmd": "folders", "add": True, "path": os.path.join(d, "nope")})["ok"])
+        call(self.f, cmd="folders", add=True, path=d)
+        self.assertEqual(call(self.f, cmd="due", docs=docs)["ran"], [])  # the file already there isn't new
+        open(os.path.join(d, "فاتورة ديسمبر.pdf"), "w").write("new")
+        open(os.path.join(d, "photo.jpg"), "w").write("x")
+        open(os.path.join(d, "invoice.pdf.crdownload"), "w").write("half")
+        ran = call(self.f, cmd="due", docs=docs)["ran"]
+        self.assertEqual(len(ran), 1)
+        copy = os.path.join(docs, "Super App", "Invoices", "فاتورة ديسمبر.pdf")
+        self.assertEqual(open(copy).read(), "new")
+        self.assertEqual(call(self.f, cmd="due", docs=docs)["ran"], [])  # once only
+        call(self.f, cmd="undo", id=aid, run=ran[0]["run"]["id"])
+        self.assertFalse(os.path.exists(copy))  # Undo removes the app's own copy…
+        self.assertTrue(os.path.exists(os.path.join(d, "فاتورة ديسمبر.pdf")))  # …never the file it copied from
 
 
 def model_times(every: str, at: str, start: datetime, end: datetime) -> list[datetime]:

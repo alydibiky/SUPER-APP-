@@ -6250,3 +6250,46 @@ is the last working day of January 2027?
 - dry run / تجربة على الناشف (من غير ما يعمل حاجة)
 - working day / يوم شغل
 - undo log / سجل التراجع
+
+## Lesson 142 — Letters, files and a home plan that adds up (جوابات وملفات ورسمة بيت حساباتها مظبوطة)
+
+**1. What we built and why.** Two things. First, Automations now notice the world by themselves: every 5 minutes new
+Gmail emails are read (only if reading is allowed) and each email starts the matching automations once; folders you
+pick are checked every minute and only files that *arrive* count (like a secretary who reads the new post, not the old
+pile). An email step now carries its exact text; with your yes (or "Do everything") it goes out through the same
+Connections approval and Gmail path as the support helper, and the log says sent, or exactly why not. Second, the
+whole home's first step: Design → Whole home, where you draw walls and rooms like AutoCAD (snap to 10 mm, corners,
+straight lines, "4500 Enter"), add doors and windows, click anything to change it, and every area is worked out by code.
+
+**2. The key code** — the overlap check that the test proved weak and that now is exact (`src/home/plan.ts`):
+```ts
+// cut both rooms by every corner's x and y line; a piece whose middle is inside both = shared floor
+const xs = [...new Set([...a, ...b].map((q) => q[0]))].sort((x, y) => x - y);
+const ys = [...new Set([...a, ...b].map((q) => q[1]))].sort((x, y) => x - y);
+for (let i = 1; i < xs.length; i++) for (let j = 1; j < ys.length; j++) {
+  const c: Pt = [(xs[i - 1] + xs[i]) / 2, (ys[j - 1] + ys[j]) / 2];
+  if (inside(c, a) && inside(c, b)) return true;
+}
+```
+- Before, a room pushed 100 mm into its neighbour along a shared side wasn't noticed: no corner was strictly inside.
+
+**3. Safety.** An email is sent only after the approval for *that exact email* (Connections), only while sending is
+allowed in Settings, and never when its text is empty. Gmail gives the newest emails each time; each email id starts
+automations once. A copied file never overwrites another, Undo removes only the app's own copy, never your file.
+
+**4. How it looks.** `docs/img/home_plan_light_1280.png`, `home_edit_light_1280.png`, `autos_card_light_1280.png`.
+```
+ Gmail (every 5 min) ─▶ new emails (once each) ─┐
+ watched folders (every minute) ─▶ new files ───┼─▶ matching automations ─▶ safe steps done
+ clock (every minute) ─▶ time rules ─────────────┘                        └─▶ email: your yes ─▶ Connections ─▶ Gmail
+```
+
+**5. Practice.** In Whole home, draw a 3 × 2 m room next to the flat by typing 3000, 2000, 3000 and closing it. What
+is the new total? (126.00 m².)
+
+**6. New terms.**
+- trigger / المُحفّز
+- watched folder / فولدر متراقب
+- approval / موافقة
+- snap / الالتصاق (النقطة بتمسك في أقرب ركن)
+- overlap / تداخل

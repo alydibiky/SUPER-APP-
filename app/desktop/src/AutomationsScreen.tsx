@@ -5,7 +5,7 @@
 // asked twice, AU-U4). Each automation shows its runs step by step with one Undo (AU-U5).
 import { useEffect, useState } from "react";
 import { t, type Lang } from "./i18n";
-import { autoAnswer, autoAsk, autoDelete, autoDry, autoRun, autoSave, autoSelf, autoSwitch, autoUndo, autoView, RISKY, ruleMessages, type Automation, type Dry, type Rule, type State } from "./auto";
+import { autoAnswer, autoAsk, autoFolders, autoDelete, autoDry, autoRun, autoSave, autoSelf, autoSwitch, autoUndo, autoView, RISKY, ruleMessages, type Automation, type Dry, type Rule, type State } from "./auto";
 import { firstJson } from "./learn";
 
 function whenText(lang: Lang, r: Rule): string {
@@ -69,9 +69,11 @@ function Card({ lang, a, onState, onMsg }: { lang: Lang; a: Automation; onState:
               <p className="small mute">{r.event}</p>
               <ul>{r.steps.map((s) => (
                 <li key={s.n} className={"au-step s-" + s.state.replace(/[^a-z]+/g, "-")}>
-                  <span>{s.state === "done" ? "✓" : s.state === "undone" ? "↶" : s.state === "asks" ? "?" : "–"} {s.line}</span>
+                  <span>{s.state === "done" ? "✓" : s.state === "undone" ? "↶" : s.state === "asks" ? "?" : s.state === "to_send" ? "…" : "–"} {s.line}</span>
                   {s.state === "asks" && <span className="row"><button className="gold mini" onClick={async () => { const x = await autoAnswer(a.id, r.id, s.n, true); onState(x.state); if (x.step === "not connected") onMsg(t(lang, "au.notConnected")); }} data-testid={"au-yesstep-" + s.n}>{t(lang, "au.yesDo")}</button><button className="ghost mini" onClick={async () => onState((await autoAnswer(a.id, r.id, s.n, false)).state)}>{t(lang, "au.no")}</button></span>}
                   {s.state === "not connected" && <small className="mute"> · {t(lang, "au.notConnectedShort")}</small>}
+                  {s.state === "needs text" && <small className="warn"> · {t(lang, "au.needsText")}</small>}
+                  {s.state.startsWith("not sent") && <small className="warn"> · {s.state}</small>}
                 </li>))}</ul>
               {r.steps.some((s) => s.state === "done") && <button className="ghost mini" onClick={async () => { const u = await autoUndo(a.id, r.id); onState(u.state); onMsg(u.lines.join(" · ")); }} data-testid={"au-undo-" + r.id}>↶ {t(lang, "au.undo")}</button>}
             </div>
@@ -79,6 +81,21 @@ function Card({ lang, a, onState, onMsg }: { lang: Lang; a: Automation; onState:
         </details>
       )}
     </article>
+  );
+}
+
+/** AE2: the folders watched for new files (a file already there when the folder is added doesn't count). */
+function Folders({ lang, st, onState, onMsg }: { lang: Lang; st: State; onState: (s: State) => void; onMsg: (m: string) => void }) {
+  const [p, setP] = useState("");
+  const add = async (path: string) => { try { onState((await autoFolders(path, true)).state); setP(""); } catch (e) { onMsg(String(e) === "not_a_folder" ? t(lang, "au.notFolder") : String(e)); } };
+  return (
+    <div className="card au-folders" data-testid="au-folders">
+      <b>{t(lang, "au.foldersTitle")}</b>
+      <p className="small mute">{t(lang, "au.foldersHint")}</p>
+      {(st.folders ?? []).map((f) => <div key={f} className="row"><span className="mono small" dir="ltr">📁 {f}</span><span className="grow" /><button className="ghost mini" onClick={async () => onState((await autoFolders(f, false)).state)}>{t(lang, "au.stopWatching")}</button></div>)}
+      <div className="st-say"><input value={p} onChange={(e) => setP(e.target.value)} placeholder="C:\\Users\\Ali\\Downloads" aria-label={t(lang, "au.foldersTitle")} dir="ltr" data-testid="au-folder" />
+        <button className="ghost" disabled={!p.trim()} onClick={() => void add(p.trim())} data-testid="au-folder-add">{t(lang, "au.watch")}</button></div>
+    </div>
   );
 }
 
@@ -130,6 +147,7 @@ export function AutomationsScreen({ lang }: { lang: Lang }) {
         {st?.automations.map((a) => <Card key={a.id} lang={lang} a={a} onState={setSt} onMsg={setMsg} />)}
         {st && st.automations.length === 0 && !draft && <p className="mute small">{t(lang, "au.none")}</p>}
       </div>
+      {st && <Folders lang={lang} st={st} onState={setSt} onMsg={setMsg} />}
       {st && (st.reminders.length > 0 || st.board.length > 0) && (
         <div className="card small" data-testid="au-made"><b>{t(lang, "au.made")}</b>
           {st.board.map((b, i) => <div key={"b" + i}>📋 {b.board}: {b.title}</div>)}
