@@ -200,6 +200,8 @@ pub struct ToolBox {
     pub assistant_edit: std::sync::Mutex<Option<crate::assistants_store::Assistant>>,
     /// X1–X5: Excel files in the OneDrive folder on the laptop (read only; offered only when the folder exists).
     pub excel: Option<std::sync::Arc<crate::excel_folder::ExcelFolder>>,
+    /// MC1: outside tools through MCP (only the ones Ali OK'd are offered; every step goes through the action gate).
+    pub mcp: Option<std::sync::Arc<crate::mcp_desk::McpDesk>>,
 }
 
 impl ToolBox {
@@ -207,6 +209,7 @@ impl ToolBox {
     pub fn specs(&self) -> Vec<ToolSpec> {
         let mut v = vec![];
         if self.code.is_some() { v.push(crate::code_tool::spec()); }
+        if let Some(m) = &self.mcp { if let Some(sp) = mcp_spec(&m.offered()) { v.push(sp); } }
         if let Some(f) = &self.files { v.push(crate::file_tool::spec(&crate::file_tool::templates(&f.templates))); }
         if self.own.is_some() { v.push(crate::own_tool::spec()); }
         if let Some(f) = self.excel.as_ref().and_then(|e| e.folder()) { v.push(crate::excel_folder::spec(&f.display().to_string())); }
@@ -272,6 +275,28 @@ impl ToolBox {
         let s = |k: &str| args.get(k).and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
         let q = |why: &str, purpose: String, facts: Vec<[String; 3]>| CodeAsk { id: 0, why: why.into(), purpose, code: String::new(), files: vec![], money: vec![], facts };
         match c.name.as_str() {
+            "outside_tool" if self.mcp.is_some() => {
+                let m = self.mcp.as_ref().unwrap();
+                let (server, tool) = (s("tool_id"), s("action"));
+                let a = args.get("args").cloned().filter(|a| a.is_object()).unwrap_or(json!({}));
+                let name = m.list().into_iter().find(|x| x.id == server).map(|x| x.spec.name).unwrap_or_else(|| server.clone());
+                let mut n = ToolNote { tool: "outside_tool".into(), input: format!("{name} · {tool}"), ..Default::default() };
+                let r = m.run(&server, &tool, &a, &mut |step, kind| ask(CodeAsk { id: 0, why: "mcp".into(), purpose: format!("{name} · {}", step.tool),
+                    code: serde_json::to_string_pretty(&step.args).unwrap_or_default(), files: vec![], money: vec![], facts: vec![[format!("{kind:?}").to_lowercase(), name.clone(), step.tool.clone()]] }));
+                let out = match r {
+                    crate::mcp_desk::Ran::Done { text, failed } => { n.ok = !failed; n.output = if failed { "tool_failed".into() } else { "done".into() }; ToolOut::ok(json!({ "tool": name, "action": tool, "failed": failed, "result": text })) }
+                    crate::mcp_desk::Ran::Refused(why) => { n.output = format!("refused:{why}"); ToolOut::err(&format!("not run ({why}). {}", match why {
+                        "ali_said_no" => "Ali tapped No: don't try it again; tell him it wasn't done.",
+                        "read_only" => "This tool is connected for reading only; Ali can allow changes in Settings → Outside tools.",
+                        "not_connected" => "This tool is off; Ali can turn it on in Settings → Outside tools.",
+                        "unknown_action" => "Use only the tool_id and action names listed in this tool's description.",
+                        "payments_never" | "passwords_never" => "The app never does this through an outside tool.",
+                        _ => "Tell Ali." })) }
+                    crate::mcp_desk::Ran::Failed(e) => { n.output = "failed".into(); ToolOut::err(&format!("the tool didn't answer: {e}. Tell Ali; it may need Settings → Outside tools → Check again.")) }
+                };
+                *note = Some(n);
+                out
+            }
             "remember" if self.memory.is_some() => {
                 let (group, text) = (s("group"), s("text"));
                 // only a fact that would really be saved new is asked about (secrets, repeats: no question)
@@ -559,4 +584,20 @@ pub fn check_message(unknown: &[String]) -> String {
 pub fn fix_of(reply: &str) -> Option<String> {
     let t = reply.trim().trim_matches(|c: char| c == '.' || c == '!' || c == '`' || c == '"').trim();
     if t.is_empty() || t.eq_ignore_ascii_case("ok") || t == "تمام" { None } else { Some(reply.trim().to_string()) }
+}
+
+/// MC1: one chat tool for every outside action Ali OK'd; its description lists them (tool_id · action: what it does).
+pub fn mcp_spec(offered: &[(String, String, crate::mcp_desk::ToolInfo)]) -> Option<ToolSpec> {
+    if offered.is_empty() { return None; }
+    let mut list = String::new();
+    for (id, name, t) in offered.iter().take(80) {
+        let d: String = t.description.chars().take(160).collect();
+        let props: Vec<String> = t.schema.get("properties").and_then(|p| p.as_object()).map(|o| o.keys().take(8).cloned().collect()).unwrap_or_default();
+        list.push_str(&format!("\n- tool_id \"{id}\" ({name}), action \"{}\"{}: {d}", t.name, if props.is_empty() { String::new() } else { format!(" (args: {})", props.join(", ")) }));
+    }
+    Some(ToolSpec { name: "outside_tool".into(), description: format!("Use one of Ali's connected outside tools (MCP). Reading runs at once; anything that changes something shows Ali a card and runs only if he taps Allow. Never payments or passwords. Say which tool the answer came from. Available:{list}"), parameters: json!({
+        "type": "object",
+        "properties": { "tool_id": { "type": "string" }, "action": { "type": "string" }, "args": { "type": "object", "description": "The action's arguments" } },
+        "required": ["tool_id", "action"]
+    }) })
 }

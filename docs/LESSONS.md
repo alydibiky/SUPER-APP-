@@ -6386,3 +6386,43 @@ the phone, through the paired, encrypted link.
 - offline / من غير نت
 - timestamp / ختم الوقت
 - idempotent / لو اتبعت مرتين ما يحصلش حاجة زيادة
+
+## Lesson 146 — Outside tools with a doorman (أدوات برّه وعليها بوّاب)
+
+**1. What we built and why.** Think of a building doorman (بوّاب): visitors may look around the lobby freely, but
+anyone who wants to move furniture needs the owner's OK, every time. MC1 lets the app's AI use outside tools like
+Notion or GitHub through **MCP** (Model Context Protocol / بروتوكول بيخلي الذكاء الاصطناعي يكلّم الأدوات). When
+you add a tool, the app starts it, reads the list of everything it can do, and sorts each action into "Reads (free)",
+"Asks you first" or "Never". Nothing runs until you choose "OK: reading only" or "OK: reading + changes (each asks)".
+
+**2. The key code** — every step the AI wants goes through the one gate (`mcp_desk.rs`, `run`):
+```rust
+let Some(step) = self.step(server, tool, args) else { return Ran::Refused("unknown_action") }; // only listed actions
+match self.check(&step) {                                   // action_gate.rs decides, and logs it
+    Verdict::Refuse { why } => return Ran::Refused(why),    // off, read-only, payments, passwords, stopped
+    Verdict::Allow => {}                                    // reading: runs at once
+    Verdict::Ask { kind, .. } => {
+        if !ask(&step, kind) { return Ran::Refused("ali_said_no"); }  // the Allow-once card in the chat
+        self.state.lock().unwrap().1.press_allow(&step)?;   // the tap is for THIS exact step
+    }
+}
+self.state.lock().unwrap().1.may_run(&step)?;               // used once, right before it runs
+```
+
+**3. Safety.** The key (token) goes to Windows Credential Manager, never into `mcp.json`, never to the AI; a key typed
+into the command box is refused. A tool's own labels can only make a step stricter. If a tool later shows new
+actions on "Check again", it goes off until you OK it again. "Stop all outside tools now" survives a restart (a bug
+the test found and fixed). The test found one mistake of mine too: I expected an action named "whoami" to be
+reading, but the rule says a name that doesn't say what it does asks first, so the test was corrected and the rule kept.
+
+**4. How it looks.** `docs/img/mcp_ok_dark_1280.png` (the OK, with what it may do), `mcp_chat_light_390.png`
+(the Allow-once card), `mcp_add_light_1280.png`.
+
+**5. Practice.** Add Notion with your integration key, choose "OK: reading only", then ask in the chat "what's in my
+Site visits database in Notion?". Then ask it to add a page and watch it be refused (reading only).
+
+**6. New terms.**
+- MCP / بروتوكول ربط الأدوات
+- token / مفتاح دخول (زي الباسورد للبرامج)
+- read-only / قراءة بس
+- action gate / البوّاب اللي بيقرر يسمح ولا يسأل

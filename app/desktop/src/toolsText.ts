@@ -23,6 +23,7 @@ export function toolWorkingLine(lang: Lang, n: ToolNote): string {
   if (n.tool === "run_code") return t(lang, "tools.code.working", { purpose: AUTO(short(n.input)) });
   if (n.tool === "save_assistant") return t(lang, "tools.save_assistant.working");
   if (n.tool === "excel_folder") return t(lang, "tools.excel.working", { what: AUTO(short(n.input, 80)) });
+  if (n.tool === "outside_tool") return t(lang, "mcp.working", { what: AUTO(short(n.input, 80)) });
   return t(lang, "tools.other.working", { name: LTR(n.tool) });
 }
 
@@ -50,6 +51,14 @@ export function toolDoneLine(lang: Lang, n: ToolNote): string {
     return t(lang, "tools.remember.refused");
   }
   if (n.tool === "run_code") return codeDoneLine(lang, n);
+  if (n.tool === "outside_tool") {
+    // MC1: reading ran by itself; a change ran only after Ali's Allow; a refusal says why in plain words
+    const what = AUTO(short(n.input, 80));
+    if (n.output === "done") return t(lang, "mcp.done", { what });
+    if (n.output === "refused:ali_said_no") return t(lang, "mcp.saidNo", { what });
+    if (n.output.startsWith("refused:")) return t(lang, "mcp.refused", { what, why: n.output.slice(8).replace(/_/g, " ") });
+    return t(lang, "mcp.failed", { what });
+  }
   if (n.tool === "excel_folder") {
     // X2: the source lines (file › sheet › cell, each with Open) are drawn by the screen under this line
     if (!n.ok) return t(lang, "tools.excel.failed");
@@ -134,4 +143,10 @@ export function addToolEvent(list: { note: ToolNote; done: boolean }[] | undefin
   if (i >= 0) l[i] = { note, done: true };
   else l.push({ note, done: true });
   return l;
+}
+
+/** MC1: what an outside tool's step does, in plain words, for the Allow-once card. */
+export function mcpKindWords(lang: Lang, kind: string): string {
+  const k = ["write", "send", "deploy", "schema", "delete", "unknown"].includes(kind) ? kind : "unknown";
+  return t(lang, ("mcp.kind." + k) as Key);
 }

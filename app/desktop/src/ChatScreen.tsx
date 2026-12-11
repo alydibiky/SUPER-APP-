@@ -22,7 +22,7 @@ import { corrError, usedLines } from "./corrText";
 import { checkSums, claudePrompt, clientNames, mask, promptParts, suggestClaude, sumsLine, unmask, type Strength } from "./claudeText";
 import { memoryList } from "./memory";
 import { excelOpen } from "./connections";
-import { canUndo, checkWarns, codeAskFiles, codeAskLine, toolCheckLine, toolDoneLine, toolWorkingLine } from "./toolsText";
+import { canUndo, checkWarns, codeAskFiles, codeAskLine, toolCheckLine, toolDoneLine, toolWorkingLine, mcpKindWords } from "./toolsText";
 import { existsName, foldSteps, skillError, skillStepLine, skippedSkills, stepsSummary, usedSkills, withoutSkillBlock } from "./skillsText";
 import { HeardBits } from "./ChatHeard";
 import { Markdown } from "./markdown";
@@ -695,6 +695,21 @@ function CodeAskCard({ lang, ask, onOtherFiles }: { lang: Lang; ask: CodeAsk; on
         <div className="row wrap">
           <button className={ask.why === "price" ? "gold" : "ghost coralbtn"} disabled={sent} onClick={() => answer(true)} data-testid="mem-ask-yes">{m.yes}</button>
           <button className={ask.why === "price" ? "ghost" : "gold"} disabled={sent} onClick={() => answer(false)} data-testid="mem-ask-no">{m.no}</button>
+        </div>
+      </div>
+    );
+  }
+  if (ask.why === "mcp") {
+    // MC1: an outside tool wants to change something: exactly what will be sent, once, only on this tap
+    const [tool, ...rest] = ask.purpose.split(" · ");
+    return (
+      <div className="webcard ask" role="alertdialog" data-testid="mcp-ask">
+        <b dir="auto">{t(lang, "mcp.ask.title", { tool, action: rest.join(" · ") })}</b>
+        <div className="small mute">{t(lang, "mcp.ask.sub", { kind: mcpKindWords(lang, ask.facts?.[0]?.[0] ?? "") })}</div>
+        <pre dir="ltr" className="codepre" data-testid="mcp-ask-args">{ask.code}</pre>
+        <div className="row wrap">
+          <button className="gold" disabled={sent} onClick={() => answer(true)} data-testid="mcp-ask-yes">{t(lang, "mcp.ask.allow")}</button>
+          <button className="ghost" disabled={sent} onClick={() => answer(false)} data-testid="mcp-ask-no">{t(lang, "mcp.ask.no")}</button>
         </div>
       </div>
     );

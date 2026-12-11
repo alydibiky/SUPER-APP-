@@ -1235,3 +1235,14 @@ tr.on td { background: light-dark(#fbf1d6, rgba(233,185,73,.14)); }
 .sc-ans { flex: 1 1 100%; margin: 0; font-size: 16px; }
 .sc-page { display: flex; flex-direction: column; gap: 10px; max-width: 640px; }
 kbd { border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6px; padding: 2px 8px; font-family: inherit; background: var(--card); }
+/* MC1: Settings → Outside tools */
+.mcp-tool { border: 1px solid var(--line, rgba(127,127,127,.25)); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.mcp-acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+.mcp-group { border-radius: 10px; padding: 8px 10px; }
+.mcp-group ul { margin: 4px 0 0; padding-left: 18px; }
+.mcp-group li { margin: 2px 0; overflow-wrap: anywhere; }
+.mcp-free { background: rgba(46, 160, 110, .10); }
+.mcp-asks { background: rgba(212, 160, 23, .12); }
+.mcp-never { background: rgba(220, 80, 60, .10); }
+.mcp-form { display: flex; flex-direction: column; gap: 8px; }
+.mcp-form label { display: flex; flex-direction: column; gap: 4px; }

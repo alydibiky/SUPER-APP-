@@ -103,7 +103,7 @@ function previewMaths(req: MathsReq): MathsRun | null {
 /** C-U3: what "Show code + output" holds (src-tauri/src/code_tool.rs). */
 export interface CodeDetail { code: string; stdout: string; stderr: string; exit: number | null; timed_out: boolean; ms: number; tries: number; internet: boolean; saved: string[]; not_saved: string[] }
 /** C-U2: the code wants the internet or to save files: Allow once / No. files: [name, bytes]. */
-export interface CodeAsk { id: number; why: "internet" | "save" | "money" | "price" | "forget" | "assistant" | "use_files" | "skill"; purpose: string; code: string; files: [string, number][]; money?: [string, string, string][]; /** M-U2/M-U4: [group, text, id] */ facts?: [string, string, string][] }
+export interface CodeAsk { id: number; why: "internet" | "save" | "money" | "price" | "forget" | "assistant" | "use_files" | "skill" | "mcp"; purpose: string; code: string; files: [string, number][]; money?: [string, string, string][]; /** M-U2/M-U4: [group, text, id] */ facts?: [string, string, string][] }
 /** F-U1–U4 (src-tauri/src/file_tool.rs FileDetail): the file card. failed: [where, formula, why]; money: [label, value, cell]. */
 export interface FileDetail {
   kind: string; name: string; path: string; size: number; formulas: number; formulas_ok: number; failed: [string, string, string][]; money: [string, string, string][]; rtl: boolean; template: string; tries: number;
@@ -876,6 +876,7 @@ function previewTools(text: string, ar: boolean): { events: ["call" | "done", To
  *  code is written by the model and runs in the locked box in Rust. */
 function previewCode(text: string): ((emit: (e: ChatEvent) => void) => Promise<{ events: ["call" | "done", ToolNote][]; answer: string; check?: ToolCheck }>) | null {
   if (/pays after|forget|انسى/i.test(text)) return previewMemory(text);
+  if (/in notion/i.test(text)) return previewMcp();
   if (/excel|xlsx|word|docx|pdf|powerpoint|pptx|ملف|عرض شرائح/i.test(text)) return previewFile(text);
   if (!/average|متوسط|run code|table|جدول/i.test(text)) return null;
   const save = /table|جدول|save|احفظ/i.test(text);
@@ -1049,6 +1050,21 @@ function previewMemory(text: string) {
     previewCodeAnswer = null;
     events.push(["done", yes ? { tool: "remember", ok: true, input: price, output: "saved", group: "prices", memory_id: 3 } : { tool: "remember", ok: false, input: price, output: "price_no", group: "prices" }]);
     return { events: events.slice(1), answer: yes ? "Got it: Al-Sayer pays after 30 days, and the LTM 1100 day rate there is 1,200 KWD (preview)." : "Got it: Al-Sayer pays after 30 days. I didn't keep the price, as you said (preview).", check: { numbers: yes ? 3 : 1, unknown: [], verdict: "ok" } as ToolCheck };
+  };
+}
+
+/** MC1 preview (Ali's example): reading Notion runs at once; making a page shows the Allow-once card. Real: mcp_desk.rs. */
+function previewMcp() {
+  return async (emit: (e: ChatEvent) => void) => {
+    emit({ kind: "checking" });
+    const read: ToolNote = { tool: "outside_tool", ok: true, input: "Notion · API-query-data-source", output: "done" };
+    emit({ kind: "tool", phase: "done", note: read });
+    const args = JSON.stringify({ parent: { database_id: "Site visits" }, properties: { Name: "Ahmadi GC-15 · 12 Dec", Crane: "LTM 1100", Status: "Planned" } }, null, 2);
+    emit({ kind: "tool", phase: "call", note: { tool: "outside_tool", ok: false, input: "Notion · API-post-page", output: "" } });
+    const yes = await new Promise<boolean>((res) => { previewCodeAnswer = res; emit({ kind: "code_ask", ask: { id: 5, why: "mcp", purpose: "Notion · API-post-page", code: args, files: [], facts: [["send", "Notion", "API-post-page"]] } }); });
+    previewCodeAnswer = null;
+    const made: ToolNote = { tool: "outside_tool", ok: yes, input: "Notion · API-post-page", output: yes ? "done" : "refused:ali_said_no" };
+    return { events: [["done", made]] as ["call" | "done", ToolNote][], answer: yes ? "Done: I added “Ahmadi GC-15 · 12 Dec” (LTM 1100, Planned) to your Site visits in Notion. Source: Notion (preview)." : "OK, I didn't add it to Notion (preview).", check: { numbers: 0, unknown: [], verdict: "ok" } as ToolCheck };
   };
 }
 
