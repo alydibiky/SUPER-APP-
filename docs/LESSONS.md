@@ -6683,3 +6683,33 @@ laptop; then press Yes on the phone too and see that nothing happens twice.
 - pending action / خطوة مستنية موافقة
 - once only (idempotent) / مرة واحدة بس
 - race (two presses at once) / سباق بين ضغطتين
+
+## Lesson 155 — Your files as a table, like Notion (ملفاتك كجدول، زي نوشن)
+
+**1. What we built and why.** Like a card index for a filing cabinet: the papers stay in their drawers, but each
+has a card you can sort and label (LC6). Files → Library: every file in a folder is a row with Project, Crane, Type,
+Date and Tags. Type and Date come from the file itself; "Fill with AI" guesses Project, Crane and Tags from the
+names; click any cell to change it. See it as a Table, a Board by project, or a Gallery. Nothing on disk moves.
+
+**2. The key code** — what the AI may fill, and what it may not (`fileRows.ts`):
+```ts
+if (!have.has(name) || name in out) continue;                       // only files that are really there, once
+const crane = str(f.crane, 60);
+// a crane is kept only if the file's own name says it (no invented machines)
+out[name] = { project: str(f.project, 60), crane: crane && name.toLowerCase().includes(crane.split(" ")[0].toLowerCase()) ? crane : "", … };
+```
+Your own changes are marked "by Ali" and the AI never writes over them.
+
+**3. Safety.** Only the app's own list (organizer/props.json) changes; the files are never touched, and only files
+inside your own folders can be listed. The test found a real bug: an invisible direction mark (from Arabic text)
+stayed inside a project name; it is now removed by the same cleaner the safety gate uses. 10,000 random AI answers
+(+ held-out): no unknown file and no invented crane ever got through.
+
+**4. How it looks.** `docs/img/files_lib_table_light_1280.png`, `files_lib_board_dark_390.png`.
+
+**5. Practice.** Open Documents in Library, press Fill with AI, then change one Project and press Fill again: yours stays.
+
+**6. New terms.**
+- metadata / بيانات عن الملف (مش جوّاه)
+- board view / عرض لوحة (أعمدة)
+- gallery / معرض

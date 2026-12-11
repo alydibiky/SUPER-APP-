@@ -1268,3 +1268,12 @@ kbd { border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6p
 .org-group li { overflow-wrap: anywhere; }
 .org-dup { border-top: 1px solid var(--line, rgba(127,127,127,.2)); padding: 6px 0; overflow-wrap: anywhere; }
 .files select[data-testid="org-folder"] { max-width: 100%; }
+/* LC6 Files like Notion */
+.fl-cell { width: 100%; min-width: 90px; border: 1px solid transparent; background: transparent; padding: 3px 5px; border-radius: 6px; }
+.fl-cell:hover, .fl-cell:focus { border-color: var(--line, rgba(127,127,127,.35)); }
+.fl-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 1fr); gap: 10px; overflow-x: auto; }
+.fl-col { display: flex; flex-direction: column; gap: 6px; }
+.fl-card { padding: 8px; overflow-wrap: anywhere; }
+.fl-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.fl-tile { padding: 10px; text-align: center; overflow-wrap: anywhere; }
+.fl-big { font-size: 2.2rem; }

@@ -89,3 +89,44 @@ fn end_to_end_with_the_real_helper() {
     assert_eq!(d.call(json!({ "cmd": "rm" }), 8).unwrap_err(), "bad_cmd");
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[test]
+fn files_like_notion_rows_and_props() {
+    use superapp_desktop_lib::organize_desk::{clean_props, kind_of, Props};
+    let root = std::env::temp_dir().join(format!("sa_org_props_{}", std::process::id()));
+    let dl = root.join("home").join("Documents").join("Sokhna");
+    std::fs::create_dir_all(dl.join("photos")).unwrap();
+    for n in ["Invoice 1021.pdf", "photos/IMG_1.JPG", "plan.dwg", "notes"] { std::fs::write(dl.join(n), "x").unwrap(); }
+    let d = OrganizeDesk { python: code_tool::python_for_tests(), script: find_script(None).unwrap(), logs: root.join("data").join("organizer"), home: root.join("home"), app_data: root.join("data") };
+    let f = dl.to_string_lossy().to_string();
+    let rows = d.rows(&f).unwrap();
+    let kinds: std::collections::BTreeMap<String, String> = rows.iter().map(|r| (r.name.clone(), r.kind.clone())).collect();
+    assert_eq!(kinds["Invoice 1021.pdf"], "PDF");
+    assert_eq!(kinds["IMG_1.JPG"], "Image", "sub-folders and capital endings");
+    assert_eq!(kinds["plan.dwg"], "Drawing");
+    assert_eq!(kinds["notes"], "Other");
+    let inv = dl.join("Invoice 1021.pdf").to_string_lossy().to_string();
+    let outside = root.join("home").join("x.pdf").to_string_lossy().to_string();
+    let p = Props { project: " Sokhna\u{200f} port ".into(), crane: "Terex AC 100".into(), tags: vec!["#invoice".into(), "Invoice".into(), "".into()], by: "ai".into() };
+    assert_eq!(d.set_props(&f, &[(inv.clone(), p), (outside, Props::default())]).unwrap(), 1, "only files inside the folder");
+    let got = d.rows(&f).unwrap().into_iter().find(|r| r.path == inv).unwrap().props;
+    assert_eq!((got.project.as_str(), got.tags.clone(), got.by.as_str()), ("Sokhna port", vec!["invoice".to_string()], "ai"));
+    assert_eq!(std::fs::read_to_string(&inv).unwrap(), "x", "the file itself is never touched");
+    assert_eq!(d.rows(&root.join("home").to_string_lossy()).unwrap_err(), "outside_your_folders");
+    // 10,000 random props: clean_props keeps the rules (lengths, ≤ 8 tags, each once, no control marks)
+    let mut x = 7u64;
+    for _ in 0..10_000 {
+        x ^= x << 13; x ^= x >> 7; x ^= x << 17;
+        let w = |k: u64| ["Sokhna", "  ", "\u{200f}", "Terex", "#tag", "TAG", "a\u{0007}b", &"long".repeat(30), "قيمة"][(k % 9) as usize].to_string();
+        let p = Props { project: w(x) + &w(x >> 8), crane: w(x >> 16), tags: (0..(x % 14)).map(|i| w(x >> i)).collect(), by: if x % 2 == 0 { "ai".into() } else { "x".into() } };
+        let c = clean_props(&p);
+        assert!(c.project.chars().count() <= 60 && c.crane.chars().count() <= 60 && c.tags.len() <= 8);
+        assert!(c.tags.iter().all(|t| !t.is_empty() && t.chars().count() <= 30 && !t.chars().any(char::is_control)));
+        assert!(![&c.project, &c.crane].iter().chain(c.tags.iter().collect::<Vec<_>>().iter()).any(|s| s.contains('\u{200f}')), "no invisible marks");
+        let low: std::collections::HashSet<String> = c.tags.iter().map(|t| t.to_lowercase()).collect();
+        assert_eq!(low.len(), c.tags.len());
+        assert!(c.by == "ai" || c.by == "ali");
+        assert_eq!(kind_of("A.PDF"), "PDF");
+    }
+    let _ = std::fs::remove_dir_all(root);
+}

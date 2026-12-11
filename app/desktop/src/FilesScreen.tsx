@@ -4,6 +4,7 @@
 // Recycle Bin, with Undo. Never deletes otherwise, never writes over a file (organizer.py).
 import { useEffect, useState } from "react";
 import { t, type Lang } from "./i18n";
+import { FilesLibrary } from "./FilesLibrary";
 import { mb, orgApply, orgAsk, orgDups, orgNames, orgPlaces, orgPlan, orgRestore, orgTrash, orgUndo, orgUndoOne, type Applied, type Dups, type Plan } from "./organize";
 
 const base = (p: string) => p.split(/[\\/]/).pop() ?? p;
@@ -21,6 +22,7 @@ export function FilesScreen({ lang }: { lang: Lang }) {
   const [binLog, setBinLog] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+  const [tab, setTab] = useState<"organize" | "library">("organize");
   useEffect(() => { orgPlaces().then((p) => { setPlaces(p); if (p[0]) setFolder(p[0]); }).catch(() => {}); }, []);
   const err = (e: unknown) => setMsg(t(lang, "fz.err", { e: t(lang, `fz.why.${String(e)}` as never) === `fz.why.${String(e)}` ? String(e) : t(lang, `fz.why.${String(e)}` as never) }));
   const suggest = async () => {
@@ -37,6 +39,8 @@ export function FilesScreen({ lang }: { lang: Lang }) {
   return (
     <div className="page files" data-testid="files">
       <h1>{t(lang, "fz.title")}</h1>
+      <div className="st-seg" role="tablist">{(["organize", "library"] as const).map((x) => <button key={x} role="tab" aria-selected={tab === x} className={tab === x ? "on" : ""} onClick={() => setTab(x)} data-testid={"files-tab-" + x}>{t(lang, `fl.tab.${x}` as const)}</button>)}</div>
+      {tab === "library" ? <><div className="row wrap"><select value={folder} onChange={(e) => setFolder(e.target.value)} data-testid="fl-folder">{places.map((p) => <option key={p} value={p}>{p}</option>)}</select></div><FilesLibrary lang={lang} folder={folder} /></> : <>
       <p className="mute small">{t(lang, "fz.sub")}</p>
       <div className="row wrap">
         <select value={folder} onChange={(e) => setFolder(e.target.value)} data-testid="org-folder">{places.map((p) => <option key={p} value={p}>{p}</option>)}</select>
@@ -96,6 +100,7 @@ export function FilesScreen({ lang }: { lang: Lang }) {
           {binLog && <button className="ghost" onClick={async () => { const r = await orgRestore(binLog); setMsg(t(lang, "fz.restored", { n: r.back, k: r.kept.length })); setBinLog(null); setDups(await orgDups(folder)); }} data-testid="org-restore">↶ {t(lang, "fz.restore")}</button>}
         </div>
       )}
+      </>}
     </div>
   );
 }

@@ -117,3 +117,86 @@ pub async fn organize_ask(app: tauri::AppHandle, msgs: Value) -> Result<String, 
 pub fn organize_places(desk: tauri::State<'_, std::sync::Arc<OrganizeDesk>>) -> Vec<String> {
     ["Downloads", "Desktop", "Documents", "Pictures"].iter().map(|n| desk.home.join(n)).filter(|p| p.is_dir()).map(|p| p.to_string_lossy().to_string()).collect()
 }
+
+// ---- LC6 (Ali's NO1): files in the app like Notion. Every file is a row with Project, Crane, Type, Date and Tags;
+// Type and Date come from the file (code), Project / Crane / Tags from the AI or Ali. The files stay where they are:
+// only the app's own list (organizer/props.json) changes.
+
+#[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Props { #[serde(default)] pub project: String, #[serde(default)] pub crane: String, #[serde(default)] pub tags: Vec<String>, #[serde(default)] pub by: String }
+
+/// A row: the file's own facts + the kept props (props are kept per path; a file that changed keeps them).
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct Row { pub path: String, pub name: String, pub size: u64, pub modified_ms: u64, pub kind: String, pub props: Props }
+
+pub const KINDS: [(&str, &[&str]); 7] = [
+    ("PDF", &["pdf"]), ("Document", &["doc", "docx", "txt", "rtf", "odt", "md"]), ("Spreadsheet", &["xls", "xlsx", "xlsm", "csv", "ods"]),
+    ("Image", &["jpg", "jpeg", "png", "gif", "webp", "heic", "bmp", "tif", "tiff"]), ("Drawing", &["dwg", "dxf", "skp"]),
+    ("Audio", &["mp3", "m4a", "wav", "ogg", "opus"]), ("Video", &["mp4", "mov", "mkv", "avi"]),
+];
+pub fn kind_of(name: &str) -> &'static str {
+    let ext = Path::new(name).extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+    KINDS.iter().find(|(_, ex)| ex.contains(&ext.as_str())).map(|(k, _)| *k).unwrap_or("Other")
+}
+
+/// Clean props from the AI or the screen: short, no control marks, at most 8 tags (each once, case ignored).
+pub fn clean_props(p: &Props) -> Props {
+    // invisible direction marks / zero-width (the gate's own list) and control marks go first
+    let c = |s: &str, n: usize| -> String { crate::action_gate::clean(s).chars().filter(|ch| !ch.is_control()).collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ").chars().take(n).collect() };
+    let mut tags: Vec<String> = vec![];
+    for t in &p.tags { let t = c(t.trim_start_matches('#'), 30); if !t.is_empty() && !tags.iter().any(|x| x.to_lowercase() == t.to_lowercase()) && tags.len() < 8 { tags.push(t); } }
+    Props { project: c(&p.project, 60), crane: c(&p.crane, 60), tags, by: if p.by == "ai" { "ai".into() } else { "ali".into() } }
+}
+
+impl OrganizeDesk {
+    fn props_file(&self) -> PathBuf { self.logs.join("props.json") }
+    pub fn props_all(&self) -> std::collections::BTreeMap<String, Props> {
+        std::fs::read_to_string(self.props_file()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    }
+    /// The rows of a folder (and its sub-folders), at most 2,000, newest first.
+    pub fn rows(&self, folder: &str) -> Result<Vec<Row>, String> {
+        self.check_folder(folder)?;
+        let kept = self.props_all();
+        let mut out = vec![];
+        let mut stack = vec![PathBuf::from(folder)];
+        while let Some(d) = stack.pop() {
+            let Ok(rd) = std::fs::read_dir(&d) else { continue };
+            for e in rd.flatten() {
+                let Ok(ft) = e.file_type() else { continue };
+                if ft.is_symlink() { continue; }
+                let p = e.path();
+                if ft.is_dir() { stack.push(p); continue; }
+                let Ok(m) = e.metadata() else { continue };
+                let name = e.file_name().to_string_lossy().to_string();
+                let path = p.to_string_lossy().to_string();
+                let modified_ms = m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as u64).unwrap_or(0);
+                out.push(Row { kind: kind_of(&name).into(), props: kept.get(&path).cloned().unwrap_or_default(), path, name, size: m.len(), modified_ms });
+                if out.len() >= 2000 { break; }
+            }
+        }
+        out.sort_by(|a, b| b.modified_ms.cmp(&a.modified_ms).then(a.path.cmp(&b.path)));
+        Ok(out)
+    }
+    /// Keep props for files inside an allowed folder (the files themselves are never touched).
+    pub fn set_props(&self, folder: &str, items: &[(String, Props)]) -> Result<usize, String> {
+        self.check_folder(folder)?;
+        let mut all = self.props_all();
+        let mut n = 0;
+        for (path, p) in items {
+            if !Path::new(path).starts_with(folder) || path.replace('\\', "/").split('/').any(|x| x == "..") || !Path::new(path).is_file() { continue; }
+            all.insert(path.clone(), clean_props(p));
+            n += 1;
+        }
+        std::fs::create_dir_all(&self.logs).map_err(|e| e.to_string())?;
+        crate::phone_app::write_atomic(&self.props_file(), &serde_json::to_vec_pretty(&all).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+        Ok(n)
+    }
+}
+
+#[tauri::command]
+pub async fn files_rows(desk: tauri::State<'_, std::sync::Arc<OrganizeDesk>>, folder: String) -> Result<Vec<Row>, String> {
+    let d = desk.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || d.rows(&folder)).await.map_err(|e| e.to_string())?
+}
+#[tauri::command]
+pub fn files_set(desk: tauri::State<'_, std::sync::Arc<OrganizeDesk>>, folder: String, items: Vec<(String, Props)>) -> Result<usize, String> { desk.set_props(&folder, &items) }
