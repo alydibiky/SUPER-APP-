@@ -1257,3 +1257,8 @@ kbd { border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6p
 .hm-render { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
 .hm-rcanvas { width: 100%; height: auto; border-radius: 10px; background: var(--soft3d, #e9eeec); }
 .hm-shotbtn { position: absolute; right: 10px; bottom: 8px; }
+.hm-say { margin-bottom: 8px; gap: 8px; }
+.hm-say input[data-testid="hm-say"] { min-width: 220px; }
+.btnlike { display: inline-flex; align-items: center; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line, rgba(127,127,127,.3)); cursor: pointer; }
+.hm-scalept { fill: #d9534f; }
+.hm-plan.tracing .hm-room { fill-opacity: 0.15; }

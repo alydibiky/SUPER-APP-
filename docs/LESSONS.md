@@ -6587,3 +6587,33 @@ the DXF and on screen); an Arabic font in the PDF is a later step.
 - elevation / واجهة (الحيطة من قدام)
 - layer / طبقة
 - DXF / صيغة رسم أوتوكاد
+
+## Lesson 152 — Say it, or trace it (قولها، أو ارسم فوق الصورة)
+
+**1. What we built and why.** Two quick starts (step 6). **Say it** (HV3): type "3-bedroom flat 12 × 10 m" (Arabic
+digits work too) → the AI proposes rooms → code checks them → the plan appears, ready to adjust. **Trace a picture**
+(HV2): open a photo of a plan; click two points you know (a wall's ends) and type the real length; the picture gets
+its scale, so walls drawn over it have real sizes.
+
+**2. The key code** — the AI's plan is accepted only if its rooms fill the outline exactly (`sayIt.ts`):
+```ts
+for (rooms i < j) if (roomsOverlap(a.poly, b.poly)) p.push(`${a.name} and ${b.name} overlap`);
+const used = rooms.reduce((s, r) => s + areaMm2(r.poly), 0);            // exact mm², no rounding
+if (used !== W * D) p.push(`the rooms fill ${used / 1e6} m² of the ${(W * D) / 1e6} m² outline: no gaps`);
+// a door only where two rooms share at least 1 m of wall; it is put in the middle of that shared part
+```
+If anything is wrong, the exact problems go back to the AI (up to 3 tries); nothing changes until it is right.
+
+**3. Safety.** The AI only proposes; code decides. The picture stays in the window only (not copied or sent).
+10,000 phrasings (+ held-out) of the outline are read exactly (99.5 % different), and 10,000 random plans and broken
+ones (a gap, an overlap, a tiny room, a door between rooms that don't touch) are judged the same as a separate 250 mm
+grid model (100 % different shapes).
+
+**4. How it looks.** `docs/img/home_say_light_1280.png`, `home_trace_dark_390.png`.
+
+**5. Practice.** Type "شقة ١٢ × ١٠ متر ٣ أوض" and Plan it; then trace a photo of your own flat's plan.
+
+**6. New terms.**
+- outline / الإطار الخارجي (مقاس الشقة كلها)
+- scale from a known length / المقياس من طول معروف
+- prompt / الطلب اللي بنبعته للذكاء الاصطناعي

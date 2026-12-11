@@ -5,6 +5,8 @@ import { useMemo, useRef, useState } from "react";
 import { t, type Lang } from "../i18n";
 import { studioExport, studioSave } from "../studio/bridge";
 import { homeDxf, homePdf } from "./drawings";
+import { homeFromAi, homeMessages, outlineFromText, readHome, scaleFrom } from "./sayIt";
+import { studioAsk } from "../studio/bridge";
 import { nest } from "../studio/nest";
 import { allMaterials, material } from "../studio/units";
 import { Home3D, type View } from "./Home3D";
@@ -13,7 +15,7 @@ import { roomCamera } from "./home3d";
 import { BOARD, BOUGHT, exampleFurniture, footprint, homeCut, homeFurnProblems, isBoard, LIMITS, newFurn, type Furn, type FurnKind } from "./furniture";
 import { areaMm2, exampleHome, inside, wallsOf, homeProblems, len, m2, snap, totalArea, typed, type Home, type Opening, type Pt, type Room, type Wall } from "./plan";
 
-type Tool = "select" | "wall" | "room" | "door" | "window" | "furniture";
+type Tool = "select" | "wall" | "room" | "door" | "window" | "furniture" | "scale";
 type Sel = { kind: "room" | "wall" | "opening" | "furn"; id: string } | null;
 const P = 600; // margin around the plan, mm
 
@@ -30,6 +32,10 @@ export function HomeScreen({ lang }: { lang: Lang }) {
   const [h, setH] = useState<Home>(() => ({ ...exampleHome(), furniture: exampleFurniture() }));
   const [fk, setFk] = useState<FurnKind>("wardrobe");
   const [view, setView] = useState<"plan" | View>("plan");
+  const [say, setSay] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [bg, setBg] = useState<{ url: string; w: number; h: number; scale: number } | null>(null);
+  const [scaleLen, setScaleLen] = useState("");
   const [shot, setShot] = useState<{ at: Pt; look: Pt; name: string } | null>(null);
   const [past, setPast] = useState<Home[]>([]);
   const [tool, setTool] = useState<Tool>("select");
@@ -92,6 +98,7 @@ export function HomeScreen({ lang }: { lang: Lang }) {
       }
       setMsg(t(lang, "hm.clickWall"));
     }
+    if (tool === "scale" && bg) { const q: Pt = [Math.round(raw[0]), Math.round(raw[1])]; setPts(pts.length >= 2 ? [q] : [...pts, q]); return; }
     if (tool === "furniture") {
       // HE3: the piece's top-left corner where Ali clicks (10 mm), in the room clicked
       const q: Pt = [Math.round(raw[0] / 10) * 10, Math.round(raw[1] / 10) * 10];
@@ -100,6 +107,37 @@ export function HomeScreen({ lang }: { lang: Lang }) {
       const f = { ...newFurn(fk, room.id, q[0], q[1], fs.map((x) => x.id)), name: t(lang, `hm.k.${fk}` as const) };
       change({ ...h, furniture: [...fs, f] }); setSel({ kind: "furn", id: f.id }); setTool("select");
     }
+  };
+  // HV3: say it → the model's plan → checked by code (up to 3 tries with the exact problems) → Ali adjusts it
+  const sayIt = async () => {
+    if (!say.trim()) return;
+    setBusy(true); setMsg("");
+    const want = outlineFromText(say);
+    let last: { answer: string; problems: string[] } | undefined;
+    try {
+      for (let n = 0; n < 3; n++) {
+        const answer = await studioAsk(homeMessages(say, last));
+        const r = homeFromAi(readHome(answer), want);
+        if (r.home) { change({ ...r.home, furniture: [] }); setSel(null); setMsg(t(lang, "hm.sayDone", { n: n + 1, a: m2(totalArea(r.home)), r: r.home.rooms.length })); return; }
+        last = { answer, problems: r.problems };
+      }
+      setMsg(t(lang, "hm.sayFailed", { why: last?.problems.slice(0, 3).join("; ") ?? "" }));
+    } catch (e) { setMsg(t(lang, "hm.sayFailed", { why: String(e) })); } finally { setBusy(false); }
+  };
+  // HV2: a picture of a plan under the drawing; two clicks + the real length set its scale
+  const openPicture = (f: File | undefined) => {
+    if (!f || !f.type.startsWith("image/")) return;
+    const url = URL.createObjectURL(f);
+    const img = new Image();
+    img.onload = () => { setBg({ url, w: img.naturalWidth, h: img.naturalHeight, scale: 10 }); setTool("scale"); setPts([]); setMsg(t(lang, "hm.traceStep1")); };
+    img.src = url;
+  };
+  const setScale = () => {
+    if (!bg || pts.length !== 2) return;
+    const px = (q: Pt): Pt => [q[0] / bg.scale, q[1] / bg.scale];
+    const s = scaleFrom(px(pts[0]), px(pts[1]), Math.round(Number(scaleLen.replace(/[^\d.]/g, ""))));
+    if (!s) { setMsg(t(lang, "hm.traceBad")); return; }
+    setBg({ ...bg, scale: s }); setPts([]); setScaleLen(""); setTool("wall"); setMsg(t(lang, "hm.traceSet", { s: s.toFixed(2) }));
   };
   const typedLen = () => {
     const mm = Math.round(Number(lenText.replace(/[^\d.]/g, "")));
@@ -128,6 +166,19 @@ export function HomeScreen({ lang }: { lang: Lang }) {
 
   return (
     <div className="home" data-testid="home">
+      <div className="row wrap hm-say">
+        <input className="grow" value={say} onChange={(e) => setSay(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void sayIt(); }} dir="auto" placeholder={t(lang, "hm.sayHint")} data-testid="hm-say" />
+        <button className="gold" disabled={busy || !say.trim()} onClick={() => void sayIt()} data-testid="hm-say-go">{t(lang, busy ? "hm.sayBusy" : "hm.sayGo")}</button>
+        <label className="ghost btnlike" data-testid="hm-trace">{t(lang, "hm.trace")}<input type="file" accept="image/*" hidden onChange={(e) => openPicture(e.target.files?.[0])} data-testid="hm-trace-file" /></label>
+        {bg && <button className="ghost" onClick={() => { URL.revokeObjectURL(bg.url); setBg(null); if (tool === "scale") setTool("select"); }} data-testid="hm-trace-off">{t(lang, "hm.traceOff")}</button>}
+      </div>
+      {tool === "scale" && pts.length === 2 && (
+        <div className="row wrap small" data-testid="hm-scale">
+          <span>{t(lang, "hm.traceStep2")}</span>
+          <input value={scaleLen} onChange={(e) => setScaleLen(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") setScale(); }} inputMode="numeric" placeholder="4500" data-testid="hm-scale-len" />
+          <button className="gold" onClick={setScale} data-testid="hm-scale-set">{t(lang, "hm.traceSetBtn")}</button>
+        </div>
+      )}
       <div className="row wrap hm-bar">
         <div className="st-seg" role="radiogroup" aria-label={t(lang, "hm.tools")}>
           {(["select", "wall", "room", "door", "window", "furniture"] as const).map((x) => <button key={x} role="radio" aria-checked={tool === x} className={tool === x ? "on" : ""} onClick={() => { setTool(x); setPts([]); }} data-testid={"hm-tool-" + x}>{t(lang, `hm.t.${x}` as const)}</button>)}
@@ -156,7 +207,9 @@ export function HomeScreen({ lang }: { lang: Lang }) {
         <div className="st-pane">
           {shot && <HomeRender lang={lang} h={h} shot={shot} name={shot.name} onClose={() => setShot(null)} onMsg={setMsg} />}
           {view !== "plan" ? <Home3D h={h} view={view} lang={lang} onMsg={setMsg} onShot={(at, look) => setShot({ at, look, name: t(lang, "hm.thisView") })} /> : <>
-          <svg ref={svg} className={"hm-plan tool-" + tool} viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`} onClick={click} onMouseMove={(e) => setHover(at(e))} onDoubleClick={() => setPts([])} role="img" aria-label={t(lang, "hm.planLabel", { a: m2(totalArea(h)), n: h.rooms.length })} data-testid="hm-plan">
+          <svg ref={svg} className={"hm-plan tool-" + tool + (bg ? " tracing" : "")} viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`} onClick={click} onMouseMove={(e) => setHover(at(e))} onDoubleClick={() => setPts([])} role="img" aria-label={t(lang, "hm.planLabel", { a: m2(totalArea(h)), n: h.rooms.length })} data-testid="hm-plan">
+            {bg && <image href={bg.url} x={0} y={0} width={bg.w * bg.scale} height={bg.h * bg.scale} opacity={0.5} preserveAspectRatio="none" data-testid="hm-bg" />}
+            {tool === "scale" && pts.map((q, i) => <circle key={i} cx={q[0]} cy={q[1]} r={8 * k} className="hm-scalept" />)}
             {h.rooms.map((r) => {
               const cx = r.poly.reduce((s, p) => s + p[0], 0) / r.poly.length, cy = r.poly.reduce((s, p) => s + p[1], 0) / r.poly.length;
               return (

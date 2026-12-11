@@ -1,4 +1,5 @@
 // Design studio ↔ the laptop (src-tauri/src/studio.rs). Outside the app (preview, tests) it plays the agreed example.
+import { HOME_SYSTEM, PREVIEW_HOME } from "../home/sayIt";
 import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "../engine";
 import type { Msg } from "./ai";
@@ -14,6 +15,7 @@ export const PREVIEW_ANSWER = `Here is a layout:
 export async function studioAsk(msgs: Msg[]): Promise<string> {
   if (inTauri()) return invoke<string>("studio_ask", { msgs });
   await new Promise((r) => setTimeout(r, 300));
+  if (msgs[0]?.content === HOME_SYSTEM) return PREVIEW_HOME; // whole home "say it" (HV3) in the preview
   return PREVIEW_ANSWER;
 }
 const KEY = "sa_pv_studio";
