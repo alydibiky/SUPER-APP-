@@ -29,7 +29,7 @@ fn save_load_list_and_bad_ids() {
 
 fn name(r: &mut Rng, hard: bool) -> String {
     let stems = ["Kitchen cutting list", "مطبخ ماما", "L kitchen", "x", "CON", "aux", "..", "a  b", "سرير 160", "📐 plan"];
-    let exts = ["csv", "CSV", "svg", "json", "txt", "exe", "bat", "csv.exe", "", "lnk", "Csv"];
+    let exts = ["csv", "CSV", "svg", "json", "txt", "exe", "bat", "csv.exe", "", "lnk", "Csv", "png.exe", "jpg"];
     let pre = ["", "../", "..\\..\\", "/etc/", "C:\\Windows\\", "\u{202E}", "./"];
     let words = ["Kitchen", "cutting", "list", "مطبخ", "ماما", "L", "x", "CON", "aux", "..", "سرير", "📐", "plan", "v2", "final", "  ", "غرفة", "nul", "wardrobe", "#3"];
     let stem: Vec<&str> = (0..1 + below(r, 4)).map(|_| words[below(r, words.len())]).collect();
@@ -57,7 +57,7 @@ fn run(from: u64, count: u64) -> (u64, String, f64) {
         let mut r = Rng::new(s);
         let n = name(&mut r, s % 2 == 0);
         let ext = std::path::Path::new(&n).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
-        let allowed = ["csv", "svg", "json", "txt"].contains(&ext.as_str());
+        let allowed = ["csv", "svg", "json", "txt"].contains(&ext.as_str()); // (png has its own test: it must really be a PNG)
         let before: Vec<_> = std::fs::read_dir(&design).map(|x| x.flatten().map(|e| e.path()).collect()).unwrap_or_default();
         let got = d.export(&n, b"a,b\n");
         let mut why = String::new();
@@ -96,4 +96,34 @@ fn exports_10000_and_held_out() {
         assert_eq!(bad, 0, "{first}");
         assert!(share >= 60.0, "only {share:.1}% different");
     }
+}
+
+#[test]
+fn render_pictures_must_be_png() {
+    let (_t, d) = desk("png");
+    let png = [&b"\x89PNG\r\n\x1a\n"[..], b"rest"].concat();
+    let p = d.export("Kitchen render.png", &png).unwrap();
+    assert_eq!(p.extension().unwrap(), "png");
+    assert_eq!(d.export("Kitchen render.png", b"<html>not a picture").unwrap_err(), "not_a_png");
+    assert_eq!(d.export("x.PNG", b"GIF89a").unwrap_err(), "not_a_png");
+    let p2 = d.export("Kitchen render.png", &png).unwrap();
+    assert_ne!(p, p2, "never over the first picture");
+}
+
+#[test]
+fn own_materials_kept_safely() {
+    let (_t, d) = desk("mats");
+    assert!(d.materials().is_empty());
+    let a = json!({ "id": "own-ash-veneer", "name": "Ash veneer", "t": 18 });
+    d.save_materials(&[a.clone()]).unwrap();
+    assert_eq!(d.materials(), vec![a.clone()]);
+    for bad in [json!({ "id": "oak18" }), json!({ "id": "own-../x" }), json!({ "name": "no id" })] {
+        assert_eq!(d.save_materials(&[bad]), Err("bad_id".into()));
+    }
+    assert_eq!(d.save_materials(&[a.clone(), a.clone()]), Err("bad_id".into()), "the same id twice");
+    let many: Vec<_> = (0..201).map(|i| json!({ "id": format!("own-m{i}") })).collect();
+    assert_eq!(d.save_materials(&many), Err("too_many".into()));
+    let big = json!({ "id": "own-big", "photo": "A".repeat(8_000_001) });
+    assert_eq!(d.save_materials(&[big]), Err("too_big".into()));
+    assert_eq!(d.materials(), vec![a], "a refused save leaves the old list");
 }

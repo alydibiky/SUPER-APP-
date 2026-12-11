@@ -1047,10 +1047,41 @@ span.wd { cursor: default; }
 .st-grip { color: var(--mute); margin-inline-end: 6px; }
 .st-edit { display: flex; flex-direction: column; gap: 6px; }
 .st-mats { display: flex; flex-direction: column; gap: 6px; }
-.st-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
-.st-sw { display: flex; align-items: center; gap: 6px; border: 2px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); padding: 4px 6px; text-align: start; }
-.st-sw span { width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--line); flex: none; }
-.st-sw.on { border-color: var(--acc); }
+.st-group { display: flex; flex-direction: column; gap: 6px; border-radius: 12px; padding: 6px; scroll-margin: 60px; }
+.st-group.focus { outline: 2px solid var(--acc); outline-offset: 2px; }
+.st-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.st-tile { position: relative; display: flex; flex-direction: column; border: 2px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card); min-width: 0; }
+.st-tile > button, .st-tile { color: var(--ink); text-align: start; font-size: 12px; }
+.st-tile > button { display: flex; flex-direction: column; border: 0; background: transparent; padding: 0; cursor: pointer; }
+.st-tile img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+.st-tile span { padding: 4px 6px; line-height: 1.3; }
+.st-tile.on { border-color: var(--acc); }
+.st-tile input[type="checkbox"] { position: absolute; top: 6px; inset-inline-start: 6px; width: 18px; height: 18px; }
+.st-tile-tools { display: flex; gap: 8px; padding: 0 6px 4px; }
+.st-addtile { border: 2px dashed var(--acc); border-radius: 10px; background: light-dark(#fbf1d6, rgba(233,185,73,.1)); color: var(--acc); font-weight: 600; min-height: 96px; }
+.st-boardwrap { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.st-board { display: grid; grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; gap: 4px; width: min(100%, 300px); aspect-ratio: 3 / 2; border-radius: 10px; overflow: hidden; }
+.st-board button { border: 0; padding: 0; cursor: pointer; background: var(--card); min-height: 0; }
+.st-board button img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.st-board .d { grid-row: 1 / 3; }
+.st-boardwrap p { flex: 1 1 200px; margin: 0; }
+.st-pick { border-color: var(--acc); }
+.st-formgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 8px; }
+.st-formgrid label { display: flex; flex-direction: column; gap: 3px; }
+.st-formgrid input:not([type="file"]):not([type="color"]), .st-formgrid select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); min-width: 0; font: inherit; }
+.st-formgrid .row input { width: 6em; }
+.st-formphoto { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; }
+.st-3dhead { margin-bottom: 4px; }
+.st-render { display: flex; flex-direction: column; gap: 8px; }
+.st-seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.st-seg button { border: 0; background: transparent; color: var(--ink); padding: 4px 12px; min-height: 32px; }
+.st-seg button.on { background: var(--acc); color: var(--onacc); font-weight: 600; }
+.st-bar { height: 8px; border-radius: 99px; background: light-dark(rgba(15,94,99,.08), rgba(255,255,255,.08)); overflow: hidden; }
+.st-bar i { display: block; height: 100%; background: var(--acc); transition: width .2s; }
+.st-pic { width: 100%; height: auto; aspect-ratio: 16 / 10; border-radius: 12px; border: 1px solid var(--line); background: var(--soft3d); display: block; }
+.st-cmp { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 8px; }
+.st-cmp figure { margin: 0; }
+.st-cmp img { width: 100%; border-radius: 10px; display: block; }
 .st-cut { display: flex; flex-direction: column; gap: 8px; }
 .st-tbl { border-collapse: collapse; width: 100%; font-size: 13px; }
 .st-tbl th, .st-tbl td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: start; }

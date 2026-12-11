@@ -15,6 +15,26 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-11 (65) — Real materials, your own library, render with camera angles (Ali: "build everything then merge")
+- **Done (Ali's picks RM1 + note, RM2, RM3, RM4, RR1, RR2, RR3 added, RR4 note; OK "build everything then merge"):**
+  - Own materials: `units.ts` `materialProblems` / `ownFrom` / `setOwnMaterials` / `sheetOf` (each material's sheet);
+    `nest` packs on that sheet. Saved on the laptop (`studio.rs` `studio_materials(_save)`: ≤ 200, ≤ 8 MB, own-ids only).
+  - Materials tab `studio/MaterialsPanel.tsx`: real-look tiles (`textures.ts`, photos of samples shrunk to 512 px),
+    sample board (door / worktop / floor, 4 floors), say it → only library ids (`ai.ts` `parseMaterials`), Add / Edit /
+    Delete (asks; refused while used). 3D view shows the real look (switch, `View3D` `real`).
+  - Render tab `studio/RenderPanel.tsx` + `render.ts`: camera Corner / Facing the sink wall / From the island; Quick
+    (64 passes) / Best (2,000 passes, 10 bounces, 2× size, MIS); progress, Stop keeps the picture, Save picture (PNG
+    checked by its first bytes, `studio_export_image`); Compare 2–4 doors, Keep this. Plinths under floor units.
+  - Tests: studioMaterials (10k + held-out, 0 wrong, 97.6 %, broken check caught), studioCut now with own materials
+    (10k + held-out 0 wrong, 86–96 %), studioRender (angles, quality, RM3 ids), studio_desk (+PNG, +materials).
+    `shot_studio.cjs`: materials, Add refused then added, delete asks, render + stop + save, compare + keep.
+- **Not measured yet:** render speed and quality on the PX13 (here: software graphics only). **RR4:** render the same
+  kitchen in the app and in Blender on the PX13 and show Ali both; Blender only if clearly better (optional download).
+- **Open (honest):** studioCut's 2,500 sample failed twice in ~15 full parallel runs, never alone; all 25 M seeds pass.
+  The failure message wasn't captured; next time copy the "seed …" line from the output.
+- **Next step:** home-map options page (DS-U1 note), then Learn X2.
+- **Lesson:** Lesson 139 — Real materials, your own library, and a picture made of light.
+
 ### 2026-12-11 (64) — Design studio built (kitchen), real materials + render shown for Ali's pick
 - **Done (Ali: DS-OK, LN-OK, AU-OK; "ok continue with that order"):**
   - Studio engine `src/studio/` (units, nest, layout, scene, ai, bridge) + screen `StudioScreen.tsx` (sidebar Design):

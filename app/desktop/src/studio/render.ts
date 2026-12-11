@@ -6,20 +6,23 @@ import * as THREE from "three";
 import { GradientEquirectTexture, WebGLPathTracer } from "three-gpu-pathtracer";
 import { boxes, type Box } from "./scene";
 import type { Design } from "./layout";
-import { LOOKS, swatchCanvas } from "./textures";
+import { lookOf, swatchCanvas, swatchReady } from "./textures";
+import { PLINTH } from "./scene";
 
 const M = 0.001; // mm → m
 const TILE = 600; // a texture covers 600 mm of board
 
-function materialFor(id: string, along: "x" | "y", cache: Map<string, THREE.MeshPhysicalMaterial>, fallback: string, rough: number) {
+/** The real-looking material for a material id (textures for wood, marble and Ali's photos), cached per direction. */
+export function materialFor(id: string, along: "x" | "y", cache: Map<string, THREE.MeshPhysicalMaterial>, fallback: string, rough: number) {
   const key = `${id}|${along}`;
   const hit = cache.get(key);
   if (hit) return hit;
-  const look = LOOKS[id];
+  const look = id ? lookOf(id) : null;
   const m = new THREE.MeshPhysicalMaterial({ color: look ? 0xffffff : fallback, roughness: look?.rough ?? rough, clearcoat: look?.coat ?? 0, clearcoatRoughness: 0.08 });
-  const c = look ? swatchCanvas(id, 512, 512) : null;
+  let t: THREE.CanvasTexture | null = null;
+  const c = look ? swatchCanvas(id, 512, 512, () => { if (t) t.needsUpdate = true; }) : null; // a photo arrives later
   if (c) {
-    const t = new THREE.CanvasTexture(c);
+    t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     if (along === "y") { t.center.set(0.5, 0.5); t.rotation = Math.PI / 2; } // doors: the grain runs up
@@ -31,7 +34,7 @@ function materialFor(id: string, along: "x" | "y", cache: Map<string, THREE.Mesh
 }
 
 /** A box whose texture keeps its real size (UVs in units of TILE mm, not stretched per face). */
-function boxMesh(b: Box, mat: THREE.Material) {
+export function boxMesh(b: Box, mat: THREE.Material) {
   const g = new THREE.BoxGeometry(b.sx * M, b.sy * M, b.sz * M);
   const uv = g.getAttribute("uv") as THREE.BufferAttribute;
   // faces: +x, −x (z by y), +y, −y (x by z), +z, −z (x by y): 4 vertices each
@@ -45,17 +48,40 @@ function boxMesh(b: Box, mat: THREE.Material) {
   return mesh;
 }
 
-/** The room and the kitchen, ready to render; the camera looks into the corner like the 3D view. */
-export function photoScene(d: Design, top = "marble") {
+export type Angle = "corner" | "wall" | "island";
+export const ANGLES: Angle[] = ["corner", "wall", "island"];
+/** Where the camera stands (m) and what it looks at, for each angle (RR3): into the corner; facing wall A from across
+ *  the room; from beside the island towards the corner. Eye height 1.6–1.7 m, like a person standing. */
+export function cameraFor(angle: Angle, d: Design): { at: [number, number, number]; look: [number, number, number]; fov: number } {
+  const A = d.room.a * M, B = Math.max(d.room.b, 2400) * M;
+  if (angle === "wall") return { at: [A / 2, 1.6, B * 1.45 + 0.8], look: [A / 2, 1.05, 0], fov: 55 };
+  if (angle === "island") return { at: [A * 0.92, 1.65, B * 1.0], look: [A * 0.2, 0.9, B * 0.15], fov: 52 };
+  return { at: [A * 1.25, 1.65, B * 1.55], look: [A * 0.36, 0.95, B * 0.3], fov: 58 };
+}
+
+/** The quality settings (RR1): Quick for a first look; Best as clean as the path tracer gets (many passes, more light
+ *  bounces, twice the size, then shown at the screen's size); the laptop's graphics do the work. */
+export const QUALITY = {
+  quick: { samples: 64, bounces: 5, scale: 1 },
+  best: { samples: 2000, bounces: 10, scale: 2 },
+} as const;
+export type Quality = keyof typeof QUALITY;
+
+/** The room and the kitchen, ready to render. */
+export function photoScene(d: Design, top = "marble", angle: Angle = "corner", floorId = "floorOak") {
   const scene = new THREE.Scene();
   const cache = new Map<string, THREE.MeshPhysicalMaterial>();
+  const plinthMat = new THREE.MeshPhysicalMaterial({ color: "#2a2826", roughness: 0.7 });
   for (const b of boxes(d, top)) {
     const along = b.part === "front" ? "y" : "x";
     scene.add(boxMesh(b, materialFor(b.mat, along, cache, b.color, b.rough)));
+    // a floor unit stands on a plinth (kick board) set 50 mm back all round, like a fitted kitchen
+    if (b.part === "carcass" && Math.abs(b.y - b.sy / 2 - PLINTH) < 1)
+      scene.add(boxMesh({ ...b, y: PLINTH / 2, sy: PLINTH, sx: Math.max(10, b.sx - 100), sz: Math.max(10, b.sz - 100), mat: "", color: "#2a2826", rough: 0.7 }, plinthMat));
   }
   const A = d.room.a * M, B = Math.max(d.room.b, 2400) * M, H = 2.6;
   // floor: oak planks; walls: warm white paint
-  const floor = boxMesh({ unit: "floor", part: "top", x: (A * 1000) / 2, y: -5, z: (B * 1000) / 2, sx: A * 1000 + 600, sy: 10, sz: B * 1000 + 600, color: "#b08a60", rough: 0.55, mat: "floorOak" }, materialFor("floorOak", "x", cache, "#b08a60", 0.55));
+  const floor = boxMesh({ unit: "floor", part: "top", x: (A * 1000) / 2, y: -5, z: (B * 1000) / 2, sx: A * 1000 + 600, sy: 10, sz: B * 1000 + 600, color: "#b08a60", rough: 0.55, mat: floorId }, materialFor(floorId, "x", cache, "#b08a60", 0.55));
   scene.add(floor);
   const paint = new THREE.MeshPhysicalMaterial({ color: "#efe9df", roughness: 0.9 });
   const wallA = new THREE.Mesh(new THREE.BoxGeometry(A + 0.3, H, 0.05), paint); wallA.position.set(A / 2, H / 2, -0.025); scene.add(wallA);
@@ -68,28 +94,44 @@ export function photoScene(d: Design, top = "marble") {
   sky.topColor.set("#dfe9f5"); sky.bottomColor.set("#8f8a80"); sky.update();
   scene.environment = sky; scene.background = new THREE.Color("#e9e4dc");
   scene.environmentIntensity = 0.9;
-  const cam = new THREE.PerspectiveCamera(58, 16 / 10, 0.05, 50);
-  cam.position.set(A * 1.25, 1.65, B * 1.55);
-  cam.lookAt(A * 0.36, 0.95, B * 0.3);
+  const c = cameraFor(angle, d);
+  const cam = new THREE.PerspectiveCamera(c.fov, 16 / 10, 0.05, 50);
+  cam.position.set(...c.at);
+  cam.lookAt(...c.look);
   return { scene, cam };
 }
 
-/** Render into `canvas` for `samples` passes (more = cleaner); `onStep` gets 0…1. Returns a PNG data URL. */
-export async function renderPhoto(canvas: HTMLCanvasElement, d: Design, top: string, samples = 200, onStep?: (f: number) => void, stop?: () => boolean): Promise<string> {
-  const r = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true });
+/** Every material id the design uses (to wait for photos of Ali's own samples before rendering). */
+export const usedMaterials = (d: Design, top: string) => [...new Set(boxes(d, top).map((b) => b.mat).filter(Boolean))];
+
+export interface RenderJob { design: Design; top: string; angle: Angle; quality: Quality; floor?: string }
+/** Render into `canvas` (its size × the quality's scale); `onStep` gets 0…1; `stop` ends early with what is there.
+ *  Returns a PNG data URL. */
+export async function renderPhoto(canvas: HTMLCanvasElement, job: RenderJob, onStep?: (f: number) => void, stop?: () => boolean): Promise<string> {
+  const q = QUALITY[job.quality];
+  await Promise.all(usedMaterials(job.design, job.top).map((id) => swatchReady(id, 512, 512)));
+  const w = canvas.width * q.scale, h = canvas.height * q.scale;
+  const work = q.scale === 1 ? canvas : document.createElement("canvas");
+  work.width = w; work.height = h;
+  const r = new THREE.WebGLRenderer({ canvas: work, antialias: false, preserveDrawingBuffer: true });
   r.toneMapping = THREE.ACESFilmicToneMapping;
-  r.setSize(canvas.width, canvas.height, false);
-  const { scene, cam } = photoScene(d, top);
-  cam.aspect = canvas.width / canvas.height; cam.updateProjectionMatrix();
+  r.setSize(w, h, false);
+  const { scene, cam } = photoScene(job.design, job.top, job.angle, job.floor);
+  cam.aspect = w / h; cam.updateProjectionMatrix();
   const pt = new WebGLPathTracer(r);
-  pt.renderDelay = 0; pt.fadeDuration = 0; pt.minSamples = 1; pt.tiles.set(2, 2); pt.bounces = 6;
+  pt.renderDelay = 0; pt.fadeDuration = 0; pt.minSamples = 1; pt.tiles.set(2, 2); pt.bounces = q.bounces;
+  pt.multipleImportanceSampling = true; pt.filterGlossyFactor = 0.25;
   pt.setScene(scene, cam);
-  while (pt.samples < samples && !stop?.()) {
-    pt.renderSample();
-    onStep?.(Math.min(1, pt.samples / samples));
-    await new Promise((ok) => setTimeout(ok, 0)); // let the screen breathe between passes
-  }
-  const url = canvas.toDataURL("image/png");
-  pt.dispose(); r.dispose();
-  return url;
+  const show = () => { if (work !== canvas) canvas.getContext("2d")?.drawImage(work, 0, 0, canvas.width, canvas.height); };
+  try {
+    let shown = 0;
+    while (pt.samples < q.samples && !stop?.()) {
+      pt.renderSample();
+      onStep?.(Math.min(1, pt.samples / q.samples));
+      if (pt.samples - shown >= 8) { show(); shown = pt.samples; }
+      await new Promise((ok) => setTimeout(ok, 0)); // let the screen breathe between passes
+    }
+    show();
+    return work.toDataURL("image/png"); // the full-size picture is what is saved
+  } finally { pt.dispose(); r.dispose(); }
 }

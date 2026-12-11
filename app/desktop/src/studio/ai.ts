@@ -1,6 +1,6 @@
 // Design studio KS2: what the laptop's model is told, and how its answer is read. The model only proposes; the
 // layout is checked by `fromAi` (layout.ts) and a layout that doesn't fit goes back with its exact problems.
-import { MATERIALS } from "./units";
+import { allMaterials, isMaterial, material, MATERIALS } from "./units";
 import type { AiDesign } from "./layout";
 
 export interface Msg { role: "system" | "user" | "assistant"; content: string }
@@ -44,4 +44,23 @@ export function parseDesign(answer: string): (AiDesign & { front?: string; carca
     }
   }
   return null;
+}
+
+/** RM3: "walnut doors and white marble" → the model picks only from the library (Ali's own materials included). */
+export function materialMessages(text: string): Msg[] {
+  const list = (use: string) => allMaterials().filter((m) => m.use === use).map((m) => `${m.id} (${m.name})`).join(", ");
+  const sys = `Pick materials for a fitted kitchen from this library ONLY. Answer with ONE JSON object and nothing else:
+{"front": "<id or null>", "carcass": "<id or null>", "top": "<id or null>", "handles": true | false | null}
+Doors and fronts: ${list("front")}. Cupboard boards: ${list("board")}. Worktops: ${list("top")}.
+Use null for anything the person didn't mention. Never invent an id.`;
+  return [{ role: "system", content: sys }, { role: "user", content: text.trim() }];
+}
+export interface MaterialPick { front: string | null; carcass: string | null; top: string | null; handles: boolean | null }
+/** The model's pick, kept only where each id is in the library for that use (anything else becomes null). */
+export function parseMaterials(answer: string): MaterialPick | null {
+  const v = parseDesign(answer) as Record<string, unknown> | null;
+  if (!v) return null;
+  const ok = (x: unknown, use: string) => (typeof x === "string" && isMaterial(x) && material(x).use === use ? x : null);
+  const pick = { front: ok(v.front, "front"), carcass: ok(v.carcass, "board"), top: ok(v.top, "top"), handles: typeof v.handles === "boolean" ? v.handles : null };
+  return pick.front || pick.carcass || pick.top || pick.handles !== null ? pick : null;
 }

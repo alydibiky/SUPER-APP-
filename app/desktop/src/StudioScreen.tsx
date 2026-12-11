@@ -4,10 +4,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { t, type Lang } from "./i18n";
 import { designMessages, parseDesign } from "./studio/ai";
-import { studioAsk, studioExport, studioList, studioSave, studioLoad } from "./studio/bridge";
+import { studioAsk, studioExport, studioList, studioMaterials, studioSave, studioLoad } from "./studio/bridge";
+import { MaterialsPanel } from "./studio/MaterialsPanel";
+import { RenderPanel } from "./studio/RenderPanel";
 import { designProblems, example, freeOnWall, fromAi, line, type Design } from "./studio/layout";
 import { nest, usedPercent } from "./studio/nest";
-import { addHardware, areaByMaterial, edgeTape, hardware, material, MATERIALS, newUnit, NO_HARDWARE, parts, unitProblems, type Part, type Unit, type UnitKind } from "./studio/units";
+import { addHardware, areaByMaterial, edgeTape, hardware, isMaterial, material, newUnit, NO_HARDWARE, parts, setOwnMaterials, unitProblems, type Material, type Part, type Unit, type UnitKind } from "./studio/units";
 import { View3D } from "./studio/View3D";
 
 const KINDS: UnitKind[] = ["base", "sink", "drawers", "wall", "tall"];
@@ -58,16 +60,21 @@ export function StudioScreen({ lang }: { lang: Lang }) {
   const [d, setD] = useState<Design>(() => example());
   const [top, setTop] = useState("marble");
   const [sel, setSel] = useState<string | null>(null);
-  const [tab, setTab] = useState<"units" | "materials" | "cut" | "sheets">("units");
+  const [tab, setTab] = useState<"units" | "materials" | "render" | "cut" | "sheets">("units");
+  const [floor, setFloor] = useState("floorOak");
+  const [real, setReal] = useState(() => { try { return localStorage.getItem("sa_studio_real") !== "0"; } catch { return true; } });
+  const [libV, setLibV] = useState(0); // Ali's own materials changed (the 3D view and the cutting list read them again)
   const [say, setSay] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const [drag, setDrag] = useState<string | null>(null);
   const [saved, setSaved] = useState<{ id: string; title: string | null }[]>([]);
   useEffect(() => { studioList().then(setSaved).catch(() => {}); }, []);
+  // RM1: Ali's own materials, from the laptop (each checked again before it is used)
+  useEffect(() => { studioMaterials().then((l) => { setOwnMaterials(l as Material[]); setLibV((x) => x + 1); }).catch(() => {}); }, []);
 
   const units = useMemo(() => [...d.placed.map((p) => p.unit), ...(d.island ? [d.island] : [])], [d]);
-  const allParts = useMemo(() => units.flatMap((u) => (unitProblems(u).length ? [] : parts(u))), [units]);
+  const allParts = useMemo(() => units.flatMap((u) => (unitProblems(u).length ? [] : parts(u))), [units, libV]); // eslint-disable-line react-hooks/exhaustive-deps
   const n = useMemo(() => nest(allParts), [allParts]);
   const hw = useMemo(() => units.reduce((a, u) => addHardware(a, hardware(u)), NO_HARDWARE), [units]);
   const problems = useMemo(() => designProblems(d), [d]);
@@ -128,19 +135,10 @@ export function StudioScreen({ lang }: { lang: Lang }) {
     for (const p of allParts) rows.push([p.unit, p.name, material(p.material).name, String(p.l), String(p.w), p.band.map((b, i) => (b ? ["L1", "L2", "W1", "W2"][i] : "")).filter(Boolean).join(" ")]);
     return rows.map((r) => r.map((c) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(",")).join("\n") + "\n";
   };
-  const save = async () => { const id = "design-" + (d.title || "kitchen").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40); await studioSave(id, { ...d, top }); setSaved(await studioList()); setMsg(t(lang, "st.saved")); };
-  const open = async (id: string) => { const x = (await studioLoad(id)) as Design & { top?: string }; setD(x); if (x.top) setTop(x.top); setSel(null); };
+  const save = async () => { const id = "design-" + (d.title || "kitchen").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40); await studioSave(id, { ...d, top, floor }); setSaved(await studioList()); setMsg(t(lang, "st.saved")); };
+  const open = async (id: string) => { const x = (await studioLoad(id)) as Design & { top?: string; floor?: string }; setD(x); if (x.top && isMaterial(x.top)) setTop(x.top); if (x.floor) setFloor(x.floor); setSel(null); };
 
   const area = areaByMaterial(allParts), tape = edgeTape(allParts);
-  const swatch = (use: "front" | "board" | "top", cur: string, on: (id: string) => void) => (
-    <div className="st-swatches" role="radiogroup">
-      {MATERIALS.filter((m) => m.use === use).map((m) => (
-        <button type="button" key={m.id} role="radio" aria-checked={cur === m.id} className={"st-sw" + (cur === m.id ? " on" : "")} onClick={() => on(m.id)} title={m.name} data-testid={"st-mat-" + m.id}>
-          <span style={{ background: m.color }} /> <small>{m.name}</small>
-        </button>
-      ))}
-    </div>
-  );
   const unitRow = (u: Unit, w: "A" | "B") => (
     <li key={u.id} draggable onDragStart={() => setDrag(u.id)} onDragOver={(e) => e.preventDefault()} onDrop={() => dropOn(w, u.id)}
       className={"st-row" + (sel === u.id ? " on" : "")} onClick={() => setSel(u.id)} data-testid={"st-row-" + u.id}>
@@ -160,13 +158,15 @@ export function StudioScreen({ lang }: { lang: Lang }) {
       <div className="st-views">
         <div className="st-pane"><Plan d={d} selected={sel} onPick={setSel} lang={lang} />
           <p className="small mute" data-testid="st-fit">{t(lang, "st.free", { a: mm(freeOnWall(d, "A")), b: d.room.shape === "L" ? mm(freeOnWall(d, "B")) : "—" })}</p></div>
-        <div className="st-pane"><View3D design={d} top={top} selected={sel} onPick={setSel} label={t(lang, "st.3dLabel")} /></div>
+        <div className="st-pane">
+          <div className="row st-3dhead"><span className="grow" /><label className="small"><input type="checkbox" checked={real} onChange={(e) => { setReal(e.target.checked); try { localStorage.setItem("sa_studio_real", e.target.checked ? "1" : "0"); } catch { /* private */ } }} data-testid="st-real" /> {t(lang, "st.realLook")}</label></div>
+          <View3D key={libV} design={d} top={top} selected={sel} onPick={setSel} label={t(lang, "st.3dLabel")} real={real} /></div>
       </div>
       <div className="st-tabs" role="tablist">
-        {(["units", "materials", "cut", "sheets"] as const).map((k) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={"st-tab-" + k}>{t(lang, `st.tab.${k}` as const)}</button>)}
+        {(["units", "materials", "render", "cut", "sheets"] as const).map((k) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} data-testid={"st-tab-" + k}>{t(lang, `st.tab.${k}` as const)}</button>)}
         <span className="grow" />
         <button className="ghost" onClick={() => void save()} data-testid="st-save">{t(lang, "st.save")}</button>
-        <button className="ghost" disabled title={t(lang, "st.renderSoon")} data-testid="st-render">✦ {t(lang, "st.render")}</button>
+        <button className="ghost" onClick={() => setTab("render")} data-testid="st-render">✦ {t(lang, "st.render")}</button>
       </div>
       {tab === "units" && (
         <div className="st-units">
@@ -194,15 +194,8 @@ export function StudioScreen({ lang }: { lang: Lang }) {
           {saved.length > 0 && <div className="small mute">{t(lang, "st.savedList")} {saved.map((s) => <button key={s.id} className="link" onClick={() => void open(s.id)}>{s.title || s.id}</button>)}</div>}
         </div>
       )}
-      {tab === "materials" && (
-        <div className="st-mats" data-testid="st-mats">
-          <p className="small mute">{t(lang, sel ? "st.matOne" : "st.matAll")}</p>
-          <b className="small">{t(lang, "st.m.front")}</b>{swatch("front", selUnit?.front ?? units[0]?.front ?? "", (id) => setUnits((u) => (!sel || u.id === sel ? { ...u, front: id } : u)))}
-          <b className="small">{t(lang, "st.m.board")}</b>{swatch("board", selUnit?.carcass ?? units[0]?.carcass ?? "", (id) => setUnits((u) => (!sel || u.id === sel ? { ...u, carcass: id } : u)))}
-          <b className="small">{t(lang, "st.m.top")}</b>{swatch("top", top, setTop)}
-          <label className="small"><input type="checkbox" checked={units.every((u) => !!u.handle)} onChange={(e) => setUnits((u) => ({ ...u, handle: e.target.checked ? "bar160" : "" }))} data-testid="st-handles" /> {t(lang, "st.m.handles")}</label>
-        </div>
-      )}
+      {tab === "materials" && <MaterialsPanel lang={lang} units={units} sel={sel} top={top} floor={floor} setTop={setTop} setFloor={setFloor} setUnits={setUnits} onMsg={setMsg} onLibrary={() => setLibV((x) => x + 1)} />}
+      {tab === "render" && <RenderPanel lang={lang} design={d} top={top} floor={floor} setUnits={setUnits} onMsg={setMsg} />}
       {tab === "cut" && (
         <div className="st-cut" data-testid="st-cut">
           <div className="tw"><table className="st-tbl">

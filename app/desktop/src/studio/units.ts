@@ -12,7 +12,11 @@ export interface Unit {
   carcass: string; front: string;    // material ids
   handle: string;                    // handle id ("" = none / push to open)
 }
-export interface Material { id: string; name: string; use: "board" | "front" | "back" | "top"; t: number; color: string; grain: boolean; rough: number }
+export interface Material {
+  id: string; name: string; use: "board" | "front" | "back" | "top"; t: number; color: string; grain: boolean; rough: number;
+  /** Ali's own materials (RM1 "increase this database"): the sheet it comes in, its look, and a photo of a sample */
+  L?: number; W?: number; kind?: "wood" | "marble" | "flat"; gloss?: boolean; photo?: string; own?: true;
+}
 
 /** The materials library (DS-U5). Colours are what the 3D and the render use; `grain` = wood pattern: never turned. */
 export const MATERIALS: Material[] = [
@@ -26,7 +30,43 @@ export const MATERIALS: Material[] = [
   { id: "hdf3", name: "White HDF back 3 mm", use: "back", t: 3, color: "#efece4", grain: false, rough: 0.7 },
   { id: "marble", name: "White marble worktop 20 mm", use: "top", t: 20, color: "#e9e6e1", grain: false, rough: 0.15 },
 ];
-export const material = (id: string): Material => MATERIALS.find((m) => m.id === id) ?? MATERIALS[0];
+/** Ali's own materials, added on the laptop (saved in the studio folder; loaded when the studio opens). */
+let OWN: Material[] = [];
+export function setOwnMaterials(list: Material[]) { OWN = list.filter((m) => materialProblems(m).length === 0).map((m) => ({ ...m, own: true as const })); }
+export const allMaterials = (): Material[] => [...MATERIALS, ...OWN];
+export const material = (id: string): Material => MATERIALS.find((m) => m.id === id) ?? OWN.find((m) => m.id === id) ?? MATERIALS[0];
+export const isMaterial = (id: string) => MATERIALS.some((m) => m.id === id) || OWN.some((m) => m.id === id);
+/** The sheet a material is sold in (own materials say theirs; the library's are 2440 × 1220). */
+export const sheetOf = (id: string) => { const m = material(id); return { L: m.L ?? 2440, W: m.W ?? 1220 }; };
+
+export const PHOTO_MAX = 600_000; // a sample photo is kept small (the screen shrinks it to 512 px first)
+/** Every problem with a material Ali adds; empty = it can join the library. Each says what to change. */
+export function materialProblems(m: Partial<Material>): string[] {
+  const p: string[] = [];
+  if (typeof m.id !== "string" || !/^own-[a-z0-9-]{1,40}$/.test(m.id)) p.push("id");
+  const name = typeof m.name === "string" ? m.name.trim() : "";
+  if (name.length < 1 || name.length > 60) p.push("name_1_60");
+  if (!["board", "front", "top"].includes(m.use as string)) p.push("use");
+  if (!Number.isInteger(m.t) || (m.t as number) < 3 || (m.t as number) > 50) p.push("thickness_3_50");
+  if (m.L !== undefined || m.W !== undefined) {
+    if (!Number.isInteger(m.L) || !Number.isInteger(m.W)) p.push("sheet_whole_mm");
+    else if ((m.L as number) < 600 || (m.L as number) > 4200 || (m.W as number) < 300 || (m.W as number) > 2100 || (m.W as number) > (m.L as number)) p.push("sheet_600_4200_by_300_2100");
+  }
+  if (typeof m.color !== "string" || !/^#[0-9a-f]{6}$/i.test(m.color)) p.push("colour");
+  if (typeof m.rough !== "number" || !(m.rough >= 0 && m.rough <= 1)) p.push("finish");
+  if (typeof m.grain !== "boolean") p.push("grain");
+  if (m.kind !== undefined && !["wood", "marble", "flat"].includes(m.kind)) p.push("kind");
+  if (m.photo !== undefined && (typeof m.photo !== "string" || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(m.photo) || m.photo.length > PHOTO_MAX)) p.push("photo");
+  if (MATERIALS.some((x) => x.id === m.id)) p.push("id_taken");
+  return p;
+}
+/** A new own material from the Add form (the id comes from the name; a number is added if it is taken). */
+export function ownFrom(f: { name: string; use: "board" | "front" | "top"; t: number; L: number; W: number; kind: "wood" | "marble" | "flat"; gloss: boolean; color: string; photo?: string }, taken: string[]): Material {
+  const base = "own-" + (f.name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30) || "material");
+  let id = base, k = 2;
+  while (taken.includes(id)) id = `${base}-${k++}`;
+  return { id, name: f.name.trim().replace(/\s+/g, " "), use: f.use, t: f.t, L: f.L, W: f.W, color: f.color.toLowerCase(), grain: f.kind === "wood", rough: f.gloss ? 0.08 : 0.6, kind: f.kind, gloss: f.gloss, ...(f.photo ? { photo: f.photo } : {}), own: true };
+}
 
 export const GAP = 3;        // between fronts and around them, mm
 export const RAIL = 100;     // top rails of base units, mm

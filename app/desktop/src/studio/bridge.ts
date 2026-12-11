@@ -35,3 +35,20 @@ export async function studioExport(name: string, text: string): Promise<string> 
   if (inTauri()) return invoke<string>("studio_export", { name, text });
   return name;
 }
+
+/** Ali's own materials (RM1): kept on the laptop (studio/materials.json); preview keeps them in this browser. */
+const MKEY = "sa_pv_studio_materials";
+export async function studioMaterials(): Promise<unknown[]> {
+  if (inTauri()) return invoke<unknown[]>("studio_materials");
+  try { return JSON.parse(localStorage.getItem(MKEY) ?? "[]"); } catch { return []; }
+}
+export async function studioMaterialsSave(list: unknown[]): Promise<void> {
+  if (inTauri()) return invoke("studio_materials_save", { list });
+  try { localStorage.setItem(MKEY, JSON.stringify(list)); } catch { /* private mode */ }
+}
+/** RR1: a rendered picture (PNG data URL) saved into Documents/Super App/Design; returns the file name. */
+export async function studioExportImage(name: string, dataUrl: string): Promise<string> {
+  const b64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+  if (inTauri()) return invoke<string>("studio_export_image", { name, b64 });
+  return name;
+}

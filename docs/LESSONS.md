@@ -6105,3 +6105,54 @@ drag one 600 base unit to wall B and check the free-wall line again.
 - grain / اتجاه عروق الخشب
 - oracle (an independent checker in a test) / مرجع مستقل بيتأكد من الإجابة
 - path tracing / تتبّع مسار الضوء (رسم صورة كأنها متصوّرة)
+
+## Lesson 139 — Real materials, your own library, and a picture made of light (خامات حقيقية، مكتبتك إنت، وصورة معمولة من الضوء)
+
+**1. What we built and why.** A furniture showroom has a wall of sample boards: you touch the oak, put it next to the
+marble, and imagine the kitchen. The studio now does the same. The Materials tab shows each board as a real-looking
+tile (grain, veins, matt or gloss), a sample board puts the door, worktop and floor side by side, and you can say
+"walnut doors and white marble" and the AI picks the tiles for you to check. Your own boards join the library with
+"＋ Add material": a photo of the sample, its thickness and the sheet it comes in, so the cutting list stays exact for
+the board you really buy. Then the Render tab takes the same kitchen and traces light through it like a camera
+(path tracing): Quick for a look, Best for the cleanest picture (2,000 passes, 10 bounces, twice the screen size), from
+the corner, facing the sink wall, or from the island, and Compare shows 2–4 door choices side by side.
+
+**2. The key code** — what may join your library is decided by code (`src/studio/units.ts`):
+```ts
+export function materialProblems(m: Partial<Material>): string[] {
+  const p: string[] = [];
+  if (typeof m.id !== "string" || !/^own-[a-z0-9-]{1,40}$/.test(m.id)) p.push("id"); // a safe file-name id
+  if (!Number.isInteger(m.t) || m.t! < 3 || m.t! > 50) p.push("thickness_3_50");     // real board thicknesses
+  if (m.W! > m.L!) p.push("sheet_600_4200_by_300_2100");                             // (and the sizes in range)
+  if (m.photo !== undefined && !/^data:image\/(jpeg|png|webp);base64,/.test(m.photo)) p.push("photo");
+  return p; // empty = it may join; otherwise each word says what to fix
+}
+export const sheetOf = (id: string) => { const m = material(id); return { L: m.L ?? 2440, W: m.W ?? 1220 }; };
+```
+- `sheetOf` is the one place that says which sheet a material is cut from; the packing (`nest`) asks it for every
+  material, so a 2800 × 2070 board of yours is packed on 2800 × 2070 sheets.
+
+**3. Safety.** Only what you add joins the library, and the code checks every field first; the AI can only pick ids
+that are already in the library for that use (anything invented is dropped, tested). Your photos are shrunk to 512 px
+and kept on the laptop (studio/materials.json, at most 200 materials and 8 MB). Deleting one of yours asks first, and
+is refused while the design still uses it. A saved render must really be a PNG (its first bytes are checked) and never
+replaces a file. Rendering uses the laptop's own graphics; nothing is sent anywhere.
+
+**4. How it looks.** `docs/img/studio_materials_light_1280.png` (tiles, sample board, your own tile marked "yours"),
+`docs/img/studio_render_light_1280.png` (camera, Quick/Best, the picture), `docs/img/studio_compare_light_1280.png`.
+```
+ tiles ─┬─ click ───────────────▶ unit's front / board / worktop ─┐
+        ├─ say it ─▶ AI picks ─▶ only library ids ─▶ Use these ───┤─▶ 3D (real look) ─▶ Render ─▶ PNG
+        └─ ＋ Add ─▶ checked ─▶ your library (thickness, sheet) ──┘        └─▶ cutting list (exact)
+```
+
+**5. Practice.** Add your own board: "Beech 25 mm", sheet 3050 × 1300. Put it on the carcass, open the Cutting list
+and check that the sheets column counts 3050 × 1300 sheets. Then try thickness 60 and read what the form says.
+
+**6. New terms.**
+- texture / ملمس (صورة الخامة على السطح)
+- path tracing / تتبّع مسار الضوء
+- sample (render pass) / تمريرة (مرة الضوء بيتحسب فيها)
+- bounce / ارتداد الضوء
+- camera angle / زاوية الكاميرا
+- library / مكتبة الخامات

@@ -1,7 +1,7 @@
 // Design studio (KC2): the parts placed on sheets, by code. Guillotine rows ("shelves"): first fit, biggest first,
 // with the saw's width between parts and a trimmed edge around each sheet. Wood-grain materials keep their length
 // along the sheet's length (never turned); plain ones may turn. A part too big for a sheet is said, never dropped.
-import { material, type Part } from "./units";
+import { material, sheetOf, type Part } from "./units";
 
 export interface Sheet { material: string; L: number; W: number; places: Place[] }
 export interface Place { part: number; x: number; y: number; l: number; w: number; turned: boolean }
@@ -10,13 +10,15 @@ export const SHEET = { L: 2440, W: 1220 };
 export const KERF = 4;   // saw width, mm
 export const TRIM = 10;  // trimmed off each sheet edge, mm
 
-/** All parts of one material on as few sheets as this method finds; `index` = each part's place in the input list. */
-export function nest(parts: Part[], L = SHEET.L, W = SHEET.W): Nest {
+/** All parts of one material on as few sheets as this method finds; `index` = each part's place in the input list.
+ *  Each material uses the sheet it is sold in (`sheetOf`); `L`/`W` override it for every material (tests). */
+export function nest(parts: Part[], Lall?: number, Wall?: number): Nest {
   const out: Nest = { sheets: [], tooBig: [] };
   const byMat = new Map<string, number[]>();
   parts.forEach((p, i) => { const k = p.material; byMat.set(k, [...(byMat.get(k) ?? []), i]); });
   for (const [mat, idx] of [...byMat.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
     const grain = material(mat).grain;
+    const L = Lall ?? sheetOf(mat).L, W = Wall ?? sheetOf(mat).W;
     const usableL = L - 2 * TRIM, usableW = W - 2 * TRIM;
     // orient each part: grain → length along the sheet's length; plain → the longer side along it
     const items = idx.map((i) => {
@@ -59,7 +61,7 @@ export function nest(parts: Part[], L = SHEET.L, W = SHEET.W): Nest {
 
 /** The check (separate from the method): every part once, on a sheet of its own material, inside the trimmed
  *  edge, not overlapping another part or its saw line, the right size (turned only when allowed). */
-export function nestProblems(parts: Part[], n: Nest): string[] {
+export function nestProblems(parts: Part[], n: Nest, sized = false): string[] {
   const p: string[] = [];
   const seen = new Map<number, number>();
   for (const s of n.sheets) {
@@ -68,6 +70,7 @@ export function nestProblems(parts: Part[], n: Nest): string[] {
       const part = parts[a.part];
       if (!part) { p.push(`unknown part ${a.part}`); continue; }
       if (part.material !== s.material) p.push(`part ${a.part} on the wrong material`);
+      if (!sized && (s.L !== sheetOf(s.material).L || s.W !== sheetOf(s.material).W)) p.push(`sheet ${s.material} is not the size it is sold in`);
       const same = a.l === part.l && a.w === part.w, turned = a.l === part.w && a.w === part.l;
       if (!same && !turned) p.push(`part ${a.part} wrong size`);
       if (turned && !same && material(part.material).grain) p.push(`part ${a.part} turned against the grain`);

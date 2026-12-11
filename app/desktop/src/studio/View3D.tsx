@@ -4,9 +4,11 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { boxes } from "./scene";
+import { boxMesh, materialFor } from "./render";
 import type { Design } from "./layout";
 
-export function View3D({ design, top, selected, onPick, label }: { design: Design; top: string; selected: string | null; onPick: (id: string | null) => void; label: string }) {
+export function View3D({ design, top, selected, onPick, label, real = true }: { design: Design; top: string; selected: string | null; onPick: (id: string | null) => void; label: string; real?: boolean }) {
+  const mats = useRef(new Map<string, THREE.MeshPhysicalMaterial>()); // RM4: the real look's materials, made once
   const host = useRef<HTMLDivElement>(null);
   const world = useRef<{ r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera; ctl: OrbitControls; group: THREE.Group } | null>(null);
   const [noGl, setNoGl] = useState(false);
@@ -61,7 +63,7 @@ export function View3D({ design, top, selected, onPick, label }: { design: Desig
     };
     r.domElement.addEventListener("pointerdown", onDown);
     r.domElement.addEventListener("pointerup", onUp);
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); watch.disconnect(); ctl.dispose(); r.dispose(); el.removeChild(r.domElement); world.current = null; };
+    return () => { for (const m of mats.current.values()) { m.map?.dispose(); m.dispose(); } mats.current.clear(); cancelAnimationFrame(raf); ro.disconnect(); watch.disconnect(); ctl.dispose(); r.dispose(); el.removeChild(r.domElement); world.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the design → boxes (again whenever it changes)
@@ -75,15 +77,16 @@ export function View3D({ design, top, selected, onPick, label }: { design: Desig
     const wallMat = new THREE.MeshStandardMaterial({ color: 0xf1efe9, roughness: 0.95, side: THREE.DoubleSide });
     const wa = new THREE.Mesh(new THREE.PlaneGeometry(design.room.a / 1000, 2.6), wallMat); wa.position.set(design.room.a / 2000, 1.3, 0); w.group.add(wa);
     if (design.room.shape === "L") { const wb = new THREE.Mesh(new THREE.PlaneGeometry(design.room.b / 1000, 2.6), wallMat); wb.rotation.y = Math.PI / 2; wb.position.set(0, 1.3, design.room.b / 2000); w.group.add(wb); }
+    const gold = new THREE.MeshStandardMaterial({ color: 0xe9b949, roughness: 0.5 });
     for (const b of boxes(design, top)) {
       const pick = selected && b.unit === selected && b.part !== "handle";
-      const m = new THREE.Mesh(new THREE.BoxGeometry(b.sx / 1000, b.sy / 1000, b.sz / 1000),
-        new THREE.MeshStandardMaterial({ color: pick ? 0xe9b949 : b.color, roughness: b.rough, metalness: b.part === "handle" ? 0.6 : 0 }));
-      m.position.set(b.x / 1000, b.y / 1000, b.z / 1000);
+      const m = pick ? boxMesh(b, gold)
+        : real ? boxMesh(b, materialFor(b.mat, b.part === "front" ? "y" : "x", mats.current, b.color, b.rough))
+        : boxMesh(b, new THREE.MeshStandardMaterial({ color: b.color, roughness: b.rough, metalness: b.part === "handle" ? 0.6 : 0 }));
       m.userData.unit = b.unit;
       w.group.add(m);
     }
-  }, [design, top, selected]);
+  }, [design, top, selected, real]);
 
   return (
     <div className="st-3d" ref={host} role="img" aria-label={label} data-testid="st-3d">

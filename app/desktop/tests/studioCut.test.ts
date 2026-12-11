@@ -3,8 +3,8 @@
 // widths not on a 50 mm step, the smallest and biggest units, many drawers, tall units, parts too big for a sheet,
 // grain materials (never turned). Broken versions of the engine must be caught.
 import { describe, expect, it } from "vitest";
-import { addHardware, areaByMaterial, doorsOf, edgeTape, GAP, hardware, hingesPerDoor, material, MATERIALS, NO_HARDWARE, parts, RAIL, SHELF_BACK, split, unitProblems, type Part, type Unit, type UnitKind } from "../src/studio/units";
-import { nest, nestProblems, SHEET, TRIM, usedPercent } from "../src/studio/nest";
+import { addHardware, allMaterials, areaByMaterial, doorsOf, edgeTape, GAP, hardware, hingesPerDoor, material, setOwnMaterials, sheetOf, type Material, NO_HARDWARE, parts, RAIL, SHELF_BACK, split, unitProblems, type Part, type Unit, type UnitKind } from "../src/studio/units";
+import { nest, nestProblems, TRIM, usedPercent } from "../src/studio/nest";
 
 function rnd(seed: number) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; }; }
 const KINDS: UnitKind[] = ["base", "sink", "drawers", "wall", "tall"];
@@ -15,8 +15,8 @@ function randomUnit(r: () => number, i: number, hard: boolean): Unit {
   const w = Math.max(150, Math.min(1200, Math.round((150 + r() * 1050) / step) * step));
   const h = kind === "tall" ? (hard && r() < 0.3 ? 2400 : 2100) : kind === "wall" ? [360, 720, 900][Math.floor(r() * 3)] : 720;
   const d = kind === "wall" ? 320 : hard && r() < 0.2 ? 650 : 560;
-  const fronts = MATERIALS.filter((m) => m.use === "front");
-  const boards = MATERIALS.filter((m) => m.use === "board");
+  const fronts = allMaterials().filter((m) => m.use === "front");
+  const boards = allMaterials().filter((m) => m.use === "board");
   return { id: `u${i}`, kind, w, h, d, shelves: kind === "drawers" || kind === "sink" ? 0 : Math.floor(r() * (hard ? 8 : 4)),
     drawers: kind === "drawers" ? 1 + Math.floor(r() * (hard ? 6 : 4)) : 0,
     carcass: boards[Math.floor(r() * boards.length)].id, front: fronts[Math.floor(r() * fronts.length)].id, handle: r() < 0.8 ? "bar160" : "" };
@@ -37,14 +37,27 @@ function want(u: Unit) {
     handles: u.handle ? frontCount : 0, pins: shelves * 4, carcassTape };
 }
 
+/** HARD: Ali's own materials (RM1): any thickness 3–50, any sheet size, with or without grain. */
+function ownMaterials(r: () => number): Material[] {
+  return Array.from({ length: 1 + Math.floor(r() * 3) }, (_, i) => {
+    const L = 600 + Math.floor(r() * 3601), W = 300 + Math.floor(r() * (Math.min(L, 2100) - 299));
+    return { id: `own-m${i}`, name: `Mine ${i}`, use: i === 0 ? "board" : r() < 0.5 ? "front" : "board", t: 3 + Math.floor(r() * 48), L, W,
+      color: "#a08060", grain: r() < 0.5, rough: 0.5 } as Material;
+  });
+}
+
 function kitchen(seed: number, hard: boolean, broken = 0) {
   const r = rnd(seed);
+  setOwnMaterials(hard && r() < 0.5 ? ownMaterials(r) : []);
   const units = Array.from({ length: 1 + Math.floor(r() * (hard ? 14 : 8)) }, (_, i) => randomUnit(r, i, hard));
   const all: Part[] = [];
   let hw = NO_HARDWARE;
   const why: string[] = [];
   for (const u of units) {
-    if (unitProblems(u).length) { why.push(`${u.id} problems ${unitProblems(u)}`); continue; }
+    // a unit too narrow for its (own, thick) boards must be refused: the oracle's own rule, inside ≥ 100 mm
+    const tooNarrow = u.w - 2 * material(u.carcass).t < 100;
+    if (tooNarrow !== unitProblems(u).includes("too_narrow_inside")) why.push(`${u.id} narrow ${tooNarrow} vs ${unitProblems(u)}`);
+    if (unitProblems(u).length) { if (!tooNarrow) why.push(`${u.id} problems ${unitProblems(u)}`); continue; }
     let ps = parts(u);
     if (broken === 1) ps = ps.map((p) => (p.name === "Shelf" ? { ...p, w: p.w + SHELF_BACK } : p)); // shelves to the back
     if (broken === 2) ps = ps.filter((p, i, a) => !(p.name === "Door" && a.findIndex((x) => x.name === "Door") !== i)); // one door lost
@@ -76,11 +89,12 @@ function kitchen(seed: number, hard: boolean, broken = 0) {
   // honest sheet count: never fewer than the area allows
   for (const [mat, a] of Object.entries(areaByMaterial(all.filter((_, i) => !n.tooBig.includes(i))))) {
     const sheets = n.sheets.filter((s) => s.material === mat).length;
-    const min = Math.ceil(a / ((SHEET.L - 2 * TRIM) * (SHEET.W - 2 * TRIM)));
+    const sh = sheetOf(mat), min = Math.ceil(a / ((sh.L - 2 * TRIM) * (sh.W - 2 * TRIM)));
     if (sheets < min) why.push(`${mat}: ${sheets} sheets < ${min}`);
   }
   const pct = usedPercent(n);
   if (n.sheets.length && (pct <= 0 || pct > 100)) why.push(`used ${pct}%`);
+  for (const s of n.sheets) if (s.L !== sheetOf(s.material).L || s.W !== sheetOf(s.material).W) why.push(`${s.material}: sheet ${s.L}×${s.W}`);
   const shape = `${units.map((u) => u.kind[0] + Math.round(u.w / 150)).join("")}|${n.sheets.length}|${n.tooBig.length > 0}`;
   return { why, shape, hw };
 }

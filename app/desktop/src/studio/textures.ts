@@ -20,6 +20,11 @@ function fbm(n: (x: number, y: number) => number, x: number, y: number, oct = 5)
 const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v + (b[i] - v) * t);
 
+/** The floors the sample board and the render can show (not cut, so not in the materials library). */
+export const FLOORS: { id: string; name: string }[] = [
+  { id: "floorOak", name: "Oak planks" }, { id: "floorWalnut", name: "Walnut planks" }, { id: "floorStone", name: "Stone tiles" }, { id: "floorConcrete", name: "Polished concrete" },
+];
+
 export interface Look { planks?: number; kind: "wood" | "marble" | "flat"; light: string; dark: string; rough: number; coat: number; seed: number }
 
 /** How each material in the library looks (the ids are the ones in units.ts). */
@@ -33,8 +38,24 @@ export const LOOKS: Record<string, Look> = {
   white18: { kind: "flat", light: "#f3efe6", dark: "#e7e2d6", rough: 0.6, coat: 0, seed: 53 },
   grey18: { kind: "flat", light: "#d1d4d6", dark: "#c2c5c8", rough: 0.6, coat: 0, seed: 59 },
   hdf3: { kind: "flat", light: "#efece4", dark: "#e2ded4", rough: 0.7, coat: 0, seed: 61 },
+  floorWalnut: { planks: 6, kind: "wood", light: "#7a5236", dark: "#3e2615", rough: 0.5, coat: 0.25, seed: 73 },
+  floorStone: { kind: "marble", light: "#d9d6d0", dark: "#9d9890", rough: 0.35, coat: 0.2, seed: 79 },
+  floorConcrete: { kind: "flat", light: "#a9a7a2", dark: "#8f8d88", rough: 0.8, coat: 0, seed: 83 },
   floorOak: { planks: 6, kind: "wood", light: "#c8a27a", dark: "#8a6642", rough: 0.55, coat: 0.2, seed: 71 },
 };
+
+import { material } from "./units";
+
+/** A darker shade of a colour, for the pattern's dark parts. */
+function shade(c: string, k: number) { return "#" + hex(c).map((v) => Math.round(v * k).toString(16).padStart(2, "0")).join(""); }
+/** The look of any material: the library's own, or one made from what Ali entered for his own material. */
+export function lookOf(id: string): Look {
+  if (LOOKS[id]) return LOOKS[id];
+  const m = material(id);
+  const kind = m.kind ?? (m.grain ? "wood" : "flat");
+  let seed = 7; for (const ch of id) seed = (seed * 31 + ch.charCodeAt(0)) | 0;
+  return { kind, light: m.color, dark: shade(m.color, kind === "flat" ? 0.95 : kind === "marble" ? 0.6 : 0.7), rough: m.rough, coat: m.gloss ? 0.9 : 0.05, seed: Math.abs(seed) % 10_000 };
+}
 
 /** Paint a material into RGBA pixels (w × h); the grain runs along x (a board's length). */
 export function paint(look: Look, w: number, h: number): Uint8ClampedArray<ArrayBuffer> {
@@ -73,19 +94,51 @@ export function paint(look: Look, w: number, h: number): Uint8ClampedArray<Array
   return px;
 }
 
-/** A canvas with the material on it (browser only); cached per material and size. */
+/** A canvas with the material on it (browser only); cached per material and size. A material with a photo of a real
+ *  sample shows that photo (drawn when it has loaded; `onReady` is told). */
 const cache = new Map<string, HTMLCanvasElement>();
-export function swatchCanvas(id: string, w = 256, h = 256): HTMLCanvasElement | null {
-  const look = LOOKS[id];
-  if (!look || typeof document === "undefined") return null;
-  const key = `${id}:${w}x${h}`;
+const ready = new Map<string, Promise<void>>();
+/** Resolves when the swatch (with its photo, if any) is fully drawn. */
+export function swatchReady(id: string, w = 256, h = 256): Promise<void> {
+  swatchCanvas(id, w, h);
+  return ready.get(swatchKey(id, w, h)) ?? Promise.resolve();
+}
+const swatchKey = (id: string, w: number, h: number) => { const m = material(id); return `${id}:${w}x${h}:${m.id === id ? m.photo?.length ?? 0 : 0}:${m.id === id ? m.color : ""}`; };
+export function swatchCanvas(id: string, w = 256, h = 256, onReady?: () => void): HTMLCanvasElement | null {
+  if (typeof document === "undefined") return null;
+  const m = material(id);
+  const key = swatchKey(id, w, h);
   const hit = cache.get(key);
   if (hit) return hit;
   const c = document.createElement("canvas");
   c.width = w; c.height = h;
   const g = c.getContext("2d");
   if (!g) return null;
-  g.putImageData(new ImageData(paint(look, w, h), w, h), 0, 0);
+  g.putImageData(new ImageData(paint(lookOf(id), w, h), w, h), 0, 0);
+  if (m.photo && m.id === id) {
+    const img = new Image();
+    ready.set(key, new Promise<void>((ok) => {
+      img.onload = () => { const s = Math.min(img.width, img.height); g.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, w, h); onReady?.(); ok(); };
+      img.onerror = () => ok(); // a broken photo keeps the drawn look
+    }));
+    img.src = m.photo;
+  }
   cache.set(key, c);
   return c;
+}
+/** A data URL of the swatch (for <img> tiles). */
+export function swatchUrl(id: string, size = 160): string {
+  const c = swatchCanvas(id, size, size);
+  try { return c ? c.toDataURL("image/jpeg", 0.85) : ""; } catch { return ""; }
+}
+/** Shrink a photo of a sample to a square ≤ 512 px JPEG (kept small in the library). */
+export async function shrinkPhoto(file: Blob, size = 512): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error("not_an_image")); i.src = url; });
+    const s = Math.min(img.width, img.height), out = Math.min(size, s);
+    const c = document.createElement("canvas"); c.width = c.height = out;
+    c.getContext("2d")!.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, out, out);
+    return c.toDataURL("image/jpeg", 0.85);
+  } finally { URL.revokeObjectURL(url); }
 }
