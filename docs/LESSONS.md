@@ -6293,3 +6293,34 @@ is the new total? (126.00 m².)
 - approval / موافقة
 - snap / الالتصاق (النقطة بتمسك في أقرب ركن)
 - overlap / تداخل
+
+## Lesson 143 — A food planner that never guesses a price (مخطط أكل عمره ما يخمّن سعر)
+
+**1. What we built and why.** Like a careful home cook with a nutrition book and a notebook of prices: Food plans
+your week from what you like and avoid, makes one shopping list, counts calories and protein, and reads a photo of
+the fridge to suggest dishes. The AI proposes (the plan, a meal in words, what a photo shows); code decides every
+number from a food table (USDA FoodData Central, public domain, "about" values per 100 g). Prices are yours: a row has
+money only when you typed your price per kg, so nothing is made up.
+
+**2. The key code** — the shopping total is what you can add up yourself (`app/sidecar/food/food_app.py`):
+```python
+for f, g in grams.items():
+    p = prices.get(f)                                   # your price per kg, or none
+    rows.append({"food": f, "grams": round(g), "egp": round(p * g / 1000, 2) if p else None})
+priced = [x["egp"] for x in rows if x["egp"] is not None]
+return {"rows": rows, "egp": round(sum(priced), 2)}      # the sum of the rows as shown
+```
+
+**3. Safety.** Only foods in the table, 1–2,000 g each; a plan with an unknown food goes back to the AI with the exact
+problem. The fridge photo goes to the laptop's own Photos model (127.0.0.1) and isn't kept. "tomatoes" now matches
+tomato (a bug the test found).
+
+**4. How it looks.** `docs/img/food_plan_light_1280.png`, `food_today_dark_390.png`.
+
+**5. Practice.** Type your price for eggs (EGP per kg) and check that row: grams × price ÷ 1000.
+
+**6. New terms.**
+- calories / سعرات حرارية
+- protein / بروتين
+- shopping list / قايمة المشتريات
+- food table / جدول الأكل (القيم الغذائية)

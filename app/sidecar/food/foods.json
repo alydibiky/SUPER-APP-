@@ -1,0 +1,292 @@
+{
+"source": "USDA FoodData Central (SR Legacy), public domain — about values per 100 g",
+"foods": [
+{
+"id": "rice",
+"name": "Rice, white, cooked",
+"ar": "أرز",
+"kcal": 130,
+"protein": 2.7
+},
+{
+"id": "pasta",
+"name": "Pasta, cooked",
+"ar": "مكرونة",
+"kcal": 158,
+"protein": 5.8
+},
+{
+"id": "pita",
+"name": "Bread, pita (baladi-style)",
+"ar": "عيش",
+"kcal": 275,
+"protein": 9.1
+},
+{
+"id": "wholebread",
+"name": "Bread, whole wheat",
+"ar": "عيش سن",
+"kcal": 247,
+"protein": 13
+},
+{
+"id": "oats",
+"name": "Oats, dry",
+"ar": "شوفان",
+"kcal": 389,
+"protein": 16.9
+},
+{
+"id": "potato",
+"name": "Potato, boiled",
+"ar": "بطاطس",
+"kcal": 87,
+"protein": 1.9
+},
+{
+"id": "lentils",
+"name": "Lentils, cooked",
+"ar": "عدس",
+"kcal": 116,
+"protein": 9.0
+},
+{
+"id": "ful",
+"name": "Fava beans (ful), cooked",
+"ar": "فول",
+"kcal": 110,
+"protein": 7.6
+},
+{
+"id": "chickpeas",
+"name": "Chickpeas, cooked",
+"ar": "حمص",
+"kcal": 164,
+"protein": 8.9
+},
+{
+"id": "chicken",
+"name": "Chicken breast, roasted",
+"ar": "صدر فراخ",
+"kcal": 165,
+"protein": 31
+},
+{
+"id": "chickenthigh",
+"name": "Chicken thigh, roasted",
+"ar": "ورك فراخ",
+"kcal": 209,
+"protein": 26
+},
+{
+"id": "beef",
+"name": "Beef, lean ground, cooked",
+"ar": "لحمة مفرومة",
+"kcal": 217,
+"protein": 26
+},
+{
+"id": "tilapia",
+"name": "Tilapia (bolti), cooked",
+"ar": "سمك بلطي",
+"kcal": 128,
+"protein": 26
+},
+{
+"id": "tuna",
+"name": "Tuna, canned in water",
+"ar": "تونة",
+"kcal": 116,
+"protein": 26
+},
+{
+"id": "egg",
+"name": "Egg, boiled",
+"ar": "بيض",
+"kcal": 155,
+"protein": 13
+},
+{
+"id": "milk",
+"name": "Milk, whole",
+"ar": "لبن",
+"kcal": 61,
+"protein": 3.2
+},
+{
+"id": "yogurt",
+"name": "Yogurt, plain whole",
+"ar": "زبادي",
+"kcal": 61,
+"protein": 3.5
+},
+{
+"id": "feta",
+"name": "White cheese (feta)",
+"ar": "جبنة بيضا",
+"kcal": 264,
+"protein": 14
+},
+{
+"id": "cheddar",
+"name": "Cheddar cheese",
+"ar": "جبنة شيدر",
+"kcal": 403,
+"protein": 25
+},
+{
+"id": "tomato",
+"name": "Tomato",
+"ar": "طماطم",
+"kcal": 18,
+"protein": 0.9
+},
+{
+"id": "cucumber",
+"name": "Cucumber",
+"ar": "خيار",
+"kcal": 15,
+"protein": 0.7
+},
+{
+"id": "onion",
+"name": "Onion",
+"ar": "بصل",
+"kcal": 40,
+"protein": 1.1
+},
+{
+"id": "carrot",
+"name": "Carrot",
+"ar": "جزر",
+"kcal": 41,
+"protein": 0.9
+},
+{
+"id": "spinach",
+"name": "Spinach, raw",
+"ar": "سبانخ",
+"kcal": 23,
+"protein": 2.9
+},
+{
+"id": "molokhia",
+"name": "Molokhia (jute leaves), cooked",
+"ar": "ملوخية",
+"kcal": 37,
+"protein": 3.7
+},
+{
+"id": "okra",
+"name": "Okra (bamya), cooked",
+"ar": "بامية",
+"kcal": 22,
+"protein": 1.9
+},
+{
+"id": "eggplant",
+"name": "Eggplant, cooked",
+"ar": "بتنجان",
+"kcal": 35,
+"protein": 0.8
+},
+{
+"id": "zucchini",
+"name": "Zucchini, cooked",
+"ar": "كوسة",
+"kcal": 15,
+"protein": 1.1
+},
+{
+"id": "pepper",
+"name": "Green pepper",
+"ar": "فلفل",
+"kcal": 20,
+"protein": 0.9
+},
+{
+"id": "lettuce",
+"name": "Lettuce",
+"ar": "خس",
+"kcal": 15,
+"protein": 1.4
+},
+{
+"id": "apple",
+"name": "Apple",
+"ar": "تفاح",
+"kcal": 52,
+"protein": 0.3
+},
+{
+"id": "banana",
+"name": "Banana",
+"ar": "موز",
+"kcal": 89,
+"protein": 1.1
+},
+{
+"id": "orange",
+"name": "Orange",
+"ar": "برتقال",
+"kcal": 47,
+"protein": 0.9
+},
+{
+"id": "dates",
+"name": "Dates",
+"ar": "بلح",
+"kcal": 282,
+"protein": 2.5
+},
+{
+"id": "oliveoil",
+"name": "Olive oil",
+"ar": "زيت زيتون",
+"kcal": 884,
+"protein": 0
+},
+{
+"id": "butter",
+"name": "Butter",
+"ar": "زبدة",
+"kcal": 717,
+"protein": 0.9
+},
+{
+"id": "sugar",
+"name": "Sugar",
+"ar": "سكر",
+"kcal": 387,
+"protein": 0
+},
+{
+"id": "honey",
+"name": "Honey",
+"ar": "عسل",
+"kcal": 304,
+"protein": 0.3
+},
+{
+"id": "tahini",
+"name": "Tahini",
+"ar": "طحينة",
+"kcal": 595,
+"protein": 17
+},
+{
+"id": "peanutbutter",
+"name": "Peanut butter",
+"ar": "زبدة فول سوداني",
+"kcal": 588,
+"protein": 25
+},
+{
+"id": "almonds",
+"name": "Almonds",
+"ar": "لوز",
+"kcal": 579,
+"protein": 21
+}
+]
+}

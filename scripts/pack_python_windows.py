@@ -28,7 +28,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SIDECAR = ROOT / "app" / "sidecar"
 LOCK = SIDECAR / "python-windows.lock.json"
 # every helper folder the app looks for next to itself (tested against the Rust source: test_every_helper_the_app_uses)
-HELPERS = ("maths", "files", "codebox", "library", "support", "calc", "automation", "pdf", "transcribe", "learn")
+HELPERS = ("maths", "files", "codebox", "library", "support", "calc", "automation", "pdf", "transcribe", "learn", "food")
 
 
 class PackError(Exception):
@@ -165,7 +165,7 @@ def check(out, lock):
                 continue
             if not (site / rel).is_file():
                 raise PackError(f"{w['file']}: {rel} missing")
-    for f in ("maths/solver.py", "files/maker.py", "files/own_files.py", "files/pages.py", "codebox/runner.py", "library/library.py", "support/board.py", "support/rules.py", "calc/calc.py", "automation/egypt_holidays_2026_2032.json", "automation/automation_app.py", "automation/automation.py", "pdf/pdf_app.py", "transcribe/chat_export.py", "transcribe/speakers.py", "learn/learn_app.py", "learn/cards.py", "learn/starter_tr.json"):
+    for f in ("maths/solver.py", "files/maker.py", "files/own_files.py", "files/pages.py", "codebox/runner.py", "library/library.py", "support/board.py", "support/rules.py", "calc/calc.py", "automation/egypt_holidays_2026_2032.json", "automation/automation_app.py", "automation/automation.py", "pdf/pdf_app.py", "transcribe/chat_export.py", "transcribe/speakers.py", "learn/learn_app.py", "learn/cards.py", "learn/starter_tr.json", "food/food_app.py", "food/foods.json"):
         if not (out / "sidecar" / f).is_file():
             raise PackError(f"missing helper: {f}")
     if list((out / "sidecar").rglob("test_*.py")):

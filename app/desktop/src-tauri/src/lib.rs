@@ -38,6 +38,7 @@ pub mod studio;
 pub mod learn_desk;
 pub mod auto_desk;
 pub mod ideas_desk;
+pub mod food_desk;
 pub mod chat_exports;
 pub mod speaker_pack;
 pub mod ocr_pack;
@@ -1479,6 +1480,10 @@ pub fn run() {
             if let Some(script) = learn_desk::find_script(exe_dir.clone()) {
                 app.manage(learn_desk::LearnDesk { python: code_tool::python(), script, dir: data.clone().unwrap_or_default().join("learn") });
             }
+            // Food (FO1–FO3): food.json in the app's folder; numbers by food_app.py
+            if let Some(script) = food_desk::find_script(exe_dir.clone()) {
+                app.manage(food_desk::FoodDesk { python: code_tool::python(), script, file: data.clone().unwrap_or_default().join("food.json") });
+            }
             // Idea inbox (IB1, IB2): ideas.json + ideas/photos in the app's folder
             app.manage(ideas_desk::IdeasDesk { dir: data.clone().unwrap_or_default(), lock: std::sync::Mutex::new(()) });
             // Automations (AU-U1–U5): rules in the app's folder; time rules and reminders checked every minute
@@ -1675,7 +1680,7 @@ pub fn run() {
             excel_folder::excel_view,
             excel_folder::excel_choose,
             excel_folder::excel_open,
-            studio::studio_list, studio::studio_save, studio::studio_load, studio::studio_export, studio::studio_ask, studio::studio_materials, studio::studio_materials_save, studio::studio_export_image, learn_desk::learn, learn_desk::learn_ask, learn_desk::learn_read_photo, auto_desk::automations, auto_desk::auto_ask, ideas_desk::ideas_list, ideas_desk::ideas_add, ideas_desk::ideas_tags, ideas_desk::ideas_delete, ideas_desk::ideas_photo, ideas_desk::ideas_task, ideas_desk::ideas_suggest,
+            studio::studio_list, studio::studio_save, studio::studio_load, studio::studio_export, studio::studio_ask, studio::studio_materials, studio::studio_materials_save, studio::studio_export_image, learn_desk::learn, learn_desk::learn_ask, learn_desk::learn_read_photo, auto_desk::automations, auto_desk::auto_ask, ideas_desk::ideas_list, ideas_desk::ideas_add, ideas_desk::ideas_tags, ideas_desk::ideas_delete, ideas_desk::ideas_photo, ideas_desk::ideas_task, ideas_desk::ideas_suggest, food_desk::food, food_desk::food_ask, food_desk::food_look,
             gmail_desk::gmail_view, gmail_desk::gmail_tick, gmail_desk::gmail_open, gmail_desk::gmail_save_client, gmail_desk::gmail_connect,
             connections::connections_sending,
             connections::connections_disconnect,

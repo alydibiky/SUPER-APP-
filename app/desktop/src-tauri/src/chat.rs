@@ -1542,6 +1542,23 @@ impl ChatDesk {
         out
     }
 
+    /// A picture + a question for the Photos model (FO2 fridge, SC1 screen helper): its plain answer.
+    pub fn look(&self, host: &EngineHost, desk: &ModelsDesk, b64: &str, mime: &str, ask: &str, max_tokens: u32) -> Result<String, String> {
+        if self.busy.swap(true, Ordering::SeqCst) { return Err("busy".into()); }
+        let out = (|| {
+            let port = host.port().filter(|_| host.status().state == "ready").ok_or("not_ready")?;
+            let engine = host.models();
+            let loaded: Vec<(String, &str, Option<u64>)> = engine.iter().map(|m| (m.id.clone(), m.state, m.size_mb)).collect();
+            let model = desk.view_for(&loaded, host.budget_mb(), host.reserve_mb, None).plans.into_iter().find(|p| p.job == "Photos").and_then(|p| p.model).ok_or("no_model")?;
+            if !engine.iter().any(|m| m.id == model && m.state == "loaded") && !host.load(&model).ok { return Err("no_model".to_string()); }
+            let cancel = AtomicBool::new(false);
+            let a = stream::post(port, crate::ink_read::look_body(&model, b64, mime, ask, max_tokens), &cancel, &mut |_| {}).map_err(|e| format!("engine_{e:?}"))?;
+            Ok(a.text)
+        })();
+        self.busy.store(false, Ordering::SeqCst);
+        out
+    }
+
     /// TR tabs (Summary / To do / Decisions / Translate): one question with room for a long answer, no history,
     /// nothing saved. Err("busy") while the chat is answering (the screen says to try again in a moment).
     pub fn ask_long(&self, host: &EngineHost, desk: &ModelsDesk, text: &str, max_tokens: u32) -> Result<String, String> {

@@ -100,3 +100,15 @@ mod tests {
         assert_eq!(bad, 0);
     }
 }
+
+/// Any picture + a question, for the Photos model (food: what is in the fridge; the screen helper: what this part of
+/// the screen shows). `mime` is image/png or image/jpeg.
+pub fn look_body(model: &str, b64: &str, mime: &str, ask: &str, max_tokens: u32) -> String {
+    serde_json::json!({
+        "model": model, "stream": true, "max_tokens": max_tokens, "temperature": 0.2,
+        "messages": [{ "role": "user", "content": [
+            { "type": "image_url", "image_url": { "url": format!("data:{mime};base64,{b64}") } },
+            { "type": "text", "text": ask },
+        ]}],
+    }).to_string()
+}
