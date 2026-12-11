@@ -6426,3 +6426,69 @@ Site visits database in Notion?". Then ask it to add a page and watch it be refu
 - token / مفتاح دخول (زي الباسورد للبرامج)
 - read-only / قراءة بس
 - action gate / البوّاب اللي بيقرر يسمح ولا يسأل
+
+## Lesson 147 — One box for every idea (صندوق واحد لكل فكرة)
+
+**1. What we built and why.** Like one drawer where you throw every note, with a helper who sticks a label on each.
+The idea inbox (IB1, IB2) takes typed text, a link or a photo. The AI suggests up to 6 tags; you can change them.
+There are no folders: you find an idea later by a word or a tag, in any Arabic spelling. "Make it a task" turns an
+idea into a reminder (a date + Automations' `remind`).
+
+**2. The key code** — the AI's tags are cleaned by code before they are kept (`ideas_desk.rs`):
+```rust
+for t in tags {
+    let t = t.trim().trim_start_matches('#').split_whitespace().collect::<Vec<_>>().join(" "); // "#  crane  yard" → "crane yard"
+    let n = t.chars().count();
+    if n == 0 || n > 24 || t.chars().any(|c| c.is_control()) { continue; }       // empty, too long, hidden marks
+    if out.iter().any(|o| o.to_lowercase() == t.to_lowercase()) { continue; }    // the same tag once
+    out.push(t);
+    if out.len() == 6 { break; }                                                  // at most 6
+}
+```
+
+**3. Safety.** Ideas and their photos stay in the app's folder on the laptop. A photo must really be a picture (its
+first bytes are checked) and at most 10 MB. Delete asks first. The test once took 278 s because it built a 10 MB
+photo for every case; now it builds one and reuses it (0.3 s).
+
+**4. How it looks.** `docs/img/ideas_light_1280.png`, `ideas_dark_390.png`.
+
+**5. Practice.** Add "2nd crane yard in 6th October" with the tag "yard", then search "Yard" and "اكتوبر".
+
+**6. New terms.**
+- tag / وسم (كلمة تعليم)
+- inbox / صندوق الوارد
+- reminder / تذكير
+
+## Lesson 148 — A whole home you can draw and furnish (بيت كامل ترسمه وتفرشه)
+
+**1. What we built and why.** Like an architect's paper plan (step 1) with cut-out furniture you can slide around
+(step 2). Design → Whole home: draw walls like AutoCAD (corners snap, "4500 Enter" for an exact wall), rooms add up
+their own areas (the example: 7 rooms = 120.00 m²), and doors and windows sit on walls. Now the Furniture tool puts a
+wardrobe, bed, desk, TV unit or bookcase (made from boards), or a sofa, fridge, table… (bought) in any room. Every
+board-made piece goes into ONE cutting list for the whole home: parts, sheets, edge tape and hardware.
+
+**2. The key code** — a piece is checked against the room, the walls, the doors and the other pieces (`furniture.ts`):
+```ts
+const fp = footprint(f);                                     // its rectangle on the plan (turned if 90°/270°)
+if (!rectInRoom(fp, r.poly)) p.push(`${f.id}: outside_${r.name}`);
+if (overlaps(fp, wallBox)) p.push(`${f.id}: into_wall_${w.id}`);          // walls have thickness
+if (swingBoxes(w, o.at, o.w).some((b) => overlaps(fp, b))) p.push(`${f.id}: in_the_swing_of_${o.id}`);
+if (overlaps(footprint(a), footprint(b))) p.push(`${a.id} and ${b.id} overlap`); // touching is fine
+```
+A wardrobe is a row of the kitchen's own units (its sections fill the width exactly), so its parts and hinges come
+from the same tested code as the kitchen.
+
+**3. Safety.** Real wood is cut from this list, so code makes every number, never the AI. 10,000 random rooms (+ a
+held-out 10,000) are checked against a separate 25 mm grid model: 0 wrong, 83 % different shapes. The test caught my
+own example's sofa standing in the door's swing, and my wrong hinge count (the TV unit's 900 mm section has 2 doors).
+
+**4. How it looks.** `docs/img/home_furniture_light_1280.png` (the plan), `home_cut_dark_390.png` (the list),
+`home_furn_props_light_1280.png` (a piece pushed into a wall shows red with the words).
+
+**5. Practice.** Add a bookcase in Bedroom 1, make it 1,200 mm wide, and read how the White melamine row changes.
+
+**6. New terms.**
+- floor plan / مسقط أفقي
+- footprint / المساحة اللي القطعة واخداها على الأرض
+- door swing / مساحة فتح الباب
+- cutting list / قايمة التقطيع

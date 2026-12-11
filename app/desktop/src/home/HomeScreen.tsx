@@ -4,10 +4,13 @@
 import { useMemo, useRef, useState } from "react";
 import { t, type Lang } from "../i18n";
 import { studioSave } from "../studio/bridge";
-import { areaMm2, exampleHome, wallsOf, homeProblems, len, m2, snap, totalArea, typed, type Home, type Opening, type Pt, type Room, type Wall } from "./plan";
+import { nest } from "../studio/nest";
+import { allMaterials, material } from "../studio/units";
+import { BOARD, BOUGHT, exampleFurniture, footprint, homeCut, homeFurnProblems, isBoard, LIMITS, newFurn, type Furn, type FurnKind } from "./furniture";
+import { areaMm2, exampleHome, inside, wallsOf, homeProblems, len, m2, snap, totalArea, typed, type Home, type Opening, type Pt, type Room, type Wall } from "./plan";
 
-type Tool = "select" | "wall" | "room" | "door" | "window";
-type Sel = { kind: "room" | "wall" | "opening"; id: string } | null;
+type Tool = "select" | "wall" | "room" | "door" | "window" | "furniture";
+type Sel = { kind: "room" | "wall" | "opening" | "furn"; id: string } | null;
 const P = 600; // margin around the plan, mm
 
 /** Where on a wall a click is (mm from its start), or null if not near it. */
@@ -20,7 +23,8 @@ function along(w: Wall, q: Pt, near = 250): number | null {
 }
 
 export function HomeScreen({ lang }: { lang: Lang }) {
-  const [h, setH] = useState<Home>(() => exampleHome());
+  const [h, setH] = useState<Home>(() => ({ ...exampleHome(), furniture: exampleFurniture() }));
+  const [fk, setFk] = useState<FurnKind>("wardrobe");
   const [past, setPast] = useState<Home[]>([]);
   const [tool, setTool] = useState<Tool>("select");
   const [sel, setSel] = useState<Sel>(null);
@@ -37,9 +41,12 @@ export function HomeScreen({ lang }: { lang: Lang }) {
   const undo = () => {
     const p = past[past.length - 1]; if (!p) return;
     setH(p); setPast(past.slice(0, -1)); lastKey.current = "";
-    if (sel && ![...p.rooms, ...p.walls, ...p.openings].some((x) => x.id === sel.id)) setSel(null);
+    if (sel && ![...p.rooms, ...p.walls, ...p.openings, ...(p.furniture ?? [])].some((x) => x.id === sel.id)) setSel(null);
   };
-  const problems = useMemo(() => homeProblems(h), [h]);
+  const fs = h.furniture ?? [];
+  const problems = useMemo(() => [...homeProblems(h), ...homeFurnProblems(h, h.furniture ?? [])], [h]);
+  const cut = useMemo(() => { const c = homeCut(h.furniture ?? []); return { ...c, nest: nest(c.parts) }; }, [h]);
+  const setF = (id: string, over: Partial<Furn>, key = "") => change({ ...h, furniture: fs.map((f) => (f.id === id ? { ...f, ...over } : f)) }, key);
   const corners = useMemo(() => [...h.walls.flatMap((w) => [w.a, w.b]), ...h.rooms.flatMap((r) => r.poly)], [h]);
   const xs = corners.map((c) => c[0]), ys = corners.map((c) => c[1]);
   const box = { x: Math.min(0, ...xs) - P, y: Math.min(0, ...ys) - P, w: Math.max(6000, ...xs) - Math.min(0, ...xs) + 2 * P, h: Math.max(5000, ...ys) - Math.min(0, ...ys) + 2 * P };
@@ -79,6 +86,14 @@ export function HomeScreen({ lang }: { lang: Lang }) {
       }
       setMsg(t(lang, "hm.clickWall"));
     }
+    if (tool === "furniture") {
+      // HE3: the piece's top-left corner where Ali clicks (10 mm), in the room clicked
+      const q: Pt = [Math.round(raw[0] / 10) * 10, Math.round(raw[1] / 10) * 10];
+      const room = h.rooms.find((r) => inside(q, r.poly));
+      if (!room) { setMsg(t(lang, "hm.clickRoom")); return; }
+      const f = { ...newFurn(fk, room.id, q[0], q[1], fs.map((x) => x.id)), name: t(lang, `hm.k.${fk}` as const) };
+      change({ ...h, furniture: [...fs, f] }); setSel({ kind: "furn", id: f.id }); setTool("select");
+    }
   };
   const typedLen = () => {
     const mm = Math.round(Number(lenText.replace(/[^\d.]/g, "")));
@@ -89,12 +104,19 @@ export function HomeScreen({ lang }: { lang: Lang }) {
     if (!sel) return;
     const nh = sel.kind === "room" ? { ...h, rooms: h.rooms.filter((r) => r.id !== sel.id) }
       : sel.kind === "opening" ? { ...h, openings: h.openings.filter((o) => o.id !== sel.id) }
+      : sel.kind === "furn" ? { ...h, furniture: fs.filter((f) => f.id !== sel.id) }
       : { ...h, walls: h.walls.filter((w) => w.id !== sel.id), openings: h.openings.filter((o) => o.wall !== sel.id) };
     change(nh); setSel(null); setAskDel(false);
   };
   const selRoom = sel?.kind === "room" ? h.rooms.find((r) => r.id === sel.id) : undefined;
   const selWall = sel?.kind === "wall" ? h.walls.find((w) => w.id === sel.id) : undefined;
   const selOpen = sel?.kind === "opening" ? h.openings.find((o) => o.id === sel.id) : undefined;
+  const selF = sel?.kind === "furn" ? fs.find((f) => f.id === sel.id) : undefined;
+  const byMat = Object.entries(cut.parts.reduce<Record<string, { parts: number; tape: number }>>((m, p) => {
+    const e = (m[p.material] ??= { parts: 0, tape: 0 });
+    e.parts++; e.tape += (p.band[0] ? p.l : 0) + (p.band[1] ? p.l : 0) + (p.band[2] ? p.w : 0) + (p.band[3] ? p.w : 0);
+    return m;
+  }, {}));
   const num = (v: number, set: (n: number) => void, id: string) => <input type="number" value={v} onChange={(e) => set(Math.round(+e.target.value || 0))} onBlur={() => { lastKey.current = ""; }} data-testid={id} />;
   const preview = tool !== "select" && pts.length && hover ? snap(hover, pts[pts.length - 1], corners) : null;
 
@@ -102,8 +124,14 @@ export function HomeScreen({ lang }: { lang: Lang }) {
     <div className="home" data-testid="home">
       <div className="row wrap hm-bar">
         <div className="st-seg" role="radiogroup" aria-label={t(lang, "hm.tools")}>
-          {(["select", "wall", "room", "door", "window"] as const).map((x) => <button key={x} role="radio" aria-checked={tool === x} className={tool === x ? "on" : ""} onClick={() => { setTool(x); setPts([]); }} data-testid={"hm-tool-" + x}>{t(lang, `hm.t.${x}` as const)}</button>)}
+          {(["select", "wall", "room", "door", "window", "furniture"] as const).map((x) => <button key={x} role="radio" aria-checked={tool === x} className={tool === x ? "on" : ""} onClick={() => { setTool(x); setPts([]); }} data-testid={"hm-tool-" + x}>{t(lang, `hm.t.${x}` as const)}</button>)}
         </div>
+        {tool === "furniture" && (
+          <select value={fk} onChange={(e) => setFk(e.target.value as FurnKind)} aria-label={t(lang, "hm.t.furniture")} data-testid="hm-fkind">
+            <optgroup label={t(lang, "hm.boardMade")}>{BOARD.map((x) => <option key={x} value={x}>{t(lang, `hm.k.${x}` as const)}</option>)}</optgroup>
+            <optgroup label={t(lang, "hm.bought")}>{BOUGHT.map((x) => <option key={x} value={x}>{t(lang, `hm.k.${x}` as const)}</option>)}</optgroup>
+          </select>
+        )}
         {(tool === "wall" || tool === "room") && pts.length > 0 && (
           <label className="small mono">{t(lang, "hm.length")} <input value={lenText} onChange={(e) => setLenText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") typedLen(); if (e.key === "Escape") setPts([]); }} inputMode="numeric" placeholder="4500" data-testid="hm-len" /> ↵</label>
         )}
@@ -143,6 +171,16 @@ export function HomeScreen({ lang }: { lang: Lang }) {
                     <path className={"hm-door" + (on ? " on" : "")} strokeWidth={2 * k} d={`M${p1[0]} ${p1[1]} L${p1[0] - uy * o.w} ${p1[1] + ux * o.w} A${o.w} ${o.w} 0 0 0 ${p2[0]} ${p2[1]}`} />
                   </g>;
             })}
+            {fs.map((f) => {
+              const [x0, y0, x1, y1] = footprint(f);
+              const bad = problems.some((p) => p.startsWith(f.id + ":") || p.startsWith(f.id + " and") || p.endsWith(" and " + f.id + " overlap"));
+              return (
+                <g key={f.id} onClick={(e) => { if (tool === "select") { e.stopPropagation(); setSel({ kind: "furn", id: f.id }); } }} data-testid={"hm-furn-" + f.id}>
+                  <rect className={"hm-furn" + (isBoard(f.kind) ? " board" : "") + (sel?.id === f.id ? " on" : "") + (bad ? " bad" : "")} x={x0} y={y0} width={x1 - x0} height={y1 - y0} strokeWidth={2 * k} />
+                  <text className="hm-flbl" x={(x0 + x1) / 2} y={(y0 + y1) / 2 + 4 * k} fontSize={10 * k} textAnchor="middle">{f.name}</text>
+                </g>
+              );
+            })}
             {pts.length > 0 && <polyline className="hm-draw" points={[...pts, ...(preview ? [preview] : [])].map((p) => p.join(",")).join(" ")} strokeWidth={3 * k} />}
             {preview && <text className="hm-ar" x={preview[0] + 12 * k} y={preview[1] - 12 * k} fontSize={12 * k}>{Math.round(Math.hypot(preview[0] - pts[pts.length - 1][0], preview[1] - pts[pts.length - 1][1])).toLocaleString("en-US")}</text>}
           </svg>
@@ -166,6 +204,19 @@ export function HomeScreen({ lang }: { lang: Lang }) {
                   <label key={f} className="small">{t(lang, `hm.f.${f}` as const)}{num(selOpen[f], (n) => change({ ...h, openings: h.openings.map((o) => (o.id === selOpen.id ? { ...o, [f]: n } : o)) }, selOpen.id + "." + f), "hm-o-" + f)}</label>
                 ))}
               </>}
+              {selF && <>
+                <label className="small">{t(lang, "hm.name")}<input value={selF.name} dir="auto" onChange={(e) => setF(selF.id, { name: e.target.value }, selF.id + ".name")} data-testid="hm-fname" /></label>
+                <p className="small mute">{t(lang, `hm.k.${selF.kind}` as const)} · {t(lang, isBoard(selF.kind) ? "hm.boardMade" : "hm.bought")}</p>
+                {(["w", "d", "h", "x", "y"] as const).map((f) => (
+                  <label key={f} className="small">{t(lang, `hm.ff.${f}` as const)}{num(selF[f], (n) => setF(selF.id, { [f]: n }, selF.id + "." + f), "hm-f-" + f)}</label>
+                ))}
+                {LIMITS[selF.kind].n && <label className="small">{t(lang, selF.kind === "bookcase" ? "hm.ff.shelves" : "hm.ff.sections")}{num(selF.n, (n) => setF(selF.id, { n }, selF.id + ".n"), "hm-f-n")}</label>}
+                <button className="ghost" onClick={() => setF(selF.id, { rot: ((selF.rot + 90) % 360) as Furn["rot"] })} data-testid="hm-f-turn">↻ {t(lang, "hm.turn")} ({selF.rot}°)</button>
+                {isBoard(selF.kind) && <>
+                  <label className="small">{t(lang, "hm.ff.carcass")}<select value={selF.carcass} onChange={(e) => setF(selF.id, { carcass: e.target.value })} data-testid="hm-f-carcass">{allMaterials().filter((m) => m.use === "board").map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+                  <label className="small">{t(lang, "hm.ff.front")}<select value={selF.front} onChange={(e) => setF(selF.id, { front: e.target.value })} data-testid="hm-f-front">{allMaterials().filter((m) => m.use === "front" || m.use === "board").map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+                </>}
+              </>}
               <button className="ghost danger" onClick={() => setAskDel(true)} data-testid="hm-del">{t(lang, "hm.delete")}</button>
               {askDel && <div className="card warn" role="alertdialog"><span>{t(lang, "hm.delAsk")}</span><div className="row wrap"><button className="danger" onClick={del} data-testid="hm-delyes">{t(lang, "hm.delYes")}</button><button className="ghost" onClick={() => setAskDel(false)}>{t(lang, "au.cancel")}</button></div></div>}
             </div>
@@ -176,6 +227,16 @@ export function HomeScreen({ lang }: { lang: Lang }) {
               <tbody>{h.rooms.map((r) => <tr key={r.id} onClick={() => setSel({ kind: "room", id: r.id })} className={sel?.id === r.id ? "on" : ""}><td>{r.name}</td><td className="n">{m2(areaMm2(r.poly))} m²</td></tr>)}</tbody>
               <tfoot><tr><td><b>{t(lang, "st.c.total")}</b></td><td className="n" data-testid="hm-total"><b>{m2(totalArea(h))} m²</b></td></tr></tfoot>
             </table></div>
+          </div>
+          <div className="card" data-testid="hm-cut">
+            <b>{t(lang, "hm.cutTitle")}</b>
+            {cut.parts.length === 0 ? <p className="small mute">{t(lang, "hm.cutNone")}</p> : <div className="tw"><table className="st-tbl">
+              <thead><tr><th>{t(lang, "st.c.material")}</th><th className="n">{t(lang, "st.c.parts")}</th><th className="n">{t(lang, "st.c.sheets")}</th><th className="n">{t(lang, "st.c.tape")}</th></tr></thead>
+              <tbody>{byMat.map(([m, v]) => <tr key={m} data-testid={"hm-cut-" + m}><td>{material(m).name}</td><td className="n">{v.parts}</td><td className="n">{cut.nest.sheets.filter((s) => s.material === m).length}</td><td className="n">{(v.tape / 1000).toFixed(1)} m</td></tr>)}</tbody>
+              <tfoot><tr><td><b>{t(lang, "st.c.total")}</b></td><td className="n"><b>{cut.parts.length}</b></td><td className="n" data-testid="hm-cut-sheets"><b>{cut.nest.sheets.length}</b></td><td /></tr></tfoot>
+            </table></div>}
+            {cut.parts.length > 0 && <p className="small" data-testid="hm-hw">{t(lang, "hm.hw", { hinges: cut.hardware.hinges, runners: cut.hardware.runners, legs: cut.hardware.legs, handles: cut.hardware.handles, pins: cut.hardware.shelfPins })}</p>}
+            {cut.bought.length > 0 && <><b className="small">{t(lang, "hm.bought")}</b><ul className="small" data-testid="hm-bought">{cut.bought.map((b) => <li key={b.id}>{b.name}: {b.size} mm</li>)}</ul></>}
           </div>
         </aside>
       </div>

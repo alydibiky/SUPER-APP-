@@ -7,7 +7,7 @@ export type Pt = [number, number];
 export interface Wall { id: string; a: Pt; b: Pt; t: number }
 export interface Opening { id: string; wall: string; kind: "door" | "window"; at: number; w: number; h: number; sill: number; swing?: "left" | "right" }
 export interface Room { id: string; name: string; poly: Pt[]; floor?: string; walls?: string; ceiling?: number }
-export interface Home { title: string; walls: Wall[]; openings: Opening[]; rooms: Room[] }
+export interface Home { title: string; walls: Wall[]; openings: Opening[]; rooms: Room[]; furniture?: import("./furniture").Furn[] }
 
 export const SNAP = 10;          // points snap to 10 mm
 export const DOOR = { min: 600, max: 1200 };

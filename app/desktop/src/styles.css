@@ -1246,3 +1246,9 @@ kbd { border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6p
 .mcp-never { background: rgba(220, 80, 60, .10); }
 .mcp-form { display: flex; flex-direction: column; gap: 8px; }
 .mcp-form label { display: flex; flex-direction: column; gap: 4px; }
+/* Whole home step 2: furniture on the plan */
+.hm-furn { fill: color-mix(in srgb, var(--gold, #b8860b) 14%, transparent); stroke: var(--gold, #b8860b); cursor: pointer; }
+.hm-furn:not(.board) { fill: color-mix(in srgb, #7a8f80 16%, transparent); stroke: #7a8f80; stroke-dasharray: 40 20; }
+.hm-furn.on { stroke-width: 40px; }
+.hm-furn.bad { stroke: #d9534f; fill: color-mix(in srgb, #d9534f 18%, transparent); }
+.hm-flbl { fill: var(--ink, currentColor); pointer-events: none; }
