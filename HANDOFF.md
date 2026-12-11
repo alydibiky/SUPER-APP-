@@ -15,6 +15,18 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-11 (68) — Whole home step 1 built; "finish the app" picks + combined page
+- **Done:** `src/home/plan.ts` (walls, doors, windows, rooms, exact areas, snap + typed lengths, checks; 10k + held-out
+  0 wrong, 99 %), `src/home/HomeScreen.tsx` (Design → Whole home: draw, click to change, Undo one step per field, Delete
+  asks, rooms bring their walls), `shot_home.cjs`. Bugs found by tests: overlap check missed rooms sharing a side;
+  example window id equal to a wall id; Undo per keystroke. Options page "finish the app" → Ali picked IB1, IB2, FO1–3,
+  SC1, SC2, AE1–3, LP1, MC1 → combined page https://claude.ai/artifact/UdDkko6a6ak82Bd1PtRs7x (waiting for OK).
+- **Not merged to main yet:** whole home step 1 (on claude/studio). Windows build 48770358401 (Learn + Automations)
+  still running.
+- **Next step:** after Ali's OK on the combined page: AE1–AE3 (Gmail/file triggers, real sending), then whole home
+  step 2 (furniture + cutting lists), idea inbox, food, screen helper, LP1, MC1; video/PA/PC/SI/organizer as approved.
+- **Lesson:** none new yet for step 1 (write it with step 2).
+
 ### 2026-12-11 (67) — Automations built (AU-U1–U5)
 - **Done:** `sidecar/automation/automation_app.py` (save/switch/delete, dry run with an example event and real dates,
   risky steps ask or "Do everything", never pretended while not connected, runs + log + Undo, `due` for time rules and
