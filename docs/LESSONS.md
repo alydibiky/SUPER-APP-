@@ -6617,3 +6617,37 @@ grid model (100 % different shapes).
 - outline / الإطار الخارجي (مقاس الشقة كلها)
 - scale from a known length / المقياس من طول معروف
 - prompt / الطلب اللي بنبعته للذكاء الاصطناعي
+
+## Lesson 153 — Tidy a folder, and undo it (رتّب فولدر، وارجع في كلامك)
+
+**1. What we built and why.** Like a helper who sorts the papers on your desk into labelled boxes, shows you the
+boxes before touching anything, and can put every paper back. Files → pick Downloads → "Suggest groups": the AI
+reads the names and suggests groups (Sokhna site, Invoices, Terex AC 100, Turkish lessons); files it isn't sure about
+stay. Rename a group or move a file, see before → after with counts and sizes that add up, then "Move them".
+"Undo all", or "Put back" one file. "Find exact copies" lists true copies (same fingerprint); only when you press
+Delete do they go to the Recycle Bin, and Undo brings them back.
+
+**2. The key code** — a copy goes to the bin only if it is still byte-for-byte the file that stays (`organizer.py`):
+```python
+if not os.path.isfile(g["keep"]) or sha256(g["keep"]) != g["sha256"]:
+    log["skipped"].append({"path": path, "why": "the file that stays has changed"}); continue
+if sha256(path) != g["sha256"]:
+    log["skipped"].append({"path": path, "why": "not an exact copy any more"}); continue
+bin_(path)   # Windows' Recycle Bin ("allow undo"); Undo finds it there by its original path and puts it back
+```
+
+**3. Safety.** Only folders inside your own user folder (never Windows, programs, AppData, a whole drive or the app's
+own data); a plan with any path outside the folder is refused before anything moves. Nothing is overwritten ("name
+(2)"); a file open in another program is skipped and named. The undo log is written before the first move.
+10,000 random folders (+ held-out) on a real disk: every move matches a separate model, Undo brings every byte back,
+copies match a content model, and a changed copy is never deleted. Honest note: the real Recycle Bin is Windows-only;
+here it was tested with a stand-in that writes the same "$I/$R" files Windows does — check once on the PX13.
+
+**4. How it looks.** `docs/img/files_groups_light_1280.png`, `files_plan_dark_1280.png`, `files_copies_light_390.png`.
+
+**5. Practice.** Organize a copy of your Downloads folder, then press Undo all and check every file is back.
+
+**6. New terms.**
+- fingerprint (SHA-256) / بصمة الملف
+- Recycle Bin / سلة المحذوفات
+- undo log / سجل الرجوع

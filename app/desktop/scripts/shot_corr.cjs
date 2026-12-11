@@ -39,7 +39,7 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   // L-U1: the wrong answer → Correct this → the card (the mock-up)
   let page = await start(width, scheme);
   await ask(page, "What's the Grove GMK 900 day rate in Kuwait?");
-  const wrong = clean(await page.locator(".turn").last().locator(".ans p.pre").innerText());
+  const wrong = clean(await page.locator(".turn").last().getByTestId("md-answer").innerText());
   if (wrong !== "The Grove GMK 900 day rate in Kuwait is 1,200 KWD (preview).") fail(`${tag}: first answer: ${wrong}`);
   if (await page.locator(".turn").last().getByTestId("corr-used").count()) fail(`${tag}: chip before any correction`);
   await page.locator(".turn").last().getByTestId("corr-this").click();
@@ -59,7 +59,7 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   // L-U3: the follow-up uses it, code's maths, both chips
   await ask(page, "And the Grove for 3 days?");
   const last = page.locator(".turn").last();
-  const ans = clean(await last.locator(".ans p.pre").innerText());
+  const ans = clean(await last.getByTestId("md-answer").innerText());
   if (ans !== "3 days × 850.5 KWD = 2,551.50 KWD.") fail(`${tag}: follow-up: ${ans}`);
   const chips = clean(await last.getByTestId("corr-used").innerText());
   if (chips !== "📘 Used 1 of your corrections ✓ checked by code") fail(`${tag}: chips: ${chips}`);

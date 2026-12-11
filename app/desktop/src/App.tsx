@@ -7,6 +7,7 @@ import { ChatList } from "./ChatList";
 import { SettingsScreen } from "./SettingsScreen";
 import { LearnScreen } from "./LearnScreen";
 import { AutomationsScreen } from "./AutomationsScreen";
+import { FilesScreen } from "./FilesScreen";
 import { IdeasScreen } from "./IdeasScreen";
 import { FoodScreen } from "./FoodScreen";
 import { ScreenHelperPage } from "./ScreenHelper";
@@ -37,7 +38,7 @@ import { addEntry, realDeps, run, type Go } from "./organizer";
 import { localDigits, plural, t, times, type Key, type Lang } from "./i18n";
 
 type Theme = "system" | "light" | "dark";
-type Feature = "engine" | "models" | "skills" | "libraries" | "transcriber" | "pdf" | "design" | "learn" | "autos" | "ideas" | "food" | "screen" | "memory" | "corrections" | "strength" | "activity" | "support" | "settings";
+type Feature = "engine" | "models" | "skills" | "libraries" | "transcriber" | "pdf" | "design" | "learn" | "autos" | "ideas" | "files" | "food" | "screen" | "memory" | "corrections" | "strength" | "activity" | "support" | "settings";
 type Place = "all" | "chat" | "assistants" | "adrighem" | "attune" | "study" | "life" | "ai";
 
 const PROJECTS: { id: Place; key: Key; ini: Key; color: string }[] = [
@@ -70,6 +71,7 @@ const I = {
   screen: <path d="M3 4h18v12H3zM8 20h8M12 16v4M9 8h6v4H9z" />,
   food: <path d="M7 2v8a3 3 0 0 0 3 3v9M4 2v6M10 2v6M17 2c-2 2-3 5-3 8h3v12" />,
   ideas: <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z" />,
+  files: <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
   autos: <path d="M13 2L4 14h7l-1 8 9-12h-7z" />,
   learn: <path d="M2 8l10-5 10 5-10 5zM6 10v5c3 2.5 9 2.5 12 0v-5M22 8v6" />,
   memory: <path d="M12 4a5 5 0 0 0-5 5c0 2 1 3 2 4v3h6v-3c1-1 2-2 2-4a5 5 0 0 0-5-5zM10 20h4" />,
@@ -282,6 +284,7 @@ export function App() {
         <button className={"feat" + (place === "all" && feature === "learn" ? " on" : "")} aria-current={place === "all" && feature === "learn"} onClick={() => { setFeature("learn"); setPlace("all"); }} data-testid="feat-learn"><Icon d={I.learn} />{t(lang, "feat.learn")}</button>
         <button className={"feat" + (place === "all" && feature === "autos" ? " on" : "")} aria-current={place === "all" && feature === "autos"} onClick={() => { setFeature("autos"); setPlace("all"); }} data-testid="feat-autos"><Icon d={I.autos} />{t(lang, "feat.autos")}</button>
         <button className={"feat" + (place === "all" && feature === "ideas" ? " on" : "")} aria-current={place === "all" && feature === "ideas"} onClick={() => { setFeature("ideas"); setPlace("all"); }} data-testid="feat-ideas"><Icon d={I.ideas} />{t(lang, "feat.ideas")}</button>
+        <button className={"feat" + (place === "all" && feature === "files" ? " on" : "")} aria-current={place === "all" && feature === "files"} onClick={() => { setFeature("files"); setPlace("all"); }} data-testid="feat-files"><Icon d={I.files} />{t(lang, "feat.files")}</button>
         <button className={"feat" + (place === "all" && feature === "food" ? " on" : "")} aria-current={place === "all" && feature === "food"} onClick={() => { setFeature("food"); setPlace("all"); }} data-testid="feat-food"><Icon d={I.food} />{t(lang, "feat.food")}</button>
         <button className={"feat" + (place === "all" && feature === "screen" ? " on" : "")} aria-current={place === "all" && feature === "screen"} onClick={() => { setFeature("screen"); setPlace("all"); }} data-testid="feat-screen"><Icon d={I.screen} />{t(lang, "feat.screen")}</button>
         <button className={"feat" + (place === "all" && feature === "memory" ? " on" : "")} aria-current={place === "all" && feature === "memory"} onClick={() => { setFeature("memory"); setPlace("all"); }} data-testid="feat-memory"><Icon d={I.memory} />{t(lang, "feat.memory")}</button>
@@ -343,6 +346,8 @@ export function App() {
         <FoodScreen lang={lang} />
       ) : place === "all" && feature === "ideas" ? (
         <IdeasScreen lang={lang} />
+      ) : place === "all" && feature === "files" ? (
+        <FilesScreen lang={lang} />
       ) : place === "all" && feature === "autos" ? (
         <AutomationsScreen lang={lang} />
       ) : place === "all" && feature === "learn" ? (

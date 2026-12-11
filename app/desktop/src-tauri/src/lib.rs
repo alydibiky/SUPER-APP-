@@ -3,6 +3,7 @@
 
 pub mod chat;
 pub mod mcp_desk;
+pub mod organize_desk;
 pub mod chats;
 pub mod corrections_store;
 pub mod strength_store;
@@ -1482,6 +1483,11 @@ pub fn run() {
             let secrets = gmail_desk::system_secrets();
             app.manage(connections::ConnDesk::start_with(data.as_ref().map(|d| d.join("connections.json")), Box::new(gmail_desk::GoogleKeys(secrets.clone()))));
             app.manage(Arc::new(gmail_desk::GmailDesk::new(data.clone().unwrap_or_default(), secrets)));
+            // Files organizer (OR1–OR4, LC8): organizer.py moves, undoes, finds exact copies, uses the Recycle Bin
+            if let Some(script) = organize_desk::find_script(exe_dir.clone()) {
+                let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(std::path::PathBuf::from).unwrap_or_default();
+                app.manage(std::sync::Arc::new(organize_desk::OrganizeDesk { python: code_tool::python(), script, logs: data.clone().unwrap_or_default().join("organizer"), home, app_data: data.clone().unwrap_or_default() }));
+            }
             app.manage(studio::StudioDesk { dir: data.clone().unwrap_or_default().join("studio"), docs: docs_dir.clone() });
             // Learn (LN-U1–U6): cards and lessons in the app's folder, checked by learn_app.py
             if let Some(script) = learn_desk::find_script(exe_dir.clone()) {
@@ -1687,7 +1693,7 @@ pub fn run() {
             excel_folder::excel_view,
             excel_folder::excel_choose,
             excel_folder::excel_open,
-            studio::studio_list, studio::studio_save, studio::studio_load, studio::studio_export, studio::studio_ask, studio::studio_materials, studio::studio_materials_save, studio::studio_export_image, learn_desk::learn, learn_desk::learn_ask, learn_desk::learn_read_photo, auto_desk::automations, auto_desk::auto_ask, ideas_desk::ideas_list, ideas_desk::ideas_add, ideas_desk::ideas_tags, ideas_desk::ideas_delete, ideas_desk::ideas_photo, ideas_desk::ideas_task, ideas_desk::ideas_suggest, food_desk::food, food_desk::food_ask, food_desk::food_look, screen_desk::screen_picture, screen_desk::screen_ask, screen_desk::screen_find, screen_desk::screen_again, screen_desk::screen_close, screen_desk::screen_start, mcp_desk::mcp_view, mcp_desk::mcp_add, mcp_desk::mcp_mode, mcp_desk::mcp_refresh, mcp_desk::mcp_remove, mcp_desk::mcp_stop,
+            studio::studio_list, studio::studio_save, studio::studio_load, studio::studio_export, studio::studio_ask, studio::studio_materials, studio::studio_materials_save, studio::studio_export_image, learn_desk::learn, learn_desk::learn_ask, learn_desk::learn_read_photo, auto_desk::automations, auto_desk::auto_ask, ideas_desk::ideas_list, ideas_desk::ideas_add, ideas_desk::ideas_tags, ideas_desk::ideas_delete, ideas_desk::ideas_photo, ideas_desk::ideas_task, ideas_desk::ideas_suggest, food_desk::food, food_desk::food_ask, food_desk::food_look, screen_desk::screen_picture, screen_desk::screen_ask, screen_desk::screen_find, screen_desk::screen_again, screen_desk::screen_close, screen_desk::screen_start, mcp_desk::mcp_view, mcp_desk::mcp_add, mcp_desk::mcp_mode, mcp_desk::mcp_refresh, mcp_desk::mcp_remove, mcp_desk::mcp_stop, organize_desk::organize, organize_desk::organize_ask, organize_desk::organize_places,
             gmail_desk::gmail_view, gmail_desk::gmail_tick, gmail_desk::gmail_open, gmail_desk::gmail_save_client, gmail_desk::gmail_connect,
             connections::connections_sending,
             connections::connections_disconnect,

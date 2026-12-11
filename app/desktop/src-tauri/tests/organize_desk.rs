@@ -1,0 +1,91 @@
+//! Files organizer, the laptop side: which folders may be organized (only Ali's own, never system or the app's own),
+//! log names the screen may use, and the real organizer.py end to end: plan → apply → undo, a plan with a path outside
+//! the folder refused before Python, exact copies listed. 10,000 random folder paths (+ held-out) against a separate model.
+use serde_json::json;
+use std::path::{Path, PathBuf};
+use superapp_desktop_lib::code_tool;
+use superapp_desktop_lib::organize_desk::{find_script, folder_problem, log_ok, OrganizeDesk};
+
+#[test]
+fn which_folders() {
+    let home = Path::new("/home/ali");
+    let data = Path::new("/home/ali/AppData/Roaming/SuperApp");
+    let t = std::env::temp_dir();
+    let _ = (home, data, t);
+    for (p, want) in [
+        ("relative/path", Some("not_a_full_path")),
+        ("/", Some("a_whole_drive")),
+        ("/home/ali/../root", Some("not_a_full_path")),
+        ("/home/ali/AppData/Roaming/SuperApp/organizer", Some("the_apps_own_folder")),
+        ("/home/ali/AppData/Local/Temp", Some("a_system_folder")),
+        ("/home/ali", Some("outside_your_folders")),
+        ("/home/bob/Downloads", Some("outside_your_folders")),
+        ("/home/ali/Downloads/nope-not-here", Some("no_such_folder")),
+    ] { assert_eq!(folder_problem(Path::new(p), home, data), want, "{p}"); }
+    assert!(log_ok("org-1765000000000.json") && log_ok("del-1.json") && !log_ok("../x.json") && !log_ok("org-.json") && !log_ok("org-1.json.exe"));
+}
+
+/// The model: a folder is fine iff it is strictly inside home, not inside app data, and no part is a system folder.
+fn model(p: &str, home: &str, data: &str) -> bool {
+    let parts: Vec<&str> = p.split('/').filter(|x| !x.is_empty()).collect();
+    let hs: Vec<&str> = home.split('/').filter(|x| !x.is_empty()).collect();
+    let ds: Vec<&str> = data.split('/').filter(|x| !x.is_empty()).collect();
+    if parts.iter().any(|x| *x == "..") || parts.len() <= hs.len() || parts[..hs.len()] != hs[..] { return false; }
+    if parts.len() >= ds.len() && parts[..ds.len()] == ds[..] { return false; }
+    !parts.iter().any(|x| ["windows", "program files", "programdata", "appdata", "$recycle.bin"].contains(&x.to_lowercase().as_str()))
+}
+
+#[test]
+fn ten_thousand_folders_and_held_out() {
+    let root = std::env::temp_dir().join(format!("sa_org_{}", std::process::id()));
+    let home = root.join("home").join("ali");
+    let data = home.join("AppData").join("Roaming").join("SuperApp");
+    let words = ["Downloads", "Documents", "Desktop", "AppData", "Windows", "Program Files", "ProgramData", "..", "Sokhna site", "2026", "$Recycle.Bin", "SuperApp", "Roaming"];
+    for (name, seed) in [("folders", 1u64), ("held-out", 777_777u64)] {
+        let mut x = seed;
+        let mut n = 0;
+        for _ in 0..10_000 {
+            x ^= x << 13; x ^= x >> 7; x ^= x << 17;
+            let k = 1 + (x % 4) as usize;
+            let mut p = if x % 7 == 0 { root.join("home").join("bob") } else { home.clone() };
+            let mut y = x;
+            for _ in 0..k { y = y.rotate_left(11) ^ 0x9E37_79B9; p = p.join(words[(y % words.len() as u64) as usize]); }
+            std::fs::create_dir_all(&p).ok();
+            let got = folder_problem(&p, &home, &data).is_none();
+            let want = model(&p.to_string_lossy(), &home.to_string_lossy(), &data.to_string_lossy()) && p.is_dir();
+            assert_eq!(got, want, "{name}: {}", p.display());
+            n += 1;
+        }
+        println!("{name}: {n}/10000");
+    }
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn end_to_end_with_the_real_helper() {
+    let root = std::env::temp_dir().join(format!("sa_org_e2e_{}", std::process::id()));
+    let home: PathBuf = root.join("home");
+    let dl = home.join("Downloads");
+    std::fs::create_dir_all(&dl).unwrap();
+    for (n, c) in [("Invoice 1.pdf", "A"), ("Invoice 1 copy.pdf", "A"), ("IMG_4471.jpg", "B"), ("lesson-1.mp3", "C")] { std::fs::write(dl.join(n), c).unwrap(); }
+    let d = OrganizeDesk { python: code_tool::python_for_tests(), script: find_script(None).unwrap(), logs: root.join("data").join("organizer"), home: home.clone(), app_data: root.join("data") };
+    let plan = d.call(json!({ "cmd": "plan", "folder": dl.to_string_lossy(), "rule": { "by": "groups", "groups": { "Invoice 1.pdf": "Invoices", "lesson-1.mp3": "../Lessons" } } }), 1).unwrap();
+    assert_eq!(plan["moves"].as_array().unwrap().len(), 2);
+    // a plan edited to move a file outside the folder is refused here, before Python
+    let mut bad = plan.clone();
+    bad["moves"][0]["to"] = json!(home.join("stolen.pdf").to_string_lossy());
+    assert_eq!(d.call(json!({ "cmd": "apply", "plan": bad }), 2).unwrap_err(), "outside_the_folder");
+    let done = d.call(json!({ "cmd": "apply", "plan": plan }), 3).unwrap();
+    assert_eq!(done["log_id"], "org-3.json");
+    assert!(dl.join("Invoices").join("Invoice 1.pdf").is_file() && dl.join("Lessons").join("lesson-1.mp3").is_file(), "'../Lessons' stays inside as Lessons");
+    let back = d.call(json!({ "cmd": "undo", "log_id": "org-3.json" }), 4).unwrap();
+    assert_eq!(back["back"], 2);
+    assert!(dl.join("Invoice 1.pdf").is_file() && !dl.join("Invoices").exists());
+    let dups = d.call(json!({ "cmd": "dups", "folder": dl.to_string_lossy() }), 5).unwrap();
+    assert_eq!(dups["groups"].as_array().unwrap().len(), 1);
+    assert_eq!(dups["total_bytes"], 1);
+    assert_eq!(d.call(json!({ "cmd": "undo", "log_id": "../../etc/passwd" }), 6).unwrap_err(), "bad_log");
+    assert_eq!(d.call(json!({ "cmd": "plan", "folder": home.to_string_lossy() }), 7).unwrap_err(), "outside_your_folders");
+    assert_eq!(d.call(json!({ "cmd": "rm" }), 8).unwrap_err(), "bad_cmd");
+    let _ = std::fs::remove_dir_all(root);
+}

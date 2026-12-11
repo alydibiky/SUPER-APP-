@@ -28,7 +28,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SIDECAR = ROOT / "app" / "sidecar"
 LOCK = SIDECAR / "python-windows.lock.json"
 # every helper folder the app looks for next to itself (tested against the Rust source: test_every_helper_the_app_uses)
-HELPERS = ("maths", "files", "codebox", "library", "support", "calc", "automation", "pdf", "transcribe", "learn", "food")
+HELPERS = ("maths", "files", "codebox", "library", "support", "calc", "automation", "pdf", "transcribe", "learn", "food", "organizer")
 
 
 class PackError(Exception):
