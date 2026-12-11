@@ -15,6 +15,22 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-11 (70) — Personal agent waiting actions (PA3/PA4) + Files like Notion (LC6)
+- **Done:** `pending_actions.rs` + tool box "defer" for phone turns: a step that changes something (outside tool, a
+  price to remember) waits as one exact action; Yes/No on the phone (phone_side `actions:*` polls, MobileApp cards) or
+  the laptop (WaitingActions card above the chat); runs once, the gate checks again; phone says "Your laptop is asleep
+  or off · I'll answer when it wakes" (PA4). Tests: tests/pending_actions.rs 10k + held-out + e2e through the tool box;
+  phonelink/tests/actions_phone.rs 10k + held-out. Lesson 154.
+  LC6: Files → Library (Table / Board by project / Gallery), `files_rows` / `files_set` in organize_desk.rs, AI fill
+  never over Ali's own values and never a crane not in the name; invisible-mark bug fixed. Lesson 155.
+- **Main:** 6195889 merged earlier today (Ali's OK); Windows run 48849476130 for it. This entry's work merges after tests.
+- **Not done yet (approved):** daily agent LC1–LC3 (needs an in-app browser that signs in like Claude in Chrome),
+  PC control PC1–PC5/LC4 (Windows UI automation; the action gate rules are ready), self-changing app LC5/SI, video
+  editor VI1 (Windows' own engine), Blender comparison RR4. All need Windows/the PX13 to build and test properly.
+- **Next step:** PC control on the PX13 session: a Windows UI Automation helper behind `action_gate` (plan → Do it →
+  ticking steps, Ctrl+Alt+Backspace stop), then the daily agent.
+- **Lesson:** 154, 155.
+
 ### 2026-12-11 (69) — Finish-the-app picks + whole home steps 2–6 + files organizer built and merged
 - **Done (claude/studio → main in this entry's merge; all tests green, numbers below):**
   - Idea inbox IB1/IB2 (Lesson 147), Food FO1–FO3 (143), Screen helper SC1/SC2 (144), Automations AE1–AE3 (141–142).
