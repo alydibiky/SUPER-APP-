@@ -23,7 +23,9 @@ Keep each entry short. A new session should know where to start within one minut
   phonelink/tests/actions_phone.rs 10k + held-out. Lesson 154.
   LC6: Files → Library (Table / Board by project / Gallery), `files_rows` / `files_set` in organize_desk.rs, AI fill
   never over Ali's own values and never a crane not in the name; invisible-mark bug fixed. Lesson 155.
-- **Main:** 6195889 merged earlier today (Ali's OK); Windows run 48849476130 for it. This entry's work merges after tests.
+- **Main:** a16c858, Windows build GREEN: run 48867365051, installer https://github.com/alydibiky/SUPER-APP-/actions/runs/48867365051/artifacts/16570448536
+  (two Windows-only bugs found by the build and fixed: the organizer refused any path containing AppData; Home3D.tsx
+  vs home3d.ts clash ignoring case — renamed, plus a test that no two files differ only by case).
 - **Not done yet (approved):** daily agent LC1–LC3 (needs an in-app browser that signs in like Claude in Chrome),
   PC control PC1–PC5/LC4 (Windows UI automation; the action gate rules are ready), self-changing app LC5/SI, video
   editor VI1 (Windows' own engine), Blender comparison RR4. All need Windows/the PX13 to build and test properly.
