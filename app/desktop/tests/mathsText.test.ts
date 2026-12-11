@@ -136,3 +136,21 @@ describe("panel generator", () => {
     expect(panelRequest({ op: "solve", expr: "  ", matrix: "", v: "", from: "", to: "", at: "" })).toEqual({ error: "maths.panel.expr" });
   });
 });
+
+describe("Ali's PX13 2026-12-10: 777 × 276 ÷ 3.5", () => {
+  // the real solver's result after the fix (test_solver.py check_decimals): exact, the sum as typed
+  const d: MathsDetail = { req: { op: "evaluate", expr: "777*276/3.5" } as unknown as MathsReq, understood: ["777 × 276 ÷ 3.5"], answer: ["61272"], steps: [{ say: "value", math: "61272", ok: true }] };
+  it("shows 61,272, exact, and the sum as typed", () => {
+    expect(strip(answerMaths(d))).toBe("61,272");
+    expect(strip(understoodMaths(d))).toBe("777 × 276 ÷ 3.5");
+    expect(kindLine("en", "exact", true, d).warn).toBe(false);
+  });
+  it("groups only whole parts of 5+ digits, never after the point, never inside algebra", () => {
+    const ev = (a: string) => strip(answerMaths({ ...d, answer: [a] }));
+    expect(ev("1234567.123456")).toBe("1,234,567.123456");
+    expect(ev("1234")).toBe("1234");
+    expect(ev("-0.5")).toBe("-0.5");
+    expect(ev("≈ 23024.0156937511")).toBe("≈ 23,024.0156937511");
+    expect(strip(answerMaths({ ...d, req: { op: "solve", expr: "x = 12345" } as unknown as MathsReq, answer: ["x = 12345"] }))).toBe("x = 12345");
+  });
+});

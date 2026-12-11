@@ -24,7 +24,11 @@ export function pretty(m: string): string {
 export const understoodMaths = (d: MathsDetail) => LTR(d.understood.map(pretty).join(" ; "));
 
 /** The big answer line: "x = 10 , x = 15". */
-export const answerMaths = (d: MathsDetail) => LTR(d.answer.map(pretty).join(" , "));
+export const answerMaths = (d: MathsDetail) => LTR(d.answer.map((a) => (d.req.op === "evaluate" ? group(pretty(a)) : pretty(a))).join(" , "));
+
+/** A number result with thousands commas, like Ali writes money (Ali 2026-12-10: "61272" → "61,272"); only the
+ *  whole part of numbers of 5+ digits, never the digits after the point. */
+export const group = (m: string) => m.replace(/(?<![\d.,])\d{5,}(?!\d)/g, (n) => n.replace(/\B(?=(\d{3})+$)/g, ","));
 
 /** The line under the answer: exact + how it was checked, or approximate in coral (X-U4). `warn` = coral. */
 export function kindLine(lang: Lang, kind: string | undefined, checked: boolean | undefined, d: MathsDetail): { text: string; warn: boolean } {

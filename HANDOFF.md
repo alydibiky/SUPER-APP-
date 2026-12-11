@@ -15,7 +15,7 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
-### 2026-12-11 (63) — Design studio built (kitchen), real materials + render shown for Ali's pick
+### 2026-12-11 (64) — Design studio built (kitchen), real materials + render shown for Ali's pick
 - **Done (Ali: DS-OK, LN-OK, AU-OK; "ok continue with that order"):**
   - Studio engine `src/studio/` (units, nest, layout, scene, ai, bridge) + screen `StudioScreen.tsx` (sidebar Design):
     plan + three.js 3D, say it (3 checked tries), units edit/drag, materials, cutting list + hardware + CSV export,
@@ -34,7 +34,18 @@ Keep each entry short. A new session should know where to start within one minut
   its own options page (next).
 - **Next step:** home-map options page (rooms, walls, doors, windows, furniture of every kind; plan + 3D + render),
   then Learn X2 screen (LN-U1–U6).
-- **Lesson:** Lesson 137 — A kitchen drawn by the AI, measured by code.
+- **Lesson:** Lesson 138 — A kitchen drawn by the AI, measured by code.
+### 2026-12-10 (63) — Ali's PX13: "777 times 276 divided by 3.5" showed 61272.0000000000 ≈ (approximate); chat showed through the typing box
+- **Done:** maths reads decimals exactly (`rationalize`; 3.5 = 7/2), no `nsimplify` on exact fractions (it made roots of
+  498380/9333 — found by the generator), "I understood" = the sum as typed, terminating results as decimals, the
+  screen groups evaluate results (61,272). `.composewrap` = near-solid full-width strip (`--composebg`, light/dark,
+  phone `--padb`). Tests: `test_solver.py::test_decimals` (Fraction oracle, HARD Arabic digits/× ÷; 0 of 42,500 wrong;
+  old code 2,500/2,500 wrong), `mathsText.test.ts`, `shot_scroll.cjs` (nothing shows through; old 8 px phone gap
+  caught). Lesson 137. Merged main (Gmail GG2/SH2/PQ2 from the other session, clean).
+- **Tests on the merged code:** see the commit that pushes to main.
+- **Waiting on Ali:** picks on the Kitchen, Learn and Automations options pages (in MOCKUPS.md); try the installer.
+- **Next step:** after build 48671971445 (the other session's) ends, push this to main (one Windows build); then library answers as markdown.
+- **Lesson:** a "simplify" step on a number that is already exact can only make it worse — skip it.
 
 ### 2026-12-10 (62) — Gmail sign-in (GG2), phone share destinations (SH2), Attune cards on the phone (PQ2)
 - **Done (Ali: SH2 · PQ2 · GG2, then "Ok build like that"):**
