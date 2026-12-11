@@ -25,9 +25,16 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   const sideways = async (where) => { if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) fail(`${tag}: ${where} scrolls sideways`); };
   // SL3: the groups and the count
   const all = await page.getByTestId("skills").innerText();
-  for (const w of ["Skills · 7", "WORK", "PAPERS", "LEARNING", "crane-quotation", "turkish-practice"]) if (!all.toUpperCase().includes(w.toUpperCase())) fail(`${tag}: list misses ${w}`);
+  for (const w of ["Skills · 8", "WORK", "PAPERS", "LEARNING", "crane-quotation", "turkish-practice"]) if (!all.toUpperCase().includes(w.toUpperCase())) fail(`${tag}: list misses ${w}`);
   await shot(page.getByTestId("skills"), "list");
   await sideways("list");
+  // Skill library: comes switched off and says which collection it is from
+  if ((await page.getByTestId("skill-on-frontend-design").getAttribute("aria-checked")) !== "false") fail(`${tag}: library skill is not off`);
+  await page.getByTestId("skill-open-frontend-design").click();
+  const lib = await page.getByTestId("skill-page-frontend-design").innerText();
+  if (!lib.includes("From the skill library: anthropic (switch on to use)")) fail(`${tag}: library source missing: ${lib}`);
+  await shot(page.getByTestId("skill-page-frontend-design"), "library");
+  await page.getByTestId("skill-back").click();
   // switch off and on
   await page.getByTestId("skill-on-rfq-reply").click();
   if ((await page.getByTestId("skill-on-rfq-reply").getAttribute("aria-checked")) !== "false") fail(`${tag}: switch didn't turn off`);

@@ -39,6 +39,8 @@ const EXAMPLES: [SkillRow, string][] = [
     "1. One caption per photo.\n2. Date and crane under each."],
   [{ name: "turkish-practice", description: "Turkish practice: 10 phrases a day, a short quiz, explained in Egyptian Arabic.", built_in: false, on: false, files: ["phrases.md"], has_scripts: false, group: "learning", source: "file", size: 0, programs: [] },
     "1. 10 phrases.\n2. A 5-question quiz."],
+  [{ name: "frontend-design", description: "Create distinctive, production-grade frontend interfaces with high design quality.", built_in: false, on: false, files: ["LICENSE.txt"], has_scripts: false, group: "other", source: "library:anthropic", size: 0, programs: [] },
+    "1. Pick a clear visual direction before writing code.\n2. Avoid generic AI-looking layouts."],
 ];
 let preview: { row: SkillRow; md: string }[] = [
   { row: { name: "skill-creator", description: headOf(creatorMd, "description"), built_in: true, on: true, files: [], has_scripts: false, group: "other", source: "built_in", size: creatorMd.length, programs: [] }, md: creatorMd },

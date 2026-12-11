@@ -118,6 +118,8 @@ export const stepsSummary = (lang: Lang, n: number, done: boolean) => t(lang, do
 
 /** SP2 About: where it came from. */
 export function sourceLine(lang: Lang, source: string): string {
+  // Skills from the bundled library are saved as "library:<collection>" (skills_store.rs install_library).
+  if (source.startsWith("library:")) return t(lang, "skills.src.library" as Key, { col: source.slice(8) || "?" });
   return t(lang, ("skills.src." + (["built_in", "file", "zip", "folder", "chat"].includes(source) ? source : "none")) as Key);
 }
 

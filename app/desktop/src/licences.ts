@@ -7,7 +7,7 @@ export interface Part { kind: string; name: string; version: string; licence: st
 export interface Licences { parts: Part[]; texts: Record<string, { name: string; text: string }> }
 
 /** The groups in the order Ali saw them (A3): AI engine · Screens · Python helpers · App (Rust). */
-export const KINDS = ["engine", "screen", "python", "rust"] as const;
+export const KINDS = ["engine", "screen", "python", "skills", "rust"] as const;
 export const kindKey = (k: string) => (`lic.kind.${k}`) as Key;
 
 let cached: Promise<Licences> | null = null;

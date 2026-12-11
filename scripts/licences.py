@@ -241,12 +241,31 @@ def python():
     return out
 
 
+def skills():
+    """The Claude skill collections shipped in app/sidecar/skills-library (scripts/vendor_skills.py): each pinned to
+    a commit, with its LICENSE (and, for collections licensed per skill, each skill's own licence file)."""
+    lib = ROOT / "app" / "sidecar" / "skills-library"
+    idx = lib / "library.json"
+    if not idx.is_file():
+        return []
+    out = []
+    for c in json.loads(idx.read_text("utf-8")):
+        spdx = {"MIT License": "MIT", "Apache License": "Apache-2.0", "Permission is hereby granted": "MIT"}.get(c["licence"], "Apache-2.0")
+        texts = texts_in(lib / c["collection"])
+        for sk in c["skills"]:
+            for t in texts_in(lib / c["collection"] / sk["name"]):
+                if t not in texts:
+                    texts.append(t)
+        out.append({"kind": "skills", "name": c["repo"], "version": c["commit"][:12], "licence": spdx, "url": f"https://github.com/{c['repo']}", "texts": texts})
+    return out
+
+
 def extra():
     return [dict(e, texts=[(t["name"], t["text"]) for t in e.get("texts", [])]) for e in json.loads(EXTRA.read_text("utf-8"))]
 
 
 def build():
-    parts = rust() + npm() + python() + extra()
+    parts = rust() + npm() + python() + skills() + extra()
     parts.sort(key=lambda p: (p["kind"], p["name"].lower(), p["version"]))
     # the same licence text is stored once (most crates share the MIT and Apache texts)
     store, out = {}, []

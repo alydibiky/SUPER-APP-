@@ -122,6 +122,8 @@ fn disk(e: std::io::Error) -> StoreError { StoreError::Disk(e.to_string()) }
 
 #[derive(Serialize, Deserialize, Default)]
 struct State {
+    /// the library skills already offered once (so one Ali removed is never added back)
+    #[serde(default)] library_done: Vec<String>,
     #[serde(default)] off: Vec<String>,
     #[serde(default)] groups: std::collections::BTreeMap<String, String>,
     #[serde(default)] source: std::collections::BTreeMap<String, String>,
@@ -273,6 +275,37 @@ fn list_files(dir: &Path) -> Vec<String> {
 
 impl SkillStore {
     pub fn new(root: PathBuf) -> Self { Self { root } }
+
+    /// Ali's skill library (2026-12-11: "download these skills to my app"): the collections shipped in
+    /// sidecar/skills-library are added once, each through the same checks as any import, switched OFF so Ali turns on
+    /// the ones he wants (with 177 on, the laptop's model would read a very long list for every message). A skill with
+    /// the same name as one Ali has is not replaced; one he removed is never added back. Returns (added, skipped).
+    pub fn install_library(&self, lib: &Path) -> (usize, Vec<(String, String)>) {
+        let Ok(idx) = std::fs::read_to_string(lib.join("library.json")) else { return (0, vec![]) };
+        let Ok(cols) = serde_json::from_str::<serde_json::Value>(&idx) else { return (0, vec![]) };
+        let mut st = self.state();
+        let (mut added, mut skipped) = (0, vec![]);
+        for c in cols.as_array().into_iter().flatten() {
+            let col = c["collection"].as_str().unwrap_or("");
+            for sk in c["skills"].as_array().into_iter().flatten() {
+                let name = sk["name"].as_str().unwrap_or("").to_string();
+                if name.is_empty() || st.library_done.contains(&name) { continue; }
+                st.library_done.push(name.clone());
+                if self.list().iter().any(|r| r.name == name) { skipped.push((name, "you already have a skill with this name".into())); continue; }
+                let r = unpack_path(&lib.join(col).join(&name)).and_then(|u| self.add(u, false, &format!("library:{col}")));
+                match r {
+                    Ok(n) => { added += 1; if !st.off.contains(&n) { st.off.push(n); } }
+                    Err(e) => skipped.push((name, format!("{e:?}"))),
+                }
+            }
+        }
+        // keep what add() wrote (sources), plus the offered list and the switches
+        let mut now = self.state();
+        now.library_done = st.library_done;
+        for o in st.off { if !now.off.contains(&o) { now.off.push(o); } }
+        let _ = self.save_state(&now);
+        (added, skipped)
+    }
 
     fn state(&self) -> State {
         std::fs::read(self.root.join("state.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()

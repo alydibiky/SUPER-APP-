@@ -1,0 +1,1382 @@
+[
+ {
+  "collection": "taste",
+  "title": "taste-skill",
+  "repo": "Leonxlnx/taste-skill",
+  "commit": "952435f63acece7d2fcb4b4d3c1786c1c43603e0",
+  "licence": "MIT License",
+  "for": "design taste for pages and layouts",
+  "skills": [
+   {
+    "name": "design-taste-frontend",
+    "original_name": "design-taste-frontend",
+    "from": "skills/taste-skill",
+    "files": 36,
+    "trimmed": "the example gallery (assets/) is left out"
+   }
+  ],
+  "left_out": []
+ },
+ {
+  "collection": "impeccable",
+  "title": "impeccable",
+  "repo": "pbakaus/impeccable",
+  "commit": "8693e5f8046858886ab24a99ab1051b2ef0797ae",
+  "licence": "Apache License",
+  "for": "catch AI-looking design",
+  "skills": [
+   {
+    "name": "audit",
+    "original_name": "audit",
+    "from": "tests/oracle/workspaces/ctx-pin/.claude/skills/audit",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "impeccable",
+    "original_name": "impeccable",
+    "from": "plugin/skills/impeccable",
+    "files": 61,
+    "trimmed": ""
+   }
+  ],
+  "left_out": []
+ },
+ {
+  "collection": "security-audit",
+  "title": "security-audit",
+  "repo": "cloudflare/security-audit-skill",
+  "commit": "b76cf16b6b6b9d386f37ca15dbc8b4d292c9a7f6",
+  "licence": "MIT License",
+  "for": "check code for security risks",
+  "skills": [
+   {
+    "name": "security-audit",
+    "original_name": "security-audit",
+    "from": "skills/security-audit",
+    "files": 75,
+    "trimmed": ""
+   }
+  ],
+  "left_out": []
+ },
+ {
+  "collection": "diagram-design",
+  "title": "diagram-design",
+  "repo": "cathrynlavery/diagram-design",
+  "commit": "d7eeadb1825760c9181170647054294cc3b17ffd",
+  "licence": "MIT License",
+  "for": "clear diagrams",
+  "skills": [
+   {
+    "name": "diagram-design",
+    "original_name": "diagram-design",
+    "from": "skills/diagram-design",
+    "files": 89,
+    "trimmed": "the example gallery (assets/) is left out"
+   }
+  ],
+  "left_out": []
+ },
+ {
+  "collection": "superpowers",
+  "title": "superpowers",
+  "repo": "obra/superpowers",
+  "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+  "licence": "MIT License",
+  "for": "plan, test, review",
+  "skills": [
+   {
+    "name": "brainstorming",
+    "original_name": "brainstorming",
+    "from": "skills/brainstorming",
+    "files": 8,
+    "trimmed": ""
+   },
+   {
+    "name": "diagnosing-superpowers",
+    "original_name": "diagnosing-superpowers",
+    "from": "skills/diagnosing-superpowers",
+    "files": 20,
+    "trimmed": ""
+   },
+   {
+    "name": "dispatching-parallel-agents",
+    "original_name": "dispatching-parallel-agents",
+    "from": "skills/dispatching-parallel-agents",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "executing-plans",
+    "original_name": "executing-plans",
+    "from": "skills/executing-plans",
+    "files": 3,
+    "trimmed": ""
+   },
+   {
+    "name": "finishing-a-development-branch",
+    "original_name": "finishing-a-development-branch",
+    "from": "skills/finishing-a-development-branch",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "receiving-code-review",
+    "original_name": "receiving-code-review",
+    "from": "skills/receiving-code-review",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "requesting-code-review",
+    "original_name": "requesting-code-review",
+    "from": "skills/requesting-code-review",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "subagent-driven-development",
+    "original_name": "subagent-driven-development",
+    "from": "skills/subagent-driven-development",
+    "files": 15,
+    "trimmed": ""
+   },
+   {
+    "name": "systematic-debugging",
+    "original_name": "systematic-debugging",
+    "from": "skills/systematic-debugging",
+    "files": 6,
+    "trimmed": ""
+   },
+   {
+    "name": "test-driven-development",
+    "original_name": "test-driven-development",
+    "from": "skills/test-driven-development",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "using-git-worktrees",
+    "original_name": "using-git-worktrees",
+    "from": "skills/using-git-worktrees",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "using-superpowers",
+    "original_name": "using-superpowers",
+    "from": "skills/using-superpowers",
+    "files": 8,
+    "trimmed": ""
+   },
+   {
+    "name": "verification-before-completion",
+    "original_name": "verification-before-completion",
+    "from": "skills/verification-before-completion",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "writing-plans",
+    "original_name": "writing-plans",
+    "from": "skills/writing-plans",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "writing-skills",
+    "original_name": "writing-skills",
+    "from": "skills/writing-skills",
+    "files": 10,
+    "trimmed": ""
+   }
+  ],
+  "left_out": []
+ },
+ {
+  "collection": "mattpocock",
+  "title": "skills (Matt Pocock)",
+  "repo": "mattpocock/skills",
+  "commit": "26fa27ad68141638ee4bc87a99b37dbca79a13da",
+  "licence": "MIT License",
+  "for": "TypeScript and coding skills",
+  "skills": [
+   {
+    "name": "ask-matt",
+    "original_name": "ask-matt",
+    "from": "skills/engineering/ask-matt",
+    "files": 3,
+    "trimmed": ""
+   },
+   {
+    "name": "chief-of-staff",
+    "original_name": "chief-of-staff",
+    "from": "skills/in-progress/chief-of-staff",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "claude-handoff",
+    "original_name": "claude-handoff",
+    "from": "skills/in-progress/claude-handoff",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "code-review",
+    "original_name": "code-review",
+    "from": "skills/engineering/code-review",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "codebase-design",
+    "original_name": "codebase-design",
+    "from": "skills/engineering/codebase-design",
+    "files": 4,
+    "trimmed": ""
+   },
+   {
+    "name": "diagnosing-bugs",
+    "original_name": "diagnosing-bugs",
+    "from": "skills/engineering/diagnosing-bugs",
+    "files": 3,
+    "trimmed": ""
+   },
+   {
+    "name": "domain-modeling",
+    "original_name": "domain-modeling",
+    "from": "skills/engineering/domain-modeling",
+    "files": 4,
+    "trimmed": ""
+   },
+   {
+    "name": "git-guardrails-claude-code",
+    "original_name": "git-guardrails-claude-code",
+    "from": "skills/misc/git-guardrails-claude-code",
+    "files": 3,
+    "trimmed": ""
+   },
+   {
+    "name": "grill-me",
+    "original_name": "grill-me",
+    "from": "skills/productivity/grill-me",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "grill-with-docs",
+    "original_name": "grill-with-docs",
+    "from": "skills/engineering/grill-with-docs",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "grilling",
+    "original_name": "grilling",
+    "from": "skills/productivity/grilling",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "handoff",
+    "original_name": "handoff",
+    "from": "skills/productivity/handoff",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "implement",
+    "original_name": "implement",
+    "from": "skills/engineering/implement",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "implement-spec",
+    "original_name": "implement-spec",
+    "from": "skills/engineering/implement-spec",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "improve-codebase-architecture",
+    "original_name": "improve-codebase-architecture",
+    "from": "skills/engineering/improve-codebase-architecture",
+    "files": 3,
+    "trimmed": ""
+   },
+   {
+    "name": "loop-me",
+    "original_name": "loop-me",
+    "from": "skills/in-progress/loop-me",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "migrate-to-shoehorn",
+    "original_name": "migrate-to-shoehorn",
+    "from": "skills/misc/migrate-to-shoehorn",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "perfect-docs",
+    "original_name": "perfect-docs",
+    "from": "skills/in-progress/perfect-docs",
+    "files": 8,
+    "trimmed": ""
+   },
+   {
+    "name": "pr",
+    "original_name": "pr",
+    "from": "skills/engineering/pr",
+    "files": 3,
+    "trimmed": ""
+   },
+   {
+    "name": "prototype",
+    "original_name": "prototype",
+    "from": "skills/engineering/prototype",
+    "files": 4,
+    "trimmed": ""
+   },
+   {
+    "name": "research",
+    "original_name": "research",
+    "from": "skills/engineering/research",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "retro",
+    "original_name": "retro",
+    "from": "skills/engineering/retro",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "scaffold-exercises",
+    "original_name": "scaffold-exercises",
+    "from": "skills/misc/scaffold-exercises",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "setup-matt-pocock-skills",
+    "original_name": "setup-matt-pocock-skills",
+    "from": "skills/engineering/setup-matt-pocock-skills",
+    "files": 7,
+    "trimmed": ""
+   },
+   {
+    "name": "setup-pre-commit",
+    "original_name": "setup-pre-commit",
+    "from": "skills/misc/setup-pre-commit",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "setup-ts-deep-modules",
+    "original_name": "setup-ts-deep-modules",
+    "from": "skills/in-progress/setup-ts-deep-modules",
+    "files": 3,
+    "trimmed": ""
+   },
+   {
+    "name": "software-factory",
+    "original_name": "software-factory",
+    "from": "skills/in-progress/software-factory",
+    "files": 6,
+    "trimmed": ""
+   },
+   {
+    "name": "tdd",
+    "original_name": "tdd",
+    "from": "skills/engineering/tdd",
+    "files": 4,
+    "trimmed": ""
+   },
+   {
+    "name": "teach",
+    "original_name": "teach",
+    "from": "skills/productivity/teach",
+    "files": 5,
+    "trimmed": ""
+   },
+   {
+    "name": "to-questionnaire",
+    "original_name": "to-questionnaire",
+    "from": "skills/productivity/to-questionnaire",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "to-spec",
+    "original_name": "to-spec",
+    "from": "skills/engineering/to-spec",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "to-tickets",
+    "original_name": "to-tickets",
+    "from": "skills/engineering/to-tickets",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "triage",
+    "original_name": "triage",
+    "from": "skills/engineering/triage",
+    "files": 4,
+    "trimmed": ""
+   },
+   {
+    "name": "wait-what",
+    "original_name": "wait-what",
+    "from": "skills/productivity/wait-what",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "wayfinder",
+    "original_name": "wayfinder",
+    "from": "skills/engineering/wayfinder",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "wizard",
+    "original_name": "wizard",
+    "from": "skills/engineering/wizard",
+    "files": 3,
+    "trimmed": ""
+   },
+   {
+    "name": "writing-beats",
+    "original_name": "writing-beats",
+    "from": "skills/in-progress/writing-beats",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "writing-for-agents",
+    "original_name": "writing-for-agents",
+    "from": "skills/productivity/writing-for-agents",
+    "files": 3,
+    "trimmed": ""
+   },
+   {
+    "name": "writing-fragments",
+    "original_name": "writing-fragments",
+    "from": "skills/in-progress/writing-fragments",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "writing-shape",
+    "original_name": "writing-shape",
+    "from": "skills/in-progress/writing-shape",
+    "files": 2,
+    "trimmed": ""
+   }
+  ],
+  "left_out": []
+ },
+ {
+  "collection": "ponytail",
+  "title": "ponytail",
+  "repo": "DietrichGebert/ponytail",
+  "commit": "14f133a35df6c6e629faaec19135c0aa79d05665",
+  "licence": "MIT License",
+  "for": "code review and tech debt",
+  "skills": [
+   {
+    "name": "ponytail",
+    "original_name": "ponytail",
+    "from": "skills/ponytail",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "ponytail-audit",
+    "original_name": "ponytail-audit",
+    "from": "skills/ponytail-audit",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "ponytail-debt",
+    "original_name": "ponytail-debt",
+    "from": "skills/ponytail-debt",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "ponytail-gain",
+    "original_name": "ponytail-gain",
+    "from": "skills/ponytail-gain",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "ponytail-help",
+    "original_name": "ponytail-help",
+    "from": "skills/ponytail-help",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "ponytail-review",
+    "original_name": "ponytail-review",
+    "from": "skills/ponytail-review",
+    "files": 1,
+    "trimmed": ""
+   }
+  ],
+  "left_out": []
+ },
+ {
+  "collection": "anthropic",
+  "title": "skills (Anthropic)",
+  "repo": "anthropics/skills",
+  "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+  "licence": "per skill",
+  "for": "documents, design, frontend-design and more",
+  "skills": [
+   {
+    "name": "academy-guide",
+    "original_name": "academy-guide",
+    "from": "skills/academy-guide",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "algorithmic-art",
+    "original_name": "algorithmic-art",
+    "from": "skills/algorithmic-art",
+    "files": 4,
+    "trimmed": ""
+   },
+   {
+    "name": "brand-guidelines",
+    "original_name": "brand-guidelines",
+    "from": "skills/brand-guidelines",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "canvas-design",
+    "original_name": "canvas-design",
+    "from": "skills/canvas-design",
+    "files": 29,
+    "trimmed": ""
+   },
+   {
+    "name": "discernment-nudge",
+    "original_name": "discernment-nudge",
+    "from": "skills/discernment-nudge",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "docx",
+    "original_name": "docx",
+    "from": "skills/docx",
+    "files": 61,
+    "trimmed": ""
+   },
+   {
+    "name": "frontend-design",
+    "original_name": "frontend-design",
+    "from": "skills/frontend-design",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "internal-comms",
+    "original_name": "internal-comms",
+    "from": "skills/internal-comms",
+    "files": 6,
+    "trimmed": ""
+   },
+   {
+    "name": "mcp-builder",
+    "original_name": "mcp-builder",
+    "from": "skills/mcp-builder",
+    "files": 11,
+    "trimmed": ""
+   },
+   {
+    "name": "pdf",
+    "original_name": "pdf",
+    "from": "skills/pdf",
+    "files": 12,
+    "trimmed": ""
+   },
+   {
+    "name": "pptx",
+    "original_name": "pptx",
+    "from": "skills/pptx",
+    "files": 58,
+    "trimmed": ""
+   },
+   {
+    "name": "skill-creator-anthropic",
+    "original_name": "skill-creator",
+    "from": "skills/skill-creator",
+    "files": 18,
+    "trimmed": ""
+   },
+   {
+    "name": "slack-gif-creator",
+    "original_name": "slack-gif-creator",
+    "from": "skills/slack-gif-creator",
+    "files": 7,
+    "trimmed": ""
+   },
+   {
+    "name": "theme-factory",
+    "original_name": "theme-factory",
+    "from": "skills/theme-factory",
+    "files": 12,
+    "trimmed": ""
+   },
+   {
+    "name": "web-artifacts-builder",
+    "original_name": "web-artifacts-builder",
+    "from": "skills/web-artifacts-builder",
+    "files": 4,
+    "trimmed": ""
+   },
+   {
+    "name": "webapp-testing",
+    "original_name": "webapp-testing",
+    "from": "skills/webapp-testing",
+    "files": 6,
+    "trimmed": ""
+   },
+   {
+    "name": "xlsx",
+    "original_name": "xlsx",
+    "from": "skills/xlsx",
+    "files": 53,
+    "trimmed": ""
+   }
+  ],
+  "left_out": [
+   {
+    "name": "claude-api",
+    "why": "its description is 1071 letters (the format allows 1,024)"
+   },
+   {
+    "name": "doc-coauthoring",
+    "why": "its licence isn't MIT or Apache-2.0"
+   },
+   {
+    "name": "template-skill",
+    "why": "its licence isn't MIT or Apache-2.0"
+   }
+  ]
+ },
+ {
+  "collection": "ui-ux-pro-max",
+  "title": "ui-ux-pro-max",
+  "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+  "commit": "95b29e8302d486bb41278b3e0d3602637d7e059a",
+  "licence": "MIT License",
+  "for": "UI / UX design",
+  "skills": [
+   {
+    "name": "banner-design",
+    "original_name": "banner-design",
+    "from": "cli/assets/skills/banner-design",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "brand",
+    "original_name": "brand",
+    "from": "cli/assets/skills/brand",
+    "files": 17,
+    "trimmed": ""
+   },
+   {
+    "name": "design",
+    "original_name": "design",
+    "from": "cli/assets/skills/design",
+    "files": 35,
+    "trimmed": ""
+   },
+   {
+    "name": "design-system",
+    "original_name": "design-system",
+    "from": "cli/assets/skills/design-system",
+    "files": 26,
+    "trimmed": ""
+   },
+   {
+    "name": "slides",
+    "original_name": "slides",
+    "from": "cli/assets/skills/slides",
+    "files": 6,
+    "trimmed": ""
+   },
+   {
+    "name": "ui-styling",
+    "original_name": "ui-styling",
+    "from": "cli/assets/skills/ui-styling",
+    "files": 14,
+    "trimmed": ""
+   },
+   {
+    "name": "ui-ux-pro-max",
+    "original_name": "ui-ux-pro-max",
+    "from": ".claude/skills/ui-ux-pro-max",
+    "files": 62,
+    "trimmed": ""
+   }
+  ],
+  "left_out": []
+ },
+ {
+  "collection": "claude-mem",
+  "title": "claude-mem",
+  "repo": "thedotmack/claude-mem",
+  "commit": "6e3f86581b34004a967e9611ea4e9aa3573bcf26",
+  "licence": "Apache License",
+  "for": "keep context between sessions",
+  "skills": [
+   {
+    "name": "agent-cost-report",
+    "original_name": "agent-cost-report",
+    "from": "claude-mem-cursor/skills/agent-cost-report",
+    "files": 26,
+    "trimmed": ""
+   },
+   {
+    "name": "babysit",
+    "original_name": "babysit",
+    "from": "plugin/skills/babysit",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "backup-setup",
+    "original_name": "backup-setup",
+    "from": "plugin/skills/backup-setup",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "build",
+    "original_name": "build",
+    "from": "plugin/skills/build",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "build-and-release",
+    "original_name": "build-and-release",
+    "from": "plugin/skills/build-and-release",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "ccs-align",
+    "original_name": "ccs-align",
+    "from": "plugin/skills/ccs-align",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "childhood",
+    "original_name": "childhood",
+    "from": "plugin/skills/childhood",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "claude-mem-install",
+    "original_name": "claude-mem-install",
+    "from": "claude-mem-cursor/skills/install",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "cloud-sync",
+    "original_name": "cloud-sync",
+    "from": "plugin/skills/cloud-sync",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "community-sweep",
+    "original_name": "community-sweep",
+    "from": ".claude/skills/community-sweep",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "dashboard-chat-best-practices",
+    "original_name": "dashboard-chat-best-practices",
+    "from": "integrations/eve/template/.agents/skills/dashboard-chat-best-practices",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "design-is",
+    "original_name": "design-is",
+    "from": "plugin/skills/design-is",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "eve-chat-template-eve",
+    "original_name": "eve-chat-template-eve",
+    "from": "integrations/eve/template/.agents/skills/eve-chat-template-eve",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "handoff-claude-mem",
+    "original_name": "handoff",
+    "from": "plugin/skills/handoff",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "host-observer",
+    "original_name": "host-observer",
+    "from": "claude-mem-grok-bot/skills/host-observer",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "how-it-works",
+    "original_name": "how-it-works",
+    "from": "plugin/skills/how-it-works",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "knowledge-agent",
+    "original_name": "knowledge-agent",
+    "from": "plugin/skills/knowledge-agent",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "learn-codebase",
+    "original_name": "learn-codebase",
+    "from": "plugin/skills/learn-codebase",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "mem-search",
+    "original_name": "mem-search",
+    "from": "claude-mem-cursor/skills/mem-search",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "mem-setup",
+    "original_name": "mem-setup",
+    "from": "cowork/skills/mem-setup",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "mode-creator",
+    "original_name": "mode-creator",
+    "from": "plugin/skills/mode-creator",
+    "files": 6,
+    "trimmed": ""
+   },
+   {
+    "name": "oh-my-issues",
+    "original_name": "oh-my-issues",
+    "from": "plugin/skills/oh-my-issues",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "owner-goals",
+    "original_name": "owner-goals",
+    "from": "plugin/skills/owner-goals",
+    "files": 3,
+    "trimmed": ""
+   },
+   {
+    "name": "pathfinder",
+    "original_name": "pathfinder",
+    "from": "plugin/skills/pathfinder",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "release",
+    "original_name": "release",
+    "from": "plugin/skills/release",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "request-progress",
+    "original_name": "request-progress",
+    "from": "plugin/skills/request-progress",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "screenpipe",
+    "original_name": "screenpipe",
+    "from": "plugin/skills/screenpipe",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "smart-explore",
+    "original_name": "smart-explore",
+    "from": "plugin/skills/smart-explore",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "standup",
+    "original_name": "standup",
+    "from": "plugin/skills/standup",
+    "files": 3,
+    "trimmed": ""
+   },
+   {
+    "name": "timeline-report",
+    "original_name": "timeline-report",
+    "from": "plugin/skills/timeline-report",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "version-bump",
+    "original_name": "version-bump",
+    "from": "plugin/skills/version-bump",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "weekly-digests",
+    "original_name": "weekly-digests",
+    "from": "plugin/skills/weekly-digests",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "what-the",
+    "original_name": "what-the",
+    "from": "plugin/skills/what-the",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "wowerpoint",
+    "original_name": "wowerpoint",
+    "from": "plugin/skills/wowerpoint",
+    "files": 1,
+    "trimmed": ""
+   }
+  ],
+  "left_out": [
+   {
+    "name": "do",
+    "why": "its SKILL.md is a link, not a file"
+   },
+   {
+    "name": "make-plan",
+    "why": "its SKILL.md is a link, not a file"
+   },
+   {
+    "name": "openclaw",
+    "why": "its SKILL.md has no header"
+   }
+  ]
+ },
+ {
+  "collection": "agent-skills",
+  "title": "agent-skills",
+  "repo": "addyosmani/agent-skills",
+  "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+  "licence": "MIT License",
+  "for": "engineering workflows",
+  "skills": [
+   {
+    "name": "accessibility-engineering",
+    "original_name": "accessibility-engineering",
+    "from": "skills/accessibility-engineering",
+    "files": 3,
+    "trimmed": ""
+   },
+   {
+    "name": "api-and-interface-design",
+    "original_name": "api-and-interface-design",
+    "from": "skills/api-and-interface-design",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "browser-testing-with-devtools",
+    "original_name": "browser-testing-with-devtools",
+    "from": "skills/browser-testing-with-devtools",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "ci-cd-and-automation",
+    "original_name": "ci-cd-and-automation",
+    "from": "skills/ci-cd-and-automation",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "code-review-and-quality",
+    "original_name": "code-review-and-quality",
+    "from": "skills/code-review-and-quality",
+    "files": 4,
+    "trimmed": ""
+   },
+   {
+    "name": "code-simplification",
+    "original_name": "code-simplification",
+    "from": "skills/code-simplification",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "constraint-driven-development",
+    "original_name": "constraint-driven-development",
+    "from": "skills/constraint-driven-development",
+    "files": 3,
+    "trimmed": ""
+   },
+   {
+    "name": "context-engineering",
+    "original_name": "context-engineering",
+    "from": "skills/context-engineering",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "debugging-and-error-recovery",
+    "original_name": "debugging-and-error-recovery",
+    "from": "skills/debugging-and-error-recovery",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "deprecation-and-migration",
+    "original_name": "deprecation-and-migration",
+    "from": "skills/deprecation-and-migration",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "documentation-and-adrs",
+    "original_name": "documentation-and-adrs",
+    "from": "skills/documentation-and-adrs",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "doubt-driven-development",
+    "original_name": "doubt-driven-development",
+    "from": "skills/doubt-driven-development",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "frontend-ui-engineering",
+    "original_name": "frontend-ui-engineering",
+    "from": "skills/frontend-ui-engineering",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "git-workflow-and-versioning",
+    "original_name": "git-workflow-and-versioning",
+    "from": "skills/git-workflow-and-versioning",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "idea-refine",
+    "original_name": "idea-refine",
+    "from": "skills/idea-refine",
+    "files": 5,
+    "trimmed": ""
+   },
+   {
+    "name": "incremental-implementation",
+    "original_name": "incremental-implementation",
+    "from": "skills/incremental-implementation",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "interview-me",
+    "original_name": "interview-me",
+    "from": "skills/interview-me",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "observability-and-instrumentation",
+    "original_name": "observability-and-instrumentation",
+    "from": "skills/observability-and-instrumentation",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "performance-optimization",
+    "original_name": "performance-optimization",
+    "from": "skills/performance-optimization",
+    "files": 3,
+    "trimmed": ""
+   },
+   {
+    "name": "planning-and-task-breakdown",
+    "original_name": "planning-and-task-breakdown",
+    "from": "skills/planning-and-task-breakdown",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "security-and-hardening",
+    "original_name": "security-and-hardening",
+    "from": "skills/security-and-hardening",
+    "files": 3,
+    "trimmed": ""
+   },
+   {
+    "name": "shipping-and-launch",
+    "original_name": "shipping-and-launch",
+    "from": "skills/shipping-and-launch",
+    "files": 5,
+    "trimmed": ""
+   },
+   {
+    "name": "source-driven-development",
+    "original_name": "source-driven-development",
+    "from": "skills/source-driven-development",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "spec-driven-development",
+    "original_name": "spec-driven-development",
+    "from": "skills/spec-driven-development",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "test-driven-development-agent-skills",
+    "original_name": "test-driven-development",
+    "from": "skills/test-driven-development",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "using-agent-skills",
+    "original_name": "using-agent-skills",
+    "from": "skills/using-agent-skills",
+    "files": 2,
+    "trimmed": ""
+   }
+  ],
+  "left_out": []
+ },
+ {
+  "collection": "caveman",
+  "title": "caveman",
+  "repo": "JuliusBrussee/caveman",
+  "commit": "c5fea1e0b4f1a619f1c92f0ca5faa78d746bff97",
+  "licence": "Apache License",
+  "for": "short, plain answers",
+  "skills": [
+   {
+    "name": "cavecrew",
+    "original_name": "cavecrew",
+    "from": "skills/cavecrew",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "caveman",
+    "original_name": "caveman",
+    "from": "skills/caveman",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "caveman-commit",
+    "original_name": "caveman-commit",
+    "from": "skills/caveman-commit",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "caveman-compress",
+    "original_name": "caveman-compress",
+    "from": "skills/caveman-compress",
+    "files": 10,
+    "trimmed": ""
+   },
+   {
+    "name": "caveman-discover",
+    "original_name": "caveman-discover",
+    "from": "skills/caveman-discover",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "caveman-evidence-review",
+    "original_name": "caveman-evidence-review",
+    "from": "skills/caveman-evidence-review",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "caveman-explore",
+    "original_name": "caveman-explore",
+    "from": "skills/caveman-explore",
+    "files": 3,
+    "trimmed": ""
+   },
+   {
+    "name": "caveman-help",
+    "original_name": "caveman-help",
+    "from": "skills/caveman-help",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "caveman-learn",
+    "original_name": "caveman-learn",
+    "from": "skills/caveman-learn",
+    "files": 5,
+    "trimmed": ""
+   },
+   {
+    "name": "caveman-manage",
+    "original_name": "caveman-manage",
+    "from": "skills/caveman-manage",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "caveman-optimize",
+    "original_name": "caveman-optimize",
+    "from": "skills/caveman-optimize",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "caveman-review",
+    "original_name": "caveman-review",
+    "from": "skills/caveman-review",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "caveman-setup",
+    "original_name": "caveman-setup",
+    "from": "skills/caveman-setup",
+    "files": 1,
+    "trimmed": ""
+   },
+   {
+    "name": "caveman-stats",
+    "original_name": "caveman-stats",
+    "from": "skills/caveman-stats",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "investigate-first",
+    "original_name": "investigate-first",
+    "from": "skills/investigate-first",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "lean-build",
+    "original_name": "lean-build",
+    "from": "skills/lean-build",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "megacave",
+    "original_name": "megacave",
+    "from": "skills/megacave",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "migration",
+    "original_name": "migration",
+    "from": "skills/migration",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "safe-refactor",
+    "original_name": "safe-refactor",
+    "from": "skills/safe-refactor",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "surgical-patch",
+    "original_name": "surgical-patch",
+    "from": "skills/surgical-patch",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "ultracave",
+    "original_name": "ultracave",
+    "from": "skills/ultracave",
+    "files": 2,
+    "trimmed": ""
+   },
+   {
+    "name": "verify-and-stop",
+    "original_name": "verify-and-stop",
+    "from": "skills/verify-and-stop",
+    "files": 2,
+    "trimmed": ""
+   }
+  ],
+  "left_out": []
+ },
+ {
+  "collection": "humanizer",
+  "title": "humanizer",
+  "repo": "blader/humanizer",
+  "commit": "a32f24407364c74c812b43c15926d638bee1e072",
+  "licence": "MIT License",
+  "for": "remove signs of AI writing",
+  "skills": [
+   {
+    "name": "humanizer",
+    "original_name": "humanizer",
+    "from": ".",
+    "files": 15,
+    "trimmed": ""
+   }
+  ],
+  "left_out": []
+ }
+]

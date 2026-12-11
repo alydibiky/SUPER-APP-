@@ -28,7 +28,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SIDECAR = ROOT / "app" / "sidecar"
 LOCK = SIDECAR / "python-windows.lock.json"
 # every helper folder the app looks for next to itself (tested against the Rust source: test_every_helper_the_app_uses)
-HELPERS = ("maths", "files", "codebox", "library", "support", "calc", "automation", "pdf", "transcribe", "learn", "food", "organizer")
+HELPERS = ("maths", "files", "codebox", "library", "support", "calc", "automation", "pdf", "transcribe", "learn", "food", "organizer", "skills-library")
 
 
 class PackError(Exception):
@@ -114,7 +114,9 @@ def copy_helpers(dest):
     for h in HELPERS:
         for src in sorted((SIDECAR / h).rglob("*")):
             rel = src.relative_to(SIDECAR)
-            if src.is_dir() or "__pycache__" in rel.parts or src.name.startswith("test_") or src.suffix in (".pyc", ".cjs"):
+            # .cjs is a skill's own script in the skill library (our helpers' .cjs are dev tools); no test files anywhere
+            dev_js = src.suffix == ".cjs" and h != "skills-library"
+            if src.is_dir() or "__pycache__" in rel.parts or src.name.startswith("test_") or src.suffix == ".pyc" or dev_js:
                 continue
             t = dest / rel
             t.parent.mkdir(parents=True, exist_ok=True)

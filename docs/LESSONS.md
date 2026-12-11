@@ -6754,3 +6754,43 @@ typing into other apps is not built yet, and the corner stop and the Stop window
 - plan / خطة
 - always on top / فوق كل البرامج
 - permission (capability) / صلاحية
+
+## Lesson 157 — A shelf of ready-made skills (رف مهارات جاهزة)
+
+**1. What we built and why.** Like a bookshop putting 173 recipe cards on a shelf in your kitchen: they are there,
+but none is used until you take it down. Ali asked for the 13 popular skill collections (taste-skill, impeccable,
+security-audit, diagram-design, superpowers, mattpocock, ponytail, anthropics (with frontend-design), ui-ux-pro-max,
+claude-mem, agent-skills, caveman, humanizer). `scripts/vendor_skills.py` copies them into
+`app/sidecar/skills-library/`, each pinned at an exact commit with its LICENSE and a SOURCE.md. On first start the
+app adds every one to Settings → Skills, **switched off**, marked "From the skill library: <collection>".
+
+**2. The key code** (`skills_store.rs`, `install_library`):
+```rust
+for sk in collection["skills"] {                              // every skill on the shelf (library.json)
+    if st.library_done.contains(&name) { continue; }          // offered once: never back after Ali removed it
+    st.library_done.push(name.clone());
+    if self.list().iter().any(|r| r.name == name) { skipped.push(..); continue; } // Ali's own skill wins
+    let r = unpack_path(&lib.join(col).join(&name))           // the SAME checks as "Add skill"
+        .and_then(|u| self.add(u, false, &format!("library:{col}")));             // remembers where it came from
+    match r {
+        Ok(n) => { added += 1; st.off.push(n); }              // added switched OFF
+        Err(e) => skipped.push((name, format!("{e:?}"))),     // told, not hidden
+    }
+}
+```
+
+**3. Safety.** Licences: only MIT / Apache-2.0 (two Anthropic skills with another licence were left out; the
+licences screen now lists all 13). Every skill passes the same checker as a skill Ali adds himself; 6 were left out
+with the reason (a description over 1,024 letters, a link instead of a file, no header). No images, videos, files over 1 MB or the
+authors' own test files; nothing runs until Ali switches a skill on, and a skill's programs still ask before running. If Ali already
+has a skill with that name (he had `humanizer`), his is kept.
+
+**4. How it looks.** `docs/img/skills_library_light_1280.png`, `skills_library_dark_1280.png`.
+
+**5. Practice.** Open Settings → Skills, find `frontend-design`, read its File tab, switch it on, and ask the chat
+for a landing page. Then switch it off again.
+
+**6. New terms.**
+- vendored copy / نسخة محفوظة عندنا
+- pinned commit / نسخة متثبتة برقمها
+- licence / رخصة

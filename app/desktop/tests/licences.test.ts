@@ -36,7 +36,9 @@ describe("the licence list (U2–U4)", () => {
     expect(names("jais")).toEqual(["llama.cpp (MBZUAI-IFM fork, for Jais-ASR)", "llama.cpp-jais-asr.patch (IFM/Jais-ASR-GGUF)"]);
     expect(names("pdfium AGG")).toEqual(["pypdfium2"]);
     expect(names("no such part")).toEqual([]);
-    expect(groups(doc, "sympy").map((g) => g.parts.length)).toEqual([0, 0, 1, 0]);
+    expect(groups(doc, "sympy").map((g) => g.parts.length)).toEqual([0, 0, 1, 0, 0]); // engine, screens, python, skills, rust
+    expect(names("superpowers")).toEqual(["obra/superpowers"]); // the Claude skill collections are listed too (2026-12-11)
+    expect(groups(doc, "").map((g) => g.parts.length)[3]).toBe(13);
     expect(licenceText("Apache-2.0 OR MIT")).toBe("Apache-2.0 or MIT");
     expect(marks("Tauri-Plugin", "plug")).toEqual([{ t: "Tauri-", hit: false }, { t: "Plug", hit: true }, { t: "in", hit: false }]);
     expect(clean(" A‏ B ")).toBe("a b");

@@ -186,3 +186,12 @@ describe("check card generator", () => {
     }
   });
 });
+
+describe("skill library source line", () => {
+  it("names the collection a library skill came from; old sources unchanged", () => {
+    expect(sourceLine("en", "library:superpowers")).toBe("From the skill library: superpowers (switch on to use)");
+    expect(sourceLine("en", "library:")).toBe("From the skill library: ? (switch on to use)");
+    expect(sourceLine("en", "zip")).toBe("From a .zip (e.g. made in Claude)");
+    expect(sourceLine("en", "weird")).toBe("Added before this was kept");
+  });
+});

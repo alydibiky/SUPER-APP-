@@ -1383,6 +1383,12 @@ pub fn run() {
                 .as_ref()
                 .map(|d| d.join("skills"))
                 .unwrap_or_else(|| std::path::PathBuf::from("skills"));
+            // Ali's skill library (13 collections from his list, licences checked): added once, switched off
+            {
+                let lib = [exe_dir.clone().map(|d| d.join("sidecar").join("skills-library")), Some(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("sidecar").join("skills-library"))]
+                    .into_iter().flatten().find(|p| p.join("library.json").is_file());
+                if let Some(lib) = lib { let _ = skills_store::SkillStore::new(skills_dir.clone()).install_library(&lib); }
+            }
             // A-U1: "What happened", and the backups (A-U3/U4): Ali's data only, into Documents/Super App/Backups
             let activity_dir = data.as_ref().map(|d| d.join("activity")).unwrap_or_else(|| std::path::PathBuf::from("activity"));
             let docs_dir = app.path().document_dir().map(|d| d.join("Super App")).unwrap_or_else(|_| std::path::PathBuf::from("Super App"));

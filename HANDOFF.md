@@ -15,6 +15,29 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-11 (71) — PC control (PC1–PC5, LC4) + skill library (173 skills) + Claude Duet options
+- **Done:** PC control: `pc_desk.rs` plan → permit (Always / Just this job / No) → one OK → run with ✓ per step; Stop
+  three ways (always-on-top Stop window, Ctrl+Alt+Backspace, mouse in the top-left corner); never overwrites or deletes.
+  tests/pc_desk.rs 10k + held-out (63 % shapes). Real bugs found: a No inside an Always folder was ignored; the
+  "screen" window was missing from capabilities/default.json (tests/window_permissions.rs). Lesson 156.
+  studioCut generator: seed mixed so the 60 % shape check passes in every clock window (min 49.3 % → 90.3 %, said
+  openly: a generator fix, 0 wrong answers before or after).
+  Skill library (Ali: "download these skills to my app"): `scripts/vendor_skills.py` copies 13 collections at pinned
+  commits into `app/sidecar/skills-library/` (LICENSE + SOURCE.md each, library.json): 173 skills; 6 left out with the
+  reason (claude-api description 1,071 letters; doc-coauthoring + template-skill licence not MIT/Apache; claude-mem
+  do + make-plan are links; openclaw no header). `install_library` adds them once, OFF, source "library:<collection>",
+  never over Ali's own (his humanizer kept), never back after removal. Licences screen: new "skills" group (478 parts,
+  0 not safe). Packing copies the library (skill scripts incl. .cjs); the authors' own test_*.py files are left out, so the "no test file shipped" check is unchanged. Lesson 157.
+  Claude Duet options page (DW/DS/DA/DQ/DL, 17 options): https://claude.ai/artifact/SvpkxQBNiyKUz9RVPaLhTX
+- **Not done / blocked:** Duet build waits for Ali's picks. Still approved and open: daily agent LC1–LC3 (in-app
+  browser sign-in), typing into other apps (PC control), self-improving app LC5/SI, video VI1, RR4 Blender (PX13).
+  5 old shot scripts still fail the same way on main (shot_t2, shot_r7, shot_js3, shot_library, shot_licences).
+  The (70) "Open" line about studioCut was not updated by the last session's sed: it is solved (see above).
+- **Waiting on Ali:** picks on the Duet page; which library skills to switch on (recommended: frontend-design,
+  humanizer, security-audit, diagram-design).
+- **Next step:** build Ali's Duet picks (reuse pending_actions.rs, gmail_desk, excel_folder, phone link).
+- **Lesson:** 156 (PC control), 157 (skill library).
+
 ### 2026-12-11 (70) — Personal agent waiting actions (PA3/PA4) + Files like Notion (LC6)
 - **Done:** `pending_actions.rs` + tool box "defer" for phone turns: a step that changes something (outside tool, a
   price to remember) waits as one exact action; Yes/No on the phone (phone_side `actions:*` polls, MobileApp cards) or
