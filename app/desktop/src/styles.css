@@ -752,6 +752,13 @@ span.wd { cursor: default; }
 .mshared .mrow.mwarn .msub { white-space: normal; }
 .mshared-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .mshared-acts button { min-height: 48px; }
+/* LP1: Learn on the phone: the card face is one big tap target; the 4 buttons show what each would do */
+.mlearn-face { display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 120px; justify-content: center; width: 100%; font-size: 1.05rem; }
+.mlearn-face b { font-size: 1.5rem; }
+.mlearn-rate { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.mlearn-rate button { min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 4px; }
+.mlearn-rate small { opacity: .75; font-size: .75rem; }
+.mlink { background: none; border: none; text-decoration: underline; align-self: center; }
 .mpick { min-height: 44px; justify-content: center; background: var(--card); color: inherit; font: inherit; }
 .mpick.gold { background: var(--acc); color: var(--onacc); border-color: transparent; font-weight: 600; }
 .mall { inline-size: 100%; margin-top: 6px; }

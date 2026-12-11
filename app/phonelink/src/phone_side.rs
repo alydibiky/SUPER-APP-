@@ -148,11 +148,21 @@ pub struct Mine {
     /// PQ2: the cards the phone already told Ali about (one notification per new card, never again)
     #[serde(default)]
     pub attune_told: Vec<String>,
+    /// LP1: Learn as the laptop last said: {deck, new, review, total, streak, cards: [{id, front, back, example, new, after}]}
+    #[serde(default)]
+    pub learn: Value,
+    /// LP1: Ali's answers on the phone (card id, rating, when, UTC seconds) not yet taken by the laptop
+    #[serde(default)]
+    pub learn_answers: Vec<(i64, String, u64)>,
 }
 
 /// PQ2 poll names (a voice note's id is digits and a dash, so these can't clash).
 const ATTUNE_ASKS: &str = "attune:asks";
 const ATTUNE_ANSWER: &str = "attune:answer:";
+/// LP1 poll names
+const LEARN_DUE: &str = "learn:due";
+const LEARN_ANSWER: &str = "learn:answer:";
+pub const RATINGS: [&str; 4] = ["again", "hard", "good", "easy"];
 
 /// The phone's state, kept in one folder: `saved.json`, `queue.json`, `mine.json`, `voice/`.
 pub struct PhoneCore {
@@ -546,12 +556,33 @@ impl PhoneCore {
         let mut v: Vec<(String, Value)> = self.mine.attune_answers.iter()
             .map(|(id, yes)| (format!("{ATTUNE_ANSWER}{id}"), json!({ "t": "attune_answer", "id": id, "yes": yes }))).collect();
         v.push((ATTUNE_ASKS.into(), json!({ "t": "attune_asks" })));
+        // LP1: Ali's practice answers first (with the time he answered), then the cards due now
+        v.extend(self.mine.learn_answers.iter().map(|(id, r, at)| (format!("{LEARN_ANSWER}{id}"), json!({ "t": "learn_answer", "id": id, "rating": r, "at": at }))));
+        v.push((LEARN_DUE.into(), json!({ "t": "learn_due" })));
         v.extend(self.mine.voices.iter()
             .filter(|v| matches!(v.state.as_str(), "sent" | "reading"))
             .filter_map(|v| Some((v.id.clone(), json!({ "t": "result", "voice": v.rec.clone()? })))));
         v
     }
 
+    /// LP1: the morning card and the cards to practise (answers waiting for the laptop are left out).
+    pub fn learn(&self) -> Value {
+        let mut v = self.mine.learn.clone();
+        if let Some(c) = v.get_mut("cards").and_then(|c| c.as_array_mut()) {
+            c.retain(|x| !self.mine.learn_answers.iter().any(|(id, _, _)| x["id"].as_i64() == Some(*id)));
+        }
+        v
+    }
+    /// LP1: Ali answered a card on the phone; it goes to the laptop on the next round (FSRS runs there).
+    pub fn learn_answer(&mut self, id: i64, rating: &str, now: u64) -> Result<(), &'static str> {
+        if !RATINGS.contains(&rating) { return Err("bad_rating"); }
+        let known = self.mine.learn.get("cards").and_then(|c| c.as_array()).is_some_and(|c| c.iter().any(|x| x["id"].as_i64() == Some(id)));
+        if !known { return Err("no_item"); }
+        if self.mine.learn_answers.iter().any(|(i, _, _)| *i == id) { return Err("already_answered"); }
+        self.mine.learn_answers.push((id, rating.into(), now));
+        self.keep();
+        Ok(())
+    }
     /// PQ2: the Attune cards to show (Ali's answers not yet taken by the laptop are already left out).
     pub fn attune_asks(&self) -> Vec<Value> {
         self.mine.attune_asks.iter().filter(|a| !self.mine.attune_answers.iter().any(|(id, _)| a["id"].as_str() == Some(id))).cloned().collect()
@@ -581,6 +612,20 @@ impl PhoneCore {
         if id == ATTUNE_ASKS {
             // {"on", "asks": [...]}: the laptop's list replaces ours (answered on the laptop = gone here too)
             if let Some(a) = last.get("asks").and_then(|a| a.as_array()) { self.mine.attune_asks = a.clone(); self.keep(); }
+            return;
+        }
+        if id == LEARN_DUE {
+            if last.get("cards").is_some() { self.mine.learn = last.clone(); self.keep(); }
+            return;
+        }
+        if let Some(lid) = id.strip_prefix(LEARN_ANSWER) {
+            let lid: i64 = lid.parse().unwrap_or(-1);
+            // taken, or refused for good (card gone, already answered): not sent again; anything else is tried next round
+            if last.get("done").is_some() || matches!(last.get("error").and_then(|e| e.as_str()), Some("no_item" | "not_due" | "bad_rating")) {
+                self.mine.learn_answers.retain(|(i, _, _)| *i != lid);
+                if let Some(c) = self.mine.learn.get_mut("cards").and_then(|c| c.as_array_mut()) { c.retain(|x| x["id"].as_i64() != Some(lid)); }
+                self.keep();
+            }
             return;
         }
         if let Some(aid) = id.strip_prefix(ATTUNE_ANSWER) {

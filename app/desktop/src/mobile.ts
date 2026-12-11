@@ -323,6 +323,25 @@ export async function mSharedDrop(ids: string[]): Promise<void> {
   pvShared = { skipped: 0, items: pvShared.items.filter((x) => !ids.includes(x.id)) };
 }
 
+// ---------- LP1 (Ali's OK 2026-12-11): Learn on the phone (the laptop's cards through the phone link) ----------
+/** One card due now, with what each button would do (seconds, from the laptop's FSRS). */
+export interface MLearnCard { id: number; front: string; back: string; example: string; new: boolean; after: Record<"again" | "hard" | "good" | "easy", number> }
+export interface MLearn { deck?: string; new?: number; review?: number; total?: number; streak?: number; cards?: MLearnCard[] }
+const pvAfter = { again: 60, hard: 330, good: 600, easy: 691200 };
+let pvLearn: MLearn = { deck: "Turkish", new: 5, review: 12, total: 17, streak: 4, cards: [
+  { id: 11, front: "vinç", back: "crane", example: "Vinç sahada.", new: true, after: pvAfter },
+  { id: 12, front: "kaç ton?", back: "how many tons?", example: "Bu yük kaç ton?", new: false, after: { again: 600, hard: 86400, good: 259200, easy: 691200 } },
+  { id: 13, front: "yarın", back: "tomorrow", example: "Yarın geliyorum.", new: true, after: pvAfter },
+] };
+export function resetLearnPreview(v?: MLearn) { if (v) pvLearn = v; }
+export async function mLearn(): Promise<MLearn> { return inTauri() ? invoke<MLearn>("mobile_learn") : { ...pvLearn, cards: [...(pvLearn.cards ?? [])] }; }
+/** Ali's answer: kept on the phone and sent with the time he gave it; FSRS runs on the laptop (the one place for dates). */
+export async function mLearnAnswer(id: number, rating: "again" | "hard" | "good" | "easy"): Promise<void> {
+  if (inTauri()) return invoke("mobile_learn_answer", { id, rating });
+  if (!(pvLearn.cards ?? []).some((c) => c.id === id)) throw "no_item";
+  pvLearn = { ...pvLearn, cards: (pvLearn.cards ?? []).filter((c) => c.id !== id) };
+}
+
 // ---------- PQ2 (Ali's OK 2026-12-10): Attune's money cards on the phone ----------
 /** One card waiting for Ali (the laptop's Attune link decides; the phone only shows and answers). */
 export interface MAttune { id: string; kind: "budget" | "receipt" | "task" | string; made: number; body: Record<string, unknown> }

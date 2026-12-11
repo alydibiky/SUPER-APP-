@@ -42,7 +42,7 @@ pub fn find_script(exe_dir: Option<PathBuf>) -> Option<PathBuf> {
 }
 
 /// The commands the screen may send through `learn` (anything else is refused here, before Python).
-pub const CMDS: [&str; 9] = ["view", "add", "next", "answer", "undo", "save_lesson", "lesson", "finish", "morning"];
+pub const CMDS: [&str; 11] = ["view", "add", "next", "answer", "undo", "save_lesson", "lesson", "finish", "morning", "due_list", "answer_phone"];
 pub const LOCAL_CMDS: [&str; 2] = ["lesson_check", "grade"];
 
 #[tauri::command]

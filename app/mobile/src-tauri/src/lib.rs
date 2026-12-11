@@ -228,6 +228,12 @@ fn outs(c: &superapp_phonelink::phone_side::PhoneCore) -> Value {
 #[tauri::command] fn mobile_attune(s: St) -> Value { json!(s.core.lock().unwrap().attune_asks()) }
 #[tauri::command] fn mobile_attune_answer(s: St, id: String, yes: bool) -> Result<(), String> { s.core.lock().unwrap().attune_answer(&id, yes).map_err(str::to_string) }
 #[tauri::command] fn mobile_attune_tell(s: St) -> usize { s.core.lock().unwrap().attune_tell() }
+// LP1: the morning card + Practice on the phone (FSRS runs on the laptop when the answer arrives)
+#[tauri::command] fn mobile_learn(s: St) -> Value { s.core.lock().unwrap().learn() }
+#[tauri::command] fn mobile_learn_answer(s: St, id: i64, rating: String) -> Result<(), String> {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    s.core.lock().unwrap().learn_answer(id, &rating, now).map_err(str::to_string)
+}
 
 #[tauri::command] async fn mobile_pair(s: St<'_>, proof: String) -> Result<Value, String> { Ok(s.pair(&proof, "Phone").await) }
 
@@ -251,7 +257,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![mobile_state, mobile_chats, mobile_chat, mobile_ask, mobile_voices, mobile_voice, mobile_libs, mobile_queue, mobile_keep, mobile_search, mobile_pair,
             mobile_photos, mobile_last_choice, mobile_file, mobile_outs, mobile_send_all, mobile_backs, mobile_back,
-            mobile_shared, mobile_shared_take, mobile_shared_drop, mobile_attune, mobile_attune_answer, mobile_attune_tell])
+            mobile_shared, mobile_shared_take, mobile_shared_drop, mobile_attune, mobile_attune_answer, mobile_attune_tell, mobile_learn, mobile_learn_answer])
         .run(tauri::generate_context!())
         .expect("the phone app could not start");
 }

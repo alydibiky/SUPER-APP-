@@ -305,6 +305,22 @@ def run(req: dict) -> dict:
             out = L.lesson(req["id"])
         elif cmd == "finish":
             out = L.finish(deck, req["id"], now)
+        elif cmd == "answer_phone":  # LP1: an answer Ali gave on the phone at `now`; first answer wins
+            cid = int(req["id"])
+            row = L.d.db.execute("SELECT due FROM cards WHERE id=?", (cid,)).fetchone()
+            if req.get("rating") not in C.RATINGS:
+                out = {"error": "bad_rating"}
+            elif row is None:
+                out = {"error": "no_item"}
+            elif row[0] > C.utc(now).isoformat():
+                out = {"error": "not_due"}  # answered already (on the laptop, or twice): not reviewed again
+            else:
+                L.d.answer(cid, req["rating"], now)
+                out = {"done": cid}
+        elif cmd == "due_list":  # LP1: for the phone — today's counts, the streak and up to 20 cards due now
+            ids = L.d.due_now(deck, now)[:20]
+            out = {"deck": deck, **L.counts(deck, now), "streak": L.streak(now),
+                   "cards": [{**{k: v for k, v in L.card_view(i).items() if k in ("id", "front", "back", "example", "new")}, "after": L.preview(i, now)} for i in ids]}
         elif cmd == "morning":
             out = {"deck": deck, **L.counts(deck, now), "streak": L.streak(now)}
         else:

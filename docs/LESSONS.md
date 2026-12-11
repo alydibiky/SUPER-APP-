@@ -6350,3 +6350,39 @@ laptop. The helper has no way to click or type. Windows' own capture (GDI) is us
 - screenshot / صورة الشاشة
 - vision model / موديل بيشوف الصور
 - overlay / طبقة فوق الشاشة
+
+## Lesson 145 — Practise on the phone, one clock on the laptop (تذاكر على الموبايل، والساعة واحدة على اللابتوب)
+
+**1. What we built and why.** Like doing homework at the café and handing it to the teacher later: the phone shows
+"📚 Turkish: 17 cards today · Start" (LP1). You flip each card and press Again / Hard / Good / Easy, even with no
+signal. The phone keeps each answer **with the time you gave it** and sends it to the laptop next time it can. Only
+the laptop's scheduler (FSRS / نظام المراجعة) works out the next date, so there is one place that decides dates.
+
+**2. The key code** — the laptop takes the first answer only (`learn_app.py`, `answer_phone`):
+```python
+row = L.d.db.execute("SELECT due FROM cards WHERE id=?", (cid,)).fetchone()
+if req.get("rating") not in C.RATINGS:   out = {"error": "bad_rating"}
+elif row is None:                         out = {"error": "no_item"}   # card deleted on the laptop
+elif row[0] > C.utc(now).isoformat():     out = {"error": "not_due"}   # already answered after this time
+else:
+    L.d.answer(cid, req["rating"], now)   # reviewed at the time Ali tapped, not when it arrived
+    out = {"done": cid}
+```
+And the phone (`phone_side.rs`) sends answers **before** it asks for the new list, and forgets an answer only when
+the laptop says "done" or refuses it for good; "busy" or a lost line means try again next round.
+
+**3. Safety.** If the reply is lost, the phone sends the answer again. The laptop sees the card already moved on
+(`not_due`), so a card is never reviewed twice. The test found this case: my stand-in laptop in the generator ignored
+time, so it was fixed to work like the real one, and this is said openly. Only the card words and button times go to
+the phone, through the paired, encrypted link.
+
+**4. How it looks.** `docs/img/learn_phone_morning_light_390.png`, `learn_phone_card_dark_390.png`,
+`learn_phone_done_light_390.png`.
+
+**5. Practice.** Turn on airplane mode, answer 3 cards, turn it off, then open Learn on the laptop: the count went down by 3.
+
+**6. New terms.**
+- sync / مزامنة (إن الجهازين يبقوا زي بعض)
+- offline / من غير نت
+- timestamp / ختم الوقت
+- idempotent / لو اتبعت مرتين ما يحصلش حاجة زيادة

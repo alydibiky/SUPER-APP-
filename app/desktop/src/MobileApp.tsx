@@ -6,11 +6,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { plural, t, type Lang } from "./i18n";
 import { LineText } from "./LineText";
 import { isArabic } from "./transcriber";
+import { wait } from "./learn";
 import {
   batches, CHOICES, mb, mBacks, mFile, mLastChoice, mOpenBack, mOuts, mPhotos, mSendAll, noteLine, outStep, tenths, wifiTenths,
   type Choice, type MBack, type MOuts,
   keptMb, lineKey, mAddVoice, mAsk, mChat, mChats, mKeep, mLibs, mPair, mQueue, mScan, pairWhyKey, type PairWhy, mSearch, mState, mVoices, queueStep, voiceStep, PREVIEW_CHATS_MB,
-  mShared, mSharedDrop, mSharedTake, sharedPlan, type MSharedList, sharedDests, lastDest, keepDest, type FileDest, mAttune, mAttuneAnswer, mAttuneTell, isMoney, budgetAddsUp, phoneUnlock, notifyAttune, type MAttune,
+  mShared, mSharedDrop, mSharedTake, sharedPlan, type MSharedList, sharedDests, lastDest, keepDest, type FileDest, mAttune, mAttuneAnswer, mAttuneTell, isMoney, budgetAddsUp, phoneUnlock, notifyAttune, type MAttune, mLearn, mLearnAnswer, type MLearn,
   type MChat, type MHit, type MLib, type MobileState, type MQItem, type MTurn, type MVoice,
 } from "./mobile";
 
@@ -134,6 +135,58 @@ function SharedSheet({ list, lang, site, setSite, onDone }: {
   );
 }
 
+/** LP1 (Ali's OK 2026-12-11): the morning card ("📚 17 cards today · Start") and Practice, one card at a time. */
+const RATE = ["again", "hard", "good", "easy"] as const;
+function LearnCard({ learn, lang, onDone }: { learn: MLearn; lang: Lang; onDone: () => void }) {
+  const [on, setOn] = useState(false);
+  const [shown, setShown] = useState(false);
+  const [msg, setMsg] = useState("");
+  const cards = learn.cards ?? [];
+  const c = cards[0];
+  if (!on) {
+    if (!learn.total) return null;
+    return (
+      <div className="card mlearn" data-testid="mb-learn">
+        <div className="mrow"><span className="grow">📚 {t(lang, "ln.morning", { d: learn.deck ?? "", t: learn.total, n: learn.new ?? 0, r: learn.review ?? 0 })}</span></div>
+        {(learn.streak ?? 0) > 0 && <span className="msub">🔥 {t(lang, "ln.streak", { n: learn.streak ?? 0 })}</span>}
+        <button type="button" className="gold" disabled={!c} onClick={() => { setOn(true); setShown(false); }} data-testid="mb-learn-start">{t(lang, "ln.start")}</button>
+        {!c && <span className="msub">{t(lang, "mb.ln.later")}</span>}
+      </div>
+    );
+  }
+  if (!c) return (
+    <div className="card mlearn" data-testid="mb-learn-done">
+      <b>✓ {t(lang, "ln.allDone")}</b>
+      <span className="msub">{t(lang, "mb.ln.synced")}</span>
+      <button type="button" onClick={() => setOn(false)}>{t(lang, "ln.close")}</button>
+    </div>
+  );
+  const rate = async (r: (typeof RATE)[number]) => {
+    setMsg("");
+    try { await mLearnAnswer(c.id, r); setShown(false); onDone(); } catch (e) { setMsg(t(lang, "mb.notAdded", { e: String(e) })); }
+  };
+  return (
+    <div className="card mlearn" data-testid="mb-learn-card">
+      <div className="mrow"><b className="grow">{learn.deck}</b>{c.new && <span className="tag">{t(lang, "ln.new")}</span>}<span className="msub">{t(lang, "mb.ln.left", { n: cards.length })}</span></div>
+      <button type="button" className="mlearn-face" onClick={() => setShown(true)} data-testid="mb-learn-flip" dir="auto">
+        <b lang="tr">{c.front}</b>
+        {shown ? <><span dir="auto">{c.back}</span>{c.example && <span className="msub" lang="tr">{c.example}</span>}</> : <span className="msub">{t(lang, "ln.flip")}</span>}
+      </button>
+      {shown && (
+        <div className="mlearn-rate">
+          {RATE.map((r) => (
+            <button key={r} type="button" className={r === "good" ? "gold" : ""} onClick={() => void rate(r)} data-testid={"mb-learn-" + r}>
+              {t(lang, `ln.r.${r}` as const)}<small>{wait(c.after[r])}</small>
+            </button>
+          ))}
+        </div>
+      )}
+      {msg && <span className="mwarn" role="alert">{msg}</span>}
+      <button type="button" className="msub mlink" onClick={() => setOn(false)}>{t(lang, "ln.close")}</button>
+    </div>
+  );
+}
+
 /** PQ2 (Ali's OK 2026-12-10): Attune's Send? cards, one at a time with the sums; Send asks the phone's unlock. */
 function AttuneCards({ list, lang, onDone }: { list: MAttune[]; lang: Lang; onDone: () => void }) {
   const [msg, setMsg] = useState("");
@@ -202,6 +255,7 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
   const [shared, setShared] = useState<MSharedList>({ skipped: 0, items: [] });
   const [sharedAdded, setSharedAdded] = useState(0);
   const [attune, setAttune] = useState<MAttune[]>([]);
+  const [learn, setLearn] = useState<MLearn>({});
 
   const load = useCallback(async () => {
     setSt(await mState());
@@ -213,6 +267,7 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
     setShared(await mShared().catch(() => ({ skipped: 0, items: [] })));
     // PQ2: Attune's cards, and one notification per new card ("Attune: 4 money items waiting", no amounts)
     setAttune(await mAttune().catch(() => []));
+    setLearn(await mLearn().catch(() => ({})));
     const n = await mAttuneTell().catch(() => 0);
     if (n > 0) void notifyAttune(t(lang, "mb.at.nTitle"), plural(lang, "moneyItems", n));
   }, [lang]);
@@ -304,6 +359,7 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
       {st.waiting > 0 && <div className="msub" data-testid="mb-waiting">{t(lang, "mb.waitingN", { n: st.waiting })}</div>}
       {st.tell && <div className="card mtell" data-testid="mb-tell">🔔 {st.tell}</div>}
       {attune.length > 0 && line !== "unpaired" && <AttuneCards list={attune} lang={lang} onDone={() => void load()} />}
+      {line !== "unpaired" && <LearnCard learn={learn} lang={lang} onDone={() => void load()} />}
       {shared.items.length > 0 && line !== "unpaired" && (
         <SharedSheet key={shared.items.map((x) => x.id).join()} list={shared} lang={lang} site={site} setSite={setSite}
           onDone={(n) => { setSharedAdded(n); void load(); }} />

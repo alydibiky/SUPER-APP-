@@ -351,6 +351,19 @@ class DayTests(unittest.TestCase):
             self.assertEqual(v["streak"], 1)
             self.assertEqual([x["done"] is not None for x in v["lessons"]], [False, False, False, True])
             self.assertEqual(A.run({"cmd": "nope", "db": db})["ok"], False)
+            # LP1: the phone's list: the same counts, the cards due now with their button times
+            dl = A.run({"cmd": "due_list", "db": db, "now": now})["out"]
+            self.assertEqual((dl["total"], len(dl["cards"]), dl["cards"][0]["after"]["good"]), (5, 5, 600))
+            self.assertEqual(set(dl["cards"][0]), {"id", "front", "back", "example", "new", "after"})
+            # LP1: an answer from the phone: taken once; the same card again (or after the laptop) is refused, not reviewed twice
+            cid = dl["cards"][0]["id"]
+            ph = lambda **k: A.run({"cmd": "answer_phone", "db": db, **k})["out"]
+            self.assertEqual(ph(id=cid, rating="good", now=now), {"done": cid})
+            self.assertEqual(ph(id=cid, rating="easy", now=now), {"error": "not_due"})
+            self.assertEqual(ph(id=99999, rating="good", now=now), {"error": "no_item"})
+            self.assertEqual(ph(id=dl["cards"][1]["id"], rating="perfect", now=now), {"error": "bad_rating"})
+            self.assertEqual(A.run({"cmd": "due_list", "db": db, "now": now})["out"]["total"], 5)
+            self.assertEqual(len(A.run({"cmd": "due_list", "db": db, "now": now})["out"]["cards"]), 4)
 
 
 if __name__ == "__main__":
