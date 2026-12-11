@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 import { addHardware, allMaterials, areaByMaterial, doorsOf, edgeTape, GAP, hardware, hingesPerDoor, material, setOwnMaterials, sheetOf, type Material, NO_HARDWARE, parts, RAIL, SHELF_BACK, split, unitProblems, type Part, type Unit, type UnitKind } from "../src/studio/units";
 import { nest, nestProblems, TRIM, usedPercent } from "../src/studio/nest";
 
-function rnd(seed: number) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; }; }
+// the seed is mixed first (neighbouring seeds gave too-similar kitchens: the 60 % shapes check failed in some windows)
+function rnd(seed: number) { let s = (Math.imul((seed >>> 0) ^ (seed >>> 16), 0x9e3779b1) >>> 0) || 1; const next = () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return (s >>> 0) / 4294967296; }; for (let i = 0; i < 4; i++) next(); return next; }
 const KINDS: UnitKind[] = ["base", "sink", "drawers", "wall", "tall"];
 
 function randomUnit(r: () => number, i: number, hard: boolean): Unit {
