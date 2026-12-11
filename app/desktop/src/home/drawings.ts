@@ -6,7 +6,7 @@
 //   page 2 every wall from the front. Written here, no other program; text in Helvetica (Arabic names: see `ascii`).
 
 import { areaMm2, len, m2, totalArea, type Home, type Wall } from "./plan";
-import { WALL_H } from "./home3d";
+import { WALL_H } from "./geometry3d";
 
 export type Seg = { k: "line"; a: [number, number]; b: [number, number]; layer: string };
 export type Arc = { k: "arc"; c: [number, number]; r: number; a0: number; a1: number; layer: string }; // degrees, CCW

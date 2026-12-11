@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { t, type Lang } from "../i18n";
 import { studioExportImage } from "../studio/bridge";
 import { QUALITY, type Quality } from "../studio/render";
-import { renderHome } from "./homeRender";
+import { renderHome } from "./renderScene";
 import type { Home, Pt } from "./plan";
 
 export function HomeRender({ lang, h, shot, name, onClose, onMsg }: { lang: Lang; h: Home; shot: { at: Pt; look: Pt }; name: string; onClose: () => void; onMsg: (m: string) => void }) {

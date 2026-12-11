@@ -8,7 +8,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { t, type Lang } from "../i18n";
 import { boxMesh, materialFor } from "../studio/render";
 import { material } from "../studio/units";
-import { canStand, doorBlockedBy, EYE, homeBoxes, walkFacing, walkStart, type B3 } from "./home3d";
+import { canStand, doorBlockedBy, EYE, homeBoxes, walkFacing, walkStart, type B3 } from "./geometry3d";
 import type { Home, Pt } from "./plan";
 
 export type View = "3d" | "dollhouse" | "walk";

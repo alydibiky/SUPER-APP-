@@ -5,7 +5,7 @@
 // to the room's area, a door is blocked only by furniture on its side, and where you may stand when walking.
 import { describe, expect, it } from "vitest";
 import { exampleFurniture, footprint, type Furn } from "../src/home/furniture";
-import { canStand, doorBlockedBy, floorRects, homeBoxes, leaf, roomCamera, side, walkFacing, walkStart, wallPieces, WALL_H } from "../src/home/home3d";
+import { canStand, doorBlockedBy, floorRects, homeBoxes, leaf, roomCamera, side, walkFacing, walkStart, wallPieces, WALL_H } from "../src/home/geometry3d";
 import { areaMm2, exampleHome, len, wallsOf, type Home, type Opening, type Pt, type Room } from "../src/home/plan";
 
 class R { constructor(public s: number) {} n() { this.s ^= this.s << 13; this.s ^= this.s >>> 17; this.s ^= this.s << 5; return this.s >>> 0; } u(k: number) { return this.n() % k; } p(pct: number) { return this.u(100) < pct; } pick<T>(a: T[]) { return a[this.u(a.length)]; } }

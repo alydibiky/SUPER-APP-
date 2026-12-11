@@ -11,7 +11,7 @@ import { nest } from "../studio/nest";
 import { allMaterials, material } from "../studio/units";
 import { Home3D, type View } from "./Home3D";
 import { HomeRender } from "./HomeRender";
-import { roomCamera } from "./home3d";
+import { roomCamera } from "./geometry3d";
 import { BOARD, BOUGHT, exampleFurniture, footprint, homeCut, homeFurnProblems, isBoard, LIMITS, newFurn, type Furn, type FurnKind } from "./furniture";
 import { areaMm2, exampleHome, inside, wallsOf, homeProblems, len, m2, snap, totalArea, typed, type Home, type Opening, type Pt, type Room, type Wall } from "./plan";
 

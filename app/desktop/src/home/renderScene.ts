@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { GradientEquirectTexture } from "three-gpu-pathtracer";
 import { boxMesh, materialFor, renderWith, type Quality } from "../studio/render";
 import { material } from "../studio/units";
-import { EYE, homeBoxes, WALL_H } from "./home3d";
+import { EYE, homeBoxes, WALL_H } from "./geometry3d";
 import { len, type Home, type Pt } from "./plan";
 
 const M = 0.001;

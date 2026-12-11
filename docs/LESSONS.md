@@ -6518,6 +6518,10 @@ different. The test found a real edge case: touching the END of a wall stopped y
 
 **4. How it looks.** `docs/img/home_3d_light_1280.png`, `home_dollhouse_light_390.png`, `home_walk_light_1280.png`.
 
+**Found by the Windows build:** the maths file was first called `home3d.ts` next to the screen `Home3D.tsx`.
+Windows sees those as the same name, so the installer could not be built. It is now `geometry3d.ts` (and
+`homeRender.ts` is `renderScene.ts`); a new test stops any two files from differing only by capital letters.
+
 **5. Practice.** Put the wardrobe in front of Bedroom 1's door on the plan, then try to open that door in 3D.
 
 **6. New terms.**
