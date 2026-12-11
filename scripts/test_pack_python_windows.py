@@ -129,6 +129,18 @@ class Pack(unittest.TestCase):
             for f in self.cache.glob("pkg*.whl"):
                 f.unlink()
 
+    def test_every_helper_the_app_uses(self):
+        """Every sidecar folder the app's Rust code looks for (exe_dir/sidecar/<x>/…) is packed into the installer.
+        Found 2026-12-11: pdf/ and transcribe/ were looked for but never packed, so the installed app couldn't find
+        the PDF helper or the chat-export reader."""
+        import re
+        src = (P.ROOT / "app" / "desktop" / "src-tauri" / "src")
+        used = set()
+        for f in src.glob("*.rs"):
+            used |= set(re.findall(r'join\("sidecar"\)\.join\("([a-z_]+)"\)', f.read_text(encoding="utf-8")))
+        self.assertTrue({"pdf", "library", "support"} <= used, used)
+        self.assertEqual(sorted(used - set(P.HELPERS)), [], "looked for by the app but not packed")
+
     def test_real_lock_is_well_formed(self):
         lock = json.loads(P.LOCK.read_text())
         self.assertEqual(lock["python"]["version"].split(".")[:2], ["3", "13"])

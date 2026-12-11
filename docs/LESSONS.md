@@ -6156,3 +6156,52 @@ and check that the sheets column counts 3050 × 1300 sheets. Then try thickness 
 - bounce / ارتداد الضوء
 - camera angle / زاوية الكاميرا
 - library / مكتبة الخامات
+
+## Lesson 140 — A language teacher that never marks a right answer wrong (مدرّس لغة عمره ما يقول على الإجابة الصح غلط)
+
+**1. What we built and why.** Think of a good language teacher with a stack of flashcards. Every lesson brings five new
+words, says them aloud, shows them in a sentence, then quizzes you four ways: pick the meaning, put the words in order,
+type it, match the pairs. Afterwards the words go into your card box, and the box decides which cards you see again
+and when (FSRS: a new card comes back after 1 min if you press Again, 5½ min Hard, 10 min Good, 8 days Easy). The AI
+plays the teacher who *writes* lessons and cards; code plays the examiner who checks every exercise has exactly one
+right answer, grades your answers, and keeps the dates and the streak. Learn is in the sidebar; when cards are due,
+the main screen shows "Turkish: 17 cards today (5 new + 12 review) · Start".
+
+**2. The key code** — grading in `app/sidecar/learn/learn_app.py`, fixed this session after the test found a bug:
+```python
+def key(s):    # how answers are compared: spaces, invisible marks, case — and Turkish İ is plain i
+    return C.same_text(s.replace("İ", "i"))      # Python lowercases "İ" to "i" + a hidden dot!
+def plain(s):  # typed on a keyboard without Turkish letters: ş→s, ı→i, ğ→g, ç→c, ö→o, ü→u
+    return unicodedata.normalize("NFC", key(s).translate(TR_PLAIN)).strip(" .,!?;:")
+def grade(e, given):
+    if any(key(given) == key(a) for a in answers): return "right"
+    if any(plain(given) == plain(a) for a in answers): return "almost"   # right, letters shown
+    return "wrong"
+```
+- Without `key`, typing "iki vinç var" for "İki vinç var." was marked wrong. The test of 10,000 answers found it.
+
+**3. Safety.** The model never decides if you were right: code does, and a lesson with two right options, tokens that
+don't make the sentence, or a pair with the wrong meaning is refused and sent back with the exact problem (3 tries).
+Cards and lessons stay on the laptop (learn/cards.db). A photo of a sign is read by the OCR pack on the laptop and the
+photo is deleted right after; nothing is sent anywhere. The same card twice is refused.
+
+**4. How it looks.** `docs/img/learn_path_light_1280.png` (the path), `learn_word_light_1280.png` (a new word with its
+sound), `learn_almost_dark_390.png` ("Almost: mind the Turkish letters"), `learn_cards_dark_1280.png` (My cards),
+`learn_practice_light_1280.png` (the four buttons with their times), `learn_morning_light_1280.png`.
+```
+ lesson (AI) ─▶ lesson_problems (code) ─┬─ ok ─▶ 5 words ─▶ 4 kinds of exercise ─▶ grade (code) ─▶ cards
+                                         └─ problems ─▶ back to the AI (max 3)                     │
+ save anything (word / sentence / photo → OCR) ─▶ card (AI) ─▶ card_problems (code) ─▶ cards ◀──────┘
+ cards ─▶ FSRS (dates) ─▶ Practice + morning count + streak
+```
+
+**5. Practice.** Do the lesson "Cranes and loads", and on the "type it" exercise write "yuk" instead of "yük". What
+does it say? Then open My cards and search "site".
+
+**6. New terms.**
+- spaced repetition / التكرار المتباعد
+- streak / أيام ورا بعض
+- grading / التصحيح
+- exercise / تمرين
+- diacritics (ş ğ ü ç ö ı) / علامات الحروف التركي
+- OCR (reading text in a picture) / قراءة الكلام من الصورة

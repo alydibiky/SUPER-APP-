@@ -35,6 +35,7 @@ pub mod google;
 pub mod gmail_desk;
 /// Design studio (DS-U1–U7): the model's layout, saved designs, exports.
 pub mod studio;
+pub mod learn_desk;
 pub mod chat_exports;
 pub mod speaker_pack;
 pub mod ocr_pack;
@@ -1472,6 +1473,10 @@ pub fn run() {
             app.manage(connections::ConnDesk::start_with(data.as_ref().map(|d| d.join("connections.json")), Box::new(gmail_desk::GoogleKeys(secrets.clone()))));
             app.manage(Arc::new(gmail_desk::GmailDesk::new(data.clone().unwrap_or_default(), secrets)));
             app.manage(studio::StudioDesk { dir: data.clone().unwrap_or_default().join("studio"), docs: docs_dir.clone() });
+            // Learn (LN-U1–U6): cards and lessons in the app's folder, checked by learn_app.py
+            if let Some(script) = learn_desk::find_script(exe_dir.clone()) {
+                app.manage(learn_desk::LearnDesk { python: code_tool::python(), script, dir: data.clone().unwrap_or_default().join("learn") });
+            }
             // the Attune link (Ali's AT-U1…U6): rules, ask cards, what waits for the phone to pull
             app.manage(attune_link::AttuneDesk::open(data.as_ref().map(|d| d.join("attune.json"))));
             // Attune's questions answered by the laptop's model, one at a time, only while the engine is idle
@@ -1661,7 +1666,7 @@ pub fn run() {
             excel_folder::excel_view,
             excel_folder::excel_choose,
             excel_folder::excel_open,
-            studio::studio_list, studio::studio_save, studio::studio_load, studio::studio_export, studio::studio_ask, studio::studio_materials, studio::studio_materials_save, studio::studio_export_image,
+            studio::studio_list, studio::studio_save, studio::studio_load, studio::studio_export, studio::studio_ask, studio::studio_materials, studio::studio_materials_save, studio::studio_export_image, learn_desk::learn, learn_desk::learn_ask, learn_desk::learn_read_photo,
             gmail_desk::gmail_view, gmail_desk::gmail_tick, gmail_desk::gmail_open, gmail_desk::gmail_save_client, gmail_desk::gmail_connect,
             connections::connections_sending,
             connections::connections_disconnect,

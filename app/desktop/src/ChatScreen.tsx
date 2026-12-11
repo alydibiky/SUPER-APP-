@@ -1,5 +1,6 @@
 // The Chat (docs/MAIN_SCREEN.md: "a plain chat like Claude, one centred column"). It only draws:
 // the plan, loading, words and timing come from the Rust chat desk; every line from chatText.ts.
+import { MorningCard } from "./MorningCard";
 import { useEffect, useRef, useState } from "react";
 import { datesUseEgypt, HIJRI_QUERY, type DateCard } from "./chat";
 import { alsoMoves, dateBig, dateCopy, dateSub, differsLine, fixError, holFoot, holidayLines, hijriText, kindTag, sitesLine, whyLaptop, workingMinus, workingRange } from "./dateText";
@@ -1063,6 +1064,7 @@ export function ChatScreen({ lang, first, open, fresh, onOpenModels, onOpenCorre
       {openFailed && <p className="warn small">{t(lang, "chat.openFailed")}</p>}
       <div className={viewer ? "chatsplit" : "chatone"}>
       <div className="turns">
+        {turns.length === 0 && <MorningCard lang={lang} />}
         {turns.length === 0 && <p className="mute center">{t(lang, "chat.empty")}</p>}
         {turns.map((tn, i) => (
           <div key={i} className={"turn" + (isReport(tn) && tn.done ? " report" : "")}>

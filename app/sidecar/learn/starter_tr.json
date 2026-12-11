@@ -1,0 +1,57 @@
+[
+ {"id": "tr-greetings-1", "lang": "tr", "unit": "Greetings", "title": "Hello and goodbye",
+  "words": [
+   {"front": "merhaba", "back": "hello", "ar": "أهلاً", "example": "Merhaba, nasılsın?", "example_back": "Hello, how are you?"},
+   {"front": "günaydın", "back": "good morning", "ar": "صباح الخير", "example": "Günaydın, Ahmet Bey!", "example_back": "Good morning, Mr Ahmet!"},
+   {"front": "iyi akşamlar", "back": "good evening", "ar": "مساء الخير", "example": "İyi akşamlar, hoş geldiniz.", "example_back": "Good evening, welcome."},
+   {"front": "hoşça kal", "back": "goodbye", "ar": "مع السلامة", "example": "Hoşça kal, yarın görüşürüz.", "example_back": "Goodbye, see you tomorrow."},
+   {"front": "teşekkür ederim", "back": "thank you", "ar": "شكراً", "example": "Yardımın için teşekkür ederim.", "example_back": "Thank you for your help."}],
+  "exercises": [
+   {"type": "pick", "q": "merhaba", "options": ["hello", "goodbye", "thank you", "good evening"], "answer": "hello"},
+   {"type": "pick", "q": "good morning", "options": ["iyi akşamlar", "günaydın", "hoşça kal"], "answer": "günaydın"},
+   {"type": "order", "q": "Hello, how are you?", "tokens": ["nasılsın?", "Merhaba,"], "answer": "Merhaba, nasılsın?"},
+   {"type": "type", "q": "thank you", "answer": "teşekkür ederim"},
+   {"type": "match", "pairs": [["merhaba", "hello"], ["hoşça kal", "goodbye"], ["günaydın", "good morning"], ["iyi akşamlar", "good evening"]]},
+   {"type": "type", "q": "goodbye", "answer": "hoşça kal"}]},
+ {"id": "tr-greetings-2", "lang": "tr", "unit": "Greetings", "title": "How are you?",
+  "words": [
+   {"front": "nasılsın?", "back": "how are you?", "ar": "إزيك؟", "example": "Merhaba Ayşe, nasılsın?", "example_back": "Hi Ayşe, how are you?"},
+   {"front": "iyiyim", "back": "I'm fine", "ar": "أنا كويس", "example": "İyiyim, teşekkürler.", "example_back": "I'm fine, thanks."},
+   {"front": "evet", "back": "yes", "ar": "أيوه", "example": "Evet, hazırım.", "example_back": "Yes, I'm ready."},
+   {"front": "hayır", "back": "no", "ar": "لأ", "example": "Hayır, bugün değil.", "example_back": "No, not today."},
+   {"front": "lütfen", "back": "please", "ar": "من فضلك", "example": "Bir çay, lütfen.", "example_back": "A tea, please."}],
+  "exercises": [
+   {"type": "pick", "q": "evet", "options": ["no", "yes", "please"], "answer": "yes"},
+   {"type": "pick", "q": "please", "options": ["lütfen", "hayır", "iyiyim", "evet"], "answer": "lütfen"},
+   {"type": "order", "q": "I'm fine, thanks.", "tokens": ["teşekkürler.", "İyiyim,"], "answer": "İyiyim, teşekkürler."},
+   {"type": "order", "q": "A tea, please.", "tokens": ["lütfen.", "Bir", "çay,"], "answer": "Bir çay, lütfen."},
+   {"type": "match", "pairs": [["evet", "yes"], ["hayır", "no"], ["lütfen", "please"]]},
+   {"type": "type", "q": "how are you?", "answer": "nasılsın?"}]},
+ {"id": "tr-numbers-1", "lang": "tr", "unit": "Numbers", "title": "One to five",
+  "words": [
+   {"front": "bir", "back": "one", "ar": "واحد", "example": "Bir kahve, lütfen.", "example_back": "One coffee, please."},
+   {"front": "iki", "back": "two", "ar": "اتنين", "example": "İki vinç var.", "example_back": "There are two cranes."},
+   {"front": "üç", "back": "three", "ar": "تلاتة", "example": "Üç gün sonra.", "example_back": "Three days later."},
+   {"front": "dört", "back": "four", "ar": "أربعة", "example": "Dört ton yük.", "example_back": "A four-ton load."},
+   {"front": "beş", "back": "five", "ar": "خمسة", "example": "Saat beşte görüşürüz.", "example_back": "See you at five."}],
+  "exercises": [
+   {"type": "pick", "q": "üç", "options": ["two", "three", "five", "four"], "answer": "three"},
+   {"type": "pick", "q": "four", "options": ["beş", "dört", "bir"], "answer": "dört"},
+   {"type": "match", "pairs": [["bir", "one"], ["iki", "two"], ["üç", "three"], ["dört", "four"], ["beş", "five"]]},
+   {"type": "order", "q": "There are two cranes.", "tokens": ["var.", "vinç", "İki"], "answer": "İki vinç var."},
+   {"type": "type", "q": "five", "answer": "beş"}]},
+ {"id": "tr-site-1", "lang": "tr", "unit": "At the site", "title": "Cranes and loads",
+  "words": [
+   {"front": "vinç", "back": "crane", "ar": "ونش", "example": "Vinç hazır mı?", "example_back": "Is the crane ready?"},
+   {"front": "yük", "back": "load", "ar": "حمولة", "example": "Yük kaç ton?", "example_back": "How many tons is the load?"},
+   {"front": "güvenlik", "back": "safety", "ar": "أمان", "example": "Önce güvenlik!", "example_back": "Safety first!"},
+   {"front": "dikkat", "back": "careful", "ar": "خلي بالك", "example": "Dikkat, yük geliyor!", "example_back": "Careful, the load is coming!"},
+   {"front": "kaldırmak", "back": "to lift", "ar": "يرفع", "example": "Yükü yavaşça kaldırın.", "example_back": "Lift the load slowly."}],
+  "exercises": [
+   {"type": "pick", "q": "vinç", "options": ["load", "crane", "safety"], "answer": "crane"},
+   {"type": "pick", "q": "careful", "options": ["güvenlik", "dikkat", "yük", "kaldırmak"], "answer": "dikkat"},
+   {"type": "order", "q": "Safety first!", "tokens": ["güvenlik!", "Önce"], "answer": "Önce güvenlik!"},
+   {"type": "match", "pairs": [["vinç", "crane"], ["yük", "load"], ["güvenlik", "safety"], ["kaldırmak", "to lift"]]},
+   {"type": "type", "q": "load", "answer": "yük"},
+   {"type": "order", "q": "Is the crane ready?", "tokens": ["mı?", "hazır", "Vinç"], "answer": "Vinç hazır mı?"}]}
+]

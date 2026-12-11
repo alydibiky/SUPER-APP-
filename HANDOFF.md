@@ -15,6 +15,25 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-11 (66) — Learn built (LN-U1–U6); Windows installer was missing pdf/ and transcribe/; whole-home picks
+- **Done:**
+  - Learn: `sidecar/learn/learn_app.py` (lessons checked: one right answer each; grading right/almost/wrong; cards
+    from anything checked; tags + search; streak + today in Cairo time; FSRS button times), `starter_tr.json`
+    (4 Turkish lessons, checked), `learn_desk.rs` (learn / learn_ask / learn_read_photo via the OCR pack),
+    `learn.ts`, `LearnScreen.tsx` (path, player with sound, My cards + save anything + photo, Practice),
+    `MorningCard.tsx` on the main screen. Sidebar "Learn".
+  - Tests: test_learn_app.py (lessons 10k + held-out 0 wrong 89 %, grades 10k + held-out 0 wrong, streak over 60
+    days × 30 seeds across summer time, broken checker caught), tests/learn_desk.rs (end to end), shot_learn.cjs.
+    Real bug found and fixed: "İki" vs "iki" (Python lowercases İ with a hidden dot).
+  - Windows installer: `pack_python_windows.py` now packs pdf/, transcribe/ and learn/ (the app looked for pdf/ and
+    transcribe/ but they were never packed); new test `test_every_helper_the_app_uses`.
+  - Whole home: options page (Ali picked all ten) + combined page https://claude.ai/artifact/XNMyvJuBmehLEJYyQUikHm.
+- **Not done yet (said honestly):** the morning card on the phone (desktop only now); voice notes into cards (text +
+  photo now); OCR's Turkish letters with the Arabic reading model may miss ş/ğ — the card is shown to Ali before saving.
+- **Ali OK'd** the whole-home combined page ("Confirm the whole home combined").
+- **Next step:** Automations screen (AU-U1–U5), then the whole home after Ali's OK.
+- **Lesson:** Lesson 140 — A language teacher that never marks a right answer wrong.
+
 ### 2026-12-11 (65) — Real materials, your own library, render with camera angles (Ali: "build everything then merge")
 - **Done (Ali's picks RM1 + note, RM2, RM3, RM4, RR1, RR2, RR3 added, RR4 note; OK "build everything then merge"):**
   - Own materials: `units.ts` `materialProblems` / `ownFrom` / `setOwnMaterials` / `sheetOf` (each material's sheet);
