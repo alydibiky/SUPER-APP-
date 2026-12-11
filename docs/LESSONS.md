@@ -6525,3 +6525,31 @@ different. The test found a real edge case: touching the END of a wall stopped y
 - dollhouse view / منظر بيت العروسة (من فوق من غير سقف)
 - hinge / مفصلة
 - collision / تصادم (الحيطة بتوقفك)
+
+## Lesson 150 — A photo of a room that isn't built yet (صورة لأوضة لسه ما اتبنتش)
+
+**1. What we built and why.** Like a photographer standing in the doorway of a finished room (step 4, HR1). Click a
+room → "Render this room", or walk to where you like and press "Render this view". The same path tracer as the
+kitchen (Quick 64 passes / Best 2,000 passes at twice the size) follows the light from each window into the room.
+
+**2. The key code** — one path-tracing loop for the kitchen and the home (`studio/render.ts`), and where to stand:
+```ts
+export async function renderWith(canvas, build, materials, quality, onStep, stop) { … }   // the one loop
+export function renderPhoto(canvas, job, …) { return renderWith(canvas, () => photoScene(job…), …); }  // kitchen
+export function renderHome(canvas, h, shot, …) { return renderWith(canvas, () => homePhotoScene(h, shot), …); } // home
+// roomCamera: 600 mm in from the corner that sees the most, looking at the farthest corner, on a free spot
+```
+
+**3. Safety.** Rendering only draws; nothing is sent anywhere. Stop keeps what was traced; Save never overwrites.
+Every random room (10,000 + held-out) gets a render spot that is really free and inside it (an empty room always
+has one). Honest note: here, without a graphics card, a render reaches only a few passes (grainy); the real picture
+quality and time must be measured on the PX13.
+
+**4. How it looks.** `docs/img/home_render_light_1280.png` (stopped early on this computer).
+
+**5. Practice.** Render Bedroom 2 at Best on the PX13 and write down how long it took.
+
+**6. New terms.**
+- render / تصيير (صورة واقعية من الكمبيوتر)
+- path tracing / تتبّع مسار الضوء
+- pass (sample) / لفّة حساب

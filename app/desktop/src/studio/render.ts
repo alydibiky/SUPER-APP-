@@ -108,15 +108,21 @@ export interface RenderJob { design: Design; top: string; angle: Angle; quality:
 /** Render into `canvas` (its size × the quality's scale); `onStep` gets 0…1; `stop` ends early with what is there.
  *  Returns a PNG data URL. */
 export async function renderPhoto(canvas: HTMLCanvasElement, job: RenderJob, onStep?: (f: number) => void, stop?: () => boolean): Promise<string> {
-  const q = QUALITY[job.quality];
-  await Promise.all(usedMaterials(job.design, job.top).map((id) => swatchReady(id, 512, 512)));
+  return renderWith(canvas, () => photoScene(job.design, job.top, job.angle, job.floor), usedMaterials(job.design, job.top), job.quality, onStep, stop);
+}
+
+/** The one path-tracing loop (kitchen and whole home): waits for the samples' photos, renders `quality`'s passes at its
+ *  scale, shows progress, stops early on `stop`, returns the full-size PNG. */
+export async function renderWith(canvas: HTMLCanvasElement, build: () => { scene: THREE.Scene; cam: THREE.PerspectiveCamera }, materials: string[], quality: Quality, onStep?: (f: number) => void, stop?: () => boolean): Promise<string> {
+  const q = QUALITY[quality];
+  await Promise.all(materials.map((id) => swatchReady(id, 512, 512)));
   const w = canvas.width * q.scale, h = canvas.height * q.scale;
   const work = q.scale === 1 ? canvas : document.createElement("canvas");
   work.width = w; work.height = h;
   const r = new THREE.WebGLRenderer({ canvas: work, antialias: false, preserveDrawingBuffer: true });
   r.toneMapping = THREE.ACESFilmicToneMapping;
   r.setSize(w, h, false);
-  const { scene, cam } = photoScene(job.design, job.top, job.angle, job.floor);
+  const { scene, cam } = build();
   cam.aspect = w / h; cam.updateProjectionMatrix();
   const pt = new WebGLPathTracer(r);
   pt.renderDelay = 0; pt.fadeDuration = 0; pt.minSamples = 1; pt.tiles.set(2, 2); pt.bounces = q.bounces;

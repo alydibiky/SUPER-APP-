@@ -15,7 +15,7 @@ export type View = "3d" | "dollhouse" | "walk";
 const M = 0.001;
 const BOUGHT_COLOR: Record<string, string> = { sofa: "#8a9a8c", armchair: "#9aa68f", fridge: "#e8e8e6", washer: "#f2f2f0", table: "#a07850", chair: "#8a6a48", mattress: "#efe9dd" };
 
-export function Home3D({ h, view, lang, onMsg }: { h: Home; view: View; lang: Lang; onMsg: (m: string) => void }) {
+export function Home3D({ h, view, lang, onMsg, onShot }: { h: Home; view: View; lang: Lang; onMsg: (m: string) => void; onShot?: (at: Pt, look: Pt) => void }) {
   const host = useRef<HTMLDivElement>(null);
   const mats = useRef(new Map<string, THREE.MeshPhysicalMaterial>());
   const world = useRef<{ r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera; ctl: OrbitControls; group: THREE.Group } | null>(null);
@@ -163,6 +163,7 @@ export function Home3D({ h, view, lang, onMsg }: { h: Home; view: View; lang: La
     <div className="st-3d hm-3d" ref={host} role="img" aria-label={t(lang, `hm.v.${view}` as const)} data-testid="hm-3d">
       {noGl && <p className="mute small st-nogl">{t(lang, "hm.noGl")}</p>}
       {view === "walk" && <p className="hm-walkhelp small">{t(lang, "hm.walkHelp")}</p>}
+      {view === "walk" && onShot && <button className="gold hm-shotbtn" onClick={() => { const w = walker.current; onShot([Math.round(w.p[0]), Math.round(w.p[1])], [Math.round(w.p[0] + Math.sin(w.yaw) * 3000), Math.round(w.p[1] - Math.cos(w.yaw) * 3000)]); }} data-testid="hm-shot">📷 {t(lang, "hm.renderView")}</button>}
     </div>
   );
 }

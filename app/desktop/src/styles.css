@@ -1254,3 +1254,6 @@ kbd { border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6p
 .hm-flbl { fill: var(--ink, currentColor); pointer-events: none; }
 .hm-3d { position: relative; min-height: 460px; }
 .hm-walkhelp { position: absolute; left: 8px; bottom: 6px; margin: 0; padding: 2px 8px; border-radius: 8px; background: color-mix(in srgb, var(--bg, #fff) 70%, transparent); pointer-events: none; }
+.hm-render { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.hm-rcanvas { width: 100%; height: auto; border-radius: 10px; background: var(--soft3d, #e9eeec); }
+.hm-shotbtn { position: absolute; right: 10px; bottom: 8px; }

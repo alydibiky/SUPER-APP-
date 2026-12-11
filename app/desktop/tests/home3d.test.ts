@@ -5,7 +5,7 @@
 // to the room's area, a door is blocked only by furniture on its side, and where you may stand when walking.
 import { describe, expect, it } from "vitest";
 import { exampleFurniture, footprint, type Furn } from "../src/home/furniture";
-import { canStand, doorBlockedBy, floorRects, homeBoxes, leaf, side, walkFacing, walkStart, wallPieces, WALL_H } from "../src/home/home3d";
+import { canStand, doorBlockedBy, floorRects, homeBoxes, leaf, roomCamera, side, walkFacing, walkStart, wallPieces, WALL_H } from "../src/home/home3d";
 import { areaMm2, exampleHome, len, wallsOf, type Home, type Opening, type Pt, type Room } from "../src/home/plan";
 
 class R { constructor(public s: number) {} n() { this.s ^= this.s << 13; this.s ^= this.s >>> 17; this.s ^= this.s << 5; return this.s >>> 0; } u(k: number) { return this.n() % k; } p(pct: number) { return this.u(100) < pct; } pick<T>(a: T[]) { return a[this.u(a.length)]; } }
@@ -96,6 +96,17 @@ function check(seed: number, broken = 0): string {
   const r = new R(seed + 99);
   const [W, D] = [Math.max(...h.rooms[0].poly.map((p) => p[0])), Math.max(...h.rooms[0].poly.map((p) => p[1]))];
   for (let i = 0; i < 40; i++) { const p: Pt = [q(r.u(W + 400)) - 200, q(r.u(D + 400)) - 200]; if (canStand(h, p) !== standModel(h, p)) return `seed ${seed}: stand at ${p}: ${canStand(h, p)}`; }
+  // HR1: "Render this room" stands somewhere free inside the room and looks across it; an empty room always has a spot
+  for (const room of h.rooms) {
+    const c = roomCamera(h, room.id);
+    const empty = roomCamera({ ...h, furniture: [] }, room.id);
+    if (!empty) return `seed ${seed}: no spot in an empty room`;
+    if (c) {
+      const inRoom = floorRects(room.poly).some(([x0, y0, x1, y1]) => c.at[0] >= x0 && c.at[0] <= x1 && c.at[1] >= y0 && c.at[1] <= y1);
+      if (!inRoom || !canStand(h, c.at) || !standModel(h, c.at)) return `seed ${seed}: render spot ${c.at} not free in the room`;
+      if (c.look[0] === c.at[0] && c.look[1] === c.at[1]) return `seed ${seed}: looks at its own feet`;
+    }
+  }
   const bs = homeBoxes(h, Object.fromEntries(h.openings.map((o) => [o.id, 1])));
   if (!bs.every((b) => [b.x, b.y, b.z, b.sx, b.sy, b.sz, b.ry].every(Number.isFinite) && b.sx > 0 && b.sy > 0 && b.sz > 0)) return `seed ${seed}: a bad box`;
   return "";

@@ -199,3 +199,34 @@ export function walkFacing(h: Home, p: Pt): number {
   }
   return best;
 }
+
+/** "Render this room" (HR1): stand 600 mm in from the room's corner that sees the most of it, looking across to the far
+ *  corner at eye height. Falls back to the walk start rules when that spot is taken (furniture). */
+export function roomCamera(h: Home, roomId: string): { at: Pt; look: Pt } | null {
+  const room = h.rooms.find((r) => r.id === roomId);
+  if (!room) return null;
+  const rects = floorRects(room.poly);
+  if (!rects.length) return null;
+  const xs = room.poly.map((p) => p[0]), ys = room.poly.map((p) => p[1]);
+  const [cx, cy] = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+  let best: { at: Pt; look: Pt; d: number } | null = null;
+  for (const c of room.poly) {
+    for (const inset of [600, 900, 1200]) {
+      const ax = c[0] + Math.sign(cx - c[0]) * inset, ay = c[1] + Math.sign(cy - c[1]) * inset;
+      const at: Pt = [Math.round(ax), Math.round(ay)];
+      if (!canStand(h, at) || !rects.some(([x0, y0, x1, y1]) => at[0] >= x0 && at[0] <= x1 && at[1] >= y0 && at[1] <= y1)) continue;
+      // look at the room's corner farthest from here
+      const far = room.poly.reduce((f, q) => (Math.hypot(q[0] - at[0], q[1] - at[1]) > Math.hypot(f[0] - at[0], f[1] - at[1]) ? q : f), room.poly[0]);
+      const d = Math.hypot(far[0] - at[0], far[1] - at[1]);
+      if (!best || d > best.d) best = { at, look: far, d };
+      break;
+    }
+  }
+  if (best) return { at: best.at, look: best.look };
+  // every corner is taken: the freest spot inside this room
+  for (const [x0, y0, x1, y1] of rects) for (const [fx, fy] of [[0.5, 0.5], [0.3, 0.3], [0.7, 0.7], [0.3, 0.7], [0.7, 0.3]]) {
+    const at: Pt = [Math.round(x0 + (x1 - x0) * fx), Math.round(y0 + (y1 - y0) * fy)];
+    if (canStand(h, at)) return { at, look: [cx === at[0] && cy === at[1] ? cx + 1000 : cx, cy] };
+  }
+  return null;
+}

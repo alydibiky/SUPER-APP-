@@ -7,6 +7,8 @@ import { studioSave } from "../studio/bridge";
 import { nest } from "../studio/nest";
 import { allMaterials, material } from "../studio/units";
 import { Home3D, type View } from "./Home3D";
+import { HomeRender } from "./HomeRender";
+import { roomCamera } from "./home3d";
 import { BOARD, BOUGHT, exampleFurniture, footprint, homeCut, homeFurnProblems, isBoard, LIMITS, newFurn, type Furn, type FurnKind } from "./furniture";
 import { areaMm2, exampleHome, inside, wallsOf, homeProblems, len, m2, snap, totalArea, typed, type Home, type Opening, type Pt, type Room, type Wall } from "./plan";
 
@@ -27,6 +29,7 @@ export function HomeScreen({ lang }: { lang: Lang }) {
   const [h, setH] = useState<Home>(() => ({ ...exampleHome(), furniture: exampleFurniture() }));
   const [fk, setFk] = useState<FurnKind>("wardrobe");
   const [view, setView] = useState<"plan" | View>("plan");
+  const [shot, setShot] = useState<{ at: Pt; look: Pt; name: string } | null>(null);
   const [past, setPast] = useState<Home[]>([]);
   const [tool, setTool] = useState<Tool>("select");
   const [sel, setSel] = useState<Sel>(null);
@@ -148,7 +151,8 @@ export function HomeScreen({ lang }: { lang: Lang }) {
       {problems.length > 0 && <p className="small warn" role="alert" data-testid="hm-problems">⚠ {problems.slice(0, 4).join(" · ")}</p>}
       <div className="hm-main">
         <div className="st-pane">
-          {view !== "plan" ? <Home3D h={h} view={view} lang={lang} onMsg={setMsg} /> : <>
+          {shot && <HomeRender lang={lang} h={h} shot={shot} name={shot.name} onClose={() => setShot(null)} onMsg={setMsg} />}
+          {view !== "plan" ? <Home3D h={h} view={view} lang={lang} onMsg={setMsg} onShot={(at, look) => setShot({ at, look, name: t(lang, "hm.thisView") })} /> : <>
           <svg ref={svg} className={"hm-plan tool-" + tool} viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`} onClick={click} onMouseMove={(e) => setHover(at(e))} onDoubleClick={() => setPts([])} role="img" aria-label={t(lang, "hm.planLabel", { a: m2(totalArea(h)), n: h.rooms.length })} data-testid="hm-plan">
             {h.rooms.map((r) => {
               const cx = r.poly.reduce((s, p) => s + p[0], 0) / r.poly.length, cy = r.poly.reduce((s, p) => s + p[1], 0) / r.poly.length;
@@ -199,6 +203,7 @@ export function HomeScreen({ lang }: { lang: Lang }) {
               {selRoom && <>
                 <label className="small">{t(lang, "hm.name")}<input value={selRoom.name} dir="auto" onChange={(e) => change({ ...h, rooms: h.rooms.map((r) => (r.id === selRoom.id ? { ...r, name: e.target.value } : r)) }, selRoom.id + ".name")} data-testid="hm-name" /></label>
                 <p className="small"><b>{t(lang, "hm.area")}</b> {m2(areaMm2(selRoom.poly))} m²</p>
+                <button className="ghost" onClick={() => { const c = roomCamera(h, selRoom.id); if (c) setShot({ ...c, name: selRoom.name }); else setMsg(t(lang, "hm.noSpot")); }} data-testid="hm-render-room">📷 {t(lang, "hm.renderRoom")}</button>
                 <label className="small">{t(lang, "hm.ceiling")}{num(selRoom.ceiling ?? 2700, (n) => change({ ...h, rooms: h.rooms.map((r) => (r.id === selRoom.id ? { ...r, ceiling: n } : r)) }, selRoom.id + ".ceiling"), "hm-ceiling")}</label>
               </>}
               {selWall && <>
