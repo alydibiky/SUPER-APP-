@@ -40,7 +40,11 @@ impl StudioDesk {
         let ext = Path::new(name).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
         if !["csv", "svg", "json", "txt"].contains(&ext.as_str()) { return Err("not_allowed".into()); }
         let dir = self.docs.join("Design");
-        let clean = crate::phone_inbox::safe_name(name, "design.csv");
+        let mut clean = crate::phone_inbox::safe_name(name, &format!("design.{ext}"));
+        // cleaning can eat the ending ("../...CSV" → "CSV"): the file always keeps its allowed type
+        if Path::new(&clean).extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).as_deref() != Some(ext.as_str()) {
+            clean = format!("{} .{ext}", clean.trim_end_matches(['.', ' '])).replace(" .", ".");
+        }
         let path = crate::phone_inbox::unique(&dir, &clean, &|p| p.exists());
         crate::phone_app::write_atomic(&path, bytes).map_err(|e| e.to_string())?;
         Ok(path)
