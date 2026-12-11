@@ -154,6 +154,12 @@ pub struct Mine {
     /// LP1: Ali's answers on the phone (card id, rating, when, UTC seconds) not yet taken by the laptop
     #[serde(default)]
     pub learn_answers: Vec<(i64, String, u64)>,
+    /// PA3: the steps waiting for Ali's Yes / No, as the laptop last said
+    #[serde(default)]
+    pub actions: Vec<Value>,
+    /// PA3: Ali's answers on the phone not yet taken by the laptop (id, yes)
+    #[serde(default)]
+    pub action_answers: Vec<(String, bool)>,
 }
 
 /// PQ2 poll names (a voice note's id is digits and a dash, so these can't clash).
@@ -161,6 +167,8 @@ const ATTUNE_ASKS: &str = "attune:asks";
 const ATTUNE_ANSWER: &str = "attune:answer:";
 /// LP1 poll names
 const LEARN_DUE: &str = "learn:due";
+const ACTIONS: &str = "actions:list";
+const ACTION_ANSWER: &str = "actions:answer:";
 const LEARN_ANSWER: &str = "learn:answer:";
 pub const RATINGS: [&str; 4] = ["again", "hard", "good", "easy"];
 
@@ -559,12 +567,27 @@ impl PhoneCore {
         // LP1: Ali's practice answers first (with the time he answered), then the cards due now
         v.extend(self.mine.learn_answers.iter().map(|(id, r, at)| (format!("{LEARN_ANSWER}{id}"), json!({ "t": "learn_answer", "id": id, "rating": r, "at": at }))));
         v.push((LEARN_DUE.into(), json!({ "t": "learn_due" })));
+        // PA3: Ali's Yes / No first, then the list of what still waits
+        v.extend(self.mine.action_answers.iter().map(|(id, yes)| (format!("{ACTION_ANSWER}{id}"), json!({ "t": "action_answer", "id": id, "yes": yes }))));
+        v.push((ACTIONS.into(), json!({ "t": "actions" })));
         v.extend(self.mine.voices.iter()
             .filter(|v| matches!(v.state.as_str(), "sent" | "reading"))
             .filter_map(|v| Some((v.id.clone(), json!({ "t": "result", "voice": v.rec.clone()? })))));
         v
     }
 
+    /// PA3: what waits for Ali's Yes / No (answered ones leave at once).
+    pub fn actions(&self) -> Vec<Value> {
+        self.mine.actions.iter().filter(|a| !self.mine.action_answers.iter().any(|(i, _)| a["id"].as_str() == Some(i.as_str()))).cloned().collect()
+    }
+    /// PA3: Ali pressed Yes or No on the phone; it goes to the laptop on the next round (which runs it once).
+    pub fn action_answer(&mut self, id: &str, yes: bool) -> Result<(), &'static str> {
+        if !self.mine.actions.iter().any(|a| a["id"].as_str() == Some(id)) { return Err("no_item"); }
+        if self.mine.action_answers.iter().any(|(i, _)| i == id) { return Err("already_answered"); }
+        self.mine.action_answers.push((id.into(), yes));
+        self.keep();
+        Ok(())
+    }
     /// LP1: the morning card and the cards to practise (answers waiting for the laptop are left out).
     pub fn learn(&self) -> Value {
         let mut v = self.mine.learn.clone();
@@ -612,6 +635,19 @@ impl PhoneCore {
         if id == ATTUNE_ASKS {
             // {"on", "asks": [...]}: the laptop's list replaces ours (answered on the laptop = gone here too)
             if let Some(a) = last.get("asks").and_then(|a| a.as_array()) { self.mine.attune_asks = a.clone(); self.keep(); }
+            return;
+        }
+        if id == ACTIONS {
+            if let Some(a) = last.get("actions").and_then(|a| a.as_array()) { self.mine.actions = a.clone(); self.keep(); }
+            return;
+        }
+        if let Some(aid) = id.strip_prefix(ACTION_ANSWER) {
+            // taken, or refused for good (gone / answered on the laptop): not sent again
+            if last.get("done").is_some() || matches!(last.get("error").and_then(|e| e.as_str()), Some("no_item" | "already_answered")) {
+                self.mine.action_answers.retain(|(i, _)| i != aid);
+                self.mine.actions.retain(|a| a["id"].as_str() != Some(aid));
+                self.keep();
+            }
             return;
         }
         if id == LEARN_DUE {

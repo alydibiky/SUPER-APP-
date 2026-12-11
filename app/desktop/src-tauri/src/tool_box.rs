@@ -202,6 +202,10 @@ pub struct ToolBox {
     pub excel: Option<std::sync::Arc<crate::excel_folder::ExcelFolder>>,
     /// MC1: outside tools through MCP (only the ones Ali OK'd are offered; every step goes through the action gate).
     pub mcp: Option<std::sync::Arc<crate::mcp_desk::McpDesk>>,
+    /// PA3: steps waiting for Ali's Yes (phone or laptop); shared by every chat desk.
+    pub pending: Option<std::sync::Arc<crate::pending_actions::PendingActions>>,
+    /// PA3: this desk answers a phone message: a step that needs Ali's OK waits in `pending` instead of asking now.
+    pub defer: std::sync::atomic::AtomicBool,
 }
 
 impl ToolBox {
@@ -281,8 +285,23 @@ impl ToolBox {
                 let a = args.get("args").cloned().filter(|a| a.is_object()).unwrap_or(json!({}));
                 let name = m.list().into_iter().find(|x| x.id == server).map(|x| x.spec.name).unwrap_or_else(|| server.clone());
                 let mut n = ToolNote { tool: "outside_tool".into(), input: format!("{name} · {tool}"), ..Default::default() };
-                let r = m.run(&server, &tool, &a, &mut |step, kind| ask(CodeAsk { id: 0, why: "mcp".into(), purpose: format!("{name} · {}", step.tool),
-                    code: serde_json::to_string_pretty(&step.args).unwrap_or_default(), files: vec![], money: vec![], facts: vec![[format!("{kind:?}").to_lowercase(), name.clone(), step.tool.clone()]] }));
+                let defer = self.defer.load(std::sync::atomic::Ordering::SeqCst);
+                let mut waiting: Option<Result<String, &'static str>> = None;
+                let r = m.run(&server, &tool, &a, &mut |step, kind| if defer {
+                    // PA3: from the phone: this exact step waits for Ali's Yes (phone or laptop), once
+                    waiting = Some(self.pending.as_ref().map_or(Err("no_waiting_list"), |p| p.add("mcp", &format!("{name} · {}", step.tool), &serde_json::to_string_pretty(&step.args).unwrap_or_default(),
+                        json!({ "server": step.server, "tool": step.tool, "args": step.args, "kind": format!("{kind:?}").to_lowercase() }), now_ms)));
+                    false
+                } else { ask(CodeAsk { id: 0, why: "mcp".into(), purpose: format!("{name} · {}", step.tool),
+                    code: serde_json::to_string_pretty(&step.args).unwrap_or_default(), files: vec![], money: vec![], facts: vec![[format!("{kind:?}").to_lowercase(), name.clone(), step.tool.clone()]] }) });
+                if let Some(w) = waiting {
+                    n.output = if w.is_ok() { "waiting".into() } else { "refused:too_many_waiting".into() };
+                    *note = Some(n);
+                    return match w {
+                        Ok(_) => ToolOut::err(&format!("NOT done yet: this step changes something, so it waits for Ali's Yes on his phone or laptop ({name} · {tool}). Tell him exactly what it will do and that it runs only when he taps Yes.")),
+                        Err(e) => ToolOut::err(&format!("not done ({e}): too many steps are already waiting for Ali's answer; tell him.")),
+                    };
+                }
                 let out = match r {
                     crate::mcp_desk::Ran::Done { text, failed } => { n.ok = !failed; n.output = if failed { "tool_failed".into() } else { "done".into() }; ToolOut::ok(json!({ "tool": name, "action": tool, "failed": failed, "result": text })) }
                     crate::mcp_desk::Ran::Refused(why) => { n.output = format!("refused:{why}"); ToolOut::err(&format!("not run ({why}). {}", match why {
@@ -302,6 +321,12 @@ impl ToolBox {
                 // only a fact that would really be saved new is asked about (secrets, repeats: no question)
                 let m = self.memory.as_ref().unwrap();
                 let fresh = !text.is_empty() && text.chars().count() <= crate::memory_store::MAX_TEXT && GROUPS.contains(&group.as_str()) && crate::memory_store::secret_kind(&text).is_none() && m.search("").map(|f| !f.iter().any(|x| crate::memory_store::same_fact(&x.text, &text))).unwrap_or(true);
+                if fresh && is_price(&text) && self.defer.load(std::sync::atomic::Ordering::SeqCst) {
+                    // PA3: from the phone: the price waits for Ali's Yes (phone or laptop)
+                    let w = self.pending.as_ref().map_or(Err("no_waiting_list"), |p| p.add("remember", "Remember a price", &text, json!({ "group": group, "text": text }), now_ms));
+                    *note = Some(ToolNote { tool: "remember".into(), input: text, group, output: if w.is_ok() { "price_waiting".into() } else { "refused:too_many_waiting".into() }, ..Default::default() });
+                    return ToolOut::err("NOT remembered yet: a price waits for Ali's Yes on his phone or laptop. Tell him it is waiting.");
+                }
                 if fresh && is_price(&text) && !ask(q("price", text.clone(), vec![[group.clone(), text.clone(), String::new()]])) {
                     *note = Some(ToolNote { tool: "remember".into(), input: text, group, output: "price_no".into(), ..Default::default() });
                     return ToolOut::err("Ali tapped No: this price was NOT remembered. Don't save it again; just carry on.");
@@ -600,4 +625,28 @@ pub fn mcp_spec(offered: &[(String, String, crate::mcp_desk::ToolInfo)]) -> Opti
         "properties": { "tool_id": { "type": "string" }, "action": { "type": "string" }, "args": { "type": "object", "description": "The action's arguments" } },
         "required": ["tool_id", "action"]
     }) })
+}
+
+impl ToolBox {
+    /// PA3: Ali said Yes to a waiting action: do exactly that step now (the action gate checks it again).
+    pub fn run_pending(&self, a: &crate::pending_actions::Action, now_ms: u64) -> Result<String, String> {
+        match a.kind.as_str() {
+            "mcp" => {
+                let m = self.mcp.as_ref().ok_or("outside tools are not set up")?;
+                let (server, tool) = (a.payload["server"].as_str().unwrap_or(""), a.payload["tool"].as_str().unwrap_or(""));
+                match m.run(server, tool, &a.payload["args"], &mut |_, _| true) {
+                    crate::mcp_desk::Ran::Done { text, failed: false } => Ok(text.chars().take(400).collect()),
+                    crate::mcp_desk::Ran::Done { text, failed: true } => Err(format!("the tool said it failed: {}", text.chars().take(200).collect::<String>())),
+                    crate::mcp_desk::Ran::Refused(why) => Err(format!("not run ({why})")),
+                    crate::mcp_desk::Ran::Failed(e) => Err(e),
+                }
+            }
+            "remember" => {
+                let m = self.memory.as_ref().ok_or("memory is not set up")?;
+                let (group, text) = (a.payload["group"].as_str().unwrap_or("other"), a.payload["text"].as_str().unwrap_or(""));
+                m.add(group, text, "phone (your Yes)", now_ms).map(|_| "remembered".to_string()).map_err(|e| format!("{e:?}"))
+            }
+            _ => Err("unknown action".into()),
+        }
+    }
 }

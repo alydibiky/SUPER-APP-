@@ -11,7 +11,7 @@ import {
   batches, CHOICES, mb, mBacks, mFile, mLastChoice, mOpenBack, mOuts, mPhotos, mSendAll, noteLine, outStep, tenths, wifiTenths,
   type Choice, type MBack, type MOuts,
   keptMb, lineKey, mAddVoice, mAsk, mChat, mChats, mKeep, mLibs, mPair, mQueue, mScan, pairWhyKey, type PairWhy, mSearch, mState, mVoices, queueStep, voiceStep, PREVIEW_CHATS_MB,
-  mShared, mSharedDrop, mSharedTake, sharedPlan, type MSharedList, sharedDests, lastDest, keepDest, type FileDest, mAttune, mAttuneAnswer, mAttuneTell, isMoney, budgetAddsUp, phoneUnlock, notifyAttune, type MAttune, mLearn, mLearnAnswer, type MLearn,
+  mShared, mSharedDrop, mSharedTake, sharedPlan, type MSharedList, sharedDests, lastDest, keepDest, type FileDest, mAttune, mAttuneAnswer, mAttuneTell, isMoney, budgetAddsUp, phoneUnlock, notifyAttune, type MAttune, mLearn, mLearnAnswer, type MLearn, mActions, mActionAnswer, type MAction,
   type MChat, type MHit, type MLib, type MobileState, type MQItem, type MTurn, type MVoice,
 } from "./mobile";
 
@@ -131,6 +131,28 @@ function SharedSheet({ list, lang, site, setSite, onDone }: {
       </div>
       <span className="msub">{t(lang, "mb.sh.dropSub")}</span>
       {oops && <span className="mwarn" role="alert">{t(lang, "mb.notAdded", { e: oops })}</span>}
+    </div>
+  );
+}
+
+/** PA3: what waits for Ali's Yes / No: the exact step; one press = that step, once (the laptop runs it). */
+function ActionCards({ list, lang, onDone }: { list: MAction[]; lang: Lang; onDone: () => void }) {
+  const [msg, setMsg] = useState("");
+  return (
+    <div className="card mattune" data-testid="mb-actions">
+      <b>{t(lang, "pa.title")}</b>
+      {list.map((a) => (
+        <div key={a.id} className="mlist" data-testid="mb-action">
+          <b dir="auto">{a.title}</b>
+          <pre dir="ltr" className="codepre small">{a.detail}</pre>
+          <span className="msub">{t(lang, "pa.one")}</span>
+          <div className="mshared-acts">
+            <button type="button" className="gold" onClick={() => mActionAnswer(a.id, true).then(onDone, (e) => setMsg(String(e)))} data-testid="mb-action-yes">{t(lang, "pa.yes")}</button>
+            <button type="button" onClick={() => mActionAnswer(a.id, false).then(onDone, (e) => setMsg(String(e)))} data-testid="mb-action-no">{t(lang, "pa.no")}</button>
+          </div>
+        </div>
+      ))}
+      {msg && <span className="mwarn" role="alert">{msg}</span>}
     </div>
   );
 }
@@ -256,6 +278,7 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
   const [sharedAdded, setSharedAdded] = useState(0);
   const [attune, setAttune] = useState<MAttune[]>([]);
   const [learn, setLearn] = useState<MLearn>({});
+  const [actions, setActions] = useState<MAction[]>([]);
 
   const load = useCallback(async () => {
     setSt(await mState());
@@ -268,6 +291,7 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
     // PQ2: Attune's cards, and one notification per new card ("Attune: 4 money items waiting", no amounts)
     setAttune(await mAttune().catch(() => []));
     setLearn(await mLearn().catch(() => ({})));
+    setActions(await mActions().catch(() => []));
     const n = await mAttuneTell().catch(() => 0);
     if (n > 0) void notifyAttune(t(lang, "mb.at.nTitle"), plural(lang, "moneyItems", n));
   }, [lang]);
@@ -359,6 +383,7 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
       {st.waiting > 0 && <div className="msub" data-testid="mb-waiting">{t(lang, "mb.waitingN", { n: st.waiting })}</div>}
       {st.tell && <div className="card mtell" data-testid="mb-tell">🔔 {st.tell}</div>}
       {attune.length > 0 && line !== "unpaired" && <AttuneCards list={attune} lang={lang} onDone={() => void load()} />}
+      {actions.length > 0 && line !== "unpaired" && <ActionCards list={actions} lang={lang} onDone={() => void load()} />}
       {line !== "unpaired" && <LearnCard learn={learn} lang={lang} onDone={() => void load()} />}
       {shared.items.length > 0 && line !== "unpaired" && (
         <SharedSheet key={shared.items.map((x) => x.id).join()} list={shared} lang={lang} site={site} setSite={setSite}

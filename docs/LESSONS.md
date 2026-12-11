@@ -6651,3 +6651,35 @@ here it was tested with a stand-in that writes the same "$I/$R" files Windows do
 - fingerprint (SHA-256) / بصمة الملف
 - Recycle Bin / سلة المحذوفات
 - undo log / سجل الرجوع
+
+## Lesson 154 — "Waiting for your OK", on the phone or the laptop (مستني موافقتك، من الموبايل أو اللابتوب)
+
+**1. What we built and why.** Like a secretary who prepares a letter but never posts it without your signature
+(PA3). When you ask from the phone for something that changes or sends (a new Notion page, a price to remember),
+the laptop doesn't do it yet: it keeps that exact step as "Waiting for your OK", with every detail. Press Yes on
+the phone or on the laptop; whichever comes first runs it once; the other press changes nothing. If the laptop
+sleeps, the phone now says "Your laptop is asleep or off · I'll answer when it wakes" (PA4).
+
+**2. The key code** — the step leaves "waiting" BEFORE it runs, so two presses can't run it twice (`pending_actions.rs`):
+```rust
+let a = l.iter_mut().find(|a| a.id == id).ok_or("no_item")?;
+if a.state != "waiting" { return Err("already_answered"); }   // the second press (other device) stops here
+a.state = if yes { "running".into() } else { "declined".into() };
+self.keep(&l);                                                 // on disk first
+// … then, only on Yes: run exactly that step (the action gate checks it again)
+```
+
+**3. Safety.** Reading still runs at once; anything that changes waits. The step's details are shown exactly as they
+will be sent, and the action gate checks the step again when you press Yes (if the tool is off, or you pressed Stop,
+it doesn't run). 10,000 random runs (+ held-out) on the laptop and 10,000 (+ held-out) on the phone: no step ever
+ran twice or without a Yes.
+
+**4. How it looks.** `docs/img/actions_phone_dark_390.png`, `actions_laptop_light_1280.png`.
+
+**5. Practice.** From the phone, ask "add tomorrow's Ahmadi visit to my site visits in Notion"; answer Yes on the
+laptop; then press Yes on the phone too and see that nothing happens twice.
+
+**6. New terms.**
+- pending action / خطوة مستنية موافقة
+- once only (idempotent) / مرة واحدة بس
+- race (two presses at once) / سباق بين ضغطتين

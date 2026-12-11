@@ -922,6 +922,9 @@ impl ChatDesk {
 
     /// C-U2: show Ali the code box's question and wait for his tap (Stop counts as No).
     fn wait_code_answer(&self, mut q: crate::code_tool::CodeAsk, cancel: &AtomicBool, emit: &mut dyn FnMut(ChatEvent)) -> bool {
+        // PA3: a phone message can't wait for a tap: anything else that asks counts as No (outside steps and prices
+        // were already put on the waiting list by the tool box)
+        if self.tools.defer.load(Ordering::SeqCst) { return false; }
         let (tx, rx) = std::sync::mpsc::channel();
         q.id = self.code_ask_n.fetch_add(1, Ordering::SeqCst) + 1;
         *self.code_ask.lock().unwrap() = Some((q.id, tx));

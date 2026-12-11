@@ -323,6 +323,17 @@ export async function mSharedDrop(ids: string[]): Promise<void> {
   pvShared = { skipped: 0, items: pvShared.items.filter((x) => !ids.includes(x.id)) };
 }
 
+// ---------- PA3 (Ali's OK 2026-12-09): steps waiting for Ali's Yes / No (the laptop runs each once) ----------
+export interface MAction { id: string; title: string; detail: string; kind: string; made_ms: number }
+let pvActions: MAction[] = [{ id: "a1", kind: "mcp", made_ms: 1765440000000, title: "Notion · API-post-page", detail: '{\n  "parent": { "database_id": "Site visits" },\n  "properties": { "Name": "Ahmadi GC-15 · 12 Dec", "Crane": "LTM 1100" }\n}' }];
+export function resetActionsPreview(list?: MAction[]) { pvActions = list ?? []; }
+export async function mActions(): Promise<MAction[]> { return inTauri() ? invoke<MAction[]>("mobile_actions") : [...pvActions]; }
+export async function mActionAnswer(id: string, yes: boolean): Promise<void> {
+  if (inTauri()) return invoke("mobile_action_answer", { id, yes });
+  if (!pvActions.some((a) => a.id === id)) throw "no_item";
+  pvActions = pvActions.filter((a) => a.id !== id);
+}
+
 // ---------- LP1 (Ali's OK 2026-12-11): Learn on the phone (the laptop's cards through the phone link) ----------
 /** One card due now, with what each button would do (seconds, from the laptop's FSRS). */
 export interface MLearnCard { id: number; front: string; back: string; example: string; new: boolean; after: Record<"again" | "hard" | "good" | "easy", number> }

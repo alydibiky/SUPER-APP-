@@ -497,6 +497,8 @@ impl PhoneChat {
                 }
                 let _one = self.one.lock().unwrap_or_else(|e| e.into_inner());
                 let desk = (self.recipe)();
+                // PA3: a step that needs Ali's OK waits (Yes / No on the phone or the laptop) instead of blocking here
+                desk.tools.defer.store(true, std::sync::atomic::Ordering::SeqCst);
                 if let Some(c) = s("chat") {
                     if desk.open(&c).is_err() {
                         self.seen.lock().unwrap().ids.retain(|(x, _)| x != &qid);
@@ -534,6 +536,25 @@ impl PhoneChat {
             Some("result") => { self.result(body, out); None }
             Some("sync") => { self.sync(body, out); None }
             Some("photo") | Some("file") => { self.photo_or_file(body, out); None }
+            // PA3: the steps waiting for Ali's Yes, and his answer from the phone (one press = that one step, once)
+            Some("actions") => {
+                let desk = (self.recipe)();
+                out(json!({ "actions": desk.tools.pending.as_ref().map(|p| p.waiting()).unwrap_or_default() }));
+                None
+            }
+            Some("action_answer") => {
+                let (Some(id), Some(yes)) = (s("id"), body.get("yes").and_then(|v| v.as_bool())) else { out(json!({ "error": "bad" })); return None };
+                let desk = (self.recipe)();
+                let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+                out(match desk.tools.pending.as_ref() {
+                    None => json!({ "error": "not_yet" }),
+                    Some(p) => match p.answer(&id, yes, "phone", &mut |a| desk.tools.run_pending(a, now)) {
+                        Ok(a) => json!({ "done": id, "state": a.state, "result": a.result }),
+                        Err(e) => json!({ "error": e }),
+                    },
+                });
+                None
+            }
             Some("learn_due") | Some("learn_answer") => { out(self.extras.as_ref().map(|x| x.learn(body)).unwrap_or_else(|| json!({ "error": "not_yet" }))); None }
             Some("attune_asks") | Some("attune_answer") => { out(self.extras.as_ref().map(|x| x.attune(body)).unwrap_or_else(|| json!({ "error": "not_yet" }))); None }
             _ => { out(json!({ "error": "not_yet" })); None }
