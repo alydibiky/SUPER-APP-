@@ -33,7 +33,9 @@ Keep each entry short. A new session should know where to start within one minut
   side; the PDF title overlapped the plan; the walls page ran off the paper with many walls; my own example sofa stood
   in a door swing. Generator fixes said openly: learn-phone stand-in laptop ignored time; shape signatures enriched.
 - **Pre-existing, same on main (not fixed yet):** shot_library.cjs (8 problems: book-row text), shot_licences.cjs
-  (16: expected counts/groups), shot_js3.cjs (feat-settings not visible at its width). Their expected texts are older
+  (16: expected counts/groups), shot_js3.cjs (feat-settings not visible at its width), shot_t2.cjs (looks for the old
+  answer `.ans > p.pre`; answers are Markdown `md-answer` now, as fixed in shot_corr), shot_r7.cjs (waits for `web-search`).
+  shot_own / shot_pdf failed only in the full loop under load and pass alone. Their expected texts are older
   than the screens; check each against the screen, then update or fix the screen.
 - **Not done yet (approved):** video editor VI1 (Windows' own engine), personal agent PA/LC, PC control, self-improving
   app; RR4 Blender comparison (needs the PX13); the PDF has no Arabic font (Arabic room names show "?" in the PDF only).
