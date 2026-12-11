@@ -15,6 +15,20 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-11 (67) — Automations built (AU-U1–U5)
+- **Done:** `sidecar/automation/automation_app.py` (save/switch/delete, dry run with an example event and real dates,
+  risky steps ask or "Do everything", never pretended while not connected, runs + log + Undo, `due` for time rules and
+  reminders), `auto_desk.rs` (automations / auto_ask, a once-a-minute ticker → "auto" events), `auto.ts`,
+  `AutomationsScreen.tsx` (say it → check → dry run → save off; blocks; run log with Yes/No and Undo; per-automation
+  switch asks twice), Settings → Automations "Do everything without asking me" (off, asks twice), reminders pop up.
+  Tests: test_automation_app.py (page dates; risky; undo; time rules 10k + held-out checks, each run exactly once vs a
+  separate model; broken check caught), tests/auto_desk.rs, shot_autos.cjs. Installer packs automation_app.py.
+- **Not connected yet (said in the log):** email and file triggers (time rules run now; email/file run with "Run now"
+  until Gmail/Files events are wired), risky steps' real sending (Gmail send through Connections next).
+- **Next step:** wire Gmail arrivals → automations; then the whole home (Ali OK'd), step 1: walls, rooms, doors,
+  windows, plan drawing, areas.
+- **Lesson:** Lesson 141 — An assistant that does the safe jobs and asks before the risky ones.
+
 ### 2026-12-11 (66) — Learn built (LN-U1–U6); Windows installer was missing pdf/ and transcribe/; whole-home picks
 - **Done:**
   - Learn: `sidecar/learn/learn_app.py` (lessons checked: one right answer each; grading right/almost/wrong; cards

@@ -36,6 +36,7 @@ pub mod gmail_desk;
 /// Design studio (DS-U1–U7): the model's layout, saved designs, exports.
 pub mod studio;
 pub mod learn_desk;
+pub mod auto_desk;
 pub mod chat_exports;
 pub mod speaker_pack;
 pub mod ocr_pack;
@@ -1477,6 +1478,11 @@ pub fn run() {
             if let Some(script) = learn_desk::find_script(exe_dir.clone()) {
                 app.manage(learn_desk::LearnDesk { python: code_tool::python(), script, dir: data.clone().unwrap_or_default().join("learn") });
             }
+            // Automations (AU-U1–U5): rules in the app's folder; time rules and reminders checked every minute
+            if let Some(script) = auto_desk::find_script(exe_dir.clone()) {
+                app.manage(auto_desk::AutoDesk { python: code_tool::python(), script, file: data.clone().unwrap_or_default().join("automations.json"), lock: std::sync::Mutex::new(()) });
+                auto_desk::start_ticker(app.handle().clone());
+            }
             // the Attune link (Ali's AT-U1…U6): rules, ask cards, what waits for the phone to pull
             app.manage(attune_link::AttuneDesk::open(data.as_ref().map(|d| d.join("attune.json"))));
             // Attune's questions answered by the laptop's model, one at a time, only while the engine is idle
@@ -1666,7 +1672,7 @@ pub fn run() {
             excel_folder::excel_view,
             excel_folder::excel_choose,
             excel_folder::excel_open,
-            studio::studio_list, studio::studio_save, studio::studio_load, studio::studio_export, studio::studio_ask, studio::studio_materials, studio::studio_materials_save, studio::studio_export_image, learn_desk::learn, learn_desk::learn_ask, learn_desk::learn_read_photo,
+            studio::studio_list, studio::studio_save, studio::studio_load, studio::studio_export, studio::studio_ask, studio::studio_materials, studio::studio_materials_save, studio::studio_export_image, learn_desk::learn, learn_desk::learn_ask, learn_desk::learn_read_photo, auto_desk::automations, auto_desk::auto_ask,
             gmail_desk::gmail_view, gmail_desk::gmail_tick, gmail_desk::gmail_open, gmail_desk::gmail_save_client, gmail_desk::gmail_connect,
             connections::connections_sending,
             connections::connections_disconnect,

@@ -6205,3 +6205,48 @@ does it say? Then open My cards and search "site".
 - exercise / تمرين
 - diacritics (ş ğ ü ç ö ı) / علامات الحروف التركي
 - OCR (reading text in a picture) / قراءة الكلام من الصورة
+
+## Lesson 141 — An assistant that does the safe jobs and asks before the risky ones (مساعد بيعمل الشغل الآمن ويسأل قبل الخطر)
+
+**1. What we built and why.** Think of a good office assistant: when an RFQ email comes in, they put it on the board
+and set a reminder without bothering you, but before *sending* an email, paying, deleting or installing they come and
+ask. Automations work the same way. You say what should happen ("when an RFQ email comes from Delta Steel, add it to
+the board and remind me in 2 working days"), the AI writes the rule, code checks it and shows a dry run with real
+dates (Thu 10 Dec 10:15 → reminder Mon 14 Dec 10:15, skipping Friday and Saturday) before anything is saved. Each
+automation is a column of blocks; risky ones are gold and say "asks you first". Every run is logged step by step with
+one Undo. Settings → Automations → "Do everything without asking me" is off at the start and asks twice.
+
+**2. The key code** — the one place that decides a risky step (`app/sidecar/automation/automation_app.py`):
+```python
+if s["step"] in A.ASKS:                                     # send, pay, delete, install, post
+    allowed = who == "auto" or (yes is not None and i in yes)  # your yes, or "Do everything" on
+    if not allowed:
+        log.append({..., "state": "asks"}); continue        # waits on the screen with Yes / No
+    if s["step"] not in CONNECTED:                          # e.g. Gmail sending not connected yet
+        log.append({..., "state": "not connected"}); continue  # said in the log, never pretended
+```
+
+**3. Safety.** A rule with an unknown step, a missing detail, a bad time or a risky step not marked "asks" is never
+saved. New automations start switched off. Risky steps are never done silently: until their connection is ready the log
+says "not connected yet: nothing was sent". Undo reverses done steps newest first, and says plainly when something
+already left the laptop. Two real bugs were found by the tests: a run that contained itself (it couldn't be sent back
+to the screen) and a name clash in the answer.
+
+**4. How it looks.** `docs/img/autos_dry_light_1280.png` (check it first), `autos_card_light_1280.png` (blocks, the
+run log, Undo), `autos_settings_dark_1280.png` (the switch, off at the start).
+```
+ your words ─▶ rule (AI) ─▶ check (code) ─▶ dry run (real dates) ─▶ save (off) ─▶ on
+ event / time ─▶ safe steps done ─▶ risky step: ask you ─┬─ yes ─▶ done (if connected)
+                                                         └─ no  ─▶ "not done (you said no)"
+ every run ─▶ log ─▶ Undo (newest first)
+```
+
+**5. Practice.** Make "every last working day at 16:00, note: send the monthly report". Read the dry run: which date
+is the last working day of January 2027?
+
+**6. New terms.**
+- automation / أوتوماتيك (حاجة بتشتغل لوحدها)
+- trigger (when) / المُحفّز (إمتى تشتغل)
+- dry run / تجربة على الناشف (من غير ما يعمل حاجة)
+- working day / يوم شغل
+- undo log / سجل التراجع

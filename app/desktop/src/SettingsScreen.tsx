@@ -2,6 +2,7 @@
 // (Off at the start), the saved searches on this laptop (R6) and the meaning model (R3). The search is
 // free and needs no key (the Brave key field is archived in archive/brave_search/).
 // Risky actions ask first: moving saved searches to the trash, downloading the meaning model.
+import { AutosSection } from "./AutoReminders";
 import { useEffect, useState } from "react";
 import { getWebSettings, meaningDownload, meaningPause, meaningView, savedInfo, savedTrash, setWebAuto, testerBack, testerCheck, testerInfo, testerRemoveKey, testerSetKey, testerUse, type MeaningRow, type SavedInfo, type TesterFound, type TesterInfo, type WebSettings } from "./chat";
 import { datesPlanFix, datesSetCalc, datesSetFix, datesSetLine, datesView, type DatesView, type FixChange } from "./chat";
@@ -106,6 +107,7 @@ export function SettingsScreen({ lang, onWizard }: { lang: Lang; onWizard?: () =
       <AttuneSection lang={lang} />
       <PhoneSection lang={lang} />
       <AddonsSection lang={lang} />
+      <AutosSection lang={lang} />
       <DatesSection lang={lang} />
       <TesterSection lang={lang} />
       <AboutSection lang={lang} onLicences={() => setLic(true)} />

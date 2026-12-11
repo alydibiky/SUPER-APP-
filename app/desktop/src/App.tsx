@@ -6,6 +6,8 @@ import { ChatScreen } from "./ChatScreen";
 import { ChatList } from "./ChatList";
 import { SettingsScreen } from "./SettingsScreen";
 import { LearnScreen } from "./LearnScreen";
+import { AutomationsScreen } from "./AutomationsScreen";
+import { AutoReminders } from "./AutoReminders";
 import { StudioScreen } from "./StudioScreen";
 import { Wizard } from "./Wizard";
 import { wizardView } from "./wizardData";
@@ -32,7 +34,7 @@ import { addEntry, realDeps, run, type Go } from "./organizer";
 import { localDigits, plural, t, times, type Key, type Lang } from "./i18n";
 
 type Theme = "system" | "light" | "dark";
-type Feature = "engine" | "models" | "skills" | "libraries" | "transcriber" | "pdf" | "design" | "learn" | "memory" | "corrections" | "strength" | "activity" | "support" | "settings";
+type Feature = "engine" | "models" | "skills" | "libraries" | "transcriber" | "pdf" | "design" | "learn" | "autos" | "memory" | "corrections" | "strength" | "activity" | "support" | "settings";
 type Place = "all" | "chat" | "assistants" | "adrighem" | "attune" | "study" | "life" | "ai";
 
 const PROJECTS: { id: Place; key: Key; ini: Key; color: string }[] = [
@@ -62,6 +64,7 @@ const I = {
   transcriber: <path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" />,
   pdf: <path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 15h6M9 18h4" />,
   design: <path d="M3 21h18M5 21V10h14v11M5 14h14M12 10v11M8 6l4-3 4 3" />,
+  autos: <path d="M13 2L4 14h7l-1 8 9-12h-7z" />,
   learn: <path d="M2 8l10-5 10 5-10 5zM6 10v5c3 2.5 9 2.5 12 0v-5M22 8v6" />,
   memory: <path d="M12 4a5 5 0 0 0-5 5c0 2 1 3 2 4v3h6v-3c1-1 2-2 2-4a5 5 0 0 0-5-5zM10 20h4" />,
   corrections: <path d="M5 5h10v14H5zM8 9h4M8 12h4M15 13l2 2 4-5" />,
@@ -240,6 +243,7 @@ export function App() {
 
   return (
     <div className="win">
+      <AutoReminders lang={lang} />
       {pal && <Palette lang={lang} onClose={() => setPal(false)} onGo={(g) => { setPal(false); goTo(g); }} onText={palText} />}
       {wiz !== null && <Wizard lang={lang} setLang={setLang} start={wiz} onClose={(chat) => { setWiz(null); if (chat) setPlace("chat"); }} />}
       <nav className="rail">
@@ -270,6 +274,7 @@ export function App() {
         <button className={"feat" + (place === "all" && feature === "pdf" ? " on" : "")} aria-current={place === "all" && feature === "pdf"} onClick={() => { setFeature("pdf"); setPlace("all"); }} data-testid="feat-pdf"><Icon d={I.pdf} />{t(lang, "feat.pdf")}</button>
         <button className={"feat" + (place === "all" && feature === "design" ? " on" : "")} aria-current={place === "all" && feature === "design"} onClick={() => { setFeature("design"); setPlace("all"); }} data-testid="feat-design"><Icon d={I.design} />{t(lang, "feat.design")}</button>
         <button className={"feat" + (place === "all" && feature === "learn" ? " on" : "")} aria-current={place === "all" && feature === "learn"} onClick={() => { setFeature("learn"); setPlace("all"); }} data-testid="feat-learn"><Icon d={I.learn} />{t(lang, "feat.learn")}</button>
+        <button className={"feat" + (place === "all" && feature === "autos" ? " on" : "")} aria-current={place === "all" && feature === "autos"} onClick={() => { setFeature("autos"); setPlace("all"); }} data-testid="feat-autos"><Icon d={I.autos} />{t(lang, "feat.autos")}</button>
         <button className={"feat" + (place === "all" && feature === "memory" ? " on" : "")} aria-current={place === "all" && feature === "memory"} onClick={() => { setFeature("memory"); setPlace("all"); }} data-testid="feat-memory"><Icon d={I.memory} />{t(lang, "feat.memory")}</button>
         <button className={"feat" + (place === "all" && feature === "corrections" ? " on" : "")} aria-current={place === "all" && feature === "corrections"} onClick={() => { setFeature("corrections"); setPlace("all"); }} data-testid="feat-corrections"><Icon d={I.corrections} />{t(lang, "feat.corrections")}</button>
         <button className={"feat" + (place === "all" && feature === "strength" ? " on" : "")} aria-current={place === "all" && feature === "strength"} onClick={() => { setFeature("strength"); setPlace("all"); }} data-testid="feat-strength"><Icon d={I.strength} />{t(lang, "feat.strength")}</button>
@@ -323,7 +328,9 @@ export function App() {
             <ActivityScreen lang={lang} />
 ) : place === "all" && feature === "support" ? (
             <SupportScreen lang={lang} onAsk={(text) => { setToChat((c) => ({ text, n: (c?.n ?? 0) + 1 })); setOrg(false); setPlace("chat"); }} />
-) : place === "all" && feature === "learn" ? (
+) : place === "all" && feature === "autos" ? (
+        <AutomationsScreen lang={lang} />
+      ) : place === "all" && feature === "learn" ? (
         <LearnScreen lang={lang} />
       ) : place === "all" && feature === "design" ? (
             <StudioScreen lang={lang} />
