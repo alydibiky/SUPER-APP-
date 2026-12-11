@@ -33,6 +33,8 @@ pub mod jais_engine;
 pub mod google;
 /// GG2: Gmail keys in Windows Credential Manager, the browser sign-in, the real mailbox.
 pub mod gmail_desk;
+/// Design studio (DS-U1–U7): the model's layout, saved designs, exports.
+pub mod studio;
 pub mod chat_exports;
 pub mod speaker_pack;
 pub mod ocr_pack;
@@ -1469,6 +1471,7 @@ pub fn run() {
             let secrets = gmail_desk::system_secrets();
             app.manage(connections::ConnDesk::start_with(data.as_ref().map(|d| d.join("connections.json")), Box::new(gmail_desk::GoogleKeys(secrets.clone()))));
             app.manage(Arc::new(gmail_desk::GmailDesk::new(data.clone().unwrap_or_default(), secrets)));
+            app.manage(studio::StudioDesk { dir: data.clone().unwrap_or_default().join("studio"), docs: docs_dir.clone() });
             // the Attune link (Ali's AT-U1…U6): rules, ask cards, what waits for the phone to pull
             app.manage(attune_link::AttuneDesk::open(data.as_ref().map(|d| d.join("attune.json"))));
             // Attune's questions answered by the laptop's model, one at a time, only while the engine is idle
@@ -1658,6 +1661,7 @@ pub fn run() {
             excel_folder::excel_view,
             excel_folder::excel_choose,
             excel_folder::excel_open,
+            studio::studio_list, studio::studio_save, studio::studio_load, studio::studio_export, studio::studio_ask,
             gmail_desk::gmail_view, gmail_desk::gmail_tick, gmail_desk::gmail_open, gmail_desk::gmail_save_client, gmail_desk::gmail_connect,
             connections::connections_sending,
             connections::connections_disconnect,
