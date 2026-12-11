@@ -6643,6 +6643,10 @@ own data); a plan with any path outside the folder is refused before anything mo
 copies match a content model, and a changed copy is never deleted. Honest note: the real Recycle Bin is Windows-only;
 here it was tested with a stand-in that writes the same "$I/$R" files Windows does — check once on the PX13.
 
+**Found by the Windows build:** the first rule refused any folder with "AppData" anywhere in its path, so on a
+Windows computer whose temporary folder lives in AppData even a normal test folder was refused. Now only the AppData
+(and hidden ".something") folder directly inside your user folder is refused; the test runs with real Windows paths.
+
 **4. How it looks.** `docs/img/files_groups_light_1280.png`, `files_plan_dark_1280.png`, `files_copies_light_390.png`.
 
 **5. Practice.** Organize a copy of your Downloads folder, then press Undo all and check every file is back.

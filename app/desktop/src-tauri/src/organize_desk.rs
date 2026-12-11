@@ -24,10 +24,13 @@ pub fn folder_problem(folder: &Path, home: &Path, app_data: &Path) -> Option<&'s
     if folder.parent().is_none() || s.trim_end_matches('/').len() <= 3 { return Some("a_whole_drive"); }
     let under = |base: &Path| { let b = base.to_string_lossy().replace('\\', "/").to_lowercase(); let b = b.trim_end_matches('/'); !b.is_empty() && (s == b || s.starts_with(&format!("{b}/"))) };
     if under(app_data) { return Some("the_apps_own_folder"); }
-    for bad in ["/windows", "/program files", "/program files (x86)", "/programdata", "/appdata", "/$recycle.bin", "/system volume information"] {
-        if s.contains(&format!("{bad}/")) || s.ends_with(bad) { return Some("a_system_folder"); }
-    }
-    if !under(home) || s.trim_end_matches('/') == home.to_string_lossy().replace('\\', "/").to_lowercase().trim_end_matches('/') { return Some("outside_your_folders"); }
+    let h = home.to_string_lossy().replace('\\', "/").to_lowercase();
+    let h = h.trim_end_matches('/');
+    if !under(home) || s.trim_end_matches('/') == h { return Some("outside_your_folders"); }
+    // inside Ali's own folder, the programs' hidden data (AppData, ".something") is never organized; everything else
+    // that is a system folder (Windows, Program Files, ProgramData, $Recycle.Bin) is outside his folder anyway
+    let first = s[h.len()..].trim_start_matches('/').split('/').next().unwrap_or("");
+    if first == "appdata" || first.starts_with('.') { return Some("a_system_folder"); }
     if !folder.is_dir() { return Some("no_such_folder"); }
     None
 }

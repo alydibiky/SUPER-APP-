@@ -8,31 +8,38 @@ use superapp_desktop_lib::organize_desk::{find_script, folder_problem, log_ok, O
 
 #[test]
 fn which_folders() {
-    let home = Path::new("/home/ali");
-    let data = Path::new("/home/ali/AppData/Roaming/SuperApp");
-    let t = std::env::temp_dir();
-    let _ = (home, data, t);
+    // real full paths on this computer (Windows: C:\…, elsewhere /…)
+    let root = std::env::temp_dir().join(format!("sa_org_which_{}", std::process::id()));
+    let home = root.join("home").join("ali");
+    let data = home.join("AppData").join("Roaming").join("SuperApp");
+    std::fs::create_dir_all(home.join("Downloads")).unwrap();
+    let drive = PathBuf::from(if cfg!(windows) { "C:\\" } else { "/" });
     for (p, want) in [
-        ("relative/path", Some("not_a_full_path")),
-        ("/", Some("a_whole_drive")),
-        ("/home/ali/../root", Some("not_a_full_path")),
-        ("/home/ali/AppData/Roaming/SuperApp/organizer", Some("the_apps_own_folder")),
-        ("/home/ali/AppData/Local/Temp", Some("a_system_folder")),
-        ("/home/ali", Some("outside_your_folders")),
-        ("/home/bob/Downloads", Some("outside_your_folders")),
-        ("/home/ali/Downloads/nope-not-here", Some("no_such_folder")),
-    ] { assert_eq!(folder_problem(Path::new(p), home, data), want, "{p}"); }
+        (PathBuf::from("relative/path"), Some("not_a_full_path")),
+        (drive, Some("a_whole_drive")),
+        (home.join("..").join("root"), Some("not_a_full_path")),
+        (data.join("organizer"), Some("the_apps_own_folder")),
+        (home.join("AppData").join("Local").join("Temp"), Some("a_system_folder")),
+        (home.join(".cache"), Some("a_system_folder")),
+        (home.clone(), Some("outside_your_folders")),
+        (root.join("home").join("bob").join("Downloads"), Some("outside_your_folders")),
+        (home.join("Downloads").join("nope-not-here"), Some("no_such_folder")),
+        (home.join("Downloads"), None),
+    ] { assert_eq!(folder_problem(&p, &home, &data), want, "{}", p.display()); }
     assert!(log_ok("org-1765000000000.json") && log_ok("del-1.json") && !log_ok("../x.json") && !log_ok("org-.json") && !log_ok("org-1.json.exe"));
+    let _ = std::fs::remove_dir_all(root);
 }
 
 /// The model: a folder is fine iff it is strictly inside home, not inside app data, and no part is a system folder.
 fn model(p: &str, home: &str, data: &str) -> bool {
+    let (p, home, data) = (p.replace('\\', "/").to_lowercase(), home.replace('\\', "/").to_lowercase(), data.replace('\\', "/").to_lowercase());
     let parts: Vec<&str> = p.split('/').filter(|x| !x.is_empty()).collect();
     let hs: Vec<&str> = home.split('/').filter(|x| !x.is_empty()).collect();
     let ds: Vec<&str> = data.split('/').filter(|x| !x.is_empty()).collect();
     if parts.iter().any(|x| *x == "..") || parts.len() <= hs.len() || parts[..hs.len()] != hs[..] { return false; }
     if parts.len() >= ds.len() && parts[..ds.len()] == ds[..] { return false; }
-    !parts.iter().any(|x| ["windows", "program files", "programdata", "appdata", "$recycle.bin"].contains(&x.to_lowercase().as_str()))
+    let first = parts[hs.len()].to_lowercase();
+    first != "appdata" && !first.starts_with('.')
 }
 
 #[test]
@@ -40,7 +47,7 @@ fn ten_thousand_folders_and_held_out() {
     let root = std::env::temp_dir().join(format!("sa_org_{}", std::process::id()));
     let home = root.join("home").join("ali");
     let data = home.join("AppData").join("Roaming").join("SuperApp");
-    let words = ["Downloads", "Documents", "Desktop", "AppData", "Windows", "Program Files", "ProgramData", "..", "Sokhna site", "2026", "$Recycle.Bin", "SuperApp", "Roaming"];
+    let words = ["Downloads", "Documents", "Desktop", "AppData", "Windows", "Program Files", "ProgramData", "..", "Sokhna site", "2026", "$Recycle.Bin", "SuperApp", "Roaming", ".config"];
     for (name, seed) in [("folders", 1u64), ("held-out", 777_777u64)] {
         let mut x = seed;
         let mut n = 0;
