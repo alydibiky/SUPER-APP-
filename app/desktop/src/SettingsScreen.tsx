@@ -4,6 +4,7 @@
 // Risky actions ask first: moving saved searches to the trash, downloading the meaning model.
 import { AutosSection } from "./AutoReminders";
 import { McpSection } from "./McpSection";
+import { PcSection } from "./PcSection";
 import { useEffect, useState } from "react";
 import { getWebSettings, meaningDownload, meaningPause, meaningView, savedInfo, savedTrash, setWebAuto, testerBack, testerCheck, testerInfo, testerRemoveKey, testerSetKey, testerUse, type MeaningRow, type SavedInfo, type TesterFound, type TesterInfo, type WebSettings } from "./chat";
 import { datesPlanFix, datesSetCalc, datesSetFix, datesSetLine, datesView, type DatesView, type FixChange } from "./chat";
@@ -105,6 +106,7 @@ export function SettingsScreen({ lang, onWizard }: { lang: Lang; onWizard?: () =
       <ShortcutSection lang={lang} />
       <ConnectionsSection lang={lang} />
       <McpSection lang={lang} />
+      <PcSection lang={lang} />
       <SpeechSection lang={lang} />
       <AttuneSection lang={lang} />
       <PhoneSection lang={lang} />

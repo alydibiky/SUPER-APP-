@@ -3,6 +3,7 @@
 
 pub mod chat;
 pub mod mcp_desk;
+pub mod pc_desk;
 pub mod pending_actions;
 pub mod organize_desk;
 pub mod chats;
@@ -1417,6 +1418,8 @@ pub fn run() {
             // MC1: outside tools through MCP (list in the app's data, keys in Windows Credential Manager)
             let mcp = Arc::new(mcp_desk::McpDesk::open(data.as_ref().map(|d| d.join("mcp.json")), Box::new(mcp_desk::WinKeys), mcp_desk::real_opener()));
             app.manage(mcp.clone());
+            // PC control (PC1–PC5, LC4): the plan, the first-time question, one OK through the gate, Stop
+            app.manage(Arc::new(pc_desk::PcDesk::open(data.as_ref().map(|d| d.join("pc_control.json")), pc_desk::Disk { root: None }, Box::new(pc_desk::ShellOpener))));
             // PA3: steps waiting for Ali's Yes (phone or laptop)
             let pending = Arc::new(pending_actions::PendingActions::open(data.as_ref().map(|d| d.join("waiting_actions.json"))));
             let recipe: Arc<dyn Fn() -> chat::ChatDesk + Send + Sync> = {
@@ -1699,7 +1702,7 @@ pub fn run() {
             excel_folder::excel_view,
             excel_folder::excel_choose,
             excel_folder::excel_open,
-            studio::studio_list, studio::studio_save, studio::studio_load, studio::studio_export, studio::studio_ask, studio::studio_materials, studio::studio_materials_save, studio::studio_export_image, learn_desk::learn, learn_desk::learn_ask, learn_desk::learn_read_photo, auto_desk::automations, auto_desk::auto_ask, ideas_desk::ideas_list, ideas_desk::ideas_add, ideas_desk::ideas_tags, ideas_desk::ideas_delete, ideas_desk::ideas_photo, ideas_desk::ideas_task, ideas_desk::ideas_suggest, food_desk::food, food_desk::food_ask, food_desk::food_look, screen_desk::screen_picture, screen_desk::screen_ask, screen_desk::screen_find, screen_desk::screen_again, screen_desk::screen_close, screen_desk::screen_start, mcp_desk::mcp_view, mcp_desk::mcp_add, mcp_desk::mcp_mode, mcp_desk::mcp_refresh, mcp_desk::mcp_remove, mcp_desk::mcp_stop, organize_desk::organize, organize_desk::organize_ask, organize_desk::organize_places, organize_desk::files_rows, organize_desk::files_set, pending_actions::actions_list, pending_actions::actions_answer,
+            studio::studio_list, studio::studio_save, studio::studio_load, studio::studio_export, studio::studio_ask, studio::studio_materials, studio::studio_materials_save, studio::studio_export_image, learn_desk::learn, learn_desk::learn_ask, learn_desk::learn_read_photo, auto_desk::automations, auto_desk::auto_ask, ideas_desk::ideas_list, ideas_desk::ideas_add, ideas_desk::ideas_tags, ideas_desk::ideas_delete, ideas_desk::ideas_photo, ideas_desk::ideas_task, ideas_desk::ideas_suggest, food_desk::food, food_desk::food_ask, food_desk::food_look, screen_desk::screen_picture, screen_desk::screen_ask, screen_desk::screen_find, screen_desk::screen_again, screen_desk::screen_close, screen_desk::screen_start, mcp_desk::mcp_view, mcp_desk::mcp_add, mcp_desk::mcp_mode, mcp_desk::mcp_refresh, mcp_desk::mcp_remove, mcp_desk::mcp_stop, organize_desk::organize, organize_desk::organize_ask, organize_desk::organize_places, organize_desk::files_rows, organize_desk::files_set, pending_actions::actions_list, pending_actions::actions_answer, pc_desk::pc_plan, pc_desk::pc_permit, pc_desk::pc_ok, pc_desk::pc_run, pc_desk::pc_job, pc_desk::pc_answer, pc_desk::pc_stop, pc_desk::pc_allowed, pc_desk::pc_forget,
             gmail_desk::gmail_view, gmail_desk::gmail_tick, gmail_desk::gmail_open, gmail_desk::gmail_save_client, gmail_desk::gmail_connect,
             connections::connections_sending,
             connections::connections_disconnect,

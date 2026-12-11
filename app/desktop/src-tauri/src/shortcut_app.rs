@@ -14,6 +14,8 @@ use crate::shortcut::{Keys, Registrar, ShortcutDesk, ShortcutView};
 pub const ASK: &str = "ask";
 /// The screen helper's keys (SC1).
 pub const SCREEN_KEYS: &str = "ctrl+shift+space";
+/// PC4: PC control stops at once on Ctrl+Alt+Backspace.
+pub const STOP_KEYS: &str = "ctrl+alt+backspace";
 
 /// The real Registrar: Windows' global shortcut. Err = another program already holds the keys.
 struct Plugin(AppHandle);
@@ -32,7 +34,9 @@ pub fn plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
         .with_handler(|app, sc, ev| {
             if ev.state == ShortcutState::Pressed {
                 // SC1: Ctrl+Shift+Space = the screen helper; any other of the app's keys = the ask box
-                if SCREEN_KEYS.parse::<tauri_plugin_global_shortcut::Shortcut>().ok().as_ref() == Some(sc) { crate::screen_desk::start(app); } else { toggle(app); }
+                if SCREEN_KEYS.parse::<tauri_plugin_global_shortcut::Shortcut>().ok().as_ref() == Some(sc) { crate::screen_desk::start(app); }
+                else if STOP_KEYS.parse::<tauri_plugin_global_shortcut::Shortcut>().ok().as_ref() == Some(sc) { use tauri::Manager; if let Some(d) = app.try_state::<std::sync::Arc<crate::pc_desk::PcDesk>>() { d.press_stop(); } }
+                else { toggle(app); }
             }
         })
         .build()
@@ -58,7 +62,11 @@ pub fn setup(app: &tauri::App, recipe: Arc<dyn Fn() -> crate::chat::ChatDesk + S
     app.manage(crate::screen_desk::Shot::default());
     let _ = WebviewWindowBuilder::new(app, crate::screen_desk::WINDOW, WebviewUrl::App("index.html".into()))
         .title("Super App · Screen helper").decorations(false).always_on_top(true).skip_taskbar(true).maximized(true).visible(false).build();
+    // PC4: the red Stop that stays on top of every app while PC control works (shown only during a job)
+    let _ = WebviewWindowBuilder::new(app, crate::pc_desk::STOP_WINDOW, WebviewUrl::App("index.html".into()))
+        .title("Super App · Stop").decorations(false).always_on_top(true).skip_taskbar(true).resizable(false).inner_size(150.0, 56.0).position(16.0, 16.0).visible(false).build();
     let _ = app.global_shortcut().register(SCREEN_KEYS);
+    let _ = app.global_shortcut().register(STOP_KEYS);
     let desk = ShortcutDesk::start(data.map(|d| d.join("shortcut.json")), Box::new(Plugin(app.handle().clone())));
     app.manage(desk);
     app.manage(TrayLine(Mutex::new(None)));

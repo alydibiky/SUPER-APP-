@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window and the small ask box (Ctrl+Alt+Space) may use Tauri's basic features only. No file, shell or network access is given to the screens.",
-  "windows": ["main", "ask"],
+  "description": "The main window, the small ask box (Ctrl+Alt+Space), the screen helper (Ctrl+Shift+Space) and PC control's red Stop window may use Tauri's basic features only. No file, shell or network access is given to the screens.",
+  "windows": ["main", "ask", "screen", "pcstop"],
   "permissions": ["core:default"]
 }

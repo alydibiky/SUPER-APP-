@@ -6721,3 +6721,36 @@ stayed inside a project name; it is now removed by the same cleaner the safety g
 - metadata / بيانات عن الملف (مش جوّاه)
 - board view / عرض لوحة (أعمدة)
 - gallery / معرض
+
+## Lesson 156 — The app works on your PC, and you can always stop it (التطبيق بيشتغل على جهازك، وتقدر توقفه في أي لحظة)
+
+**1. What we built and why.** Like a careful assistant at your desk: you say "rename the Sokhna photos by date and put
+them in a Photos folder", it writes the whole plan on paper first (every rename), asks before touching a folder or
+app it hasn't used ("Always / Just this job / No"), and only after your one "Do it" it works, ticking ✓ each line. A
+step that installs or changes settings still asks on its own. Stop it three ways: the red Stop (it stays on top of
+every app), Ctrl+Alt+Backspace, or push the mouse into the top-left corner.
+
+**2. The key code** — every step goes through the one safety gate, and a No always wins (`pc_desk.rs`):
+```rust
+for s in &job.steps {                       // Ali said No to a folder: the whole plan is refused, even inside an allowed one
+    if let Some(f) = s.folders().into_iter().find(|f| inside(f, &job.no_folders)) { return Err(format!("you said No to {f}")); }
+}
+let (covered, asks_alone) = gate.press_plan(&steps)?;   // LC4: one OK covers the ordinary steps, once each
+// while running: if Stop → nothing more; else gate.may_run(step) → do it (never over a file) → ✓
+```
+
+**3. Safety.** Nothing is deleted here; a rename or move never writes over a file (a taken name stops that step). The
+action gate decides everything (PC5): passwords and payments refused, a folder or app not allowed is refused. Tests on
+a real disk standing in for C:\ (10,000 jobs + held-out, 63 % different) found two real bugs: a No inside an allowed
+folder was ignored, and (while adding the Stop window) the screen helper's window was missing from the app's window
+permissions, so on the real PC its own buttons could not reach the app. Both fixed, each with a test. Honest note:
+typing into other apps is not built yet, and the corner stop and the Stop window can only be tried on Windows.
+
+**4. How it looks.** `docs/img/pc_plan_light_1280.png`, `pc_running_dark_1280.png`.
+
+**5. Practice.** Copy three photos into a test folder and ask PC control to rename them by date; press Stop in the middle.
+
+**6. New terms.**
+- plan / خطة
+- always on top / فوق كل البرامج
+- permission (capability) / صلاحية
