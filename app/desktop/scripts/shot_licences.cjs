@@ -9,6 +9,9 @@ const browser = await chromium.launch();
 let problems = 0;
 const fail = (m) => { problems++; console.error(m); };
 const clean = (s) => s.replace(/\s+/g, " ").trim();
+// counts come from the real list the app shows (they grow when a part is added), never typed in by hand
+const LIC = require("../public/licences.json").parts;
+const N = (k) => LIC.filter((p) => p.kind === k).length;
 const sideways = async (page, tag) => { if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) fail(`${tag}: scrolls sideways`); };
 const open = async (scheme, width, q, feat) => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2, colorScheme: scheme });
@@ -28,20 +31,20 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   await about.scrollIntoViewIfNeeded();
   await page.waitForTimeout(300);
   const at = clean(await about.innerText());
-  if (!/Super App 0\.1\.0 · made for Ali/.test(at) || !/Open-source licences \(444\)/.test(at)) fail(`${tag}: about ${at}`);
+  if (!/Super App 0\.1\.0 · made for Ali/.test(at) || !at.includes(`Open-source licences (${LIC.length})`)) fail(`${tag}: about ${at}`);
   await about.screenshot({ path: `${out}/about_${tag}.png` });
   await page.getByTestId("lic-open").click();
   await page.getByTestId("licences").waitFor();
   const heads = await page.locator(".lichead").allInnerTexts();
-  if (clean(heads.join(" | ")) !== "▸ AI engine 1 | ▸ Screens 6 | ▸ Python helpers 15 | ▸ App (Rust) 422") fail(`${tag}: groups ${heads.join(" | ")}`);
+  if (clean(heads.join(" | ")) !== `▸ AI engine ${N("engine")} | ▸ Screens ${N("screen")} | ▸ Python helpers ${N("python")} | ▸ Skills (Claude format) ${N("skills")} | ▸ App (Rust) ${N("rust")}`) fail(`${tag}: groups ${heads.join(" | ")}`);
   if (await page.locator(".licrow").count()) fail(`${tag}: a group is open before pressing`);
   await page.locator(".lichead", { hasText: "Python helpers" }).click();
-  if ((await page.locator(".licrow").count()) !== 15) fail(`${tag}: python group rows`);
+  if ((await page.locator(".licrow").count()) !== N("python")) fail(`${tag}: python group rows`);
   await sideways(page, tag + " list");
   await page.screenshot({ path: `${out}/licences_list_${tag}.png` });
   await page.getByTestId("lic-search").fill("  SHORT‏cut ");
   const found = clean(await page.getByTestId("licences").innerText());
-  if (!found.includes("tauri-plugin-global-shortcut") || !found.includes("1 of 422") || !found.includes("1 part found")) fail(`${tag}: search ${found}`);
+  if (!found.includes("tauri-plugin-global-shortcut") || !found.includes(`1 of ${N("rust")}`) || !found.includes("1 part found")) fail(`${tag}: search ${found}`);
   if ((await page.locator(".licgroup").count()) !== 1) fail(`${tag}: groups with no match shown`);
   if ((await page.locator(".lic mark").count()) < 1) fail(`${tag}: no highlight`);
   await page.screenshot({ path: `${out}/licences_search_${tag}.png` });

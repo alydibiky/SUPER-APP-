@@ -27,7 +27,7 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   if (two !== "🔀 Step 2: Jais-3 writes it in Egyptian Arabic · switched in 6.1 s") fail(`${tag}: step 2: ${two}`);
   const work = clean(await turn.getByTestId("chat-work").innerText());
   if (!work.includes("Total 9,834.23") || !work.includes("8,850.80") || /RESULT:/.test(work)) fail(`${tag}: work: ${work}`);
-  const ans = clean(await turn.locator(".ans > p.pre").last().innerText());
+  const ans = clean(await turn.getByTestId("md-answer").last().innerText());
   if (!ans.includes("٩٬٨٣٤٫٢٣") || !ans.includes("٨٬٨٥٠٫٨٠")) fail(`${tag}: answer: ${ans}`);
   if (await turn.getByTestId("chat-route").count()) fail(`${tag}: one-model line too`);
   if (/loaded in|switched in/.test(clean(await turn.getByTestId("chat-meta").innerText()))) fail(`${tag}: switch time said twice`);

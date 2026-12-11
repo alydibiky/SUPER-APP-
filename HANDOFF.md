@@ -31,7 +31,10 @@ Keep each entry short. A new session should know where to start within one minut
   Claude Duet options page (DW/DS/DA/DQ/DL, 17 options): https://claude.ai/artifact/SvpkxQBNiyKUz9RVPaLhTX
 - **Not done / blocked:** Duet build waits for Ali's picks. Still approved and open: daily agent LC1–LC3 (in-app
   browser sign-in), typing into other apps (PC control), self-improving app LC5/SI, video VI1, RR4 Blender (PX13).
-  5 old shot scripts still fail the same way on main (shot_t2, shot_r7, shot_js3, shot_library, shot_licences).
+  Old shot scripts: shot_t2, shot_library, shot_licences fixed (stale selector / sample from the OCR pack / counts now read
+  from licences.json). Still failing: shot_r7 (Deep now always runs a fresh plan, so no "saved … ago" + Search again;
+  Arabic Settings shows Western digits since English-first lines) — check against Ali's R7 picks before changing
+  the app or the check; shot_js3 (feat-settings never becomes clickable, not looked into yet).
   The (70) "Open" line about studioCut was not updated by the last session's sed: it is solved (see above).
 - **Waiting on Ali:** picks on the Duet page; which library skills to switch on (recommended: frontend-design,
   humanizer, security-audit, diagram-design).

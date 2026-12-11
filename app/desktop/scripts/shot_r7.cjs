@@ -33,7 +33,8 @@ for (const lang of ["en", "ar"]) {
     if ((await page.getByTestId("depth-deep").getAttribute("aria-pressed")) !== "true") bad(`${lang}: Deep not pressed`);
     await page.getByTestId("chat-input").fill(q);
     await page.getByTestId("chat-input").press("Enter");
-    await page.getByTestId("web-search").last().click();
+    // Deep now shows its plan first (edit, then Start) instead of the search card
+    await page.getByTestId("plan-start").last().click();
     await page.getByTestId("web-searching").waitFor();
     const t2 = await page.getByTestId("web-searching").innerText();
     if (!/Deep \(your pick\)|عميق \(اختيارك\)/.test(t2)) bad(`${lang}: Deep pick not shown: ${t2}`);

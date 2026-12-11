@@ -96,9 +96,12 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   const items = await page.getByTestId("lib-item").allInnerTexts();
   if (items.length !== 5) fail(`${tag}: ${items.length} libraries`);
   await page.getByTestId("lib-item").nth(2).click();
-  if ((await page.getByTestId("lib-book").count()) !== 3) fail(`${tag}: ${await page.getByTestId("lib-book").count()} books`);
+  // 4 books since the OCR pack (Lesson 76): picture pages are read now, and a scanned manual was added to the sample
+  if ((await page.getByTestId("lib-book").count()) !== 4) fail(`${tag}: ${await page.getByTestId("lib-book").count()} books`);
   const b2 = clean(await page.getByTestId("lib-book").nth(1).innerText());
-  if (!b2.includes("Rigging and Lifting Handbook") || !b2.includes("310 pages") || !b2.includes("14 are pictures")) fail(`${tag}: book row: ${b2}`);
+  if (!b2.includes("Rigging and Lifting Handbook") || !b2.includes("310 pages") || b2.includes("are pictures")) fail(`${tag}: book row: ${b2}`);
+  const scan = clean((await page.getByTestId("lib-book").allInnerTexts()).find((t) => t.includes("LTM 1100 service manual")) ?? "");
+  if (!scan.includes("46 pages") || !scan.includes("46 scanned pictures") || !scan.includes("Not searchable yet")) fail(`${tag}: scan row: ${scan}`);
   await page.getByTestId("lib-remove").nth(1).click();
   const rm = clean(await page.getByTestId("lib-remove-ask").innerText());
   if (!rm.includes("Rigging and Lifting Handbook") || !rm.includes("Crane manuals")) fail(`${tag}: remove ask: ${rm}`);
