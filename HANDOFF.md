@@ -15,6 +15,27 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-11 (63) — Design studio built (kitchen), real materials + render shown for Ali's pick
+- **Done (Ali: DS-OK, LN-OK, AU-OK; "ok continue with that order"):**
+  - Studio engine `src/studio/` (units, nest, layout, scene, ai, bridge) + screen `StudioScreen.tsx` (sidebar Design):
+    plan + three.js 3D, say it (3 checked tries), units edit/drag, materials, cutting list + hardware + CSV export,
+    sheets drawn. Laptop side `studio.rs` (save/load/list/export). Corner rule made exact (a real clash the test found).
+  - Tests: studioCut / studioLayout / studioScene / studioTextures (vitest), `studio_desk.rs` (20,000 export names; fixed
+    "../...CSV" losing .csv). Generators 10k + held-out, 0 wrong. `shot_studio.cjs` light/dark × 1280/390 OK.
+    Full run: desktop 358/0, engine 212/0, phonelink 33/0, vitest 462 passed / 4 skipped, tsc ok, licences 465 / 0 unsafe.
+  - Real-look materials (`textures.ts`) + path-traced render (`render.ts`, three-gpu-pathtracer 0.0.28 MIT) — built and
+    used for the options page, **not on the screen yet** (waiting for Ali's picks).
+  - Windows build 48671971445 (main 5611c54) green; installer artifact 16470823978.
+- **Not done:** render button on the screen; home map (DS-U1 note); Learn X2; Automations; X4/X5/X7/X8.
+- **Open question (honest):** studioCut's 2,500 sample failed once in a full parallel run; not seen again in 10 re-runs
+  and a scan of all 10,000 windows (25 M kitchens) is clean. If it comes back, keep the printed seed.
+- **Waiting on Ali:** picks on https://claude.ai/artifact/Ur4mWxS8PaX55Re9BAKE2D (RM1–RM4, RR1–RR4).
+  His DS-U1 note asks for an AutoCAD-like whole-home plan, whole-room renders, everything clickable/editable → needs
+  its own options page (next).
+- **Next step:** home-map options page (rooms, walls, doors, windows, furniture of every kind; plan + 3D + render),
+  then Learn X2 screen (LN-U1–U6).
+- **Lesson:** Lesson 137 — A kitchen drawn by the AI, measured by code.
+
 ### 2026-12-10 (62) — Gmail sign-in (GG2), phone share destinations (SH2), Attune cards on the phone (PQ2)
 - **Done (Ali: SH2 · PQ2 · GG2, then "Ok build like that"):**
   - GG2: `google.rs` (PKCE + 127.0.0.1 sign-in, exact-permission check, Gmail reading; generators 10k + held-out, 0 wrong,

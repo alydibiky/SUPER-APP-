@@ -6025,3 +6025,53 @@ skipping Fridays and Saturdays. (Answers: 14,250.00 EGP; Wednesday 2026-12-23.)
    copies no longer agree? Put it back.
 6. **Terms:** destination / المكان اللي رايحله · notification / إشعار · biometric unlock / فتح ببصمة الصباع ·
    lock screen / شاشة القفل · generator / مولّد حالات عشوائية.
+
+## Lesson 137 — A kitchen drawn by the AI, measured by code (مطبخ بيرسمه الذكاء الاصطناعي وبيقيسه الكود)
+
+**1. What we built and why.** Think of a carpenter's apprentice and a tape measure. The apprentice (the AI) hears
+"L-shaped kitchen 3.2 × 2.4 m with an island" and proposes where the units go. The tape measure (our code) checks every
+millimetre before you see it: does each wall really fit? Do two units bump into each other in the corner? If not, the
+exact problem goes back to the apprentice ("past the wall end by 5 mm") and it tries again, up to 3 times.
+Then the code, not the AI, turns each unit into the boards to cut (sides, base, shelves, doors, back), packs them onto
+2440 × 1220 sheets with the saw's width between them, never turning wood grain, and counts hinges, runners and legs.
+Real screen: Design in the sidebar → the plan from above beside a 3D view you can turn → Units / Materials / Cutting
+list / Sheets tabs → Export (Excel CSV).
+
+**2. The key code** — the corner rule (`src/studio/layout.ts`), fixed this session after the test found a real clash:
+```ts
+export function cornerOf(d: Design, floor: boolean, depth = 560): number {
+  // every wall-A unit of the same level that starts within this unit's depth of the corner
+  const into = d.placed.filter((p) => p.wall === "A" && atLevel(p.unit, floor) && p.at < depth);
+  return into.length ? Math.max(...into.map((p) => p.unit.d)) : 0; // start past the deepest one
+}
+const startOnB = (d: Design, u: Unit) =>      // a tall unit stands at both levels, so it checks both
+  Math.max(atLevel(u, true) ? cornerOf(d, true, u.d) : 0, atLevel(u, false) ? cornerOf(d, false, u.d) : 0);
+```
+- Two units in the corner touch only when **each** reaches into the other's depth; before, only the unit standing
+  exactly at 0 was checked, so a tall unit at 300 mm went through a sink on the other wall (seed 38 of the test).
+
+**3. Safety.** The AI never decides a number you will cut: its answer is a small JSON plan that code checks
+(`fromAi`), and anything wrong is refused with the reason. Designs are saved only in the app's own folder under a safe
+id; an export goes only to Documents/Super App/Design, only as csv/svg/json/txt, never over an existing file. A test of
+20,000 tricky names (`../`, Windows names like CON, invisible direction marks, Arabic, emoji) found that "../...CSV"
+lost its ".csv" after cleaning; now the allowed type is always kept. Nothing is sent anywhere: the layout comes from the
+laptop's own model.
+
+**4. How it looks.** `docs/img/studio_light_1280.png` (plan + 3D), `studio_cut_light_390.png` (cutting list on a phone
+width), `studio_sheet_dark_1280.png` (a sheet drawn), and a first photo-like render made by the new code:
+`docs/img/studio_render_walnut.jpg`.
+```
+ say it ─▶ AI plan (JSON) ─▶ code checks every mm ─┬─ ok ─▶ plan + 3D + boards + sheets + hardware
+                ▲                                  └─ problem ("past the wall end by 5 mm") ─┘ (max 3 tries)
+```
+
+**5. Practice.** In the studio, set wall A to 3195 mm. Which unit gets the warning, and by how many millimetres? Then
+drag one 600 base unit to wall B and check the free-wall line again.
+
+**6. New terms.**
+- layout / توزيع (الوحدات على الحيطة)
+- cutting list / قايمة التقطيع
+- kerf (saw width) / عرض سلاح المنشار
+- grain / اتجاه عروق الخشب
+- oracle (an independent checker in a test) / مرجع مستقل بيتأكد من الإجابة
+- path tracing / تتبّع مسار الضوء (رسم صورة كأنها متصوّرة)
