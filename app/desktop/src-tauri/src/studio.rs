@@ -13,7 +13,7 @@ use std::sync::atomic::AtomicBool;
 pub fn valid_id(id: &str) -> bool { !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') }
 
 /// What an export may be: the cutting list and drawings as text, and a rendered picture (PNG, checked by its first bytes).
-pub const EXPORT_TYPES: [&str; 5] = ["csv", "svg", "json", "txt", "png"];
+pub const EXPORT_TYPES: [&str; 7] = ["csv", "svg", "json", "txt", "png", "pdf", "dxf"];
 /// Ali's own materials (RM1): at most this many, and this many bytes in all (each photo is shrunk by the screen first).
 pub const MATERIALS_MAX: usize = 200;
 pub const MATERIALS_BYTES: usize = 8_000_000;
@@ -61,6 +61,9 @@ impl StudioDesk {
         let ext = Path::new(name).extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
         if !EXPORT_TYPES.contains(&ext.as_str()) { return Err("not_allowed".into()); }
         if ext == "png" && !bytes.starts_with(b"\x89PNG\r\n\x1a\n") { return Err("not_a_png".into()); }
+        // HD1 drawings: a real PDF / DXF only (made by home/drawings.ts), never anything else under that name
+        if ext == "pdf" && !(bytes.starts_with(b"%PDF-1.") && bytes.trim_ascii_end().ends_with(b"%%EOF")) { return Err("not_a_pdf".into()); }
+        if ext == "dxf" && !(bytes.starts_with(b"0\r\nSECTION") && bytes.trim_ascii_end().ends_with(b"EOF")) { return Err("not_a_dxf".into()); }
         let dir = self.docs.join("Design");
         let mut clean = crate::phone_inbox::safe_name(name, &format!("design.{ext}"));
         // cleaning can eat the ending ("../...CSV" → "CSV"): the file always keeps its allowed type

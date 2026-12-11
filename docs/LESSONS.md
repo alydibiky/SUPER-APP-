@@ -6553,3 +6553,37 @@ quality and time must be measured on the PX13.
 - render / تصيير (صورة واقعية من الكمبيوتر)
 - path tracing / تتبّع مسار الضوء
 - pass (sample) / لفّة حساب
+
+## Lesson 151 — Drawings an engineer can open (رسومات يفتحها المهندس)
+
+**1. What we built and why.** Like the drawings an architect hands to a contractor (step 5, HD1). "Save PDF" makes an
+A3 file: page 1 the plan at a standard scale (1:50 for the example) with every wall's length and the room table
+(sizes, areas, total 120.00 m²); page 2 every wall seen from the front with its doors and windows. "Save DXF" makes a
+file AutoCAD opens, on layers WALLS, DOORS, WINDOWS, DIMENSIONS, ROOMS, ELEVATIONS.
+
+**2. The key code** — the PDF is written by the app itself, with an exact table of where each part starts (`drawings.ts`):
+```ts
+let out = "%PDF-1.4\n";
+const offs: number[] = [];
+objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });  // remember each start
+const xref = out.length;                                                                    // the table of starts
+out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("");
+out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+```
+
+**3. Safety.** The laptop saves only a real PDF (starts "%PDF-1.", ends "%%EOF") or DXF under those names, in
+Documents/Super App/Design, never overwriting. 10,000 random homes (+ held-out) are read back: every wall face, cap,
+window line and door swing is where a separate model says; the PDF's table of starts is exact. The test caught two
+real faults: the title overlapped the drawing, and with many walls the "walls from the front" page ran off the paper.
+Note: the PDF's built-in font has no Arabic letters, so an Arabic room name shows as "?" in the PDF (it is right in
+the DXF and on screen); an Arabic font in the PDF is a later step.
+
+**4. How it looks.** `docs/img/home_drawing_plan.png`, `home_drawing_walls.png`.
+
+**5. Practice.** Save the DXF and open it in AutoCAD (or any free DXF viewer); turn off the ROOMS layer.
+
+**6. New terms.**
+- scale 1:50 / مقياس رسم ١:٥٠ (١ سم على الورق = ٥٠ سم في الحقيقة)
+- elevation / واجهة (الحيطة من قدام)
+- layer / طبقة
+- DXF / صيغة رسم أوتوكاد

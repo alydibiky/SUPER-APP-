@@ -106,6 +106,12 @@ fn render_pictures_must_be_png() {
     assert_eq!(p.extension().unwrap(), "png");
     assert_eq!(d.export("Kitchen render.png", b"<html>not a picture").unwrap_err(), "not_a_png");
     assert_eq!(d.export("x.PNG", b"GIF89a").unwrap_err(), "not_a_png");
+    // HD1: the home's drawings: a real PDF / DXF only
+    assert_eq!(d.export("Home plan.pdf", b"<script>").unwrap_err(), "not_a_pdf");
+    assert_eq!(d.export("Home plan.pdf", b"%PDF-1.4\n1 0 obj").unwrap_err(), "not_a_pdf", "cut off");
+    assert!(d.export("Home plan.pdf", b"%PDF-1.4\n...\n%%EOF\n").unwrap().ends_with("Home plan.pdf"));
+    assert_eq!(d.export("Home plan.dxf", b"MZ\x90").unwrap_err(), "not_a_dxf");
+    assert!(d.export("Home plan.DXF", b"0\r\nSECTION\r\n2\r\nENTITIES\r\n0\r\nENDSEC\r\n0\r\nEOF\r\n").is_ok());
     let p2 = d.export("Kitchen render.png", &png).unwrap();
     assert_ne!(p, p2, "never over the first picture");
 }

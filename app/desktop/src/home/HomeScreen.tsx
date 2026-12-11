@@ -3,7 +3,8 @@
 // change it in the panel, Undo, Delete asks. Every number comes from plan.ts (tested).
 import { useMemo, useRef, useState } from "react";
 import { t, type Lang } from "../i18n";
-import { studioSave } from "../studio/bridge";
+import { studioExport, studioSave } from "../studio/bridge";
+import { homeDxf, homePdf } from "./drawings";
 import { nest } from "../studio/nest";
 import { allMaterials, material } from "../studio/units";
 import { Home3D, type View } from "./Home3D";
@@ -145,6 +146,8 @@ export function HomeScreen({ lang }: { lang: Lang }) {
           {(["plan", "3d", "dollhouse", "walk"] as const).map((x) => <button key={x} role="radio" aria-checked={view === x} className={view === x ? "on" : ""} onClick={() => { setView(x); setMsg(""); }} data-testid={"hm-view-" + x}>{t(lang, `hm.v.${x}` as const)}</button>)}
         </div>
         <button className="ghost" disabled={!past.length} onClick={undo} data-testid="hm-undo">↶ {t(lang, "hm.undo")}</button>
+        <button className="ghost" onClick={async () => { const { pdf, scalePlan } = homePdf(h); setMsg(t(lang, "hm.savedPdf", { f: await studioExport(`${h.title || "Home"} drawings.pdf`, pdf), s: scalePlan })); }} data-testid="hm-pdf">{t(lang, "hm.pdf")}</button>
+        <button className="ghost" onClick={async () => setMsg(t(lang, "hm.savedDxf", { f: await studioExport(`${h.title || "Home"} plan.dxf`, homeDxf(h)) }))} data-testid="hm-dxf">{t(lang, "hm.dxf")}</button>
         <button className="ghost" onClick={async () => { await studioSave("home-" + (h.title || "home").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40), h); setMsg(t(lang, "st.saved")); }} data-testid="hm-save">{t(lang, "st.save")}</button>
       </div>
       {msg && <p className="small cn-note" role="status" data-testid="hm-msg">{msg}</p>}
