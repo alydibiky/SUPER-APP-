@@ -8,7 +8,7 @@ use superapp_desktop_lib::code_tool;
 fn an_rfq_rule_end_to_end() {
     let dir = std::env::temp_dir().join(format!("sa_auto_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    let d = AutoDesk { python: code_tool::python(), script: find_script(None).unwrap(), file: dir.join("automations.json"), lock: Default::default(), docs: dir.join("docs") };
+    let d = AutoDesk { python: code_tool::python_for_tests(), script: find_script(None).unwrap(), file: dir.join("automations.json"), lock: Default::default(), docs: dir.join("docs") };
     let rule = json!({ "name": "RFQ", "when": { "on": "email", "from_has": ["@deltasteel"], "subject_has": ["RFQ"] },
         "do": [{ "step": "add_to_board", "board": "RFQs" }, { "step": "remind", "in": "2 working days", "text": "Reply" },
                { "step": "send_email", "to": "samir@example.com", "asks_ali": true }] });

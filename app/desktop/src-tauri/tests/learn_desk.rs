@@ -8,7 +8,7 @@ use superapp_desktop_lib::learn_desk::{find_script, LearnDesk, CMDS, LOCAL_CMDS}
 fn desk(tag: &str) -> LearnDesk {
     let dir = std::env::temp_dir().join(format!("sa_learn_{tag}_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    LearnDesk { python: code_tool::python(), script: find_script(None).expect("learn_app.py"), dir }
+    LearnDesk { python: code_tool::python_for_tests(), script: find_script(None).expect("learn_app.py"), dir }
 }
 const NOW: &str = "2026-12-11T07:00:00+00:00";
 
