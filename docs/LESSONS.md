@@ -6492,3 +6492,36 @@ own example's sofa standing in the door's swing, and my wrong hinge count (the T
 - footprint / المساحة اللي القطعة واخداها على الأرض
 - door swing / مساحة فتح الباب
 - cutting list / قايمة التقطيع
+
+## Lesson 149 — Walk into the plan (ادخل جوّه الرسمة)
+
+**1. What we built and why.** Like turning a paper plan into a cardboard model you can look into (step 3). The same
+plan now shows as **3D** (turn it with the mouse), **Dollhouse** (from above with no roof; click a room to fly in)
+and **Walk** (eye height 1.6 m; W A S D to walk, drag to look). Click a door to open it; a door that would hit
+furniture stays shut and says what is in the way.
+
+**2. The key code** — a wall stands up from the plan with exact holes for its doors and windows (`home3d.ts`):
+```ts
+for (const o of [...os].sort((a, b) => a.at - b.at)) {
+  if (o.at > s) out.push([s, o.at, 0, H]);                           // full-height wall up to the opening
+  if (o.sill > 0) out.push([s0, s1, 0, Math.min(H, o.sill)]);       // under a window
+  if (o.sill + o.h < H) out.push([s0, s1, o.sill + o.h, H]);        // above the door / window
+  s = Math.max(s, o.at + o.w);
+}
+if (s < L) out.push([s, L, 0, H]);                                   // the rest of the wall
+```
+
+**3. Safety.** Nothing here changes Ali's data; it only draws. 10,000 random homes (+ held-out) are checked against
+separate models: the wall pieces cover each wall exactly minus its holes (whole mm²), each door leaf is the door's
+width and turns to its own side, floors add up to each room's area, and where you may stand matches: 0 wrong, 87 %
+different. The test found a real edge case: touching the END of a wall stopped you, touching its side didn't.
+
+**4. How it looks.** `docs/img/home_3d_light_1280.png`, `home_dollhouse_light_390.png`, `home_walk_light_1280.png`.
+
+**5. Practice.** Put the wardrobe in front of Bedroom 1's door on the plan, then try to open that door in 3D.
+
+**6. New terms.**
+- 3D model / مجسّم
+- dollhouse view / منظر بيت العروسة (من فوق من غير سقف)
+- hinge / مفصلة
+- collision / تصادم (الحيطة بتوقفك)

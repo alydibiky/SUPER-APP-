@@ -6,6 +6,7 @@ import { t, type Lang } from "../i18n";
 import { studioSave } from "../studio/bridge";
 import { nest } from "../studio/nest";
 import { allMaterials, material } from "../studio/units";
+import { Home3D, type View } from "./Home3D";
 import { BOARD, BOUGHT, exampleFurniture, footprint, homeCut, homeFurnProblems, isBoard, LIMITS, newFurn, type Furn, type FurnKind } from "./furniture";
 import { areaMm2, exampleHome, inside, wallsOf, homeProblems, len, m2, snap, totalArea, typed, type Home, type Opening, type Pt, type Room, type Wall } from "./plan";
 
@@ -25,6 +26,7 @@ function along(w: Wall, q: Pt, near = 250): number | null {
 export function HomeScreen({ lang }: { lang: Lang }) {
   const [h, setH] = useState<Home>(() => ({ ...exampleHome(), furniture: exampleFurniture() }));
   const [fk, setFk] = useState<FurnKind>("wardrobe");
+  const [view, setView] = useState<"plan" | View>("plan");
   const [past, setPast] = useState<Home[]>([]);
   const [tool, setTool] = useState<Tool>("select");
   const [sel, setSel] = useState<Sel>(null);
@@ -136,6 +138,9 @@ export function HomeScreen({ lang }: { lang: Lang }) {
           <label className="small mono">{t(lang, "hm.length")} <input value={lenText} onChange={(e) => setLenText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") typedLen(); if (e.key === "Escape") setPts([]); }} inputMode="numeric" placeholder="4500" data-testid="hm-len" /> ↵</label>
         )}
         <span className="grow" />
+        <div className="st-seg" role="radiogroup" aria-label={t(lang, "hm.views")}>
+          {(["plan", "3d", "dollhouse", "walk"] as const).map((x) => <button key={x} role="radio" aria-checked={view === x} className={view === x ? "on" : ""} onClick={() => { setView(x); setMsg(""); }} data-testid={"hm-view-" + x}>{t(lang, `hm.v.${x}` as const)}</button>)}
+        </div>
         <button className="ghost" disabled={!past.length} onClick={undo} data-testid="hm-undo">↶ {t(lang, "hm.undo")}</button>
         <button className="ghost" onClick={async () => { await studioSave("home-" + (h.title || "home").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40), h); setMsg(t(lang, "st.saved")); }} data-testid="hm-save">{t(lang, "st.save")}</button>
       </div>
@@ -143,6 +148,7 @@ export function HomeScreen({ lang }: { lang: Lang }) {
       {problems.length > 0 && <p className="small warn" role="alert" data-testid="hm-problems">⚠ {problems.slice(0, 4).join(" · ")}</p>}
       <div className="hm-main">
         <div className="st-pane">
+          {view !== "plan" ? <Home3D h={h} view={view} lang={lang} onMsg={setMsg} /> : <>
           <svg ref={svg} className={"hm-plan tool-" + tool} viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`} onClick={click} onMouseMove={(e) => setHover(at(e))} onDoubleClick={() => setPts([])} role="img" aria-label={t(lang, "hm.planLabel", { a: m2(totalArea(h)), n: h.rooms.length })} data-testid="hm-plan">
             {h.rooms.map((r) => {
               const cx = r.poly.reduce((s, p) => s + p[0], 0) / r.poly.length, cy = r.poly.reduce((s, p) => s + p[1], 0) / r.poly.length;
@@ -185,6 +191,7 @@ export function HomeScreen({ lang }: { lang: Lang }) {
             {preview && <text className="hm-ar" x={preview[0] + 12 * k} y={preview[1] - 12 * k} fontSize={12 * k}>{Math.round(Math.hypot(preview[0] - pts[pts.length - 1][0], preview[1] - pts[pts.length - 1][1])).toLocaleString("en-US")}</text>}
           </svg>
           <p className="small mute">{t(lang, `hm.help.${tool}` as const)}</p>
+          </>}
         </div>
         <aside className="hm-side">
           {sel && (
