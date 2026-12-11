@@ -1165,3 +1165,29 @@ span.wd { cursor: default; }
 .warnchip { border-color: var(--acc); color: var(--acc); }
 .au-all { display: flex; flex-direction: column; gap: 6px; }
 .au-pop { position: fixed; inset-inline-end: 16px; bottom: 16px; z-index: 30; display: flex; flex-direction: column; gap: 6px; max-width: min(360px, calc(100vw - 32px)); }
+
+/* Whole home (step 1) */
+.home { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.hm-bar { gap: 8px; align-items: center; }
+.hm-bar input { width: 6em; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--ink); font: inherit; }
+.hm-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-items: start; }
+@media (min-width: 900px) { .hm-main { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); } }
+.hm-plan { width: 100%; height: auto; display: block; background: light-dark(#fbfaf6, #13232a); border-radius: 10px; touch-action: none; }
+.hm-plan.tool-wall, .hm-plan.tool-room, .hm-plan.tool-door, .hm-plan.tool-window { cursor: crosshair; }
+.hm-room { fill: light-dark(#fffaf0, #182c32); stroke: none; cursor: pointer; }
+.hm-room.on { fill: light-dark(#fbefcf, rgba(233,185,73,.22)); }
+.hm-lbl { fill: var(--ink); font-family: "IBM Plex Sans", sans-serif; pointer-events: none; }
+.hm-ar { fill: var(--mute); font-family: ui-monospace, monospace; pointer-events: none; }
+.hm-wall { stroke: var(--ink); stroke-linecap: square; cursor: pointer; }
+.hm-wall.on { stroke: var(--acc); }
+.hm-win { stroke: var(--okg); cursor: pointer; }
+.hm-win.on, .hm-door.on { stroke: var(--acc); }
+.hm-gap { stroke: light-dark(#fbfaf6, #13232a); }
+.hm-door { fill: none; stroke: var(--acc); cursor: pointer; }
+.hm-draw { fill: none; stroke: var(--acc); stroke-dasharray: 40 30; }
+.hm-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.hm-props { display: flex; flex-direction: column; gap: 6px; }
+.hm-props label { display: flex; flex-direction: column; gap: 3px; }
+.hm-props input { padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); font: inherit; }
+.st-modes { margin-inline-start: 8px; }
+tr.on td { background: light-dark(#fbf1d6, rgba(233,185,73,.14)); }

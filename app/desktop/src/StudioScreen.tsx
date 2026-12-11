@@ -11,6 +11,7 @@ import { designProblems, example, freeOnWall, fromAi, line, type Design } from "
 import { nest, usedPercent } from "./studio/nest";
 import { addHardware, areaByMaterial, edgeTape, hardware, isMaterial, material, newUnit, NO_HARDWARE, parts, setOwnMaterials, unitProblems, type Material, type Part, type Unit, type UnitKind } from "./studio/units";
 import { View3D } from "./studio/View3D";
+import { HomeScreen } from "./home/HomeScreen";
 
 const KINDS: UnitKind[] = ["base", "sink", "drawers", "wall", "tall"];
 const mm = (n: number) => n.toLocaleString("en-US");
@@ -57,6 +58,15 @@ function SheetDrawing({ s, k, parts: ps }: { s: ReturnType<typeof nest>["sheets"
 }
 
 export function StudioScreen({ lang }: { lang: Lang }) {
+  const [mode, setMode] = useState<"home" | "kitchen">("kitchen");
+  const modes = (
+    <div className="st-seg st-modes" role="radiogroup">{(["home", "kitchen"] as const).map((m) => <button key={m} role="radio" aria-checked={mode === m} className={mode === m ? "on" : ""} onClick={() => setMode(m)} data-testid={"st-mode-" + m}>{t(lang, `hm.mode.${m}` as const)}</button>)}</div>
+  );
+  if (mode === "home") return <div className="studio" data-testid="studio"><div className="row wrap st-head"><h1>{t(lang, "st.title")}</h1>{modes}</div><HomeScreen lang={lang} /></div>;
+  return <KitchenStudio lang={lang} modes={modes} />;
+}
+
+function KitchenStudio({ lang, modes }: { lang: Lang; modes: React.ReactNode }) {
   const [d, setD] = useState<Design>(() => example());
   const [top, setTop] = useState("marble");
   const [sel, setSel] = useState<string | null>(null);
@@ -148,7 +158,7 @@ export function StudioScreen({ lang }: { lang: Lang }) {
 
   return (
     <div className="studio" data-testid="studio">
-      <div className="row wrap st-head"><h1>{t(lang, "st.title")}</h1><span className="mute small">{d.title || t(lang, "st.untitled")}</span></div>
+      <div className="row wrap st-head"><h1>{t(lang, "st.title")}</h1>{modes}<span className="mute small">{d.title || t(lang, "st.untitled")}</span></div>
       <div className="st-say">
         <input value={say} onChange={(e) => setSay(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void ask(); }} placeholder={t(lang, "st.sayHint")} aria-label={t(lang, "st.sayHint")} dir="auto" data-testid="st-say" />
         <button className="gold" disabled={busy || !say.trim()} onClick={() => void ask()} data-testid="st-ask">{t(lang, busy ? "st.asking" : "st.ask")}</button>
