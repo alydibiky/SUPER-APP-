@@ -36,6 +36,24 @@ pub async fn video_pick(app: tauri::AppHandle) -> Result<Option<serde_json::Valu
     Ok(Some(serde_json::json!({ "path": p.to_string_lossy(), "name": p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(), "bytes": size })))
 }
 
+pub const MUSIC_ENDS: [&str; 6] = ["mp3", "m4a", "aac", "wav", "ogg", "flac"];
+const MAX_MUSIC: u64 = 200 * 1024 * 1024;
+
+/// Music for the video: Ali picks a sound file (only that file may then be read, through video_source).
+#[tauri::command]
+pub async fn video_music_pick(app: tauri::AppHandle) -> Result<Option<serde_json::Value>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.dialog().file().add_filter("Music", &MUSIC_ENDS).pick_file(move |f| { let _ = tx.send(f); });
+    let picked = tauri::async_runtime::spawn_blocking(move || rx.recv().ok().flatten()).await.map_err(|e| e.to_string())?;
+    let Some(f) = picked else { return Ok(None) };
+    let p = f.into_path().map_err(|e| e.to_string())?;
+    let size = std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
+    if size > MAX_MUSIC { return Err("music_too_big".into()); }
+    desk(&app).picked.lock().unwrap().push(p.clone());
+    Ok(Some(serde_json::json!({ "path": p.to_string_lossy(), "name": p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(), "bytes": size })))
+}
+
 /// The picked video's bytes for the screen's engine (only a file Ali picked in this run).
 #[tauri::command]
 pub async fn video_source(app: tauri::AppHandle, path: String) -> Result<tauri::ipc::Response, String> {

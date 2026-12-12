@@ -6,24 +6,31 @@ import { ChatScanned } from "./OcrParts";
 import { citeFor, libraryList, libraryPage, openable, splitCites, type Citations, type CiteView, type LibView, type PageView } from "./library";
 import { addAsk, chipText, checkLine, everythingLines, libCounts, markLine, metaText, notFoundLines, pageLabel } from "./libraryText";
 import { t, type Lang } from "./i18n";
+import { Markdown, tokenOf } from "./markdown";
 
-/** LIB-U2: the answer's words with a 📖 chip for each citation (gold = checked, coral = not found on its page). */
+/** LIB-U2: the answer's words with a 📖 chip for each citation (gold = checked, coral = not found on its page).
+ *  The words are drawn like the chat's answers (Markdown: bold, headings, lists, tables); each citation is a stand-in
+ *  token while the Markdown is read, then drawn as its chip in the same place. */
 export function CitedAnswer({ lang, text, citations, live, onOpen }: { lang: Lang; text: string; citations?: Citations | null; live?: boolean; onOpen: (c: CiteView) => void }) {
+  const pieces = splitCites(text);
+  const cites = pieces.filter((p): p is Extract<typeof p, { cite: string }> => "cite" in p);
+  const md = pieces.map((p) => ("text" in p ? p.text : tokenOf(p.n))).join("");
+  const chip = (n: number) => {
+    const p = cites.find((x) => x.n === n);
+    if (!p) return null;
+    const c = citeFor(citations, p);
+    const cls = "citechip" + (c ? (c.ok ? " ok" : " bad") : " wait");
+    const can = !!c && c.book != null && !!c.page && c.problem !== "no_page" && c.problem !== "no_book";
+    return (
+      <button type="button" className={cls} disabled={!can} title={p.cite} onClick={() => c && onOpen(c)} data-testid="cite-chip">
+        {chipText(lang, c?.title || p.title, c?.page || p.page)}
+      </button>
+    );
+  };
   return (
-    <p dir="auto" className="pre citedanswer" data-testid="cited-answer">
-      {splitCites(text).map((p, i) => {
-        if ("text" in p) return <span key={i}>{p.text}</span>;
-        const c = citeFor(citations, p);
-        const cls = "citechip" + (c ? (c.ok ? " ok" : " bad") : " wait");
-        const can = !!c && c.book != null && !!c.page && c.problem !== "no_page" && c.problem !== "no_book";
-        return (
-          <button key={i} type="button" className={cls} disabled={!can} title={p.cite} onClick={() => c && onOpen(c)} data-testid="cite-chip">
-            {chipText(lang, c?.title || p.title, c?.page || p.page)}
-          </button>
-        );
-      })}
-      {live && <span className="caret" />}
-    </p>
+    <div className="citedanswer" data-testid="cited-answer">
+      <Markdown text={md} tok={chip} caret={live ? <span className="caret" /> : null} />
+    </div>
   );
 }
 

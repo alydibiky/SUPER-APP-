@@ -7462,3 +7462,64 @@ FAILED: 10 of 12 passed · Step 5: expected 1,250 · the screen said “Total: 1
 - adb (Android Debug Bridge) / أداة توصيل الموبايل بالكمبيوتر
 - USB debugging / تصحيح الأخطاء عن طريق USB
 - screenshot / صورة الشاشة
+
+## Lesson 169 — Drag the video's parts, add music, and library answers that look like Claude's (اسحب أجزاء الفيديو، ضيف موسيقى، وإجابات المكتبة بشكل منظم)
+
+**1. What we built and why.** Think of a strip of film on a table: you can slide a piece along, or trim its ends with
+scissors. The Video screen's timeline now works like that (VI1, your pick L3, "fine-tune on a timeline"):
+- **Drag a gold part** to move it. **Drag its dark edges** to make it longer or shorter. A small line shows "Part 2:
+  0:51 → 1:01" while you drag, and the table and total change when you let go.
+- **Music:** "Music: none · Choose a sound file" (mp3, m4a, wav…). Before this, the AI's plan could say "music",
+  but nothing was ever mixed in. That was a real bug: the screen never gave the engine a sound. Now the picked file is
+  mixed in quietly under the voices. If the plan wants music and you picked none, it says so.
+- **Show in folder** next to "Saved: …".
+- **Library answers** (📖 from your books) now look like chat answers: bold, headings, lists and tables. Before, they
+  were one plain block of text. Each 📖 chip stays exactly where it was written.
+
+**2. The key code** — one rule for every drag (`src/video.ts`):
+```ts
+export function dragPart(parts, i, grip, ds, dur) {
+  const lo = i > 0 ? parts[i - 1].to : 0;                    // can't go over the part before…
+  const hi = i < parts.length - 1 ? parts[i + 1].from : dur; // …or the part after, or the video's end
+  if (grip === "from") from = Math.min(Math.max(r1(p.from + ds), lo), p.to - 0.5); // ≥ 0.5 s long
+  else if (grip === "to") to = Math.max(Math.min(r1(p.to + ds), hi), p.from + 0.5);
+  else { from = Math.min(Math.max(r1(p.from + ds), lo), hi - len); to = from + len; } // move keeps the length
+```
+After you let go, the laptop runs the same check as typed numbers (`video_check`). The library chips: each 📖 becomes
+a private mark while the formatting is read, then becomes its chip again. So a "*" or "|" in a book's title can never
+turn into bold text or a table.
+
+**3. Safety.**
+- Music: only the file you picked can be read (the same "picked in this run" list as the video), at most 200 MB. The
+  original video and the music file are never changed; the new video is a new file.
+- Show in folder opens only files inside Documents › Super App (the same rule as the chat's file cards).
+- The formatting never builds HTML from the answer's text, so nothing in an answer can run as code.
+- Tests:
+  - `tests/videoDrag.test.ts`: exact examples (12 + 15 + 15 = 42 s), **10,000 random drags + 2,500 held-out, 0
+    wrong**, all 24 kinds of drag seen. Two broken versions of the rule were caught (2/2).
+  - `tests/citedMarkdown.test.ts`: **10,000 HARD answers + 2,500 held-out, 0 wrong**. They mix headings, lists,
+    quotes, bold, Arabic-Indic page numbers, Windows line breaks, and titles with "|", "*", "_". A broken version (chips
+    left inside the Markdown) was caught.
+  - `scripts/shot_video.cjs`: a real mouse drag, the music row, "Show in folder"; light/dark, 1280/390, all passed.
+  - `scripts/shot_library.cjs`: all passed.
+- Said openly: my first shape count in the drag test said 36. Only 24 are possible (one part is always "first"), so
+  the test's number was wrong, not the app. The video screenshot script also compared with 42 s after a drag had
+  changed the total; it now compares with the total just before.
+- **Honest limits:** the music mix and Show in folder are tried for real only on the PX13 (Windows' video engine and
+  Explorer).
+
+**4. How it looks:** `docs/img/video_drag_*.png`, `video_saved_*.png`, `library_answer_*.png`.
+```
+Drag a part to move it, or drag its edges …   [▮■■■■▮]   [▮■■▮]   [▮■■■■■▮]      0:00 … 3:00
+Music: calm.mp3 Remove          Saved: …\Sokhna lift · 37 s · square.mp4 · music: calm.mp3  Show in folder
+```
+
+**5. Practice task:** in the plan 12 + 15 + 18 = 45 s, drag part 2's right edge 5 seconds to the left. What is the
+new total? (Answer: 40 s.) Then try to drag part 1 over part 2: where does it stop?
+
+**6. New terms.**
+- timeline / الخط الزمني
+- drag / سحب
+- clamp (keep a number between two limits) / حصر الرقم بين حدين
+- sound mix / دمج الصوت
+- Markdown (simple marks for bold, lists, headings) / تنسيق بسيط بالعلامات

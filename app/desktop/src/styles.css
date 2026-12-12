@@ -1347,6 +1347,11 @@ input.time { inline-size: 5.5em; font: inherit; padding: 4px 8px; border-radius:
 .vitable tr.total td { font-weight: 600; border-bottom: none; }
 .vitrack { position: relative; height: 22px; border-radius: 6px; background: var(--soft); border: 1px solid var(--line); margin-top: 10px; overflow: hidden; }
 .vikeep { position: absolute; top: 0; bottom: 0; background: var(--acc); opacity: .85; border-radius: 3px; min-width: 2px; }
+.vitrack.drag { height: 34px; overflow: visible; touch-action: none; user-select: none; }
+.vitrack.drag .vikeep { cursor: grab; }
+.vitrack.drag.on .vikeep { cursor: grabbing; }
+.vigrip { position: absolute; top: -3px; bottom: -3px; width: 10px; background: var(--ink); border: 2px solid var(--card); border-radius: 4px; cursor: ew-resize; }
+.vigrip.l { left: -5px; } .vigrip.r { right: -5px; }
 .vitrackscale { display: flex; justify-content: space-between; margin-bottom: 6px; }
 .vibar { height: 6px; border-radius: 3px; background: var(--soft); overflow: hidden; margin-top: 8px; }
 .vibar span { display: block; height: 100%; background: var(--acc); transition: width .2s; }

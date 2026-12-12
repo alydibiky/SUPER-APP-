@@ -116,45 +116,54 @@ export function plainOf(spans: Span[]): string {
   return spans.map((x) => (x.kids ? plainOf(x.kids) : x.text)).join("");
 }
 
-function Inline({ text }: { text: string }) {
+/** A stand-in for something drawn by the caller (a 📖 citation chip): private-use marks around its number, so the
+ *  Markdown reader never sees the citation's own letters (a "*" or "|" in a book title can't become bold or a cell). */
+export const tokenOf = (n: number) => `\uE000${n}\uE001`;
+type Tok = ((n: number) => ReactNode) | undefined;
+function withTokens(text: string, tok: Tok): ReactNode {
+  if (!tok || !text.includes("\uE000")) return text;
+  return text.split(/\uE000(\d+)\uE001/).map((x, j) => (j % 2 ? <Fragment key={j}>{tok(+x)}</Fragment> : x));
+}
+
+function Inline({ text, tok }: { text: string; tok?: Tok }) {
   const draw = (sp: Span[]): ReactNode[] => sp.map((x, k) => {
-    if (x.t === "text") return <Fragment key={k}>{x.text}</Fragment>;
+    if (x.t === "text") return <Fragment key={k}>{withTokens(x.text, tok)}</Fragment>;
     if (x.t === "b") return <strong key={k}>{draw(x.kids ?? [])}</strong>;
     if (x.t === "i") return <em key={k}>{draw(x.kids ?? [])}</em>;
     if (x.t === "s") return <s key={k}>{draw(x.kids ?? [])}</s>;
-    if (x.t === "code") return <code key={k} className="md-code" dir="ltr">{x.text}</code>;
-    return <span key={k} className="md-link" title={x.href}>{x.text}</span>;
+    if (x.t === "code") return <code key={k} className="md-code" dir="ltr">{withTokens(x.text, tok)}</code>;
+    return <span key={k} className="md-link" title={x.href}>{withTokens(x.text, tok)}</span>;
   });
   return <>{draw(inline(text))}</>;
 }
 
-const Lines = ({ lines }: { lines: string[] }) => <>{lines.map((l, j) => <Fragment key={j}>{j > 0 && <br />}<Inline text={l} /></Fragment>)}</>;
+const Lines = ({ lines, tok }: { lines: string[]; tok?: Tok }) => <>{lines.map((l, j) => <Fragment key={j}>{j > 0 && <br />}<Inline text={l} tok={tok} /></Fragment>)}</>;
 
 /** The answer, drawn. `caret` goes after the last block while it streams. */
-export function Markdown({ text, caret, className }: { text: string; caret?: ReactNode; className?: string }) {
+export function Markdown({ text, caret, className, tok }: { text: string; caret?: ReactNode; className?: string; tok?: Tok }) {
   const bs = blocks(text);
   return (
     <div className={"md" + (className ? " " + className : "")} dir="auto" data-testid="md-answer">
       {bs.map((b, k) => {
         const last = k === bs.length - 1 ? caret : null;
         switch (b.k) {
-          case "h": { const H = (["h3", "h3", "h4", "h5", "h6", "h6"] as const)[b.level - 1]; return <H key={k} dir="auto"><Inline text={b.text} />{last}</H>; }
+          case "h": { const H = (["h3", "h3", "h4", "h5", "h6", "h6"] as const)[b.level - 1]; return <H key={k} dir="auto"><Inline text={b.text} tok={tok} />{last}</H>; }
           case "hr": return <hr key={k} />;
-          case "code": return <pre key={k} className="md-pre" dir="ltr"><code>{b.text}</code>{last}</pre>;
-          case "quote": return <blockquote key={k} dir="auto"><Lines lines={b.lines} />{last}</blockquote>;
+          case "code": return <pre key={k} className="md-pre" dir="ltr"><code>{withTokens(b.text, tok)}</code>{last}</pre>;
+          case "quote": return <blockquote key={k} dir="auto"><Lines lines={b.lines} tok={tok} />{last}</blockquote>;
           case "table": return (
             <div key={k} className="md-tablewrap">
               <table className="md-table">
-                <thead><tr>{b.head.map((c, j) => <th key={j} className={"al-" + (b.align[j] ?? "l")} dir="auto"><Inline text={c} /></th>)}</tr></thead>
-                <tbody>{b.rows.map((r, ri) => <tr key={ri}>{b.head.map((_, j) => <td key={j} className={"al-" + (b.align[j] ?? "l")} dir="auto"><Inline text={r[j] ?? ""} /></td>)}</tr>)}</tbody>
+                <thead><tr>{b.head.map((c, j) => <th key={j} className={"al-" + (b.align[j] ?? "l")} dir="auto"><Inline text={c} tok={tok} /></th>)}</tr></thead>
+                <tbody>{b.rows.map((r, ri) => <tr key={ri}>{b.head.map((_, j) => <td key={j} className={"al-" + (b.align[j] ?? "l")} dir="auto"><Inline text={r[j] ?? ""} tok={tok} /></td>)}</tr>)}</tbody>
               </table>{last}
             </div>
           );
           case "list": {
             const L = b.ordered ? "ol" : "ul";
-            return <L key={k} start={b.ordered ? b.items[0]?.n : undefined}>{b.items.map((it, j) => <li key={j} dir="auto" className={it.depth ? "d" + it.depth : undefined}><Lines lines={it.text.split("\n")} />{j === b.items.length - 1 && last}</li>)}</L>;
+            return <L key={k} start={b.ordered ? b.items[0]?.n : undefined}>{b.items.map((it, j) => <li key={j} dir="auto" className={it.depth ? "d" + it.depth : undefined}><Lines lines={it.text.split("\n")} tok={tok} />{j === b.items.length - 1 && last}</li>)}</L>;
           }
-          default: return <p key={k} dir="auto"><Lines lines={b.lines} />{last}</p>;
+          default: return <p key={k} dir="auto"><Lines lines={b.lines} tok={tok} />{last}</p>;
         }
       })}
       {bs.length === 0 && caret}

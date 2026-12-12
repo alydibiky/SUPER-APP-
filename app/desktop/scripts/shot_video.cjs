@@ -34,14 +34,38 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   await page.getByTestId("vi-platform").selectOption("square");
   if (!(await page.getByTestId("vi-mine").isVisible())) fail(`${tag}: no note that the plan is now Ali's`);
   await page.getByTestId("vi-plancard").screenshot({ path: `${out}/video_timeline_${tag}.png` });
+  // drag: part 2's right grip pulled left → it ends earlier; the total follows and still adds up
+  const before = clean(await page.getByTestId("vi-total").innerText());
+  const grip = await page.getByTestId("vi-grip-to-1").boundingBox();
+  const track = await page.getByTestId("vi-track").boundingBox();
+  const sec = track.width / 180; // 3:00 video
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + grip.width / 2 - 5 * sec, grip.y + grip.height / 2, { steps: 6 });
+  if (!(await page.getByTestId("vi-drag-now").isVisible())) fail(`${tag}: no live line while dragging`);
+  await page.mouse.up();
+  await page.waitForFunction((b) => document.querySelector('[data-testid="vi-total"]')?.textContent !== b, before);
+  const parts = await page.$$eval('[data-testid="vi-parts"] tbody tr', (rs) => rs.map((r) => r.textContent));
+  const secs = parts.slice(0, -1).map((t) => parseFloat(t.split(/\d:\d\d(?:\.\d)?/).pop()));
+  const total = parseFloat(await page.getByTestId("vi-total").innerText());
+  if (Math.abs(secs.reduce((a, b) => a + b, 0) - total) > 0.11) fail(`${tag}: parts ${secs} don't add up to ${total}`);
+  if (!(total < 42 && total > 35)) fail(`${tag}: drag did not shorten part 2 (${total})`);
+  await page.getByTestId("vi-plancard").screenshot({ path: `${out}/video_drag_${tag}.png` });
+  // music: none → choose → its name, then Make it says so
+  if (!clean(await page.getByTestId("vi-music").innerText()).includes("Music: none")) fail(`${tag}: music row`);
+  await page.getByTestId("vi-music-pick").click();
+  if (clean(await page.getByTestId("vi-music-name").innerText()) !== "calm.mp3") fail(`${tag}: music name`);
+  const kept = clean(await page.getByTestId("vi-total").innerText());
   await page.getByTestId("vi-to-2").fill("200");
   await page.getByTestId("vi-to-2").blur();
   await page.getByTestId("vi-err").waitFor();
   if (!clean(await page.getByTestId("vi-err").innerText()).includes("part 3 is outside the video")) fail(`${tag}: outside not refused`);
-  if (clean(await page.getByTestId("vi-total").innerText()) !== "42 s") fail(`${tag}: total changed by a refused edit`);
+  if (clean(await page.getByTestId("vi-total").innerText()) !== kept) fail(`${tag}: total changed by a refused edit`);
   await page.getByTestId("vi-make").click();
   await page.getByTestId("vi-saved").waitFor({ timeout: 5000 });
-  if (!clean(await page.getByTestId("vi-saved").innerText()).includes("Videos\\Sokhna lift · 42 s · square.mp4")) fail(`${tag}: saved ${await page.getByTestId("vi-saved").innerText()}`);
+  const sv = clean(await page.getByTestId("vi-saved").innerText());
+  if (!/Videos\\Sokhna lift · \d+ s · square\.mp4 · music: calm\.mp3 Show in folder/.test(sv)) fail(`${tag}: saved ${sv}`);
+  await page.getByTestId("vi-saved").screenshot({ path: `${out}/video_saved_${tag}.png` });
   await page.close();
 }
 await browser.close();

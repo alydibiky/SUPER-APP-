@@ -72,3 +72,33 @@ export async function videoSave(bytes: Uint8Array, stem: string, total: number, 
 /** "0:12 → 0:24" */
 export const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}${s % 1 >= 0.05 ? "." + Math.round((s % 1) * 10) : ""}`;
 export const platformOf = (e: Edit) => (!e.size ? "" : Object.entries(SIZES).find(([, v]) => v.w === e.size!.w && v.h === e.size!.h)?.[0] ?? "");
+
+/** The drag timeline (VI1 "fine-tune on a timeline"): one part's edge, or the whole part, moved by `ds` seconds.
+ *  The one shared rule: steps of 0.1 s, never shorter than 0.5 s, never over its neighbours, never past 0 or the
+ *  end; "move" keeps the part's length. Only part `i` changes; the laptop's check (video_check) runs after. */
+export type Grip = "from" | "to" | "move";
+export function dragPart(parts: Part[], i: number, grip: Grip, ds: number, dur: number): Part[] {
+  const r1 = (x: number) => Math.round(x * 10) / 10;
+  const p = parts[i];
+  if (!p || !Number.isFinite(ds)) return parts.map((q) => ({ ...q }));
+  const lo = i > 0 ? parts[i - 1].to : 0;
+  const hi = i < parts.length - 1 ? parts[i + 1].from : dur;
+  let { from, to } = p;
+  if (grip === "from") from = Math.min(Math.max(r1(p.from + ds), lo), p.to - 0.5);
+  else if (grip === "to") to = Math.max(Math.min(r1(p.to + ds), hi), p.from + 0.5);
+  else {
+    const len = p.to - p.from;
+    from = Math.min(Math.max(r1(p.from + ds), lo), hi - len);
+    to = from + len;
+  }
+  // a part that already broke the rule (e.g. typed in) is never made worse: leave it as it was
+  if (from < lo - 1e-9 || to > hi + 1e-9 || to - from < 0.5 - 1e-9) return parts.map((q) => ({ ...q }));
+  return parts.map((q, k) => (k === i ? { from: +from.toFixed(2), to: +to.toFixed(2) } : { ...q }));
+}
+
+export interface PickedSound { path: string; name: string; bytes: number }
+/** Music for the video: a sound file Ali picks (only that file is read; mixed in quietly under the voices). */
+export async function videoMusicPick(): Promise<PickedSound | null> {
+  if (inTauri()) return invoke<PickedSound | null>("video_music_pick");
+  return { path: "D:\\Music\\calm.mp3", name: "calm.mp3", bytes: 3_400_000 };
+}
