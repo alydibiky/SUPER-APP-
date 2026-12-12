@@ -15,6 +15,25 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-12 (74) — Your tasks: the daily agent (LC2 + LC3) + read_site tool
+- **Done:** `agent_tasks.rs` (name + instruction + time + days: every day / Egypt working days with Friday, Saturday
+  and official holidays off (tools/hijri.rs + Settings → Dates) / days you pick; asleep → once when it wakes, "ran
+  late"; marked before running; engine busy → tried again each minute for 2 h). `agent_desk.rs`: every minute, a due
+  task runs as one chat turn with defer on (outward steps wait for Ali's Yes, like the phone; payments refused);
+  report → Needs you (new Duet source "tasks", existing assistants get it on, Ali's own choices kept); commands
+  tasks_view/save/switch/delete/run_now. `tool_box.rs`: `read_site` (reads a Settings → Sites site with Ali's sign-in;
+  only listed sites; sign-in page → "sign in once"). Screen: Automations → Your tasks (`AgentTasks.tsx`, `agent.ts`),
+  NeedsYou opens a task's chat, Settings → Assistant lists "Your tasks". Form inputs styled (Sites form too).
+  Tests: tests/agent_tasks.rs (10k + held-out 0 wrong, 97.5 % shapes; read_site through the tool box; Duet
+  migration), tests/agent.test.ts, scripts/shot_tasks.cjs (light/dark 1280/390, all checks passed). Lesson 160.
+- **Not designed with its own mock-up:** LC2's screen was OK'd as words on the like-Claude page (no picture). I built it
+  in the Settings → Sites style; Ali may want options for its look.
+- **Not done / blocked:** acting on websites (clicking, filling forms) is not built: read_site only reads; LC3's
+  "submit asks first" applies once that exists. Real runs need the PX13's model.
+- **Waiting on Ali:** try a task on the PX13; say if the Your tasks card's look is OK or wants options.
+- **Next step:** Windows build result for this branch; then LC5 (changes to the app like Claude) or website actions.
+- **Lesson:** 160.
+
 ### 2026-12-12 (73) — In-app browser with your own sign-in (LC1 + LC9) → the assistant's websites work (DU-U3)
 - **Done:** `sites_store.rs` (https-only addresses through the gate's `site_host`; daily time in Egypt time, once when
   the laptop wakes = "ran late"; new lines only, clocks ignored, Eastern digits/spaces/invisible marks = same line;

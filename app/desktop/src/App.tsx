@@ -356,11 +356,11 @@ export function App() {
       ) : place === "all" && feature === "files" ? (
         <FilesScreen lang={lang} />
       ) : place === "all" && feature === "needs" ? (
-        <NeedsYou lang={lang} onChat={(text) => { setToChat({ text, n: (toChat?.n ?? 0) + 1 }); setPlace("chat"); }} />
+        <NeedsYou lang={lang} onChat={(text) => { setToChat({ text, n: (toChat?.n ?? 0) + 1 }); setPlace("chat"); }} onOpenChat={(id) => { setOrg(false); setChatOpen((o) => ({ id, n: (o?.n ?? 0) + 1 })); setPlace("chat"); }} />
       ) : place === "all" && feature === "pc" ? (
         <PcScreen lang={lang} />
       ) : place === "all" && feature === "autos" ? (
-        <AutomationsScreen lang={lang} />
+        <AutomationsScreen lang={lang} onOpenChat={(id) => { setOrg(false); setChatOpen((o) => ({ id, n: (o?.n ?? 0) + 1 })); setPlace("chat"); }} />
       ) : place === "all" && feature === "learn" ? (
         <LearnScreen lang={lang} />
       ) : place === "all" && feature === "design" ? (

@@ -5,7 +5,7 @@ import { duetRule, duetSet, duetView, type DuetView } from "./duet";
 import { hhmm, minutes, quietLines } from "./duetText";
 import { t, type Key, type Lang } from "./i18n";
 
-const SOURCES = ["gmail", "excel", "files", "attune", "web"];
+const SOURCES = ["gmail", "excel", "files", "attune", "web", "tasks"];
 
 export function DuetSection({ lang }: { lang: Lang }) {
   const [v, setV] = useState<DuetView | null>(null);

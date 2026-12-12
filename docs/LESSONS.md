@@ -6904,3 +6904,61 @@ is it news? Then add `Balance 48,450` → `Balance 48,950`. Run `cargo test --te
 - one-time code (nonce) / كود بيتستخدم مرة واحدة
 - redirect / تحويل لموقع تاني
 - change detection / اكتشاف التغيير
+
+## Lesson 160 — Tasks that run at their own time, and wait for your Yes (مهام بتشتغل في وقتها، وبتستنى موافقتك)
+
+*Ali's LC2 (WT1) + LC3 (WD2), OK 2026-12-09.*
+
+**1. What we built and why.** Analogy: you leave the office boy a note: "Every working morning at 9, look at the tenders
+board and tell me what's new; draft a letter if one fits, but don't post anything without me." He does exactly the
+note, comes back with a short report, and the letter waits on your desk for your signature. If he was off sick on
+Thursday, he does it once on Sunday morning and tells you it's late; he doesn't do it three times. **Real:**
+Automations → **Your tasks**: a name, your instruction, a time (Egypt), and days (every day, Egypt's working days
+without Friday, Saturday and official holidays, or days you pick). At the time, the laptop runs the instruction as one
+chat turn with the app's tools, including the new **read_site** tool (reads a site from Settings → Sites with your
+own sign-in). Like a phone message, anything that changes something waits as one exact action for your Yes; the gate
+still refuses payments. The report comes to **Needs you** (new source "Your tasks"); "Where I saw it" opens the chat.
+
+**2. Key code** (`app/desktop/src-tauri/src/agent_tasks.rs`, `agent_desk.rs`):
+```rust
+Days::Working => !matches!(weekday(d), 4 | 5) && holidays.binary_search(&d).is_err(), // Fri, Sat, holidays off
+let s = last_slot(t, now, holidays)?;          // the LATEST time it should have run (not every missed one)
+if t.last_run_ms >= s || s < t.made_ms { return None; }   // done already, or made after that time
+Some((s, now - s > LATE_AFTER_MS))             // late = more than 30 minutes after its time
+if !self.tasks.start(&t.id, slot) { continue; }  // marked BEFORE running: a crash never runs it twice
+desk.tools.defer.store(true, ..);                // outward steps wait for Ali's Yes (like the phone)
+Err(e) if is_wait(&e) && now - slot < RETRY_MS => self.tasks.unstart(..) // engine busy: try again next minute
+```
+- The holidays come from the app's one list (`tools/hijri.rs`) with Ali's calendar choice in Settings → Dates.
+
+**3. Safety.**
+- The instruction is the plan; the run's words say "do exactly this, nothing more", and LC3's rule (send, submit,
+  sign-up, buy → wait for Yes; never pay) is enforced by code (the defer + the gate), not only by the words.
+- `read_site` only reads, only the sites you added, and says so in its description; a sign-in page means "Ali needs to
+  sign in once", it never guesses a password.
+- A task made or switched on after today's time waits for the next one (no surprise run of an old time).
+- Tests (`tests/agent_tasks.rs`): exact cases with real dates (Thursday 10 Dec → Sunday 13 Dec; 7 Jan Coptic
+  Christmas off); 10,000 schedules + 10,000 held-out (seed 5,000,000,000…) against a plain day-by-day count:
+  **0 wrong**, 97.5 % different shapes; broken versions caught: UTC instead of Egypt time (719/1999), holidays
+  forgotten (6/1999 — holidays are only ~15 days a year, so the exact 7 Jan case guards it too). An existing
+  assistant gets the new source on, and Ali's own "websites off" is kept.
+- Said openly: two of my first test lines were wrong, not the code ("site" fits only one name; a day sent twice now
+  counts once instead of being refused).
+- Honest limit: a real run needs the laptop's model; here the run path is tested up to the chat desk.
+
+**4. How it looks:** `docs/img/tasks_list_dark_390.png` (and light, 1280), `tasks_add_*`.
+```
+09:00 working day → read_site / Excel / files → report → Needs you: "New crane tenders: 1 waiting for your Yes"
+                                              └→ drafted email waits (Yes on the phone sends it; No drops it)
+```
+
+**5. Practice task:** in `due_once_and_late_once`, make a task for "Days I pick: Friday" at 13:30 and predict when it
+first runs after Thursday 10 Dec 2026 09:00. Run `cargo test --test agent_tasks due_once`.
+
+**6. New terms.**
+- scheduled task / مهمة متجدولة
+- working day / يوم شغل
+- official holiday / إجازة رسمية
+- ran late / اتأخرت (اشتغلت متأخر)
+- defer (wait for approval) / تستنى الموافقة
+- retry / تحاول تاني

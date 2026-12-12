@@ -20,7 +20,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-pub const SOURCES: [&str; 5] = ["gmail", "excel", "files", "attune", "web"];
+pub const SOURCES: [&str; 6] = ["gmail", "excel", "files", "attune", "web", "tasks"];
 /// The same key is not told again for this long (a paper that ends in a month is told once, not every day).
 pub const KEY_MEMORY_MS: u64 = 45 * DAY_MS;
 pub const DAY_MS: u64 = 24 * 3600 * 1000;
@@ -210,7 +210,9 @@ pub struct Duet { file: Option<PathBuf>, st: Mutex<State> }
 
 impl Duet {
     pub fn open(file: Option<PathBuf>) -> Self {
-        let st = file.as_ref().and_then(|f| std::fs::read(f).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        let mut st: State = file.as_ref().and_then(|f| std::fs::read(f).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        // a source added later (the agent's tasks, LC2) starts on, like the others did when the assistant was new
+        for s in SOURCES { st.sources.entry(s.to_string()).or_insert(true); }
         Self { file, st: Mutex::new(st) }
     }
     fn keep(&self, s: &State) {
@@ -399,10 +401,10 @@ fn trim_seen(s: &mut State) {
 
 pub fn kind_words(k: &str) -> &'static str {
     match k { "rfq" => "price requests", "late_invoice" => "late invoices", "paper_ending" => "papers ending", "support" => "support messages",
-        "web_change" => "website changes", "payment" => "payments", _ => "messages" }
+        "web_change" => "website changes", "task" => "task reports", "payment" => "payments", _ => "messages" }
 }
 pub fn source_words(s: &str) -> &'static str {
-    match s { "gmail" => "Gmail", "excel" => "Excel folder", "files" => "Files", "attune" => "Attune", "web" => "websites", _ => "the app" }
+    match s { "gmail" => "Gmail", "excel" => "Excel folder", "files" => "Files", "attune" => "Attune", "web" => "websites", "tasks" => "your tasks", _ => "the app" }
 }
 
 /// DL2: learn from what Ali does, as a visible rule with its reason. Five ignored in a row → once a day;

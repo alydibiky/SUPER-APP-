@@ -1302,3 +1302,8 @@ input.time { inline-size: 5.5em; font: inherit; padding: 4px 8px; border-radius:
 .siterow .ask { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; }
 .siterow .ask.row { flex-direction: row; align-items: center; }
 .siterow input:not([type=checkbox]) { min-inline-size: 0; max-inline-size: 100%; }
+.siterow label.row { flex-direction: row; align-items: center; gap: 6px; }
+.siterow input:not([type=checkbox]), .siterow textarea, .siterow select { font: inherit; font-size: 15px; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--card); color: inherit; box-sizing: border-box; }
+.siterow input:not([type=checkbox]):focus-visible, .siterow textarea:focus-visible, .siterow select:focus-visible { outline: 3px solid var(--acc); outline-offset: 1px; }
+.siterow textarea { resize: vertical; inline-size: 100%; }

@@ -104,6 +104,31 @@ impl SitesDesk {
 
 pub fn now_ms() -> u64 { crate::duet_desk::now_ms() }
 
+/// The AI's `read_site` tool (LC2/LC3: reading never asks): the sites Ali added, and one page's text right now.
+pub trait SiteReader: Send + Sync {
+    /// (id, name, host)
+    fn sites(&self) -> Vec<(String, String, String)>;
+    fn read(&self, id: &str) -> Result<Page, String>;
+}
+
+/// Which site the AI meant: its id, its host, or Ali's name for it (any case; a part of it if only one fits).
+pub fn find_site(list: &[(String, String, String)], q: &str) -> Option<String> {
+    let k = crate::duet_watch::norm(q).split_whitespace().collect::<Vec<_>>().join(" ");
+    let k = k.trim_start_matches("https://").trim_end_matches('/').to_string();
+    if k.is_empty() { return None; }
+    if let Some(x) = list.iter().find(|(id, n, h)| *id == k || *h == k || crate::duet_watch::norm(n).split_whitespace().collect::<Vec<_>>().join(" ") == k) { return Some(x.0.clone()); }
+    let part: Vec<_> = list.iter().filter(|(_, n, h)| crate::duet_watch::norm(n).contains(&k) || h.contains(&k)).collect();
+    if part.len() == 1 { Some(part[0].0.clone()) } else { None }
+}
+
+pub struct AppSites(pub tauri::AppHandle);
+impl SiteReader for AppSites {
+    fn sites(&self) -> Vec<(String, String, String)> {
+        desk(&self.0).map(|d| d.sites.list().into_iter().map(|s| (s.id, s.name, s.host)).collect()).unwrap_or_default()
+    }
+    fn read(&self, id: &str) -> Result<Page, String> { look_at(&self.0, id) }
+}
+
 // ---------- windows ----------
 
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};

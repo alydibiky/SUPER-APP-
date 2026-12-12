@@ -9,7 +9,7 @@ import { sitesOpen } from "./sites";
 import { t, type Key, type Lang } from "./i18n";
 import { doLabel } from "./duetText";
 
-export function NeedsYou({ lang, onChat }: { lang: Lang; onChat: (text: string) => void }) {
+export function NeedsYou({ lang, onChat, onOpenChat }: { lang: Lang; onChat: (text: string) => void; onOpenChat?: (id: string) => void }) {
   const [v, setV] = useState<DuetView | null>(null);
   const [msg, setMsg] = useState<Record<string, string>>({});
   const [seen, setSeen] = useState<Record<string, string>>({});
@@ -30,6 +30,8 @@ export function NeedsYou({ lang, onChat }: { lang: Lang; onChat: (text: string) 
         setSeen((s) => ({ ...s, [x.id]: r.open! }));
         // a website: open it in the app's own browser window, with Ali's sign-in (LC1)
         if (x.source === "web" && r.open.startsWith("https://")) void sitesOpen(r.open).catch(() => {});
+        // a task's report: its chat (the whole run, with what waits for your Yes)
+        if (r.open.startsWith("chat:") && onOpenChat) onOpenChat(r.open.slice(5));
         return;
       }
       const m = r.waiting ? t(lang, "du.waitingOk") : r.later ? t(lang, "du.laterOk", { t: new Date(r.later).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })

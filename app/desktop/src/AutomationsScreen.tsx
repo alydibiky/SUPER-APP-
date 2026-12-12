@@ -4,6 +4,7 @@
 // Risky steps ask each time (AU-U3) unless "Do everything without asking me" is on (Settings, or per automation;
 // asked twice, AU-U4). Each automation shows its runs step by step with one Undo (AU-U5).
 import { useEffect, useState } from "react";
+import { AgentTasks } from "./AgentTasks";
 import { t, type Lang } from "./i18n";
 import { autoAnswer, autoAsk, autoFolders, autoDelete, autoDry, autoRun, autoSave, autoSelf, autoSwitch, autoUndo, autoView, RISKY, ruleMessages, type Automation, type Dry, type Rule, type State } from "./auto";
 import { firstJson } from "./learn";
@@ -99,7 +100,7 @@ function Folders({ lang, st, onState, onMsg }: { lang: Lang; st: State; onState:
   );
 }
 
-export function AutomationsScreen({ lang }: { lang: Lang }) {
+export function AutomationsScreen({ lang, onOpenChat }: { lang: Lang; onOpenChat?: (id: string) => void }) {
   const [st, setSt] = useState<State | null>(null);
   const [say, setSay] = useState("");
   const [busy, setBusy] = useState(false);
@@ -126,6 +127,7 @@ export function AutomationsScreen({ lang }: { lang: Lang }) {
   return (
     <div className="autos" data-testid="autos">
       <div className="row wrap"><h1>{t(lang, "au.title")}</h1><span className="grow" />{st?.auto_all && <span className="chip warnchip" data-testid="au-allon">{t(lang, "au.allOn")}</span>}</div>
+      <AgentTasks lang={lang} onOpenChat={onOpenChat} />
       <div className="st-say">
         <input value={say} onChange={(e) => setSay(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void write(); }} placeholder={t(lang, "au.sayHint")} aria-label={t(lang, "au.sayHint")} dir="auto" data-testid="au-say" />
         <button className="gold" disabled={busy || !say.trim()} onClick={() => void write()} data-testid="au-write">{t(lang, busy ? "au.writing" : "au.write")}</button>

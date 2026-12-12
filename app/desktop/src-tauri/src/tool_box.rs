@@ -206,6 +206,8 @@ pub struct ToolBox {
     pub pending: Option<std::sync::Arc<crate::pending_actions::PendingActions>>,
     /// PA3: this desk answers a phone message: a step that needs Ali's OK waits in `pending` instead of asking now.
     pub defer: std::sync::atomic::AtomicBool,
+    /// LC1/LC2: read a site Ali added in Settings → Sites, with his own sign-in (reading never asks).
+    pub sites: Option<std::sync::Arc<dyn crate::sites_desk::SiteReader>>,
 }
 
 impl ToolBox {
@@ -213,6 +215,17 @@ impl ToolBox {
     pub fn specs(&self) -> Vec<ToolSpec> {
         let mut v = vec![];
         if self.code.is_some() { v.push(crate::code_tool::spec()); }
+        if let Some(sr) = &self.sites {
+            let list = sr.sites();
+            if !list.is_empty() {
+                let names: Vec<String> = list.iter().map(|(_, n, h)| format!("\"{n}\" ({h})")).collect();
+                v.push(ToolSpec { name: "read_site".into(), description: format!("Read a website Ali added in Settings → Sites, signed in as him, and get its text as it is now. Only these sites: {}. Reading needs no OK. This tool can't click, send or submit anything: tell Ali what you found.", names.join(", ")), parameters: json!({
+                    "type": "object",
+                    "properties": { "site": { "type": "string", "description": "the site's name or address, exactly as listed" } },
+                    "required": ["site"]
+                }) });
+            }
+        }
         if let Some(m) = &self.mcp { if let Some(sp) = mcp_spec(&m.offered()) { v.push(sp); } }
         if let Some(f) = &self.files { v.push(crate::file_tool::spec(&crate::file_tool::templates(&f.templates))); }
         if self.own.is_some() { v.push(crate::own_tool::spec()); }
@@ -417,6 +430,24 @@ impl ToolBox {
         let args: Value = serde_json::from_str(&c.arguments).unwrap_or(json!({}));
         let s = |k: &str| args.get(k).and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
         match c.name.as_str() {
+            "read_site" => {
+                let Some(sr) = &self.sites else { return ToolOut::err("no sites on this laptop") };
+                let list = sr.sites();
+                let q = s("site");
+                let mut n = ToolNote { tool: "read_site".into(), input: q.clone(), ..Default::default() };
+                let Some(id) = crate::sites_desk::find_site(&list, &q) else {
+                    *note = Some(n);
+                    return ToolOut::err(&format!("no such site; use one of: {}", list.iter().map(|x| x.1.clone()).collect::<Vec<_>>().join(", ")));
+                };
+                let name = list.iter().find(|x| x.0 == id).map(|x| x.1.clone()).unwrap_or_default();
+                let out = match sr.read(&id) {
+                    Ok(p) if p.login_form => { n.output = "signed_out".into(); ToolOut::err(&format!("{name} shows a sign-in page: Ali needs to open it in Settings → Sites and sign in once.")) }
+                    Ok(p) => { n.ok = true; n.output = format!("{} letters", p.text.chars().count()); ToolOut::ok(json!({ "site": name, "page": p.url, "text": p.text.chars().take(8000).collect::<String>() })) }
+                    Err(e) => { n.output = "failed".into(); ToolOut::err(&format!("couldn't read {name}: {e}")) }
+                };
+                *note = Some(n);
+                out
+            }
             "maths" => {
                 let Some(m) = &self.maths else { return ToolOut::err("the maths helper isn't on this laptop") };
                 let op = s("op");
