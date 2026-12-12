@@ -159,3 +159,58 @@ fn generator() {
     println!("video: broken (pad forgotten) caught in {caught}/1999");
     assert!(caught > 100);
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// the AI's plan through a stand-in model; file names
+
+use std::sync::atomic::AtomicBool;
+use std::sync::Mutex;
+use superapp_desktop_lib::local_model::Model;
+use superapp_engine::stream::Msg;
+
+struct Fake { answers: Mutex<Vec<String>>, asked: Mutex<Vec<Vec<Msg>>> }
+impl Model for Fake {
+    fn ask(&self, _: &str, msgs: &[Msg], _: u32, _: &AtomicBool) -> Result<String, String> {
+        self.asked.lock().unwrap().push(msgs.to_vec());
+        let mut a = self.answers.lock().unwrap();
+        if a.is_empty() { Err("busy".into()) } else { Ok(a.remove(0)) }
+    }
+}
+fn fake(a: &[&str]) -> Fake { Fake { answers: Mutex::new(a.iter().map(|s| s.to_string()).collect()), asked: Mutex::new(vec![]) } }
+
+#[test]
+fn plan_through_the_model() {
+    let words = "Make a 45-second post from this 3-minute site video, Arabic subtitles, our logo";
+    let cues = [cue(13.0, 15.0, "الونش وصل الموقع"), cue(52.0, 55.0, "بنرفع الحمولة")];
+    let stop = AtomicBool::new(false);
+    // first: 40 s (wrong) → told exactly; second: right
+    let m = fake(&[r#"{"parts":[{"from":12,"to":24},{"from":51,"to":66},{"from":100,"to":113}],"platform":"reels","subtitles":true,"logo":"top_right"}"#,
+                   r#"Here: {"parts":[{"from":12,"to":24},{"from":51,"to":66},{"from":100,"to":118}],"platform":"reels","subtitles":true,"logo":"top_right","understood":["3 best moments: arrival, the lift, the crane folding","Arabic subtitles","logo top right · 1080×1920"]}"#]);
+    let e = plan_with(&m, words, 180.0, &[], &cues, &stop).unwrap();
+    assert_eq!((e.total, e.parts.len(), e.subtitles.len(), e.logo.as_str()), (45.0, 3, 2, "top_right"));
+    assert_eq!(e.subtitles[1], cue(13.0, 16.0, "بنرفع الحمولة"), "52–55 s in the source → 13–16 s in the post (12 s first part, then 1 s into the second)");
+    let asked = m.asked.lock().unwrap();
+    assert!(asked[0][1].content.contains("Video length: 180.00 s (3:00.00)") && asked[0][1].content.contains("13.0–15.0 s: الونش وصل الموقع"));
+    assert!(asked[1].last().unwrap().content.contains("add up to 40.00 s, not the 45 s asked"));
+    drop(asked);
+    // wrong twice / not JSON / engine busy → no plan
+    assert!(plan_with(&fake(&["no", "still no"]), words, 180.0, &[], &cues, &stop).unwrap_err().starts_with("no_plan"));
+    assert_eq!(plan_with(&fake(&[]), words, 180.0, &[], &cues, &stop).unwrap_err(), "busy");
+    // file names: never over an existing file; odd letters removed
+    let dir = std::env::temp_dir().join(format!("sa_video_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let a = superapp_desktop_lib::video_desk::new_name(&dir, "Sokhna lift: 14/12", 45.0, "reels", "mp4");
+    assert_eq!(a.file_name().unwrap().to_string_lossy(), "Sokhna lift 1412 · 45 s · reels.mp4");
+    std::fs::write(&a, b"x").unwrap();
+    assert_eq!(superapp_desktop_lib::video_desk::new_name(&dir, "Sokhna lift: 14/12", 45.0, "reels", "mp4").file_name().unwrap().to_string_lossy(), "Sokhna lift 1412 · 45 s · reels (2).mp4");
+    assert_eq!(superapp_desktop_lib::video_desk::percent("%D9%88%D9%86%D8%B4%20100%25"), "ونش 100%");
+    assert_eq!(superapp_desktop_lib::video_desk::percent("a%2"), "a%2");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn crop_follows_the_source() {
+    let e = Edit { size: platform("reels"), ..Default::default() }.with_crop(1920, 1080);
+    assert_eq!(e.crop, Some((656, 0, 606, 1080)));
+    assert_eq!(Edit { size: platform("original"), ..Default::default() }.with_crop(1920, 1080).crop, None, "the source's own size: nothing cut");
+}

@@ -147,6 +147,16 @@ pub struct Edit {
     pub texts: Vec<Cue>,
     pub music: bool,
     pub understood: Vec<String>,
+    /// the part of the source picture that fills the frame (`cover`), set once the source's size is known
+    pub crop: Option<(u32, u32, u32, u32)>,
+}
+
+impl Edit {
+    /// The crop for this source size (None when the size is the source's own).
+    pub fn with_crop(mut self, sw: u32, sh: u32) -> Self {
+        self.crop = self.size.filter(|s| s.w > 0 && s.h > 0).map(|s| cover(sw, sh, s.w, s.h));
+        self
+    }
 }
 
 /// What the model answers (checked): {"parts":[{"from":12,"to":24}],"platform":"reels","remove_silences":true,
@@ -173,7 +183,7 @@ pub fn make_edit(a: &Answer, duration: f64, asked: Option<f64>, quiet: &[Part], 
         texts.push(Cue { from: r2(t.from), to: r2(t.to), text });
     }
     let understood: Vec<String> = a.understood.iter().map(|u| u.trim().to_string()).filter(|u| !u.is_empty()).take(6).collect();
-    Ok(Edit { subtitles: if a.subtitles { retime(cues, &parts) } else { vec![] }, parts, total, size, logo: a.logo.clone(), texts, music: a.music, understood })
+    Ok(Edit { subtitles: if a.subtitles { retime(cues, &parts) } else { vec![] }, parts, total, size, logo: a.logo.clone(), texts, music: a.music, understood, crop: None })
 }
 
 pub const PLAN_SYSTEM: &str = "You plan a short video cut for a crane-rental business owner (Ali). You get the video's length, \
@@ -182,3 +192,40 @@ what is said in it with times (if transcribed), its silences, and what Ali wants
 \"subtitles\":true|false, \"logo\":\"top_right\"|\"top_left\"|\"bottom_right\"|\"bottom_left\"|\"\", \"texts\":[{\"from\":s,\"to\":s,\
 \"text\":\"…\"}] (times in the NEW video), \"music\":true|false, \"understood\":[2 to 5 short lines of what you will make]}. Pick the \
 best moments (the lift, the crane working, clear speech). If Ali asked a length, the parts minus their silences must add up to it.";
+
+// ---------- the AI's plan, checked; one more try with the problem told ----------
+
+fn mmss(s: f64) -> String { format!("{}:{:05.2}", (s / 60.0).floor() as u64, s % 60.0) }
+
+/// What the model is shown: the video's length, what is said with times, the silences, and Ali's own words.
+pub fn plan_prompt(words: &str, duration: f64, quiet: &[Part], cues: &[Cue]) -> String {
+    let said: String = cues.iter().take(400).map(|c| format!("{:.1}–{:.1} s: {}\n", c.from, c.to, c.text.chars().take(200).collect::<String>())).collect();
+    let q: Vec<String> = quiet.iter().take(200).map(|p| format!("{:.1}–{:.1}", p.from, p.to)).collect();
+    format!("Video length: {duration:.2} s ({})\nSilences (s): {}\nWhat is said:\n{}\nAli wants: {words}",
+        mmss(duration), if q.is_empty() { "none".into() } else { q.join(", ") }, if said.is_empty() { "(not transcribed)\n".into() } else { said })
+}
+
+pub fn parse_answer(a: &str) -> Result<Answer, String> {
+    let (i, j) = (a.find('{').ok_or("no JSON")?, a.rfind('}').ok_or("no JSON")?);
+    if j < i { return Err("no JSON".into()); }
+    serde_json::from_str(&a[i..=j]).map_err(|e| format!("the JSON can't be read: {e}"))
+}
+
+pub fn plan_with(m: &dyn crate::local_model::Model, words: &str, duration: f64, quiet: &[Part], cues: &[Cue], cancel: &std::sync::atomic::AtomicBool) -> Result<Edit, String> {
+    use superapp_engine::stream::Msg;
+    let asked = asked_length(words);
+    let mut msgs = vec![Msg { role: "system".into(), content: PLAN_SYSTEM.into() }, Msg { role: "user".into(), content: plan_prompt(words, duration, quiet, cues) }];
+    let mut problem = String::new();
+    for _ in 0..2 {
+        let a = m.ask("video", &msgs, 1500, cancel)?;
+        match parse_answer(&a).and_then(|x| make_edit(&x, duration, asked, quiet, cues)) {
+            Ok(e) => return Ok(e),
+            Err(p) => {
+                problem = p;
+                msgs.push(Msg { role: "assistant".into(), content: a });
+                msgs.push(Msg { role: "user".into(), content: format!("The check refused it: {problem}. Fix that and answer again with the whole JSON.") });
+            }
+        }
+    }
+    Err(format!("no_plan: {problem}"))
+}

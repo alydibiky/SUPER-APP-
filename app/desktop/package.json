@@ -16,6 +16,8 @@
     "@tauri-apps/api": "2.13.0",
     "@tauri-apps/plugin-biometric": "2.5.0",
     "@tauri-apps/plugin-notification": "2.8.1",
+    "mp4-muxer": "5.2.2",
+    "mp4box": "2.6.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "three": "0.187.0",
