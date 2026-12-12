@@ -15,6 +15,20 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-12 (80) — VI1 video editor (Windows' own engine, no FFmpeg): say it → checked plan → Make it → timeline
+- **Done:** `video_plan.rs` (checks: parts inside / ≥ 0.5 s / sorted / no overlap / add up to the asked length ±0.5 s,
+  `asked_length` (EN + AR + 1:30), `silences`, `without_silences`, `retime` subtitles, `cover` crop, `make_edit`,
+  `plan_with` = model + one retry). `video_desk.rs` (video_pick / source (picked only) / transcribe (Transcriber) /
+  plan / check / save (new name, MP4 only) / logo). Screen `VideoScreen.tsx` + `video.ts` + engine `videoEngine.ts`
+  (mp4box 2.6.0 BSD-3 + mp4-muxer 5.2.2 MIT, kept copies in app/desktop/vendor/npm, SHA-512 = lock). Side bar: Video.
+  Tests: tests/video_plan.rs (10k + held-out 0 wrong), scripts/test_video_engine.cjs (real WebCodecs: 135/135 right
+  frames, 4.50 s, 360×640, silence 4.00–5.50), scripts/shot_video.cjs (all checks passed). Lesson 167.
+- **Not done / blocked:** real phone videos + the real model on the PX13; music picker on the screen; a drag timeline
+  (numbers for now); "Show in folder" after saving.
+- **Next step:** loose ends (shot_r7, shot_js3), RR4 (PX13), Phase 3 rest (Attune agents on the laptop's models,
+  Attune auto-testing), Phase 6 extras — not Phase 4.
+- **Lesson:** Lesson 167.
+
 ### 2026-12-12 (79) — PC control types into other apps (type / key steps; Enter asks; passwords and cards never)
 - **Done:** `pc_desk.rs`: steps `type` (app + text ≤ 2000) and `key` (KEYS list); `gate_step` → `type_text` /
   `press_key` (covered by the plan's OK) / `press_send` (Enter, Ctrl+Enter: asks on its own); `no_type_window`

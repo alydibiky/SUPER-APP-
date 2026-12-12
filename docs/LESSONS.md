@@ -7326,3 +7326,74 @@ Then try `"Payroll.xlsx - Excel"` (hint: whole words only). Run `cargo test --te
 - key shortcut / اختصار كيبورد
 - covered by the plan / داخل في موافقة الخطة
 - asks on its own / بيسأل لوحده
+
+## Lesson 167 — A video editor inside the app: you say it, the AI plans it, code checks the seconds (محرر فيديو جوه التطبيق)
+
+**1. What we built and why.** Like telling a film editor: "make a 45-second post from this 3-minute site video, with
+Arabic subtitles and our logo." The editor writes down which moments to keep (0:12 → 0:24, 0:51 → 1:06, 1:40 → 1:58),
+you check that the seconds add up (12 + 15 + 18 = 45), and they cut it. Now the app's **Video** screen does that
+(Ali's picks VI1 = L3 + V1; VI4-N: no FFmpeg):
+1. **Choose a video** → the app reads its length, size and loudness (to find silences), and the Transcriber writes its
+   words (for subtitles).
+2. You say what you want → **Make the plan** → the laptop's model picks the parts; **code checks** them.
+3. **Make it** → the new video, made by **Windows' own video engine** (WebCodecs in WebView2, Media Foundation
+   underneath), saved as a **new file** in Documents/Super App/Videos. The original is never changed.
+4. **Open the timeline** → move a part's start or end, or change the frame (Reels / Square / YouTube / WhatsApp);
+   the same checks run again.
+
+**2. The key code** — the model plans; code decides (`video_plan.rs`):
+```rust
+if p.from < 0.0 || p.to > duration { return Err("part … is outside the video") }   // inside the video
+if p.len() < MIN_PART - EPS { return Err("part … is shorter than 0.5 s") }          // EPS: 56.45 − 55.95 = 0.4999…
+v.sort_by(…); if w[1].from < w[0].to { return Err("parts overlap at …") }            // in order, no overlap
+let parts = if a.remove_silences { without_silences(&sorted, quiet, 0.15) } else { sorted };  // silences out first
+if (total - asked).abs() > TOLERANCE { return Err("the parts add up to 40.00 s, not the 45 s asked") }  // told to the model
+subtitles: retime(cues, &parts)                                                     // the Transcriber's words, new times
+crop: cover(src_w, src_h, 1080, 1920)                                               // fill the frame, no stretching
+```
+In the screen (`videoEngine.ts`): each decoded frame's time is mapped to the new video (`mapTime`), drawn into the
+frame with the logo, subtitles and text, and encoded H.264. The sound's kept stretches are joined and encoded AAC
+(Opus where AAC can't be made). mp4box.js (BSD-3) reads the MP4; mp4-muxer (MIT) writes it. Both are pinned, with
+kept copies in `app/desktop/vendor/npm`.
+
+**3. Safety.**
+- Nothing is overwritten: the original is only read, and a new name never replaces a file (`… · 45 s · reels (2).mp4`).
+- The app reads only a video Ali picked in this run (`video_source` refuses any other path), and saves only bytes that
+  start like an MP4.
+- No FFmpeg (Ali's VI4-N): everything uses Windows' own engine, nothing is downloaded. Licences: 485 parts, 0 not safe.
+  We did **not** use mediabunny (mp4-muxer's successor) because it is MPL-2.0.
+- Tests:
+  - `tests/video_plan.rs`: the approved 3:00 → 45 s example; Arabic and English lengths ("٤٥ ثانية", "1:30", "2
+    minutes"); the model told the exact problem once; **10,000 plans + 10,000 held-out, 0 wrong** against a plain
+    10 ms-step model (72.8 % shapes).
+  - **Found by the generator and fixed:** a part of exactly 0.5 s was dropped by computer rounding.
+  - `scripts/test_video_engine.cjs` (real Chromium WebCodecs) makes a 10 s video whose frames carry their own number,
+    cuts it, and reads the numbers back. Every one of the 135 frames is the right source frame, the length is 4.50 s,
+    the frame is 360×640, the silence is found at exactly 4.00–5.50 s, and the sound is 4.50 s.
+  - `scripts/shot_video.cjs`: light/dark, 1280/390, all checks passed.
+- **Honest limits:** not yet tried on the PX13 with a real phone video and the real model. Very long videos take
+  minutes and memory. Music needs a file you choose (not added to the screen yet). Two found and fixed in the
+  screenshots: the table was cut on the phone, and "What I understood" now says when the parts are yours.
+
+**4. How it looks:** `docs/img/video_plan_*.png`, `docs/img/video_timeline_*.png`.
+```
+Plan: 3:00 → 45 s
+Part             Length
+0:12 → 0:24      12 s
+0:51 → 1:06      15 s
+1:40 → 1:58      18 s
+Total            45 s
+What I understood: the 3 best moments · silences removed · Arabic subtitles · logo top right · 1080×1920 Reels
+[Make it] [Open the timeline]
+```
+
+**5. Practice task:** in `approved_example_and_rules`, add `asked_length("نص دقيقة")` (half a minute) and see what it
+gives today. Should it be 30 s? That would be a new rule and a new test.
+
+**6. New terms.**
+- frame (picture size) / مقاس الصورة
+- timeline / الخط الزمني
+- encode / decode / تحويل الفيديو لملف / فكّه
+- silence detection / اكتشاف السكوت
+- subtitles / ترجمة مكتوبة على الفيديو
+- crop / قصّ أطراف الصورة
