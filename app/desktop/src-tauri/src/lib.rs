@@ -5,6 +5,8 @@ pub mod chat;
 pub mod mcp_desk;
 pub mod pc_desk;
 pub mod pending_actions;
+pub mod duet;
+pub mod duet_watch;
 pub mod organize_desk;
 pub mod chats;
 pub mod corrections_store;

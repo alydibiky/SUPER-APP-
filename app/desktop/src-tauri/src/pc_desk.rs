@@ -153,7 +153,11 @@ pub fn do_step(disk: &Disk, s: &PcStep, opener: &dyn Opener) -> Result<(), Strin
             if s.what == "move" && !dst.parent().is_some_and(|d| d.is_dir()) { return Err("the folder isn't there (make it first)".into()); }
             // never over a file: a name taken (other letters' case too, as Windows sees it) stops this step
             let taken = dst.parent().and_then(|d| std::fs::read_dir(d).ok()).is_some_and(|rd| rd.flatten().any(|e| e.file_name().to_string_lossy().to_lowercase() == dst.file_name().unwrap_or_default().to_string_lossy().to_lowercase() && e.path() != src));
-            if taken || dst.exists() && dst != src { return Err("that name is taken: nothing written over".into()); }
+            // a rename that only changes capital letters ("Report.pdf" → "report.pdf") is the same file: Windows says the
+            // new name "exists" (it ignores case), but nothing is written over (found by the Windows build, run 48897655986)
+            let low = |p: &std::path::Path| p.to_string_lossy().to_lowercase();
+            let same_file = low(&dst) == low(&src);
+            if taken || dst.exists() && dst != src && !same_file { return Err("that name is taken: nothing written over".into()); }
             std::fs::rename(&src, &dst).map_err(|e| if e.kind() == std::io::ErrorKind::PermissionDenied { "open in another program".into() } else { e.to_string() })
         }
         _ => Err("unknown step".into()),
