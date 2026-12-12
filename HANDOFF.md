@@ -15,6 +15,14 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-12 (83) — Attune auto-testing: options page for its look (engine already built)
+- **Done:** checked Phase 3's last item: Attune ask_model answers are built (attune_link.rs); the auto-tester engine is
+  built (app/attune-test-probe, helper Task 34) but its screen was never designed → options page QA1–QA5 (QA2
+  recommended) https://claude.ai/artifact/T7RytW9iLp1i7LrbexSLAL, logged in MOCKUPS.md.
+- **Waiting on Ali:** QA picks; the Claude Duet screenshot; trying the newest installer; RR4 needs the PX13.
+- **Next step:** when Ali picks QA: combined page → OK → build (adb download asks first; Google licence, not shipped).
+- **Lesson:** none (options page only).
+
 ### 2026-12-12 (82) — Windows build found a real LC5 bug: Git rewrote line endings → fixed
 - **Done:** Windows build 48973812651 failed `git_copy_switch_on_and_back`: with Windows' usual Git setting
   (core.autocrlf=true) the switched-on file had \r\n, not the bytes that were tested. Fixed in the one place the app
