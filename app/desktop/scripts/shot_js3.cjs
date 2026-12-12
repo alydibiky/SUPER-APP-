@@ -34,8 +34,12 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   await page.getByTestId("tr-jais-no").click();
   if (await page.getByTestId("tr-jais").count()) fail(`${tag}: Not now didn't hide the card`);
   // Settings → Speech (from the home screen, like the other Settings checks)
+  // (2026-12-12 fix of this script, not the app: at phone width the side bar is folded away, so the Settings button is
+  // pressed at desktop width and the page is then shown at the shot's width, as in the other shot scripts)
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(base);
   await page.getByTestId("feat-settings").click();
+  await page.setViewportSize({ width, height: 900 });
   await page.getByTestId("set-speech").waitFor();
   const box = page.getByTestId("sp-always-qwen");
   if (await box.isChecked()) fail(`${tag}: Always use Qwen3-ASR starts on`);

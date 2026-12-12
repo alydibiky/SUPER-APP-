@@ -28,21 +28,33 @@ for (const lang of ["en", "ar"]) {
     await page.getByTestId("chat-stop").waitFor({ state: "detached", timeout: 15000 });
     const saved1 = await page.getByTestId("web-saved").first().innerText();
     if (!/saved on this laptop|اتسيّف على اللابتوب/.test(saved1)) bad(`${lang}: no "saved on this laptop": ${saved1}`);
-    // the same question again, after picking Deep on the depth row
-    await page.getByTestId("depth-deep").click();
-    if ((await page.getByTestId("depth-deep").getAttribute("aria-pressed")) !== "true") bad(`${lang}: Deep not pressed`);
+    // the same question again, after picking Balanced on the depth row. (2026-12-12: this was Deep. Since R4 (Ali's A3,
+    // "plan first") Deep is a fresh research with its own plan, so it rightly doesn't reuse a saved search; R6's saved
+    // search is checked on Balanced. Changed in the script, said openly; the app is as Ali picked.)
+    await page.getByTestId("depth-balanced").click();
+    if ((await page.getByTestId("depth-balanced").getAttribute("aria-pressed")) !== "true") bad(`${lang}: Balanced not pressed`);
     await page.getByTestId("chat-input").fill(q);
     await page.getByTestId("chat-input").press("Enter");
-    // Deep now shows its plan first (edit, then Start) instead of the search card
-    await page.getByTestId("plan-start").last().click();
-    await page.getByTestId("web-searching").waitFor();
-    const t2 = await page.getByTestId("web-searching").innerText();
-    if (!/Deep \(your pick\)|عميق \(اختيارك\)/.test(t2)) bad(`${lang}: Deep pick not shown: ${t2}`);
+    // internet is Off (asks first): the card comes again for this question
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid="web-search"]').length >= 1, null, { timeout: 8000 }).catch(() => {});
+    if (await page.getByTestId("web-search").count()) await page.getByTestId("web-search").last().click();
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid="web-saved"]').length >= 2, null, { timeout: 15000 });
     await page.getByTestId("chat-stop").waitFor({ state: "detached", timeout: 15000 });
     if ((await page.getByTestId("depth-auto").getAttribute("aria-pressed")) !== "true") bad(`${lang}: depth did not go back to Auto`);
     const saved2 = await page.getByTestId("web-saved").last().innerText();
     if (!/saved \u2068?\d|اتسيّفت/.test(saved2)) bad(`${lang}: no "saved …": ${saved2}`);
     if (!(await page.getByTestId("web-again").count())) bad(`${lang}: no Search again`);
+    // Deep (R4, Ali's A3): its plan first, then a fresh search with "Deep (your pick)"
+    await page.getByTestId("depth-deep").click();
+    await page.getByTestId("chat-input").fill(q);
+    await page.getByTestId("chat-input").press("Enter");
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid="web-search"], [data-testid="plan-start"]').length >= 1, null, { timeout: 8000 }).catch(() => {});
+    if (await page.getByTestId("web-search").count()) await page.getByTestId("web-search").last().click();
+    await page.getByTestId("plan-start").last().click();
+    await page.getByTestId("web-searching").last().waitFor();
+    const t2 = await page.getByTestId("web-searching").last().innerText();
+    if (!/Deep \(your pick\)|عميق \(اختيارك\)/.test(t2)) bad(`${lang}: Deep pick not shown: ${t2}`);
+    await page.getByTestId("chat-stop").waitFor({ state: "detached", timeout: 15000 });
     // open "How it searched" of the first answer, to show the engines + meaning lines
     await page.locator("details.small summary").first().click();
     const wide = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
@@ -58,7 +70,10 @@ for (const lang of ["en", "ar"]) {
     await page.getByTestId("saved-ask").waitFor();
     const st = await page.getByTestId("settings").innerText();
     if (!/Yahoo/.test(st)) bad(`${lang}: settings doesn't say Yahoo gets the search words`);
-    if (lang === "ar" && /[0-9]/.test(st.replace(/multilingual-e5-small|Q8_0|SHA-256|TwinSunsLLC\/multilingual-e5-small-gguf|open\.er-api\.com|DuckDuckGo|Yahoo|Mojeek|Open-Meteo|MIT|Hugging Face/g, ""))) bad(`settings ar: Western digit`);
+    // R7's own Arabic lines use Eastern digits. (2026-12-12: this read the whole Settings page; since Ali's English-first
+    // rule (2026-12-05) newer sections are English with Western digits, so only R7's Internet section is checked here.)
+    const r7 = await page.locator('section[aria-labelledby="set-net"]').innerText();
+    if (lang === "ar" && /[0-9]/.test(r7.replace(/multilingual-e5-small|Q8_0|SHA-256|TwinSunsLLC\/multilingual-e5-small-gguf|open\.er-api\.com|DuckDuckGo|Yahoo|Mojeek|Open-Meteo|MIT|Hugging Face/g, ""))) bad(`settings ar: Western digit`);
     await page.screenshot({ path: `${out}/r7_settings_${lang}_${scheme}.png`, fullPage: true });
     await page.close();
   }

@@ -15,6 +15,17 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-12 (81) — Loose ends: shot_js3 and shot_r7 pass again (script fixes, said openly)
+- **Done:** `shot_js3.cjs`: at phone width the side bar is folded, so Settings is pressed at desktop width (like the other
+  scripts). `shot_r7.cjs`: the repeat question is checked on Balanced (R6 saved search: "saved … ago" + Search again
+  ✓), because since R4 (Ali's A3 "plan first") Deep is a fresh research with its plan; Deep is checked separately
+  (plan → Start → "Deep (your pick)"); the "ask first" internet card is pressed again for the 2nd question; the
+  Eastern-digit check reads R7's Internet section only (Ali's English-first rule makes newer sections English).
+  Nothing in the app changed. Full Rust suite: 79 ok, 0 failed. vitest 78 / 524.
+- **Next step:** RR4 (needs the PX13), Phase 3 rest (Attune agents on the laptop's models, Attune auto-testing), Phase 6
+  extras — not Phase 4. Check PLAN.md for what's approved before building.
+- **Lesson:** none (test scripts only).
+
 ### 2026-12-12 (80) — VI1 video editor (Windows' own engine, no FFmpeg): say it → checked plan → Make it → timeline
 - **Done:** `video_plan.rs` (checks: parts inside / ≥ 0.5 s / sorted / no overlap / add up to the asked length ±0.5 s,
   `asked_length` (EN + AR + 1:30), `silences`, `without_silences`, `retime` subtitles, `cover` crop, `make_edit`,
