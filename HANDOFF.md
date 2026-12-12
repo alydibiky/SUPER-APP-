@@ -28,6 +28,7 @@ Keep each entry short. A new session should know where to start within one minut
   because Windows says the name exists. Fixed (same file, nothing written over); the existing generator covers it.
 - **Not done / blocked:** websites source needs the in-app browser (LC1); Windows toast notifications (only the badge
   and the phone for now); a prepared draft by the AI before Ali presses (today Do it opens the chat to draft it).
+- **Windows build 48909715230:** the case-rename fix works there (10k pass); one test check was blind on Windows ("is_file" ignores capitals, so a broken model that skips a case-only rename wasn't caught). The disk check now compares exact names from the folder listing.
 - **Waiting on Ali:** nothing new.
 - **Next step:** watch the Windows build of this merge; then LC1 (in-app browser sign-in) so the websites source works.
 - **Lesson:** 158.

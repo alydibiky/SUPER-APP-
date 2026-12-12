@@ -121,7 +121,15 @@ fn run_case(seed: u64, broken: u8) -> Result<String, String> {
     if got != want || asked != model_asked { return Err(if broken > 0 { "broken caught".into() } else { format!("seed {seed}: ticks {got:?} vs {want:?} (asked {asked} vs {model_asked}) steps {steps:?}") }); }
     // the disk equals the model, and no file was lost or written over
     let mut real: BTreeSet<String> = BTreeSet::new();
-    for (folder, files) in &fs { for f in files { real.insert(format!("{folder}\\{}", f.to_lowercase())); if !real_dir(folder).join(f).is_file() { return Err(format!("seed {seed}: {folder}\\{f} missing on disk; steps {steps:?} ticks {:?}", job.ticks)); } } }
+    // exact names from the folder's own listing: "is_file" ignores capital letters on Windows, so a rename that only
+    // changes capitals and didn't happen would pass there (found by the Windows build, run 48909715230)
+    for (folder, files) in &fs {
+        let on_disk: BTreeSet<String> = std::fs::read_dir(real_dir(folder)).map(|rd| rd.flatten().filter(|e| e.path().is_file()).map(|e| e.file_name().to_string_lossy().to_string()).collect()).unwrap_or_default();
+        for f in files {
+            real.insert(format!("{folder}\\{}", f.to_lowercase()));
+            if !on_disk.contains(f) { return Err(if broken > 0 { "broken caught".into() } else { format!("seed {seed}: {folder}\\{f} not on disk with these exact letters (disk: {on_disk:?}); steps {steps:?} ticks {:?}", job.ticks) }); }
+        }
+    }
     let files1: usize = fs.values().map(|v| v.len()).sum();
     if files0 != files1 { return Err(format!("seed {seed}: files lost")); }
     let opens = opened.lock().unwrap().len();
