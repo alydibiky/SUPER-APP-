@@ -1,0 +1,283 @@
+//! The assistant that writes first, on the laptop (Ali's DU-U1…U9): the background checker, the screen's commands and
+//! the phone's. The exact rules live in duet.rs; what is noticed by code in duet_watch.rs.
+//!
+//! Sources (DU-U2, DU-U9): the Excel folder and papers when files change (checked every 5 minutes, only changed files
+//! are read), Attune support every 5 minutes (the board already sorts it), Gmail every 15 minutes when Gmail reading
+//! is connected and the laptop's AI is free (the AI says which mails need Ali; code checks that every number it wrote
+//! is in the mail), websites once the in-app browser exists (LC1; until then "coming").
+//! Do it (DU-U4): a prepared step goes to "waiting for your Yes"; otherwise the chat opens with the notice, like
+//! asking Claude, and the chat's own tools ask before anything is sent.
+
+use crate::duet::{Answered, Duet, New, Offer};
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock};
+
+pub const EVERY_MS: u64 = 5 * 60 * 1000;
+pub const GMAIL_EVERY_MS: u64 = 15 * 60 * 1000;
+pub const FILES_EVERY_MS: u64 = 30 * 60 * 1000;
+const MAX_FILES: usize = 20_000;
+const MAX_SHEETS: usize = 40;
+
+pub static DESK: OnceLock<Arc<DuetDesk>> = OnceLock::new();
+
+pub fn now_ms() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0) }
+
+pub struct DuetDesk {
+    pub duet: Arc<Duet>,
+    /// folders where papers are looked for (the Excel/OneDrive folder, Documents, Desktop)
+    pub folders: Vec<PathBuf>,
+    /// spreadsheet → changed time already read
+    read: Mutex<BTreeMap<String, u64>>,
+    /// source → (last check, what happened) for Settings
+    status: Mutex<BTreeMap<String, (u64, String)>>,
+    last_files: Mutex<u64>,
+    last_gmail: Mutex<u64>,
+}
+
+impl DuetDesk {
+    pub fn new(duet: Arc<Duet>, folders: Vec<PathBuf>) -> Self {
+        Self { duet, folders, read: Mutex::new(BTreeMap::new()), status: Mutex::new(BTreeMap::new()), last_files: Mutex::new(0), last_gmail: Mutex::new(0) }
+    }
+    fn note(&self, source: &str, now: u64, what: String) { self.status.lock().unwrap().insert(source.into(), (now, what)); }
+    fn offer_all(&self, v: Vec<New>, now: u64) -> usize {
+        v.into_iter().filter(|n| matches!(self.duet.offer(n.clone(), now), Offer::Told(_) | Offer::Held(_))).count()
+    }
+
+    /// Late invoices: the changed spreadsheets in the Excel folder.
+    pub fn scan_excel(&self, folder: Option<&Path>, now: u64) -> usize {
+        if !self.duet.watching("excel") { return 0; }
+        let Some(folder) = folder else { self.note("excel", now, "Choose the Excel folder in Settings → Excel folder".into()); return 0 };
+        let today = crate::duet::egypt(now).0;
+        let mut found = 0;
+        let mut sheets = 0;
+        for e in crate::excel_folder::list(folder) {
+            if self.read.lock().unwrap().get(&e.file) == Some(&e.changed_ms) { continue; }
+            let Ok(path) = crate::excel_folder::resolve(folder, &e.file) else { continue };
+            for name in superapp_tools::sheets::sheet_names(&path).unwrap_or_default() {
+                if sheets >= MAX_SHEETS { break; }
+                sheets += 1;
+                if let Ok(s) = crate::excel_folder::read(folder, &e.file, Some(&name)) { found += self.offer_all(crate::duet_watch::late_invoices(&s, today), now); }
+            }
+            self.read.lock().unwrap().insert(e.file.clone(), e.changed_ms);
+        }
+        self.note("excel", now, format!("checked {sheets} sheets"));
+        found
+    }
+
+    /// Papers ending: file names in the watched folders (every 30 minutes).
+    pub fn scan_files(&self, now: u64) -> usize {
+        if !self.duet.watching("files") { return 0; }
+        { let mut l = self.last_files.lock().unwrap(); if now.saturating_sub(*l) < FILES_EVERY_MS && *l != 0 { return 0; } *l = now; }
+        let today = crate::duet::egypt(now).0;
+        let mut seen = 0;
+        let mut found = vec![];
+        for root in &self.folders {
+            let mut todo = vec![(root.clone(), 0usize)];
+            while let Some((dir, depth)) = todo.pop() {
+                let Ok(rd) = std::fs::read_dir(&dir) else { continue };
+                for e in rd.flatten() {
+                    seen += 1;
+                    if seen > MAX_FILES { break; }
+                    let Ok(m) = std::fs::symlink_metadata(e.path()) else { continue };
+                    let name = e.file_name().to_string_lossy().to_string();
+                    if name.starts_with('.') || m.file_type().is_symlink() { continue; }
+                    if m.is_dir() { if depth < 5 && !["node_modules", "AppData", "$RECYCLE.BIN"].contains(&name.as_str()) { todo.push((e.path(), depth + 1)); } }
+                    else if let Some(n) = crate::duet_watch::paper(&e.path().to_string_lossy(), today) { found.push(n); }
+                }
+            }
+        }
+        let n = self.offer_all(found, now);
+        self.note("files", now, format!("checked {} files", seen.min(MAX_FILES)));
+        n
+    }
+
+    /// Attune: the support board's "Needs you" cards and drafts ready to check.
+    pub fn scan_support(&self, board: &Value, now: u64) -> usize {
+        if !self.duet.watching("attune") { return 0; }
+        let mut v = vec![];
+        for c in board["cards"].as_array().into_iter().flatten() {
+            let id = c["id"].as_str().unwrap_or("");
+            if id.is_empty() || c["sent_by"].as_str().is_some_and(|s| !s.is_empty()) { continue; }
+            let col = c["column"].as_str().unwrap_or("");
+            let ready = col == "drafts" && c["draft"].as_str().is_some_and(|d| !d.trim().is_empty());
+            if col != "needs_you" && !ready { continue; }
+            let who = c["from"].as_str().unwrap_or("").to_string();
+            let subject = c["subject"].as_str().unwrap_or("").to_string();
+            v.push(New { source: "attune".into(), key: format!("attune:{id}:{col}"), kind: "support".into(), who: who.clone(),
+                title: if ready { format!("A reply to {who} is ready to check") } else { format!("{who} needs your answer") },
+                detail: subject, open: format!("support:{id}"), days: None, urgent: false, prepared: None });
+        }
+        let n = self.offer_all(v, now);
+        self.note("attune", now, "checked the support board".into());
+        n
+    }
+
+    /// Gmail: the AI reads each new mail and says if it needs Ali; code checks it (see `check_judged`).
+    pub fn judge_mails(&self, mails: &[crate::google::Mail], model: &dyn crate::local_model::Model, now: u64) -> usize {
+        if !self.duet.watching("gmail") { return 0; }
+        let mut n = 0;
+        for m in mails.iter().take(20) {
+            let msgs = vec![
+                superapp_engine::stream::Msg { role: "system".into(), content: JUDGE.into() },
+                superapp_engine::stream::Msg { role: "user".into(), content: format!("From: {}\nSubject: {}\n\n{}", m.from, m.subject, m.body.chars().take(4000).collect::<String>()) },
+            ];
+            let stop = std::sync::atomic::AtomicBool::new(false);
+            let Ok(out) = model.ask("duet_mail", &msgs, 300, &stop) else { break };
+            if let Some(x) = check_judged(&out, m) { if matches!(self.duet.offer(x, now), Offer::Told(_) | Offer::Held(_)) { n += 1; } }
+        }
+        self.note("gmail", now, format!("read {} new mails", mails.len().min(20)));
+        n
+    }
+
+    pub fn gmail_due(&self, now: u64) -> bool {
+        let mut l = self.last_gmail.lock().unwrap();
+        if *l != 0 && now.saturating_sub(*l) < GMAIL_EVERY_MS { return false; }
+        *l = now;
+        true
+    }
+
+    pub fn view(&self) -> Value {
+        let st = self.duet.state();
+        let status: BTreeMap<String, Value> = self.status.lock().unwrap().iter().map(|(k, (t, w))| (k.clone(), json!({ "at": t, "what": w }))).collect();
+        json!({ "on": st.on, "sources": st.sources, "quiet": st.quiet, "needs": self.duet.needs_you(), "rules": st.rules,
+            "waiting": st.notices.iter().filter(|n| n.state == "held" || n.state == "later").count(), "status": status })
+    }
+
+    /// Ali's answer. Do it with a prepared step: it waits for his Yes; Do it without one: the chat opens with the notice.
+    pub fn answer(&self, id: &str, act: &str, pending: Option<&crate::pending_actions::PendingActions>, now: u64) -> Result<Value, String> {
+        let notice = self.duet.state().notices.into_iter().find(|n| n.id == id).ok_or("not_found")?;
+        match self.duet.answer(id, act, now)? {
+            Answered::Prepared(p) => {
+                let pa = pending.ok_or("not_ready")?;
+                let wid = pa.add(&p.kind, &p.title, &p.detail, p.payload, now).map_err(String::from)?;
+                Ok(json!({ "waiting": wid }))
+            }
+            Answered::Done => Ok(json!({ "chat": chat_line(&notice.new) })),
+            Answered::Later(at) => Ok(json!({ "later": at })),
+            Answered::Stopped(r) => Ok(json!({ "rule": r })),
+            Answered::Opened(o) => Ok(json!({ "open": o })),
+        }
+    }
+}
+
+/// What the chat is asked when Ali presses Do it on a notice with nothing prepared (like asking Claude).
+pub fn chat_line(n: &New) -> String {
+    let ask = match n.kind.as_str() {
+        "late_invoice" => "Write a polite reminder email for this, with the same numbers. Don't send it; show it to me first.",
+        "paper_ending" => "What do I need to do to renew this, and by when? Make me a short checklist.",
+        "rfq" => "Draft the quote from my price list (check every sum) and the reply email. Don't send it; show it to me first.",
+        "support" => "Open this support message and help me answer it.",
+        _ => "Help me with this. Don't send anything; show it to me first.",
+    };
+    format!("{}: {}. ({}: {})\n{ask}", n.title, n.detail, crate::duet::source_words(&n.source), n.open)
+}
+
+pub const JUDGE: &str = "You read one email for a crane-rental business owner in Egypt. Answer only with JSON: \
+{\"needs_you\": true|false, \"kind\": \"rfq\"|\"payment\"|\"question\"|\"other\", \"who\": \"<company or person>\", \
+\"title\": \"<short, under 60 letters>\", \"detail\": \"<one line with the facts from the email>\", \"urgent\": true|false}. \
+needs_you is false for newsletters, adverts, notifications and anything that needs no answer. Use only facts in the email; \
+never invent a number, date or name.";
+
+/// The code check on the AI's answer: valid JSON, a kind it knows, and every number it wrote is in the mail.
+pub fn check_judged(out: &str, m: &crate::google::Mail) -> Option<New> {
+    let a = out.find('{')?;
+    let b = out.rfind('}')?;
+    let v: Value = serde_json::from_str(&out[a..=b]).ok()?;
+    if !v["needs_you"].as_bool().unwrap_or(false) { return None; }
+    let kind = v["kind"].as_str().unwrap_or("other");
+    let kind = if ["rfq", "payment", "question"].contains(&kind) { kind } else { "mail" };
+    let s = |k: &str| crate::action_gate::clean(v[k].as_str().unwrap_or("")).trim().chars().take(160).collect::<String>();
+    let (who, title, detail) = (s("who"), s("title"), s("detail"));
+    if title.is_empty() { return None; }
+    let mail = crate::duet_watch::norm(&format!("{} {} {}", m.from, m.subject, m.body)).replace(',', "");
+    let nums = |t: &str| crate::duet_watch::norm(t).replace(',', "").split(|c: char| !c.is_ascii_digit()).filter(|x| !x.is_empty()).map(String::from).collect::<Vec<_>>();
+    if nums(&title).iter().chain(nums(&detail).iter()).any(|n| !mail.contains(n.as_str())) { return None; }
+    Some(New { source: "gmail".into(), key: format!("gmail:{}", m.id), kind: kind.into(), who, title, detail, open: format!("gmail:{}", m.id),
+        days: None, urgent: v["urgent"].as_bool().unwrap_or(false), prepared: None })
+}
+
+// ---------- the screen's commands ----------
+
+fn desk() -> Result<&'static Arc<DuetDesk>, String> { DESK.get().ok_or_else(|| "not_ready".to_string()) }
+
+#[tauri::command]
+pub fn duet_view() -> Result<Value, String> { Ok(desk()?.view()) }
+
+#[tauri::command]
+pub fn duet_answer(id: String, act: String, chat: tauri::State<'_, crate::chat::ChatDesk>) -> Result<Value, String> {
+    desk()?.answer(&id, &act, chat.tools.pending.as_deref(), now_ms())
+}
+
+#[tauri::command]
+pub fn duet_set(on: Option<bool>, source: Option<String>, watch: Option<bool>, quiet: Option<crate::duet::Quiet>) -> Result<Value, String> {
+    let d = desk()?;
+    d.duet.set(on, source.as_deref().zip(watch), quiet).map_err(String::from)?;
+    Ok(d.view())
+}
+
+#[tauri::command]
+pub fn duet_rule(id: String, keep: bool) -> Result<Value, String> {
+    let d = desk()?;
+    d.duet.rule(&id, keep).map_err(String::from)?;
+    Ok(d.view())
+}
+
+#[tauri::command]
+pub fn duet_add_rule(source: String, kind: String, who: String, effect: String, days: i64, words: String) -> Result<Value, String> {
+    let d = desk()?;
+    d.duet.add_rule(&source, &kind, &who, &effect, days, &words, now_ms()).map_err(String::from)?;
+    Ok(d.view())
+}
+
+/// The background checker: every 5 minutes (the first a minute after the app starts).
+pub fn start(app: tauri::AppHandle) {
+    std::thread::spawn(move || {
+        use tauri::{Emitter, Manager};
+        std::thread::sleep(std::time::Duration::from_secs(60));
+        loop {
+            if let Some(d) = DESK.get() {
+                let now = now_ms();
+                let before = d.duet.needs_you().len();
+                let folder = app.try_state::<Arc<crate::excel_folder::ExcelFolder>>().and_then(|x| x.folder());
+                d.scan_excel(folder.as_deref(), now);
+                d.scan_files(now);
+                // Attune: the support board as it is kept (no Python call needed)
+                let board = app.try_state::<crate::support_desk::SupportDesk>().map(|s| {
+                    let st = s.0.mem.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                    let cards: Vec<Value> = st["order"].as_array().into_iter().flatten().filter_map(|i| i.as_str()).filter_map(|i| st["emails"].get(i).cloned()).collect();
+                    json!({ "cards": cards })
+                });
+                if let Some(b) = &board { d.scan_support(b, now); }
+                // Gmail: only with reading connected, every 15 minutes; mails already on the support board are left to it
+                if d.duet.watching("gmail") && d.gmail_due(now) {
+                    let may = app.try_state::<crate::connections::ConnDesk>().map(|c| c.0.lock().unwrap_or_else(|e| e.into_inner()).may("gmail", crate::connections::Action::Read));
+                    match (may, app.try_state::<Arc<crate::gmail_desk::GmailDesk>>()) {
+                        (Some(crate::connections::May::Yes), Some(gm)) => {
+                            use crate::support_desk::Mail as _;
+                            let got = crate::gmail_desk::GmailMail { secrets: gm.secrets.clone(), http: Box::new(crate::google::Web) }.fetch();
+                            match got {
+                                Ok(v) => {
+                                    let on_board: Vec<String> = board.as_ref().and_then(|b| b["cards"].as_array().cloned()).unwrap_or_default().iter().filter_map(|c| c["id"].as_str().map(String::from)).collect();
+                                    let mails: Vec<crate::google::Mail> = v.iter().filter(|m| !on_board.iter().any(|i| Some(i.as_str()) == m["id"].as_str()))
+                                        .map(|m| crate::google::Mail { id: s(m, "id"), from: s(m, "from"), subject: s(m, "subject"), body: s(m, "body"), at: s(m, "at") }).collect();
+                                    d.judge_mails(&mails, &crate::local_model::AppModel(app.clone()), now);
+                                }
+                                Err(e) => d.note("gmail", now, format!("couldn't read Gmail: {e}")),
+                            }
+                        }
+                        _ => d.note("gmail", now, "Connect Gmail (reading) in Settings → Connections".into()),
+                    }
+                }
+                if d.duet.watching("web") { d.note("web", now, "coming: needs the in-app browser (LC1)".into()); }
+                let shown = d.duet.tick(now);
+                let after = d.duet.needs_you().len();
+                if !shown.is_empty() || after != before { let _ = app.emit("duet_changed", json!({ "needs": after, "new": shown.len() + after.saturating_sub(before) })); }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(EVERY_MS));
+        }
+    });
+}
+
+fn s(v: &Value, k: &str) -> String { v[k].as_str().unwrap_or("").to_string() }
