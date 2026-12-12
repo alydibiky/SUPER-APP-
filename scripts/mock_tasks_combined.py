@@ -20,55 +20,67 @@ REPORT = "2 new tenders: 311/2026 Port Said, 100 t crawler, closes 20 Dec; 318/2
 COMING, OFF, WAITING, DONE = 2, 1, 1, 1
 assert COMING + OFF == 3
 
-board = ('<div class="card"><div class="row"><b>Your tasks · 3</b><span class="btn g">Add a task</span></div>'
-         '<div class="two" style="grid-template-columns:repeat(3,1fr)">'
-         f'<div class="card"><b>Coming up · {COMING}</b>'
-         f'<div class="row">{dot(GREEN)}<b>Weekly invoice check</b><span class="gd">Sun 08:30</span></div>'
-         f'<div class="row">{dot(GREEN)}<b>New crane tenders</b><span class="gd">Sun 09:00</span></div>'
-         f'<div class="row">{dot(GREY)}<span class="gd">Supplier order status · off</span></div></div>'
-         f'<div class="card"><b>Waiting for you · {WAITING}</b>'
-         f'<div class="row">{dot(GOLD)}<b>New crane tenders</b><span class="chip warn">interest email for 311</span></div></div>'
-         f'<div class="card"><b>Done · {DONE}</b>'
-         f'<div class="row">{dot(GREEN)}<b>New crane tenders</b><span class="gd">Thu 10 Dec · 2 found</span></div></div>'
-         '</div></div>')
-thread = ('<div class="card"><div class="row"><b>New crane tenders</b><span class="chip">working days · 09:00 · next Sun 13 Dec</span></div>'
+# "exactly like Claude Duet in everything" (Ali, 2026-12-12): Duet's Tasks tab, from its public guides:
+# lists Waiting on you · Active · Upcoming · Resolved · All (All holds Scheduled with a switch per task, and Archived);
+# a decision is a card with the recommendation and "Allow once"; only you mark a task complete.
+CHIPS = [("Waiting on you", 1), ("Active", 1), ("Upcoming", 2), ("Resolved", 1), ("All", 5)]
+assert CHIPS[4][1] == sum(n for _, n in CHIPS[:4])
+chips = lambda on: '<div class="row" style="justify-content:flex-start;gap:6px;flex-wrap:wrap">' + "".join(f'<span class="chip{" warn" if c == on else ""}">{c} · {n}</span>' for c, n in CHIPS) + '</div>'
+row = lambda d, name, sub, right="": f'<div class="row">{d}<b>{name}</b><span class="gd">{sub}</span>{right}</div>'
+board = ('<div class="card"><div class="row"><b>Tasks</b><span class="btn g">New task</span></div>' + chips("Waiting on you")
+         + '<span class="gd">Waiting on you · 1</span>' + row(dot(GOLD), "New crane tenders", "interest email for 311 is ready", '<span class="btn">Review</span>')
+         + '<span class="gd">Active · 1</span>' + row(dot(GREEN), "Supplier order status", "reading the supplier portal now…")
+         + '<span class="gd">Upcoming · 2</span>' + row(dot(GREEN), "Weekly invoice check", "Sun 13 Dec, 08:30") + row(dot(GREEN), "New crane tenders", "Sun 13 Dec, 09:00")
+         + '<span class="gd">Resolved · 1</span>' + row(dot(GREY), "Weekly invoice check", "Sun 6 Dec · 2 late, 48,450 EGP") + '</div>')
+sched = ('<div class="card"><div class="row"><b>Tasks</b><span class="btn g">New task</span></div>' + chips("All")
+         + '<span class="gd">▾ Scheduled · 3</span>'
+         + row("", "New crane tenders", "working days · 09:00", '<span class="chip">● On</span>')
+         + row("", "Weekly invoice check", "Sundays · 08:30", '<span class="chip">● On</span>')
+         + row("", "Supplier order status", "Wed, Sun · 17:00", '<span class="chip">○ Off</span>')
+         + '<span class="gd">▸ Resolved · 1   ▸ Archived · 0</span>'
+         + '<span class="gd">Settings → Account: <b>Pause all scheduled tasks</b></span></div>')
+thread = ('<div class="card"><div class="row"><b>New crane tenders</b><span class="chip">working days · 09:00</span></div>'
           f'<div class="bub me">{INSTR}</div>'
-          f'<div class="bub ai"><span class="gd">Thu 10 Dec, 09:02</span> {REPORT}<div class="btns"><span class="btn">Yes, send the email</span><span class="btn g">No</span></div></div>'
+          f'<div class="bub ai"><span class="gd">Thu 10 Dec, 09:02</span> {REPORT}</div>'
+          '<div class="card" style="border-color:#c9971c"><b>Needs your decision · Send the interest email for 311/2026?</b>'
+          '<span>My recommendation: send it — it fits (100 t crawler, closes 20 Dec). To: tenders@portsaid.example · Subject: Interest in tender 311/2026</span>'
+          '<div class="btns"><span class="btn">Allow once</span><span class="btn g">Edit first</span><span class="btn g">Not now</span></div></div>'
           '<div class="bub ai"><span class="gd">Wed 9 Dec, 09:01</span> No new tenders.</div>'
-          '<div class="btns"><span class="btn">Run now</span><span class="btn g">Change</span><span class="btn g">Turn off</span><span class="btn g">Delete</span></div></div>')
-ph_board = ('<div class="card"><div class="row"><span class="chip">Coming up 2</span><span class="chip warn">Waiting 1</span><span class="chip">Done 1</span></div>'
-            f'<div class="row">{dot(GOLD)}<b>New crane tenders</b></div><span class="gd">interest email for 311 · tap to open</span></div>')
-ph_thread = (f'<div class="card"><b>New crane tenders</b><div class="bub ai"><span class="gd">Thu 10 Dec, 09:02</span> {REPORT}</div>'
-             '<div class="btns"><span class="btn">Yes</span><span class="btn g">No</span></div></div>')
+          '<div class="row"><span class="gd">Reply to Claude about this task…</span><span class="btn g">Mark complete</span></div></div>')
+ph_board = '<div class="card"><b>Tasks</b>' + chips("Waiting on you") + row(dot(GOLD), "New crane tenders", "email ready") + row(dot(GREEN), "Supplier order status", "working…") + '</div>'
+ph_thread = (f'<div class="card"><b>New crane tenders</b><div class="bub ai">{REPORT}</div>'
+             '<div class="card" style="border-color:#c9971c"><b>Send the email for 311?</b><div class="btns"><span class="btn">Allow once</span><span class="btn g">Not now</span></div></div></div>')
+ph_sched = '<div class="card"><b>All · Scheduled · 3</b>' + row("", "Crane tenders", "09:00", '<span class="chip">On</span>') + row("", "Invoice check", "Sun 08:30", '<span class="chip">On</span>') + row("", "Supplier status", "off", '<span class="chip">Off</span>') + '</div>'
 
 understood = ''.join(f'<li>{x}</li>' for x in [
-    "<b>TL5 is the frame:</b> three columns, Coming up · Waiting for you · Done (on the phone they become three tabs).",
-    "<b>TL2 inside each column:</b> one short line per task, a coloured dot (green on, grey off, gold waiting for you), name and time. Off tasks sit greyed at the bottom of Coming up.",
-    "<b>TL4 when you tap:</b> the task opens as a chat thread: your instruction at the top, each run's report as a message with its time, Yes / No right on the waiting step, and Run now · Change · Turn off · Delete under it.",
-    "“Done” keeps a task's report for the day after its run, then it goes back to Coming up only (the thread keeps the last 20 runs).",
-    "The rules don't change: send, submit, sign-up and buy still wait for your Yes; it never pays.",
+    "<b>Like Claude Duet's Tasks tab:</b> one <b>Tasks</b> screen with lists <b>Waiting on you · Active · Upcoming · Resolved · All</b>, opening on Waiting on you.",
+    "<b>All</b> holds <b>Scheduled</b> (your daily tasks, each with an On/Off switch) and <b>Archived</b>; <b>Pause all scheduled tasks</b> sits in Settings.",
+    "<b>Tap a task → its thread</b> (like a chat): your instruction, each run's report, and you can reply to Claude about the task.",
+    "<b>A decision is a card</b> with Claude's recommendation and exactly what will be sent: <b>Allow once</b> · Edit first · Not now. It never pays.",
+    "<b>Only you mark a task complete</b> (Mark complete); then it moves to Resolved.",
+    "Your Duet messages (Needs you) and these tasks become one place, like Duet: a message that needs a step shows as a task in Waiting on you.",
+    "<b>Question for you:</b> Duet can also learn “always allow this step”. Your earlier pick DA1 says send/pay/sign/delete always ask, so I left it out. Keep it out?",
     "English only for now; light and dark; laptop and phone.",
 ])
-answer = ('<div class="card"><b>Your question: “TL2: is this like Claude duet?”</b>'
-          '<span>Not quite. <b>Duet</b> (your assistant in <i>Needs you</i>) is a feed of message cards, newest first. '
-          '<b>TL2</b> is a plain short list, one line per task, like a settings list. The option that feels like a conversation is <b>TL4</b> '
-          '(like Claude\'s scheduled tasks), and in this mix it is what opens when you tap a task, so you get the short list and the chat together. '
-          'Anything waiting for your Yes also still shows in <i>Needs you</i>, as now.</span></div>')
-
-body = ('<div class="band"><div class="wrap"><h1>Your tasks: your mix (TL2 + TL4 + TL5)</h1>'
-        '<p class="lead">One look made from your three picks. Read “What I understood”; tick <b>OK, build this</b> (or write what to change) and press <b>Copy my picks</b>.</p>'
+answer = ('<div class="card"><b>Your note: “I want it exactly like Claude Duet in everything”</b>'
+          '<span>Done in this version: the Tasks tab, its lists, the thread, the decision card and the words follow Claude Duet. '
+          'Honest note: I built it from Duet\'s public guides (I can\'t open the Duet app from here). '
+          '<b>For “exactly”, send me a screenshot of your Duet Tasks tab and one opened task</b>, and I\'ll match every label and spacing.</span></div>')
+body = ('<div class="band"><div class="wrap"><h1>Your tasks: like Claude Duet (v2)</h1>'
+        '<p class="lead">Rebuilt after your note: like Claude Duet in everything. Read “What I understood”; tick <b>OK, build this</b> (or write what to change) and press <b>Copy my picks</b>.</p>'
         '<div class="themes" role="group" aria-label="Theme"><button data-th="auto">Auto</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div>'
         + answer +
-        '<div class="opt"><div class="oh"><label><input type="checkbox" data-c="TLX"> <span class="code">TLX</span> OK, build this</label><span class=rec>Your mix</span></div>'
+        '<div class="opt"><div class="oh"><label><input type="checkbox" data-c="TLD"> <span class="code">TLD</span> OK, build this</label><span class=rec>Like Duet</span></div>'
         f'<div class="card"><b>What I understood</b><ol>{understood}</ol></div>'
-        f'<div class="nums"><span class="num good"><b>3</b>tasks = Coming up {COMING} + off {OFF}; Waiting {WAITING} and Done {DONE} are runs of “New crane tenders”</span></div>'
-        f'<p class="od">1 · The board (what you see first)</p><div class="dv">{laptop(board)}{phone(ph_board)}</div>'
-        f'<p class="od">2 · Tap “New crane tenders” → its chat thread</p><div class="dv">{laptop(thread)}{phone(ph_thread)}</div>'
-        '<textarea class="note" data-n="TLX" placeholder="Anything to change? (optional)" aria-label="Note on TLX"></textarea></div>'
+        '<div class="nums"><span class="num good"><b>5</b>in All = Waiting 1 + Active 1 + Upcoming 2 + Resolved 1</span></div>'
+        f'<p class="od">1 · Tasks (opens on Waiting on you)</p><div class="dv">{laptop(board)}{phone(ph_board)}</div>'
+        f'<p class="od">2 · Tap “New crane tenders” → its thread, with the decision card</p><div class="dv">{laptop(thread)}{phone(ph_thread)}</div>'
+        f'<p class="od">3 · All → Scheduled (a switch per task)</p><div class="dv">{laptop(sched)}{phone(ph_sched)}</div>'
+        '<textarea class="note" data-n="TLD" placeholder="Anything to change? (optional)" aria-label="Note on TLD"></textarea></div>'
         '<p class="sample">Sample: tasks, tenders and dates are examples (today Saturday 12 Dec 2026).</p></div></div>')
 script = '''<div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Picks"></textarea></div><script>
 {
-const KEY="tasks_look_mix",ORDER=["TLX"];
+const KEY="tasks_look_duet",ORDER=["TLD"];
 let ans={};try{ans=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ans))}catch(e){}};
 const upd=(c,k,v)=>{ans[c]={...(ans[c]||{}),[k]:v};save();bar()};
@@ -84,6 +96,6 @@ bar();
 }
 </script></body></html>'''
 html = head + "\n</style></head><body>" + body + script
-html = re.sub(r'<title>.*?</title><meta name="claude:search" content="[^"]*">', '<title>Your tasks: your mix</title><meta name="claude:search" content="A combined mock-up for a task list screen: a three-column board with short rows, where tapping a task opens it as a chat thread, with a What I understood list and an OK checkbox.">', html, count=1)
+html = re.sub(r'<title>.*?</title><meta name="claude:search" content="[^"]*">', '<title>Your tasks: like Claude Duet</title><meta name="claude:search" content="A task screen mock-up with lists (waiting, active, upcoming, resolved, all), a thread per task with a decision card, and scheduled tasks with switches, with a What I understood list and an OK checkbox.">', html, count=1)
 out.write_text(html, encoding="utf-8")
 print("ok")
