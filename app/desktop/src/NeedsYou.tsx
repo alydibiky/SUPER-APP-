@@ -57,6 +57,12 @@ export function NeedsYou({ lang, onChat, onOpenChat }: { lang: Lang; onChat: (te
             <span className="chip">{t(lang, ("du.src." + x.source) as Key)}</span>
           </div>
           <p dir="auto" className="duet-detail">{x.detail}</p>
+          {x.prepared && (
+            <details className="small" data-testid="du-prepared">
+              <summary>{t(lang, "du.prepared", { what: x.prepared.title })}</summary>
+              <pre dir="auto" className="codepre small">{x.prepared.detail}</pre>
+            </details>
+          )}
           {x.by_rule && rule(x.by_rule) && <p className="small mute">{t(lang, "du.because", { w: rule(x.by_rule)!.words })}</p>}
           {seen[x.id] && <p className="small mute" dir="ltr" data-testid="du-seen">{seen[x.id]}</p>}
           <div className="row wrap">

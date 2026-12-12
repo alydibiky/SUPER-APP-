@@ -3082,6 +3082,8 @@ const EN = {
   "tb.resume": "Resume",
   "tb.rules": "Reading never asks. Sending, submitting, signing up or buying waits for your Yes. It never pays. Only you mark a task complete.",
   "du.set.pauseTasks": "Pause all scheduled tasks",
+  "du.set.toast": "Show a Windows notification when a new message arrives (titles only)",
+  "du.prepared": "Ready for you: {what} (nothing is sent until you say Yes)",
   "tk.lead": "Each task runs at its own time. Your instruction is the plan: reading never asks; sending, submitting a form, making an account or buying waits for your Yes on your phone. It never pays.",
   "tk.empty": "No tasks yet. Add one: a name, what to do, the time and the days.",
   "tk.add": "Add a task",

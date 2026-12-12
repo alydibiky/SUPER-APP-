@@ -49,3 +49,19 @@ describe("assistant preview (Ali's sample)", () => {
     expect((await duetSet({ source: "web", watch: false })).sources.web).toBe(false);
   });
 });
+
+describe("DA1 drafted reply + DW1 notifications (preview, same rules as duet_desk.rs)", () => {
+  it("a draft with a part for Ali to fill opens in the chat; the notification switch is kept", async () => {
+    const { duetToast } = await import("../src/duet");
+    const v = await duetView();
+    const d1 = v.needs.find((x) => x.id === "d1")!;
+    expect(d1.prepared?.title).toBe("Gmail · send the reply to Nile Build");
+    expect(d1.prepared?.detail.startsWith("To: rfq@nilebuild.example\nSubject: Re: RFQ 100 t crawler")).toBe(true);
+    const r = await duetAnswer("d1", "do");
+    expect(r.waiting).toBeUndefined();
+    expect(r.chat).toContain("Help me fill in the parts marked [Ali: fill in]");
+    expect(r.chat).toContain("Our price is [Ali: fill in].");
+    expect((await duetToast(false)).toast).toBe(false);
+    expect((await duetToast(true)).toast).toBe(true);
+  });
+});

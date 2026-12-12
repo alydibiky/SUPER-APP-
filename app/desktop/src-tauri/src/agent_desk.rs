@@ -100,6 +100,7 @@ impl AgentDesk {
             };
             if let Some(d) = crate::duet_desk::DESK.get() {
                 d.offer_one(agent_tasks::notice(&t, slot, &r), now);
+                crate::duet_desk::toast(app, d);
                 use tauri::Emitter;
                 let _ = app.emit("duet_changed", json!({ "needs": d.duet.needs_you().len(), "new": 1 }));
             }

@@ -15,6 +15,22 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-12 (76) — The assistant drafts replies first (DA1) + Windows notifications (DW1)
+- **Done:** `duet_desk.rs`: `draft_reply` (the model drafts a reply for rfq/payment/question mails right after judging;
+  `check_draft`: whole numbers and addresses must be in the mail; one rewrite with the problem told; else no draft),
+  `reply_card` (to the sender, "Re:" once), `FILL_IN` ("[Ali: fill in]" drafts open in the chat, never to sending).
+  `tool_box.rs` run_pending "mail_send" → `send_mail` (lib.rs: Connections press_send + take_approval + Gmail send).
+  DW1: `duet::toast_text` + `DuetDesk::to_toast` (each message once, titles only, off switch `duet_toast`; seeded at
+  start), shown with tauri-plugin-notification =2.8.1 from the 5-minute loop and after each task run. Screens:
+  NeedsYou shows "Ready for you: …" with the draft; Settings → Assistant has the notification switch. Tests:
+  tests/duet_drafts.rs (10k + held-out 0 wrong), duet.test.ts, shot_duet (all checks passed). Lesson 163.
+- **Not done / blocked:** real Windows notification + real Gmail send need the PX13 with Gmail connected. Late-invoice
+  reminders are not pre-drafted (no customer address in the sheet): Do it still drafts them in the chat.
+- **Waiting on Ali:** same as (75).
+- **Next step:** #11: LC5 self-improving app (needs a mock-up first), PC typing into other apps, VI1 video editor,
+  RR4, loose ends (shot_r7, shot_js3), Phase 3 rest, Phase 6 extras — not Phase 4.
+- **Lesson:** Lesson 163.
+
 ### 2026-12-12 (75) — Website actions (site_act) + Tasks like Claude Duet (TLD)
 - **Done:** Website actions: `sites_store.rs` `Act`, `act_kind`/`check_acts` (click, type, select, enter, go same
   site only; send/submit/sign-up/order/buy/confirm/delete → wait for Yes; payments and password boxes refused; longest

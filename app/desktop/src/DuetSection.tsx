@@ -1,7 +1,7 @@
 // Settings → Assistant (DU-U2, DU-U5, DU-U6, DU-U8): one switch, what it watches, quiet times, and every rule —
 // yours and the learned ones, each learned one with its reason and Keep / Remove (like Claude's memory).
 import { useEffect, useState } from "react";
-import { duetRule, duetSet, duetView, type DuetView } from "./duet";
+import { duetRule, duetSet, duetToast, duetView, type DuetView } from "./duet";
 import { tasksPauseAll, tasksView } from "./agent";
 import { hhmm, minutes, quietLines } from "./duetText";
 import { t, type Key, type Lang } from "./i18n";
@@ -32,6 +32,7 @@ export function DuetSection({ lang }: { lang: Lang }) {
           {v.status[s] && <span className="mute" data-testid={"du-last-" + s}>{t(lang, "du.set.last", { w: v.status[s].what })}</span>}
         </div>
       ))}
+      <label className="row small"><input type="checkbox" checked={v.toast !== false} onChange={(e) => void duetToast(e.target.checked).then(setV, (er) => setErr(String(er)))} data-testid="du-set-toast" /> {t(lang, "du.set.toast")}</label>
       {paused !== null && <label className="row small"><input type="checkbox" checked={paused} onChange={(e) => void tasksPauseAll(e.target.checked).then((x) => setPaused(x.board.paused), (er) => setErr(String(er)))} data-testid="du-pause-tasks" /> {t(lang, "du.set.pauseTasks")}</label>}
       <h3>{t(lang, "du.set.quiet")}</h3>
       <label className="row small"><input type="checkbox" checked={v.quiet.on} onChange={(e) => void set({ quiet: { ...v.quiet, on: e.target.checked } })} data-testid="du-set-quiet" /> {t(lang, "du.set.quietOn")}</label>

@@ -25,7 +25,7 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   const all = clean(await page.getByTestId("needs-you").innerText());
   for (const w of ["Needs you", "Nothing is sent, paid, signed or deleted without your Yes", "Nile Build asked for a price", "Urgent",
     "Because of the rule: Price requests from nile build: urgent", "Delta Steel Co. hasn't paid", "48,450 EGP (42,500 + VAT 5,950) · 9 days late (due 2 Dec)",
-    "Insurance ends in 7 days", "Hana (Attune) needs your answer", "Write the reminder", "Make a checklist", "Draft the quote", "Not now", "Stop telling me this"]) {
+    "Insurance ends in 7 days", "Hana (Attune) needs your answer", "Write the reminder", "Make a checklist", "Show the draft", "Ready for you: Gmail · send the reply to Nile Build (nothing is sent until you say Yes)", "Not now", "Stop telling me this"]) {
     if (!all.includes(w)) fail(`${tag}: misses ${w}`);
   }
   // urgent first
@@ -33,6 +33,11 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   if (!first.startsWith("Nile Build asked for a price")) fail(`${tag}: urgent not first: ${first}`);
   if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) fail(`${tag}: scrolls sideways`);
   await page.getByTestId("needs-you").screenshot({ path: `${out}/duet_needs_${tag}.png` });
+  // DA1: the drafted reply is there before pressing; numbers from the mail, the price left to Ali
+  await page.getByTestId("du-d1").getByTestId("du-prepared").locator("summary").click();
+  const dr = clean(await page.getByTestId("du-d1").getByTestId("du-prepared").innerText());
+  if (!dr.includes("To: rfq@nilebuild.example") || !dr.includes("Our price is [Ali: fill in].")) fail(`${tag}: draft ${dr}`);
+  await page.getByTestId("du-d1").screenshot({ path: `${out}/duet_draft_${tag}.png` });
   // where I saw it
   await page.getByTestId("du-d2").getByTestId("du-open").click();
   if (clean(await page.getByTestId("du-seen").innerText()) !== "Invoices 2026.xlsx · Dec · G4") fail(`${tag}: open`);
@@ -54,7 +59,7 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   const set = page.getByTestId("set-duet");
   await set.scrollIntoViewIfNeeded();
   const st = clean(await set.innerText());
-  for (const w of ["Assistant", "Write first when something needs me", "Gmail", "Excel folder", "Attune", "Websites", "Last check: Spare-parts supplier portal: changed",
+  for (const w of ["Assistant", "Write first when something needs me", "Gmail", "Excel folder", "Attune", "Websites", "Show a Windows notification when a new message arrives (titles only)", "Pause all scheduled tasks", "Last check: Spare-parts supplier portal: changed",
     "Every night 23:00 → 07:00 · Friday 11:30 → 13:30", "Urgent ones still come", "What I learned · 5", "Late invoices only after 7 days",
     "Tell me about website changes from supplier portal once a day · you opened 0 of the last 5", "Don't tell me about support messages from Hana (Attune)"]) {
     if (!st.includes(w)) fail(`${tag}: settings misses ${w}`);

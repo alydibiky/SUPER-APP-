@@ -1243,6 +1243,7 @@ pub fn run() {
         }))
         // DOC-U5 (U1): Windows' own file / folder picker, used from Rust only (the screens get no file access)
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         // Ali's K1 + Q1: Ctrl+Alt+Space from any program opens the small ask box
         .plugin(shortcut_app::plugin())
         // DOC-U5 (U2): files or folders dropped on the window become chips (paths stay in Rust)
@@ -1510,6 +1511,22 @@ pub fn run() {
                         defer: Default::default(),
                         // LC1/LC2: read a site from Settings → Sites with Ali's own sign-in (reading never asks)
                         sites: Some(Arc::new(sites_desk::AppSites(app_h.clone()))),
+                        // DA1: a drafted reply goes only after Ali's Yes, through the Connections gate (AF1: the exact email)
+                        send_mail: Some({
+                            let app_m = app_h.clone();
+                            Arc::new(move |card: &connections::Card| {
+                                use support_desk::Mail as _;
+                                let conn = app_m.try_state::<connections::ConnDesk>().ok_or("not_ready")?;
+                                let gm = app_m.try_state::<Arc<gmail_desk::GmailDesk>>().ok_or("not_ready")?;
+                                let today = duet::egypt(duet_desk::now_ms()).0.to_string();
+                                {
+                                    let mut c = conn.0.lock().unwrap_or_else(|e| e.into_inner());
+                                    c.press_send(card).map_err(|e| if e == "sending_off" { "sending is off: allow it in Settings → Connections → Gmail".to_string() } else { e.to_string() })?;
+                                    c.take_approval(card, &today).map_err(String::from)?;
+                                }
+                                gmail_desk::GmailMail { secrets: gm.secrets.clone(), http: Box::new(google::Web) }.send(card)
+                            }) as Arc<dyn Fn(&connections::Card) -> Result<(), String> + Send + Sync>
+                        }),
                     })
                 })
             };
@@ -1737,7 +1754,7 @@ pub fn run() {
             excel_folder::excel_view,
             excel_folder::excel_choose,
             excel_folder::excel_open,
-            studio::studio_list, studio::studio_save, studio::studio_load, studio::studio_export, studio::studio_ask, studio::studio_materials, studio::studio_materials_save, studio::studio_export_image, learn_desk::learn, learn_desk::learn_ask, learn_desk::learn_read_photo, auto_desk::automations, auto_desk::auto_ask, ideas_desk::ideas_list, ideas_desk::ideas_add, ideas_desk::ideas_tags, ideas_desk::ideas_delete, ideas_desk::ideas_photo, ideas_desk::ideas_task, ideas_desk::ideas_suggest, food_desk::food, food_desk::food_ask, food_desk::food_look, screen_desk::screen_picture, screen_desk::screen_ask, screen_desk::screen_find, screen_desk::screen_again, screen_desk::screen_close, screen_desk::screen_start, mcp_desk::mcp_view, mcp_desk::mcp_add, mcp_desk::mcp_mode, mcp_desk::mcp_refresh, mcp_desk::mcp_remove, mcp_desk::mcp_stop, organize_desk::organize, organize_desk::organize_ask, organize_desk::organize_places, organize_desk::files_rows, organize_desk::files_set, pending_actions::actions_list, pending_actions::actions_answer, duet_desk::duet_view, duet_desk::duet_answer, duet_desk::duet_set, duet_desk::duet_rule, duet_desk::duet_add_rule, sites_desk::sites_view, sites_desk::sites_add, sites_desk::sites_watch, sites_desk::sites_remove, sites_desk::sites_save_password, sites_desk::sites_forget_password, sites_desk::sites_open, sites_desk::sites_fill, sites_desk::sites_check, agent_desk::tasks_view, agent_desk::tasks_save, agent_desk::tasks_switch, agent_desk::tasks_delete, agent_desk::tasks_run_now, agent_desk::tasks_archive, agent_desk::tasks_complete, agent_desk::tasks_pause_all, pc_desk::pc_plan, pc_desk::pc_permit, pc_desk::pc_ok, pc_desk::pc_run, pc_desk::pc_job, pc_desk::pc_answer, pc_desk::pc_stop, pc_desk::pc_allowed, pc_desk::pc_forget,
+            studio::studio_list, studio::studio_save, studio::studio_load, studio::studio_export, studio::studio_ask, studio::studio_materials, studio::studio_materials_save, studio::studio_export_image, learn_desk::learn, learn_desk::learn_ask, learn_desk::learn_read_photo, auto_desk::automations, auto_desk::auto_ask, ideas_desk::ideas_list, ideas_desk::ideas_add, ideas_desk::ideas_tags, ideas_desk::ideas_delete, ideas_desk::ideas_photo, ideas_desk::ideas_task, ideas_desk::ideas_suggest, food_desk::food, food_desk::food_ask, food_desk::food_look, screen_desk::screen_picture, screen_desk::screen_ask, screen_desk::screen_find, screen_desk::screen_again, screen_desk::screen_close, screen_desk::screen_start, mcp_desk::mcp_view, mcp_desk::mcp_add, mcp_desk::mcp_mode, mcp_desk::mcp_refresh, mcp_desk::mcp_remove, mcp_desk::mcp_stop, organize_desk::organize, organize_desk::organize_ask, organize_desk::organize_places, organize_desk::files_rows, organize_desk::files_set, pending_actions::actions_list, pending_actions::actions_answer, duet_desk::duet_view, duet_desk::duet_answer, duet_desk::duet_set, duet_desk::duet_rule, duet_desk::duet_add_rule, duet_desk::duet_toast, sites_desk::sites_view, sites_desk::sites_add, sites_desk::sites_watch, sites_desk::sites_remove, sites_desk::sites_save_password, sites_desk::sites_forget_password, sites_desk::sites_open, sites_desk::sites_fill, sites_desk::sites_check, agent_desk::tasks_view, agent_desk::tasks_save, agent_desk::tasks_switch, agent_desk::tasks_delete, agent_desk::tasks_run_now, agent_desk::tasks_archive, agent_desk::tasks_complete, agent_desk::tasks_pause_all, pc_desk::pc_plan, pc_desk::pc_permit, pc_desk::pc_ok, pc_desk::pc_run, pc_desk::pc_job, pc_desk::pc_answer, pc_desk::pc_stop, pc_desk::pc_allowed, pc_desk::pc_forget,
             gmail_desk::gmail_view, gmail_desk::gmail_tick, gmail_desk::gmail_open, gmail_desk::gmail_save_client, gmail_desk::gmail_connect,
             connections::connections_sending,
             connections::connections_disconnect,

@@ -7092,3 +7092,58 @@ Mark complete wins). Run `cargo test --test agent_tasks lists_exact`.
 - archive / أرشيف
 - pause all / إيقاف الكل مؤقتًا
 - decision card / كارت القرار
+
+## Lesson 163 — The assistant drafts your reply first, and taps your shoulder (المساعد بيكتب الرد قبل ما تطلب، وبينبّهك)
+
+**1. What we built and why.** A good secretary reads a price request and puts the reply on your desk *already
+written* — with a sticky note where only you know the answer ("price?"). And when something new arrives, they knock
+on the door instead of waiting for you to look. Now: (1) when Gmail brings a mail that needs an answer (a price
+request, a question, a payment matter), the laptop's model drafts the reply **before** you press anything; code checks
+it; you see "Ready for you: Gmail · send the reply to Nile Build" on the message. (2) A **Windows notification**
+appears when new messages reach Needs you — titles only, each message once; a switch in Settings → Assistant turns it off.
+
+**2. The key code** — the AI writes, code checks the exact things (`duet_desk.rs`):
+```rust
+let have: BTreeSet<String> = toks(&mail).into_iter().collect();     // the mail's whole numbers (commas dropped)
+let bad: Vec<_> = toks(&draft).into_iter().filter(|n| !have.contains(n)).collect();
+if !bad.is_empty() { return Err(format!("these numbers are not in the mail: {}…", …)); }  // told to the model once
+if let Some(a) = addresses(&draft).find(|a| !mail.contains(a)) { return Err(…); }        // no invented address
+// Do it on a draft with a part only Ali knows → the chat, never straight to sending
+Answered::Prepared(p) if p.detail.contains(FILL_IN) => Ok(json!({ "chat": … })),
+```
+Whole numbers matter: an invented "10 days" is not hidden inside the mail's "100 t".
+
+**3. Safety.**
+- Nothing is sent by itself. A complete draft goes to "waiting for your Yes"; Yes sends **exactly** that email through
+  the Connections gate (sending must be allowed for Gmail; the approval is for those exact bytes).
+- A draft with "[Ali: fill in]" (a price only you know) opens in the chat to finish together; the send step also
+  refuses any email that still has the mark, whatever path it came by (tested with a forged waiting step).
+- Wrong twice (an invented number or address) → no draft; Do it opens the chat as before.
+- The notification shows titles only (amounts in the detail stay in the app), each message once; messages there at
+  start or while it was off don't pile up later.
+- Tests (`tests/duet_drafts.rs`): exact cases; **10,000 drafts + 10,000 held-out, 0 wrong** (78 % shapes; English and
+  Arabic mails, Eastern digits, thousands commas, invented prices, look-alike numbers, other addresses); a plain
+  check is caught in 975/1999; judge → draft → Do it → Yes sends the exact card; notifications once / titles / off.
+- Found while checking the screenshot and fixed: a draft with "[Ali: fill in]" could have gone to "waiting for your
+  Yes" and been sent unfinished. The rule and its test now stop that.
+- Licences: the notification plugin (tauri-plugin-notification 2.8.1, the same as the phone app) and its parts are MIT
+  or Apache-2.0.
+- Honest limit: the real Windows notification and a real Gmail send need the PX13 with Gmail connected.
+
+**4. How it looks:** `docs/img/duet_draft_light_1280.png` (and dark, 390); Settings → Assistant has the switch.
+```
+Nile Build asked for a price                                [Urgent] [Gmail]
+▼ Ready for you: Gmail · send the reply to Nile Build (nothing is sent until you say Yes)
+   To: rfq@nilebuild.example · Subject: Re: RFQ 100 t crawler · … Our price is [Ali: fill in].
+[Show the draft] [Where I saw it] [Not now] [Stop telling me this]
+```
+
+**5. Practice task:** in `drafts_exact`, add a draft that writes the date as "14/12" and predict the result (hint:
+is "12" a whole number in the mail?). Run `cargo test --test duet_drafts drafts_exact`.
+
+**6. New terms.**
+- draft / مسودة
+- placeholder (fill-in mark) / علامة "املأها"
+- notification / إشعار
+- whole-number check / فحص الأرقام الكاملة
+- approval for exact bytes / موافقة على نفس الرسالة بالظبط

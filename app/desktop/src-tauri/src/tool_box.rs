@@ -208,6 +208,8 @@ pub struct ToolBox {
     pub defer: std::sync::atomic::AtomicBool,
     /// LC1/LC2: read a site Ali added in Settings → Sites, with his own sign-in (reading never asks).
     pub sites: Option<std::sync::Arc<dyn crate::sites_desk::SiteReader>>,
+    /// DA1: sends one exact email after Ali's Yes (Gmail, only while Settings → Connections allows sending).
+    pub send_mail: Option<std::sync::Arc<dyn Fn(&crate::connections::Card) -> Result<(), String> + Send + Sync>>,
 }
 
 impl ToolBox {
@@ -730,6 +732,14 @@ impl ToolBox {
                 let m = self.memory.as_ref().ok_or("memory is not set up")?;
                 let (group, text) = (a.payload["group"].as_str().unwrap_or("other"), a.payload["text"].as_str().unwrap_or(""));
                 m.add(group, text, "phone (your Yes)", now_ms).map(|_| "remembered".to_string()).map_err(|e| format!("{e:?}"))
+            }
+            "mail_send" => {
+                // the exact email Ali saw on the card; the Connections gate checks sending is allowed and the bytes match
+                let send = self.send_mail.as_ref().ok_or("email sending is not set up")?;
+                let card: crate::connections::Card = serde_json::from_value(a.payload.clone()).map_err(|_| "the email couldn't be read".to_string())?;
+                if card.to.iter().all(|t| crate::duet_desk::sender_address(t).is_none()) { return Err("no one to send to".into()); }
+                if card.text.contains(crate::duet_desk::FILL_IN) || card.subject.contains(crate::duet_desk::FILL_IN) { return Err("not sent: the email still has a part marked [Ali: fill in]".into()); }
+                send(&card).map(|_| format!("sent to {}", card.to.join(", ")))
             }
             "site" => {
                 let sr = self.sites.as_ref().ok_or("sites are not set up")?;

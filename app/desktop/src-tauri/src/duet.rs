@@ -190,11 +190,30 @@ pub struct State {
     /// learned rules Ali removed: never learned again (group + effect)
     pub forgot: Vec<String>,
     pub n: u64,
+    /// DW1: a Windows notification when a new message arrives (default on; off in Settings → Assistant)
+    #[serde(default = "yes")]
+    pub toast: bool,
+}
+
+fn yes() -> bool { true }
+
+/// DW1: the Windows notification for messages that just arrived: one notification for all of them. Only the titles
+/// (the details stay in the app); urgent first.
+pub fn toast_text(new: &[Notice]) -> Option<(String, String)> {
+    let mut v: Vec<&Notice> = new.iter().collect();
+    if v.is_empty() { return None; }
+    v.sort_by(|a, b| b.new.urgent.cmp(&a.new.urgent));
+    let line = |n: &Notice| crate::action_gate::clean(&n.new.title).split_whitespace().collect::<Vec<_>>().join(" ").chars().take(120).collect::<String>();
+    if v.len() == 1 { return Some(("Super App · Needs you".into(), line(v[0]))); }
+    let more = v.len() - 2;
+    let mut body = v.iter().take(2).map(|n| line(n)).collect::<Vec<_>>().join("\n");
+    if more > 0 { body.push_str(&format!("\n+ {more} more")); }
+    Some((format!("Super App · {} new in Needs you", v.len()), body))
 }
 impl Default for State {
     fn default() -> Self {
         Self { on: true, sources: SOURCES.iter().map(|s| (s.to_string(), true)).collect(), quiet: Quiet::default(), notices: vec![], rules: vec![],
-            told: BTreeMap::new(), seen: BTreeMap::new(), forgot: vec![], n: 0 }
+            told: BTreeMap::new(), seen: BTreeMap::new(), forgot: vec![], n: 0, toast: true }
     }
 }
 
@@ -364,6 +383,7 @@ impl Duet {
         Ok(())
     }
 
+    pub fn set_toast(&self, on: bool) { let mut s = self.st.lock().unwrap(); s.toast = on; self.keep(&s); }
     pub fn set(&self, on: Option<bool>, source: Option<(&str, bool)>, quiet: Option<Quiet>) -> Result<State, &'static str> {
         let mut s = self.st.lock().unwrap();
         if let Some(o) = on { s.on = o; }
