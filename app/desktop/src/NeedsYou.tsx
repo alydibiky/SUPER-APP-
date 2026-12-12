@@ -5,6 +5,7 @@ import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import { duetAnswer, duetView, type DuetView, type Notice } from "./duet";
 import { inTauri } from "./engine";
+import { sitesOpen } from "./sites";
 import { t, type Key, type Lang } from "./i18n";
 import { doLabel } from "./duetText";
 
@@ -25,7 +26,12 @@ export function NeedsYou({ lang, onChat }: { lang: Lang; onChat: (text: string) 
     try {
       const r = await duetAnswer(x.id, a);
       if (r.chat) { onChat(r.chat); return; }
-      if (r.open) { setSeen((s) => ({ ...s, [x.id]: r.open! })); return; }
+      if (r.open) {
+        setSeen((s) => ({ ...s, [x.id]: r.open! }));
+        // a website: open it in the app's own browser window, with Ali's sign-in (LC1)
+        if (x.source === "web" && r.open.startsWith("https://")) void sitesOpen(r.open).catch(() => {});
+        return;
+      }
       const m = r.waiting ? t(lang, "du.waitingOk") : r.later ? t(lang, "du.laterOk", { t: new Date(r.later).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })
         : r.rule ? t(lang, "du.ruleOk", { w: r.rule.words }) : "";
       setMsg((s) => ({ ...s, last: m }));

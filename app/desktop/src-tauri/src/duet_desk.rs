@@ -4,7 +4,8 @@
 //! Sources (DU-U2, DU-U9): the Excel folder and papers when files change (checked every 5 minutes, only changed files
 //! are read), Attune support every 5 minutes (the board already sorts it), Gmail every 15 minutes when Gmail reading
 //! is connected and the laptop's AI is free (the AI says which mails need Ali; code checks that every number it wrote
-//! is in the mail), websites once the in-app browser exists (LC1; until then "coming").
+//! is in the mail), websites at the times Ali set in Settings → Sites (LC1: the app's own browser window with his own
+//! sign-in; see sites_desk.rs).
 //! Do it (DU-U4): a prepared step goes to "waiting for your Yes"; otherwise the chat opens with the notice, like
 //! asking Claude, and the chat's own tools ask before anything is sent.
 
@@ -41,6 +42,8 @@ impl DuetDesk {
         Self { duet, folders, read: Mutex::new(BTreeMap::new()), status: Mutex::new(BTreeMap::new()), last_files: Mutex::new(0), last_gmail: Mutex::new(0) }
     }
     fn note(&self, source: &str, now: u64, what: String) { self.status.lock().unwrap().insert(source.into(), (now, what)); }
+    /// One notice from another desk (websites): told or held → true.
+    pub fn offer_one(&self, n: New, now: u64) -> bool { matches!(self.duet.offer(n, now), Offer::Told(_) | Offer::Held(_)) }
     fn offer_all(&self, v: Vec<New>, now: u64) -> usize {
         v.into_iter().filter(|n| matches!(self.duet.offer(n.clone(), now), Offer::Told(_) | Offer::Held(_))).count()
     }
@@ -270,7 +273,8 @@ pub fn start(app: tauri::AppHandle) {
                         _ => d.note("gmail", now, "Connect Gmail (reading) in Settings → Connections".into()),
                     }
                 }
-                if d.duet.watching("web") { d.note("web", now, "coming: needs the in-app browser (LC1)".into()); }
+                // websites (LC1, DU-U3): each watched site at its own time, in a hidden window with Ali's sign-in
+                if d.duet.watching("web") { let said = crate::sites_desk::check_due(&app, d, now); d.note("web", now, said); }
                 let shown = d.duet.tick(now);
                 let after = d.duet.needs_you().len();
                 if !shown.is_empty() || after != before { let _ = app.emit("duet_changed", json!({ "needs": after, "new": shown.len() + after.saturating_sub(before) })); }

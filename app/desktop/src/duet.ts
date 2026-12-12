@@ -27,6 +27,7 @@ const sample = (): DuetView => ({
     n("d2", "excel", "late_invoice", "Delta Steel Co.", "Delta Steel Co. hasn't paid", "Invoice INV-2026-0212 · 48,450 EGP (42,500 + VAT 5,950) · 9 days late (due 2 Dec)", "Invoices 2026.xlsx · Dec · G4", { days: 9 }),
     n("d3", "files", "paper_ending", "", "Insurance ends in 7 days", "Insurance LTM 1100 until 18-12-2026.pdf · ends 18 Dec 2026", "Papers/Insurance/Insurance LTM 1100 until 18-12-2026.pdf", { days: 7 }),
     n("d4", "attune", "support", "Hana (Attune)", "Hana (Attune) needs your answer", "Can't log in after the update", "support:m1"),
+    n("d5", "web", "web_change", "Spare-parts supplier portal", "Spare-parts supplier portal changed", "Spare-parts order #5531 shipped; arrives Sunday 13 Dec.", "https://parts.example.com/orders"),
   ],
   rules: [
     { id: "r1", by: "you", source: "", kind: "", who: "", effect: "mute", days: 0, words: "Don't tell me about newsletters", why: "", kept: true, made_ms: at },
@@ -37,7 +38,7 @@ const sample = (): DuetView => ({
   waiting: 0,
   status: {
     excel: { at, what: "checked 6 sheets" }, files: { at, what: "checked 1,240 files" }, attune: { at, what: "checked the support board" },
-    gmail: { at, what: "read 9 new mails" }, web: { at, what: "coming: needs the in-app browser (LC1)" },
+    gmail: { at, what: "read 9 new mails" }, web: { at, what: "Spare-parts supplier portal: changed" },
   },
 });
 let pv: DuetView | null = null;

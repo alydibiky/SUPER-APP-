@@ -6,6 +6,7 @@ import { AutosSection } from "./AutoReminders";
 import { McpSection } from "./McpSection";
 import { PcSection } from "./PcSection";
 import { DuetSection } from "./DuetSection";
+import { SitesSection } from "./SitesSection";
 import { useEffect, useState } from "react";
 import { getWebSettings, meaningDownload, meaningPause, meaningView, savedInfo, savedTrash, setWebAuto, testerBack, testerCheck, testerInfo, testerRemoveKey, testerSetKey, testerUse, type MeaningRow, type SavedInfo, type TesterFound, type TesterInfo, type WebSettings } from "./chat";
 import { datesPlanFix, datesSetCalc, datesSetFix, datesSetLine, datesView, type DatesView, type FixChange } from "./chat";
@@ -108,6 +109,7 @@ export function SettingsScreen({ lang, onWizard }: { lang: Lang; onWizard?: () =
       <ConnectionsSection lang={lang} />
       <McpSection lang={lang} />
       <DuetSection lang={lang} />
+      <SitesSection lang={lang} />
       <PcSection lang={lang} />
       <SpeechSection lang={lang} />
       <AttuneSection lang={lang} />

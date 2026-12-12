@@ -6838,3 +6838,69 @@ and "Unpaid", save it in your Excel folder, and wait 5 minutes: Needs you should
 - quiet hours / ساعات الهدوء
 - rule / قاعدة
 - learned rule / قاعدة اتعلمها لوحده
+
+## Lesson 159 — Your own browser inside the app, and a password only when you say so (متصفح جوه التطبيق، وباسورد بس لما تقول)
+
+*Ali's LC1 + LC9 (OK 2026-12-09) and DU-U3 (the assistant's websites, OK 2026-12-12).*
+
+**1. What we built and why.** Analogy: you give the office boy a copy of the key to **one** building, and he checks the
+mailbox there every morning at 9. He never gets the key to the building next door, even if it looks the same, and he
+can't read what's written on the key. **Real:** Settings → Sites lists the sites the agent may use. **Open** shows the
+real site in the app's own browser window; you sign in yourself, once, and the window keeps the sign-in like any
+browser. If you set a time (e.g. 09:00), the assistant opens the site in a hidden window at that time every day
+(Egypt time; if the laptop was asleep, once when it wakes, "ran late"), reads the page, and tells you in **Needs you**
+only what is new ("Spare-parts order #5531 shipped; arrives Sunday 13 Dec."). **Save my password** is only there when
+you press it: Windows keeps the password, encrypted (Credential Manager); the app's code types it, on that exact https
+site only; the AI never sees it.
+
+**2. Key code** (`app/desktop/src-tauri/src/sites_store.rs`, `sites_desk.rs`):
+```rust
+let host = self.gate.lock().unwrap().fill_saved_password(page_url)?; // the gate: exactly that https site, or no
+let v = self.secrets.get(&format!("SuperApp/site/{host}"))?;        // from Windows, never from a file
+let p = serde_json::to_string(password);   // the password goes in as a JSON string: a " or </script> can't break out
+let ch = changed(&self.lines, &new);       // new lines only, compared cleaned (Eastern digits, spaces, invisible marks)
+if ticking(line) { /* "Last updated 09:14", "5 minutes ago": a clock, never news */ }
+if nums(&ai).iter().all(|n| page.contains(n)) { ai } else { first_lines } // the AI's line only if every number is on the page
+.on_navigation(move |u| !desk.caught(u.as_str())) // the page's text comes back by an address that can't exist; caught, never opened
+```
+- Line 1 is the **one** place that decides "may the password be typed here?" (the gate, Lesson 106).
+- The site window has **no permissions** in the app (its name is in no permission file; a test checks), so a website can
+  never call the app. Its text comes back by asking to open `https://superapp-return.invalid/<one-time code>#text`,
+  which the app catches. A page can't fake it without the one-time code.
+
+**3. Safety.**
+- Address: only https; `parts.example.com` is read as https; http, other ports, `user@host`, and look-alike letters
+  (a Cyrillic "е" instead of "e") are refused. A redirect to another site → nothing is read or told.
+- Password: never in `sites.json`, never in the AI's messages, never in the screen after Save (the box is emptied; a
+  shot test checks the page). Removing a site forgets its password too. Payments are still refused by the gate.
+- Signing in on its own: only the scheduled check, only with a password you saved, only on that site. Without one, you
+  get "Signed out of … · open it and sign in" (once a day).
+- Honest limit: the window path itself (WebView2 opening, reading, typing) runs only on Windows; here it is tested by
+  running the two scripts in Node on a stand-in page and by the Windows build. It still needs a try on the PX13.
+- Tests (`tests/sites.rs`, seed 1… and held-out 7,000,000,000…): 10,000 + 10,000 each, **0 wrong**:
+  addresses 99.2 % different shapes, pages 80.8 %, notices 82.8 %; check times 1.8 % (there are only ~180 kinds of
+  moment: before / at / late / done, said openly). The password-typing script: 10,000 nasty passwords (quotes, `\`,
+  `</script>`, emoji, line separators) typed exactly into the right box. Broken versions caught: a "www." added
+  (191/499), exact-text compare (177/499), the AI's number unchecked (114/499), UTC instead of Egypt time (234/499).
+- Two generator mistakes fixed openly: a "second copy" of a line that a removed copy cancelled out (the expected list
+  was wrong, not the code); the shape label was too coarse (it now names the lines added).
+
+**4. How it looks:** `docs/img/sites_settings_light_1280.png` (and `_dark_`, `_390`), `sites_save_*` (asked once),
+`sites_add_*`, `sites_needs_*` (the website message in Needs you).
+```
+Settings → Sites → [Open] → you sign in once ─┐
+                   time 09:00                  ├→ 09:00 hidden window → read → new lines? → AI one line → code checks numbers → Needs you
+[Save my password] → Windows (encrypted)  ─────┘   (sign-in form + saved password → the app's code types it, that site only)
+```
+
+**5. Practice task:** in `tests/sites.rs` → `page_changes_exact`, add a page line `Updated 2 hours ago` and predict:
+is it news? Then add `Balance 48,450` → `Balance 48,950`. Run `cargo test --test sites page_changes`.
+
+**6. New terms.**
+- in-app browser / متصفح جوه التطبيق
+- sign-in (session cookie) / تسجيل الدخول (الكوكي اللي بتفتكرك)
+- credential manager / خزنة الباسوردات بتاعة ويندوز
+- permission (capability) / صلاحية
+- one-time code (nonce) / كود بيتستخدم مرة واحدة
+- redirect / تحويل لموقع تاني
+- change detection / اكتشاف التغيير

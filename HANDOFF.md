@@ -15,6 +15,29 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-12 (73) — In-app browser with your own sign-in (LC1 + LC9) → the assistant's websites work (DU-U3)
+- **Done:** `sites_store.rs` (https-only addresses through the gate's `site_host`; daily time in Egypt time, once when
+  the laptop wakes = "ran late"; new lines only, clocks ignored, Eastern digits/spaces/invisible marks = same line;
+  notice where the AI's one line is kept only if every number is on the page; the read and password-typing scripts).
+  `sites_desk.rs`: Settings → Sites commands, the site window (NO permissions: label in no capability file, test
+  `site_windows_have_no_permissions`), page text back through `https://superapp-return.invalid/<nonce>`, passwords in
+  Windows Credential Manager `SuperApp/site/<host>` only when Ali presses Save, typed only after
+  `fill_saved_password` passes; hidden check window signs in with a saved password, else "Signed out of …".
+  `duet_desk.rs`: websites source now checks the watched sites (was "coming"). Screen: `SitesSection.tsx`,
+  `sites.ts`, `sitesText.ts`, Needs you "Where I saw it" on a website opens it in the app's browser. 40 new EN lines.
+  Tests: tests/sites.rs 10k + held-out ×4 generators + 10k password-typing in Node + desk test; tests/sites.test.ts;
+  shots `scripts/shot_sites.cjs` (light/dark 1280/390, all checks passed); duet sample now has the website message
+  (tests/duet.test.ts and shot_duet.cjs updated to 5 messages, said openly). Lesson 159.
+- **Not done / blocked:** the window path (WebView2 open/read/type) is not run in this Linux container; it needs the
+  Windows build and a try on the PX13. "Check now" uses the code line, not the AI's (the 5-minute loop uses the AI).
+  Windows toasts still open (from 72).
+- **Waiting on Ali:** try Settings → Sites on the PX13: Add the supplier portal, Open, sign in, set 09:00.
+- **Next step:** dispatch/watch the Windows build for this branch; then the daily agent LC2/LC3 (tasks at their own
+  time that act on a site, asking before send/submit/buy) on top of `sites_desk::look_at`.
+- **Lesson:** 159.
+- **Note:** this container needed `apt-get install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev
+  librsvg2-dev libxdo-dev` and `npm ci` in app/desktop before building/testing.
+
 ### 2026-12-12 (72) — The assistant that writes first (Claude Duet-like, DU-U1…U9) + Windows case-rename fix
 - **Done:** Ali picked DW1, DS1–DS5, DA1, DQ1, DL1 + DL2 and OK'd the combined page (DU-U1…U9 + DU-OK, no notes).
   `duet.rs` (notices told once, quiet times in Egypt time with urgent passing, your rules + learned rules with reasons,

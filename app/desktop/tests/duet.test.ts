@@ -33,16 +33,17 @@ describe("assistant words", () => {
 });
 
 describe("assistant preview (Ali's sample)", () => {
-  it("the four messages, urgent first; buttons change the list and the rules", async () => {
+  it("the five messages (website included, LC1), urgent first; buttons change the list and the rules", async () => {
     const v = await duetView();
-    expect(v.needs.map((n) => n.title)).toEqual(["Nile Build asked for a price", "Delta Steel Co. hasn't paid", "Insurance ends in 7 days", "Hana (Attune) needs your answer"]);
+    expect(v.needs.map((n) => n.title)).toEqual(["Nile Build asked for a price", "Delta Steel Co. hasn't paid", "Insurance ends in 7 days", "Hana (Attune) needs your answer", "Spare-parts supplier portal changed"]);
+    expect(v.needs[4].open).toBe("https://parts.example.com/orders");
     expect(v.needs[1].detail).toBe("Invoice INV-2026-0212 · 48,450 EGP (42,500 + VAT 5,950) · 9 days late (due 2 Dec)");
     expect(42500 + 5950).toBe(48450);
     const r = await duetAnswer("d2", "do");
     expect(r.chat).toBe("Delta Steel Co. hasn't paid: Invoice INV-2026-0212 · 48,450 EGP (42,500 + VAT 5,950) · 9 days late (due 2 Dec). (Excel folder: Invoices 2026.xlsx · Dec · G4)\nWrite a polite reminder email for this, with the same numbers. Don't send it; show it to me first.");
     const s = await duetAnswer("d4", "stop");
     expect(s.rule?.words).toBe("Don't tell me about support messages from Hana (Attune)");
-    expect((await duetView()).needs.length).toBe(2);
+    expect((await duetView()).needs.length).toBe(3);
     const after = await duetRule("r3", false);
     expect(after.rules.some((x) => x.id === "r3")).toBe(false);
     expect((await duetSet({ source: "web", watch: false })).sources.web).toBe(false);

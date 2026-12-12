@@ -69,6 +69,8 @@ pub mod money_turn;
 pub mod tester;
 pub mod tester_desk;
 pub mod web_turn;
+pub mod sites_store;
+pub mod sites_desk;
 
 use host::{find_server, EngineHost, LoadOut, ModelOut, StatusOut};
 use models::{ModelsDesk, ViewOut};
@@ -1431,12 +1433,14 @@ pub fn run() {
             app.manage(Arc::new(pc_desk::PcDesk::open(data.as_ref().map(|d| d.join("pc_control.json")), pc_desk::Disk { root: None }, Box::new(pc_desk::ShellOpener))));
             // PA3: steps waiting for Ali's Yes (phone or laptop)
             let pending = Arc::new(pending_actions::PendingActions::open(data.as_ref().map(|d| d.join("waiting_actions.json"))));
-            // DU-U1…U9: the assistant that writes first (Excel, papers, Attune, Gmail; websites later), checked every 5 min
+            // DU-U1…U9: the assistant that writes first (Excel, papers, Attune, Gmail, websites), checked every 5 min
             {
                 let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(std::path::PathBuf::from);
                 let mut folders: Vec<std::path::PathBuf> = excel.folder().into_iter().collect();
                 if let Some(h) = &home { for f in ["Documents", "Desktop"] { let p = h.join(f); if p.is_dir() && !folders.contains(&p) { folders.push(p); } } }
                 let duet = Arc::new(duet::Duet::open(data.as_ref().map(|d| d.join("assistant.json"))));
+                // LC1: Settings → Sites (the app's own browser window; passwords only when Ali asks, kept by Windows)
+                app.manage(Arc::new(sites_desk::SitesDesk::open(data.as_ref().map(|d| d.join("sites.json")), gmail_desk::system_secrets())));
                 let _ = duet_desk::DESK.set(Arc::new(duet_desk::DuetDesk::new(duet, folders)));
                 duet_desk::start(app.handle().clone());
             }
@@ -1720,7 +1724,7 @@ pub fn run() {
             excel_folder::excel_view,
             excel_folder::excel_choose,
             excel_folder::excel_open,
-            studio::studio_list, studio::studio_save, studio::studio_load, studio::studio_export, studio::studio_ask, studio::studio_materials, studio::studio_materials_save, studio::studio_export_image, learn_desk::learn, learn_desk::learn_ask, learn_desk::learn_read_photo, auto_desk::automations, auto_desk::auto_ask, ideas_desk::ideas_list, ideas_desk::ideas_add, ideas_desk::ideas_tags, ideas_desk::ideas_delete, ideas_desk::ideas_photo, ideas_desk::ideas_task, ideas_desk::ideas_suggest, food_desk::food, food_desk::food_ask, food_desk::food_look, screen_desk::screen_picture, screen_desk::screen_ask, screen_desk::screen_find, screen_desk::screen_again, screen_desk::screen_close, screen_desk::screen_start, mcp_desk::mcp_view, mcp_desk::mcp_add, mcp_desk::mcp_mode, mcp_desk::mcp_refresh, mcp_desk::mcp_remove, mcp_desk::mcp_stop, organize_desk::organize, organize_desk::organize_ask, organize_desk::organize_places, organize_desk::files_rows, organize_desk::files_set, pending_actions::actions_list, pending_actions::actions_answer, duet_desk::duet_view, duet_desk::duet_answer, duet_desk::duet_set, duet_desk::duet_rule, duet_desk::duet_add_rule, pc_desk::pc_plan, pc_desk::pc_permit, pc_desk::pc_ok, pc_desk::pc_run, pc_desk::pc_job, pc_desk::pc_answer, pc_desk::pc_stop, pc_desk::pc_allowed, pc_desk::pc_forget,
+            studio::studio_list, studio::studio_save, studio::studio_load, studio::studio_export, studio::studio_ask, studio::studio_materials, studio::studio_materials_save, studio::studio_export_image, learn_desk::learn, learn_desk::learn_ask, learn_desk::learn_read_photo, auto_desk::automations, auto_desk::auto_ask, ideas_desk::ideas_list, ideas_desk::ideas_add, ideas_desk::ideas_tags, ideas_desk::ideas_delete, ideas_desk::ideas_photo, ideas_desk::ideas_task, ideas_desk::ideas_suggest, food_desk::food, food_desk::food_ask, food_desk::food_look, screen_desk::screen_picture, screen_desk::screen_ask, screen_desk::screen_find, screen_desk::screen_again, screen_desk::screen_close, screen_desk::screen_start, mcp_desk::mcp_view, mcp_desk::mcp_add, mcp_desk::mcp_mode, mcp_desk::mcp_refresh, mcp_desk::mcp_remove, mcp_desk::mcp_stop, organize_desk::organize, organize_desk::organize_ask, organize_desk::organize_places, organize_desk::files_rows, organize_desk::files_set, pending_actions::actions_list, pending_actions::actions_answer, duet_desk::duet_view, duet_desk::duet_answer, duet_desk::duet_set, duet_desk::duet_rule, duet_desk::duet_add_rule, sites_desk::sites_view, sites_desk::sites_add, sites_desk::sites_watch, sites_desk::sites_remove, sites_desk::sites_save_password, sites_desk::sites_forget_password, sites_desk::sites_open, sites_desk::sites_fill, sites_desk::sites_check, pc_desk::pc_plan, pc_desk::pc_permit, pc_desk::pc_ok, pc_desk::pc_run, pc_desk::pc_job, pc_desk::pc_answer, pc_desk::pc_stop, pc_desk::pc_allowed, pc_desk::pc_forget,
             gmail_desk::gmail_view, gmail_desk::gmail_tick, gmail_desk::gmail_open, gmail_desk::gmail_save_client, gmail_desk::gmail_connect,
             connections::connections_sending,
             connections::connections_disconnect,

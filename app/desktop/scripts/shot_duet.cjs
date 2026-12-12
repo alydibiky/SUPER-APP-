@@ -18,7 +18,7 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   await page.addInitScript((s) => { try { localStorage.setItem("sa_lang", "en"); localStorage.setItem("sa_wizard_done", "1"); localStorage.setItem("sa_theme", s); } catch {} }, scheme);
   await page.goto(base);
   const count = await page.getByTestId("needs-count").innerText();
-  if (count !== "4") fail(`${tag}: side bar number ${count}`);
+  if (count !== "5") fail(`${tag}: side bar number ${count}`);
   await page.getByTestId("feat-needs").click();
   await page.setViewportSize({ width, height: 900 });
   await page.getByTestId("needs-you").waitFor();
@@ -54,7 +54,7 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   const set = page.getByTestId("set-duet");
   await set.scrollIntoViewIfNeeded();
   const st = clean(await set.innerText());
-  for (const w of ["Assistant", "Write first when something needs me", "Gmail", "Excel folder", "Attune", "Websites", "Last check: coming: needs the in-app browser (LC1)",
+  for (const w of ["Assistant", "Write first when something needs me", "Gmail", "Excel folder", "Attune", "Websites", "Last check: Spare-parts supplier portal: changed",
     "Every night 23:00 → 07:00 · Friday 11:30 → 13:30", "Urgent ones still come", "What I learned · 5", "Late invoices only after 7 days",
     "Tell me about website changes from supplier portal once a day · you opened 0 of the last 5", "Don't tell me about support messages from Hana (Attune)"]) {
     if (!st.includes(w)) fail(`${tag}: settings misses ${w}`);

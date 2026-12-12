@@ -1295,3 +1295,10 @@ kbd { border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6p
 .duet-detail { margin: 0; overflow-wrap: anywhere; }
 input.time { inline-size: 5.5em; font: inherit; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
 .durule .grow { flex: 1 1 16em; }
+/* Settings → Sites (LC1) */
+.siterow { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); }
+.siterow p { margin: 0; }
+.siterow label { display: flex; flex-direction: column; gap: 4px; }
+.siterow .ask { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; }
+.siterow .ask.row { flex-direction: row; align-items: center; }
+.siterow input:not([type=checkbox]) { min-inline-size: 0; max-inline-size: 100%; }
