@@ -15,6 +15,28 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-12 (77) — LC5: the app changes itself like Claude (plan + preview → copy → all tests → OK → back to before)
+- **Done:** LC5 was already approved (LC1–LC9 OK, 2026-12-09; SI-1…SI-5 on phase56_combined), so no new mock-up.
+  `self_change.rs`: `check_path` (inside the source only; no .git, secrets, build folders, `..`, `C:`, `:`),
+  `check_edits` (never delete a file, never remove a test, at least one new test = P1), `is_red` (SI-5 safety files →
+  two OKs), `read_run` (cargo + vitest summaries), `Changes` stages (plan → building → tested → on → undone / failed /
+  dropped), `Repo` (Git branch `change/<id>` in `.changes/<id>`, fixed test commands, `merge --ff-only`, `revert`),
+  model steps `plan_change` (pick files → understood + preview, preview may not run code) and `write_change` (one
+  retry with the refusal told). `self_desk.rs` + Settings → Changes (`ChangesSection.tsx`, `changes.ts`): source folder,
+  ask → Plan it, preview in a no-script frame (fits its height), OK, build it / Change something, What changed, red
+  warning + second OK, Switch it on, Back to before. Tests: tests/self_change.rs (exact, stages, stand-in model, a real
+  Git run, 10k + held-out 0 wrong, 71.7 %), tests/changes.test.ts, shot_changes (all checks passed). The generator found a
+  real bug (an invisible mark + spaces hid a red file), fixed. Also: DA1/DW1 committed (411c740); licences.json updated.
+  Full Rust suite after fixes: 78 ok, 0 failed (`no_black_windows` first caught the new Git start without `quiet`). vitest 77 / 522.
+  Main build 48965292244 (merge of ea6861f): success.
+- **Not done / blocked:** on the PX13 LC5 needs a Git copy of the source + Rust/Node build tools, and making the new
+  installer after "Switch it on" is not automatic yet (next LC5 step: a "Make the new app" button that runs the build and
+  offers Restart). Not tried with the real model.
+- **Waiting on Ali:** a screenshot of his Claude Duet Tasks tab + one opened task; trying the newest installer.
+- **Next step:** LC5 "Make the new app" step (or ask Ali first whether the app should clone its own source); then PC
+  typing into other apps, VI1 video, RR4, loose ends (shot_r7, shot_js3) — not Phase 4.
+- **Lesson:** Lesson 164.
+
 ### 2026-12-12 (76) — The assistant drafts replies first (DA1) + Windows notifications (DW1)
 - **Done:** `duet_desk.rs`: `draft_reply` (the model drafts a reply for rfq/payment/question mails right after judging;
   `check_draft`: whole numbers and addresses must be in the mail; one rewrite with the problem told; else no draft),

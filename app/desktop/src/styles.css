@@ -1330,3 +1330,12 @@ input.time { inline-size: 5.5em; font: inherit; padding: 4px 8px; border-radius:
 .tbdecide { border: 1px solid var(--amb); border-radius: 12px; padding: 10px 12px; margin-block: 6px; display: grid; gap: 6px; }
 .tbdecide pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
 .tbpause { margin-block-start: 10px; }
+
+/* LC5 Settings → Changes */
+.redtext { color: var(--coral); }
+.chglist { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 10px; }
+.chg { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; min-width: 0; }
+.chg.red { border-color: color-mix(in srgb, var(--coral) 55%, transparent); }
+.chgprev { width: 100%; min-height: 120px; border: 1px dashed var(--line); border-radius: 10px; background: #fff; }
+.chgfiles { margin: 0; padding-inline-start: 18px; }
+.chgfiles code { overflow-wrap: anywhere; }

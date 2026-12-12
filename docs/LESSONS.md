@@ -7147,3 +7147,67 @@ is "12" a whole number in the mail?). Run `cargo test --test duet_drafts drafts_
 - notification / إشعار
 - whole-number check / فحص الأرقام الكاملة
 - approval for exact bytes / موافقة على نفس الرسالة بالظبط
+
+## Lesson 164 — The app changes itself, like Claude, and can always go back (التطبيق بيعدّل نفسه زي Claude، وتقدر ترجع دايمًا)
+
+**1. What we built and why.** Think of a builder renovating your office. A good one first shows you a drawing
+("this is how the wall will look"), waits for your OK, builds it in a **mock-up room** next door, has an inspector check
+everything, and only then moves it into your real office. If you don't like it, they put the old wall back. Now the
+Super App works the same way on **its own code** (Ali's picks SI-1…SI-5 and LC5):
+1. You write the change in words in Settings → Changes ("Make the bookings list show the customer's phone number").
+2. The laptop's model reads the code it needs and shows a **preview page** + "What I understood". Nothing has changed yet.
+3. **OK, build it** → it writes the change on a **copy** (a Git branch in its own folder / فرع في Git), never on the app you use.
+4. **Every test** runs on the copy, and the change must add **at least one new test** of its own (P1).
+5. It shows **what changed** (each file, +lines −lines). **Switch it on** → the copy becomes the real code.
+6. **Back to before** → Git makes a new step that undoes it (a revert), so even the undo can be undone.
+
+**2. The key code** — the model writes; code checks the exact things (`self_change.rs`):
+```rust
+let path = check_path(&e.path)?;                    // inside the app's folder only; never .git, .env, keys, build folders, "C:"
+let Some(text) = &e.text else { return Err("never_delete") };   // removed features go to archive/, never deleted
+if n < o { return Err("removes_tests") }            // a test may never be taken away ("never fix the test")
+if out.tests_added == 0 { return Err("needs_new_test") }       // P1: the change proves itself
+let good = run.ok && run.failed == 0 && run.passed > 0;        // one failing test → not switched on, with its name
+if c.red && c.oks < 2 { return Err("needs_second_ok") }        // SI-5: a safety-rule change needs your OK twice
+git merge --ff-only change/<id>     /   git revert --no-edit <commit>   // switch on  /  back to before
+```
+
+**3. Safety.**
+- The app you use is never touched until you press Switch it on, and only if **all** tests passed.
+- **Red changes (SI-5):** the files with the rules that ask before send, pay and delete (`action_gate.rs`,
+  `pending_actions.rs`, `connections.rs`, `sites_store.rs`), privacy (phone link, window permissions, `tauri.conf.json`),
+  backups, and this rule file itself show in red and need **two OKs**.
+- The model can't pick the test command (the app's own `npm test` + `cargo test` are fixed in code), can't write a
+  secret file, can't write outside the folder (`..`, `C:\…`, `/…` refused, and a path piece with `:` is refused, which
+  on Windows could point to another drive), and can't delete a file or a test.
+- The preview page runs **no code**: scripts, event handlers (`onclick=`), frames and outside links or pictures are
+  refused, and it is shown in a frame with scripts switched off.
+- One change at a time; with no source folder chosen, nothing can change.
+- Tests (`tests/self_change.rs`): exact cases (the bookings example from the approved page), stages, a stand-in model
+  (invented files dropped, a preview with a script sent back once with the problem named, a change with no new test
+  sent back), a **real Git run** (copy → tests → switch on → back to before gives the exact bytes back), and the
+  generator: RESULTS_HERE.
+- **Honest limits:** on the PX13 this needs a Git copy of the app's code plus the build tools (Rust, Node), and making
+  the new installer after a change is not automatic yet. Built and tested here, not yet on the real laptop with the
+  real model. A test whose *checks* get weaker (but not fewer) is not caught by code: the tests and your second look are.
+
+**4. How it looks:** `docs/img/changes_light_1280.png` (and dark, 390), `docs/img/changes_tested_*.png`.
+```
+Make the bookings list show the customer's phone number
+Preview: nothing changed yet   ┌ Crane | Customer | Phone | Days ┐
+What I understood  1. A Phone column after Customer  2. Number from the customer card  3. Tap to copy
+[OK, build it] [Change something]
+⚠ Also ask me before sending a WhatsApp message — tests 414/414 ✓ — needs your OK twice   [Switch it on] [No]
+Phone column in Bookings — tests 412/412 ✓                                                [Back to before]
+```
+
+**5. Practice task:** in `rules_exact`, add `check_path("docs/notes:hidden.md")` and predict the answer (hint: what
+does a `:` mean in a Windows path?). Run `cargo test --test self_change rules_exact`.
+
+**6. New terms.**
+- source code / الكود الأصلي للبرنامج
+- branch (a copy to try things) / فرع (نسخة للتجربة)
+- commit (a saved step) / خطوة محفوظة
+- revert (undo as a new step) / رجوع كخطوة جديدة
+- sandbox (a box where nothing can run) / صندوق مقفول
+- proof by tests / إثبات بالاختبارات
