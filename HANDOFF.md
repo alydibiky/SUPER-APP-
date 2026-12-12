@@ -31,7 +31,8 @@ Keep each entry short. A new session should know where to start within one minut
 - **Not done / blocked:** acting on websites (clicking, filling forms) is not built: read_site only reads; LC3's
   "submit asks first" applies once that exists. Real runs need the PX13's model.
 - **Waiting on Ali:** try a task on the PX13; say if the Your tasks card's look is OK or wants options.
-- **Next step:** Windows build result for this branch; then LC5 (changes to the app like Claude) or website actions.
+- **Windows builds: green.** 48935721530 (Sites) and 48942465736 (Sites + Your tasks, commit deeb66d): all Windows tests pass. Installer: https://github.com/alydibiky/SUPER-APP-/actions/runs/48942465736 → Artifacts → SuperApp-Windows-installer.
+- **Next step:** Ali tries the installer on the PX13; then LC5 (changes to the app like Claude) or website actions.
 - **Lesson:** 160.
 
 ### 2026-12-12 (73) — In-app browser with your own sign-in (LC1 + LC9) → the assistant's websites work (DU-U3)
