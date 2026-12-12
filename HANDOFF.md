@@ -15,6 +15,16 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-12 (82) — Windows build found a real LC5 bug: Git rewrote line endings → fixed
+- **Done:** Windows build 48973812651 failed `git_copy_switch_on_and_back`: with Windows' usual Git setting
+  (core.autocrlf=true) the switched-on file had \r\n, not the bytes that were tested. Fixed in the one place the app
+  runs Git (`self_change::git_in`: `-c core.autocrlf=false`), and "Get the code" clones with it. New: a source folder
+  with changes not saved in Git is refused in words (`source_has_changes: <files>`) before any copy is made. The test
+  now turns autocrlf on (reproduced on Linux first, then fixed); it also checks the refusal. My own first try cut the
+  first letter of the file name (git_in trims its output) — caught by the new test, fixed.
+- **Next step:** watch the new Windows build; then RR4 (PX13), Phase 3 rest, Phase 6 extras — not Phase 4.
+- **Lesson:** Lesson 164 (added: line endings).
+
 ### 2026-12-12 (81) — Loose ends: shot_js3 and shot_r7 pass again (script fixes, said openly)
 - **Done:** `shot_js3.cjs`: at phone width the side bar is folded, so Settings is pressed at desktop width (like the other
   scripts). `shot_r7.cjs`: the repeat question is checked on Balanced (R6 saved search: "saved … ago" + Search again

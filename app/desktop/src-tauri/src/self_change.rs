@@ -284,7 +284,9 @@ fn git_in(dir: &Path, args: &[&str]) -> Result<String, String> {
     let mut cmd = Command::new("git");
     crate::code_tool::quiet(&mut cmd);  // no black window on Windows
     let out = cmd.current_dir(dir)
-        .args(["-c", "user.name=Super App", "-c", "user.email=changes@superapp.invalid", "-c", "commit.gpgsign=false"])
+        // core.autocrlf=false: Git must not rewrite line endings (Windows' usual setting does), so the bytes switched on
+        // are the bytes that were tested (found by the Windows build 48973812651)
+        .args(["-c", "user.name=Super App", "-c", "user.email=changes@superapp.invalid", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false"])
         .args(args).output().map_err(|e| format!("git: {e}"))?;
     if out.status.success() { Ok(String::from_utf8_lossy(&out.stdout).trim().to_string()) }
     else { Err(format!("git {}: {}", args.first().unwrap_or(&""), String::from_utf8_lossy(&out.stderr).trim())) }
@@ -306,6 +308,11 @@ impl Repo {
         let checked = check_edits(edits, &|p| self.read(p))?;
         let wt = self.copy_dir(id);
         if wt.exists() { return Err("copy_exists".into()); }
+        // the live folder must match its last saved step, or "Switch it on" and "Back to before" would mix in changes
+        // nobody tested (said in words; nothing is touched)
+        let dirty = git_in(&self.dir, &["status", "--porcelain", "--untracked-files=no"])?;
+        // (git_in trims, so the first line may have lost its leading space: the name starts after 2 letters + spaces)
+        if !dirty.trim().is_empty() { return Err(format!("source_has_changes: {}", dirty.lines().take(5).map(|l| l.get(2..).unwrap_or(l).trim_start()).collect::<Vec<_>>().join(", "))); }
         let branch = format!("change/{id}");
         git_in(&self.dir, &["worktree", "add", "-q", "-b", &branch, wt.to_str().ok_or("bad_dir")?, "HEAD"])?;
         for (e, f) in edits.iter().zip(&checked.files) {

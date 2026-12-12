@@ -114,6 +114,9 @@ fn git_copy_switch_on_and_back() {
     std::fs::write(root.join("app/desktop/tests/bookings.test.ts"), "it('lists', () => {});\n").unwrap();
     std::fs::write(root.join(".gitignore"), ".changes/\n").unwrap();
     sh(&root, &["init", "-q", "-b", "main"]);
+    // Windows' usual Git setting (found by the Windows build 48973812651): Git rewrites line endings when it writes
+    // files. The app's own Git must not, so the bytes switched on are the bytes that were tested.
+    sh(&root, &["config", "core.autocrlf", "true"]);
     sh(&root, &["add", "-A"]);
     sh(&root, &["commit", "-q", "-m", "start"]);
     let repo = Repo { dir: root.clone() };
@@ -144,6 +147,13 @@ fn git_copy_switch_on_and_back() {
     list.switched_on(&id, 3).unwrap();
     assert_eq!(std::fs::read_to_string(root.join("app/desktop/Bookings.tsx")).unwrap(), after);
     assert!(!repo.copy_dir(&id).exists(), "the copy folder is tidied away");
+
+    // a change in the live folder that isn't saved in Git: the next change is refused in words, nothing touched
+    std::fs::write(root.join("app/desktop/Bookings.tsx"), "edited by hand\n").unwrap();
+    let e = repo.build("c9", "x", &[ed("app/desktop/tests/bookings.test.ts", "it('lists', () => {});\nit('phone', () => {});\nit('copy', () => {});\n")]).unwrap_err();
+    assert!(e.starts_with("source_has_changes: app/desktop/Bookings.tsx"), "{e}");
+    assert!(!repo.copy_dir("c9").exists());
+    std::fs::write(root.join("app/desktop/Bookings.tsx"), after).unwrap();
 
     let back = repo.back(&commit).unwrap();
     list.undone(&id, &back, 4).unwrap();

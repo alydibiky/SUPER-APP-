@@ -7187,6 +7187,10 @@ git merge --ff-only change/<id>     /   git revert --no-edit <commit>   // switc
   (invented files dropped, a preview with a script sent back once with the problem named, a change with no new test
   sent back), a **real Git run** (copy → tests → switch on → back to before gives the exact bytes back), and the
   generator: RESULTS_HERE.
+- **Found by the Windows build and fixed:** Windows' usual Git setting rewrites line endings (`\n` → `\r\n`) when it
+  writes files, so the switched-on file wasn't byte-for-byte what was tested. The app's own Git now never rewrites
+  them (`core.autocrlf=false`, in the one place it runs Git). A source folder with changes not saved in Git is refused
+  in words before anything is copied.
 - **Honest limits:** on the PX13 this needs a Git copy of the app's code plus the build tools (Rust, Node), and making
   the new installer after a change is not automatic yet. Built and tested here, not yet on the real laptop with the
   real model. A test whose *checks* get weaker (but not fewer) is not caught by code: the tests and your second look are.

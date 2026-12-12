@@ -223,7 +223,7 @@ pub async fn changes_clone(app: tauri::AppHandle, url: String, dir: String) -> R
     tauri::async_runtime::spawn_blocking(move || {
         let parent = to2.parent().ok_or("choose_a_folder")?.to_path_buf();
         std::fs::create_dir_all(&parent).map_err(|e| e.to_string())?;
-        quiet_run(&["git".into(), "clone".into(), "--quiet".into(), url, to2.to_string_lossy().to_string()], &parent)
+        quiet_run(&["git".into(), "-c".into(), "core.autocrlf=false".into(), "clone".into(), "--quiet".into(), "-c".into(), "core.autocrlf=false".into(), url, to2.to_string_lossy().to_string()], &parent)
     }).await.map_err(|e| e.to_string())??;
     changes_source(app, to.to_string_lossy().to_string())
 }
