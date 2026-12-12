@@ -29,7 +29,11 @@ pub enum Days {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct Run { pub at_ms: u64, pub late: bool, pub answer: String, #[serde(default)] pub chat: Option<String>, #[serde(default)] pub waiting: usize, #[serde(default)] pub failed: bool }
+pub struct Run { pub at_ms: u64, pub late: bool, pub answer: String, #[serde(default)] pub chat: Option<String>, #[serde(default)] pub waiting: usize, #[serde(default)] pub failed: bool,
+    /// TLD: the exact steps this run left waiting for Ali's Yes (ids in the waiting list)
+    #[serde(default)] pub actions: Vec<String>,
+    /// TLD: when Ali tapped "Mark complete" (0 = not yet). Only Ali marks a run complete.
+    #[serde(default)] pub done_ms: u64 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Task {
@@ -45,6 +49,9 @@ pub struct Task {
     pub last_run_ms: u64,
     #[serde(default)]
     pub runs: Vec<Run>,
+    /// TLD: archived (kept, not run, shown under All → Archived)
+    #[serde(default)]
+    pub archived: bool,
 }
 
 // ---------- days and times ----------
@@ -103,6 +110,7 @@ pub fn next_slot(t: &Task, now: u64, holidays: &[jiff::civil::Date]) -> Option<u
 /// Run now? `Some(late)` once per missed time: its latest time has come, it hasn't run since, and that time is after
 /// the task was made (a task made at 10:00 for 09:00 waits for tomorrow).
 pub fn due(t: &Task, now: u64, holidays: &[jiff::civil::Date]) -> Option<(u64, bool)> {
+    if t.archived { return None; }
     if !t.on { return None; }
     let s = last_slot(t, now, holidays)?;
     if t.last_run_ms >= s || s < t.made_ms { return None; }
@@ -148,7 +156,9 @@ pub fn notice(t: &Task, slot: u64, run: &Run) -> crate::duet::New {
 // ---------- the kept list ----------
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct State { pub tasks: Vec<Task>, #[serde(default)] pub n: u64 }
+pub struct State { pub tasks: Vec<Task>, #[serde(default)] pub n: u64,
+    /// TLD: "Pause all scheduled tasks" (Settings): nothing runs at its time; Run now still works
+    #[serde(default)] pub paused: bool }
 
 pub struct Tasks { file: Option<PathBuf>, st: Mutex<State> }
 
@@ -195,7 +205,7 @@ impl Tasks {
         let out = if id.is_empty() {
             if s.tasks.len() >= MAX_TASKS { return Err("too_many"); }
             s.n += 1;
-            let t = Task { id: format!("t{now}-{}", s.n), name, instruction, at, days, on: true, made_ms: now, last_run_ms: 0, runs: vec![] };
+            let t = Task { id: format!("t{now}-{}", s.n), name, instruction, at, days, on: true, made_ms: now, last_run_ms: 0, runs: vec![], archived: false };
             s.tasks.push(t.clone());
             t
         } else {
@@ -239,6 +249,27 @@ impl Tasks {
         if let Some(t) = s.tasks.iter_mut().find(|t| t.id == id) { t.last_run_ms = before; }
         self.keep(&s);
     }
+    pub fn paused(&self) -> bool { self.st.lock().unwrap().paused }
+    pub fn set_paused(&self, on: bool) { let mut s = self.st.lock().unwrap(); s.paused = on; self.keep(&s); }
+    /// Archive (or bring back). An archived task never runs; bringing it back doesn't run times missed meanwhile.
+    pub fn archive(&self, id: &str, archived: bool, now: u64) -> Result<Task, &'static str> {
+        let mut s = self.st.lock().unwrap();
+        let t = s.tasks.iter_mut().find(|t| t.id == id).ok_or("not_found")?;
+        if !archived && t.archived { t.made_ms = now; }
+        t.archived = archived;
+        let out = t.clone();
+        self.keep(&s);
+        Ok(out)
+    }
+    /// "Mark complete" on one run (found by its time): it moves to Resolved. Only Ali does this.
+    pub fn complete(&self, id: &str, run_at: u64, now: u64) -> Result<(), &'static str> {
+        let mut s = self.st.lock().unwrap();
+        let t = s.tasks.iter_mut().find(|t| t.id == id).ok_or("not_found")?;
+        let r = t.runs.iter_mut().find(|r| r.at_ms == run_at).ok_or("not_found")?;
+        if r.done_ms == 0 { r.done_ms = now.max(1); }
+        self.keep(&s);
+        Ok(())
+    }
     pub fn record(&self, id: &str, run: Run) {
         let mut s = self.st.lock().unwrap();
         if let Some(t) = s.tasks.iter_mut().find(|t| t.id == id) {
@@ -247,4 +278,42 @@ impl Tasks {
         }
         self.keep(&s);
     }
+}
+
+// ---------- TLD: the Tasks screen's lists, like Claude Duet (Ali's OK 2026-12-12) ----------
+
+/// Where a run belongs. Waiting on you: Ali hasn't marked it complete AND it left steps for his Yes or it failed.
+/// A run that only reported (nothing to decide) is resolved by itself. Marked complete → resolved.
+pub fn run_waits(r: &Run) -> bool { r.done_ms == 0 && (!r.actions.is_empty() || r.waiting > 0 || r.failed) }
+
+/// The five lists in one place: Waiting on you · Active · Upcoming · Resolved · All (= the four together), plus
+/// Scheduled (every task not archived, with its switch) and Archived. `next` gives a task's next time (None = off,
+/// archived or paused); `running` is the task running now.
+pub fn board(tasks: &[Task], next: &dyn Fn(&Task) -> Option<u64>, running: Option<&str>, paused: bool) -> serde_json::Value {
+    use serde_json::json;
+    let item = |t: &Task, r: &Run| json!({ "task_id": t.id, "name": t.name, "at_ms": r.at_ms, "late": r.late, "answer": r.answer, "chat": r.chat,
+        "actions": r.actions, "failed": r.failed, "done_ms": r.done_ms });
+    let mut waiting: Vec<(u64, serde_json::Value)> = vec![];
+    let mut resolved: Vec<(u64, serde_json::Value)> = vec![];
+    for t in tasks {
+        for r in &t.runs {
+            if run_waits(r) { waiting.push((r.at_ms, item(t, r))); } else { resolved.push((r.done_ms.max(r.at_ms), item(t, r))); }
+        }
+    }
+    waiting.sort_by(|a, b| b.0.cmp(&a.0));
+    resolved.sort_by(|a, b| b.0.cmp(&a.0));
+    resolved.truncate(30);
+    let active: Vec<_> = tasks.iter().filter(|t| Some(t.id.as_str()) == running).map(|t| json!({ "task_id": t.id, "name": t.name })).collect();
+    let mut upcoming: Vec<(u64, serde_json::Value)> = if paused { vec![] } else {
+        tasks.iter().filter(|t| !t.archived && t.on && Some(t.id.as_str()) != running).filter_map(|t| next(t).map(|n| (n, json!({ "task_id": t.id, "name": t.name, "next_ms": n })))).collect()
+    };
+    upcoming.sort_by_key(|x| x.0);
+    let scheduled: Vec<&str> = tasks.iter().filter(|t| !t.archived).map(|t| t.id.as_str()).collect();
+    let archived: Vec<&str> = tasks.iter().filter(|t| t.archived).map(|t| t.id.as_str()).collect();
+    let all = waiting.len() + active.len() + upcoming.len() + resolved.len();
+    json!({
+        "waiting": waiting.into_iter().map(|x| x.1).collect::<Vec<_>>(), "active": active,
+        "upcoming": upcoming.into_iter().map(|x| x.1).collect::<Vec<_>>(), "resolved": resolved.into_iter().map(|x| x.1).collect::<Vec<_>>(),
+        "all": all, "scheduled": scheduled, "archived": archived, "paused": paused,
+    })
 }

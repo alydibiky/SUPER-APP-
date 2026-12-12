@@ -109,6 +109,8 @@ pub trait SiteReader: Send + Sync {
     /// (id, name, host)
     fn sites(&self) -> Vec<(String, String, String)>;
     fn read(&self, id: &str) -> Result<Page, String>;
+    /// Website actions: do these steps on the site (already checked; outward ones already said Yes to).
+    fn act(&self, _id: &str, _acts: &[sites_store::Act]) -> Result<Page, String> { Err("website actions aren't set up here".into()) }
 }
 
 /// Which site the AI meant: its id, its host, or Ali's name for it (any case; a part of it if only one fits).
@@ -127,6 +129,7 @@ impl SiteReader for AppSites {
         desk(&self.0).map(|d| d.sites.list().into_iter().map(|s| (s.id, s.name, s.host)).collect()).unwrap_or_default()
     }
     fn read(&self, id: &str) -> Result<Page, String> { look_at(&self.0, id) }
+    fn act(&self, id: &str, acts: &[sites_store::Act]) -> Result<Page, String> { act_on(&self.0, id, acts) }
 }
 
 // ---------- windows ----------
@@ -216,6 +219,43 @@ pub fn look_at(app: &AppHandle, id: &str) -> Result<Page, String> {
         }
         let _ = w.destroy();
         Ok(p)
+    })();
+    d.waiting.lock().unwrap().remove(&nonce);
+    if let Some(w) = app.get_webview_window(CHECK_WINDOW) { let _ = w.destroy(); }
+    out
+}
+
+/// Website actions: open the site hidden (or the `go` page of the same site), sign in once if needed, do the steps
+/// in the page, and read what it shows after. The steps are checked again here (the one gate: `check_acts`).
+pub fn act_on(app: &AppHandle, id: &str, acts: &[sites_store::Act]) -> Result<Page, String> {
+    let d = desk(app)?;
+    let s = d.sites.get(id).ok_or("not_found")?;
+    sites_store::check_acts(acts, &s.host).map_err(String::from)?;
+    let start = match acts.first() { Some(a) if a.act == "go" => sites_store::go_url(&a.target, &s.host).ok_or("other_site")?, _ => s.url.clone() };
+    let _one = d.checking.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(old) = app.get_webview_window(CHECK_WINDOW) { let _ = old.destroy(); }
+    let (nonce, rx) = d.expect();
+    let w = site_window(app, CHECK_WINDOW, &start, false, Arc::new(Mutex::new(nonce.clone())));
+    let out = (|| {
+        let w = w?;
+        let mut p = rx.recv_timeout(WAIT).map_err(|_| "the page didn't load in 45 s".to_string())?;
+        if p.login_form && s.password_ms.is_some() {
+            let (user, pw) = d.password_for(&p.url)?;
+            w.eval(sites_store::fill_script(&user, &pw, true)).map_err(|e| e.to_string())?;
+            p = rx.recv_timeout(WAIT).map_err(|_| "signing in took too long".to_string())?;
+            // signed in on another page: back to where the steps start
+            if sites_store::go_url(&p.url, &s.host).is_some() && p.url != start && acts.first().is_some_and(|a| a.act == "go") {
+                let u: tauri::Url = start.parse().map_err(|_| "not_a_safe_https_address".to_string())?;
+                w.navigate(u).map_err(|e| e.to_string())?;
+                p = rx.recv_timeout(WAIT).map_err(|_| "the page didn't load in 45 s".to_string())?;
+            }
+        }
+        if p.login_form { return Err("the site shows a sign-in page: Ali needs to open it in Settings → Sites and sign in once".to_string()); }
+        if crate::action_gate::site_host(&p.url).as_deref() != Some(s.host.as_str()) { return Err("the site sent the page somewhere else; nothing was done".to_string()); }
+        w.eval(sites_store::act_script(acts, &nonce)).map_err(|e| e.to_string())?;
+        let after = rx.recv_timeout(WAIT).map_err(|_| "the page didn't answer after the steps".to_string())?;
+        let _ = w.destroy();
+        Ok(after)
     })();
     d.waiting.lock().unwrap().remove(&nonce);
     if let Some(w) = app.get_webview_window(CHECK_WINDOW) { let _ = w.destroy(); }

@@ -59,7 +59,11 @@ pub struct State { pub sites: Vec<Site>, #[serde(default)] pub n: u64 }
 
 /// What a look at a page found (from the page-reading script).
 #[derive(Debug, Clone, PartialEq, Default)]
-pub struct Page { pub url: String, pub text: String, pub login_form: bool }
+pub struct Page { pub url: String, pub text: String, pub login_form: bool,
+    /// website actions: the targets that weren't found on the page (nothing after the first one was done)
+    pub missed: Vec<String>,
+    /// website actions: how many steps the page did before sending back (None: a new page loaded after a click)
+    pub done: Option<u32> }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Look {
@@ -236,7 +240,9 @@ pub fn read_return(url: &str, nonce: &str) -> Option<Page> {
     let (n, frag) = rest.split_once('#')?;
     if n != nonce || nonce.len() < 16 { return None; }
     let v: Value = serde_json::from_str(&pct_decode(frag)?).ok()?;
-    Some(Page { url: v["u"].as_str()?.to_string(), text: v["t"].as_str().unwrap_or("").chars().take(MAX_TEXT).collect(), login_form: v["p"].as_bool().unwrap_or(false) })
+    let missed = v["m"].as_array().map(|a| a.iter().filter_map(|x| x.as_str().map(|t| t.chars().take(120).collect())).take(20).collect()).unwrap_or_default();
+    let done = v["d"].as_u64().map(|d| d.min(MAX_ACTS as u64) as u32);
+    Some(Page { url: v["u"].as_str()?.to_string(), text: v["t"].as_str().unwrap_or("").chars().take(MAX_TEXT).collect(), login_form: v["p"].as_bool().unwrap_or(false), missed, done })
 }
 
 fn pct_decode(s: &str) -> Option<String> {
@@ -266,6 +272,144 @@ var all=Array.prototype.filter.call(document.querySelectorAll('input'),vis);var 
 for(var k=i-1;k>=0;k--){{var t=(all[k].type||'text').toLowerCase();if(t==='text'||t==='email'||t==='tel'){{us=all[k];break;}}}}
 if(us&&U)set(us,U);set(pw,P);P=null;
 if({press}){{var f=pw.form;var b=f&&f.querySelector('button[type=submit],input[type=submit],button:not([type])');if(b)b.click();else if(f&&f.requestSubmit)f.requestSubmit();}}}})();"#)
+}
+
+// ---------- website actions (LC3: send, submit, sign-up, buy wait for Ali's Yes; payments never) ----------
+
+/// One step on a page: `click` a button or link by its words; `type` text into a box found by its label, placeholder
+/// or name; `select` an option; `enter` (press Enter in a box = submit its form); `go` to another page of the SAME
+/// site (first step only).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Act {
+    #[serde(rename = "do")]
+    pub act: String,
+    #[serde(default)]
+    pub target: String,
+    #[serde(default)]
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActKind {
+    Type,
+    Click,
+    Go,
+    /// changes something for other people (send, submit, sign up, order, delete…): waits for Ali's Yes
+    Outward(&'static str),
+    Refuse(&'static str),
+}
+
+pub const MAX_ACTS: usize = 15;
+
+/// Words compared: invisible marks gone, Eastern digits, Arabic letter forms (أ إ آ → ا, ى → ي, ة → ه), tashkeel
+/// gone, lower case, one space.
+pub fn act_words(s: &str) -> String {
+    let t: String = crate::duet_watch::norm(s).chars().filter(|c| !('\u{064B}'..='\u{0652}').contains(c) && *c != '\u{0640}').map(|c| match c {
+        'أ' | 'إ' | 'آ' => 'ا', 'ى' => 'ي', 'ة' => 'ه', _ => c }).collect();
+    t.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ")
+}
+
+const PAY: &[&str] = &["pay", "payment", "checkout", "check out", "pay now", "purchase", "buy now", "place order and pay", "card number", "cvv", "cvc", "iban",
+    "ادفع", "دفع", "الدفع", "اتمام الدفع", "رقم الكارت", "رقم البطاقه"];
+const SECRET_BOX: &[&str] = &["password", "passcode", "pin", "otp", "one time code", "verification code", "باسورد", "كلمه السر", "كلمه المرور", "الرقم السري", "رمز التحقق"];
+const SIGN_IN: &[&str] = &["sign in", "log in", "login", "signin", "تسجيل الدخول", "دخول", "سجل الدخول"];
+const OUTWARD: &[(&str, &str)] = &[
+    ("submit", "submit"), ("send", "send"), ("apply", "apply"), ("register", "sign_up"), ("sign up", "sign_up"), ("signup", "sign_up"),
+    ("create account", "sign_up"), ("create an account", "sign_up"), ("join", "sign_up"), ("subscribe", "sign_up"),
+    ("order", "order"), ("place order", "order"), ("buy", "buy"), ("add to cart", "buy"), ("add to basket", "buy"), ("book", "order"), ("reserve", "order"),
+    ("confirm", "confirm"), ("accept", "confirm"), ("approve", "confirm"), ("agree", "confirm"), ("post", "send"), ("publish", "send"), ("reply", "send"),
+    ("request a quote", "send"), ("request quote", "send"), ("upload", "send"), ("delete", "delete"), ("remove", "delete"), ("cancel order", "delete"),
+    ("ارسال", "send"), ("ارسل", "send"), ("ابعت", "send"), ("تقديم", "submit"), ("قدم", "submit"), ("تسجيل", "sign_up"), ("اشترك", "sign_up"),
+    ("انشاء حساب", "sign_up"), ("تاكيد", "confirm"), ("اكد", "confirm"), ("موافق", "confirm"), ("اطلب", "order"), ("طلب", "order"), ("احجز", "order"),
+    ("حجز", "order"), ("شراء", "buy"), ("اشتري", "buy"), ("اضف للسله", "buy"), ("حذف", "delete"), ("امسح", "delete"), ("نشر", "send"), ("رد", "send"),
+];
+
+fn has(words: &str, phrase: &str) -> bool { format!(" {words} ").contains(&format!(" {phrase} ")) }
+
+/// What one step does. The site's own host decides `go`.
+pub fn act_kind(a: &Act, host: &str) -> ActKind {
+    let w = act_words(&format!("{} {}", a.target, if a.act == "select" { a.text.as_str() } else { "" }));
+    if PAY.iter().any(|p| has(&w, p)) { return ActKind::Refuse("payments_never"); }
+    match a.act.as_str() {
+        "type" | "select" => {
+            if SECRET_BOX.iter().any(|p| has(&w, p)) { return ActKind::Refuse("passwords_never"); }
+            if a.target.trim().is_empty() { return ActKind::Refuse("no_target"); }
+            if a.act == "type" && a.text.chars().count() > 2000 { return ActKind::Refuse("too_long"); }
+            ActKind::Type
+        }
+        "enter" => ActKind::Outward("submit"),
+        "click" => {
+            if a.target.trim().is_empty() { return ActKind::Refuse("no_target"); }
+            if SIGN_IN.iter().any(|p| has(&w, p)) && !has(&w, "sign up") && !has(&w, "انشاء حساب") { return ActKind::Click; }
+            // the longest phrase decides ("cancel order" is a delete, not an order)
+            match OUTWARD.iter().filter(|(p, _)| has(&w, p)).max_by_key(|(p, _)| p.chars().count()) { Some((_, why)) => ActKind::Outward(why), None => ActKind::Click }
+        }
+        "go" => {
+            let t = a.target.trim();
+            if go_url(t, host).is_some() { ActKind::Go } else { ActKind::Refuse("other_site") }
+        }
+        _ => ActKind::Refuse("unknown_step"),
+    }
+}
+
+/// All the steps at once: refused if any is; the first outward step (if any) is what Ali is asked about.
+pub fn check_acts(acts: &[Act], host: &str) -> Result<Option<(usize, &'static str)>, &'static str> {
+    if acts.is_empty() { return Err("no_steps"); }
+    if acts.len() > MAX_ACTS { return Err("too_many_steps"); }
+    let mut first = None;
+    for (i, a) in acts.iter().enumerate() {
+        match act_kind(a, host) {
+            ActKind::Refuse(w) => return Err(w),
+            ActKind::Go if i > 0 => return Err("go_first_only"),
+            ActKind::Outward(w) if first.is_none() => first = Some((i, w)),
+            _ => {}
+        }
+    }
+    Ok(first)
+}
+
+/// The steps in plain words, for Ali's Yes card.
+pub fn acts_words(acts: &[Act]) -> String {
+    acts.iter().enumerate().map(|(i, a)| format!("{}. {}", i + 1, match a.act.as_str() {
+        "type" => format!("type “{}” into “{}”", a.text.chars().take(200).collect::<String>(), a.target),
+        "select" => format!("choose “{}” in “{}”", a.text, a.target),
+        "enter" => format!("press Enter in “{}” (sends the form)", a.target),
+        "go" => format!("open {}", a.target),
+        _ => format!("click “{}”", a.target),
+    })).collect::<Vec<_>>().join("\n")
+}
+
+/// Where a `go` step leads (same site only): a path on the site, or a full address on the same host.
+pub fn go_url(target: &str, host: &str) -> Option<String> {
+    let t = target.trim();
+    if t.starts_with('/') && !t.starts_with("//") && !t.contains('\\') && !t.chars().any(|c| c.is_whitespace() || c.is_control()) { return Some(format!("https://{host}{t}")); }
+    page_url(t).ok().filter(|(h, _)| h == host).map(|x| x.1)
+}
+
+/// Does the steps in the page like a person (finds each target by its visible words, label, placeholder or name),
+/// never types into a password box, then sends the page back like `read_script` (with the targets not found).
+pub fn act_script(acts: &[Act], nonce: &str) -> String {
+    let steps: Vec<Act> = acts.iter().filter(|a| a.act != "go").cloned().collect();
+    let j = serde_json::to_string(&steps).unwrap_or_else(|_| "[]".into());
+    let n = serde_json::to_string(nonce).unwrap_or_else(|_| "\"\"".into());
+    format!(r#"(function(){{var S={j},miss=[],D=0;
+var nm=function(s){{return (s||'').normalize('NFKC').replace(/[٠-٩]/g,function(d){{return String.fromCharCode(d.charCodeAt(0)-0x630);}}).replace(/[۰-۹]/g,function(d){{return String.fromCharCode(d.charCodeAt(0)-0x6C0);}}).replace(/[\u064B-\u0652\u0640\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').toLowerCase().replace(/\s+/g,' ').trim();}};
+var vis=function(e){{var r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=='hidden';}};
+var words=function(e){{var l='';if(e.id){{var f=document.querySelector('label[for="'+CSS.escape(e.id)+'"]');if(f)l=f.innerText;}}var p=e.closest&&e.closest('label');
+return nm([e.innerText,e.value&&e.type!=='password'?e.value:'',e.getAttribute('aria-label'),e.getAttribute('placeholder'),e.getAttribute('name'),e.getAttribute('title'),l,p?p.innerText:''].join(' '));}};
+var find=function(t,sel){{var w=nm(t),all=Array.prototype.filter.call(document.querySelectorAll(sel),vis),ex=null,part=null;
+for(var i=0;i<all.length;i++){{var x=words(all[i]);if(x===w||nm(all[i].innerText)===w){{ex=all[i];break;}}if(!part&&x.indexOf(w)>=0)part=all[i];}}return ex||part;}};
+var set=function(e,v){{var pr=e.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:e.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype;
+Object.getOwnPropertyDescriptor(pr,'value').set.call(e,v);e.dispatchEvent(new Event('input',{{bubbles:true}}));e.dispatchEvent(new Event('change',{{bubbles:true}}));}};
+var send=function(){{try{{var pw=Array.prototype.some.call(document.querySelectorAll('input[type=password]'),vis);var t=(document.body&&document.body.innerText||'').slice(0,{MAX_TEXT});t=t.toWellFormed?t.toWellFormed():t;
+location.href='https://{RETURN_HOST}/'+{n}+'#'+encodeURIComponent(JSON.stringify({{u:location.href,t:t,p:pw,m:miss,d:D}}));}}catch(e){{}}}};
+for(var i=0;i<S.length;i++){{var a=S[i],e=null;
+if(a.do==='click'){{e=find(a.target,'a,button,input[type=button],input[type=submit],[role=button],[role=tab],[role=link],summary,label');if(e){{e.click();}}}}
+else if(a.do==='type'||a.do==='enter'){{e=find(a.target,'input:not([type=hidden]):not([type=checkbox]):not([type=radio]),textarea');if(e&&e.type==='password'){{miss.push(a.target);break;}}
+if(e&&a.do==='type')set(e,a.text);if(e&&a.do==='enter'){{if(e.form&&e.form.requestSubmit)e.form.requestSubmit();else e.dispatchEvent(new KeyboardEvent('keydown',{{key:'Enter',bubbles:true}}));}}}}
+else if(a.do==='select'){{e=find(a.target,'select');if(e){{var o=Array.prototype.filter.call(e.options,function(o){{return nm(o.text)===nm(a.text)||nm(o.text).indexOf(nm(a.text))>=0;}})[0];if(o)set(e,o.value);else e=null;}}}}
+if(!e){{miss.push(a.target);break;}}D++;}}
+setTimeout(send,3000);}})();"#)
 }
 
 // ---------- the kept list ----------

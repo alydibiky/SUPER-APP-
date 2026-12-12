@@ -219,10 +219,22 @@ impl ToolBox {
             let list = sr.sites();
             if !list.is_empty() {
                 let names: Vec<String> = list.iter().map(|(_, n, h)| format!("\"{n}\" ({h})")).collect();
-                v.push(ToolSpec { name: "read_site".into(), description: format!("Read a website Ali added in Settings → Sites, signed in as him, and get its text as it is now. Only these sites: {}. Reading needs no OK. This tool can't click, send or submit anything: tell Ali what you found.", names.join(", ")), parameters: json!({
+                v.push(ToolSpec { name: "read_site".into(), description: format!("Read a website Ali added in Settings → Sites, signed in as him, and get its text as it is now. Only these sites: {}. Reading needs no OK. To click or fill something use site_act.", names.join(", ")), parameters: json!({
                     "type": "object",
                     "properties": { "site": { "type": "string", "description": "the site's name or address, exactly as listed" } },
                     "required": ["site"]
+                }) });
+                v.push(ToolSpec { name: "site_act".into(), description: format!("Do steps on one of Ali's sites like a person, signed in as him: click a button or link by its words, type into a box found by its label, choose an option, press Enter. Only these sites: {}. Up to {} steps; read_site first so you use the page's real words. Clicking and typing need no OK; a step that sends, submits, signs up, orders, confirms or deletes waits for Ali's Yes. It never pays and never types passwords: tell Ali to do those himself.", names.join(", "), crate::sites_store::MAX_ACTS), parameters: json!({
+                    "type": "object",
+                    "properties": {
+                        "site": { "type": "string", "description": "the site's name or address, exactly as listed" },
+                        "steps": { "type": "array", "items": { "type": "object", "properties": {
+                            "do": { "type": "string", "enum": ["go", "click", "type", "select", "enter"], "description": "go (first step only: a page of the same site, e.g. /tenders), click, type, select an option, enter (submit the box's form)" },
+                            "target": { "type": "string", "description": "the button's or link's words, or the box's label/placeholder, as the page shows them" },
+                            "text": { "type": "string", "description": "type: what to type; select: the option's words" }
+                        }, "required": ["do", "target"] } }
+                    },
+                    "required": ["site", "steps"]
                 }) });
             }
         }
@@ -325,6 +337,46 @@ impl ToolBox {
                         "payments_never" | "passwords_never" => "The app never does this through an outside tool.",
                         _ => "Tell Ali." })) }
                     crate::mcp_desk::Ran::Failed(e) => { n.output = "failed".into(); ToolOut::err(&format!("the tool didn't answer: {e}. Tell Ali; it may need Settings → Outside tools → Check again.")) }
+                };
+                *note = Some(n);
+                out
+            }
+            "site_act" if self.sites.is_some() => {
+                let sr = self.sites.as_ref().unwrap();
+                let list = sr.sites();
+                let site_q = s("site");
+                let acts: Vec<crate::sites_store::Act> = args.get("steps").cloned().and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
+                let mut n = ToolNote { tool: "site_act".into(), input: format!("{site_q} · {} steps", acts.len()), ..Default::default() };
+                let Some(id) = crate::sites_desk::find_site(&list, &site_q) else {
+                    *note = Some(n);
+                    return ToolOut::err(&format!("no such site; use one of: {}", list.iter().map(|x| x.1.clone()).collect::<Vec<_>>().join(", ")));
+                };
+                let (name, host) = list.iter().find(|x| x.0 == id).map(|x| (x.1.clone(), x.2.clone())).unwrap_or_default();
+                let words = crate::sites_store::acts_words(&acts);
+                let outward = match crate::sites_store::check_acts(&acts, &host) {
+                    Err(why) => { n.output = format!("refused:{why}"); *note = Some(n); return ToolOut::err(&site_refusal(why)); }
+                    Ok(o) => o,
+                };
+                if let Some((_, why)) = outward {
+                    if self.defer.load(std::sync::atomic::Ordering::SeqCst) {
+                        // PA3: from the phone (or a daily task): the steps wait for Ali's Yes, exactly as written
+                        let w = self.pending.as_ref().map_or(Err("no_waiting_list"), |p| p.add("site", &format!("{name} · {}", site_why_words(why)), &words, json!({ "site_id": id, "steps": acts }), now_ms));
+                        n.output = if w.is_ok() { "waiting".into() } else { "refused:too_many_waiting".into() };
+                        *note = Some(n);
+                        return match w {
+                            Ok(_) => ToolOut::err(&format!("NOT done yet: this {} on {name} waits for Ali's Yes on his phone or laptop. Tell him exactly what it will do and that it runs only when he taps Yes.", site_why_words(why))),
+                            Err(e) => ToolOut::err(&format!("not done ({e}): too many steps are already waiting for Ali's answer; tell him.")),
+                        };
+                    }
+                    if !ask(CodeAsk { id: 0, why: "site".into(), purpose: format!("{name} · {}", site_why_words(why)), code: words.clone(), files: vec![], money: vec![], facts: vec![[why.to_string(), name.clone(), host.clone()]] }) {
+                        n.output = "refused:ali_said_no".into();
+                        *note = Some(n);
+                        return ToolOut::err("Ali tapped No: nothing was done on the site. Don't try it again; tell him.");
+                    }
+                }
+                let out = match sr.act(&id, &acts) {
+                    Ok(p) => site_act_out(&mut n, &name, &acts, p),
+                    Err(e) => { n.output = "failed".into(); ToolOut::err(&format!("couldn't do it on {name}: {e}")) }
                 };
                 *note = Some(n);
                 out
@@ -548,6 +600,8 @@ pub fn call_input(c: &ToolCall) -> String {
         "maths" => { let op = s("op"); let e = if let Some(m) = a.get("matrix") { m.to_string() } else if let Some(e) = a.get("exprs").and_then(|e| e.as_array()) { e.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(" ; ") } else { s("expr") }; format!("{op}: {e}") }
         "calc" => s("question"),
         "remember" => s("text"),
+        "read_site" => s("site"),
+        "site_act" => format!("{} · {} steps", s("site"), a.get("steps").and_then(|x| x.as_array()).map_or(0, |x| x.len())),
         "recall" | "forget" => s("query"),
         // own_file: the job and the names the AI used (names only, never paths)
         // excel_folder: the job and what was looked for (inside the folder only)
@@ -677,7 +731,53 @@ impl ToolBox {
                 let (group, text) = (a.payload["group"].as_str().unwrap_or("other"), a.payload["text"].as_str().unwrap_or(""));
                 m.add(group, text, "phone (your Yes)", now_ms).map(|_| "remembered".to_string()).map_err(|e| format!("{e:?}"))
             }
+            "site" => {
+                let sr = self.sites.as_ref().ok_or("sites are not set up")?;
+                let id = a.payload["site_id"].as_str().unwrap_or("");
+                let acts: Vec<crate::sites_store::Act> = serde_json::from_value(a.payload["steps"].clone()).map_err(|_| "the steps couldn't be read".to_string())?;
+                let host = sr.sites().into_iter().find(|x| x.0 == id).map(|x| x.2).ok_or("that site was removed")?;
+                crate::sites_store::check_acts(&acts, &host).map_err(site_refusal)?;
+                let p = sr.act(id, &acts)?;
+                let mut n = ToolNote::default();
+                let out = site_act_out(&mut n, "", &acts, p);
+                if out.ok { Ok(n.output) } else { Err(n.output) }
+            }
             _ => Err("unknown action".into()),
         }
     }
+}
+
+/// What the AI is told when the site steps are refused (the gate's words → plain words).
+pub fn site_refusal(why: &str) -> String {
+    match why {
+        "payments_never" => "not done: the app never pays or enters card details on a website. Tell Ali to do the payment himself.".into(),
+        "passwords_never" => "not done: the app never types passwords or codes for you. Ali can save the site's password in Settings → Sites (it is typed by the app's code, not the AI), or type it himself.".into(),
+        "other_site" => "not done: steps stay on the same site Ali added. Use a page of that site (e.g. /tenders).".into(),
+        "go_first_only" => "not done: 'go' can only be the first step.".into(),
+        "too_many_steps" => format!("not done: at most {} steps at a time.", crate::sites_store::MAX_ACTS),
+        "no_steps" => "not done: give at least one step.".into(),
+        "no_target" => "not done: every click/type step needs the words of what to click or the box's label.".into(),
+        "too_long" => "not done: text to type is at most 2000 letters.".into(),
+        w => format!("not done ({w}): use only go, click, type, select and enter."),
+    }
+}
+
+pub fn site_why_words(why: &str) -> &'static str {
+    match why { "send" => "send", "submit" => "submit a form", "sign_up" => "sign up", "order" => "order or book", "buy" => "buy", "confirm" => "confirm", "delete" => "delete", _ => "change something" }
+}
+
+/// The page after the steps, told honestly: how many steps ran, which target wasn't found.
+fn site_act_out(n: &mut ToolNote, name: &str, acts: &[crate::sites_store::Act], p: crate::sites_store::Page) -> ToolOut {
+    let real = acts.iter().filter(|a| a.act != "go").count() as u32;
+    let done = p.done.map(|d| d.min(real));
+    let all = p.missed.is_empty() && done.is_none_or(|d| d == real);
+    n.ok = all;
+    n.output = match (done, p.missed.first()) {
+        (_, Some(m)) => format!("stopped: couldn't find “{m}” (done {} of {real})", done.unwrap_or(0)),
+        (Some(d), None) if d < real => format!("done {d} of {real}"),
+        (None, None) => "done; the page changed after a click".into(),
+        _ => format!("done {real} of {real}"),
+    };
+    let body = json!({ "site": name, "result": n.output, "page": p.url, "missed": p.missed, "signed_out": p.login_form, "text": p.text.chars().take(6000).collect::<String>() });
+    if all { ToolOut::ok(body) } else { ToolOut { content: body.to_string(), ok: false } }
 }

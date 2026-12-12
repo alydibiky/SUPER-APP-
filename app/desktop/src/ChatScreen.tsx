@@ -700,6 +700,21 @@ function CodeAskCard({ lang, ask, onOtherFiles }: { lang: Lang; ask: CodeAsk; on
       </div>
     );
   }
+  if (ask.why === "site") {
+    // LC3: steps on one of Ali's sites that send, submit, sign up, order, confirm or delete: listed exactly, once
+    const [site, ...what] = ask.purpose.split(" · ");
+    return (
+      <div className="webcard ask" role="alertdialog" data-testid="site-ask">
+        <b dir="auto">{t(lang, "site.ask.title", { site, what: what.join(" · ") })}</b>
+        <div className="small mute">{t(lang, "site.ask.sub")}</div>
+        <pre dir="auto" className="codepre" data-testid="site-ask-steps">{ask.code}</pre>
+        <div className="row wrap">
+          <button className="gold" disabled={sent} onClick={() => answer(true)} data-testid="site-ask-yes">{t(lang, "mcp.ask.allow")}</button>
+          <button className="ghost" disabled={sent} onClick={() => answer(false)} data-testid="site-ask-no">{t(lang, "mcp.ask.no")}</button>
+        </div>
+      </div>
+    );
+  }
   if (ask.why === "mcp") {
     // MC1: an outside tool wants to change something: exactly what will be sent, once, only on this tap
     const [tool, ...rest] = ask.purpose.split(" · ");

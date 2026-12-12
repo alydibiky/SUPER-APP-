@@ -103,7 +103,7 @@ function previewMaths(req: MathsReq): MathsRun | null {
 /** C-U3: what "Show code + output" holds (src-tauri/src/code_tool.rs). */
 export interface CodeDetail { code: string; stdout: string; stderr: string; exit: number | null; timed_out: boolean; ms: number; tries: number; internet: boolean; saved: string[]; not_saved: string[] }
 /** C-U2: the code wants the internet or to save files: Allow once / No. files: [name, bytes]. */
-export interface CodeAsk { id: number; why: "internet" | "save" | "money" | "price" | "forget" | "assistant" | "use_files" | "skill" | "mcp"; purpose: string; code: string; files: [string, number][]; money?: [string, string, string][]; /** M-U2/M-U4: [group, text, id] */ facts?: [string, string, string][] }
+export interface CodeAsk { id: number; why: "internet" | "save" | "money" | "price" | "forget" | "assistant" | "use_files" | "skill" | "mcp" | "site"; purpose: string; code: string; files: [string, number][]; money?: [string, string, string][]; /** M-U2/M-U4: [group, text, id] */ facts?: [string, string, string][] }
 /** F-U1–U4 (src-tauri/src/file_tool.rs FileDetail): the file card. failed: [where, formula, why]; money: [label, value, cell]. */
 export interface FileDetail {
   kind: string; name: string; path: string; size: number; formulas: number; formulas_ok: number; failed: [string, string, string][]; money: [string, string, string][]; rtl: boolean; template: string; tries: number;
@@ -877,6 +877,7 @@ function previewTools(text: string, ar: boolean): { events: ["call" | "done", To
 function previewCode(text: string): ((emit: (e: ChatEvent) => void) => Promise<{ events: ["call" | "done", ToolNote][]; answer: string; check?: ToolCheck }>) | null {
   if (/pays after|forget|انسى/i.test(text)) return previewMemory(text);
   if (/in notion/i.test(text)) return previewMcp();
+  if (/supplier portal/i.test(text) && /request/i.test(text)) return previewSiteAct();
   if (/excel|xlsx|word|docx|pdf|powerpoint|pptx|ملف|عرض شرائح/i.test(text)) return previewFile(text);
   if (!/average|متوسط|run code|table|جدول/i.test(text)) return null;
   const save = /table|جدول|save|احفظ/i.test(text);
@@ -1050,6 +1051,20 @@ function previewMemory(text: string) {
     previewCodeAnswer = null;
     events.push(["done", yes ? { tool: "remember", ok: true, input: price, output: "saved", group: "prices", memory_id: 3 } : { tool: "remember", ok: false, input: price, output: "price_no", group: "prices" }]);
     return { events: events.slice(1), answer: yes ? "Got it: Al-Sayer pays after 30 days, and the LTM 1100 day rate there is 1,200 KWD (preview)." : "Got it: Al-Sayer pays after 30 days. I didn't keep the price, as you said (preview).", check: { numbers: yes ? 3 : 1, unknown: [], verdict: "ok" } as ToolCheck };
+  };
+}
+
+/** LC3 preview: on the supplier portal, typing runs at once; "Request a quote" (a send) shows the Allow-once card. Real: tool_box.rs site_act. */
+function previewSiteAct() {
+  return async (emit: (e: ChatEvent) => void) => {
+    emit({ kind: "checking" });
+    emit({ kind: "tool", phase: "done", note: { tool: "read_site", ok: true, input: "Spare-parts supplier portal", output: "2,140 letters" } });
+    emit({ kind: "tool", phase: "call", note: { tool: "site_act", ok: false, input: "Spare-parts supplier portal · 4 steps", output: "" } });
+    const steps = "1. open /rfq\n2. type “A-77/2” into “Part number”\n3. type “2” into “Quantity”\n4. click “Request a quote”";
+    const yes = await new Promise<boolean>((res) => { previewCodeAnswer = res; emit({ kind: "code_ask", ask: { id: 6, why: "site", purpose: "Spare-parts supplier portal · send", code: steps, files: [], facts: [["send", "Spare-parts supplier portal", "parts.example.com"]] } }); });
+    previewCodeAnswer = null;
+    const made: ToolNote = { tool: "site_act", ok: yes, input: "Spare-parts supplier portal · 4 steps", output: yes ? "done 3 of 3" : "refused:ali_said_no" };
+    return { events: [["done", made]] as ["call" | "done", ToolNote][], answer: yes ? "Done: the portal says “Quote request received · ref RQ-55” for 2 × A-77/2. Source: Spare-parts supplier portal (preview)." : "OK, I didn't send the quote request (preview).", check: { numbers: 0, unknown: [], verdict: "ok" } as ToolCheck };
   };
 }
 

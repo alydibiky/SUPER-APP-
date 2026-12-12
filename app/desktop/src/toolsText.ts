@@ -24,6 +24,8 @@ export function toolWorkingLine(lang: Lang, n: ToolNote): string {
   if (n.tool === "save_assistant") return t(lang, "tools.save_assistant.working");
   if (n.tool === "excel_folder") return t(lang, "tools.excel.working", { what: AUTO(short(n.input, 80)) });
   if (n.tool === "outside_tool") return t(lang, "mcp.working", { what: AUTO(short(n.input, 80)) });
+  if (n.tool === "read_site") return t(lang, "site.reading", { site: AUTO(short(n.input, 60)) });
+  if (n.tool === "site_act") return t(lang, "site.acting", { what: AUTO(short(n.input, 80)) });
   return t(lang, "tools.other.working", { name: LTR(n.tool) });
 }
 
@@ -58,6 +60,21 @@ export function toolDoneLine(lang: Lang, n: ToolNote): string {
     if (n.output === "refused:ali_said_no") return t(lang, "mcp.saidNo", { what });
     if (n.output.startsWith("refused:")) return t(lang, "mcp.refused", { what, why: n.output.slice(8).replace(/_/g, " ") });
     return t(lang, "mcp.failed", { what });
+  }
+  if (n.tool === "read_site") {
+    // LC2: reading never asks; a sign-in page says so
+    const site = AUTO(short(n.input, 60));
+    if (n.ok) return t(lang, "site.read", { site });
+    return t(lang, n.output === "signed_out" ? "site.signedOut" : "site.readFailed", { site });
+  }
+  if (n.tool === "site_act") {
+    // LC3: what ran, honestly (done k of n / stopped at a step / waiting for Yes / refused)
+    const what = AUTO(short(n.input, 80));
+    if (n.output === "waiting") return t(lang, "site.waiting", { what });
+    if (n.output === "refused:ali_said_no") return t(lang, "mcp.saidNo", { what });
+    if (n.output.startsWith("refused:")) return t(lang, "site.refused", { what, why: n.output.slice(8).replace(/_/g, " ") });
+    if (n.output === "failed" || !n.output) return t(lang, "mcp.failed", { what });
+    return t(lang, "site.did", { what, result: AUTO(n.output) });
   }
   if (n.tool === "excel_folder") {
     // X2: the source lines (file › sheet › cell, each with Open) are drawn by the screen under this line

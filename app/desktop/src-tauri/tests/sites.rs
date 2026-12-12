@@ -86,7 +86,7 @@ fn check_times_exact() {
 #[test]
 fn page_changes_exact() {
     let mut s = site("parts.example.com", Some(540), 0);
-    let p = |t: &str| Page { url: "https://parts.example.com/orders".into(), text: t.into(), login_form: false };
+    let p = |t: &str| Page { url: "https://parts.example.com/orders".into(), text: t.into(), login_form: false, ..Default::default() };
     assert_eq!(s.look(&p("Orders\nOrder #5530 · Delivered\nLast updated 09:14:22"), 1), Look::First);
     assert_eq!(s.look(&p("Orders\nOrder #5530 · Delivered\nLast updated 09:15:40"), 2), Look::Same);
     assert_eq!(s.look(&p("Orders\n  Order #5531 · Shipped · arrives Sunday 13 Dec\nOrder #5530 · Delivered\n5 minutes ago"), 3),
@@ -301,7 +301,7 @@ fn check_page(seed: u64, hard: bool, broken: bool) -> Result<String, String> {
     let (old, new_text, want, shape) = gen_page(seed, hard);
     let mut s = site("parts.example.com", Some(540), 1);
     s.lines = old;
-    let p = Page { url: "https://parts.example.com/orders".into(), text: new_text.clone(), login_form: false };
+    let p = Page { url: "https://parts.example.com/orders".into(), text: new_text.clone(), login_form: false, ..Default::default() };
     let got = if broken {
         // broken: compares the exact text (no cleaning)
         let o: std::collections::HashSet<_> = s.lines.iter().cloned().collect();

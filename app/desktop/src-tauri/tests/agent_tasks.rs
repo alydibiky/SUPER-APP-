@@ -16,7 +16,7 @@ fn cairo(y: i16, m: i8, d: i8, h: i8, mi: i8) -> u64 {
 }
 fn hol() -> Vec<jiff::civil::Date> { holidays(&[2025, 2026, 2027], Calc::UmmAlQura, &Fixes::default()) }
 fn task(at: u32, days: Days, made: u64, last: u64) -> Task {
-    Task { id: "t1".into(), name: "Tenders".into(), instruction: "Check the tenders site for new crane tenders".into(), at, days, on: true, made_ms: made, last_run_ms: last, runs: vec![] }
+    Task { id: "t1".into(), name: "Tenders".into(), instruction: "Check the tenders site for new crane tenders".into(), at, days, on: true, made_ms: made, last_run_ms: last, runs: vec![], archived: false }
 }
 
 #[test]
@@ -78,7 +78,7 @@ fn list_checks_words_and_keeps() {
     assert!(s.start(&t.id, 100) && !s.start(&t.id, 100));
     s.unstart(&t.id, 0);
     assert!(s.start(&t.id, 100));
-    s.record(&t.id, Run { at_ms: 101, late: false, answer: "2 new tenders".into(), chat: Some("c1".into()), waiting: 1, failed: false });
+    s.record(&t.id, Run { at_ms: 101, late: false, answer: "2 new tenders".into(), chat: Some("c1".into()), waiting: 1, failed: false, actions: vec![], done_ms: 0 });
     let again = Tasks::open(Some(f));
     assert_eq!(again.list()[0].runs[0].answer, "2 new tenders");
     // the run's words: the instruction is the plan; send/submit/sign-up/buy wait; never pay (LC3)
@@ -93,7 +93,7 @@ fn list_checks_words_and_keeps() {
 #[test]
 fn report_in_needs_you() {
     let t = task(540, Days::Working, 0, 0);
-    let r = Run { at_ms: 1, late: true, answer: "Found 2 new tenders: crawler 100 t Port Said; mobile 60 t Suez.\nDrafted the reply.".into(), chat: Some("c9".into()), waiting: 1, failed: false };
+    let r = Run { at_ms: 1, late: true, answer: "Found 2 new tenders: crawler 100 t Port Said; mobile 60 t Suez.\nDrafted the reply.".into(), chat: Some("c9".into()), waiting: 1, failed: false, actions: vec![], done_ms: 0 };
     let n = notice(&t, 77, &r);
     assert_eq!((n.source.as_str(), n.kind.as_str(), n.title.as_str(), n.open.as_str()), ("tasks", "task", "Tenders: 1 waiting for your Yes", "chat:c9"));
     assert!(n.detail.starts_with("Ran late (the laptop was asleep). Found 2 new tenders") && n.urgent);
@@ -130,8 +130,8 @@ impl SiteReader for Fake {
     }
     fn read(&self, id: &str) -> Result<Page, String> {
         match id {
-            "s1" => Ok(Page { url: "https://tenders.example.gov.eg/".into(), text: "Tender 311/2026 · Port Said crane hire".into(), login_form: false }),
-            _ => Ok(Page { url: "https://parts.example.com/login".into(), text: "Sign in".into(), login_form: true }),
+            "s1" => Ok(Page { url: "https://tenders.example.gov.eg/".into(), text: "Tender 311/2026 · Port Said crane hire".into(), login_form: false, ..Default::default() }),
+            _ => Ok(Page { url: "https://parts.example.com/login".into(), text: "Sign in".into(), login_form: true, ..Default::default() }),
         }
     }
 }
@@ -140,7 +140,7 @@ impl SiteReader for Fake {
 fn read_site_tool() {
     let tb = ToolBox { sites: Some(std::sync::Arc::new(Fake)), ..Default::default() };
     let spec = tb.specs().into_iter().find(|s| s.name == "read_site").expect("offered when there are sites");
-    assert!(spec.description.contains("\"Tenders site\" (tenders.example.gov.eg)") && spec.description.contains("can't click, send or submit"));
+    assert!(spec.description.contains("\"Tenders site\" (tenders.example.gov.eg)") && spec.description.contains("use site_act"));
     let call = |q: &str| { let mut n = None; let o = tb.exec(&ToolCall { id: "1".into(), name: "read_site".into(), arguments: serde_json::json!({ "site": q }).to_string() }, 0, &mut n); (o, n.unwrap()) };
     let (o, n) = call("tenders");
     assert!(n.ok && format!("{o:?}").contains("Tender 311/2026"), "{o:?}");
@@ -239,4 +239,112 @@ fn generator_sample_and_full() {
     let noh = (1..2000u64).filter(|s| { let (t, now, _) = case(*s, &h); oracle(&t, now, &h, false, true) != due(&t, now, &h) }).count();
     println!("broken: UTC caught {utc}/1999, holidays forgotten caught {noh}/1999");
     assert!(utc > 100 && noh > 5);
+}
+
+// ---------- TLD: the Tasks lists, like Claude Duet ----------
+
+fn a_run(at: u64, actions: usize, failed: bool, done: u64) -> Run {
+    Run { at_ms: at, late: false, answer: format!("run {at}"), chat: None, waiting: actions, failed, actions: (0..actions).map(|i| format!("a{at}-{i}")).collect(), done_ms: done }
+}
+
+#[test]
+fn lists_exact() {
+    let mut t1 = task(540, Days::Working, 0, 0);
+    t1.runs = vec![a_run(30, 1, false, 0), a_run(20, 0, false, 0), a_run(10, 1, false, 15)];
+    let mut t2 = task(1020, Days::Every, 0, 0);
+    t2.id = "t2".into(); t2.name = "Invoices".into();
+    t2.runs = vec![a_run(25, 0, true, 0)];
+    let mut t3 = task(600, Days::Every, 0, 0);
+    t3.id = "t3".into(); t3.archived = true;
+    let tasks = vec![t1, t2, t3];
+    let b = board(&tasks, &|t| if t.archived || !t.on { None } else { Some(1000 + t.at as u64) }, Some("t2"), false);
+    let at = |k: &str| b[k].as_array().unwrap().iter().map(|x| x["at_ms"].as_u64().unwrap_or(0)).collect::<Vec<_>>();
+    assert_eq!(at("waiting"), vec![30, 25], "a step for the Yes, or a failed run; newest first");
+    assert_eq!(at("resolved"), vec![20, 10], "a report only resolves itself; marked complete → resolved (newest first by when it resolved)");
+    assert_eq!(b["active"][0]["task_id"], "t2");
+    assert_eq!(b["upcoming"].as_array().unwrap().len(), 1, "running and archived tasks are not upcoming");
+    assert_eq!(b["all"], 2 + 1 + 1 + 2);
+    assert_eq!(b["scheduled"], serde_json::json!(["t1", "t2"]));
+    assert_eq!(b["archived"], serde_json::json!(["t3"]));
+    let p = board(&tasks, &|_| Some(5), None, true);
+    assert!(p["upcoming"].as_array().unwrap().is_empty() && p["paused"] == true);
+
+    // the kept list: complete, archive, pause
+    let dir = std::env::temp_dir().join(format!("tld_{}", std::process::id()));
+    let s = Tasks::open(Some(dir.join("t.json")));
+    let t = s.save("", "Tenders", "Check tenders", 540, &Days::Working, 100).unwrap();
+    s.record(&t.id, a_run(200, 1, false, 0));
+    assert_eq!(s.complete(&t.id, 999, 300), Err("not_found"));
+    s.complete(&t.id, 200, 300).unwrap();
+    s.complete(&t.id, 200, 400).unwrap();
+    assert_eq!(s.get(&t.id).unwrap().runs[0].done_ms, 300, "marked once; a second tap keeps the first time");
+    s.archive(&t.id, true, 500).unwrap();
+    assert_eq!(due(&s.get(&t.id).unwrap(), cairo(2026, 12, 13, 9, 5), &hol()), None, "archived never runs");
+    s.archive(&t.id, false, 600).unwrap();
+    assert_eq!(s.get(&t.id).unwrap().made_ms, 600, "brought back: missed times are not run");
+    s.set_paused(true);
+    let again = Tasks::open(Some(dir.join("t.json")));
+    assert!(again.paused() && again.get(&t.id).unwrap().runs[0].done_ms == 300, "kept on disk");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The lists against a plain count: every run is in exactly one of Waiting on you / Resolved (Resolved keeps the 30
+/// newest); Upcoming has every switched-on, not archived, not running task with a next time, unless paused.
+fn check_lists(seed: u64, broken: bool) -> Result<String, String> {
+    let mut r = R(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
+    let nt = 1 + r.n(6) as usize;
+    let mut tasks = vec![];
+    let mut shape = vec![];
+    for i in 0..nt {
+        let mut t = task(r.n(1440) as u32, Days::Every, 0, 0);
+        t.id = format!("t{i}");
+        t.on = r.n(100) < 75;
+        t.archived = r.n(100) < 15;
+        for k in 0..r.n(8) {
+            let acts = if r.n(100) < 35 { 1 + r.n(3) as usize } else { 0 };
+            let failed = r.n(100) < 10;
+            let done = if r.n(100) < 30 { 5_000 + r.n(1000) } else { 0 };
+            t.runs.push(a_run(1_000 + i as u64 * 100 + k, acts, failed, done));
+            shape.push(format!("{}{}{}", acts.min(1), failed as u8, (done > 0) as u8));
+        }
+        shape.push(format!("{}{}|", t.on as u8, t.archived as u8));
+        tasks.push(t);
+    }
+    let running = if r.n(100) < 30 { Some(format!("t{}", r.n(nt as u64))) } else { None };
+    let paused = r.n(100) < 15;
+    let has_next = |t: &Task| if t.on && !t.archived { Some(10_000 + t.at as u64) } else { None };
+    let b = board(&tasks, &has_next, running.as_deref(), paused);
+    // the plain count
+    let waits = |x: &Run| x.done_ms == 0 && (!x.actions.is_empty() || x.failed || (broken && x.answer.ends_with('3')));
+    let total: usize = tasks.iter().map(|t| t.runs.len()).sum();
+    let w = tasks.iter().flat_map(|t| &t.runs).filter(|x| waits(x)).count();
+    let res = (total - w).min(30);
+    let up = if paused { 0 } else { tasks.iter().filter(|t| t.on && !t.archived && Some(t.id.clone()) != running).count() };
+    let act = running.is_some() as usize;
+    let len = |k: &str| b[k].as_array().map_or(usize::MAX, |a| a.len());
+    let got = (len("waiting"), len("resolved"), len("upcoming"), len("active"), b["all"].as_u64().unwrap_or(0) as usize);
+    let want = (w, res, up, act, w + res + up + act);
+    // newest first, and a waiting run never also resolved
+    let ws: Vec<u64> = b["waiting"].as_array().unwrap().iter().map(|x| x["at_ms"].as_u64().unwrap()).collect();
+    let sorted = ws.windows(2).all(|p| p[0] >= p[1]);
+    let both = b["resolved"].as_array().unwrap().iter().any(|x| ws.contains(&x["at_ms"].as_u64().unwrap()));
+    if got == want && sorted && !both { Ok(format!("{}{}{}", shape.join(","), paused as u8, running.is_some() as u8)) } else { Err(format!("seed {seed}: got {got:?}, wanted {want:?}, sorted {sorted}, both {both}")) }
+}
+
+#[test]
+fn lists_generator() {
+    let full = std::env::var("AGENT_FULL").is_ok();
+    let (n, held) = if full { (10_000u64, 10_000u64) } else { (2_500, 0) };
+    for (from, count, name) in [(1u64, n, "lists"), (5_000_000_000, held, "lists held-out")] {
+        if count == 0 { continue; }
+        let mut shapes = std::collections::HashSet::new();
+        let mut bad = vec![];
+        for s in from..from + count { match check_lists(s, false) { Ok(x) => { shapes.insert(x); } Err(e) => if bad.len() < 5 { bad.push(e) } } }
+        println!("{name}: {}/{count} right, {:.1} % different shapes", count as usize - bad.len().min(count as usize), shapes.len() as f64 * 100.0 / count as f64);
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+        assert!(shapes.len() as f64 / count as f64 >= 0.6);
+    }
+    let caught = (1..2000).filter(|s| check_lists(*s, true).is_err()).count();
+    println!("lists: broken version caught in {caught}/1999");
+    assert!(caught > 100);
 }

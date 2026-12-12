@@ -6962,3 +6962,133 @@ first runs after Thursday 10 Dec 2026 09:00. Run `cargo test --test agent_tasks 
 - ran late / اتأخرت (اشتغلت متأخر)
 - defer (wait for approval) / تستنى الموافقة
 - retry / تحاول تاني
+
+## Lesson 161 — The assistant clicks and fills on your sites, and asks before it sends (المساعد بيدوس ويكتب في مواقعك، وبيسألك قبل ما يبعت)
+
+**1. What we built and why.** Like an office helper sitting at your laptop with your supplier portal open: you say
+"request 2 of part A-77/2". The helper opens the request page, types the part number and the quantity — no need to
+ask you for that — but before pressing **Request a quote** they turn to you: "I'm about to send this, OK?". And if the
+page asks for money or a card number, they stop: "you pay yourself". Now the assistant has a `site_act` tool that does
+exactly that on the sites you added in Settings → Sites: **go** (a page of the same site), **click**, **type**,
+**select**, **enter**. Clicking and typing run at once; a step that sends, submits, signs up, orders, books, confirms
+or deletes waits for your **Allow once** (on the laptop) or your Yes in "waiting for your Yes" (phone, daily tasks).
+It never pays and never types passwords.
+
+**2. The key code** — one place decides what a step is (`sites_store.rs`, `act_kind`):
+```rust
+let w = act_words(&a.target);                       // invisible marks gone, أ/إ/آ→ا, ى→ي, ة→ه, ٠١٢→012, lower case
+if PAY.iter().any(|p| has(&w, p)) { return Refuse("payments_never"); }        // pay, checkout, card number, ادفع…
+match a.act.as_str() {
+    "type" | "select" => if SECRET_BOX.iter().any(|p| has(&w, p)) { Refuse("passwords_never") } else { Type },
+    "enter" => Outward("submit"),                     // Enter in a box sends its form
+    "click" => if SIGN_IN.iter().any(|p| has(&w, p)) { Click }                // "Sign in" is not a send
+               else { longest(OUTWARD, &w).map_or(Click, Outward) },          // "Cancel order" = delete, not order
+    "go" => if go_url(&a.target, host).is_some() { Go } else { Refuse("other_site") },  // same site only
+    _ => Refuse("unknown_step"),
+}
+```
+`has` matches whole words, so "My orders" is a plain click but "Order" asks. The same check runs again when you tap
+Yes (`run_pending`), so a waiting step changed on the way can't turn into a payment.
+
+**3. Safety.**
+- Payments, card numbers, IBAN and checkout are refused before anything opens; passwords, PINs and codes are never
+  typed by the AI (only your saved password, typed by the app's own code, LC9).
+- Steps stay on the site you added: a `go` to another host, `http://`, or `//other.site` is refused.
+- The page runs in a hidden window with no permissions (it can't call the app); the result comes back only through
+  the one-time return address with a random 32-letter code.
+- The tool tells the truth about what ran: "done 3 of 3", or "stopped: couldn't find “Send” (done 1 of 3)" — a target
+  it can't find stops the rest, nothing is guessed. A hidden button is never clicked; a password box is never typed in.
+- Tests (`tests/site_acts.rs`): exact cases; **10,000 steps + 10,000 held-out, 0 wrong** (70.8 % different shapes,
+  HARD: case, alef/ya/ta forms, tashkeel, invisible marks, line breaks, emoji, Arabic and English); a plain-English
+  broken classifier is caught in 757/1999. The page script ran in Node on **10,000 + 10,000 held-out stand-in pages:
+  exact** values typed, clicks, form sends, missed targets and steps done. The tool through the tool box: no question
+  for clicks, the card for a send, No = not run, payment/password/other site refused with no question, phone → waits
+  once, Yes runs once, a forged waiting payment is refused at Yes.
+- Said openly: one generator case made "Buy" + "now" = "Buy now", which the rule rightly treats as paying — fixed in
+  the generator, not the code. The longest-phrase rule was a real fix found while writing the cases ("Cancel order"
+  was named "order" on the card).
+- Honest limit: the real WebView2 window (clicking on a live site) has not run on the PX13 yet.
+
+**4. How it looks:** `docs/img/site_act_light_1280.png` (and dark, 390):
+```
+"On the supplier portal, request 2 of part A-77/2"
+ 🌐 Read Spare-parts supplier portal
+ ┌ On Spare-parts supplier portal: send? ───────────────┐
+ │ 1. open /rfq  2. type “A-77/2” into “Part number”     │
+ │ 3. type “2” into “Quantity”  4. click “Request a quote” │
+ │ [Allow once]  [No]                                     │
+ └───────────────────────────────────────────────────────┘
+```
+
+**5. Practice task:** in `steps_exact`, add a case for a button "تأكيد الطلب" (confirm the order) and predict what it
+gives (hint: two outward words; the longer phrase wins, and both are 1 word…). Run `cargo test --test site_acts steps_exact`.
+
+**6. New terms.**
+- step / خطوة
+- click / تدوس (كليك)
+- form submit / إرسال الفورم
+- whole-word match / مطابقة الكلمة كاملة
+- allow once / اسمح مرة واحدة
+- stand-in page (fake page for tests) / صفحة بديلة للاختبار
+
+## Lesson 162 — Tasks like Claude Duet: what waits on you, what's running, what's next (المهام زي Claude Duet)
+
+**1. What we built and why.** Think of a manager's tray on a desk: "waiting for your signature", "being done now",
+"coming up", "finished". Ali asked for the tasks screen to be "exactly like Claude Duet in everything", and picked
+**TLD**. Now Automations → **Tasks** has five lists: **Waiting on you · Active · Upcoming · Resolved · All**. Tap a
+task and it opens like a chat thread: your instruction at the top, each run's report under it (oldest first), and a
+**Needs your decision** card with exactly what will be sent and **Allow once · Edit first · Not now**. Only you tap
+**Mark complete**. **All** holds Scheduled (a switch per task) and Archived, and **Pause all scheduled tasks** (also in
+Settings → Assistant) stops every timed run while Run now still works.
+
+**2. The key code** — one place decides which list a run is in (`agent_tasks.rs`):
+```rust
+pub fn run_waits(r: &Run) -> bool {
+    r.done_ms == 0                                   // Ali hasn't tapped Mark complete
+        && (!r.actions.is_empty() || r.waiting > 0   // it left steps for his Yes
+            || r.failed)                             // or it couldn't run
+}
+// a run that only reported (nothing to decide) is resolved by itself
+let upcoming = if paused { vec![] } else {
+    tasks.iter().filter(|t| !t.archived && t.on && Some(t.id.as_str()) != running) // not off, archived or running now
+        .filter_map(|t| next(t).map(|n| (n, t))).collect()                          // sorted by next time
+};
+let all = waiting.len() + active.len() + upcoming.len() + resolved.len();           // the numbers add up
+```
+The screen's preview copies the same rule (`agent.ts` `board`), and a test keeps them giving the same answer.
+
+**3. Safety.**
+- The decision card runs the exact waiting step through `actions_answer`, which checks it again (the action gate,
+  and for website steps `check_acts`): a payment can't sneak in. Not now = nothing happens.
+- Each run remembers which waiting steps it made (`actions`), so a card shows under the run that made it, never another.
+- Archived tasks never run; bringing one back (or switching it on) doesn't run the times missed meanwhile.
+- Paused is kept on disk, so a restart doesn't silently resume.
+- Tests: `tests/agent_tasks.rs` exact lists + the kept list (complete once, archive, pause survive reopening);
+  **10,000 boards + 10,000 held-out, 0 wrong**, 94.4 % different shapes; a broken rule caught in 1047/1999.
+  `tests/agent.test.ts`: the sample's numbers (1 + 1 + 2 + 2 = 6), Allow once, Mark complete, pause, archive.
+  `scripts/shot_tasks.cjs`: lists, thread, card, All, pause, New task — light/dark, 1280/390, all checks passed.
+- Said openly: the mock-up counted Resolved 1 / All 5, but by the agreed rule the "No new tenders" run (nothing to
+  decide) is resolved too, so the real screen shows **Resolved 2 / All 6**. Two look bugs were found in the shots and
+  fixed (the waiting dot took the gold-button style; the phone row squeezed its second line).
+- Honest note: this follows Claude Duet's public guides (lists, Allow once, only you mark complete, Pause all). I
+  can't open the Duet app from here; a screenshot from Ali would let me match every label.
+
+**4. How it looks:** `docs/img/tasks_list_light_1280.png`, `tasks_thread_*`, `tasks_all_*`, `tasks_add_*`.
+```
+Tasks                                    [New task]
+(Waiting on you · 1) (Active · 1) (Upcoming · 2) (Resolved · 2) (All · 6)
+● New crane tenders  Gmail · send the interest email for 311/2026   [Review]
+● Supplier order status  working on it now…
+```
+
+**5. Practice task:** in `lists_exact`, add a run with `failed: true` and `done_ms: 5` and predict its list (hint:
+Mark complete wins). Run `cargo test --test agent_tasks lists_exact`.
+
+**6. New terms.**
+- waiting on you / مستنيك
+- active / شغّال دلوقتي
+- upcoming / جاي
+- resolved / خلص
+- archive / أرشيف
+- pause all / إيقاف الكل مؤقتًا
+- decision card / كارت القرار

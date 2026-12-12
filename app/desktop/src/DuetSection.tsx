@@ -2,6 +2,7 @@
 // yours and the learned ones, each learned one with its reason and Keep / Remove (like Claude's memory).
 import { useEffect, useState } from "react";
 import { duetRule, duetSet, duetView, type DuetView } from "./duet";
+import { tasksPauseAll, tasksView } from "./agent";
 import { hhmm, minutes, quietLines } from "./duetText";
 import { t, type Key, type Lang } from "./i18n";
 
@@ -10,7 +11,8 @@ const SOURCES = ["gmail", "excel", "files", "attune", "web", "tasks"];
 export function DuetSection({ lang }: { lang: Lang }) {
   const [v, setV] = useState<DuetView | null>(null);
   const [err, setErr] = useState("");
-  useEffect(() => { void duetView().then(setV).catch(() => {}); }, []);
+  const [paused, setPaused] = useState<boolean | null>(null);
+  useEffect(() => { void duetView().then(setV).catch(() => {}); void tasksView().then((x) => setPaused(x.board.paused)).catch(() => {}); }, []);
   if (!v) return null;
   const set = (p: Parameters<typeof duetSet>[0]) => duetSet(p).then((x) => { setV(x); setErr(""); }).catch((e) => setErr(String(e)));
   const time = (k: "night_from" | "night_to" | "friday_from" | "friday_to", s: string) => {
@@ -30,6 +32,7 @@ export function DuetSection({ lang }: { lang: Lang }) {
           {v.status[s] && <span className="mute" data-testid={"du-last-" + s}>{t(lang, "du.set.last", { w: v.status[s].what })}</span>}
         </div>
       ))}
+      {paused !== null && <label className="row small"><input type="checkbox" checked={paused} onChange={(e) => void tasksPauseAll(e.target.checked).then((x) => setPaused(x.board.paused), (er) => setErr(String(er)))} data-testid="du-pause-tasks" /> {t(lang, "du.set.pauseTasks")}</label>}
       <h3>{t(lang, "du.set.quiet")}</h3>
       <label className="row small"><input type="checkbox" checked={v.quiet.on} onChange={(e) => void set({ quiet: { ...v.quiet, on: e.target.checked } })} data-testid="du-set-quiet" /> {t(lang, "du.set.quietOn")}</label>
       <p className="small" data-testid="du-quiet-lines">{night} · {friday}</p>

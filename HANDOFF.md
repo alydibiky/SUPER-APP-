@@ -15,6 +15,29 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-12 (75) — Website actions (site_act) + Tasks like Claude Duet (TLD)
+- **Done:** Website actions: `sites_store.rs` `Act`, `act_kind`/`check_acts` (click, type, select, enter, go same
+  site only; send/submit/sign-up/order/buy/confirm/delete → wait for Yes; payments and password boxes refused; longest
+  phrase wins), `act_script` (does the steps in the page, stops at a missing target, returns missed + steps done);
+  `sites_desk::act_on` (hidden window, signs in once, checks the host); `tool_box.rs` `site_act` (laptop → "On <site>:
+  send?" card with Allow once; phone/daily task → waits in the list; `run_pending("site")` checks again). Chat card +
+  progress lines (`ChatScreen.tsx`, `toolsText.ts`). Tests `tests/site_acts.rs`: steps 10k + held-out 0 wrong (70.8 %
+  shapes), page script in Node 10k + held-out exact, the tool through the tool box. Lesson 161.
+  TLD (Ali: "exactly like Claude Duet", then "TLD OK"): `TasksBoard.tsx` replaces the card list (old one archived in
+  `archive/agent-tasks-cards/`): Waiting on you · Active · Upcoming · Resolved · All (Scheduled with switches,
+  Resolved, Archived, Pause all), thread per task with decision cards (Allow once · Edit first · Not now), Mark
+  complete, reply to Claude. Rust: `agent_tasks::board`/`run_waits`, Run.actions/done_ms, Task.archived,
+  State.paused; commands tasks_archive/complete/pause_all; Settings → Assistant has "Pause all scheduled tasks".
+  Tests: board 10k + held-out 0 wrong (94.4 % shapes), agent.test.ts, shot_tasks (all checks passed). Lesson 162.
+  Look options: mix page v1 → v2 like Duet (https://claude.ai/artifact/BUqywFwJY11oU3Fd7WZtZC), logged in MOCKUPS.md.
+- **Not done / blocked:** the real WebView2 window (clicking on a live site) is untested until the PX13. The tasks
+  thread's "Edit first" opens the run's chat (no in-card editor).
+- **Waiting on Ali:** a screenshot of his Claude Duet Tasks tab + one opened task, to match labels exactly; whether to
+  keep "always allow this step" out (his DA1 says send/pay/sign/delete always ask).
+- **Next step:** #10 Windows toast notifications for new notices + AI-prepared drafts for Needs you; then LC5, PC
+  typing, VI1, RR4, loose ends (not Phase 4).
+- **Lesson:** Lessons 161 (website actions) and 162 (Tasks like Claude Duet).
+
 ### 2026-12-12 (74) — Your tasks: the daily agent (LC2 + LC3) + read_site tool
 - **Done:** `agent_tasks.rs` (name + instruction + time + days: every day / Egypt working days with Friday, Saturday
   and official holidays off (tools/hijri.rs + Settings → Dates) / days you pick; asleep → once when it wakes, "ran

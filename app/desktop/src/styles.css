@@ -1307,3 +1307,26 @@ input.time { inline-size: 5.5em; font: inherit; padding: 4px 8px; border-radius:
   border: 1px solid var(--line); background: var(--card); color: inherit; box-sizing: border-box; }
 .siterow input:not([type=checkbox]):focus-visible, .siterow textarea:focus-visible, .siterow select:focus-visible { outline: 3px solid var(--acc); outline-offset: 1px; }
 .siterow textarea { resize: vertical; inline-size: 100%; }
+
+/* TLD: Tasks like Claude Duet */
+.tbchips { gap: 6px; margin-block: 6px 4px; }
+.tbchips .chip { border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; font-size: 13px; cursor: pointer; padding: 4px 12px; }
+.tbchips .chip.warn { border-color: var(--amb); background: color-mix(in srgb, var(--amb) 12%, transparent); color: var(--amb); }
+.tbhead { margin-block: 10px 2px; display: block; text-align: start; }
+.tbrow { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-block-end: 1px solid var(--line); cursor: pointer; min-block-size: 40px; flex-wrap: wrap; }
+.tbrow:hover, .tbrow:focus-visible { background: var(--soft); outline: none; }
+.tbrow { flex-wrap: nowrap; }
+.tbrow .grow { min-inline-size: 0; }
+.tbtext { display: flex; flex-wrap: wrap; column-gap: 10px; align-items: baseline; }
+.tbtext .small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .tbtext { flex-direction: column; align-items: flex-start; } }
+.tbdot { font-size: 12px; } .tbdot.d-gold { color: var(--acc); } .tbdot.d-green { color: var(--run); } .tbdot.d-grey { color: var(--mute); }
+.tbwhen { white-space: normal; }
+.btnlike { border-radius: 10px; padding: 3px 12px; }
+.btnlike.gold { background: var(--acc); color: var(--onacc); }
+.tbthread .bubble { border-radius: 14px; padding: 10px 12px; margin-block: 6px; max-inline-size: 92%; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tbthread .bubble.me { margin-inline-start: auto; background: color-mix(in srgb, var(--acc) 14%, transparent); }
+.tbthread .bubble.ai { background: var(--soft); }
+.tbdecide { border: 1px solid var(--amb); border-radius: 12px; padding: 10px 12px; margin-block: 6px; display: grid; gap: 6px; }
+.tbdecide pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.tbpause { margin-block-start: 10px; }
