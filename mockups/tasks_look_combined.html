@@ -1,0 +1,88 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Your tasks: your mix</title><meta name="claude:search" content="A combined mock-up for a task list screen: a three-column board with short rows, where tapping a task opens it as a chat thread, with a What I understood list and an OK checkbox."><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap"><style>
+
+:root{color-scheme:light dark;--bg:light-dark(#eef5f2,#081417);--ink:light-dark(#0f2226,#e6f1ef);--mute:light-dark(#4f6467,#8fa9ac);--line:light-dark(rgba(16,38,43,.12),rgba(255,255,255,.1));--win:light-dark(rgba(255,255,255,.92),rgba(13,32,38,.9));--soft:light-dark(rgba(15,94,99,.06),rgba(255,255,255,.05));--gold:light-dark(#946b00,#e9b949);--ongold:light-dark(#fff,#1a1406);--gold2:light-dark(#fbf1d6,rgba(233,185,73,.14));--teal:light-dark(#0f766e,#4fc3c0);--teal2:light-dark(rgba(15,118,110,.12),rgba(79,195,192,.16));--coral:light-dark(#c2410c,#ff9b6a);--coral2:light-dark(#fff0e6,rgba(255,155,106,.13));--rail:#07151a;--side:light-dark(rgba(12,48,54,.95),rgba(8,22,27,.8));--glow:light-dark(radial-gradient(120% 90% at 0% 0%,#9fd6cf 0%,#eef5f2 45%,#f6e7c3 100%),radial-gradient(120% 90% at 0% 0%,#0f4a4f 0%,#0b1d22 55%,#2b230f 100%))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip;padding-bottom:130px}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+h2{font-size:26px;margin:48px 0 4px;line-height:1.2}
+.gd,.lead{color:var(--mute);margin:0;max-width:80ch}
+button{font:inherit;cursor:pointer}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin-top:20px}
+.fact{background:var(--win);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14px}.fact b{display:block;font-size:20px}
+.opt{margin-top:34px}
+.oh{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:8px}
+.oh label{display:flex;gap:10px;align-items:center;font-size:21px;font-weight:600;cursor:pointer}
+.oh input{width:22px;height:22px;accent-color:#c99a1d}
+.code{font-weight:700;color:var(--gold);white-space:nowrap;flex:none}
+.rec{background:var(--gold);color:var(--ongold);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.od{color:var(--mute);margin:0 0 8px;max-width:80ch}
+.nums{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.num{border:1px solid var(--line);background:var(--win);border-radius:10px;padding:6px 10px;font-size:13px}.num b{font-size:16px;margin-inline-end:4px}
+.num.good b{color:var(--teal)}.num.bad b{color:var(--coral)}
+.note{display:block;width:100%;margin-top:10px;min-height:64px;font:16px/1.5 inherit;font-family:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--win);color:var(--ink);resize:vertical}
+.note:focus,.oh input:focus-visible,#copy:focus-visible,.themes button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.dv{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:16px;align-items:start}
+.cap{font-size:12px;color:var(--mute);margin:0 0 4px}
+.w{display:grid;grid-template-columns:48px 150px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;border-radius:14px;overflow:hidden;background:var(--glow);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.12);font-size:14px;min-height:260px}
+.rl{grid-row:1/3;background:var(--rail)}
+.sd{background:var(--side);color:#dcecea;padding:12px 10px;display:flex;flex-direction:column;gap:4px;font-size:13px}
+.sd span{padding:5px 8px;border-radius:7px}.sd span.on{background:rgba(233,185,73,.18);color:#f3d27a}
+.mn{background:var(--win);padding:14px;display:flex;flex-direction:column;gap:10px}
+.st{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px 18px;padding:6px 14px;font-size:12px;background:light-dark(rgba(255,255,255,.6),rgba(7,21,26,.7));border-top:1px solid var(--line);color:var(--mute)}.st b{color:var(--teal)}
+.ph{border:8px solid #0b1a1e;border-radius:30px;background:var(--glow);overflow:hidden;font-size:12px;box-shadow:0 10px 24px rgba(0,0,0,.18)}
+.ph .pt{display:flex;justify-content:space-between;padding:6px 14px 2px;font-size:11px;color:var(--mute)}
+.ph .pb{background:var(--win);margin:4px;border-radius:18px;padding:8px;display:flex;flex-direction:column;gap:6px;min-height:230px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{border:0;border-radius:9px;padding:6px 12px;min-height:32px;background:var(--gold);color:var(--ongold);font-weight:600;white-space:nowrap;display:inline-flex;align-items:center}
+.btn.g{background:transparent;color:var(--ink);border:1px solid var(--line)}.btn.r{background:var(--coral);color:#fff}
+.bub{border-radius:12px;padding:7px 10px;max-width:92%;line-height:1.5}.bub.me{background:var(--gold2);align-self:flex-end}.bub.ai{background:var(--soft)}
+.ar{font-family:"IBM Plex Sans Arabic","IBM Plex Sans",sans-serif}
+.card{border:1px solid var(--line);border-radius:12px;padding:9px 11px;background:var(--win);display:flex;flex-direction:column;gap:6px}
+.card.ask{border-color:var(--gold);background:var(--gold2)}.card.warn{border-color:var(--coral);background:var(--coral2)}
+.row{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between}
+.chip{border:1px solid var(--teal);color:var(--teal);border-radius:999px;padding:1px 9px;font-size:12px;white-space:nowrap}
+.mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.del{color:var(--coral);text-decoration:line-through}.add{color:var(--teal)}
+table.m{border-collapse:collapse;font-size:13px;width:100%}table.m th,table.m td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:start;vertical-align:top}
+table.m th{font-weight:600;color:var(--mute);font-size:12px}table.m td.n{text-align:end;white-space:nowrap}
+.tw{overflow-x:auto}
+details.rs{margin-top:40px;background:var(--win);border:1px solid var(--line);border-radius:12px;padding:12px 16px}details.rs summary{font-weight:600;cursor:pointer;font-size:18px}
+.pickbar{position:fixed;inset-inline:0;bottom:0;background:light-dark(rgba(255,255,255,.96),rgba(8,20,23,.96));border-top:1px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;z-index:5;backdrop-filter:blur(10px)}
+.pickbar .txt{flex:1 1 16em;font-size:14px;max-height:3.2em;overflow:auto;white-space:pre-wrap}
+#copy{min-height:44px}#fallback{display:none;width:100%;min-height:80px;font:14px/1.4 inherit;font-family:inherit}
+.sample{font-size:13px;color:var(--mute);margin-top:24px;max-width:90ch}
+.themes{display:flex;gap:6px;margin-top:14px}.themes button{border:1px solid var(--line);background:var(--win);color:var(--ink);border-radius:999px;padding:4px 12px;min-height:34px}
+.themes button[aria-pressed=true]{background:var(--gold);color:var(--ongold);border-color:var(--gold)}
+.ord{width:64px;min-height:40px;font:16px inherit;font-family:inherit;border:1px solid var(--line);border-radius:8px;background:var(--win);color:var(--ink);padding:4px 8px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
+@media(max-width:1000px){.dv{grid-template-columns:minmax(0,1fr)}.ph{max-width:300px}}
+@media(max-width:700px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.w{grid-template-columns:40px minmax(0,1fr)}.sd{display:none}.st{grid-column:2/3}}
+@media(prefers-reduced-motion:no-preference){.opt{transition:background .2s}}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.fc{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--win);display:flex;flex-direction:column;gap:4px;font-size:13px;min-height:96px}
+.fc b{font-size:15px}.tags{display:flex;flex-wrap:wrap;gap:4px}.tag2{font-size:11px;border-radius:999px;padding:0 7px;background:var(--teal2);color:var(--teal)}
+.flip{border:1px solid var(--gold);border-radius:14px;padding:18px;text-align:center;background:var(--gold2);display:flex;flex-direction:column;gap:6px}
+.flip .big{font-size:26px;font-weight:600}.rate{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.rate span{border:1px solid var(--line);border-radius:10px;padding:6px 4px;text-align:center;font-size:12px;background:var(--win)}.rate b{display:block;font-size:13px}
+
+</style></head><body><div class="band"><div class="wrap"><h1>Your tasks: your mix (TL2 + TL4 + TL5)</h1><p class="lead">One look made from your three picks. Read “What I understood”; tick <b>OK, build this</b> (or write what to change) and press <b>Copy my picks</b>.</p><div class="themes" role="group" aria-label="Theme"><button data-th="auto">Auto</button><button data-th="light">Light</button><button data-th="dark">Dark</button></div><div class="card"><b>Your question: “TL2: is this like Claude duet?”</b><span>Not quite. <b>Duet</b> (your assistant in <i>Needs you</i>) is a feed of message cards, newest first. <b>TL2</b> is a plain short list, one line per task, like a settings list. The option that feels like a conversation is <b>TL4</b> (like Claude's scheduled tasks), and in this mix it is what opens when you tap a task, so you get the short list and the chat together. Anything waiting for your Yes also still shows in <i>Needs you</i>, as now.</span></div><div class="opt"><div class="oh"><label><input type="checkbox" data-c="TLX"> <span class="code">TLX</span> OK, build this</label><span class=rec>Your mix</span></div><div class="card"><b>What I understood</b><ol><li><b>TL5 is the frame:</b> three columns, Coming up · Waiting for you · Done (on the phone they become three tabs).</li><li><b>TL2 inside each column:</b> one short line per task, a coloured dot (green on, grey off, gold waiting for you), name and time. Off tasks sit greyed at the bottom of Coming up.</li><li><b>TL4 when you tap:</b> the task opens as a chat thread: your instruction at the top, each run's report as a message with its time, Yes / No right on the waiting step, and Run now · Change · Turn off · Delete under it.</li><li>“Done” keeps a task's report for the day after its run, then it goes back to Coming up only (the thread keeps the last 20 runs).</li><li>The rules don't change: send, submit, sign-up and buy still wait for your Yes; it never pays.</li><li>English only for now; light and dark; laptop and phone.</li></ol></div><div class="nums"><span class="num good"><b>3</b>tasks = Coming up 2 + off 1; Waiting 1 and Done 1 are runs of “New crane tenders”</span></div><p class="od">1 · The board (what you see first)</p><div class="dv"><div><p class="cap">Laptop</p><div class="w"><div class="rl"></div><div class="sd"><span class="">Chat</span><span class="">Needs you</span><span class="on">Automations</span><span class="">Files</span><span class="">Settings</span></div><div class="mn"><div class="card"><div class="row"><b>Your tasks · 3</b><span class="btn g">Add a task</span></div><div class="two" style="grid-template-columns:repeat(3,1fr)"><div class="card"><b>Coming up · 2</b><div class="row"><span style="color:#1f9d6b">●</span><b>Weekly invoice check</b><span class="gd">Sun 08:30</span></div><div class="row"><span style="color:#1f9d6b">●</span><b>New crane tenders</b><span class="gd">Sun 09:00</span></div><div class="row"><span style="color:#9aa">●</span><span class="gd">Supplier order status · off</span></div></div><div class="card"><b>Waiting for you · 1</b><div class="row"><span style="color:#c9971c">●</span><b>New crane tenders</b><span class="chip warn">interest email for 311</span></div></div><div class="card"><b>Done · 1</b><div class="row"><span style="color:#1f9d6b">●</span><b>New crane tenders</b><span class="gd">Thu 10 Dec · 2 found</span></div></div></div></div></div><div class="st">Engine ready · 3 tasks · next Sun 13 Dec 08:30</div></div></div><div><p class="cap">Phone</p><div class="ph"><div class="pt"><span>08:02</span><span>Super App</span><span>●●●</span></div><div class="pb"><div class="card"><div class="row"><span class="chip">Coming up 2</span><span class="chip warn">Waiting 1</span><span class="chip">Done 1</span></div><div class="row"><span style="color:#c9971c">●</span><b>New crane tenders</b></div><span class="gd">interest email for 311 · tap to open</span></div></div></div></div></div><p class="od">2 · Tap “New crane tenders” → its chat thread</p><div class="dv"><div><p class="cap">Laptop</p><div class="w"><div class="rl"></div><div class="sd"><span class="">Chat</span><span class="">Needs you</span><span class="on">Automations</span><span class="">Files</span><span class="">Settings</span></div><div class="mn"><div class="card"><div class="row"><b>New crane tenders</b><span class="chip">working days · 09:00 · next Sun 13 Dec</span></div><div class="bub me">Check the tenders site for new crane tenders (mobile or crawler, 50 t and up). List them with closing dates; draft an interest email for any that fit. Don't send it.</div><div class="bub ai"><span class="gd">Thu 10 Dec, 09:02</span> 2 new tenders: 311/2026 Port Said, 100 t crawler, closes 20 Dec; 318/2026 Suez, 60 t mobile, closes 24 Dec. Drafted an interest email for 311.<div class="btns"><span class="btn">Yes, send the email</span><span class="btn g">No</span></div></div><div class="bub ai"><span class="gd">Wed 9 Dec, 09:01</span> No new tenders.</div><div class="btns"><span class="btn">Run now</span><span class="btn g">Change</span><span class="btn g">Turn off</span><span class="btn g">Delete</span></div></div></div><div class="st">Engine ready · 3 tasks · next Sun 13 Dec 08:30</div></div></div><div><p class="cap">Phone</p><div class="ph"><div class="pt"><span>08:02</span><span>Super App</span><span>●●●</span></div><div class="pb"><div class="card"><b>New crane tenders</b><div class="bub ai"><span class="gd">Thu 10 Dec, 09:02</span> 2 new tenders: 311/2026 Port Said, 100 t crawler, closes 20 Dec; 318/2026 Suez, 60 t mobile, closes 24 Dec. Drafted an interest email for 311.</div><div class="btns"><span class="btn">Yes</span><span class="btn g">No</span></div></div></div></div></div></div><textarea class="note" data-n="TLX" placeholder="Anything to change? (optional)" aria-label="Note on TLX"></textarea></div><p class="sample">Sample: tasks, tenders and dates are examples (today Saturday 12 Dec 2026).</p></div></div><div class="pickbar"><div class="txt" id="picked"></div><button class="btn" id="copy">Copy my picks</button><textarea id="fallback" readonly aria-label="Picks"></textarea></div><script>
+{
+const KEY="tasks_look_mix",ORDER=["TLX"];
+let ans={};try{ans=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ans))}catch(e){}};
+const upd=(c,k,v)=>{ans[c]={...(ans[c]||{}),[k]:v};save();bar()};
+document.querySelectorAll("[data-c]").forEach(el=>{el.checked=!!ans[el.dataset.c]?.on;el.addEventListener("change",e=>upd(e.target.dataset.c,"on",e.target.checked))});
+document.querySelectorAll("[data-n]").forEach(el=>{el.value=ans[el.dataset.n]?.note||"";el.addEventListener("input",e=>upd(e.target.dataset.n,"note",e.target.value))});
+function pickText(){return ORDER.filter(k=>ans[k]&&(ans[k].on||ans[k].note)).map(k=>(ans[k].on?k+" OK":k+" (note only)")+(ans[k].note?": "+ans[k].note.trim():"")).join("\n")}
+function bar(){const t=pickText();document.getElementById("picked").textContent=t||"Tick OK (or write a note), then press Copy.";document.getElementById("copy").textContent="Copy my picks"}
+document.getElementById("copy").addEventListener("click",()=>{const t=pickText()||"No picks yet";const fb=document.getElementById("fallback");const show=()=>{fb.style.display="block";fb.value=t;fb.focus();fb.select()};try{navigator.clipboard.writeText(t).then(()=>{document.getElementById("copy").textContent="Copied ✓";setTimeout(bar,1500)},show)}catch(e){show()}});
+let th="auto";try{th=localStorage.getItem(KEY+"_theme")||"auto"}catch(e){}
+const setTh=v=>{th=v;if(v==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.dataset.theme=v;document.querySelectorAll("[data-th]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.th===v)));try{localStorage.setItem(KEY+"_theme",v)}catch(e){}};
+document.querySelectorAll("[data-th]").forEach(b=>b.addEventListener("click",()=>setTh(b.dataset.th)));setTh(th);
+bar();
+}
+</script></body></html>
