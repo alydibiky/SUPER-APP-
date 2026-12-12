@@ -15,6 +15,28 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-12 (85) — Merge to main (Ali: "yes"), video timeline + music, library answers as Markdown, ERP options, PX13 test guide
+- **Done:** Ali OK'd merging `claude/zen-allen-ucpdcd` to main once its Windows build is green (see the Main line below).
+  Branch audit (unshallowed clone): of 43 branches only zen-allen held work not in main; the rest are in main or are
+  notes only (the old public-build-copy tool on `ccr-1f9ea950-txv7fj` is not needed now that the repo is public).
+  Built: Video drag timeline (`video.ts` `dragPart`, one rule; grips in `VideoScreen.tsx`), music picker
+  (`video_desk::video_music_pick`; **real bug:** the plan's `music` was never given to the engine, so nothing was
+  mixed), Show in folder (`fileOpen`). Library answers (`LibAnswer.tsx` CitedAnswer) drawn with `Markdown` and the 📖
+  chips as private-use tokens (`markdown.tsx` `tokenOf`, `tok`). Tests: tests/videoDrag.test.ts (10k + held-out 2.5k,
+  0 wrong, 2/2 mutations), tests/citedMarkdown.test.ts (10k HARD + held-out 2.5k, 0 wrong, mutation caught),
+  shot_video (real mouse drag, music, folder; all passed), shot_library passed; vitest 81 files / 534; cargo check ok.
+  ERP options page (Ali: can the app input into his ERP like an employee?): https://claude.ai/artifact/Er7MSi6UjLuEHvPzCJAgc9
+  (`scripts/mock_erp.py`, MOCKUPS.md). PX13 test guide: `docs/TEST_ON_PX13.md`. Lesson 169.
+- **Not done / blocked:** PX13-only checks (memory probe, ≤10 s switch, strength run, live sites, toasts, PC typing,
+  video music on Windows, Attune with the phone, RR4 Blender). Arabic typing through adb (needs an input app on the
+  phone; ADBKeyboard is GPL → not used). Phase 4 business screens: Ali did not pick BZ1–BZ4 (2026-12-11).
+- **Waiting on Ali:** ERP picks (ES/EM/EK/EC/ET + which ERP and its address); the PX13 test (docs/TEST_ON_PX13.md);
+  the Claude Duet screenshot.
+- **Next step:** after Ali's ERP picks → combined page → OK → build on `sites_desk` + `site_act` (recipe recording
+  EM2, batch OK EK3, read-back compare EC1, a Your-tasks run ET2). Merge this branch's own commits to main after
+  their Windows build is green.
+- **Lesson:** Lesson 169.
+
 ### 2026-12-12 (84) — QA2 Attune tests built (side bar → Attune tests)
 - **Done:** the auto-tester moved into the app: `app/sidecar/attune_test/` (probe.py + tests + sample app + the runner
   `attune_test_app.py`: step lines, ask before marked steps, devices); old folder keeps a README pointer; packed for
