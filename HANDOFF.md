@@ -15,6 +15,20 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-12 (78) — LC5 last step: "Make the new app" (tools, get the code, build, install — each risky step asks)
+- **Done:** `self_change.rs`: `TOOLS` + `winget_line` (fixed lines), `build_steps` (copy engine/engine-cpu/engine-jais
+  from the running app, pack Python with `scripts/pack_python_windows.py`, `npm ci` if needed, `npx tauri build`),
+  `newest_installer`, `clone_url` (https GitHub owner/repo only). `self_desk.rs`: `changes_tools`,
+  `changes_install_tool`, `changes_clone` (empty folder only → becomes the source), `change_make_app` (background, step
+  shown), `change_install_app` (opens the installer). Screen: Settings → Changes → Make the new app (tools with Install
+  asking first, Get the app's code, Make the new app, Install the new app asking first). no_black_windows allows the
+  installer window. Tests: make_app_exact, changes.test.ts (6), shot_changes (all checks passed). Lesson 165.
+- **Not done / blocked:** a real build on the PX13 (20–40 min, ~15 GB). Not tried here (Linux has no Windows build).
+- **Waiting on Ali:** the Claude Duet screenshot; trying the newest installer.
+- **Next step:** PC typing into other apps, VI1 video editor (Windows' own engine), RR4, loose ends (shot_r7,
+  shot_js3) — not Phase 4.
+- **Lesson:** Lesson 165.
+
 ### 2026-12-12 (77) — LC5: the app changes itself like Claude (plan + preview → copy → all tests → OK → back to before)
 - **Done:** LC5 was already approved (LC1–LC9 OK, 2026-12-09; SI-1…SI-5 on phase56_combined), so no new mock-up.
   `self_change.rs`: `check_path` (inside the source only; no .git, secrets, build folders, `..`, `C:`, `:`),

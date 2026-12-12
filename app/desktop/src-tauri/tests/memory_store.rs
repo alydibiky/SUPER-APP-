@@ -185,3 +185,15 @@ fn secrets_generator() {
     }
     println!("secrets: refused {refused_bad}/{} bad, wrongly refused 0/{} ok", 3 * n, 5 * n);
 }
+
+/// Found by the PC typing generator (2026-12-12): a card number next to other numbers was not seen as a card.
+#[test]
+fn card_next_to_other_numbers() {
+    use superapp_desktop_lib::memory_store::secret_kind;
+    for t in ["arrive at 169:30 Invoice INV-2026-291 4111 1111 1111 1111 Delta Steel", "شكرا 4111 1111 1111 1111 61 أوناش", "4111-1111-1111-1111", "٤١١١ ١١١١ ١١١١ ١١١١", "card 4111111111111111 ok"] {
+        assert_eq!(secret_kind(t), Some("card"), "{t}");
+    }
+    for t in ["Invoice INV-2026-0212 · 48,450 EGP", "call 0100 123 4567 at 9:30", "tender 311/2026 closes 20 Dec", "1234 5678 9012 3456"] {
+        assert_eq!(secret_kind(t), None, "{t}");
+    }
+}

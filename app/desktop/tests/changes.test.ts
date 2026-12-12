@@ -1,6 +1,6 @@
 // LC5 Settings → Changes: the approved example, the stages each button moves, a red change needing two OKs.
 import { beforeEach, describe, expect, it } from "vitest";
-import { changeAsk, changeBack, changeDrop, changeOk, changeOkPlan, changesView, previewResetChanges } from "../src/changes";
+import { changeAsk, changeBack, changeDrop, changeMakeApp, changeOk, changeOkPlan, changesClone, changesInstallTool, changesTools, changesView, previewResetChanges } from "../src/changes";
 import { t } from "../src/i18n";
 
 describe("changes (LC5)", () => {
@@ -41,7 +41,18 @@ describe("changes (LC5)", () => {
     expect(v.list[0]).toMatchObject({ stage: "plan", ask: "اعمل عمود للتليفون" });
   });
 
+  it("Make the new app: tools, getting the code, the installer", async () => {
+    expect((await changesTools()).filter((x) => !x.ok).map((x) => x.id)).toEqual(["msvc"]);
+    expect(await changesInstallTool("msvc")).toBe(true);
+    expect((await changesTools()).every((x) => x.ok)).toBe(true);
+    await expect(changesClone("http://github.com/a/b", "C:\\x")).rejects.toThrow("not_a_repo");
+    expect((await changesClone("https://github.com/alydibiky/SUPER-APP-", "C:\\src")).source).toBe("C:\\src");
+    const v = await changeMakeApp();
+    expect(v.build?.state).toBe("ready");
+    expect(v.build?.installer.endsWith("Super App_0.9.1_x64-setup.exe")).toBe(true);
+  });
+
   it("every Changes line has English", () => {
-    for (const k of ["ch.title", "ch.red", "ch.switchOn2", "ch.back", "ch.st.failed"] as const) expect(t("en", k, { why: "x" })).not.toBe(k);
+    for (const k of ["ch.title", "ch.red", "ch.switchOn2", "ch.back", "ch.st.failed", "ch.make.go", "ch.install.ask", "ch.tool.ask", "ch.get.go"] as const) expect(t("en", k, { why: "x" })).not.toBe(k);
   });
 });

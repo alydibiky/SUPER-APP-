@@ -6,7 +6,8 @@
 use std::path::{Path, PathBuf};
 
 /// Starts that are fine with no flag: they never run on Windows, or open a window on purpose.
-const ALLOWED: [(&str, &str); 3] = [
+const ALLOWED: [(&str, &str); 4] = [
+    ("self_desk.rs", "installer's own window"), // "Install the new app": the installer IS meant to be seen
     ("file_tool.rs", "explorer.exe"), // "Show in folder": opening Explorer IS the point
     ("file_tool.rs", "xdg-open"),     // Linux only
     ("linux.rs", "Command::new"),     // the Linux code box

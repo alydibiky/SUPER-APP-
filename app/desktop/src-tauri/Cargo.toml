@@ -59,7 +59,7 @@ trash = "=5.4.0"
 
 # Windows' own safe store for the tester's GitHub key (Microsoft's bindings, MIT OR Apache-2.0).
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Credentials", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Credentials", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_UI_Input_KeyboardAndMouse"] }
 
 [dev-dependencies]
 # tests only: writes real .xlsx files for the Excel-folder tests (the tools crate's same locked version; MIT OR Apache-2.0)

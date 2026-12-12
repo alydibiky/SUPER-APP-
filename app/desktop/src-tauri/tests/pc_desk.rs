@@ -45,11 +45,11 @@ fn run_case(seed: u64, broken: u8) -> Result<String, String> {
     for _ in 0..(1 + r.u(if hard { 10 } else { 6 })) {
         let f = r.pick(&names).to_string();
         let st = match r.u(6) {
-            0 => PcStep { what: "make_folder".into(), path: format!("{base}\\{}", r.pick(&subs)), to: String::new(), app: String::new() },
-            1 | 2 => PcStep { what: "move".into(), path: format!("{base}\\{f}"), to: if hard && r.p(20) { elsewhere.into() } else { format!("{base}\\{}", r.pick(&subs)) }, app: String::new() },
-            3 => PcStep { what: "rename".into(), path: format!("{base}\\{f}"), to: r.pick(&["Site photo 1.jpg", "report.pdf", "Invoice 3 (Dec).pdf", "IMG_2.jpg", "Sokhna lift.xlsx", "notes.txt"]).to_string(), app: String::new() },
-            4 => PcStep { what: "open_app".into(), path: String::new(), to: String::new(), app: r.pick(&["Excel", "Notepad", "Windows Settings", "Word", "AutoCAD"]).to_string() },
-            _ => PcStep { what: "open".into(), path: format!("{base}\\{f}"), to: String::new(), app: String::new() },
+            0 => PcStep { what: "make_folder".into(), path: format!("{base}\\{}", r.pick(&subs)), to: String::new(), app: String::new(), ..Default::default() },
+            1 | 2 => PcStep { what: "move".into(), path: format!("{base}\\{f}"), to: if hard && r.p(20) { elsewhere.into() } else { format!("{base}\\{}", r.pick(&subs)) }, app: String::new(), ..Default::default() },
+            3 => PcStep { what: "rename".into(), path: format!("{base}\\{f}"), to: r.pick(&["Site photo 1.jpg", "report.pdf", "Invoice 3 (Dec).pdf", "IMG_2.jpg", "Sokhna lift.xlsx", "notes.txt"]).to_string(), app: String::new(), ..Default::default() },
+            4 => PcStep { what: "open_app".into(), path: String::new(), to: String::new(), app: r.pick(&["Excel", "Notepad", "Windows Settings", "Word", "AutoCAD"]).to_string(), ..Default::default() },
+            _ => PcStep { what: "open".into(), path: format!("{base}\\{f}"), to: String::new(), app: String::new(), ..Default::default() },
         };
         steps.push(st);
     }
@@ -171,14 +171,142 @@ fn the_plan_and_its_words() {
     // passwords are refused by the gate even inside an OK'd plan
     let root = std::env::temp_dir().join(format!("sa_pc_pw_{}", std::process::id()));
     let d = PcDesk::open(None, Disk { root: Some(root.clone()) }, Box::new(Rec::default()));
-    let (_, f, _) = d.new_job(vec![PcStep { what: "open".into(), path: "C:\\Users\\Ali\\passwords.txt".into(), to: String::new(), app: String::new() }]).unwrap();
+    let (_, f, _) = d.new_job(vec![PcStep { what: "open".into(), path: "C:\\Users\\Ali\\passwords.txt".into(), to: String::new(), app: String::new(), ..Default::default() }]).unwrap();
     for x in &f { d.permit(x, false, "once").unwrap(); }
     assert!(d.ok_plan().is_ok(), "opening a file named passwords is only opening it");
-    let (_, f, _) = d.new_job(vec![PcStep { what: "rename".into(), path: "C:\\Users\\Ali\\a.txt".into(), to: "b.txt".into(), app: String::new() }]).unwrap();
+    let (_, f, _) = d.new_job(vec![PcStep { what: "rename".into(), path: "C:\\Users\\Ali\\a.txt".into(), to: "b.txt".into(), app: String::new(), ..Default::default() }]).unwrap();
     assert_eq!(f, vec!["c:/users/ali".to_string()]);
     d.permit("c:/users/ali", false, "always").unwrap();
     assert_eq!(d.allowed().folders, vec!["c:/users/ali".to_string()], "Always goes on the Settings list");
     d.forget("c:/users/ali");
     assert!(d.allowed().folders.is_empty(), "and can be removed there");
     let _ = std::fs::remove_dir_all(root);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// typing into other apps (PC2 / LC4)
+
+#[derive(Default)]
+struct Typist(Arc<Mutex<Vec<String>>>);
+impl Opener for Typist {
+    fn open(&self, what: &str, _: bool) -> Result<(), String> { self.0.lock().unwrap().push(format!("open:{what}")); Ok(()) }
+    fn type_into(&self, app: &str, text: &str) -> Result<(), String> { self.0.lock().unwrap().push(format!("type:{app}:{text}")); Ok(()) }
+    fn press(&self, app: &str, key: &str) -> Result<(), String> { self.0.lock().unwrap().push(format!("key:{app}:{key}")); Ok(()) }
+}
+fn ty(app: &str, text: &str) -> PcStep { PcStep { what: "type".into(), app: app.into(), text: text.into(), ..Default::default() } }
+fn key(app: &str, k: &str) -> PcStep { PcStep { what: "key".into(), app: app.into(), key: k.into(), ..Default::default() } }
+
+#[test]
+fn typing_exact() {
+    assert!(window_matches("Untitled - Notepad", "notepad") && window_matches("Book1 - Excel", " EXCEL ") && !window_matches("Notes", "Notepad") && !window_matches("x", " "));
+    for (t, w) in [("Sign in - Google Accounts - Chrome", Some("passwords_never")), ("Windows Security: credential", Some("passwords_never")), ("تسجيل الدخول", Some("passwords_never")),
+                   ("CIB Bank - Online", Some("payments_never")), ("Checkout | Store", Some("payments_never")), ("Untitled - Notepad", None), ("Bankruptcy notes - Word", None), ("Login form design.docx - Word", Some("passwords_never"))] {
+        assert_eq!(no_type_window(t), w, "{t}");
+    }
+    assert_eq!(step_problem(&ty("Notepad", "Sokhna lift: 2 × 100 t, 14 Dec\nموعد التسليم الأحد")), None);
+    for (s, why) in [(ty("Notepad", ""), "nothing_to_type"), (ty("Notepad", &"x".repeat(MAX_TYPE + 1)), "too_long"), (ty("Notepad", "a\u{7}b"), "bad_text"),
+                     (ty("Notepad", "my password is Nile2026!"), "passwords_never"), (ty("Notepad", "card 4111 1111 1111 1111"), "payments_never"),
+                     (ty("Bank portal", "hello"), "payments_never"), (ty("C:\\evil.exe", "x"), "bad_app"), (key("Notepad", "alt+f4"), "bad_key"), (key("Notepad", "ctrl+a"), "bad_key")] {
+        assert_eq!(step_problem(&s), Some(why), "{s:?}");
+    }
+    assert_eq!(step_problem(&key("WhatsApp", " Enter ")), None);
+    let p = parse_plan(r#"{"steps":[{"do":"open_app","app":"Notepad"},{"do":"type","app":"Notepad","text":"Sokhna site visit 14 Dec"},{"do":"key","app":"Notepad","key":"ctrl+s"}]}"#).unwrap();
+    assert_eq!(p[1].text, "Sokhna site visit 14 Dec");
+
+    // the gate: typing and Ctrl+S are covered by the plan's OK; Enter (can send) asks on its own; every app is asked the first time
+    let root = std::env::temp_dir().join(format!("sa_pc_type_{}", std::process::id()));
+    let rec = Typist::default();
+    let log = rec.0.clone();
+    let d = PcDesk::open(None, Disk { root: Some(root.clone()) }, Box::new(rec));
+    let (_, f, apps) = d.new_job(vec![PcStep { what: "open_app".into(), app: "Notepad".into(), ..Default::default() }, ty("Notepad", "Sokhna: 2 cranes"), key("Notepad", "ctrl+s"), ty("WhatsApp", "We arrive at 9"), key("WhatsApp", "enter")]).unwrap();
+    assert!(f.is_empty());
+    assert_eq!(apps, vec!["Notepad".to_string(), "WhatsApp".to_string()], "typing into an app needs that app allowed too");
+    d.permit("Notepad", true, "once").unwrap();
+    d.permit("WhatsApp", true, "once").unwrap();
+    assert_eq!(d.ok_plan().unwrap(), (4, 1), "4 covered by the OK, Enter in WhatsApp asks on its own");
+    let mut asked = vec![];
+    let job = d.run(&mut |s, _| { asked.push(format!("{}:{}", s.app, s.key)); false }).unwrap();
+    assert_eq!(asked, vec!["WhatsApp:enter"]);
+    assert_eq!(job.ticks.iter().map(|t| t.state.as_str()).collect::<Vec<_>>(), ["done", "done", "done", "done", "skipped"]);
+    assert_eq!(*log.lock().unwrap(), vec!["open:Notepad", "type:Notepad:Sokhna: 2 cranes", "key:Notepad:ctrl+s", "type:WhatsApp:We arrive at 9"], "nothing sent without the Yes");
+    // No to an app stops the plan
+    let _ = d.new_job(vec![ty("Notepad", "x")]).unwrap();
+    d.permit("Notepad", true, "no").unwrap();
+    assert!(d.ok_plan().unwrap_err().contains("No to Notepad"));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+/// Typing steps from random parts against a plain rule: what is refused, what the OK covers, what asks alone.
+fn typing_case(seed: u64, broken: bool) -> Result<String, String> {
+    let mut r = R(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1);
+    for _ in 0..4 { r.n(); }
+    const APPS: [&str; 10] = ["Notepad", "Excel", "Word", "WhatsApp", "Outlook", "AutoCAD", "Telegram", "Paint", "OneNote", "Teams"];
+    const BAD_APPS: [(&str, &str); 8] = [("Bank portal", "payments_never"), ("Sign in to Outlook", "passwords_never"), ("Login", "passwords_never"), ("Checkout", "payments_never"),
+        ("كلمة المرور", "passwords_never"), ("Wallet", "payments_never"), ("Credential Manager", "passwords_never"), ("Payment details", "payments_never")];
+    const WORDS: [&str; 16] = ["Sokhna lift", "2 × 100 t crawler", "موعد التسليم الأحد", "Invoice INV-2026-{n}", "Dear Nile Build,\nthank you", "{n} أوناش", "ok 👍", "site visit",
+        "Port Said tender {n}/2026", "الونش جاهز", "arrive at {n}:30", "Delta Steel", "rate {n},000 EGP", "\ttab", "please confirm", "شكرا"];
+    const SECRETS: [(&str, &str); 6] = [("my password is X{n}", "passwords_never"), ("PIN {n}", "passwords_never"), ("كلمة السر {n}", "passwords_never"),
+        ("4111 1111 1111 1111", "payments_never"), ("api key sk_live_51Habcdefghijklmnopq{n}", "passwords_never"), ("the otp is {n}", "passwords_never")];
+    let east = |s: &str| s.chars().map(|c| if c.is_ascii_digit() { char::from_u32(0x660 + c.to_digit(10).unwrap()).unwrap() } else { c }).collect::<String>();
+    let hard = r.p(40);
+    let mut noise = String::new();
+    let mut words = |r: &mut R, k: u64| -> String {
+        let mut t = String::new();
+        for _ in 0..k { let w = r.pick(&WORDS).replace("{n}", &(1 + r.u(400)).to_string()); t.push_str(&w); t.push(if r.p(20) { '\n' } else { ' ' }); }
+        if hard && r.p(30) { t = east(&t); noise.push('e'); }
+        if hard && r.p(25) { t = format!("\u{200f}{t}"); noise.push('m'); }
+        if hard && r.p(25) { t = t.replace(' ', "  "); noise.push('s'); }
+        t
+    };
+    let app = |r: &mut R, a: &str| -> String { if hard && r.p(40) { if r.p(50) { a.to_uppercase() } else { format!("  {a} ") } } else { a.to_string() } };
+    let roll = r.u(100);
+    let (s, want, shape): (PcStep, Result<&str, &str>, String) = if roll < 12 {
+        let (a, w) = *r.pick(&BAD_APPS); let k = 1 + r.u(2); let t = words(&mut r, k); let a2 = app(&mut r, a); (ty(&a2, &t), Err(w), format!("badapp:{a2}:{t}"))
+    } else if roll < 26 {
+        let (sec, w) = *r.pick(&SECRETS);
+        let sec = sec.replace("{n}", &(1000 + r.u(9000)).to_string());
+        let k = r.u(3); let before = words(&mut r, k); let k2 = r.u(2); let after = words(&mut r, k2);
+        let a0 = *r.pick(&APPS); let a = app(&mut r, a0); let t = format!("{before}{sec} {after}");
+        (ty(&a, &t), Err(w), format!("secret:{a}:{t}"))
+    } else if roll < 32 {
+        let k = *r.pick(&["alt+f4", "ctrl+a", "win+r", "f12", "ctrl+alt+del", "ctrl+v", "alt+tab"]); let a0 = *r.pick(&APPS); let a = app(&mut r, a0);
+        (key(&a, k), Err("bad_key"), format!("badkey:{k}:{a}"))
+    } else if roll < 55 {
+        let k = *r.pick(&KEYS);
+        let shown = if hard && r.p(50) { format!(" {} ", k.to_uppercase()) } else { k.to_string() };
+        let a0 = *r.pick(&APPS); let a = app(&mut r, a0);
+        (key(&a, &shown), Ok(if SEND_KEYS.contains(&k) { "asks" } else { "covered" }), format!("key:{shown}:{a}"))
+    } else {
+        let k = 1 + r.u(4);
+        let mut t = words(&mut r, k);
+        let a0 = *r.pick(&APPS); let a = app(&mut r, a0);
+        let long = r.p(5);
+        if long { t = t.repeat(MAX_TYPE / t.chars().count().max(1) + 1); }
+        (ty(&a, &t), if long { Err("too_long") } else { Ok("covered") }, format!("type:{a}:{t}"))
+    };
+    let got: Result<&str, &str> = match step_problem(&s) {
+        Some(p) => Err(p),
+        None => {
+            let gs = s.gate_step();
+            let covered = superapp_desktop_lib::action_gate::Gate::plan_covers(&gs);
+            Ok(if covered || (broken && s.what == "key") { "covered" } else { "asks" })
+        }
+    };
+    if got == want { Ok(format!("{shape}|{noise}")) } else { Err(format!("seed {seed}: {s:?}: want {want:?} got {got:?}")) }
+}
+
+#[test]
+fn typing_generator() {
+    let full = std::env::var("PC_FULL").is_ok();
+    for (from, n, name) in [(1u64, if full { 10_000 } else { 2_500 }, "typing"), (8_000_000_000, if full { 10_000 } else { 0 }, "typing held-out")] {
+        if n == 0 { continue; }
+        let (mut shapes, mut bad) = (HashSet::new(), vec![]);
+        for s in from..from + n { match typing_case(s, false) { Ok(x) => { shapes.insert(x); } Err(e) => if bad.len() < 5 { bad.push(e) } } }
+        println!("{name}: {}/{n} right, {:.1} % different shapes", n as usize - bad.len(), shapes.len() as f64 * 100.0 / n as f64);
+        assert!(bad.is_empty(), "{}", bad.join("\n"));
+        assert!(shapes.len() as f64 / n as f64 >= 0.6);
+    }
+    let caught = (1..2000).filter(|s| typing_case(*s, true).is_err()).count();
+    println!("typing: broken (Enter covered by the plan) caught in {caught}/1999");
+    assert!(caught > 50);
 }

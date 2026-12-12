@@ -21,10 +21,17 @@ use std::sync::Mutex;
 pub const MAX_STEPS: usize = 300;
 /// PC4: the small always-on-top window with the red Stop.
 pub const STOP_WINDOW: &str = "pcstop";
-pub const DOS: [&str; 5] = ["rename", "move", "make_folder", "open", "open_app"];
+pub const DOS: [&str; 7] = ["rename", "move", "make_folder", "open", "open_app", "type", "key"];
+/// The keys a plan may press. Enter and Ctrl+Enter can send a message, so they always ask on their own (PC2).
+pub const KEYS: [&str; 15] = ["enter", "ctrl+enter", "tab", "shift+tab", "escape", "backspace", "up", "down", "left", "right", "home", "end", "pageup", "pagedown", "ctrl+s"];
+pub const SEND_KEYS: [&str; 2] = ["enter", "ctrl+enter"];
+pub const MAX_TYPE: usize = 2000;
+/// Windows where the AI never types: sign-in and passwords; banks and payments.
+const SECRET_WINDOWS: [&str; 10] = ["password", "sign in", "sign-in", "log in", "login", "credential", "كلمة السر", "كلمة المرور", "تسجيل الدخول", "الباسورد"];
+const PAY_WINDOWS: [&str; 8] = ["bank", "payment", "pay", "checkout", "wallet", "بنك", "دفع", "الدفع"];
 
 /// One step of a plan, as the AI wrote it and Ali sees it.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct PcStep {
     #[serde(rename = "do")]
     pub what: String,
@@ -35,6 +42,27 @@ pub struct PcStep {
     pub to: String,
     #[serde(default)]
     pub app: String,
+    /// type: what to type into the app's window
+    #[serde(default)]
+    pub text: String,
+    /// key: one of KEYS
+    #[serde(default)]
+    pub key: String,
+}
+
+/// Lower-case words with single spaces (for the window-name checks).
+fn plain(s: &str) -> String { crate::action_gate::clean(s).to_lowercase().split_whitespace().collect::<Vec<_>>().join(" ") }
+
+/// The window of an app: its title holds the app's name (as Ali allowed it), any letters' case.
+pub fn window_matches(title: &str, app: &str) -> bool { let (t, a) = (plain(title), plain(app)); !a.is_empty() && t.contains(&a) }
+
+/// A window the AI never types into (sign-in, passwords, banks, payments), by its title: whole words, any case.
+pub fn no_type_window(title: &str) -> Option<&'static str> {
+    let t = format!(" {} ", plain(&title.replace(['-', '|', '·', ':', '—', '(', ')', '[', ']'], " ")));
+    let hit = |w: &&str| t.contains(&format!(" {w} "));
+    if SECRET_WINDOWS.iter().any(hit) { return Some("passwords_never"); }
+    if PAY_WINDOWS.iter().any(hit) { return Some("payments_never"); }
+    None
 }
 
 impl PcStep {
@@ -45,7 +73,13 @@ impl PcStep {
         if self.what == "move" && !self.to.is_empty() { a.insert("destination".into(), json!(self.to)); }
         if self.what == "rename" && !self.to.is_empty() { a.insert("new_name".into(), json!(self.to)); }
         if !self.app.is_empty() { a.insert("app".into(), json!(self.app)); }
-        Step { server: "pc".into(), tool: self.what.clone(), args: Value::Object(a), read_only_hint: None, destructive_hint: None }
+        // typing changes something in the app (a plan's OK covers it); a key that can send asks on its own
+        let tool = match self.what.as_str() {
+            "type" => { a.insert("words".into(), json!(self.text)); "type_text".to_string() }
+            "key" => { a.insert("keys".into(), json!(self.key)); if SEND_KEYS.contains(&self.key.trim().to_lowercase().as_str()) { "press_send".into() } else { "press_key".into() } }
+            w => w.to_string(),
+        };
+        Step { server: "pc".into(), tool, args: Value::Object(a), read_only_hint: None, destructive_hint: None }
     }
     /// The folders this step works in (each needs Ali's OK the first time).
     pub fn folders(&self) -> Vec<String> {
@@ -64,9 +98,18 @@ impl PcStep {
 /// Why a step can't even be shown as part of a plan (None = it can).
 pub fn step_problem(s: &PcStep) -> Option<&'static str> {
     if !DOS.contains(&s.what.as_str()) { return Some("unknown_step"); }
-    if s.what == "open_app" {
+    if matches!(s.what.as_str(), "open_app" | "type" | "key") {
         let a = s.app.trim();
         if a.is_empty() || a.len() > 80 || a.contains(['/', '\\', ':', '"', '<', '>', '|', '*', '?']) { return Some("bad_app"); }
+        if s.what == "type" {
+            if let Some(w) = no_type_window(a) { return Some(w); }
+            let n = s.text.chars().count();
+            if n == 0 { return Some("nothing_to_type"); }
+            if n > MAX_TYPE { return Some("too_long"); }
+            if s.text.chars().any(|c| c.is_control() && c != '\n' && c != '\t') { return Some("bad_text"); }
+            if let Some(k) = crate::memory_store::secret_kind(&s.text) { return Some(if k == "card" { "payments_never" } else { "passwords_never" }); }
+        }
+        if s.what == "key" && !KEYS.contains(&s.key.trim().to_lowercase().as_str()) { return Some("bad_key"); }
         return None;
     }
     if norm_path(&s.path).is_none() { return Some("not_a_full_path"); }
@@ -90,7 +133,7 @@ pub fn parse_plan(answer: &str) -> Result<Vec<PcStep>, String> {
     Ok(steps)
 }
 
-pub const PLAN_SYSTEM: &str = "You plan work on a Windows PC as steps. Answer with ONE JSON object and nothing else: {\"steps\":[{\"do\":\"rename\"|\"move\"|\"make_folder\"|\"open\"|\"open_app\",\"path\":\"C:\\\\full\\\\path\",\"to\":\"new name (rename) or C:\\\\folder (move)\",\"app\":\"app name (open_app)\"}]}. Full paths only. Never delete anything, never install, never type passwords or pay. Use the exact file names you were given.";
+pub const PLAN_SYSTEM: &str = "You plan work on a Windows PC as steps. Answer with ONE JSON object and nothing else: {\"steps\":[{\"do\":\"rename\"|\"move\"|\"make_folder\"|\"open\"|\"open_app\"|\"type\"|\"key\",\"path\":\"C:\\\\full\\\\path\",\"to\":\"new name (rename) or C:\\\\folder (move)\",\"app\":\"app name (open_app, type, key: the name in its window title, e.g. Notepad)\",\"text\":\"what to type (type)\",\"key\":\"enter|tab|escape|backspace|up|down|left|right|home|end|pageup|pagedown|ctrl+s|ctrl+enter (key)\"}]}. Open the app before typing into it. Full paths only. Never delete anything, never install, never type passwords or pay. Use the exact file names you were given.";
 
 // ---- the disk (real, or a test's folder standing in for C:\) ----------------------------------------------------
 
@@ -117,7 +160,13 @@ impl Disk {
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Tick { pub n: usize, pub state: String, pub why: String }
 
-pub trait Opener: Send + Sync { fn open(&self, what: &str, app: bool) -> Result<(), String>; }
+pub trait Opener: Send + Sync {
+    fn open(&self, what: &str, app: bool) -> Result<(), String>;
+    /// Type into the app's window: it must be found, brought to the front, and still be in front before every piece.
+    fn type_into(&self, _app: &str, _text: &str) -> Result<(), String> { Err("typing needs Windows".into()) }
+    /// Press one key (from KEYS) in the app's window, with the same check.
+    fn press(&self, _app: &str, _key: &str) -> Result<(), String> { Err("typing needs Windows".into()) }
+}
 /// Windows opens the file or the app with its own program (explorer / start); elsewhere it is only recorded.
 pub struct ShellOpener;
 impl Opener for ShellOpener {
@@ -132,12 +181,19 @@ impl Opener for ShellOpener {
         #[cfg(not(windows))]
         { let _ = (what, app); Err("opening needs Windows".into()) }
     }
+    #[cfg(windows)]
+    fn type_into(&self, app: &str, text: &str) -> Result<(), String> { crate::win_type::type_into(app, text) }
+    #[cfg(windows)]
+    fn press(&self, app: &str, key: &str) -> Result<(), String> { crate::win_type::press(app, key) }
 }
 
 /// Do one step on the disk. Never writes over anything; never deletes.
 pub fn do_step(disk: &Disk, s: &PcStep, opener: &dyn Opener) -> Result<(), String> {
     match s.what.as_str() {
         "open_app" => opener.open(s.app.trim(), true),
+        // typing: the same checks again right before it (a plan can't be changed between the OK and this)
+        "type" => { if let Some(p) = step_problem(s) { return Err(p.into()); } opener.type_into(s.app.trim(), &s.text) }
+        "key" => { if let Some(p) = step_problem(s) { return Err(p.into()); } opener.press(s.app.trim(), &s.key.trim().to_lowercase()) }
         "open" => { let p = disk.real(&s.path).ok_or("bad path")?; if !p.exists() { return Err("not there".into()); } opener.open(&p.to_string_lossy(), false) }
         "make_folder" => {
             let p = disk.real(&s.path).ok_or("bad path")?;
@@ -204,7 +260,7 @@ impl PcDesk {
         let a = self.allowed();
         let mut need_f: Vec<String> = steps.iter().flat_map(|s| s.folders()).filter(|f| !crate::action_gate::inside(f, &a.folders)).collect();
         need_f.sort(); need_f.dedup();
-        let mut need_a: Vec<String> = steps.iter().filter(|s| s.what == "open_app").map(|s| s.app.trim().to_string()).filter(|x| !a.apps.iter().any(|y| y.eq_ignore_ascii_case(x))).collect();
+        let mut need_a: Vec<String> = steps.iter().filter(|s| matches!(s.what.as_str(), "open_app" | "type" | "key")).map(|s| s.app.trim().to_string()).filter(|x| !a.apps.iter().any(|y| y.eq_ignore_ascii_case(x))).collect();
         need_a.sort(); need_a.dedup();
         let id = { let mut n = self.n.lock().unwrap(); *n += 1; *n };
         let job = Job { id, ticks: steps.iter().enumerate().map(|(i, _)| Tick { n: i + 1, state: "planned".into(), why: String::new() }).collect(), steps, state: "planned".into(), once_folders: vec![], once_apps: vec![], no_folders: vec![], no_apps: vec![], covered: 0, asks_alone: 0 };
@@ -235,7 +291,7 @@ impl PcDesk {
         // a No always wins, even inside a folder that is allowed (PC3)
         for s in &job.steps {
             if let Some(f) = s.folders().into_iter().find(|f| crate::action_gate::inside(f, &job.no_folders)) { return Err(format!("you said No to {f}")); }
-            if s.what == "open_app" && job.no_apps.iter().any(|a| a.eq_ignore_ascii_case(s.app.trim())) { return Err(format!("you said No to {}", s.app.trim())); }
+            if matches!(s.what.as_str(), "open_app" | "type" | "key") && job.no_apps.iter().any(|a| a.eq_ignore_ascii_case(s.app.trim())) { return Err(format!("you said No to {}", s.app.trim())); }
         }
         let mut g = self.gate.lock().unwrap();
         g.resume();

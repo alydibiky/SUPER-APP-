@@ -12,7 +12,12 @@ pub struct SelfDesk { pub dir: PathBuf, pub lock: Mutex<()>, pub busy: Mutex<Opt
 
 #[derive(serde::Serialize, serde::Deserialize, Default)]
 #[serde(default)]
-struct Saved { changes: Changes, source: String }
+struct Saved { changes: Changes, source: String, build: AppBuild }
+
+/// "Make the new app": where it is (idle / building / ready / failed), the step now, and the installer when ready.
+#[derive(serde::Serialize, serde::Deserialize, Default, Clone)]
+#[serde(default)]
+pub struct AppBuild { pub state: String, pub step: String, pub installer: String, pub why: String, pub at_ms: u64 }
 
 fn now() -> u64 { crate::duet_desk::now_ms() }
 
@@ -46,7 +51,7 @@ impl SelfDesk {
     }
     pub fn view(&self) -> Value {
         let s = self.load();
-        json!({ "source": s.source, "list": s.changes.list, "busy": *self.busy.lock().unwrap_or_else(|e| e.into_inner()) })
+        json!({ "source": s.source, "list": s.changes.list, "busy": *self.busy.lock().unwrap_or_else(|e| e.into_inner()), "build": s.build })
     }
     /// The build + test step, run in the background after "OK, build it".
     fn build(&self, app: &tauri::AppHandle, id: &str) -> Result<(), String> {
@@ -156,5 +161,124 @@ pub fn change_drop(app: tauri::AppHandle, id: String) -> Result<Value, String> {
     if d.busy.lock().unwrap_or_else(|e| e.into_inner()).as_deref() == Some(id.as_str()) { return Err("busy".into()); }
     d.with(|s| s.changes.drop_plan(&id, now()))?;
     if let Ok(r) = d.repo() { r.tidy(&id); }
+    Ok(d.view())
+}
+
+// ---------- "Make the new app" ----------
+
+fn quiet_run(cmd: &[String], dir: &std::path::Path) -> Result<String, String> {
+    let (prog, args) = cmd.split_first().ok_or("no_command")?;
+    let mut c = std::process::Command::new(prog);
+    crate::code_tool::quiet(&mut c);  // no black window on Windows
+    let out = c.args(args).current_dir(dir).output().map_err(|e| format!("{prog}: {e}"))?;
+    let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+    if out.status.success() { Ok(text) } else { Err(text.lines().rev().take(6).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("\n")) }
+}
+
+fn has_tool(t: &str) -> bool {
+    let dir = std::env::temp_dir();
+    if t == "msvc" {
+        if !cfg!(windows) { return quiet_run(&["cc".into(), "--version".into()], &dir).is_ok(); }
+        let vswhere = std::path::PathBuf::from(std::env::var("ProgramFiles(x86)").unwrap_or_default()).join("Microsoft Visual Studio/Installer/vswhere.exe");
+        return quiet_run(&[vswhere.to_string_lossy().to_string(), "-latest".into(), "-requires".into(), "Microsoft.VisualStudio.Component.VC.Tools.x86.x64".into(), "-property".into(), "installationPath".into()], &dir)
+            .is_ok_and(|o| !o.trim().is_empty());
+    }
+    let cmd: Vec<String> = if cfg!(windows) { vec!["cmd".into(), "/C".into(), t.into(), "--version".into()] } else { vec![t.into(), "--version".into()] };
+    quiet_run(&cmd, &dir).is_ok()
+}
+
+fn copy_tree(from: &std::path::Path, to: &std::path::Path) -> Result<(), String> {
+    std::fs::create_dir_all(to).map_err(|e| e.to_string())?;
+    for e in std::fs::read_dir(from).map_err(|e| e.to_string())?.flatten() {
+        let (a, b) = (e.path(), to.join(e.file_name()));
+        if a.is_dir() { copy_tree(&a, &b)? } else { std::fs::copy(&a, &b).map_err(|e| e.to_string())?; }
+    }
+    Ok(())
+}
+
+/// The build tools on this laptop: [{id, name, ok}].
+#[tauri::command]
+pub async fn changes_tools() -> Value {
+    tauri::async_runtime::spawn_blocking(|| json!(TOOLS.iter().map(|(id, name, _)| json!({ "id": id, "name": name, "ok": has_tool(id) })).collect::<Vec<_>>()))
+        .await.unwrap_or(json!([]))
+}
+
+/// Ali pressed Install on a missing tool (the screen asked first): Windows' own installer, a fixed line.
+#[tauri::command]
+pub async fn changes_install_tool(tool: String) -> Result<Value, String> {
+    let line = winget_line(&tool).ok_or("unknown_tool")?;
+    tauri::async_runtime::spawn_blocking(move || quiet_run(&line, &std::env::temp_dir())).await.map_err(|e| e.to_string())??;
+    Ok(json!({ "ok": has_tool(&tool) }))
+}
+
+/// "Get the app's code": a Git copy from GitHub into the folder Ali chose (Git asks him to sign in to GitHub in
+/// the browser if the code is private). The folder must be new or empty; then it becomes the source folder.
+#[tauri::command]
+pub async fn changes_clone(app: tauri::AppHandle, url: String, dir: String) -> Result<Value, String> {
+    let url = clone_url(&url).map_err(String::from)?;
+    let to = PathBuf::from(dir.trim());
+    if to.as_os_str().is_empty() || !to.is_absolute() { return Err("choose_a_folder".into()); }
+    if to.exists() && std::fs::read_dir(&to).map(|mut r| r.next().is_some()).unwrap_or(true) { return Err("folder_not_empty".into()); }
+    let to2 = to.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let parent = to2.parent().ok_or("choose_a_folder")?.to_path_buf();
+        std::fs::create_dir_all(&parent).map_err(|e| e.to_string())?;
+        quiet_run(&["git".into(), "clone".into(), "--quiet".into(), url, to2.to_string_lossy().to_string()], &parent)
+    }).await.map_err(|e| e.to_string())??;
+    changes_source(app, to.to_string_lossy().to_string())
+}
+
+/// "Make the new app": the fixed build steps, in the background; the newest installer is kept for "Install".
+#[tauri::command]
+pub fn change_make_app(app: tauri::AppHandle) -> Result<Value, String> {
+    let d = desk(&app);
+    let src = d.repo()?.dir;
+    if d.load().build.state == "building" { return Err("busy".into()); }
+    let app_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|x| x.to_path_buf())).ok_or("no_app_folder")?;
+    d.with(|s| { s.build = AppBuild { state: "building".into(), step: "starting".into(), at_ms: now(), ..Default::default() }; Ok(()) })?;
+    let d2 = d.clone();
+    std::thread::spawn(move || {
+        let steps = build_steps(&app_dir, src.join("app/desktop/node_modules").is_dir(), cfg!(windows));
+        let r = (|| -> Result<String, String> {
+            for st in &steps {
+                match st {
+                    BuildStep::Copy { from, to } => {
+                        let _ = d2.with(|s| { s.build.step = format!("copying {to}"); Ok(()) });
+                        let f = PathBuf::from(from);
+                        if !f.is_dir() { return Err(format!("the running app has no {} folder", f.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default())); }
+                        copy_tree(&f, &src.join(to))?;
+                    }
+                    BuildStep::Run { what, cmd, dir } => {
+                        let _ = d2.with(|s| { s.build.step = what.clone(); Ok(()) });
+                        quiet_run(cmd, &src.join(dir)).map_err(|e| format!("{what}: {e}"))?;
+                    }
+                }
+            }
+            let nsis = src.join("app/desktop/src-tauri/target/release/bundle/nsis");
+            let files: Vec<(String, u64)> = std::fs::read_dir(&nsis).map_err(|e| e.to_string())?.flatten().filter_map(|e| {
+                let t = e.metadata().ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis() as u64;
+                Some((e.file_name().to_string_lossy().to_string(), t))
+            }).collect();
+            let name = newest_installer(&files).ok_or("no installer was made")?;
+            Ok(nsis.join(name).to_string_lossy().to_string())
+        })();
+        let _ = d2.with(|s| {
+            s.build = match &r { Ok(p) => AppBuild { state: "ready".into(), installer: p.clone(), at_ms: now(), ..Default::default() },
+                                 Err(e) => AppBuild { state: "failed".into(), why: e.clone(), at_ms: now(), ..Default::default() } };
+            Ok(())
+        });
+    });
+    Ok(d.view())
+}
+
+/// "Install the new app" (the screen asked first): opens the new installer; it closes this app while it installs.
+#[tauri::command]
+pub fn change_install_app(app: tauri::AppHandle) -> Result<Value, String> {
+    let d = desk(&app);
+    let b = d.load().build;
+    if b.state != "ready" { return Err("not_ready".into()); }
+    let p = PathBuf::from(&b.installer);
+    if !p.is_file() || !p.to_string_lossy().to_lowercase().ends_with("-setup.exe") { return Err("installer_missing".into()); }
+    std::process::Command::new(&p).spawn().map_err(|e| e.to_string())?;  // the installer's own window is wanted here
     Ok(d.view())
 }

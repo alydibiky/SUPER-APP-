@@ -33,6 +33,23 @@ for (const width of [1280, 390]) for (const scheme of ["light", "dark"]) {
   if (fh[0] < fh[1]) fail(`${tag}: preview cut off ${fh}`);
   if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) fail(`${tag}: scrolls sideways`);
   await set.screenshot({ path: `${out}/changes_${tag}.png` });
+  // Make the new app: a missing tool asks before installing; after a change is on, the installer; install asks first
+  const mk = page.getByTestId("ch-make");
+  const mt = clean(await mk.innerText());
+  for (const w of ["Make the new app", "Git: ready", "Rust: ready", "Node.js: ready", "C++ build tools: missing"]) if (!mt.includes(w)) fail(`${tag}: make misses ${w}`);
+  await page.getByTestId("ch-tool-install-msvc").click();
+  if (!clean(await page.getByTestId("ch-tool-ask").innerText()).includes("Install C++ build tools with Windows' own installer (winget)?")) fail(`${tag}: tool ask`);
+  await mk.screenshot({ path: `${out}/changes_make_ask_${tag}.png` });
+  await page.getByTestId("ch-tool-yes").click();
+  await page.waitForFunction(() => document.querySelector('[data-testid="ch-tool-msvc"]')?.textContent?.includes("ready"));
+  await page.getByTestId("ch-make-go").click();
+  await page.getByTestId("ch-make-ready").waitFor();
+  if (!clean(await page.getByTestId("ch-make-ready").innerText()).endsWith("Super App_0.9.1_x64-setup.exe")) fail(`${tag}: ready`);
+  await page.getByTestId("ch-install").click();
+  if (!clean(await page.getByTestId("ch-install-ask").innerText()).includes("This app closes while it installs. Your data stays.")) fail(`${tag}: install ask`);
+  await mk.screenshot({ path: `${out}/changes_make_${tag}.png` });
+  await page.getByTestId("ch-install-yes").click();
+  await page.getByTestId("ch-install-started").waitFor();
   // red: one OK is not enough
   await page.getByTestId("ch-on-c2").click();
   if (clean(await page.getByTestId("ch-on-c2").innerText()) !== "Yes, switch it on (second OK)") fail(`${tag}: second OK label`);

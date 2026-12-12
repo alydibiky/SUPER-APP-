@@ -3,7 +3,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { inTauri } from "./engine";
 
-export interface PcStep { do: string; path: string; to: string; app: string }
+export interface PcStep { do: string; path: string; to: string; app: string; text?: string; key?: string }
 export interface Tick { n: number; state: string; why: string }
 export interface Job { id: number; steps: PcStep[]; ticks: Tick[]; state: string; covered: number; asks_alone: number }
 export interface Planned { job: Job; need_folders: string[]; need_apps: string[] }
@@ -15,6 +15,15 @@ const PV_STEPS: PcStep[] = [
   ...["2026-12-07 Sokhna 01.jpg", "2026-12-07 Sokhna 02.jpg", "2026-12-08 Sokhna 03.jpg"].map((n) => ({ do: "move", path: `${D}\\${n}`, to: `${D}\\Photos`, app: "" })),
   { do: "open_app", path: "", to: "", app: "Excel" },
 ];
+// PC2/LC4 typing example: a note in Notepad (saved), then a message in WhatsApp; Enter (it can send) asks on its own
+const PV_TYPE: PcStep[] = [
+  { do: "open_app", path: "", to: "", app: "Notepad" },
+  { do: "type", path: "", to: "", app: "Notepad", text: "Sokhna lift 14 Dec: 2 × 100 t crawler, crew at 07:00" },
+  { do: "key", path: "", to: "", app: "Notepad", key: "ctrl+s" },
+  { do: "open_app", path: "", to: "", app: "WhatsApp" },
+  { do: "type", path: "", to: "", app: "WhatsApp", text: "We arrive at Sokhna at 07:00 on 14 Dec." },
+  { do: "key", path: "", to: "", app: "WhatsApp", key: "enter" },
+];
 let pvJob: Job | null = null;
 let pvAllowed = { folders: [] as string[], apps: [] as string[] };
 let pvTimer: ReturnType<typeof setInterval> | null = null;
@@ -22,6 +31,10 @@ export function resetPcPreview() { pvJob = null; pvAllowed = { folders: [], apps
 
 export async function pcPlan(text: string): Promise<Planned> {
   if (inTauri()) return invoke<Planned>("pc_plan", { text });
+  if (/notepad|whatsapp|\btype\b/i.test(text)) {
+    pvJob = { id: 2, steps: PV_TYPE, ticks: PV_TYPE.map((_, i) => ({ n: i + 1, state: "planned", why: "" })), state: "planned", covered: 0, asks_alone: 0 };
+    return { job: pvJob, need_folders: [], need_apps: ["Notepad", "WhatsApp"].filter((a) => !pvAllowed.apps.includes(a)) };
+  }
   pvJob = { id: 1, steps: PV_STEPS, ticks: PV_STEPS.map((_, i) => ({ n: i + 1, state: "planned", why: "" })), state: "planned", covered: 0, asks_alone: 0 };
   return { job: pvJob, need_folders: pvAllowed.folders.includes("d:/cranes/sokhna") ? [] : ["d:/cranes/sokhna"], need_apps: pvAllowed.apps.includes("Excel") ? [] : ["Excel"] };
 }
@@ -33,8 +46,9 @@ export async function pcPermit(item: string, app: boolean, how: "always" | "once
 export async function pcOk(): Promise<[number, number]> {
   if (inTauri()) return invoke<[number, number]>("pc_ok");
   if (!pvJob || pvJob.state === "refused") throw "you said No to d:/cranes/sokhna";
-  pvJob = { ...pvJob, state: "ok", covered: pvJob.steps.length, asks_alone: 0 };
-  return [pvJob.steps.length, 0];
+  const alone = pvJob.steps.filter((x) => x.do === "key" && /^(ctrl\+)?enter$/.test((x.key ?? "").trim().toLowerCase())).length;
+  pvJob = { ...pvJob, state: "ok", covered: pvJob.steps.length - alone, asks_alone: alone };
+  return [pvJob.steps.length - alone, alone];
 }
 export async function pcRun(): Promise<void> {
   if (inTauri()) return invoke("pc_run");
@@ -68,5 +82,11 @@ export function stepLine(s: PcStep): string {
   if (s.do === "move") return `Move ${base(s.path)} → ${s.to}`;
   if (s.do === "make_folder") return `Make the folder ${s.path}`;
   if (s.do === "open") return `Open ${s.path}`;
+  if (s.do === "type") { const t = (s.text ?? "").replace(/\s+/g, " ").trim(); return `Type “${t.length > 60 ? t.slice(0, 59) + "…" : t}” in ${s.app}`; }
+  if (s.do === "key") {
+    const k = (s.key ?? "").trim().toLowerCase();
+    const shown = k.split("+").map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join("+");
+    return `Press ${shown} in ${s.app}` + (k === "enter" || k === "ctrl+enter" ? " (this can send: it asks you first)" : "");
+  }
   return `Open the app ${s.app}`;
 }

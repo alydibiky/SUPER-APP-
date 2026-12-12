@@ -70,17 +70,33 @@ fn write_lock() -> std::sync::MutexGuard<'static, ()> { WRITE.lock().unwrap_or_e
 
 /// Luhn check for card numbers (13–19 digits, spaces/dashes allowed).
 fn card_like(text: &str) -> bool {
-    let t: String = text.chars().map(|c| match c { '\u{0660}'..='\u{0669}' => char::from_u32('0' as u32 + (c as u32 - 0x0660)).unwrap(), c => c }).collect();
-    let mut run = String::new();
-    let check = |d: &str| {
+    let t: String = text.chars().map(|c| match c {
+        '\u{0660}'..='\u{0669}' => char::from_u32('0' as u32 + (c as u32 - 0x0660)).unwrap(),
+        '\u{06F0}'..='\u{06F9}' => char::from_u32('0' as u32 + (c as u32 - 0x06F0)).unwrap(),
+        c => c,
+    }).collect();
+    let luhn = |d: &str| {
         if !(13..=19).contains(&d.len()) { return false; }
         let sum: u32 = d.bytes().rev().enumerate().map(|(i, b)| { let mut v = (b - b'0') as u32; if i % 2 == 1 { v *= 2; if v > 9 { v -= 9; } } v }).sum();
         sum.is_multiple_of(10)
     };
+    // groups of digits joined by spaces or dashes ("4111 1111 1111 1111"); a card may sit next to other numbers
+    // ("INV 291 4111 1111 1111 1111 61"), so every run of neighbouring groups is checked, not only the whole line
+    let mut groups: Vec<String> = vec![];
+    let mut cur = String::new();
+    let flush = |groups: &mut Vec<String>| -> bool {
+        for i in 0..groups.len() {
+            let mut d = String::new();
+            for g in &groups[i..] { d.push_str(g); if d.len() > 19 { break; } if luhn(&d) { return true; } }
+        }
+        groups.clear();
+        false
+    };
     for c in t.chars().chain(std::iter::once('x')) {
-        if c.is_ascii_digit() { run.push(c); }
-        else if (c == ' ' || c == '-') && !run.is_empty() { continue; }
-        else { if check(&run) { return true; } run.clear(); }
+        if c.is_ascii_digit() { cur.push(c); continue; }
+        if !cur.is_empty() { groups.push(std::mem::take(&mut cur)); }
+        if (c == ' ' || c == '-') && !groups.is_empty() { continue; }
+        if flush(&mut groups) { return true; }
     }
     false
 }

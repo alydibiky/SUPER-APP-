@@ -341,3 +341,29 @@ fn model_steps_exact() {
     }
     assert!(check_preview("<p>Online booking: one day</p>").is_ok(), "the word 'one' / 'Online' is not an event handler");
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// "Make the new app"
+
+#[test]
+fn make_app_exact() {
+    let steps = build_steps(std::path::Path::new("C:/Program Files/Super App"), false, true);
+    let copies: Vec<_> = steps.iter().filter_map(|s| match s { BuildStep::Copy { from, to } => Some((from.clone(), to.clone())), _ => None }).collect();
+    assert_eq!(copies.len(), 3);
+    assert!(copies[0].0.ends_with("engine") && copies[0].1 == "app/desktop/src-tauri/engine");
+    let runs: Vec<_> = steps.iter().filter_map(|s| match s { BuildStep::Run { what, cmd, dir } => Some((what.clone(), cmd.join(" "), dir.clone())), _ => None }).collect();
+    assert_eq!(runs.iter().map(|r| r.0.as_str()).collect::<Vec<_>>(), ["Python and the helpers", "the screen's parts", "the new app"]);
+    assert!(runs[0].1.contains("python.exe -X utf8 -I scripts/pack_python_windows.py --out app/desktop/src-tauri"));
+    assert_eq!(runs[2].1, "cmd /C npx tauri build");
+    assert!(build_steps(std::path::Path::new("/opt/sa"), true, false).iter().all(|s| !matches!(s, BuildStep::Run { what, .. } if what == "the screen's parts")), "parts already there: no npm ci");
+    assert_eq!(newest_installer(&[("Super App_0.9.0_x64-setup.exe".into(), 5), ("Super App_0.9.1_x64-setup.exe".into(), 9), ("notes.txt".into(), 99), ("..\\x-setup.exe".into(), 100)]).as_deref(), Some("Super App_0.9.1_x64-setup.exe"));
+    assert_eq!(newest_installer(&[]), None);
+    assert_eq!(clone_url(" https://github.com/alydibiky/SUPER-APP- ").unwrap(), "https://github.com/alydibiky/SUPER-APP-.git");
+    assert_eq!(clone_url("https://github.com/alydibiky/SUPER-APP-.git/").unwrap(), "https://github.com/alydibiky/SUPER-APP-.git");
+    for bad in ["http://github.com/a/b", "https://user:key@github.com/a/b", "https://github.com/a", "https://github.com/a/b/c", "https://gitlab.com/a/b", "https://github.com/../b", "https://github.com/a/b;rm"] {
+        assert!(clone_url(bad).is_err(), "{bad}");
+    }
+    assert_eq!(winget_line("cargo").unwrap()[3], "Rustlang.Rustup");
+    assert!(winget_line("msvc").unwrap().join(" ").contains("Microsoft.VisualStudio.Workload.VCTools"));
+    assert_eq!(winget_line("anything"), None);
+}

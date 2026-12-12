@@ -431,3 +431,63 @@ pub fn write_change(m: &dyn Model, ask: &str, plan: &Plan, read: &dyn Fn(&str) -
     }
     Err(format!("not_built: {problem}"))
 }
+
+// ---------- "Make the new app" (after Switch it on): tools, the build steps, the new installer ----------
+
+/// The tools a build needs on Windows, how to check each, and Windows' own installer (winget) id to get it (asks first).
+pub const TOOLS: [(&str, &str, &str); 4] = [
+    ("git", "Git", "Git.Git"),
+    ("cargo", "Rust", "Rustlang.Rustup"),
+    ("npm", "Node.js", "OpenJS.NodeJS.LTS"),
+    ("msvc", "C++ build tools", "Microsoft.VisualStudio.2022.BuildTools"),
+];
+
+/// The winget line for a tool (fixed here; the model never writes it). `None` for an unknown tool.
+pub fn winget_line(tool: &str) -> Option<Vec<String>> {
+    let (_, _, id) = TOOLS.iter().find(|t| t.0 == tool)?;
+    let mut v: Vec<String> = ["winget", "install", "--id", id, "-e", "--source", "winget", "--accept-package-agreements", "--accept-source-agreements"].iter().map(|s| s.to_string()).collect();
+    if tool == "msvc" { v.extend(["--override".into(), "--quiet --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended".into()]); }
+    Some(v)
+}
+
+/// The engines and Python are not the app's code: the build takes them from the app that is running now.
+pub const KEEP_FROM_APP: [&str; 3] = ["engine", "engine-cpu", "engine-jais"];
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum BuildStep {
+    /// copy a folder from the running app into app/desktop/src-tauri/
+    Copy { from: String, to: String },
+    /// run a fixed program in a folder (relative to the source)
+    Run { what: String, cmd: Vec<String>, dir: String },
+}
+
+/// The exact steps, in order. `app_dir` = the running app's folder; `node_modules` = app/desktop already has them.
+pub fn build_steps(app_dir: &Path, node_modules: bool, windows: bool) -> Vec<BuildStep> {
+    let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+    let py = app_dir.join("python").join(if windows { "python.exe" } else { "bin/python3" });
+    let npm = |args: &[&str]| { let mut v = if windows { s(&["cmd", "/C", "npm"]) } else { s(&["npm"]) }; v.extend(s(args)); v };
+    let npx = |args: &[&str]| { let mut v = if windows { s(&["cmd", "/C", "npx"]) } else { s(&["npx"]) }; v.extend(s(args)); v };
+    let mut out: Vec<BuildStep> = KEEP_FROM_APP.iter().map(|d| BuildStep::Copy { from: app_dir.join(d).to_string_lossy().to_string(), to: format!("app/desktop/src-tauri/{d}") }).collect();
+    out.push(BuildStep::Run { what: "Python and the helpers".into(), cmd: vec![py.to_string_lossy().to_string(), "-X".into(), "utf8".into(), "-I".into(), "scripts/pack_python_windows.py".into(), "--out".into(), "app/desktop/src-tauri".into()], dir: ".".into() });
+    if !node_modules { out.push(BuildStep::Run { what: "the screen's parts".into(), cmd: npm(&["ci"]), dir: "app/desktop".into() }); }
+    out.push(BuildStep::Run { what: "the new app".into(), cmd: npx(&["tauri", "build"]), dir: "app/desktop".into() });
+    out
+}
+
+/// The newest installer the build made: `Super App_<version>_x64-setup.exe` files, newest time first.
+pub fn newest_installer(files: &[(String, u64)]) -> Option<String> {
+    files.iter().filter(|(n, _)| { let l = n.to_lowercase(); l.ends_with("-setup.exe") && !l.contains("..") && !l.contains('/') && !l.contains('\\') })
+        .max_by_key(|(_, t)| *t).map(|(n, _)| n.clone())
+}
+
+/// Only a GitHub address over https, with no user or key in it, may be cloned.
+pub fn clone_url(u: &str) -> Result<String, &'static str> {
+    let u = u.trim();
+    let rest = u.strip_prefix("https://github.com/").ok_or("not_github_https")?;
+    let rest = rest.trim_end_matches('/').trim_end_matches(".git");
+    let parts: Vec<&str> = rest.split('/').collect();
+    let ok = |p: &str| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)) && p != "." && p != "..";
+    if parts.len() != 2 || !parts.iter().all(|p| ok(p)) { return Err("not_a_repo"); }
+    Ok(format!("https://github.com/{}/{}.git", parts[0], parts[1]))
+}

@@ -10,7 +10,9 @@ export interface Change {
   id: string; ask: string; understood: string[]; preview: string; read: string[]; stage: Stage; files: FileChange[]; red: boolean; oks: number;
   tests: TestRun | null; commit: string; undo_commit: string; why: string; made_ms: number; done_ms: number;
 }
-export interface ChangesView { source: string; list: Change[]; busy: string | null }
+export interface AppBuild { state: "" | "building" | "ready" | "failed"; step: string; installer: string; why: string; at_ms: number }
+export interface ChangesView { source: string; list: Change[]; busy: string | null; build?: AppBuild }
+export interface Tool { id: string; name: string; ok: boolean }
 
 const at = Date.UTC(2026, 11, 12, 9, 41);
 const c = (id: string, ask: string, stage: Stage, extra: Partial<Change> = {}): Change =>
@@ -21,6 +23,7 @@ const BOOKINGS = "<table style='border-collapse:collapse;font:14px sans-serif'><
 const sample = (): ChangesView => ({
   source: "C:\\Users\\Ali\\Documents\\Super App\\source",
   busy: null,
+  build: { state: "", step: "", installer: "", why: "", at_ms: 0 },
   list: [
     c("c3", "Make the bookings list show the customer's phone number", "plan", {
       understood: ["A Phone column after Customer", "Number from the customer card", "Tap to copy"], preview: BOOKINGS,
@@ -75,5 +78,28 @@ export async function changeDrop(id: string): Promise<ChangesView> {
   find(id).stage = "dropped";
   return structuredClone(preview());
 }
+let tools: Tool[] = [{ id: "git", name: "Git", ok: true }, { id: "cargo", name: "Rust", ok: true }, { id: "npm", name: "Node.js", ok: true }, { id: "msvc", name: "C++ build tools", ok: false }];
+export async function changesTools(): Promise<Tool[]> { return inTauri() ? invoke<Tool[]>("changes_tools") : structuredClone(tools); }
+/** Windows' own installer (winget) for one missing tool. The screen asks first. */
+export async function changesInstallTool(tool: string): Promise<boolean> {
+  if (inTauri()) return (await invoke<{ ok: boolean }>("changes_install_tool", { tool })).ok;
+  tools = tools.map((x) => (x.id === tool ? { ...x, ok: true } : x));
+  return true;
+}
+export async function changesClone(url: string, dir: string): Promise<ChangesView> {
+  if (inTauri()) return invoke<ChangesView>("changes_clone", { url, dir });
+  if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+?(\.git)?\/?$/.test(url.trim())) throw new Error("not_a_repo");
+  preview().source = dir.trim();
+  return structuredClone(preview());
+}
+export async function changeMakeApp(): Promise<ChangesView> {
+  if (inTauri()) return invoke<ChangesView>("change_make_app");
+  preview().build = { state: "ready", step: "", installer: "C:\\Users\\Ali\\Documents\\Super App\\source\\app\\desktop\\src-tauri\\target\\release\\bundle\\nsis\\Super App_0.9.1_x64-setup.exe", why: "", at_ms: Date.now() };
+  return structuredClone(preview());
+}
+export async function changeInstallApp(): Promise<ChangesView> {
+  if (inTauri()) return invoke<ChangesView>("change_install_app");
+  return structuredClone(preview());
+}
 /** Tests only: start the preview sample again. */
-export function previewResetChanges() { mem = null; }
+export function previewResetChanges() { mem = null; tools = tools.map((x) => ({ ...x, ok: x.id !== "msvc" })); }

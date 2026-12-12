@@ -7211,3 +7211,58 @@ does a `:` mean in a Windows path?). Run `cargo test --test self_change rules_ex
 - revert (undo as a new step) / رجوع كخطوة جديدة
 - sandbox (a box where nothing can run) / صندوق مقفول
 - proof by tests / إثبات بالاختبارات
+
+## Lesson 165 — From a change to a new installer, inside the app (من التعديل لبرنامج تثبيت جديد، جوه التطبيق)
+
+**1. What we built and why.** Lesson 164 changed the app's *code*. But the app you run is a built program, like a
+printed book: changing the manuscript doesn't change the book on your shelf until it is printed again. Settings →
+Changes → **Make the new app** is the printing press: it checks the tools, gets the code if you don't have it, builds
+the new installer, and **Install the new app** (after your Yes) replaces the old one. Your data stays.
+1. **Build tools on this laptop:** Git, Rust, Node.js, C++ build tools, each ready or missing. Missing → **Install**
+   asks first, then uses Windows' own installer (winget) with a fixed line.
+2. **Get the app's code:** a GitHub address + an empty folder → Git copies it (signing in to GitHub in the browser
+   once if the code is private), and that folder becomes the source.
+3. **Make the new app:** fixed steps: copy the engines from this app, pack Python from its fixed list, `npm ci` if
+   needed, `npx tauri build`, then pick the newest `…-setup.exe`.
+
+**2. The key code** (`self_change.rs`):
+```rust
+pub fn clone_url(u: &str) -> Result<String, &'static str> {          // only https://github.com/<owner>/<repo>
+    let rest = u.trim().strip_prefix("https://github.com/").ok_or("not_github_https")?;   // no http, no other site
+    let parts: Vec<&str> = rest.trim_end_matches('/').trim_end_matches(".git").split('/').collect();
+    if parts.len() != 2 || !parts.iter().all(|p| ok(p)) { return Err("not_a_repo"); }     // no user:key@, no ../, no ;
+    Ok(format!("https://github.com/{}/{}.git", parts[0], parts[1]))
+}
+let steps = build_steps(&app_dir, has_node_modules, windows);      // the steps are fixed in code, never the model's
+newest_installer(&files)                                           // only "...-setup.exe", newest first
+```
+
+**3. Safety.**
+- Installing a tool and installing the new app are the risky steps: each **asks first** in words, and only Ali's tap
+  runs it. The commands are fixed in code; the AI never writes them.
+- A clone address with a key or password in it, `http://`, another site, or odd characters is refused.
+- The clone goes only into a new or empty folder, so nothing of Ali's is written over.
+- Everything runs without a black window (the shared `quiet`). The one window on purpose is the installer itself, and
+  the "no black windows" test now lists it as allowed.
+- Tests: `make_app_exact` (steps, installer choice, addresses, winget lines), `changes.test.ts`, `shot_changes`
+  (ask before installing a tool, the ready installer, ask before installing the app).
+- **Honest limits:** the real build takes 20–40 minutes and needs ~15 GB free. It is not tried on the PX13 yet. The
+  C++ build tools are large (several GB). It builds the normal app (not the Tester build).
+
+**4. How it looks:** `docs/img/changes_make_*.png`, `docs/img/changes_make_ask_*.png`.
+```
+Make the new app
+Build tools on this laptop:  Git: ready · Rust: ready · Node.js: ready · C++ build tools: missing [Install]
+[Make the new app]  → "The new installer is ready: Super App_0.9.1_x64-setup.exe"  [Install the new app]
+"Install the new Super App now? This app closes while it installs. Your data stays."  [Yes, install it] [No]
+```
+
+**5. Practice task:** in `make_app_exact`, add `clone_url("https://github.com/alydibiky/SUPER-APP-.git.git")` and
+predict whether it passes (hint: how many times is `.git` taken off?). Run `cargo test --test self_change make_app`.
+
+**6. New terms.**
+- build (turn code into a program) / بناء البرنامج
+- installer / برنامج التثبيت
+- clone (copy the code from GitHub) / نسخ الكود
+- winget (Windows' own app installer) / مثبّت البرامج بتاع ويندوز
+- build tools / أدوات البناء
