@@ -351,9 +351,12 @@ fn make_app_exact() {
     let copies: Vec<_> = steps.iter().filter_map(|s| match s { BuildStep::Copy { from, to } => Some((from.clone(), to.clone())), _ => None }).collect();
     assert_eq!(copies.len(), 3);
     assert!(copies[0].0.ends_with("engine") && copies[0].1 == "app/desktop/src-tauri/engine");
-    let runs: Vec<_> = steps.iter().filter_map(|s| match s { BuildStep::Run { what, cmd, dir } => Some((what.clone(), cmd.join(" "), dir.clone())), _ => None }).collect();
+    let runs: Vec<_> = steps.iter().filter_map(|s| match s {
+        BuildStep::Run { what, cmd, dir } => Some((what.clone(), cmd.join(" "), dir.clone())),
+        BuildStep::Python { what, python, args, dir } => Some((what.clone(), format!("{python} {}", args.join(" ")), dir.clone())),
+        _ => None }).collect();
     assert_eq!(runs.iter().map(|r| r.0.as_str()).collect::<Vec<_>>(), ["Python and the helpers", "the screen's parts", "the new app"]);
-    assert!(runs[0].1.contains("python.exe -X utf8 -I scripts/pack_python_windows.py --out app/desktop/src-tauri"));
+    assert!(runs[0].1.ends_with("python.exe scripts/pack_python_windows.py --out app/desktop/src-tauri"), "Python through py_cmd (-X utf8 -I added there)");
     assert_eq!(runs[2].1, "cmd /C npx tauri build");
     assert!(build_steps(std::path::Path::new("/opt/sa"), true, false).iter().all(|s| !matches!(s, BuildStep::Run { what, .. } if what == "the screen's parts")), "parts already there: no npm ci");
     assert_eq!(newest_installer(&[("Super App_0.9.0_x64-setup.exe".into(), 5), ("Super App_0.9.1_x64-setup.exe".into(), 9), ("notes.txt".into(), 99), ("..\\x-setup.exe".into(), 100)]).as_deref(), Some("Super App_0.9.1_x64-setup.exe"));

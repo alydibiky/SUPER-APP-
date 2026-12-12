@@ -15,6 +15,20 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-12 (79) — PC control types into other apps (type / key steps; Enter asks; passwords and cards never)
+- **Done:** `pc_desk.rs`: steps `type` (app + text ≤ 2000) and `key` (KEYS list); `gate_step` → `type_text` /
+  `press_key` (covered by the plan's OK) / `press_send` (Enter, Ctrl+Enter: asks on its own); `no_type_window`
+  (sign-in/password/bank/payment titles), secrets in text refused; typing apps need the first-time app OK too.
+  `win_type.rs` (Windows only): finds the window by title, brings it in front, SendInput Unicode in pieces of 40,
+  checks the same window is still in front before each piece, else stops. Compiles for x86_64-pc-windows-msvc (checked
+  with a small crate). `memory_store::card_like` fixed (a card next to other numbers). Screens: pc.ts step lines,
+  typing preview, `shot_pc_typing.cjs` (all checks passed); shot_pc still passes. Tests: typing_exact,
+  typing_generator (10k + held-out 0 wrong, 72 %), card_next_to_other_numbers, pc_typing.test.ts. Lesson 166.
+- **Not done / blocked:** real typing on the PX13 (a window running as administrator refuses keys: said in words).
+- **Next step:** VI1 video editor (Windows' own engine, VI4-N: no FFmpeg) — check its approved mock-up first; then
+  loose ends (shot_r7, shot_js3), RR4 (PX13) — not Phase 4.
+- **Lesson:** Lesson 166.
+
 ### 2026-12-12 (78) — LC5 last step: "Make the new app" (tools, get the code, build, install — each risky step asks)
 - **Done:** `self_change.rs`: `TOOLS` + `winget_line` (fixed lines), `build_steps` (copy engine/engine-cpu/engine-jais
   from the running app, pack Python with `scripts/pack_python_windows.py`, `npm ci` if needed, `npx tauri build`),

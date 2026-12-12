@@ -7266,3 +7266,63 @@ predict whether it passes (hint: how many times is `.git` taken off?). Run `carg
 - clone (copy the code from GitHub) / نسخ الكود
 - winget (Windows' own app installer) / مثبّت البرامج بتاع ويندوز
 - build tools / أدوات البناء
+
+## Lesson 166 — PC control types into your apps, but never presses Send by itself (التطبيق بيكتب في برامجك، بس عمره ما يبعت لوحده)
+
+**1. What we built and why.** Like dictating to a typist sitting at your PC: "write this note in Notepad and save
+it, then write the crew a WhatsApp message." The typist types it all, but before pressing **Enter** in WhatsApp
+(which sends) they look at you. Now a PC control plan can have two new steps:
+- **type**: text into an app's window, such as "Type “Sokhna lift 14 Dec…” in Notepad";
+- **key**: one key (Tab, Ctrl+S, Enter…), such as "Press Ctrl+S in Notepad".
+
+Your one OK on the plan covers typing and ordinary keys (LC4). **Enter / Ctrl+Enter can send**, so they ask on
+their own (PC2). Each app is asked the first time (Always / Just this job / No), like folders.
+
+**2. The key code** (`pc_desk.rs`, `win_type.rs`):
+```rust
+"key" => if SEND_KEYS.contains(&k) { "press_send" } else { "press_key" }   // the gate: Send → asks alone; press → plan
+if let Some(w) = no_type_window(app) { return Some(w); }           // sign-in, password, bank, payment windows: never
+if let Some(k) = secret_kind(&s.text) { return Some(if k == "card" { "payments_never" } else { "passwords_never" }); }
+for piece in units.chunks(40) {                                     // 40 letters at a time…
+    check(h)?;                                                      // …only if the SAME window is still in front
+    send(&unicode_keys(piece))?;                                    // Windows' own keyboard input; Arabic works
+}
+```
+
+**3. Safety.**
+- Passwords, PINs, codes and card numbers are never typed. Windows titled sign-in / password / bank / payment /
+  checkout are refused.
+- It types only into a window of an app you allowed. If you click another window while it types, it **stops**: it
+  never types into the wrong window.
+- Only fixed keys are allowed: no Alt+F4, no Ctrl+A (select all, then typing, would wipe text), no Win+R.
+- The checks run again right before each step, and the three Stop ways (PC4) still work.
+- **Found by the new generator and fixed in the one shared place** (`memory_store::card_like`, used by memory, chats
+  and PC control): a card number written next to other numbers ("INV 291 4111 1111 1111 1111") wasn't seen as a
+  card. Now every run of neighbouring digit groups is checked. A test keeps it (`card_next_to_other_numbers`), and
+  ordinary numbers (a phone number, an invoice total) are still not mistaken for cards.
+- Tests: `typing_exact` (window names, refused texts and keys, the plan: 4 covered + Enter asks alone, No to an app
+  stops it, nothing sent without Yes); **10,000 typing steps + 10,000 held-out, 0 wrong** (72 % shapes; HARD: Eastern
+  digits, invisible marks, double spaces, line breaks, capital letters, secrets hidden inside normal text); a broken
+  rule (Enter covered by the plan) is caught. The Windows typing code compiles for Windows (checked here with the
+  Windows target); real typing needs the PX13.
+
+**4. How it looks:** `docs/img/pc_typing_*.png`.
+```
+The plan: 6 steps
+1. ○ Open the app Notepad
+2. ○ Type “Sokhna lift 14 Dec: 2 × 100 t crawler, crew at 07:00” in Notepad
+3. ○ Press Ctrl+S in Notepad
+4. ○ Open the app WhatsApp
+5. ○ Type “We arrive at Sokhna at 07:00 on 14 Dec.” in WhatsApp
+6. ○ Press Enter in WhatsApp (this can send: it asks you first)
+```
+
+**5. Practice task:** in `typing_exact`, add `no_type_window("PayPal Checkout - Chrome")` and predict the answer.
+Then try `"Payroll.xlsx - Excel"` (hint: whole words only). Run `cargo test --test pc_desk typing_exact`.
+
+**6. New terms.**
+- keyboard input / إدخال من الكيبورد
+- window in front / الشباك اللي قدام
+- key shortcut / اختصار كيبورد
+- covered by the plan / داخل في موافقة الخطة
+- asks on its own / بيسأل لوحده

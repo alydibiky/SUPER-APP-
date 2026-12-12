@@ -248,6 +248,11 @@ pub fn change_make_app(app: tauri::AppHandle) -> Result<Value, String> {
                         if !f.is_dir() { return Err(format!("the running app has no {} folder", f.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_default())); }
                         copy_tree(&f, &src.join(to))?;
                     }
+                    BuildStep::Python { what, python, args, dir } => {
+                        let _ = d2.with(|s| { s.build.step = what.clone(); Ok(()) });
+                        let out = crate::code_tool::py_cmd(python).args(args).current_dir(src.join(dir)).output().map_err(|e| format!("{what}: {e}"))?;
+                        if !out.status.success() { return Err(format!("{what}: {}", String::from_utf8_lossy(&out.stderr).lines().rev().take(6).collect::<Vec<_>>().join(" / "))); }
+                    }
                     BuildStep::Run { what, cmd, dir } => {
                         let _ = d2.with(|s| { s.build.step = what.clone(); Ok(()) });
                         quiet_run(cmd, &src.join(dir)).map_err(|e| format!("{what}: {e}"))?;

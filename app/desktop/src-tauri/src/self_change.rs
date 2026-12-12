@@ -460,6 +460,8 @@ pub enum BuildStep {
     Copy { from: String, to: String },
     /// run a fixed program in a folder (relative to the source)
     Run { what: String, cmd: Vec<String>, dir: String },
+    /// run a Python script with the running app's own Python, started the one shared way (code_tool::py_cmd)
+    Python { what: String, python: String, args: Vec<String>, dir: String },
 }
 
 /// The exact steps, in order. `app_dir` = the running app's folder; `node_modules` = app/desktop already has them.
@@ -469,7 +471,7 @@ pub fn build_steps(app_dir: &Path, node_modules: bool, windows: bool) -> Vec<Bui
     let npm = |args: &[&str]| { let mut v = if windows { s(&["cmd", "/C", "npm"]) } else { s(&["npm"]) }; v.extend(s(args)); v };
     let npx = |args: &[&str]| { let mut v = if windows { s(&["cmd", "/C", "npx"]) } else { s(&["npx"]) }; v.extend(s(args)); v };
     let mut out: Vec<BuildStep> = KEEP_FROM_APP.iter().map(|d| BuildStep::Copy { from: app_dir.join(d).to_string_lossy().to_string(), to: format!("app/desktop/src-tauri/{d}") }).collect();
-    out.push(BuildStep::Run { what: "Python and the helpers".into(), cmd: vec![py.to_string_lossy().to_string(), "-X".into(), "utf8".into(), "-I".into(), "scripts/pack_python_windows.py".into(), "--out".into(), "app/desktop/src-tauri".into()], dir: ".".into() });
+    out.push(BuildStep::Python { what: "Python and the helpers".into(), python: py.to_string_lossy().to_string(), args: s(&["scripts/pack_python_windows.py", "--out", "app/desktop/src-tauri"]), dir: ".".into() });
     if !node_modules { out.push(BuildStep::Run { what: "the screen's parts".into(), cmd: npm(&["ci"]), dir: "app/desktop".into() }); }
     out.push(BuildStep::Run { what: "the new app".into(), cmd: npx(&["tauri", "build"]), dir: "app/desktop".into() });
     out

@@ -10,6 +10,7 @@ pub mod pending_actions;
 pub mod duet;
 pub mod self_change;
 pub mod self_desk;
+pub mod video_plan;
 pub mod duet_watch;
 pub mod duet_desk;
 pub mod organize_desk;
