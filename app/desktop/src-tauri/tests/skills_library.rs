@@ -53,13 +53,18 @@ fn installing_adds_them_once_switched_off() {
     assert_eq!(skipped.iter().map(|s| s.0.as_str()).collect::<Vec<_>>(), ["humanizer"]);
     assert!(store.text("humanizer").unwrap().contains("Ali's own version"));
     let rows = store.list();
-    assert!(rows.iter().filter(|r| r.source.starts_with("library:")).all(|r| !r.on), "all switched off");
-    assert!(store.enabled().iter().all(|r| !r.source.starts_with("library:")));
+    // Ali's pick (2026-12-12, "do the library thing"): the recommended ones are on; his own humanizer is untouched
+    let on: Vec<&str> = rows.iter().filter(|r| r.source.starts_with("library:") && r.on).map(|r| r.name.as_str()).collect();
+    assert_eq!(on, ["diagram-design", "frontend-design", "security-audit"], "only the recommended library copies are on");
+    assert!(rows.iter().filter(|r| r.source.starts_with("library:") && !["diagram-design", "frontend-design", "security-audit"].contains(&r.name.as_str())).all(|r| !r.on));
+    // switched off by Ali: stays off after the next start
+    store.set_on("security-audit", false).unwrap();
     // a second start adds nothing; a removed one stays removed
     assert_eq!(store.install_library(&lib()).0, 0);
     store.remove("caveman").unwrap();
     assert_eq!(store.install_library(&lib()).0, 0);
     assert!(store.row("caveman").is_none());
+    assert!(!store.row("security-audit").unwrap().on, "Ali's off is kept");
     // Ali switches one on: it is used
     store.set_on("frontend-design", true).unwrap();
     assert!(store.enabled().iter().any(|r| r.name == "frontend-design"));

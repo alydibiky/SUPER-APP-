@@ -127,7 +127,13 @@ struct State {
     #[serde(default)] off: Vec<String>,
     #[serde(default)] groups: std::collections::BTreeMap<String, String>,
     #[serde(default)] source: std::collections::BTreeMap<String, String>,
+    /// the four recommended library skills were switched on once (Ali, 2026-12-12: "do the library thing")
+    #[serde(default)] recommended_done: bool,
 }
+
+/// Switched on once, the first time the library is added after Ali's OK; only the library's own copies (never a skill
+/// of his with the same name), and never again after that (if he switches one off, it stays off).
+pub const RECOMMENDED: [&str; 4] = ["frontend-design", "humanizer", "security-audit", "diagram-design"];
 
 pub struct SkillStore { root: PathBuf }
 
@@ -303,6 +309,12 @@ impl SkillStore {
         let mut now = self.state();
         now.library_done = st.library_done;
         for o in st.off { if !now.off.contains(&o) { now.off.push(o); } }
+        if !now.recommended_done {
+            for r in RECOMMENDED {
+                if now.source.get(r).is_some_and(|s| s.starts_with("library:")) { now.off.retain(|o| o != r); }
+            }
+            now.recommended_done = true;
+        }
         let _ = self.save_state(&now);
         (added, skipped)
     }
