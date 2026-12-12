@@ -15,6 +15,24 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-12 (72) — The assistant that writes first (Claude Duet-like, DU-U1…U9) + Windows case-rename fix
+- **Done:** Ali picked DW1, DS1–DS5, DA1, DQ1, DL1 + DL2 and OK'd the combined page (DU-U1…U9 + DU-OK, no notes).
+  `duet.rs` (notices told once, quiet times in Egypt time with urgent passing, your rules + learned rules with reasons,
+  removed learned rules never return), `duet_watch.rs` (late invoices from Excel with money checked; papers ending from
+  file names), `duet_desk.rs` (checker every 5 min: Excel when changed, papers every 30 min, Attune board, Gmail every
+  15 min with the AI judging and code checking numbers; websites show "coming" until LC1), screens: Needs you (side bar +
+  number), Settings → Assistant, phone cards (Do it puts the request in a new phone chat). Tests: tests/duet.rs
+  (10k + held-out invoices and papers 100 %), tests/duet_desk.rs (real .xlsx), phonelink/tests/duet_phone.rs (10k +
+  held-out), tests/duet.test.ts, scripts/shot_duet.cjs. Lesson 158.
+  Windows build 48897655986 failed: pc_desk refused a rename that only changes capitals ("Report.pdf" → "report.pdf")
+  because Windows says the name exists. Fixed (same file, nothing written over); the existing generator covers it.
+- **Not done / blocked:** websites source needs the in-app browser (LC1); Windows toast notifications (only the badge
+  and the phone for now); a prepared draft by the AI before Ali presses (today Do it opens the chat to draft it).
+- **Waiting on Ali:** nothing new.
+- **Next step:** watch the Windows build of this merge; then LC1 (in-app browser sign-in) so the websites source works.
+- **Lesson:** 158.
+- **Note:** the disk filled up (target/debug/incremental 14 GB): build with CARGO_INCREMENTAL=0.
+
 ### 2026-12-11 (71) — PC control (PC1–PC5, LC4) + skill library (173 skills) + Claude Duet options
 - **Done:** PC control: `pc_desk.rs` plan → permit (Always / Just this job / No) → one OK → run with ✓ per step; Stop
   three ways (always-on-top Stop window, Ctrl+Alt+Backspace, mouse in the top-left corner); never overwrites or deletes.

@@ -542,6 +542,29 @@ impl PhoneChat {
                 out(json!({ "actions": desk.tools.pending.as_ref().map(|p| p.waiting()).unwrap_or_default() }));
                 None
             }
+            // DU-U1 on the phone: what needs Ali, and his button (do · later · stop) — the same as on the laptop
+            Some("duet") => {
+                out(match crate::duet_desk::DESK.get() {
+                    Some(d) if d.duet.state().on => json!({ "duet": d.duet.needs_you() }),
+                    Some(_) => json!({ "duet": [], "off": true }),
+                    None => json!({ "error": "not_yet" }),
+                });
+                None
+            }
+            Some("duet_answer") => {
+                let (Some(id), Some(act)) = (s("id"), s("act")) else { out(json!({ "error": "bad" })); return None };
+                if !["do", "later", "stop"].contains(&act.as_str()) { out(json!({ "error": "bad" })); return None; }
+                let desk = (self.recipe)();
+                out(match crate::duet_desk::DESK.get() {
+                    None => json!({ "error": "not_yet" }),
+                    Some(d) => match d.answer(&id, &act, desk.tools.pending.as_deref(), crate::duet_desk::now_ms()) {
+                        Ok(r) => json!({ "done": id, "result": r }),
+                        Err(e) if e == "not_found" => json!({ "error": "no_item" }),
+                        Err(e) => json!({ "error": e }),
+                    },
+                });
+                None
+            }
             Some("action_answer") => {
                 let (Some(id), Some(yes)) = (s("id"), body.get("yes").and_then(|v| v.as_bool())) else { out(json!({ "error": "bad" })); return None };
                 let desk = (self.recipe)();

@@ -231,6 +231,9 @@ fn outs(c: &superapp_phonelink::phone_side::PhoneCore) -> Value {
 // PA3: steps waiting for Ali's Yes / No (the laptop runs each once)
 #[tauri::command] fn mobile_actions(s: St) -> Vec<Value> { s.core.lock().unwrap().actions() }
 #[tauri::command] fn mobile_action_answer(s: St, id: String, yes: bool) -> Result<(), String> { s.core.lock().unwrap().action_answer(&id, yes).map_err(str::to_string) }
+// DU-U1: the assistant's messages on the phone and Ali's buttons
+#[tauri::command] fn mobile_duet(s: St) -> Vec<Value> { s.core.lock().unwrap().duet() }
+#[tauri::command] fn mobile_duet_answer(s: St, id: String, act: String) -> Result<(), String> { s.core.lock().unwrap().duet_answer(&id, &act).map_err(str::to_string) }
 // LP1: the morning card + Practice on the phone (FSRS runs on the laptop when the answer arrives)
 #[tauri::command] fn mobile_learn(s: St) -> Value { s.core.lock().unwrap().learn() }
 #[tauri::command] fn mobile_learn_answer(s: St, id: i64, rating: String) -> Result<(), String> {
@@ -260,7 +263,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![mobile_state, mobile_chats, mobile_chat, mobile_ask, mobile_voices, mobile_voice, mobile_libs, mobile_queue, mobile_keep, mobile_search, mobile_pair,
             mobile_photos, mobile_last_choice, mobile_file, mobile_outs, mobile_send_all, mobile_backs, mobile_back,
-            mobile_shared, mobile_shared_take, mobile_shared_drop, mobile_attune, mobile_attune_answer, mobile_attune_tell, mobile_learn, mobile_learn_answer, mobile_actions, mobile_action_answer])
+            mobile_shared, mobile_shared_take, mobile_shared_drop, mobile_attune, mobile_attune_answer, mobile_attune_tell, mobile_learn, mobile_learn_answer, mobile_actions, mobile_action_answer, mobile_duet, mobile_duet_answer])
         .run(tauri::generate_context!())
         .expect("the phone app could not start");
 }

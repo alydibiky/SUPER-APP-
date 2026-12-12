@@ -160,6 +160,12 @@ pub struct Mine {
     /// PA3: Ali's answers on the phone not yet taken by the laptop (id, yes)
     #[serde(default)]
     pub action_answers: Vec<(String, bool)>,
+    /// DU-U1: what needs Ali, as the laptop last said (the assistant's messages)
+    #[serde(default)]
+    pub duet: Vec<Value>,
+    /// DU-U1: Ali's buttons on the phone not yet taken by the laptop (id, do | later | stop)
+    #[serde(default)]
+    pub duet_answers: Vec<(String, String)>,
 }
 
 /// PQ2 poll names (a voice note's id is digits and a dash, so these can't clash).
@@ -169,6 +175,8 @@ const ATTUNE_ANSWER: &str = "attune:answer:";
 const LEARN_DUE: &str = "learn:due";
 const ACTIONS: &str = "actions:list";
 const ACTION_ANSWER: &str = "actions:answer:";
+const DUET: &str = "duet:list";
+const DUET_ANSWER: &str = "duet:answer:";
 const LEARN_ANSWER: &str = "learn:answer:";
 pub const RATINGS: [&str; 4] = ["again", "hard", "good", "easy"];
 
@@ -570,6 +578,9 @@ impl PhoneCore {
         // PA3: Ali's Yes / No first, then the list of what still waits
         v.extend(self.mine.action_answers.iter().map(|(id, yes)| (format!("{ACTION_ANSWER}{id}"), json!({ "t": "action_answer", "id": id, "yes": yes }))));
         v.push((ACTIONS.into(), json!({ "t": "actions" })));
+        // DU-U1: Ali's buttons first, then what needs him now
+        v.extend(self.mine.duet_answers.iter().map(|(id, act)| (format!("{DUET_ANSWER}{id}"), json!({ "t": "duet_answer", "id": id, "act": act }))));
+        v.push((DUET.into(), json!({ "t": "duet" })));
         v.extend(self.mine.voices.iter()
             .filter(|v| matches!(v.state.as_str(), "sent" | "reading"))
             .filter_map(|v| Some((v.id.clone(), json!({ "t": "result", "voice": v.rec.clone()? })))));
@@ -585,6 +596,19 @@ impl PhoneCore {
         if !self.mine.actions.iter().any(|a| a["id"].as_str() == Some(id)) { return Err("no_item"); }
         if self.mine.action_answers.iter().any(|(i, _)| i == id) { return Err("already_answered"); }
         self.mine.action_answers.push((id.into(), yes));
+        self.keep();
+        Ok(())
+    }
+    /// DU-U1: what needs Ali (the ones he answered on the phone leave at once).
+    pub fn duet(&self) -> Vec<Value> {
+        self.mine.duet.iter().filter(|a| !self.mine.duet_answers.iter().any(|(i, _)| a["id"].as_str() == Some(i.as_str()))).cloned().collect()
+    }
+    /// DU-U1: Ali's button on the phone (do · later · stop); it goes to the laptop on the next round, once.
+    pub fn duet_answer(&mut self, id: &str, act: &str) -> Result<(), &'static str> {
+        if !["do", "later", "stop"].contains(&act) { return Err("bad_act"); }
+        if !self.mine.duet.iter().any(|a| a["id"].as_str() == Some(id)) { return Err("no_item"); }
+        if self.mine.duet_answers.iter().any(|(i, _)| i == id) { return Err("already_answered"); }
+        self.mine.duet_answers.push((id.into(), act.into()));
         self.keep();
         Ok(())
     }
@@ -639,6 +663,19 @@ impl PhoneCore {
         }
         if id == ACTIONS {
             if let Some(a) = last.get("actions").and_then(|a| a.as_array()) { self.mine.actions = a.clone(); self.keep(); }
+            return;
+        }
+        if id == DUET {
+            if let Some(a) = last.get("duet").and_then(|a| a.as_array()) { self.mine.duet = a.clone(); self.keep(); }
+            return;
+        }
+        if let Some(did) = id.strip_prefix(DUET_ANSWER) {
+            // taken, or refused for good (gone / answered on the laptop): not sent again
+            if last.get("done").is_some() || matches!(last.get("error").and_then(|e| e.as_str()), Some("no_item" | "already_answered" | "bad")) {
+                self.mine.duet_answers.retain(|(i, _)| i != did);
+                self.mine.duet.retain(|a| a["id"].as_str() != Some(did));
+                self.keep();
+            }
             return;
         }
         if let Some(aid) = id.strip_prefix(ACTION_ANSWER) {

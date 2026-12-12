@@ -6794,3 +6794,47 @@ for a landing page. Then switch it off again.
 - vendored copy / نسخة محفوظة عندنا
 - pinned commit / نسخة متثبتة برقمها
 - licence / رخصة
+
+## Lesson 158 — An assistant that writes first, like Claude Duet (مساعد بيكلمك الأول)
+
+**1. What we built and why.** Like a good office manager: they don't wait for you to ask. They walk in and say
+"Delta Steel hasn't paid, 9 days late, shall I write the reminder?" — and they never send anything without you. The
+app now watches what you ticked (Gmail, the Excel folder, papers, Attune; websites once the in-app browser exists),
+writes first in **Needs you** (side bar, with a number) and on the phone, stays quiet at night and at Friday prayer,
+and learns what matters to you — but every learned thing is a rule you can see, Keep or Remove.
+
+**2. The key code** — the rules are applied by code, Ali's own first, and a "no" wins (`duet.rs`, `offer`):
+```rust
+if !s.sources.get(&n.source).copied().unwrap_or(false) { return Offer::SourceOff; } // not ticked: never read
+if s.told.contains_key(&n.key) { return Offer::Again; }                                // told once only
+for r in rules {                                    // your rules first, then learned ones
+    match r.effect.as_str() {
+        "mute" => return Offer::Muted(r.id.clone()),                                  // "Stop telling me this"
+        "min_days" if n.days.map_or(false, |d| d < r.days) => return Offer::Muted(..), // "only after 7 days"
+        "daily" if !n.urgent => daily = true,                                         // learned: once a day
+        "urgent" => n.urgent = true,                                                  // learned: comes at night too
+        _ => {}
+    }
+}
+let at = if daily { next_daily(..) } else if n.urgent { now } else { s.quiet.next_open(now) }; // Egypt time
+```
+
+**3. Safety.** Nothing is sent, paid, signed or deleted here: Do it either opens the chat with the facts ("…don't send
+it; show it to me first") or puts a prepared step in "waiting for your Yes", where the action gate checks it again. The
+money is checked by code (net + VAT = total, or the message says the sums don't add up); when the AI reads a mail, any
+number it writes that isn't in the mail makes the answer be dropped. Only ticked sources are read; nothing leaves the
+laptop. Tests: 10,000 sheets + 10,000 held-out (100 %), 10,000 file names + held-out (100 %), the phone link 10,000 +
+held-out (100 %), a real .xlsx with real date cells. The generator found a real date bug (a stray "7" before a date was
+read as a date) — fixed. The Windows build found another real bug: renaming "Report.pdf" to "report.pdf" was refused
+because Windows ignores letter case — fixed in pc_desk.rs.
+
+**4. How it looks.** `docs/img/duet_needs_light_1280.png`, `duet_settings_dark_390.png`, `duet_phone_dark_390.png`.
+
+**5. Practice.** Make a small Excel file with Invoice No · Client · Total · Due date · Status, put a due date last week
+and "Unpaid", save it in your Excel folder, and wait 5 minutes: Needs you should say who hasn't paid and how many days.
+
+**6. New terms.**
+- proactive / بيبادر من نفسه
+- quiet hours / ساعات الهدوء
+- rule / قاعدة
+- learned rule / قاعدة اتعلمها لوحده

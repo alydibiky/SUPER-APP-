@@ -328,6 +328,21 @@ export interface MAction { id: string; title: string; detail: string; kind: stri
 let pvActions: MAction[] = [{ id: "a1", kind: "mcp", made_ms: 1765440000000, title: "Notion · API-post-page", detail: '{\n  "parent": { "database_id": "Site visits" },\n  "properties": { "Name": "Ahmadi GC-15 · 12 Dec", "Crane": "LTM 1100" }\n}' }];
 export function resetActionsPreview(list?: MAction[]) { pvActions = list ?? []; }
 export async function mActions(): Promise<MAction[]> { return inTauri() ? invoke<MAction[]>("mobile_actions") : [...pvActions]; }
+
+// ---------- DU-U1 (Ali's OK 2026-12-12): the assistant's messages on the phone ----------
+export interface MDuet { id: string; source: string; kind: string; who: string; title: string; detail: string; open: string; urgent: boolean; prepared?: unknown }
+// the preview shows Ali's sample only when asked (sa_pv_duet = 1), so other phone pictures stay the same
+const pvDuetOn = () => { try { return localStorage.getItem("sa_pv_duet") === "1"; } catch { return false; } };
+let pvDuet: MDuet[] = [
+  { id: "d1", source: "gmail", kind: "rfq", who: "Nile Build", title: "Nile Build asked for a price", detail: "100 t crawler, 4 days, Sokhna, from 14 Dec", open: "gmail:1", urgent: true },
+  { id: "d2", source: "excel", kind: "late_invoice", who: "Delta Steel Co.", title: "Delta Steel Co. hasn't paid", detail: "Invoice INV-2026-0212 · 48,450 EGP (42,500 + VAT 5,950) · 9 days late (due 2 Dec)", open: "Invoices 2026.xlsx · Dec · G4", urgent: false },
+];
+export async function mDuet(): Promise<MDuet[]> { return inTauri() ? invoke<MDuet[]>("mobile_duet") : pvDuetOn() ? [...pvDuet] : []; }
+export async function mDuetAnswer(id: string, act: "do" | "later" | "stop"): Promise<void> {
+  if (inTauri()) return invoke("mobile_duet_answer", { id, act });
+  if (!pvDuet.some((a) => a.id === id)) throw "no_item";
+  pvDuet = pvDuet.filter((a) => a.id !== id);
+}
 export async function mActionAnswer(id: string, yes: boolean): Promise<void> {
   if (inTauri()) return invoke("mobile_action_answer", { id, yes });
   if (!pvActions.some((a) => a.id === id)) throw "no_item";

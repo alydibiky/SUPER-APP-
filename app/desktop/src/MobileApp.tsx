@@ -3,7 +3,9 @@
 // Libraries (choose what is kept, search the saved copy with no line), Photos and Files (PF1–PF9: asked once per
 // batch, smaller copies away and originals on Wi-Fi, files the laptop made kept with their chat).
 import { useCallback, useEffect, useRef, useState } from "react";
-import { plural, t, type Lang } from "./i18n";
+import { plural, t, type Key, type Lang } from "./i18n";
+import { doAsk, sourceName, stopWords } from "./duet";
+import { doLabel } from "./duetText";
 import { LineText } from "./LineText";
 import { isArabic } from "./transcriber";
 import { wait } from "./learn";
@@ -11,7 +13,7 @@ import {
   batches, CHOICES, mb, mBacks, mFile, mLastChoice, mOpenBack, mOuts, mPhotos, mSendAll, noteLine, outStep, tenths, wifiTenths,
   type Choice, type MBack, type MOuts,
   keptMb, lineKey, mAddVoice, mAsk, mChat, mChats, mKeep, mLibs, mPair, mQueue, mScan, pairWhyKey, type PairWhy, mSearch, mState, mVoices, queueStep, voiceStep, PREVIEW_CHATS_MB,
-  mShared, mSharedDrop, mSharedTake, sharedPlan, type MSharedList, sharedDests, lastDest, keepDest, type FileDest, mAttune, mAttuneAnswer, mAttuneTell, isMoney, budgetAddsUp, phoneUnlock, notifyAttune, type MAttune, mLearn, mLearnAnswer, type MLearn, mActions, mActionAnswer, type MAction,
+  mShared, mSharedDrop, mSharedTake, sharedPlan, type MSharedList, sharedDests, lastDest, keepDest, type FileDest, mAttune, mAttuneAnswer, mAttuneTell, isMoney, budgetAddsUp, phoneUnlock, notifyAttune, type MAttune, mLearn, mLearnAnswer, type MLearn, mActions, mDuet, mDuetAnswer, type MDuet, mActionAnswer, type MAction,
   type MChat, type MHit, type MLib, type MobileState, type MQItem, type MTurn, type MVoice,
 } from "./mobile";
 
@@ -157,6 +159,35 @@ function ActionCards({ list, lang, onDone }: { list: MAction[]; lang: Lang; onDo
   );
 }
 
+/** DU-U1 (Ali's OK 2026-12-12): the assistant's messages. Do it puts the same request as on the laptop in the ask box
+ *  (Ali reads it and sends it); Not now and Stop telling me this go to the laptop on the next round. */
+function DuetCards({ list, lang, onAsk, onDone }: { list: MDuet[]; lang: Lang; onAsk: (text: string) => void; onDone: () => void }) {
+  const [msg, setMsg] = useState("");
+  const press = (d: MDuet, act: "do" | "later" | "stop") => mDuetAnswer(d.id, act).then(() => {
+    if (act === "do") onAsk(`${d.title}: ${d.detail}. (${sourceName(d.source)}: ${d.open})\n` + doAsk(d.kind));
+    else setMsg(act === "later" ? t(lang, "du.laterPhone") : t(lang, "du.ruleOk", { w: stopWords(d) }));
+    onDone();
+  }, (e) => setMsg(String(e)));
+  return (
+    <div className="card mattune" data-testid="mb-duet">
+      <b>{t(lang, "du.title")}</b>
+      {list.map((d) => (
+        <div key={d.id} className="mlist" data-testid="mb-duet-item">
+          <b dir="auto">{d.urgent ? "⚠ " : ""}{d.title}</b>
+          <span className="msub" dir="auto">{d.detail}</span>
+          <span className="msub">{t(lang, ("du.src." + d.source) as Key)}</span>
+          <div className="mshared-acts">
+            <button type="button" className="gold" onClick={() => void press(d, "do")} data-testid="mb-duet-do">{doLabel(lang, { kind: d.kind, prepared: null })}</button>
+            <button type="button" onClick={() => void press(d, "later")} data-testid="mb-duet-later">{t(lang, "du.later")}</button>
+            <button type="button" onClick={() => void press(d, "stop")} data-testid="mb-duet-stop">{t(lang, "du.stop")}</button>
+          </div>
+        </div>
+      ))}
+      {msg && <span className="msub" role="status" data-testid="mb-duet-msg">{msg}</span>}
+    </div>
+  );
+}
+
 /** LP1 (Ali's OK 2026-12-11): the morning card ("📚 17 cards today · Start") and Practice, one card at a time. */
 const RATE = ["again", "hard", "good", "easy"] as const;
 function LearnCard({ learn, lang, onDone }: { learn: MLearn; lang: Lang; onDone: () => void }) {
@@ -279,6 +310,7 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
   const [attune, setAttune] = useState<MAttune[]>([]);
   const [learn, setLearn] = useState<MLearn>({});
   const [actions, setActions] = useState<MAction[]>([]);
+  const [duet, setDuet] = useState<MDuet[]>([]);
 
   const load = useCallback(async () => {
     setSt(await mState());
@@ -292,6 +324,7 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
     setAttune(await mAttune().catch(() => []));
     setLearn(await mLearn().catch(() => ({})));
     setActions(await mActions().catch(() => []));
+    setDuet(await mDuet().catch(() => []));
     const n = await mAttuneTell().catch(() => 0);
     if (n > 0) void notifyAttune(t(lang, "mb.at.nTitle"), plural(lang, "moneyItems", n));
   }, [lang]);
@@ -383,6 +416,7 @@ export function MobileApp({ lang = "en" }: { lang?: Lang }) {
       {st.waiting > 0 && <div className="msub" data-testid="mb-waiting">{t(lang, "mb.waitingN", { n: st.waiting })}</div>}
       {st.tell && <div className="card mtell" data-testid="mb-tell">🔔 {st.tell}</div>}
       {attune.length > 0 && line !== "unpaired" && <AttuneCards list={attune} lang={lang} onDone={() => void load()} />}
+      {duet.length > 0 && line !== "unpaired" && <DuetCards list={duet} lang={lang} onAsk={(x) => { setOpen(null); setTab("chats"); setText(x); }} onDone={() => void load()} />}
       {actions.length > 0 && line !== "unpaired" && <ActionCards list={actions} lang={lang} onDone={() => void load()} />}
       {line !== "unpaired" && <LearnCard learn={learn} lang={lang} onDone={() => void load()} />}
       {shared.items.length > 0 && line !== "unpaired" && (

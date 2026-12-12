@@ -1,3 +1,5 @@
+import { NeedsYou } from "./NeedsYou";
+import { NeedsCount } from "./NeedsCount";
 import { useEffect, useState } from "react";
 import { getStatus, inTauri, tryAgain, type EngineEvent, type EngineStatus } from "./engine";
 import { gb, percent } from "./format";
@@ -39,7 +41,7 @@ import { addEntry, realDeps, run, type Go } from "./organizer";
 import { localDigits, plural, t, times, type Key, type Lang } from "./i18n";
 
 type Theme = "system" | "light" | "dark";
-type Feature = "engine" | "models" | "skills" | "libraries" | "transcriber" | "pdf" | "design" | "learn" | "autos" | "ideas" | "files" | "pc" | "food" | "screen" | "memory" | "corrections" | "strength" | "activity" | "support" | "settings";
+type Feature = "needs" | "engine" | "models" | "skills" | "libraries" | "transcriber" | "pdf" | "design" | "learn" | "autos" | "ideas" | "files" | "pc" | "food" | "screen" | "memory" | "corrections" | "strength" | "activity" | "support" | "settings";
 type Place = "all" | "chat" | "assistants" | "adrighem" | "attune" | "study" | "life" | "ai";
 
 const PROJECTS: { id: Place; key: Key; ini: Key; color: string }[] = [
@@ -73,6 +75,7 @@ const I = {
   food: <path d="M7 2v8a3 3 0 0 0 3 3v9M4 2v6M10 2v6M17 2c-2 2-3 5-3 8h3v12" />,
   ideas: <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z" />,
   pc: <path d="M3 5h18v11H3zM8 20h8M12 16v4" />,
+  needs: <path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0" />,
   files: <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
   autos: <path d="M13 2L4 14h7l-1 8 9-12h-7z" />,
   learn: <path d="M2 8l10-5 10 5-10 5zM6 10v5c3 2.5 9 2.5 12 0v-5M22 8v6" />,
@@ -276,6 +279,7 @@ export function App() {
         <button className="gold wide">{t(lang, "side.newSession")}</button>
         <input className="search" readOnly placeholder={t(lang, "side.search") + "  (Ctrl K)"} aria-label={t(lang, "side.search")} onFocus={(e) => { e.currentTarget.blur(); setPal(true); }} onClick={() => setPal(true)} data-testid="search-everything" />
         <h3>{t(lang, "side.features")}</h3>
+        <button className={"feat" + (place === "all" && feature === "needs" ? " on" : "")} aria-current={place === "all" && feature === "needs"} onClick={() => { setFeature("needs"); setPlace("all"); }} data-testid="feat-needs"><Icon d={I.needs} />{t(lang, "feat.needs")}<NeedsCount /></button>
         <button className={"feat" + (place === "all" && feature === "engine" ? " on" : "")} aria-current={place === "all" && feature === "engine"} onClick={() => { setFeature("engine"); setPlace("all"); }}><Icon d={I.engine} />{t(lang, "feat.engine")}</button>
         <button className={"feat" + (place === "all" && feature === "models" ? " on" : "")} aria-current={place === "all" && feature === "models"} onClick={() => { setFeature("models"); setPlace("all"); }} data-testid="feat-models"><Icon d={I.models} />{t(lang, "feat.models")}</button>
         <button className={"feat" + (place === "all" && feature === "skills" ? " on" : "")} aria-current={place === "all" && feature === "skills"} onClick={() => { setFeature("skills"); setPlace("all"); }} data-testid="feat-skills"><Icon d={I.skills} />{t(lang, "feat.skills")}</button>
@@ -351,6 +355,8 @@ export function App() {
         <IdeasScreen lang={lang} />
       ) : place === "all" && feature === "files" ? (
         <FilesScreen lang={lang} />
+      ) : place === "all" && feature === "needs" ? (
+        <NeedsYou lang={lang} onChat={(text) => { setToChat({ text, n: (toChat?.n ?? 0) + 1 }); setPlace("chat"); }} />
       ) : place === "all" && feature === "pc" ? (
         <PcScreen lang={lang} />
       ) : place === "all" && feature === "autos" ? (
