@@ -7401,3 +7401,64 @@ gives today. Should it be 30 s? That would be a new rule and a new test.
 - silence detection / اكتشاف السكوت
 - subtitles / ترجمة مكتوبة على الفيديو
 - crop / قصّ أطراف الصورة
+
+## Lesson 168 — Testing Attune on your phone, in plain words (اختبار Attune على موبايلك بكلام عادي)
+
+**1. What we built and why.** Like hiring a tester who sits with your phone: you say "check that adding 250 to the
+budget gives the right total". They write the steps, you read them, then they tap through Attune while you watch the
+list tick. When something is wrong they show you a screenshot and say exactly what was different. Before pressing
+anything that sends, pays or deletes, they ask. Now the side bar has **Attune tests** (your pick QA2, QU1–QU8):
+- **Your tests**, each with its last result and **Run**.
+- **New test (say it):** the AI writes the steps (open, tap, type, check, go back, wait); you can change any line.
+- **Run:** the phone does the steps, the list ticks ✓ / ✗ live, and the phone's picture shows next to it.
+- **The report:** "Step 5: expected 1,250 · the screen said “Total: 1,025 EGP”", with every step's screenshot kept.
+
+**2. The key code** — the engine taps; code decides what may run (`attune_test_desk.rs`):
+```rust
+pub fn step_flag(s: &StepJ) -> Flag {
+    match s.kind.as_str() {
+        "open" | "tap" => match act_kind(&Act { act: "click".into(), target: s.a.clone(), .. }, "") {  // the website rules:
+            ActKind::Outward(w) => Flag::Ask(w),                         // send, submit, approve, confirm, delete → ask
+            ActKind::Refuse("payments_never") => Flag::Ask("pay"),        // Pay asks first here (QU6)
+            _ => Flag::Go },
+        "type" => if secret_kind(&s.a).is_some() { Flag::Refuse(…) } … // passwords, codes, card numbers: never typed
+```
+The Python runner (`sidecar/attune_test/attune_test_app.py`) pauses before each step that asks. It waits for Ali's
+Allow once / Skip it, then goes on.
+
+**3. Safety.**
+- A step that sends, pays, deletes, approves or confirms asks while it runs. The rule is shared with website actions,
+  in one place.
+- Passwords, PINs, codes and card numbers are never typed (also in a "Password" or "Card number" box).
+- A test is kept only when every step is understood and it checks something; the AI is told the exact problem once.
+- adb (Google's tool) downloads only after Yes: 8.2 MB, checked by size and SHA-256, unpacked only inside the app's
+  tools folder. Its licence is Google's, so it is downloaded, not shipped.
+- Screenshots are served only from the app's own reports folder.
+- Tests:
+  - `tests/attune_tests.rs`: exact rules; the AI writing steps (stand-in model); **the whole path for real** on the
+    made-up sample app (save → run → pause at "tap Send report" → Skip → 10 of 12, step 5 got 1,025, the last result
+    kept); **10,000 steps + 10,000 held-out, 0 wrong** (62 % shapes); a broken rule caught in 517/1999.
+  - Python: the engine's 2,500-case tests + the runner's 3.
+  - `tests/attune_tests.test.ts` and `scripts/shot_attune_tests.cjs`: light/dark, 1280/390, all checks passed.
+- Said openly: one of my own Python test lines expected the wrong screen after a skipped Save (the engine was right).
+- **Honest limits:** not yet run on your real phone with Attune. Typing Arabic through adb doesn't work (adb types
+  English letters and digits only; the step says so in words). The phone picture shows each step's screenshot, not
+  live video.
+
+**4. How it looks:** `docs/img/attune_new_*.png`, `attune_ask_*.png`, `attune_report_*.png`.
+```
+Attune tests · Your tests · 2     Budget total ❌ 10/11 · Sat 07:40 [Run]     Add a task ✅ 5/5 [Run]
+New test (say it): [check adding 250 …] [Write the steps] → The test the AI wrote · 11 steps — change any line
+Step 12: “tap Send report” — This can send, pay or delete something in Attune. Run this step? [Allow once] [Skip it]
+FAILED: 10 of 12 passed · Step 5: expected 1,250 · the screen said “Total: 1,025 EGP”
+```
+
+**5. Practice task:** add a line "tap Approve budget" to a test and predict which step number asks first. Then try
+"type 1234 in the PIN box" and see what the check says.
+
+**6. New terms.**
+- automated test / اختبار أوتوماتيك
+- step / خطوة
+- adb (Android Debug Bridge) / أداة توصيل الموبايل بالكمبيوتر
+- USB debugging / تصحيح الأخطاء عن طريق USB
+- screenshot / صورة الشاشة

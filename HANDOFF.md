@@ -15,6 +15,19 @@ Keep each entry short. A new session should know where to start within one minut
 
 ## Log (newest first)
 
+### 2026-12-12 (84) — QA2 Attune tests built (side bar → Attune tests)
+- **Done:** the auto-tester moved into the app: `app/sidecar/attune_test/` (probe.py + tests + sample app + the runner
+  `attune_test_app.py`: step lines, ask before marked steps, devices); old folder keeps a README pointer; packed for
+  Windows (pack_python_windows HELPERS). Rust `attune_test_desk.rs`: `step_flag` (sites_store::act_kind rules: send /
+  submit / approve / confirm / delete / pay ask; passwords + card numbers refused), `check_steps`, `write_steps`
+  (model + one retry), store, run in the background with ask/answer/stop, last result kept, screenshots only from its
+  own folder, adb download (8,188,601 bytes, SHA-256 pinned) after Yes. Screen `AttuneTestsScreen.tsx` + `attuneTests.ts`
+  (preview = the approved example). Tests: tests/attune_tests.rs (10k + held-out 0 wrong, 62 %; whole path on the
+  sample app), Python 7 + 3, attune_tests.test.ts, shot_attune_tests (all checks passed). Lesson 168.
+- **Not done / blocked:** a real run with Ali's phone + Attune on the PX13; Arabic typing through adb (adb can't).
+- **Next step:** after the Windows build: report to Ali; what's left needs the PX13 (RR4, real runs) or his picks.
+- **Lesson:** Lesson 168.
+
 ### 2026-12-12 (83) — Attune auto-testing: options page for its look (engine already built)
 - **Done:** checked Phase 3's last item: Attune ask_model answers are built (attune_link.rs); the auto-tester engine is
   built (app/attune-test-probe, helper Task 34) but its screen was never designed → options page QA1–QA5 (QA2

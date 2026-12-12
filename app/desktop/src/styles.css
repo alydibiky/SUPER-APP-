@@ -1350,3 +1350,14 @@ input.time { inline-size: 5.5em; font: inherit; padding: 4px 8px; border-radius:
 .vitrackscale { display: flex; justify-content: space-between; margin-bottom: 6px; }
 .vibar { height: 6px; border-radius: 3px; background: var(--soft); overflow: hidden; margin-top: 8px; }
 .vibar span { display: block; height: 100%; background: var(--acc); transition: width .2s; }
+
+/* QA2 Attune tests */
+.atrow { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.atsteps { margin: 6px 0; padding-inline-start: 22px; display: grid; gap: 3px; }
+.atsteps li.bad { color: var(--coral); }
+.atmark { display: inline-block; width: 1.2em; }
+.atrun { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: start; }
+.atshot { max-width: 180px; max-height: 380px; border-radius: 12px; border: 1px solid var(--line); }
+@media (max-width: 600px) { .atrun { grid-template-columns: 1fr; } .atshot { max-width: 140px; } }
+.atdraft textarea { width: 100%; font: inherit; }
+.atrow .link { text-align: start; }

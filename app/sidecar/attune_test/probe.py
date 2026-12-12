@@ -243,13 +243,23 @@ def _slug(s):
     return re.sub(r"[^a-z0-9]+", "_", key(s).encode("ascii", "ignore").decode())[:40].strip("_") or "step"
 
 
-def run(script: str, device, out_dir: str | None = None, package: str | None = None, sleep=time.sleep) -> Report:
+def run(script: str, device, out_dir: str | None = None, package: str | None = None, sleep=time.sleep,
+        ask=None, on_step=None) -> Report:
+    """`ask(n, step)` → True to do a step that the app marked "asks first" (QA2: send, pay, delete, approve, confirm);
+    False skips it. `on_step(result)` is told after each step (the screen ticks live)."""
     steps, rep, stop = parse(script), Report(), False
     if package:
         device.start(package)
     for i, st in enumerate(steps, 1):
         if stop:
             rep.results.append(Result(i, st.said, None, "not run (an earlier step could not be done)"))
+            if on_step:
+                on_step(rep.results[-1])
+            continue
+        if ask is not None and not ask(i, st):
+            rep.results.append(Result(i, st.said, None, "skipped by you"))
+            if on_step:
+                on_step(rep.results[-1])
             continue
         r = Result(i, st.said, True)
         ns = nodes(device.dump())
@@ -298,6 +308,8 @@ def run(script: str, device, out_dir: str | None = None, package: str | None = N
             r.shot = f"step{i:02d}_{_slug(st.said)}.png"
             device.screenshot(os.path.join(out_dir, r.shot))
         rep.results.append(r)
+        if on_step:
+            on_step(r)
     return rep
 
 
